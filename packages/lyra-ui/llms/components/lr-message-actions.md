@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 1 custom property — see `@csspart`/`@cssprop` below
+- **Themeable via** 8 parts, 1 custom property — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -109,7 +109,7 @@ navigation. A standalone `lr-toggle` (pin, read aloud) is a `LyraToolbarActionPr
 toolbar's single roving stop through its internal button; an `lr-toggle-group` slotted here keeps its
 own tab stop, and its toggles contribute no actions while grouped.
 
-**CSS parts:** `base` (the toolbar, `role="toolbar"`), `copy-button` (the embedded
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded), `base` (the toolbar, `role="toolbar"`), `copy-button` (the embedded
 `lr-copy-button`), `regenerate-button`, `edit-button`,
 `regenerate-button-control` / `edit-button-control` (each built-in action's own native `<button>` —
 as of 16.0.0 both are composed `<lr-icon-button>`s, so `--lr-icon-button-*` retunes them and the

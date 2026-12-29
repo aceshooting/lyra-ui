@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, உட்பொதிவுப் புள்ளி {index}',
   embeddingExplorerPointLimit: '{total} புள்ளிகளில் {shown} காட்டப்படுகின்றன.',
   knowledgeBaseAdminLabel: 'அறிவுத் தள நிர்வாகம்',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} பதிவுகளில் முதல் {count} மட்டுமே தக்கவைக்கப்படுகின்றன.',
   knowledgeBaseAdminSourcesTab: 'மூலங்கள்',
   knowledgeBaseAdminIngestionTab: 'உள்வாங்கல்',
   graphMissingLibrary: 'வரைபடத்தைக் காட்ட இந்தக் கூறுக்கு "d3" என்ற விருப்பத்தேர்வுத் தொகுப்பை நிறுவ வேண்டும்.',

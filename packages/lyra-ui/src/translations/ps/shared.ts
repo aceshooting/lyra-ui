@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'نقشه',
   select: 'غوره کول',
   sourceListDefaultLabel: 'سرچینې',
+  knowledgeBaseAdminInputLimit: '{collection}: له {total} ثبتونو څخه یوازې لومړني {count} ساتل کېږي.',
   thinkingPanelLabel: 'فکر کول',
   promptQueueAttachmentLimit: 'له ساتل شویو {total} ضمیمو څخه {shown} ښودل کېږي.',
   taskListLabel: 'دندې',

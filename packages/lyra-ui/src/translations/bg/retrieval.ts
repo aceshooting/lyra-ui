@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, точка на вграждане {index}',
   embeddingExplorerPointLimit: 'Показани са {shown} от {total} точки.',
   knowledgeBaseAdminLabel: 'Администриране на базата от знания',
-  knowledgeBaseAdminInputLimit: '{collection}: запазват се само първите {count} от {total} записа.',
   knowledgeBaseAdminSourcesTab: 'Източници',
   knowledgeBaseAdminIngestionTab: 'Приемане',
   graphMissingLibrary: 'За показване на графа този компонент изисква инсталиран незадължителен пакет „d3“.',

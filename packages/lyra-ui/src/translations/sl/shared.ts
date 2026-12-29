@@ -152,6 +152,7 @@ const strings: LyraLocaleStrings = {
   map: 'Zemljevid',
   select: 'Izberi',
   sourceListDefaultLabel: 'Viri',
+  knowledgeBaseAdminInputLimit: '{collection}: ohranjenih je le prvih {count} od {total} vnosov.',
   thinkingPanelLabel: 'Razmišljanje',
   promptQueueAttachmentLimit: 'Prikazanih je {shown} od {total} ohranjenih prilog.',
   taskListLabel: 'Opravila',

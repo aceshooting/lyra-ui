@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, ponto de embedding {index}',
   embeddingExplorerPointLimit: 'Mostrando {shown} de {total} pontos.',
   knowledgeBaseAdminLabel: 'Administração da base de conhecimento',
-  knowledgeBaseAdminInputLimit: '{collection}: apenas as primeiras {count} de {total} entradas são mantidas.',
   knowledgeBaseAdminSourcesTab: 'Fontes',
   knowledgeBaseAdminIngestionTab: 'Ingestão',
   graphMissingLibrary: 'Este componente precisa do pacote opcional "d3" instalado para renderizar o grafo.',

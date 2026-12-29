@@ -136,6 +136,7 @@ const strings: LyraLocaleStrings = {
   map: 'Maapụ',
   select: 'Họrọ',
   sourceListDefaultLabel: 'Isi mmalite',
+  knowledgeBaseAdminInputLimit: '{collection}: Naanị ndekọ {count} mbụ n\'ime {total} ka a na-edobe.',
   thinkingPanelLabel: 'Echiche',
   promptQueueAttachmentLimit: 'A na-egosi {shown} n\'ime mgbakwunye {total} e debere.',
   taskListLabel: 'Ọrụ',

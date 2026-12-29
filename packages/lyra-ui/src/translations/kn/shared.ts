@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'ನಕ್ಷೆ',
   select: 'ಆಯ್ಕೆಮಾಡಿ',
   sourceListDefaultLabel: 'ಮೂಲಗಳು',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} ನಮೂದುಗಳಲ್ಲಿ ಮೊದಲ {count} ಮಾತ್ರ ಉಳಿಸಿಕೊಳ್ಳಲಾಗುತ್ತದೆ.',
   thinkingPanelLabel: 'ಯೋಚಿಸಲಾಗುತ್ತಿದೆ',
   promptQueueAttachmentLimit: 'ಉಳಿಸಿಕೊಂಡ {total} ಲಗತ್ತುಗಳಲ್ಲಿ {shown} ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
   taskListLabel: 'ಕಾರ್ಯಗಳು',

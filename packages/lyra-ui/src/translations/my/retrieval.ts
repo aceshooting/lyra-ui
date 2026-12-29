@@ -69,7 +69,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, embedding အမှတ် {index}',
   embeddingExplorerPointLimit: 'အမှတ် {total} ခုအနက် {shown} ခု ပြထားသည်။',
   knowledgeBaseAdminLabel: 'အသိပညာအခြေခံ စီမံခန့်ခွဲမှု',
-  knowledgeBaseAdminInputLimit: '{collection} - မှတ်တမ်း {total} ခုအနက် ပထမဆုံး {count} ခုကိုသာ ထိန်းသိမ်းထားသည်။',
   knowledgeBaseAdminSourcesTab: 'အရင်းအမြစ်များ',
   knowledgeBaseAdminIngestionTab: 'ဒေတာသွင်းယူမှု',
   graphMissingLibrary: 'ဂရပ်ပြရန် ဤအစိတ်အပိုင်းတွင် ရွေးချယ်နိုင်သော "d3" ပက်ကေ့ဂျ်ကို ထည့်သွင်းရန် လိုအပ်သည်။',

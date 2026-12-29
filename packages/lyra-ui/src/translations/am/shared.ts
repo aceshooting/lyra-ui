@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'ካርታ',
   select: 'ምረጥ',
   sourceListDefaultLabel: 'ምንጮች',
+  knowledgeBaseAdminInputLimit: '{collection}፦ ከ{total} ግቤቶች የመጀመሪያዎቹ {count} ብቻ ይቀመጣሉ።',
   thinkingPanelLabel: 'በማሰብ ላይ',
   promptQueueAttachmentLimit: 'ከተቀመጡት {total} አባሪዎች {shown} እየታዩ ነው።',
   taskListLabel: 'ተግባራት',

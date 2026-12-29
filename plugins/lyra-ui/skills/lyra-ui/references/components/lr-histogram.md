@@ -81,7 +81,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   this remembered preference and controls visibility by index until the next legend interaction.
   Categories appear in the order of their first in-range sample.
 - `withoutLimitSummary: boolean = false` (attribute `without-limit-summary`, reflected) visually
-  hides the `limit` notice: the distribution summary or the retained-samples notice. It stays
+  hides the `limit` notice: the distribution summary, and the notice that samples, zones or category
+  colors beyond the input limit were left out. It stays
   available to assistive technology, either in the description of the plot or as a visually hidden notice. Announcements are unchanged.
 - `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
   `LyraHistogramZone { readonly from: number; readonly color: string }`.

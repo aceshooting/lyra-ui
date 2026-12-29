@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Карта',
   select: 'Избери',
   sourceListDefaultLabel: 'Източници',
+  knowledgeBaseAdminInputLimit: '{collection}: запазват се само първите {count} от {total} записа.',
   thinkingPanelLabel: 'Разсъждение',
   promptQueueAttachmentLimit: 'Показани са {shown} от {total} запазени прикачени файла.',
   taskListLabel: 'Задачи',

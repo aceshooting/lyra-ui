@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Map',
   select: 'Choose',
   sourceListDefaultLabel: 'Where di information come from',
+  knowledgeBaseAdminInputLimit: '{collection}: na only di first {count} out of {total} entry dem keep.',
   thinkingPanelLabel: 'E dey think',
   promptQueueAttachmentLimit: 'Na {shown} out of {total} attachment wey dem keep dey show.',
   taskListLabel: 'List of tasks',

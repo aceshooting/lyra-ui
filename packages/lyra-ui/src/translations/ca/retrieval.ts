@@ -71,7 +71,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, punt d’incrustació {index}',
   embeddingExplorerPointLimit: 'Es mostren {shown} de {total} punts.',
   knowledgeBaseAdminLabel: 'Administració de la base de coneixement',
-  knowledgeBaseAdminInputLimit: '{collection}: només es conserven les primeres {count} de {total} entrades.',
   knowledgeBaseAdminSourcesTab: 'Fonts',
   knowledgeBaseAdminIngestionTab: 'Ingesta',
   graphMissingLibrary: 'Aquest component necessita el paquet opcional «d3» instal·lat per representar el graf.',

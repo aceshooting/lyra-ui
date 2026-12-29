@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, điểm embedding {index}',
   embeddingExplorerPointLimit: 'Đang hiển thị {shown} trên {total} điểm.',
   knowledgeBaseAdminLabel: 'Quản trị cơ sở tri thức',
-  knowledgeBaseAdminInputLimit: '{collection}: chỉ giữ lại {count} mục đầu tiên trong số {total} mục.',
   knowledgeBaseAdminSourcesTab: 'Nguồn',
   knowledgeBaseAdminIngestionTab: 'Nạp dữ liệu',
   graphMissingLibrary: 'Cần cài gói tùy chọn "d3" để hiển thị đồ thị.',

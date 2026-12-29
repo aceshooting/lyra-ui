@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Kort',
   select: 'Vælg',
   sourceListDefaultLabel: 'Kilder',
+  knowledgeBaseAdminInputLimit: '{collection}: Kun de første {count} af {total} poster bevares.',
   thinkingPanelLabel: 'Tænkning',
   promptQueueAttachmentLimit: 'Viser {shown} af {total} bevarede vedhæftede filer.',
   taskListLabel: 'Opgaver',

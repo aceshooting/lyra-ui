@@ -69,7 +69,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, 임베딩 포인트 {index}',
   embeddingExplorerPointLimit: '포인트 {total}개 중 {shown}개를 표시합니다.',
   knowledgeBaseAdminLabel: '지식 베이스 관리',
-  knowledgeBaseAdminInputLimit: '{collection}: 총 {total}개 항목 중 처음 {count}개만 유지됩니다.',
   knowledgeBaseAdminSourcesTab: '소스',
   knowledgeBaseAdminIngestionTab: '데이터 수집',
   graphMissingLibrary: '그래프를 렌더링하려면 선택적 "d3" 패키지를 설치해야 합니다.',

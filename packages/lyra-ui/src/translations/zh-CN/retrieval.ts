@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}，第{index}个嵌入点',
   embeddingExplorerPointLimit: '已显示{shown}/{total}个点。',
   knowledgeBaseAdminLabel: '知识库管理',
-  knowledgeBaseAdminInputLimit: '{collection}：仅保留 {total} 个条目中的前 {count} 个。',
   knowledgeBaseAdminSourcesTab: '来源',
   knowledgeBaseAdminIngestionTab: '摄取',
   graphMissingLibrary: '此组件需要安装可选的 "d3" 包才能渲染图谱。',

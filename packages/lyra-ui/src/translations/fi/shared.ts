@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Kartta',
   select: 'Valitse',
   sourceListDefaultLabel: 'Lähteet',
+  knowledgeBaseAdminInputLimit: '{collection}: Vain ensimmäiset {count} merkintää yhteensä {total} merkinnästä säilytetään.',
   thinkingPanelLabel: 'Päättely',
   promptQueueAttachmentLimit: 'Näytetään {shown} yhteensä {total} säilytetystä liitteestä.',
   taskListLabel: 'Tehtävät',

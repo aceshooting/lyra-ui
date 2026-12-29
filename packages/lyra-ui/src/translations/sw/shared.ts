@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Ramani',
   select: 'Chagua',
   sourceListDefaultLabel: 'Vyanzo',
+  knowledgeBaseAdminInputLimit: '{collection}: ni maingizo {count} ya kwanza tu kati ya {total} yanayohifadhiwa.',
   thinkingPanelLabel: 'Inafikiri',
   promptQueueAttachmentLimit: 'Inaonyesha {shown} kati ya viambatisho {total} vilivyohifadhiwa.',
   taskListLabel: 'Kazi',

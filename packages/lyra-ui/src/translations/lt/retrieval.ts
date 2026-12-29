@@ -72,7 +72,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, įterptinio vektoriaus taškas {index}',
   embeddingExplorerPointLimit: 'Rodoma taškų: {shown} iš {total}.',
   knowledgeBaseAdminLabel: 'Žinių bazės administravimas',
-  knowledgeBaseAdminInputLimit: '{collection}: išsaugoma tik pirmųjų įrašų: {count} iš {total}.',
   knowledgeBaseAdminSourcesTab: 'Šaltiniai',
   knowledgeBaseAdminIngestionTab: 'Įtraukimas',
   graphMissingLibrary: 'Kad galėtų atvaizduoti grafą, šiam komponentui reikia įdiegti pasirenkamą paketą „d3“.',

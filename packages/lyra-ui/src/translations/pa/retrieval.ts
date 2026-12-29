@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, ਐਂਬੈਡਿੰਗ ਬਿੰਦੂ {index}',
   embeddingExplorerPointLimit: '{total} ਬਿੰਦੂਆਂ ਵਿੱਚੋਂ {shown} ਦਿਖਾਏ ਜਾ ਰਹੇ ਹਨ।',
   knowledgeBaseAdminLabel: 'ਗਿਆਨ ਆਧਾਰ ਪ੍ਰਸ਼ਾਸਨ',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} ਐਂਟਰੀਆਂ ਵਿੱਚੋਂ ਸਿਰਫ਼ ਪਹਿਲੀਆਂ {count} ਰੱਖੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।',
   knowledgeBaseAdminSourcesTab: 'ਸਰੋਤ',
   knowledgeBaseAdminIngestionTab: 'ਡਾਟਾ ਦਾਖਲ ਕਰਨਾ',
   graphMissingLibrary: 'ਗ੍ਰਾਫ਼ ਦਿਖਾਉਣ ਲਈ ਇਸ ਕੰਪੋਨੈਂਟ ਵਿੱਚ ਵਿਕਲਪਿਕ "d3" ਪੈਕੇਜ ਸਥਾਪਤ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ।',

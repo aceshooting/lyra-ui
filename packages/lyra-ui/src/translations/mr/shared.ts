@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'नकाशा',
   select: 'निवडा',
   sourceListDefaultLabel: 'स्रोत',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} नोंदींपैकी फक्त पहिल्या {count} ठेवल्या जातात.',
   thinkingPanelLabel: 'विचार',
   promptQueueAttachmentLimit: 'ठेवलेल्या {total} संलग्नकांपैकी {shown} दाखवले जात आहेत.',
   taskListLabel: 'कार्ये',

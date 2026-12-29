@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, ଏମ୍ବେଡିଂ ବିନ୍ଦୁ {index}',
   embeddingExplorerPointLimit: '{total}ଟିରୁ {shown}ଟି ବିନ୍ଦୁ ଦେଖାଯାଉଛି।',
   knowledgeBaseAdminLabel: 'ଜ୍ଞାନ ଆଧାର ପ୍ରଶାସନ',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} ପ୍ରବିଷ୍ଟି ମଧ୍ୟରୁ ପ୍ରଥମ {count}ଟି ମାତ୍ର ରଖାଯାଉଛି।',
   knowledgeBaseAdminSourcesTab: 'ଉତ୍ସ',
   knowledgeBaseAdminIngestionTab: 'ଗ୍ରହଣ',
   graphMissingLibrary: 'ଗ୍ରାଫ୍ ଦେଖାଇବାକୁ ବୈକଳ୍ପିକ "d3" ପ୍ୟାକେଜ୍ ଇନ୍‌ଷ୍ଟଲ୍ କରିବା ଆବଶ୍ୟକ।',

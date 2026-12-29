@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, эмбеддинг нүктесі {index}',
   embeddingExplorerPointLimit: 'Көрсетілген нүктелер: {shown} / {total}.',
   knowledgeBaseAdminLabel: 'Білім қорын басқару',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} жазбаның алғашқы {count} жазбасы ғана сақталады.',
   knowledgeBaseAdminSourcesTab: 'Дереккөздер',
   knowledgeBaseAdminIngestionTab: 'Жүктеу',
   graphMissingLibrary: 'Графты көрсету үшін бұл құрамдасқа қосымша «d3» бумасын орнату қажет.',

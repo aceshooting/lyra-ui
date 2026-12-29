@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, titik embedding {index}',
   embeddingExplorerPointLimit: 'Mintonkeun {shown} tina {total} titik.',
   knowledgeBaseAdminLabel: 'Administrasi pangkalan pangaweruh',
-  knowledgeBaseAdminInputLimit: '{collection}: ngan {count} éntri pangheulana tina {total} anu disimpen.',
   knowledgeBaseAdminSourcesTab: 'Sumber',
   knowledgeBaseAdminIngestionTab: 'Pangolahan',
   graphMissingLibrary: 'Komponén ieu merlukeun paket opsional "d3" pikeun dipasang supaya graf bisa dipintonkeun.',

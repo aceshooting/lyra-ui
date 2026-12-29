@@ -74,7 +74,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}، نقطة التضمين {index}',
   embeddingExplorerPointLimit: 'يتم عرض {shown} من {total} نقطة.',
   knowledgeBaseAdminLabel: 'إدارة قاعدة المعرفة',
-  knowledgeBaseAdminInputLimit: '{collection}: يُحتفظ فقط بأول {count} من أصل {total} إدخالًا.',
   knowledgeBaseAdminSourcesTab: 'المصادر',
   knowledgeBaseAdminIngestionTab: 'الاستيعاب',
   graphMissingLibrary: 'يحتاج هذا المكوّن إلى تثبيت الحزمة الاختيارية "d3" لعرض الرسم البياني.',

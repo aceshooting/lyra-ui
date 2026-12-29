@@ -158,6 +158,7 @@ const strings: LyraLocaleStrings = {
   map: 'Léarscáil',
   select: 'Roghnaigh',
   sourceListDefaultLabel: 'Foinsí',
+  knowledgeBaseAdminInputLimit: '{collection}: ní choinnítear ach an chéad {count} as {total} iontráil.',
   thinkingPanelLabel: 'Smaointeoireacht',
   promptQueueAttachmentLimit: 'Ceangaltáin choinnithe á dtaispeáint: {shown} as {total}.',
   taskListLabel: 'Tascanna',

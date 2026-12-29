@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, embedding point {index}',
   embeddingExplorerPointLimit: 'E dey show {shown} out of {total} points.',
   knowledgeBaseAdminLabel: 'Manage knowledge base',
-  knowledgeBaseAdminInputLimit: '{collection}: na only di first {count} out of {total} entry dem keep.',
   knowledgeBaseAdminSourcesTab: 'Sources',
   knowledgeBaseAdminIngestionTab: 'How dem bring information enter',
   graphMissingLibrary: 'Dis component need make you install di optional "d3" package before e fit show di graph.',

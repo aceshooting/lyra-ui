@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   map: 'Màpù',
   select: 'Yan',
   sourceListDefaultLabel: 'Àwọn orísun',
+  knowledgeBaseAdminInputLimit: '{collection}: {count} àkọ́kọ́ nínú {total} àkọsílẹ̀ nìkan ni a pa mọ́.',
   thinkingPanelLabel: 'Ń ronú',
   promptQueueAttachmentLimit: 'A ń fi {shown} nínú {total} àfikún tí a pa mọ́ hàn.',
   taskListLabel: 'Àwọn iṣẹ́',

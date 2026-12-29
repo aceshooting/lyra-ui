@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Harita',
   select: 'Seç',
   sourceListDefaultLabel: 'Kaynaklar',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} kaydın yalnızca ilk {count} tanesi saklanıyor.',
   thinkingPanelLabel: 'Akıl yürütme',
   promptQueueAttachmentLimit: 'Saklanan {total} ekin {shown} tanesi gösteriliyor.',
   taskListLabel: 'Görevler',

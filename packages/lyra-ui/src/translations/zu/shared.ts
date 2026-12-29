@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Imephu',
   select: 'Khetha',
   sourceListDefaultLabel: 'Imithombo',
+  knowledgeBaseAdminInputLimit: '{collection}: kugcinwa kuphela {count} kokuqala kokufakiwe okungu-{total}.',
   thinkingPanelLabel: 'Ukucabanga',
   promptQueueAttachmentLimit: 'Kuboniswa {shown} kokunamathiselwe okungu-{total} okugcinwe.',
   taskListLabel: 'Imisebenzi',

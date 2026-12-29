@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Xarita',
   select: 'Tanlash',
   sourceListDefaultLabel: 'Manbalar',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} yozuvdan faqat dastlabki {count} tasi saqlanadi.',
   thinkingPanelLabel: 'Fikrlash',
   promptQueueAttachmentLimit: 'Saqlangan {total} ilovadan {shown} tasi koʻrsatilmoqda.',
   taskListLabel: 'Vazifalar roʻyxati',

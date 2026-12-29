@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Térkép',
   select: 'Kijelölés',
   sourceListDefaultLabel: 'Források',
+  knowledgeBaseAdminInputLimit: '{collection}: összesen {total} bejegyzésből csak az első {count} marad meg.',
   thinkingPanelLabel: 'Gondolkodás',
   promptQueueAttachmentLimit: 'A {total} megtartott mellékletből {shown} látható.',
   taskListLabel: 'Feladatok',

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `xlsx` only for extra features — see `llms/peers.md`
-- **Themeable via** 9 parts, 1 custom property — see `@csspart`/`@cssprop` below
+- **Themeable via** 10 parts, 1 custom property — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -42,10 +42,10 @@ Sorting, pagination controls, multiple series and chart styling stay with `lr-ta
 
 **Properties:**
 
-- `rows: readonly LyraDataViewRow[] = []` (attribute: false) — records, at most 10,000; assign a new
-  array to publish a change
+- `rows: readonly LyraDataViewRow[] = []` (attribute: false) — records, at most 10,000, with a
+  `limit` notice when more are assigned; assign a new array to publish a change
 - `columns: readonly LyraDataViewColumn[] = []` (attribute: false) — display order; blank and repeated
-  ids are skipped, first wins
+  ids are skipped, first wins. At most 1,000 entries are read, with a `limit` notice when more are assigned
 - `views: readonly LyraDataViewKind[] = ['table', 'bar', 'pie']` — attribute: a space-separated
   list; the table stays the fallback even when omitted. An assigned array is read once through its
   own data entries (no getters or iterators) into a frozen, deduplicated subset in table, bar, pie
@@ -78,7 +78,8 @@ The table shell renders on the server. Fitted chart geometry and the default exp
 
 ### CSS parts
 
-`base` is the composed `lr-widget` and `view` wraps the active view. `table` is the `lr-table`, `chart` the `lr-lite-chart`, `toolbar` the row above a chart holding the `column-picker` (`lr-select`), and `export` the header's `lr-export-button`. The `empty` part exposes custom empty content.
+`base` is the composed `lr-widget` and `view` wraps the active view. `table` is the `lr-table`, `chart` the `lr-lite-chart`, `toolbar` the row above a chart holding the `column-picker` (`lr-select`), and `export` the header's `lr-export-button`. The `empty` part exposes custom empty content. A `limit` notice below the active view says
+when `rows` or `columns` exceed their limit; views and downloads then hold only the first entries.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
 (`load-error` part), and its next update tries again.

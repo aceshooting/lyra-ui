@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Mapa',
   select: 'Pumili',
   sourceListDefaultLabel: 'Mga pinagmulan',
+  knowledgeBaseAdminInputLimit: '{collection}: ang unang {count} lang sa {total} tala ang pinananatili.',
   thinkingPanelLabel: 'Pag-iisip',
   promptQueueAttachmentLimit: 'Ipinapakita ang {shown} sa {total} pinanatiling attachment.',
   taskListLabel: 'Mga gawain',

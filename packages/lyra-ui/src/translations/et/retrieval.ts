@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, vektoresituse punkt {index}',
   embeddingExplorerPointLimit: 'Kuvatakse {shown} punkti {total}-st.',
   knowledgeBaseAdminLabel: 'Teadmusbaasi haldus',
-  knowledgeBaseAdminInputLimit: '{collection}: säilitatakse ainult esimesed {count} kirjet {total}-st.',
   knowledgeBaseAdminSourcesTab: 'Allikad',
   knowledgeBaseAdminIngestionTab: 'Sisselugemine',
   graphMissingLibrary: 'Graafi joonistamiseks vajab see komponent valikulist paketti „d3”.',

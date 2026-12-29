@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'نقشہ',
   select: 'چنو',
   sourceListDefaultLabel: 'ذرائع',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} اندراجاں وچوں صرف پہلے {count} رکھے جاندے نیں۔',
   thinkingPanelLabel: 'سوچ',
   promptQueueAttachmentLimit: 'رکھیاں {total} اٹیچمنٹس وچوں {shown} وکھائیاں جا رہیاں نیں۔',
   taskListLabel: 'کم',

@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, {index}-embedding nuqtasi',
   embeddingExplorerPointLimit: '{total} tadan {shown} tasi koʻrsatilmoqda.',
   knowledgeBaseAdminLabel: 'Bilimlar bazasi boshqaruvi',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} yozuvdan faqat dastlabki {count} tasi saqlanadi.',
   knowledgeBaseAdminSourcesTab: 'Manbalar',
   knowledgeBaseAdminIngestionTab: 'Qabul qilish',
   graphMissingLibrary: 'Grafni chiqarish uchun ushbu komponentga ixtiyoriy "d3" paketini oʻrnatish kerak.',

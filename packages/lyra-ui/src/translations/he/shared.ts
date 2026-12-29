@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   map: 'מפה',
   select: 'בחר',
   sourceListDefaultLabel: 'מקורות',
+  knowledgeBaseAdminInputLimit: '{collection}: נשמרות רק {count} הרשומות הראשונות מתוך {total}.',
   thinkingPanelLabel: 'חשיבה',
   promptQueueAttachmentLimit: 'מוצגים {shown} מתוך {total} קבצים מצורפים שנשמרו.',
   taskListLabel: 'משימות',

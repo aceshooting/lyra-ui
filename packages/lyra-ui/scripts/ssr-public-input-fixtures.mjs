@@ -9,7 +9,8 @@ export async function assertPublicSsrInputFixtures(elementRenderers) {
   const renderFixture = async (template) => {
     const markup = replaceHtmlComments(await collectResult(render(template, { elementRenderers })), () => '');
     assert.match(markup, /<template shadowroot="open" shadowrootmode="open">/);
-    return markup;
+    // The coverage run serves uncompacted styles, whose comments can name elements and attributes.
+    return markup.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '');
   };
 
   const formatted = await renderFixture(html`<lr-format-number

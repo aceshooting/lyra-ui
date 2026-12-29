@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, nukta ya vekta {index}',
   embeddingExplorerPointLimit: 'Inaonyesha nukta {shown} kati ya {total}.',
   knowledgeBaseAdminLabel: 'Usimamizi wa hifadhidata ya maarifa',
-  knowledgeBaseAdminInputLimit: '{collection}: ni maingizo {count} ya kwanza tu kati ya {total} yanayohifadhiwa.',
   knowledgeBaseAdminSourcesTab: 'Vyanzo',
   knowledgeBaseAdminIngestionTab: 'Uingizaji',
   graphMissingLibrary: 'Kipengele hiki kinahitaji kifurushi cha hiari "d3" kisakinishwe ili kuchora grafu.',

@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   map: 'မြေပုံ',
   select: 'ရွေးရန်',
   sourceListDefaultLabel: 'အရင်းအမြစ်များ',
+  knowledgeBaseAdminInputLimit: '{collection} - မှတ်တမ်း {total} ခုအနက် ပထမဆုံး {count} ခုကိုသာ ထိန်းသိမ်းထားသည်။',
   thinkingPanelLabel: 'စဉ်းစားနေသည်',
   promptQueueAttachmentLimit: 'ထိန်းသိမ်းထားသော တွဲဖက်ဖိုင် {total} ခုအနက် {shown} ခုကို ပြသနေသည်။',
   taskListLabel: 'လုပ်ငန်းများ',

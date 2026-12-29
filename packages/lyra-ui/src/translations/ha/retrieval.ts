@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, maki na wakilcin vector {index}',
   embeddingExplorerPointLimit: 'Ana nuna maki {shown} cikin {total}.',
   knowledgeBaseAdminLabel: 'Gudanar da rumbun ilimi',
-  knowledgeBaseAdminInputLimit: '{collection}: shigarwa {count} na farko daga cikin {total} kawai ake riƙewa.',
   knowledgeBaseAdminSourcesTab: 'Madogara',
   knowledgeBaseAdminIngestionTab: 'Shigar da bayanai',
   graphMissingLibrary: 'Wannan ɓangaren yana buƙatar a girka fakitin zaɓi na "d3" don nuna graf.',

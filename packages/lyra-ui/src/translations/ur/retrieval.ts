@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}، ایمبیڈنگ نقطہ {index}',
   embeddingExplorerPointLimit: '{total} میں سے {shown} نقاط دکھائے گئے ہیں۔',
   knowledgeBaseAdminLabel: 'نالج بیس کا انتظام',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} اندراجات میں سے صرف پہلے {count} محفوظ کیے جاتے ہیں۔',
   knowledgeBaseAdminSourcesTab: 'ذرائع',
   knowledgeBaseAdminIngestionTab: 'مواد شامل کرنا',
   graphMissingLibrary: 'گراف دکھانے کے لیے اس جزو کو اختیاری "d3" پیکیج درکار ہے۔',

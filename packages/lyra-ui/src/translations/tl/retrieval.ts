@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, punto ng embedding {index}',
   embeddingExplorerPointLimit: 'Ipinapakita ang {shown} sa {total} punto.',
   knowledgeBaseAdminLabel: 'Pangangasiwa ng knowledge base',
-  knowledgeBaseAdminInputLimit: '{collection}: ang unang {count} lang sa {total} tala ang pinananatili.',
   knowledgeBaseAdminSourcesTab: 'Mga pinagmulan',
   knowledgeBaseAdminIngestionTab: 'Pag-ingest',
   graphMissingLibrary: 'Kailangang mai-install ang opsyonal na package na "d3" upang maipakita ang graph.',

@@ -152,6 +152,7 @@ const strings: LyraLocaleStrings = {
   map: 'Žemėlapis',
   select: 'Pasirinkti',
   sourceListDefaultLabel: 'Šaltiniai',
+  knowledgeBaseAdminInputLimit: '{collection}: išsaugoma tik pirmųjų įrašų: {count} iš {total}.',
   thinkingPanelLabel: 'Mąstymas',
   promptQueueAttachmentLimit: 'Rodoma išsaugotų priedų: {shown} iš {total}.',
   taskListLabel: 'Užduotys',

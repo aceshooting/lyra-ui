@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   map: 'Karte',
   select: 'Atlasīt',
   sourceListDefaultLabel: 'Avoti',
+  knowledgeBaseAdminInputLimit: '{collection}: tiek saglabāti tikai pirmie {count} no {total} ierakstiem.',
   thinkingPanelLabel: 'Domāšana',
   promptQueueAttachmentLimit: 'Tiek rādīti {shown} no {total} saglabātajiem pielikumiem.',
   taskListLabel: 'Uzdevumi',

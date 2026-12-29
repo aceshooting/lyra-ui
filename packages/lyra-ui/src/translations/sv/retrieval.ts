@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, inbäddningspunkt {index}',
   embeddingExplorerPointLimit: 'Visar {shown} av {total} punkter.',
   knowledgeBaseAdminLabel: 'Administration av kunskapsbas',
-  knowledgeBaseAdminInputLimit: '{collection}: endast de första {count} av {total} posterna bevaras.',
   knowledgeBaseAdminSourcesTab: 'Källor',
   knowledgeBaseAdminIngestionTab: 'Inläsning',
   graphMissingLibrary: 'Den här komponenten behöver det valfria paketet ”d3” för att kunna rita grafen.',

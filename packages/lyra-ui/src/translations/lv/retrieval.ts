@@ -71,7 +71,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, ieguluma punkts {index}',
   embeddingExplorerPointLimit: 'Tiek rādīti {shown} no {total} punktiem.',
   knowledgeBaseAdminLabel: 'Zināšanu bāzes administrēšana',
-  knowledgeBaseAdminInputLimit: '{collection}: tiek saglabāti tikai pirmie {count} no {total} ierakstiem.',
   knowledgeBaseAdminSourcesTab: 'Avoti',
   knowledgeBaseAdminIngestionTab: 'Uzņemšana',
   graphMissingLibrary: 'Lai atveidotu grafu, šim komponentam ir jāinstalē neobligātā pakotne “d3”.',

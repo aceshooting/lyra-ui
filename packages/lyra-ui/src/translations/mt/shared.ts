@@ -158,6 +158,7 @@ const strings: LyraLocaleStrings = {
   map: 'Mappa',
   select: 'Agħżel',
   sourceListDefaultLabel: 'Sorsi',
+  knowledgeBaseAdminInputLimit: '{collection}: jinżammu biss l-ewwel {count} minn {total} entrati.',
   thinkingPanelLabel: 'Raġunament',
   promptQueueAttachmentLimit: 'Qed jintwerew {shown} minn {total} annessi miżmuma.',
   taskListLabel: 'Kompiti',

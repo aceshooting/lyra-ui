@@ -39,7 +39,7 @@ its builtin renderer:
 (`without-limit-summary`, reflected; the notice stays assistive-only), and
 `roundedBars: boolean = false` (`rounded-bars`). The limits, precedence (`distribution`, then
 `samples`, then `values`), unavailable states and the 64-category / 40,000-cell matrix ceiling
-are those documented for `lr-histogram`.
+are those documented for `lr-histogram`, and so is the `limit` notice for data that an input limit left out.
 
 **Chart properties:** `label: string | null = null`, `description: string | null = null`,
 `height: string = '280px'`, `xLabel: string | null = null` (`x-label`),

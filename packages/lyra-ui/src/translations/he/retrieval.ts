@@ -71,7 +71,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, נקודת הטבעה {index}',
   embeddingExplorerPointLimit: 'מוצגות {shown} מתוך {total} נקודות.',
   knowledgeBaseAdminLabel: 'ניהול מאגר ידע',
-  knowledgeBaseAdminInputLimit: '{collection}: נשמרות רק {count} הרשומות הראשונות מתוך {total}.',
   knowledgeBaseAdminSourcesTab: 'מקורות',
   knowledgeBaseAdminIngestionTab: 'קליטה',
   graphMissingLibrary: 'כדי להציג את הגרף, יש להתקין את החבילה האופציונלית "d3".',

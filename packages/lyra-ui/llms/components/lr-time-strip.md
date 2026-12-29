@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 13 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 21 parts, 13 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -128,7 +128,8 @@ and its optional `segment-label`. `annotation` spans a labeled interval and `ann
 text appears in the `mark-label-lane`.
 `edge` marks an interval and `tick` labels an axis position. `legend` and `summary`
 describe the data. `table-disclosure` and `table-summary` style the disclosure and its
-trigger. `table` exposes the alternative view, and `empty` displays the empty state.
+trigger. `table` exposes the alternative view, and `empty` displays the empty state. `limit` is a
+localized notice shown when an assigned array exceeds the input limit of 10,000 entries or 50,000 values.
 
 **Custom properties:** Set `--lr-time-strip-height` (default `var(--lr-size-1-5rem)`)
 to change the height of each row, `--lr-time-strip-track-bg` (default `transparent`) and

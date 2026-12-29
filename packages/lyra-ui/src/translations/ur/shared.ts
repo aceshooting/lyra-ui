@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'نقشہ',
   select: 'منتخب کریں',
   sourceListDefaultLabel: 'ذرائع',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} اندراجات میں سے صرف پہلے {count} محفوظ کیے جاتے ہیں۔',
   thinkingPanelLabel: 'سوچنے کا عمل',
   promptQueueAttachmentLimit: 'محفوظ کیے گئے {total} منسلکات میں سے {shown} دکھائے جا رہے ہیں۔',
   taskListLabel: 'کام',

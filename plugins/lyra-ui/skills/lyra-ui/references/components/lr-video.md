@@ -100,7 +100,9 @@ deprecated alias.
 `play(): Promise<void>` applies a pending source assignment before starting native playback and
 returns the native promise, including any rejection. While the player is not in a document it resolves
 without playing. It also applies pending media when called
-on a connected player before its first render settles. Call `player.play()` immediately after
+on a connected player before its first render settles. On a server-rendered player whose code
+is still loading, it waits for the first update and then plays; `pause()` ends that request, and so does
+a source that differs by then. Call `player.play()` immediately after
 assigning `player.src` from a click handler and handle rejection as usual. `pause()`,
 `togglePlay()` (alias `toggle()`, matching `lr-av-player`), `toggleMute()`, `seek(time)`, `setPlaybackRate(rate)`, and `setVolume(volume)` proxy
 finite, clamped media state; `requestFullscreen()` and `exitFullscreen()` preserve the platform

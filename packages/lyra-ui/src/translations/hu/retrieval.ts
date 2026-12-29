@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, beágyazási pont: {index}',
   embeddingExplorerPointLimit: '{shown}/{total} pont látható.',
   knowledgeBaseAdminLabel: 'Tudásbázis felügyelete',
-  knowledgeBaseAdminInputLimit: '{collection}: összesen {total} bejegyzésből csak az első {count} marad meg.',
   knowledgeBaseAdminSourcesTab: 'Források',
   knowledgeBaseAdminIngestionTab: 'Betöltés',
   graphMissingLibrary: 'A gráf megjelenítéséhez ennek az összetevőnek szüksége van az opcionális „d3” csomagra.',

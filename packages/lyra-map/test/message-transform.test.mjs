@@ -19,7 +19,7 @@ async function codecHarness() {
   const dependencies = Object.fromEntries(classes.map(name => [name, class {}]));
   dependencies.expressions = {};
   dependencies.isImageBitmap = () => { checks.count++; return false; };
-  const codec = new Function(...Object.keys(dependencies), `${javascript}\nreturn { register, serialize, deserialize };`)(...Object.values(dependencies));
+  const codec = new Function(...Object.keys(dependencies), `${javascript}\nreturn { registerClass: register, serialize, deserialize };`)(...Object.values(dependencies));
   return { ...codec, checks };
 }
 
@@ -57,7 +57,7 @@ test('buffers inside plain objects and arrays are still transferred', async () =
 });
 
 test('reserved names, own prototype fields and classes keep the full path', async () => {
-  const { register, serialize, deserialize } = await codecHarness();
+  const { registerClass, serialize, deserialize } = await codecHarness();
   assert.throws(() => serialize({ $name: 'Object' }), /\$name property is reserved/);
   assert.throws(() => serialize({ $name: 'Anything' }), /Anything is not registered/);
   assert.equal(Object.hasOwn(deserialize({ $name: '', value: 1 }), '$name'), false);
@@ -67,16 +67,16 @@ test('reserved names, own prototype fields and classes keep the full path', asyn
   assert.deepEqual(copy.list[0]['__proto__'], { index: 1 });
   class Reading { constructor() { this.value = 7; } }
   assert.throws(() => serialize({ reading: new Reading() }), /unregistered class Reading/);
-  register('MessageReading', Reading);
+  registerClass('MessageReading', Reading);
   const [reading] = deserialize(structuredClone(serialize([new Reading()])));
   assert.ok(reading instanceof Reading);
   assert.equal(reading.value, 7);
 });
 
 test('the class of a value comes from its prototype, not from a field', async () => {
-  const { register, serialize, deserialize } = await codecHarness();
+  const { registerClass, serialize, deserialize } = await codecHarness();
   class Reading { constructor() { this.value = 7; } }
-  register('MessageReading', Reading);
+  registerClass('MessageReading', Reading);
   const disguised = Object.defineProperty(new Reading(), 'constructor', { value: Object });
   assert.equal(serialize([disguised])[0].$name, 'MessageReading');
   assert.ok(deserialize(structuredClone(serialize([disguised])))[0] instanceof Reading);

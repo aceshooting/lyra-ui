@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'வரைபடம்',
   select: 'தேர்ந்தெடு',
   sourceListDefaultLabel: 'மூலங்கள்',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} பதிவுகளில் முதல் {count} மட்டுமே தக்கவைக்கப்படுகின்றன.',
   thinkingPanelLabel: 'சிந்தனை',
   promptQueueAttachmentLimit: 'தக்கவைக்கப்பட்ட {total} இணைப்புகளில் {shown} காட்டப்படுகின்றன.',
   taskListLabel: 'பணிகள்',

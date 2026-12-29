@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Kaart',
   select: 'Auswielen',
   sourceListDefaultLabel: 'Quellen',
+  knowledgeBaseAdminInputLimit: '{collection}: nëmmen déi éischt {count} vun {total} Entréeë gi bäibehalen.',
   thinkingPanelLabel: 'Denkprozess',
   promptQueueAttachmentLimit: '{shown} vun {total} behalenen Annexe ginn ugewisen.',
   taskListLabel: 'Aufgaben',

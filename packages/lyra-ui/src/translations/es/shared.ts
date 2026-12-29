@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   map: 'Mapa',
   select: 'Seleccionar',
   sourceListDefaultLabel: 'Fuentes',
+  knowledgeBaseAdminInputLimit: '{collection}: solo se conservan las primeras {count} de {total} entradas.',
   thinkingPanelLabel: 'Razonamiento',
   promptQueueAttachmentLimit: 'Se muestran {shown} de {total} archivos adjuntos conservados.',
   taskListLabel: 'Tareas',

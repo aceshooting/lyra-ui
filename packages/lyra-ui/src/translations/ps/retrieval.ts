@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}، د ایمبېډینګ ټکی {index}',
   embeddingExplorerPointLimit: 'له {total} څخه {shown} ټکي ښودل کېږي.',
   knowledgeBaseAdminLabel: 'د پوهې زېرمې اداره',
-  knowledgeBaseAdminInputLimit: '{collection}: له {total} ثبتونو څخه یوازې لومړني {count} ساتل کېږي.',
   knowledgeBaseAdminSourcesTab: 'سرچینې',
   knowledgeBaseAdminIngestionTab: 'راننویستل',
   graphMissingLibrary: 'د ګراف د ښودلو لپاره په دې برخه کې د "d3" اختیاري بسته نصب کړئ.',

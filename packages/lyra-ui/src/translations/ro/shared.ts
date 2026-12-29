@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   map: 'Hartă',
   select: 'Selectați',
   sourceListDefaultLabel: 'Surse',
+  knowledgeBaseAdminInputLimit: '{collection}: se păstrează doar primele {count} din {total} intrări.',
   thinkingPanelLabel: 'Gândire',
   promptQueueAttachmentLimit: 'Se afișează {shown} din {total} atașamente păstrate.',
   taskListLabel: 'Sarcini',

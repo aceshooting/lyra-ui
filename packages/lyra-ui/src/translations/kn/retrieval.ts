@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, ಎಂಬೆಡಿಂಗ್ ಬಿಂದು {index}',
   embeddingExplorerPointLimit: 'ಒಟ್ಟು {total}ರಲ್ಲಿ {shown} ಬಿಂದುಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
   knowledgeBaseAdminLabel: 'ಜ್ಞಾನಾಧಾರ ನಿರ್ವಹಣೆ',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} ನಮೂದುಗಳಲ್ಲಿ ಮೊದಲ {count} ಮಾತ್ರ ಉಳಿಸಿಕೊಳ್ಳಲಾಗುತ್ತದೆ.',
   knowledgeBaseAdminSourcesTab: 'ಮೂಲಗಳು',
   knowledgeBaseAdminIngestionTab: 'ಡೇಟಾ ಸೇರ್ಪಡೆ',
   graphMissingLibrary: 'ಗ್ರಾಫ್ ರೆಂಡರ್ ಮಾಡಲು ಈ ಘಟಕಕ್ಕೆ ಐಚ್ಛಿಕ "d3" ಪ್ಯಾಕೇಜ್ ಸ್ಥಾಪಿಸಬೇಕು.',

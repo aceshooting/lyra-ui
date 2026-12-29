@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'मानचित्र',
   select: 'चुनें',
   sourceListDefaultLabel: 'स्रोत',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} प्रविष्टियों में से केवल पहली {count} रखी जाती हैं।',
   thinkingPanelLabel: 'विचार प्रक्रिया',
   promptQueueAttachmentLimit: 'रखे गए {total} अटैचमेंट में से {shown} दिखाए जा रहे हैं।',
   taskListLabel: 'कार्य',

@@ -34,7 +34,7 @@ labels are `aria-hidden`. With `withLabels` each range's start value and the sca
 the bar; a narrow allocation gives each end value its own space and hides the interior labels. Numbers are formatted for the effective
 locale. The scale's end value keeps its own space at the inline end, so a narrow trailing range's
 start value truncates before it instead of under it. `values`, `variants` and `markers` are owned
-collections of at most the first 10,000 entries. When the limit left values or markers out, the scale
+collections of at most the first 10,000 entries. When the limit left any of them out, the bar
 is partial: a localized notice in the `limit` part says so, and a later change of it is announced
 politely. When no range has a positive width, the `empty` part renders inside the same named
 group instead.

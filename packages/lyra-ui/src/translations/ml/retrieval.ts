@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, എംബെഡിംഗ് പോയിന്റ് {index}',
   embeddingExplorerPointLimit: '{total}ൽ {shown} പോയിന്റുകൾ കാണിക്കുന്നു.',
   knowledgeBaseAdminLabel: 'നോളജ് ബേസ് അഡ്മിനിസ്ട്രേഷൻ',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} എൻട്രികളിൽ ആദ്യത്തെ {count} എണ്ണം മാത്രമേ സൂക്ഷിക്കൂ.',
   knowledgeBaseAdminSourcesTab: 'ഉറവിടങ്ങൾ',
   knowledgeBaseAdminIngestionTab: 'ഡാറ്റ ഉൾപ്പെടുത്തൽ',
   graphMissingLibrary: 'ഗ്രാഫ് റെൻഡർ ചെയ്യാൻ ഈ ഘടകത്തിൽ ഐച്ഛിക "d3" പാക്കേജ് ഇൻസ്റ്റാൾ ചെയ്യണം.',

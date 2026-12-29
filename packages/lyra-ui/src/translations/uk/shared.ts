@@ -152,6 +152,7 @@ const strings: LyraLocaleStrings = {
   map: 'Мапа',
   select: 'Вибрати',
   sourceListDefaultLabel: 'Джерела',
+  knowledgeBaseAdminInputLimit: '{collection}: зберігаються лише перші {count} із {total} записів.',
   thinkingPanelLabel: 'Міркування',
   promptQueueAttachmentLimit: 'Показано {shown} із {total} збережених вкладень.',
   taskListLabel: 'Завдання',

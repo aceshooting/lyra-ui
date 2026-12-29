@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, punct de embedding {index}',
   embeddingExplorerPointLimit: 'Se afișează {shown} din {total} puncte.',
   knowledgeBaseAdminLabel: 'Administrarea bazei de cunoștințe',
-  knowledgeBaseAdminInputLimit: '{collection}: se păstrează doar primele {count} din {total} intrări.',
   knowledgeBaseAdminSourcesTab: 'Surse',
   knowledgeBaseAdminIngestionTab: 'Ingestie',
   graphMissingLibrary: 'Această componentă necesită pachetul opțional „d3” instalat pentru a afișa graful.',

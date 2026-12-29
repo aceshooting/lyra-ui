@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `katex`, `marked`, `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 5 parts, 9 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 6 parts, 9 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `resize-handle`: `--lr-dashboard-grid-resize-handle-color`, `--lr-dashboard-grid-resize-handle-hit-area`, `--lr-dashboard-grid-resize-handle-hover-bg`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -63,7 +63,8 @@ sink. Accepted move/resize success is appended only after a later controlled `la
 contains the requested target geometry; ignoring a request never announces a change that did not
 happen. All feedback remains silent while the grid or a composed ancestor is excluded from the
 accessibility tree.
-**Slots:** `cell-{cellId}`. **CSS parts:** `base`, `cell`, `empty`, `resize-handle`, `live-region` (an
+**Slots:** `cell-{cellId}`. **CSS parts:** `load-error` (shown while the code of a
+default cell cannot be loaded), `base`, `cell`, `empty`, `resize-handle`, `live-region` (an
 `aria-hidden` shadow mirror of the latest spoken message). A host `aria-describedby` is projected onto the `base` region.
 
 `layout` is normalized into an immutable snapshot before rendering; assigning the same array again is

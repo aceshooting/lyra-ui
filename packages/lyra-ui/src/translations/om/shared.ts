@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Kaartaa',
   select: 'Filadhu',
   sourceListDefaultLabel: 'Maddoota',
+  knowledgeBaseAdminInputLimit: '{collection}: galmeewwan {total} keessaa kan jalqabaa {count} qofa kuufamu.',
   thinkingPanelLabel: 'Yaada',
   promptQueueAttachmentLimit: 'Faayiloota itti dabalaman kuufaman {total} keessaa {shown} agarsiifamaa jiru.',
   taskListLabel: 'Hojiiwwan',

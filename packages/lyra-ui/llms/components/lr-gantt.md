@@ -35,7 +35,9 @@ root and trees deeper than 32 levels attach deeper tasks at level 32. A parent w
 dates spans its children; its progress without its own value is its leaves' progress weighted by
 duration (milestones weigh nothing). Every civil day is one equal-width unit, so daylight-saving
 days do not change the geometry. Input keeps the first 10,000 records; a localized `limit` notice
-reports the rest. Assign a new array to update.
+reports the rest, and another one appears when `resources` or `columns` exceed
+their limit and the current view shows them. Assign a
+new array to update.
 
 **Types** (import from `@aceshooting/lyra-ui/components/lr-gantt.js`):
 

@@ -103,7 +103,8 @@ children; an empty result ends the busy state without expanding. No placeholder 
 
 **Methods:** `setChildren(path, children)` supplies a lazily-loaded directory's children.
 `revealPath(path)` expands every ancestor directory and scrolls the target row into view, resolving
-`true` once found in legacy mode. A row beyond `maxNodes` cannot be shown: raise `maxNodes`, or use
+`true` once found in legacy mode. `revealPath()` and `expandAll()` called right after `nodes` is assigned,
+or before the first render, wait for that render. A row beyond `maxNodes` cannot be shown: raise `maxNodes`, or use
 `treeSource` for more than 10,000 rows. In source mode it delegates to
 `revealSourceKey(key: string): Promise<boolean>`, which requests a provider reveal and focuses its
 current visible row; missing/invalid/obsolete requests resolve `false`. The provider must return a

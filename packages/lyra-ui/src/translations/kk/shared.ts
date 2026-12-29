@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Карта',
   select: 'Таңдау',
   sourceListDefaultLabel: 'Дереккөздер',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} жазбаның алғашқы {count} жазбасы ғана сақталады.',
   thinkingPanelLabel: 'Ойлану',
   promptQueueAttachmentLimit: 'Сақталған {total} тіркеменің {shown} тіркемесі көрсетіліп тұр.',
   taskListLabel: 'Тапсырмалар',

@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, kókó embedding {index}',
   embeddingExplorerPointLimit: 'A ń fi kókó {shown} nínú {total} hàn.',
   knowledgeBaseAdminLabel: 'Ìṣàkóso ibi ìpamọ́ ìmọ̀',
-  knowledgeBaseAdminInputLimit: '{collection}: {count} àkọ́kọ́ nínú {total} àkọsílẹ̀ nìkan ni a pa mọ́.',
   knowledgeBaseAdminSourcesTab: 'Àwọn orísun',
   knowledgeBaseAdminIngestionTab: 'Ìgbéwọlé',
   graphMissingLibrary: 'Ẹ̀yà yìí nílò àpò "d3" àṣàyàn láti fi gráfù hàn.',

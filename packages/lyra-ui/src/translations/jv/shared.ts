@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   map: 'Peta',
   select: 'Pilih',
   sourceListDefaultLabel: 'Sumber',
+  knowledgeBaseAdminInputLimit: '{collection}: mung {count} entri pisanan saka {total} sing disimpen.',
   thinkingPanelLabel: 'Lagi mikir',
   promptQueueAttachmentLimit: 'Nampilake {shown} saka {total} lampiran sing disimpen.',
   taskListLabel: 'Tugas',

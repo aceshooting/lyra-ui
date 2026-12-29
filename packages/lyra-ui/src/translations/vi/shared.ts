@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   map: 'Bản đồ',
   select: 'Chọn',
   sourceListDefaultLabel: 'Nguồn',
+  knowledgeBaseAdminInputLimit: '{collection}: chỉ giữ lại {count} mục đầu tiên trong số {total} mục.',
   thinkingPanelLabel: 'Đang suy nghĩ',
   promptQueueAttachmentLimit: 'Đang hiển thị {shown} trong số {total} tệp đính kèm được giữ lại.',
   taskListLabel: 'Tác vụ',

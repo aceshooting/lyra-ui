@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   map: 'Karta',
   select: 'Odaberi',
   sourceListDefaultLabel: 'Izvori',
+  knowledgeBaseAdminInputLimit: '{collection}: zadržava se samo prvih {count} od {total} zapisa.',
   thinkingPanelLabel: 'Razmišljanje',
   promptQueueAttachmentLimit: 'Prikazuje se {shown} od {total} zadržanih privitaka.',
   taskListLabel: 'Zadaci',

@@ -72,7 +72,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, bod embeddingu {index}',
   embeddingExplorerPointLimit: 'Zobrazené body: {shown} z {total}.',
   knowledgeBaseAdminLabel: 'Správa znalostnej bázy',
-  knowledgeBaseAdminInputLimit: '{collection}: uchováva sa len prvých {count} z {total} záznamov.',
   knowledgeBaseAdminSourcesTab: 'Zdroje',
   knowledgeBaseAdminIngestionTab: 'Príjem údajov',
   graphMissingLibrary: 'Tento komponent vyžaduje na vykreslenie grafu nainštalovaný voliteľný balík „d3“.',

@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, точка векторного подання {index}',
   embeddingExplorerPointLimit: 'Показано {shown} із {total} точок.',
   knowledgeBaseAdminLabel: 'Керування базою знань',
-  knowledgeBaseAdminInputLimit: '{collection}: зберігаються лише перші {count} із {total} записів.',
   knowledgeBaseAdminSourcesTab: 'Джерела',
   knowledgeBaseAdminIngestionTab: 'Обробка',
   graphMissingLibrary: 'Для побудови графа потрібно встановити необов’язковий пакет «d3».',

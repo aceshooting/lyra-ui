@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, embeddingpunt {index}',
   embeddingExplorerPointLimit: '{shown} van {total} punten worden weergegeven.',
   knowledgeBaseAdminLabel: 'Kennisbankbeheer',
-  knowledgeBaseAdminInputLimit: '{collection}: alleen de eerste {count} van {total} vermeldingen worden bewaard.',
   knowledgeBaseAdminSourcesTab: 'Bronnen',
   knowledgeBaseAdminIngestionTab: 'Gegevensopname',
   graphMissingLibrary: 'Voor het weergeven van de graaf moet het optionele pakket "d3" zijn geïnstalleerd.',

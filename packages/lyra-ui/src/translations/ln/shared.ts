@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Karte',
   select: 'Pona',
   sourceListDefaultLabel: 'Ba source',
+  knowledgeBaseAdminInputLimit: '{collection}: Kaka makomi {count} ya liboso kati na {total} nde ebatelami.',
   thinkingPanelLabel: 'Kokanisa',
   promptQueueAttachmentLimit: 'Ezali kolakisa {shown} kati na ba fichier {total} oyo ekangami mpe ebatelami.',
   taskListLabel: 'Ba tâche',

@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}، ايمبيڊنگ نقطو {index}',
   embeddingExplorerPointLimit: '{total} مان {shown} نقطا ڏيکاريل آهن.',
   knowledgeBaseAdminLabel: 'علمي بنياد جو انتظام',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} داخلائن مان رڳو پهريون {count} رکيون وڃن ٿيون.',
   knowledgeBaseAdminSourcesTab: 'ذريعا',
   knowledgeBaseAdminIngestionTab: 'داخل ڪرڻ',
   graphMissingLibrary: 'گراف ڏيکارڻ لاءِ اختياري "d3" پيڪيج گهربل آهي.',

@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, point ya embedding {index}',
   embeddingExplorerPointLimit: 'Ba point {shown} kati na {total} emonisami.',
   knowledgeBaseAdminLabel: 'Administration ya base ya boyebi',
-  knowledgeBaseAdminInputLimit: '{collection}: Kaka makomi {count} ya liboso kati na {total} nde ebatelami.',
   knowledgeBaseAdminSourcesTab: 'Ba source',
   knowledgeBaseAdminIngestionTab: 'Kokɔtisa ya makambo',
   graphMissingLibrary: 'Composant oyo esengaka paquet "d3" ya option mpo na kosala graphe.',

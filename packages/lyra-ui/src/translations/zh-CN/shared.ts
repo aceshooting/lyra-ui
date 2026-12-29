@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   map: '地图',
   select: '选择',
   sourceListDefaultLabel: '来源',
+  knowledgeBaseAdminInputLimit: '{collection}：仅保留 {total} 个条目中的前 {count} 个。',
   thinkingPanelLabel: '思考过程',
   promptQueueAttachmentLimit: '显示已保留的 {total} 个附件中的 {shown} 个。',
   taskListLabel: '任务',

@@ -164,6 +164,7 @@ const strings: LyraLocaleStrings = {
   map: 'خريطة',
   select: 'تحديد',
   sourceListDefaultLabel: 'المصادر',
+  knowledgeBaseAdminInputLimit: '{collection}: يُحتفظ فقط بأول {count} من أصل {total} إدخالًا.',
   thinkingPanelLabel: 'التفكير',
   promptQueueAttachmentLimit: 'يُعرض {shown} من أصل {total} مرفقًا محتفظًا به.',
   taskListLabel: 'المهام',

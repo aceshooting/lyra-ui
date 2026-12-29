@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, iphuzu le-embedding {index}',
   embeddingExplorerPointLimit: 'Kuboniswa amaphuzu angu-{shown} kwangu-{total}.',
   knowledgeBaseAdminLabel: 'Ukuphathwa kwesisekelo solwazi',
-  knowledgeBaseAdminInputLimit: '{collection}: kugcinwa kuphela {count} kokuqala kokufakiwe okungu-{total}.',
   knowledgeBaseAdminSourcesTab: 'Imithombo',
   knowledgeBaseAdminIngestionTab: 'Ukungenisa',
   graphMissingLibrary: 'Le ngxenye idinga ukufakwa kwephakheji ethi "d3" ukuze ibonise igrafu.',

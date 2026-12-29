@@ -155,6 +155,8 @@ export const ACKNOWLEDGED_INTERNAL_HELPER_MODULES = Object.freeze([
   'src/components/media/map/map-feature-loader.ts',
   // Private image/style loader leaf shared by the map class and owned-resource runtime.
   'src/components/media/map/map-resource-feature-loaders.ts',
+  // Fetches the timeline thumbnails of `<lr-video>` for that class only; it loads no optional peer.
+  'src/components/media/video/video-thumbnail-loader.ts',
 
   // These two carry a real adapter-shaped "Api" type surface (PdfJsApi/PdfDocumentApi/... and
   // EpubBook/EpubRendition/...) imported type-only by their viewer class. They are internal

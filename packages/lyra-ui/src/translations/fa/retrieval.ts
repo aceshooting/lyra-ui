@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}، نقطهٔ تعبیهٔ {index}',
   embeddingExplorerPointLimit: '{shown} نقطه از {total} نقطه نمایش داده می‌شود.',
   knowledgeBaseAdminLabel: 'مدیریت پایگاه دانش',
-  knowledgeBaseAdminInputLimit: '{collection}: از {total} ورودی، فقط {count} مورد اول نگه داشته می‌شود.',
   knowledgeBaseAdminSourcesTab: 'منابع',
   knowledgeBaseAdminIngestionTab: 'ورود داده',
   graphMissingLibrary: 'برای نمایش گراف، باید بستهٔ اختیاری «d3» را نصب کنید.',

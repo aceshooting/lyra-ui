@@ -523,7 +523,7 @@ for (const [component, measurement, reviewedCeiling] of [
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 55_762, 55_808],
-  ['dist/components/lr-select.js', 124_294, 124_352],
+  ['dist/components/lr-select.js', 124_368, 124_416],
   ['dist/components/lr-input.js', 79_978, 80_000],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {

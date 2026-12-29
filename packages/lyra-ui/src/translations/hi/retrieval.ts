@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, एम्बेडिंग बिंदु {index}',
   embeddingExplorerPointLimit: '{total} में से {shown} बिंदु दिखाए जा रहे हैं।',
   knowledgeBaseAdminLabel: 'नॉलेज बेस प्रबंधन',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} प्रविष्टियों में से केवल पहली {count} रखी जाती हैं।',
   knowledgeBaseAdminSourcesTab: 'स्रोत',
   knowledgeBaseAdminIngestionTab: 'अंतर्ग्रहण',
   graphMissingLibrary: 'ग्राफ़ दिखाने के लिए इस घटक को वैकल्पिक "d3" पैकेज इंस्टॉल करना होगा।',

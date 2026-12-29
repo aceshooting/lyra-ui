@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Kart',
   select: 'Velg',
   sourceListDefaultLabel: 'Kilder',
+  knowledgeBaseAdminInputLimit: '{collection}: bare de første {count} av {total} oppføringer beholdes.',
   thinkingPanelLabel: 'Tenker',
   promptQueueAttachmentLimit: 'Viser {shown} av {total} beholdte vedlegg.',
   taskListLabel: 'Oppgaver',

@@ -22313,7 +22313,8 @@ snapshot of at most the first 10,000 source positions, and the getters return th
 Mutating the caller's array afterwards has no effect; assign a new array to publish a change.
 Validation runs synchronously over the admitted positions, resolves at most the first 501 valid
 stages to detect overflow and renders at most 500. A `stages` source longer than 10,000 positions
-shows a localized `limit` notice with the admitted and source counts.
+shows a localized `limit` notice with the admitted and source counts. A `comparison` source over the
+limit shows a general `limit` notice.
 
 **Properties:**
 
@@ -22353,7 +22354,8 @@ stage's share is still measured against the true first stage regardless of trunc
 **CSS parts:** `base`, `stages` (the `<ol>`), `stage`, `dropoff`, `stage-header`, `stage-label`,
 `stage-value`, `stage-share`, `comparison-value`, `track`, `bar`, `bar-overflow` (a second token on
 `bar` when the stage exceeds the first stage), `comparison-bar`, `empty`, `limit` (localized notice
-shown when `stages` exceeds the 500-stage render ceiling or the 10,000-position admission bound)
+shown when `stages` exceeds the 500-stage render ceiling or the 10,000-position admission bound, or
+`comparison` exceeds that bound)
 
 **Themeable custom properties:** `--lr-funnel-bar-color` (default `var(--lr-color-brand)`),
 `--lr-funnel-comparison-color` (default `var(--lr-color-border-strong)`), `--lr-funnel-track-color`
@@ -26060,7 +26062,8 @@ children; an empty result ends the busy state without expanding. No placeholder 
 
 **Methods:** `setChildren(path, children)` supplies a lazily-loaded directory's children.
 `revealPath(path)` expands every ancestor directory and scrolls the target row into view, resolving
-`true` once found in legacy mode. A row beyond `maxNodes` cannot be shown: raise `maxNodes`, or use
+`true` once found in legacy mode. `revealPath()` and `expandAll()` called right after `nodes` is assigned,
+or before the first render, wait for that render. A row beyond `maxNodes` cannot be shown: raise `maxNodes`, or use
 `treeSource` for more than 10,000 rows. In source mode it delegates to
 `revealSourceKey(key: string): Promise<boolean>`, which requests a provider reveal and focuses its
 current visible row; missing/invalid/obsolete requests resolve `false`. The provider must return a
@@ -28188,7 +28191,7 @@ labels are `aria-hidden`. With `withLabels` each range's start value and the sca
 the bar; a narrow allocation gives each end value its own space and hides the interior labels. Numbers are formatted for the effective
 locale. The scale's end value keeps its own space at the inline end, so a narrow trailing range's
 start value truncates before it instead of under it. `values`, `variants` and `markers` are owned
-collections of at most the first 10,000 entries. When the limit left values or markers out, the scale
+collections of at most the first 10,000 entries. When the limit left any of them out, the bar
 is partial: a localized notice in the `limit` part says so, and a later change of it is announced
 politely. When no range has a positive width, the `empty` part renders inside the same named
 group instead.
@@ -28410,7 +28413,8 @@ and its optional `segment-label`. `annotation` spans a labeled interval and `ann
 text appears in the `mark-label-lane`.
 `edge` marks an interval and `tick` labels an axis position. `legend` and `summary`
 describe the data. `table-disclosure` and `table-summary` style the disclosure and its
-trigger. `table` exposes the alternative view, and `empty` displays the empty state.
+trigger. `table` exposes the alternative view, and `empty` displays the empty state. `limit` is a
+localized notice shown when an assigned array exceeds the input limit of 10,000 entries or 50,000 values.
 
 **Custom properties:** Set `--lr-time-strip-height` (default `var(--lr-size-1-5rem)`)
 to change the height of each row, `--lr-time-strip-track-bg` (default `transparent`) and
@@ -28770,10 +28774,10 @@ Sorting, pagination controls, multiple series and chart styling stay with `lr-ta
 
 **Properties:**
 
-- `rows: readonly LyraDataViewRow[] = []` (attribute: false) — records, at most 10,000; assign a new
-  array to publish a change
+- `rows: readonly LyraDataViewRow[] = []` (attribute: false) — records, at most 10,000, with a
+  `limit` notice when more are assigned; assign a new array to publish a change
 - `columns: readonly LyraDataViewColumn[] = []` (attribute: false) — display order; blank and repeated
-  ids are skipped, first wins
+  ids are skipped, first wins. At most 1,000 entries are read, with a `limit` notice when more are assigned
 - `views: readonly LyraDataViewKind[] = ['table', 'bar', 'pie']` — attribute: a space-separated
   list; the table stays the fallback even when omitted. An assigned array is read once through its
   own data entries (no getters or iterators) into a frozen, deduplicated subset in table, bar, pie
@@ -28806,7 +28810,8 @@ The table shell renders on the server. Fitted chart geometry and the default exp
 
 ### CSS parts
 
-`base` is the composed `lr-widget` and `view` wraps the active view. `table` is the `lr-table`, `chart` the `lr-lite-chart`, `toolbar` the row above a chart holding the `column-picker` (`lr-select`), and `export` the header's `lr-export-button`. The `empty` part exposes custom empty content.
+`base` is the composed `lr-widget` and `view` wraps the active view. `table` is the `lr-table`, `chart` the `lr-lite-chart`, `toolbar` the row above a chart holding the `column-picker` (`lr-select`), and `export` the header's `lr-export-button`. The `empty` part exposes custom empty content. A `limit` notice below the active view says
+when `rows` or `columns` exceed their limit; views and downloads then hold only the first entries.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
 (`load-error` part), and its next update tries again.
@@ -29044,7 +29049,8 @@ scheduler.addEventListener('lr-event-move-request', (event) => {
 **Pointer** (`editable`): drag over empty time to select a range; drag an event to move it across
 times and days (all-day bars move across days); drag its bottom `event-resize-handle` to change its
 end. A press without movement selects the event. `pointercancel`, lost pointer capture and Escape
-abandon the gesture. On touch, a press on an event pans the grid (tap still selects) and a tap on
+abandon the gesture, and so does a change of the view, date, time zone, week start or visible hours,
+which also puts a picked-up event back. On touch, a press on an event pans the grid (tap still selects) and a tap on
 empty time requests a one-slot event; move and resize on touch through the keyboard model or your
 own controls.
 
@@ -29131,7 +29137,9 @@ root and trees deeper than 32 levels attach deeper tasks at level 32. A parent w
 dates spans its children; its progress without its own value is its leaves' progress weighted by
 duration (milestones weigh nothing). Every civil day is one equal-width unit, so daylight-saving
 days do not change the geometry. Input keeps the first 10,000 records; a localized `limit` notice
-reports the rest. Assign a new array to update.
+reports the rest, and another one appears when `resources` or `columns` exceed
+their limit and the current view shows them. Assign a
+new array to update.
 
 **Types** (import from `@aceshooting/lyra-ui/components/lr-gantt.js`):
 
@@ -29735,7 +29743,8 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
   its content, and the chart makes room for it.
 
 **Getters:** `matchCount` (number of nodes matching a non-empty `query`), `dataTruncated` (whether
-normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit records).
+normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit records). When the input limit of 10,000 entries cuts `dottedLinks`, a second
+`limit` notice says so.
 
 **Methods:** `focusNode(key)` (expands ancestors, centers the node, focuses its `treeitem`),
 `expandAll()`, `collapseAll()`, `expandTo(key)`, `zoomIn()`, `zoomOut()`, `resetZoom()`,
@@ -36105,7 +36114,8 @@ sink. Accepted move/resize success is appended only after a later controlled `la
 contains the requested target geometry; ignoring a request never announces a change that did not
 happen. All feedback remains silent while the grid or a composed ancestor is excluded from the
 accessibility tree.
-**Slots:** `cell-{cellId}`. **CSS parts:** `base`, `cell`, `empty`, `resize-handle`, `live-region` (an
+**Slots:** `cell-{cellId}`. **CSS parts:** `load-error` (shown while the code of a
+default cell cannot be loaded), `base`, `cell`, `empty`, `resize-handle`, `live-region` (an
 `aria-hidden` shadow mirror of the latest spoken message). A host `aria-describedby` is projected onto the `base` region.
 
 `layout` is normalized into an immutable snapshot before rendering; assigning the same array again is
@@ -52941,7 +52951,9 @@ deprecated alias.
 `play(): Promise<void>` applies a pending source assignment before starting native playback and
 returns the native promise, including any rejection. While the player is not in a document it resolves
 without playing. It also applies pending media when called
-on a connected player before its first render settles. Call `player.play()` immediately after
+on a connected player before its first render settles. On a server-rendered player whose code
+is still loading, it waits for the first update and then plays; `pause()` ends that request, and so does
+a source that differs by then. Call `player.play()` immediately after
 assigning `player.src` from a click handler and handle rejection as usual. `pause()`,
 `togglePlay()` (alias `toggle()`, matching `lr-av-player`), `toggleMute()`, `seek(time)`, `setPlaybackRate(rate)`, and `setVolume(volume)` proxy
 finite, clamped media state; `requestFullscreen()` and `exitFullscreen()` preserve the platform
@@ -57656,7 +57668,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   this remembered preference and controls visibility by index until the next legend interaction.
   Categories appear in the order of their first in-range sample.
 - `withoutLimitSummary: boolean = false` (attribute `without-limit-summary`, reflected) visually
-  hides the `limit` notice: the distribution summary or the retained-samples notice. It stays
+  hides the `limit` notice: the distribution summary, and the notice that samples, zones or category
+  colors beyond the input limit were left out. It stays
   available to assistive technology, either in the description of the plot or as a visually hidden notice. Announcements are unchanged.
 - `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
   `LyraHistogramZone { readonly from: number; readonly color: string }`.
@@ -57873,7 +57886,7 @@ its builtin renderer:
 (`without-limit-summary`, reflected; the notice stays assistive-only), and
 `roundedBars: boolean = false` (`rounded-bars`). The limits, precedence (`distribution`, then
 `samples`, then `values`), unavailable states and the 64-category / 40,000-cell matrix ceiling
-are those documented for `lr-histogram`.
+are those documented for `lr-histogram`, and so is the `limit` notice for data that an input limit left out.
 
 **Chart properties:** `label: string | null = null`, `description: string | null = null`,
 `height: string = '280px'`, `xLabel: string | null = null` (`x-label`),
@@ -66928,7 +66941,7 @@ navigation. A standalone `lr-toggle` (pin, read aloud) is a `LyraToolbarActionPr
 toolbar's single roving stop through its internal button; an `lr-toggle-group` slotted here keeps its
 own tab stop, and its toggles contribute no actions while grouped.
 
-**CSS parts:** `base` (the toolbar, `role="toolbar"`), `copy-button` (the embedded
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded), `base` (the toolbar, `role="toolbar"`), `copy-button` (the embedded
 `lr-copy-button`), `regenerate-button`, `edit-button`,
 `regenerate-button-control` / `edit-button-control` (each built-in action's own native `<button>` —
 as of 16.0.0 both are composed `<lr-icon-button>`s, so `--lr-icon-button-*` retunes them and the
@@ -79658,7 +79671,7 @@ region. Initial empty content, loading intermediates, and reconnects are not rep
 
 **Slots:** none.
 
-**CSS parts:** `base`, `error` (neutral visible message while `errorText` is non-empty), `spinner`
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded), `base`, `error` (neutral visible message while `errorText` is non-empty), `spinner`
 (initial-load `lr-spinner`, while `loading` and `chunks` is still empty; also replaces the
 `load-more` button while `loading`), `empty` (when `chunks` is
 empty and neither `errorText` nor `loading` is set), `row` (a plain element in this shadow root below the

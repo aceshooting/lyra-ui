@@ -69,7 +69,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, titik embedding {index}',
   embeddingExplorerPointLimit: 'Memaparkan {shown} daripada {total} titik.',
   knowledgeBaseAdminLabel: 'Pentadbiran pangkalan pengetahuan',
-  knowledgeBaseAdminInputLimit: '{collection}: Hanya {count} entri pertama daripada {total} dikekalkan.',
   knowledgeBaseAdminSourcesTab: 'Sumber',
   knowledgeBaseAdminIngestionTab: 'Pemerolehan data',
   graphMissingLibrary: 'Komponen ini memerlukan pakej pilihan "d3" dipasang untuk memaparkan graf.',

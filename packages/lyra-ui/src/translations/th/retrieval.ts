@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, จุด embedding {index}',
   embeddingExplorerPointLimit: 'กำลังแสดง {shown} จาก {total} จุด',
   knowledgeBaseAdminLabel: 'การจัดการฐานความรู้',
-  knowledgeBaseAdminInputLimit: '{collection}: เก็บไว้เพียง {count} รายการแรกจาก {total} รายการ',
   knowledgeBaseAdminSourcesTab: 'แหล่งที่มา',
   knowledgeBaseAdminIngestionTab: 'การนำเข้าข้อมูล',
   graphMissingLibrary: 'คอมโพเนนต์นี้ต้องติดตั้งแพ็กเกจเสริม "d3" เพื่อแสดงกราฟ',

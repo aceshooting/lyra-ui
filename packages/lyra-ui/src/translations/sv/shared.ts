@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Karta',
   select: 'Välj',
   sourceListDefaultLabel: 'Källor',
+  knowledgeBaseAdminInputLimit: '{collection}: endast de första {count} av {total} posterna bevaras.',
   thinkingPanelLabel: 'Tänker',
   promptQueueAttachmentLimit: 'Visar {shown} av {total} bevarade bilagor.',
   taskListLabel: 'Uppgifter',

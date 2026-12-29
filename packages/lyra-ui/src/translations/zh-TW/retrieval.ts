@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}，第{index}個嵌入點',
   embeddingExplorerPointLimit: '已顯示{shown}/{total}個點。',
   knowledgeBaseAdminLabel: '知識庫管理',
-  knowledgeBaseAdminInputLimit: '{collection}：僅保留 {total} 個項目中的前 {count} 個。',
   knowledgeBaseAdminSourcesTab: '來源',
   knowledgeBaseAdminIngestionTab: '攝取',
   graphMissingLibrary: '此元件需要安裝選用的 "d3" 套件才能繪製圖譜。',

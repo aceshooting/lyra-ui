@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Kaart',
   select: 'Selecteren',
   sourceListDefaultLabel: 'Bronnen',
+  knowledgeBaseAdminInputLimit: '{collection}: alleen de eerste {count} van {total} vermeldingen worden bewaard.',
   thinkingPanelLabel: 'Redenering',
   promptQueueAttachmentLimit: 'Toont {shown} van {total} bewaarde bijlagen.',
   taskListLabel: 'Taken',

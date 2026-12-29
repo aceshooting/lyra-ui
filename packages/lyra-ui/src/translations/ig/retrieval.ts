@@ -69,7 +69,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, ntụpọ ntinye vector {index}',
   embeddingExplorerPointLimit: 'A na-egosi ntụpọ {shown} n’ime {total}.',
   knowledgeBaseAdminLabel: 'Nlekọta ebe nchekwa ihe ọmụma',
-  knowledgeBaseAdminInputLimit: '{collection}: Naanị ndekọ {count} mbụ n\'ime {total} ka a na-edobe.',
   knowledgeBaseAdminSourcesTab: 'Isi mmalite',
   knowledgeBaseAdminIngestionTab: 'Ntinye data',
   graphMissingLibrary: 'Akụkụ a chọrọ ka etinye ngwungwu nhọrọ "d3" iji gosipụta graf.',

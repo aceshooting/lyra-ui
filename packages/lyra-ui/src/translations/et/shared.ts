@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Kaart',
   select: 'Vali',
   sourceListDefaultLabel: 'Allikad',
+  knowledgeBaseAdminInputLimit: '{collection}: säilitatakse ainult esimesed {count} kirjet {total}-st.',
   thinkingPanelLabel: 'Arutluskäik',
   promptQueueAttachmentLimit: 'Kuvatakse {shown} säilitatud manust {total}-st.',
   taskListLabel: 'Ülesanded',

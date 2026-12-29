@@ -69,7 +69,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}、埋め込みの点 {index}',
   embeddingExplorerPointLimit: '{total} 件中 {shown} 件の点を表示しています。',
   knowledgeBaseAdminLabel: 'ナレッジベースの管理',
-  knowledgeBaseAdminInputLimit: '{collection}：{total}件の項目のうち、先頭の{count}件のみ保持されます。',
   knowledgeBaseAdminSourcesTab: 'ソース',
   knowledgeBaseAdminIngestionTab: '取り込み',
   graphMissingLibrary: 'このコンポーネントでグラフを表示するには、オプションの "d3" パッケージをインストールしてください。',

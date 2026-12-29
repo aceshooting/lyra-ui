@@ -134,6 +134,7 @@ const strings: LyraLocaleStrings = {
   map: '地図',
   select: '選択',
   sourceListDefaultLabel: '出典',
+  knowledgeBaseAdminInputLimit: '{collection}：{total}件の項目のうち、先頭の{count}件のみ保持されます。',
   thinkingPanelLabel: '思考',
   promptQueueAttachmentLimit: '保持された{total}件の添付ファイルのうち、{shown}件を表示しています。',
   taskListLabel: 'タスク',

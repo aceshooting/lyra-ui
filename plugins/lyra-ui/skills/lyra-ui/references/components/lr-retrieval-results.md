@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 35 parts, 2 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 36 parts, 2 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `row-body`: `--lr-retrieval-results-selected-border-color`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -225,7 +225,7 @@ region. Initial empty content, loading intermediates, and reconnects are not rep
 
 **Slots:** none.
 
-**CSS parts:** `base`, `error` (neutral visible message while `errorText` is non-empty), `spinner`
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded), `base`, `error` (neutral visible message while `errorText` is non-empty), `spinner`
 (initial-load `lr-spinner`, while `loading` and `chunks` is still empty; also replaces the
 `load-more` button while `loading`), `empty` (when `chunks` is
 empty and neither `errorText` nor `loading` is set), `row` (a plain element in this shadow root below the

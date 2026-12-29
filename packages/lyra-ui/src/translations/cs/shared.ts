@@ -152,6 +152,7 @@ const strings: LyraLocaleStrings = {
   map: 'Mapa',
   select: 'Vybrat',
   sourceListDefaultLabel: 'Zdroje',
+  knowledgeBaseAdminInputLimit: '{collection}: uchovává se pouze prvních {count} z {total} záznamů.',
   thinkingPanelLabel: 'Uvažování',
   promptQueueAttachmentLimit: 'Zobrazuje se {shown} z {total} uchovaných příloh.',
   taskListLabel: 'Úkoly',

@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, ఎంబెడ్డింగ్ బిందువు {index}',
   embeddingExplorerPointLimit: 'మొత్తం {total} బిందువులలో {shown} చూపబడుతున్నాయి.',
   knowledgeBaseAdminLabel: 'నాలెడ్జ్ బేస్ నిర్వహణ',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} నమోదుల్లో మొదటి {count} మాత్రమే నిల్వ ఉంచబడతాయి.',
   knowledgeBaseAdminSourcesTab: 'మూలాలు',
   knowledgeBaseAdminIngestionTab: 'సేకరణ',
   graphMissingLibrary: 'గ్రాఫ్‌ను చూపించడానికి ఈ కాంపోనెంట్‌లో ఐచ్ఛిక "d3" ప్యాకేజీని ఇన్‌స్టాల్ చేయాలి.',

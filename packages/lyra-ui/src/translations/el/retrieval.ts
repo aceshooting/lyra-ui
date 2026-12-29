@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, σημείο ενσωμάτωσης {index}',
   embeddingExplorerPointLimit: 'Εμφανίζονται {shown} από {total} σημεία.',
   knowledgeBaseAdminLabel: 'Διαχείριση γνωσιακής βάσης',
-  knowledgeBaseAdminInputLimit: '{collection}: Διατηρούνται μόνο οι πρώτες {count} από τις {total} καταχωρίσεις.',
   knowledgeBaseAdminSourcesTab: 'Πηγές',
   knowledgeBaseAdminIngestionTab: 'Εισαγωγή δεδομένων',
   graphMissingLibrary: 'Για την εμφάνιση του γράφου απαιτείται το προαιρετικό πακέτο «d3».',

@@ -69,7 +69,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, titik embedding {index}',
   embeddingExplorerPointLimit: 'Nampilake {shown} saka {total} titik.',
   knowledgeBaseAdminLabel: 'Administrasi basis kawruh',
-  knowledgeBaseAdminInputLimit: '{collection}: mung {count} entri pisanan saka {total} sing disimpen.',
   knowledgeBaseAdminSourcesTab: 'Sumber',
   knowledgeBaseAdminIngestionTab: 'Panyerapan',
   graphMissingLibrary: 'Komponen iki mbutuhake paket opsional "d3" supaya bisa nggambar graf.',

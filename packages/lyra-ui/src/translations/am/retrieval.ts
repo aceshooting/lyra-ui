@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}፣ የኤምቤዲንግ ነጥብ {index}',
   embeddingExplorerPointLimit: 'ከ{total} ነጥቦች {shown} እየታዩ ነው።',
   knowledgeBaseAdminLabel: 'የእውቀት መሠረት አስተዳደር',
-  knowledgeBaseAdminInputLimit: '{collection}፦ ከ{total} ግቤቶች የመጀመሪያዎቹ {count} ብቻ ይቀመጣሉ።',
   knowledgeBaseAdminSourcesTab: 'ምንጮች',
   knowledgeBaseAdminIngestionTab: 'ማስገባት',
   graphMissingLibrary: 'ግራፉን ለማሳየት ይህ ክፍል አማራጭ "d3" ጥቅል እንዲጫን ይፈልጋል።',

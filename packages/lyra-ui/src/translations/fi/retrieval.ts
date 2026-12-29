@@ -70,7 +70,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, upotuspiste {index}',
   embeddingExplorerPointLimit: 'Näytetään {shown}/{total} pistettä.',
   knowledgeBaseAdminLabel: 'Tietämyskannan hallinta',
-  knowledgeBaseAdminInputLimit: '{collection}: Vain ensimmäiset {count} merkintää yhteensä {total} merkinnästä säilytetään.',
   knowledgeBaseAdminSourcesTab: 'Lähteet',
   knowledgeBaseAdminIngestionTab: 'Tuonti',
   graphMissingLibrary: 'Tämä komponentti tarvitsee valinnaisen ”d3”-paketin graafin piirtämiseen.',

@@ -43,7 +43,8 @@ snapshot of at most the first 10,000 source positions, and the getters return th
 Mutating the caller's array afterwards has no effect; assign a new array to publish a change.
 Validation runs synchronously over the admitted positions, resolves at most the first 501 valid
 stages to detect overflow and renders at most 500. A `stages` source longer than 10,000 positions
-shows a localized `limit` notice with the admitted and source counts.
+shows a localized `limit` notice with the admitted and source counts. A `comparison` source over the
+limit shows a general `limit` notice.
 
 **Properties:**
 
@@ -83,7 +84,8 @@ stage's share is still measured against the true first stage regardless of trunc
 **CSS parts:** `base`, `stages` (the `<ol>`), `stage`, `dropoff`, `stage-header`, `stage-label`,
 `stage-value`, `stage-share`, `comparison-value`, `track`, `bar`, `bar-overflow` (a second token on
 `bar` when the stage exceeds the first stage), `comparison-bar`, `empty`, `limit` (localized notice
-shown when `stages` exceeds the 500-stage render ceiling or the 10,000-position admission bound)
+shown when `stages` exceeds the 500-stage render ceiling or the 10,000-position admission bound, or
+`comparison` exceeds that bound)
 
 **Themeable custom properties:** `--lr-funnel-bar-color` (default `var(--lr-color-brand)`),
 `--lr-funnel-comparison-color` (default `var(--lr-color-border-strong)`), `--lr-funnel-track-color`

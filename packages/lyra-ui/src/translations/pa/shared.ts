@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'ਨਕਸ਼ਾ',
   select: 'ਚੁਣੋ',
   sourceListDefaultLabel: 'ਸਰੋਤ',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} ਐਂਟਰੀਆਂ ਵਿੱਚੋਂ ਸਿਰਫ਼ ਪਹਿਲੀਆਂ {count} ਰੱਖੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।',
   thinkingPanelLabel: 'ਸੋਚ ਰਿਹਾ ਹੈ',
   promptQueueAttachmentLimit: 'ਰੱਖੇ {total} ਅਟੈਚਮੈਂਟਾਂ ਵਿੱਚੋਂ {shown} ਦਿਖਾਏ ਜਾ ਰਹੇ ਹਨ।',
   taskListLabel: 'ਕੰਮ',

@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, {index}. gömme noktası',
   embeddingExplorerPointLimit: '{total} noktadan {shown} tanesi gösteriliyor.',
   knowledgeBaseAdminLabel: 'Bilgi tabanı yönetimi',
-  knowledgeBaseAdminInputLimit: '{collection}: {total} kaydın yalnızca ilk {count} tanesi saklanıyor.',
   knowledgeBaseAdminSourcesTab: 'Kaynaklar',
   knowledgeBaseAdminIngestionTab: 'Veri alımı',
   graphMissingLibrary: 'Çizgeyi görüntülemek için bu bileşenin isteğe bağlı “d3” paketine ihtiyacı vardır.',

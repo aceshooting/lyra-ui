@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'మ్యాప్',
   select: 'ఎంచుకోండి',
   sourceListDefaultLabel: 'మూలాలు',
+  knowledgeBaseAdminInputLimit: '{collection}: {total} నమోదుల్లో మొదటి {count} మాత్రమే నిల్వ ఉంచబడతాయి.',
   thinkingPanelLabel: 'ఆలోచన',
   promptQueueAttachmentLimit: 'నిల్వ ఉంచిన {total} జోడింపుల్లో {shown} చూపబడుతున్నాయి.',
   taskListLabel: 'పనులు',

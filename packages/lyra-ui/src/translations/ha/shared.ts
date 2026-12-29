@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Taswira',
   select: 'Zaɓa',
   sourceListDefaultLabel: 'Madogara',
+  knowledgeBaseAdminInputLimit: '{collection}: shigarwa {count} na farko daga cikin {total} kawai ake riƙewa.',
   thinkingPanelLabel: 'Tunani',
   promptQueueAttachmentLimit: 'Ana nuna {shown} daga cikin {total} haɗe-haɗen da aka riƙe.',
   taskListLabel: 'Ayyuka',

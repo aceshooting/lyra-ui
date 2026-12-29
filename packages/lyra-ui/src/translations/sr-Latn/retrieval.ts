@@ -71,7 +71,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, tačka ugrađivanja {index}',
   embeddingExplorerPointLimit: 'Prikazano tačaka: {shown} od {total}.',
   knowledgeBaseAdminLabel: 'Administracija baze znanja',
-  knowledgeBaseAdminInputLimit: '{collection}: zadržava se samo prvih {count} od {total} unosa.',
   knowledgeBaseAdminSourcesTab: 'Izvori',
   knowledgeBaseAdminIngestionTab: 'Unos',
   graphMissingLibrary: 'Za prikaz grafa ova komponenta zahteva instaliran opcioni paket „d3“.',

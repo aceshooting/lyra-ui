@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, punt tal-embedding {index}',
   embeddingExplorerPointLimit: 'Qed jintwerew {shown} minn {total} punti.',
   knowledgeBaseAdminLabel: 'Amministrazzjoni tal-bażi tal-għarfien',
-  knowledgeBaseAdminInputLimit: '{collection}: jinżammu biss l-ewwel {count} minn {total} entrati.',
   knowledgeBaseAdminSourcesTab: 'Sorsi',
   knowledgeBaseAdminIngestionTab: 'Inġestjoni',
   graphMissingLibrary: 'Dan il-komponent jeħtieġ il-pakkett fakultattiv "d3" installat biex juri l-graff.',

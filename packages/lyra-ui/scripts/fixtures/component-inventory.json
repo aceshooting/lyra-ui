@@ -54035,6 +54035,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "resize-handle",
             "deprecated": null
           }
@@ -56999,6 +57003,10 @@
           },
           {
             "name": "export",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -129321,6 +129329,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "regenerate-button",
             "deprecated": null
           },
@@ -171517,6 +171529,10 @@
             "deprecated": null
           },
           {
+            "name": "load-error",
+            "deprecated": null
+          },
+          {
             "name": "load-more",
             "deprecated": null
           },
@@ -208894,6 +208910,10 @@
           },
           {
             "name": "legend",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {

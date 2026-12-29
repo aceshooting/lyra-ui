@@ -67,7 +67,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, qabxii embedding {index}',
   embeddingExplorerPointLimit: 'Qabxiilee {total} keessaa {shown} agarsiisaa jira.',
   knowledgeBaseAdminLabel: 'Kuusaa beekumsaa bulchi',
-  knowledgeBaseAdminInputLimit: '{collection}: galmeewwan {total} keessaa kan jalqabaa {count} qofa kuufamu.',
   knowledgeBaseAdminSourcesTab: 'Maddoota',
   knowledgeBaseAdminIngestionTab: 'Galchuu',
   graphMissingLibrary: 'Giraaficha agarsiisuuf kutaan kun paakeejii filannoo "d3" fe\'amee qabaachuu barbaada.',

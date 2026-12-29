@@ -73,7 +73,6 @@ const strings: LyraLocaleStrings = {
   embeddingExplorerPoint: '{label}, pointe leabaithe {index}',
   embeddingExplorerPointLimit: 'Pointí á dtaispeáint: {shown} as {total}.',
   knowledgeBaseAdminLabel: 'Riarachán an bhunachair eolais',
-  knowledgeBaseAdminInputLimit: '{collection}: ní choinnítear ach an chéad {count} as {total} iontráil.',
   knowledgeBaseAdminSourcesTab: 'Foinsí',
   knowledgeBaseAdminIngestionTab: 'Ionghabháil',
   graphMissingLibrary: 'Teastaíonn an pacáiste roghnach "d3" ón gcomhpháirt seo chun an graf a rindreáil.',

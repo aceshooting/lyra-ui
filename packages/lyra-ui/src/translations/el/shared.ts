@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   map: 'Χάρτης',
   select: 'Επιλογή',
   sourceListDefaultLabel: 'Πηγές',
+  knowledgeBaseAdminInputLimit: '{collection}: Διατηρούνται μόνο οι πρώτες {count} από τις {total} καταχωρίσεις.',
   thinkingPanelLabel: 'Σκέψη',
   promptQueueAttachmentLimit: 'Εμφανίζονται {shown} από τα {total} διατηρημένα συνημμένα.',
   taskListLabel: 'Εργασίες',
