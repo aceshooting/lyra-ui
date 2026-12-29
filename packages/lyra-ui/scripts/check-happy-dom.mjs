@@ -91,6 +91,27 @@ try {
   }
   assert.ok(card.shadowRoot?.childNodes.length > 0, 'a scope-marked component renders in an application shadow root');
   assert.equal(root.adoptedStyleSheets.length, 1, 'the component reuses the root token provider');
+  // An application's own root with its own adopted sheet around a theme scope takes the full stylesheet scan.
+  await import('../dist/internal/document-tokens-fallback.js');
+  const appRoot = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  const appSheet = new CSSStyleSheet();
+  appSheet.replaceSync('p{color:red}');
+  appRoot.adoptedStyleSheets = [appSheet];
+  const themeScope = appRoot.appendChild(document.createElement('div'));
+  themeScope.setAttribute('data-lr-theme-scope', '');
+  const scopedCard = themeScope.appendChild(document.createElement('lr-card'));
+  await scopedCard.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual(errors.map(String), [], 'a component renders in a theme scope beside an adopted application sheet');
+  const { DOCUMENT_TOKEN_CSS } = await import('../dist/internal/document-token-css.generated.js');
+  for (const [media, sheetCount] of [['', 1], ['print', 2]]) {
+    const providerRoot = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    const provider = new CSSStyleSheet({ media });
+    provider.replaceSync(DOCUMENT_TOKEN_CSS);
+    providerRoot.adoptedStyleSheets = [provider];
+    adoptLyraTokens(providerRoot);
+    assert.equal(providerRoot.adoptedStyleSheets.length, sheetCount, `a token sheet for "${media}" counts only where it applies`);
+  }
   const directionHost = document.createElement('div');
   directionHost.dir = 'rtl';
   const directionCard = document.createElement('lr-card');

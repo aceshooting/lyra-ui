@@ -150,12 +150,18 @@ function mediaApplies(
   return view && typeof view.matchMedia === 'function' ? matches(view, media) : /\bscreen\b/.test(media);
 }
 
+/** The media condition of a sheet; happy-dom keeps it as a plain string. */
+function sheetMedia(sheet: CSSStyleSheet): string {
+  const media: MediaList | string = sheet.media;
+  return typeof media === 'string' ? media : media.mediaText;
+}
+
 /** Whether a top-level sheet applies in `scope`, as the sheet of a connected element or as an adopted one. */
 function sheetApplies(scope: Document | ShadowRoot, sheet: CSSStyleSheet, matches?: Parameters<typeof mediaApplies>[2]): boolean {
   if (sheet.disabled) return false;
   const owner = sheet.ownerNode as (Node & { readonly sheet?: StyleSheet | null }) | null;
   if (owner ? !owner.isConnected || ('sheet' in owner && owner.sheet !== sheet) : !scope.adoptedStyleSheets.includes(sheet)) return false;
-  return mediaApplies(sheet.media.mediaText, (owner?.ownerDocument ?? documentOf(scope)).defaultView, matches);
+  return mediaApplies(sheetMedia(sheet), (owner?.ownerDocument ?? documentOf(scope)).defaultView, matches);
 }
 
 function fastProvides(doc: Document, sheet: CSSStyleSheet): boolean {
@@ -329,7 +335,7 @@ function probeStatic(doc: Document, state: DocumentLayerState, initial: boolean)
     state.provider = sheet;
     state.unreadableProvider = false;
     // The runtime watches the media query, which can stop to match.
-    if (!/^(?:all)?$/.test(sheet.media.mediaText)) void loadFallback((rt) => rt.verifyDocument(doc, state, 'load'));
+    if (!/^(?:all)?$/.test(sheetMedia(sheet))) void loadFallback((rt) => rt.verifyDocument(doc, state, 'load'));
     return;
   }
   const found = resolvedSentinel(doc);

@@ -372,6 +372,10 @@ const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
 - **Scrollable regions** get their `tabindex`, `role` and scroll edges up to one frame after `updateComplete`. Let tests wait
   for the attribute itself.
 
+- **Generated chart descriptions** say "number of values 5" instead of "5 values". Update tests that compare the text.
+- **`resolveLyraString(host, key)`** needs a real element as its host. A plain object with a `getAttribute` method no longer
+  works, in tests either.
+
 ### Tables, trees and transcripts
 
 - **`lr-claim-evidence`** shows the first 20 citations of a claim, and up to 500 of the selected claim. The user can show the
