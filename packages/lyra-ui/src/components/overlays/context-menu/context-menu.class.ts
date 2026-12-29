@@ -4,6 +4,7 @@ import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import {
@@ -19,7 +20,9 @@ import { requiredSizeConverter, type LyraSize } from '../../../internal/variants
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../overlay/dropdown.class.js';
 import { styles } from './context-menu.styles.js';
-import { attributeOf, getRootNodeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import {
+  attributeOf, boundingRectOf, getRootNodeOf, isConnectedOf, localNameOf, memberOf, ownerDocumentOf, parentNodeOf, safeNodeType,
+} from '../../../internal/safe-dom-read.js';
 import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -128,6 +131,16 @@ function firstElement(path: readonly EventTarget[]): Element {
   return path.find(isElementNode)!;
 }
 
+function anchorBounds(element: Element): DOMRect {
+  return typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : boundingRectOf(element);
+}
+
+// Floating UI reads ownerDocument directly on a virtual point's context element. Track a form
+// ourselves in startWatching() so fields with that name cannot prevent the point from opening.
+function menuPoint(x: number, y: number, anchor?: Element): LyraContextMenuPoint {
+  return anchor && localNameOf(anchor) !== 'form' ? { x, y, contextElement: anchor } : { x, y };
+}
+
 function isEditableTarget(element: Element): boolean {
   if (element.localName === 'input' || element.localName === 'textarea') return true;
   return isHtmlElement(element) && element.isContentEditable;
@@ -233,10 +246,21 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    *  `aria-label`, then this, then the localized "Menu". An empty value behaves like unset. */
   @property({ converter: optionalStringConverter }) label?: string;
 
+  private _disabled = false;
   /** Stops every gesture from opening the menu and leaves native events alone. Becoming disabled
    *  while open closes the menu.
    *  @default false */
-  @property({ type: Boolean, reflect: true }) disabled = false;
+  @property({ type: Boolean, reflect: true })
+  get disabled(): boolean { return this._disabled; }
+  set disabled(value: boolean) {
+    const old = this._disabled;
+    this._disabled = value;
+    if (value) {
+      this.queuedOpen = undefined;
+      this.cancelPress();
+    }
+    this.requestUpdate('disabled', old);
+  }
 
   /** Density propagated to the directly owned rows. */
   @property({ reflect: true, converter: requiredSizeConverter })
@@ -304,10 +328,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
         setCustomState(this.contextMenuInternals, 'open', true);
       }
       if (options?.returnFocusTo) this.returnFocusTo = options.returnFocusTo;
-      this.shell?.showAt(
-        { x: point.x, y: point.y, contextElement },
-        { returnFocusTo: this.returnFocusTo },
-      );
+      this.shell?.showAt(menuPoint(point.x, point.y, contextElement), { returnFocusTo: this.returnFocusTo });
       if (contextElement) this.startWatching(contextElement);
       else this.stopWatching();
       return;
@@ -329,7 +350,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
     this.queuedOpen = undefined;
     this.preflight.coalesce(false);
-    return this.shell?.hide(options) ?? Promise.resolve();
+    return this.shell?.hide?.(options) ?? Promise.resolve();
   }
 
   private get resolvedLabel(): string {
@@ -363,20 +384,23 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
+    const shell = this.shell;
+    if (!shell) return;
+    if (typeof shell.showAt === 'function') this.openQueued();
+    else {
+      // A scoped definition can arrive after this render, or never arrive at all.
+      const menu = new WeakRef(this);
+      void ownRegistry(shell)?.whenDefined(shell.localName).then(() => menu.deref()?.openQueued());
+    }
+  }
+
+  private openQueued(): void {
     if (!this.queuedOpen) return;
-    void this.shell?.updateComplete.then(() => {
+    void this.shell?.updateComplete?.then(() => {
       const request = this.queuedOpen;
       this.queuedOpen = undefined;
       if (request) this.requestOpen(request);
     });
-  }
-
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    if (changed.has('disabled') && this.disabled) {
-      this.cancelPress();
-      this.queuedOpen = undefined;
-    }
   }
 
   // ---- gesture arbitration -------------------------------------------------------------------
@@ -448,7 +472,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     }
     const path = event.composedPath();
     const target = firstElement(path);
-    const rect = target.getBoundingClientRect();
+    const rect = anchorBounds(target);
     const pointInside =
       event.clientX >= rect.left - 1 &&
       event.clientX <= rect.right + 1 &&
@@ -487,7 +511,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const [x, y] = this.elementPoint(anchor);
     if (this.open) {
       event.preventDefault();
-      this.shell?.showAt({ x, y, contextElement: anchor }, { returnFocusTo: this.returnFocusTo });
+      this.shell?.showAt(menuPoint(x, y, anchor), { returnFocusTo: this.returnFocusTo });
       this.startWatching(anchor);
       this.gesture = { kind: 'keyboard', vetoed: false, until: now() + GESTURE_WINDOW_MS };
       return;
@@ -646,8 +670,8 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const shell = this.shell;
     if (this.disabled || !this.isConnected || this.open) return false;
     request = { ...request, returnFocusTo: request.returnFocusTo ?? this.relatedFocusTarget(request) };
-    if (!shell || this.queuedOpen) {
-      this.queuedOpen = request;
+    if (!shell || typeof shell.showAt !== 'function' || this.queuedOpen) {
+      if (request.source === 'programmatic') this.queuedOpen = request;
       return false;
     }
     this.pendingOpen = request;
@@ -671,10 +695,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const { x, y, anchor, returnFocusTo } = accepted;
     this.expectingInnerShow = true;
     try {
-      shell.showAt(
-        { x, y, contextElement: anchor },
-        { returnFocusTo },
-      );
+      shell.showAt(menuPoint(x, y, anchor), { returnFocusTo });
     } finally {
       this.expectingInnerShow = false;
     }
@@ -692,7 +713,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const ownerDocument = this.ownerDocument;
     const active = activeFocusFromHost(this);
     if (!isHtmlElement(active) || active === ownerDocument.body) return undefined;
-    if (active.ownerDocument !== ownerDocument) return undefined;
+    if (ownerDocumentOf(active) !== ownerDocument) return undefined;
     if (composedContains(this, active)) return active;
     if (
       request.source === 'programmatic' &&
@@ -706,7 +727,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
 
   /** The inline-start/bottom corner of the element's visible rect, clamped to the viewport. */
   private elementPoint(anchor: Element): [number, number] {
-    const rect = anchor.getBoundingClientRect();
+    const rect = anchorBounds(anchor);
     const root = this.ownerDocument.documentElement;
     const width = root.clientWidth;
     const height = root.clientHeight;
@@ -774,15 +795,16 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    *  anchor that is already detached has nothing to track, so the menu simply stays at its point. */
   private startWatching(anchor: Element): void {
     this.stopWatching();
-    if (!anchor.isConnected) return;
-    const ownerDocument = anchor.ownerDocument;
+    if (!isConnectedOf(anchor)) return;
+    const ownerDocument = ownerDocumentOf(anchor);
+    if (!ownerDocument) return;
     const view = ownerDocument.defaultView;
     this.anchorElement = anchor;
-    this.anchorRect = anchor.getBoundingClientRect();
+    this.anchorRect = anchorBounds(anchor);
     const onScroll = (event: Event): void => {
       const target = event.target;
       const qualifies =
-        (target as Node | null)?.nodeType === 9 ||
+        safeNodeType(target) === 9 ||
         (isElementNode(target) && composedContains(target, anchor));
       if (qualifies) this.checkAnchor(anchor);
     };
@@ -809,7 +831,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     // moves while the anchor stays connected rebinds the chain.
     const Observer = view?.MutationObserver;
     const observer = Observer ? new Observer(() => {
-      if (!anchor.isConnected) this.checkAnchor(anchor);
+      if (!isConnectedOf(anchor)) this.checkAnchor(anchor);
       else {
         observeChain();
         listenForScroll();
@@ -842,9 +864,9 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
 
   private checkAnchor(anchor: Element): void {
     if (!this.open || this.anchorElement !== anchor) return;
-    if (anchor.isConnected) {
+    if (isConnectedOf(anchor)) {
       const baseline = this.anchorRect;
-      const current = anchor.getBoundingClientRect();
+      const current = anchorBounds(anchor);
       if (
         baseline &&
         Math.abs(current.left - baseline.left) <= ANCHOR_MOVE_TOLERANCE_PX &&
@@ -867,13 +889,13 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     } finally {
       this.closingForMove = false;
     }
-    if (!shell.open && focusWasInMenu && returnFocusTo?.isConnected && returnFocusTo.ownerDocument === this.ownerDocument) {
+    if (!shell.open && focusWasInMenu && returnFocusTo && isConnectedOf(returnFocusTo) && ownerDocumentOf(returnFocusTo) === this.ownerDocument) {
       // An lr-hide listener may already have moved focus somewhere deliberate; restore only focus
       // that the close dropped or left inside the closed menu.
       const ownerDocument = this.ownerDocument;
       const active = activeFocusFromHost(this);
       const dropped = active === null || active === ownerDocument.body || active === ownerDocument.documentElement;
-      if (dropped || composedContains(shell, active)) returnFocusTo.focus({ preventScroll: true });
+      if (dropped || composedContains(shell, active)) memberOf(returnFocusTo, 'focus').call(returnFocusTo, { preventScroll: true });
     }
   }
 

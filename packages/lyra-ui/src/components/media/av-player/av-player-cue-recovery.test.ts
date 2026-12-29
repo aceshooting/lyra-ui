@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, waitUntil } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { AvCueSourceController } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
@@ -120,3 +120,42 @@ describe('av cue source recovery', () => {
     } finally { test.dispose(); }
   });
 });
+
+for (const failure of ['rejected', 'malformed'] as const) {
+  it(`clears the stale cue after a slow ${failure} answer and retries only for new times`, async () => {
+    const test = setup();
+    const base = source();
+    const asked: number[] = [];
+    let unavailableBeforeRetry = false;
+    let release: (() => void) | undefined;
+    try {
+      test.control.bind(source({ activeAt: (time, request) => {
+        asked.push(time);
+        if (time === 11) return new Promise((resolve, reject) => {
+          release = () => failure === 'rejected' ? reject(new Error('offline'))
+            : resolve({ index: null, cue: null, validFrom: 0, validUntil: 1 });
+        });
+        if (time === 12) {
+          unavailableBeforeRetry = test.control.unavailable && !test.control.active;
+          throw new Error('offline');
+        }
+        return base.activeAt(time, request);
+      } }), () => true);
+      test.control.updateTime(1);
+      await waitUntil(() => test.control.active !== undefined);
+      test.control.updateTime(11);
+      await waitUntil(() => release !== undefined);
+      test.control.updateTime(12);
+      release!();
+      await waitUntil(() => asked.length === 3 && test.control.unavailable);
+      expect(unavailableBeforeRetry).to.equal(true);
+      expect(test.control.active).to.equal(undefined);
+      test.control.updateTime(12);
+      await aTimeout(0);
+      test.control.updateTime(13);
+      await waitUntil(() => test.control.active?.index === 1);
+      expect(test.control.unavailable).to.equal(false);
+      expect(asked).to.deep.equal([1, 11, 12, 13]);
+    } finally { test.dispose(); }
+  });
+}

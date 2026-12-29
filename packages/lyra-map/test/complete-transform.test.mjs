@@ -269,7 +269,7 @@ test('a setStyle() call made inside transformStyle or a validation error wins ov
     const heads = ['    setStyle(style: ', '    async _diffStyle(style: ', '    async _updateDiff(style: '];
     const Target = new Function('isAbortError', 'warnOnce', 'ErrorEvent', 'ensureError', `return ${strip(`(class {${heads.map((head) => method('ui/map.ts', head)).join('\n')}})`)}`)(
       isAbortError, (message) => assert.fail(message), class { constructor(error) { this.error = error; } }, (error) => error);
-    const style = Object.assign(new Style(), { _checkLoaded() {}, fire() {}, serialize: () => ({}), _getOperationsToPerform: () => ({ operations: [() => {}], unimplemented: [] }) });
+    const style = Object.assign(new Style(), { _loaded: true, _checkLoaded() {}, fire() {}, serialize: () => ({}), _getOperationsToPerform: () => ({ operations: [() => {}], unimplemented: [] }) });
     const map = Object.assign(new Target(), { style, _styleUrl: 'start', _localIdeographFontFamily: 'serif', _update() {}, fire: (event) => errors.push(event.error), _updateStyle: () => assert.fail('rebuilt') });
     style.map = map;
     map.setStyle({ name: 'A', layers: [], nested: from === 'validation' }, from === 'validation' ? {} : { transformStyle: (_previous, next) => {
@@ -329,13 +329,16 @@ test('a style change that stops halfway keeps the address of the style before it
   }
 });
 
-test('a style whose transform waits for the first style yields to a newer call and to a removal', async () => {
+test('a deferred style transform snapshots its input, preserves the loading style and yields to newer calls', async () => {
   const { code } = (await drive()).get('ui/map.ts');
   const method = (head) => { const start = code.indexOf(head); assert.ok(start > 0, head); return code.slice(start, code.indexOf('\n    }\n', start) + 6); };
   const heads = ['    setStyle(style: ', '    async _diffStyle(style: ', '    async _updateDiff(style: ', '    _updateStyle(style: ', '    _commitStyle(style: '];
   const settle = async () => { for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setImmediate(resolve)); };
   const transformStyle = (_previous, next) => next;
-  for (const [how, shown, url] of [['alone', 'second.json', 'second.json'], ['object', 'object', null], ['newer call', 'third.json', 'first.json'], ['removal', undefined, undefined]]) {
+  for (const [how, shown, url] of [
+    ['alone', 'second.json', 'second.json'], ['object', 'object', null], ['default diff', 'object', null],
+    ['direct'], ['rejected'], ['newer call', 'third.json', 'first.json'], ['removal'],
+  ]) {
     const errors = [], waiting = [];
     let open, shows = 'first.json';
     const gate = new Promise((resolve) => { open = resolve; });
@@ -347,7 +350,11 @@ test('a style whose transform waits for the first style yields to a newer call a
       _remove(released) { this.released = released; }
       loadURL(next) { shows = next; }
       loadJSON(next) { shows = next.name; }
-      async setState(next) { shows = next.name; return true; }
+      async setState(next) {
+        if (!this._loaded) throw new Error('Style is not done loading.');
+        shows = next.name;
+        return true;
+      }
     }
     const Target = new Function('Style', 'getJSON', 'isAbortError', 'warnOnce', 'ErrorEvent', 'ensureError', 'beginPreparation', 'prepareReplacement', 'snapshotStyle', `return ${strip(`(class {${heads.map(method).join('\n')}})`)}`)(
       Style, async ({ url: from }) => { if (from === 'third.json') await gate; return { data: { name: from, layers: [] } }; },
@@ -357,7 +364,22 @@ test('a style whose transform waits for the first style yields to a newer call a
     const map = Object.assign(new Target(), { style: first, _styleUrl: 'first.json', _localIdeographFontFamily: 'serif', _update() {},
       fire: (event) => errors.push(event.error), _requestManager: { transformRequest: async (from) => ({ url: from }) } });
     const object = { name: 'object', layers: [] };
-    map.setStyle(how === 'object' ? object : 'second.json', { diff: false, transformStyle });
+    if (how === 'direct') {
+      map.setStyle(object);
+      object.name = 'changed later';
+      await settle();
+      assert.deepEqual([shows, map._styleUrl, errors], ['object', null, []]);
+      continue;
+    }
+    if (how === 'rejected') {
+      object.metadata = object;
+      map.setStyle(object, { diff: false, transformStyle, localIdeographFontFamily: 'monospace' });
+      assert.match(errors[0].message, /cyclic/u);
+      assert.deepEqual([map._styleUrl, map._localIdeographFontFamily], ['first.json', 'serif']);
+      continue;
+    }
+    if (how === 'default diff') map.setStyle(object, { transformStyle });
+    else map.setStyle(how === 'object' ? object : 'second.json', { diff: false, transformStyle });
     object.name = 'changed later';
     assert.equal(map._styleUrl, 'first.json', `${how}: the first style is still the one that loads`);
     if (how === 'newer call') map.setStyle('third.json');
@@ -435,7 +457,7 @@ test('only the last setStyle() call wins when style URLs settle out of order', a
         controller.signal.addEventListener('abort', () => reject(controller.signal.reason));
         fetches.set(request.url, () => resolve({ data: { name: request.url } }));
       }), isAbortError, () => {}, class { constructor(error) { this.error = error; } }, (error) => error);
-    const style = { applied: [], async setState(next) { if (next.gate) await next.gate; if (next.rebuild) throw new Error('unsupported diff'); this.applied.push(next.name); return true; } };
+    const style = { _loaded: true, applied: [], async setState(next) { if (next.gate) await next.gate; if (next.rebuild) throw new Error('unsupported diff'); this.applied.push(next.name); return true; } };
     const map = Object.assign(new Target(), {
       style, _styleUrl: 'start', _localIdeographFontFamily: 'serif', rebuilt: [], _update() {}, fire: (event) => errors.push(event.error),
       _updateStyle(next) { this._diffStyleRequest?.abort(); this.rebuilt.push(next.name); return this; },

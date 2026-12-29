@@ -55,6 +55,25 @@ function canvasPoint(graph: LyraGraph, nodeId?: string): [number, number] {
 describe('graph rendered interaction contracts', () => {
   afterEach(async () => resetMouse());
 
+  it('keeps a focused SVG link out of the tab order once it becomes invisible', async () => {
+    const first = { id: 'first', source: 'a', target: 'b' };
+    const second = { ...first, id: 'second' };
+    const graph = await readyGraph('svg', [first, second]);
+    const root = graph.shadowRoot!;
+    const links = root.querySelectorAll<SVGElement>('[part="link"]');
+    await focusByKeyboard(links[0]!);
+    await graph.updateComplete;
+    expect(links[0]!.getAttribute('tabindex')).to.equal('0');
+    graph.edges = [{ ...first, width: 0 }, second];
+    await graph.updateComplete;
+    expect(links[0]!.getAttribute('aria-hidden')).to.equal('true');
+    expect(links[0]!.hasAttribute('tabindex')).to.equal(false);
+    graph.selectedNodeIds = ['a'];
+    await graph.updateComplete;
+    expect(root.activeElement === links[1]).to.equal(true);
+    expect(links[1]!.getAttribute('tabindex')).to.equal('0');
+  });
+
   for (const predecessor of [
     { name: 'zero-width', source: 'a', target: 'b', width: 0 },
     { name: 'transparent', source: 'a', target: 'b', color: 'transparent' },

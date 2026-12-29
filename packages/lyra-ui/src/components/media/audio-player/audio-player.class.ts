@@ -533,6 +533,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   private sourceGeneration = 0;
   /** The source generation whose load failure a rejected `play()` reported before the error event. */
   private loadFailureFromPlay = -1;
+  private heldPlay?: Promise<unknown>;
   private hasCompletedInitialUpdate = false;
   private applyingUpdate = false;
   /** The list whose rows are on screen. */
@@ -599,6 +600,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.heldPlay = undefined;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -697,7 +699,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
    *  `lr-render-error` instead. Resolves without playing while the player is not in a document. */
   play(): Promise<void> {
     const held = this.commitFirstUpdate();
-    if (held) return held.then(() => this.play());
+    if (held) return this.waitForPlay(held, () => this.play());
     const audio = this.preparePlay();
     return audio ? this.startNativePlay(audio) : Promise.resolve();
   }
@@ -713,10 +715,20 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     return this.hasCompletedInitialUpdate || !held ? undefined : held;
   }
 
+  private async waitForPlay(held: Promise<unknown>, start: () => Promise<void>): Promise<void> {
+    this.heldPlay = held;
+    try {
+      await held;
+      if (this.heldPlay === held) return start();
+    } finally {
+      if (this.heldPlay === held) this.heldPlay = undefined;
+    }
+  }
+
   /** Plays, and reports a refused start with `lr-render-error` instead of rejecting. */
   private playReported(): Promise<void> {
     const held = this.commitFirstUpdate();
-    if (held) return held.then(() => this.playReported());
+    if (held) return this.waitForPlay(held, () => this.playReported());
     const audio = this.preparePlay();
     return audio ? this.invokeNativePlay(audio, this.sourceGeneration) : Promise.resolve();
   }
@@ -749,13 +761,14 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   /** Pauses playback. */
   pause(): void {
+    this.heldPlay = undefined;
     this.getAudioElement()?.pause();
   }
 
   /** Toggles between playing and paused states. A refused start is reported with `lr-render-error`
    *  and does not reject. */
   togglePlay(): Promise<void> {
-    if (this.isPlaying) {
+    if (this.isPlaying || this.heldPlay) {
       this.pause();
       return Promise.resolve();
     }
@@ -917,8 +930,13 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   }
 
   private reportUnsafeSource(): void {
+    if (!this.isConnected || this.errorCode !== 'unsafe-src') return;
+    const generation = this.sourceGeneration;
+    const source = this.activeRawSrc;
     this.emit('lr-render-error', { error: new Error('The audio source URL was rejected.'), code: 'unsafe-src' });
-    this.announce('assertive', this.localize('audioPlayerErrorLoad'));
+    if (this.isConnected && generation === this.sourceGeneration && source === this.activeRawSrc) {
+      this.announce('assertive', this.localize('audioPlayerErrorLoad'));
+    }
   }
 
   private prepareAudioSourceState(keepPendingResume: boolean): void {
@@ -941,7 +959,15 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       this.errorCode = null;
     }
     // The native pause arrives late, or not at all for a replaced URL.
-    if (wasPlaying) this.updateNotices.push(() => this.emit('lr-pause'));
+    if (wasPlaying) {
+      const generation = this.sourceGeneration;
+      const source = this.activeRawSrc;
+      this.updateNotices.push(() => {
+        if (this.isConnected && generation === this.sourceGeneration && source === this.activeRawSrc) {
+          this.emit('lr-pause');
+        }
+      });
+    }
   }
 
   private syncAudioElementSource(audio: HTMLAudioElement): void {

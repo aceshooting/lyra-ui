@@ -446,6 +446,7 @@ export class MapEngineConnection {
     view.drawingIssue = undefined;
     drawing.controller?.disposeResources();
     resources.ownedFeatures?.dispose();
+    view.imageBudgetIssue = false;
     resources.externalFeatures?.dispose();
     resources.externalSourceEffects?.dispose(); resources.externalSourceEffects = undefined;
     resources.externalStarted = false;

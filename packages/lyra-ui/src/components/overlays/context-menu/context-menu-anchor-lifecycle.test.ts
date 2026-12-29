@@ -1,9 +1,11 @@
 import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import '../../lr-context-menu.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../../utilities/scoped-registry.js';
+import { LyraContextMenu, type LyraContextMenuShowDetail } from '../../lr-context-menu.js';
+import { LyraDropdown } from '../../lr-dropdown.js';
+import { LyraMenu } from '../../lr-menu.js';
 import '../../lr-menu-item.js';
-import type { LyraContextMenu, LyraContextMenuShowDetail } from './context-menu.class.js';
 
 it('returns programmatic menu focus to the focused descendant of an external context anchor', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`
@@ -138,19 +140,66 @@ it('opens at the last point requested before the first render', async () => {
   await menu.hide();
 
   let shows = 0;
-  for (const cancel of ['hide', 'disable', 'remove'] as const) {
+  for (const cancel of ['hide', 'disable', 'toggle', 'remove'] as const) {
     const cancelled = create();
     cancelled.addEventListener('lr-show', () => { shows += 1; });
     cancelled.showAt({ x: 30, y: 30 });
     if (cancel === 'hide') void cancelled.hide();
-    else if (cancel === 'disable') cancelled.disabled = true;
-    else cancelled.remove();
-    host.append(cancelled);
+    else if (cancel === 'remove') {
+      cancelled.remove();
+      host.append(cancelled);
+    } else {
+      cancelled.disabled = true;
+      if (cancel === 'toggle') cancelled.disabled = false;
+    }
     await cancelled.updateComplete;
     await nextFrame();
     expect(cancelled.open, cancel).to.equal(false);
   }
   expect(shows).to.equal(0);
+});
+
+it('opens the last queued point when the dropdown is defined in its scope', async function () {
+  if (!supportsScopedRegistries()) this.skip();
+  const scope = createScopedRegistry({ 'lr-context-menu': LyraContextMenu, 'lr-menu': LyraMenu });
+  const menu = scope.createElement('lr-context-menu');
+  const item = document.createElement('lr-menu-item');
+  item.textContent = 'Inspect';
+  menu.append(item);
+  (await fixture<HTMLElement>(html`<div></div>`)).append(menu);
+  const points: number[] = [];
+  menu.addEventListener('lr-show', event => points.push((event as CustomEvent<LyraContextMenuShowDetail>).detail.clientX));
+  menu.showAt({ x: 30, y: 30 });
+  await menu.updateComplete;
+  menu.showAt({ x: 60, y: 30 });
+  scope.define('lr-dropdown', LyraDropdown);
+  await waitUntil(() => menu.open, 'the scoped dropdown opens');
+  expect(points).to.deep.equal([60]);
+  await menu.hide();
+});
+
+it('tracks and restores focus to a form whose fields shadow DOM properties', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <form tabindex="0"></form>
+    <lr-context-menu><lr-menu-item>Inspect</lr-menu-item></lr-context-menu>
+  </div>`);
+  const menu = wrapper.querySelector('lr-context-menu')!;
+  const form = wrapper.querySelector('form')!;
+  await focusByKeyboard(form);
+  form.innerHTML = '<input name="ownerDocument"><input name="isConnected">';
+  for (const move of ['resize', 'remove']) {
+    const shown = oneEvent(menu, 'lr-after-show');
+    menu.showAt({ x: 50, y: 50, contextElement: form });
+    await shown;
+    const hidden = oneEvent(menu, 'lr-after-hide');
+    if (move === 'resize') {
+      form.style.transform = 'translateY(40px)';
+      window.dispatchEvent(new Event('resize'));
+    } else form.remove();
+    await waitUntil(() => !menu.open, move);
+    await hidden;
+    if (move === 'resize') expect(document.activeElement === form).to.equal(true);
+  }
 });
 
 it('closes when an anchor moved into another shadow root scrolls away', async () => {

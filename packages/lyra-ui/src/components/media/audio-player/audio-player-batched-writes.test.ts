@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { inNewPage } from '../../../../test/new-page.js';
 import { wav } from '../../../../test/wav-fixture.js';
 import '../../lr-audio-player.js';
 import type { LyraAudioPlayer, LyraAudioPlayerItem } from '../../lr-audio-player.js';
@@ -40,6 +41,36 @@ for (const method of ['play', 'toggle'] as const) {
     }
   });
 }
+
+it('keeps the recovered player and honors only uncanceled play requests when hydration fails', async () => {
+  const result = await inNewPage<unknown[]>(`
+    await load('components/lr-audio-player.ts');
+    const plays = [];
+    const original = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = async function () { plays.push(this.getRootNode().host.id); };
+    try {
+      const players = ['start', 'pause', 'toggle', 'reconnect'].map(id => {
+        const el = document.createElement('lr-audio-player');
+        el.attachShadow({ mode: 'open' }).innerHTML = '<!--lit-part--><audio></audio><!--/lit-part-->';
+        Object.assign(el, { id, src: ${JSON.stringify(clip())}, preload: 'none' });
+        document.body.append(el);
+        return el;
+      });
+      const [start, paused, toggled, moved] = players;
+      const requests = [start.play(), paused.play(), toggled.togglePlay(), moved.play()];
+      paused.pause();
+      requests.push(toggled.togglePlay());
+      moved.remove();
+      document.body.append(moved);
+      releaseChunk();
+      await Promise.all([...requests, ...players.map(el => el.updateComplete)]);
+      return [players.every(el => el.getAudioElement() && el.shadowRoot.querySelector('[part="play-button"]')), plays];
+    } finally {
+      HTMLMediaElement.prototype.play = original;
+    }
+  `, { held: { path: 'internal/lyra-element-hydration', fails: true } });
+  expect(result).to.deep.equal([true, ['start']]);
+});
 
 it('keeps an activeIndex that is written before its longer playlist', async () => {
   const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player preload="none" .items=${tracks('a')}></lr-audio-player>`);

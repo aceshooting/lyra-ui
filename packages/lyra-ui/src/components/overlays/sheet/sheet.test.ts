@@ -1077,6 +1077,26 @@ describe('<lr-sheet>', () => {
     }
   });
 
+  it('returns to a temporarily disabled opener after a hide listener reopens the sheet', async () => {
+    await setReducedMotion('reduce');
+    const wrap = await fixture<HTMLElement>(html`<div>
+      <button>Open</button><lr-sheet label="Review" without-handle without-header><button>Next</button></lr-sheet>
+    </div>`);
+    const opener = wrap.querySelector('button')!;
+    const sheet = wrap.querySelector('lr-sheet')!;
+    await focusByKeyboard(opener);
+    await sheet.show();
+    expect(document.activeElement === sheet.querySelector('button')).to.equal(true);
+    sheet.addEventListener('lr-hide', () => void sheet.show(), { once: true });
+    await sheet.close();
+    await sheet.updateComplete;
+    expect(sheet.open).to.equal(true);
+    opener.disabled = true;
+    sheet.addEventListener('lr-after-hide', () => { opener.disabled = false; }, { once: true });
+    await sheet.close();
+    await waitUntil(() => document.activeElement === opener, 'focus returned after the opener became available');
+  });
+
   it('keeps background focus on non-modal close, flushes deferred scroll lock on interrupted exit, and traps focus on modal promotion', async () => {
     await setReducedMotion('reduce');
     const wrap = await fixture<HTMLDivElement>(html`

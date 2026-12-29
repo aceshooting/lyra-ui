@@ -344,7 +344,7 @@ function compareDomOrder(a: HTMLElement, b: HTMLElement): number {
 function isOwnedByForm(control: HTMLElement, form: HTMLFormElement): boolean {
   const owner = readControlFormOwner(control);
   // `form="other"` takes a control out of the form around it.
-  return owner ? owner === form : nodeContainsOf(form, control);
+  return owner ? owner === form : !hasAttributeOf(control, 'form') && nodeContainsOf(form, control);
 }
 
 function entriesEqual(

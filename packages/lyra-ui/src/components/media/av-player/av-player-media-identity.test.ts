@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-av-player.js';
 import type { LyraAvPlayer } from '../../lr-av-player.js';
-import { MP3_SRC, mediaEl } from '../../../../test/av-player-fixtures.js';
+import { assertiveAnnouncements, MP3_SRC, mediaEl } from '../../../../test/av-player-fixtures.js';
 
 function loadMetadata(el: LyraAvPlayer, duration = 60): HTMLMediaElement {
   const media = mediaEl(el);
@@ -115,5 +115,27 @@ it('restores playback on the new clip when the old cue ends, before reporting th
     expect(restored).to.deep.equal([el.src, 5]);
     expect(seen).to.deep.equal(withCue ? [null, 'new'] : [null]);
     expect([old.currentTime, next.currentTime, el.currentTime]).to.deep.equal([20, 5, 5]);
+  }
+});
+
+it('drops a refused source error when the cue clear listener replaces or removes the player', async () => {
+  for (const remove of [false, true]) {
+    const el = await fixture<LyraAvPlayer>(html`<lr-av-player kind="audio" preload="none" src=${MP3_SRC}
+      .cues=${[{ cueId: 'old', start: 0, end: 5, text: 'Old' }]}></lr-av-player>`);
+    loadMetadata(el);
+    await el.updateComplete;
+    el.strings = { avPlayerFailedToLoad: 'Discarded source failed' };
+    const notices: string[] = [];
+    el.addEventListener('lr-render-error', () => notices.push('error'));
+    el.addEventListener('lr-cue-change', event => {
+      if (event.detail.cueId !== null) return;
+      notices.push('clear');
+      if (remove) el.remove();
+      else el.src = '/replacement.mp3';
+    });
+    el.src = 'javascript:bad';
+    await el.updateComplete;
+    expect(notices).to.deep.equal(['clear']);
+    expect(assertiveAnnouncements()).not.to.include('Discarded source failed');
   }
 });

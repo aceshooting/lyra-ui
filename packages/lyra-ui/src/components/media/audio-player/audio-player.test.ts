@@ -434,6 +434,26 @@ describe('<lr-audio-player> core controls & states', () => {
     expect(part(el, 'error') === null).to.equal(true);
   });
 
+  it('drops the old pause and announcement when an error listener starts a fallback track', async () => {
+    const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player src=${createWavUrl()}></lr-audio-player>`);
+    const audio = el.getAudioElement()!;
+    stubPlayback(audio);
+    await el.play();
+    await el.updateComplete;
+    const fallback = createWavUrl(1);
+    el.strings = { audioPlayerErrorLoad: 'Discarded track' };
+    let pauses = 0;
+    el.addEventListener('lr-pause', () => { pauses += 1; });
+    el.addEventListener('lr-render-error', () => {
+      el.src = fallback;
+      void el.play();
+    }, { once: true });
+    el.src = 'javascript:alert(1)';
+    await el.updateComplete;
+    expect([audio.src, el.playing, pauses]).to.deep.equal([fallback, true, 0]);
+    expect(announcements('assertive')).not.to.include('Discarded track');
+  });
+
   it('fails closed on unsafe src, native media error, and playback rejections without leaking raw error messages', async () => {
     const initialCount = announcements('assertive').length;
     const el = await fixture<LyraAudioPlayer>(html`

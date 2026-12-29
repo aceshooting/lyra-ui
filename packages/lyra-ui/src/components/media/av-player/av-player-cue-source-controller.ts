@@ -53,6 +53,7 @@ export class AvCueSourceController {
   private binding?: CueBinding;
   private version = 0;
   private desired?: ActiveRequest;
+  private failedTime?: number;
   private running?: ActiveRequest;
   private scheduled = false;
   private interval?: LyraAvActiveCue;
@@ -89,6 +90,7 @@ export class AvCueSourceController {
   }) {
     this.requests = new SourceRequestController(host, { channels: ['active', 'search', 'match'], onReset: () => {
       this.desired = undefined;
+      this.failedTime = undefined;
       this.interval = undefined;
       this.active = undefined;
       this.resetSearch();
@@ -216,6 +218,7 @@ export class AvCueSourceController {
     const binding = this.binding;
     if (!binding || !this.current(binding) || !Number.isFinite(time) || time < 0) return;
     if (discontinuity) {
+      this.failedTime = undefined;
       this.interval = undefined;
       this.desired = undefined;
       this.requests.invalidate('active');
@@ -237,6 +240,7 @@ export class AvCueSourceController {
 
   /** Forgets the active cue and the running request: they belong to a replaced media source. */
   resetActive(): void {
+    this.failedTime = undefined;
     this.interval = undefined;
     this.active = undefined;
     this.desired = undefined;
@@ -253,6 +257,8 @@ export class AvCueSourceController {
     if (this.running) return;
     const request = this.desired;
     if (!request || !this.current(request.binding)) return;
+    if (request.time === this.failedTime) return;
+    this.failedTime = undefined;
     this.running = request;
     const lease = this.requests.begin('active', this.options.locale());
     /** The intent this reply answers: playback may have moved on within the interval of the reply. */
@@ -279,13 +285,15 @@ export class AvCueSourceController {
       this.options.activeChanged(answer.cue?.cueId ?? null, answer.index ?? -1);
       if (current()) this.options.changed();
     }).catch(() => {
-      if (!current()) return;
+      // A newer playback tick still needs to see this failure. A seek or rebind revokes the lease.
+      if (!asked || !live()) return;
+      this.failedTime = request.time;
       this.interval = undefined;
       this.active = undefined;
       this.pageFailure = false;
       this.unavailable = true;
       this.options.activeChanged(null, -1);
-      if (current()) this.options.changed();
+      if (live()) this.options.changed();
     }).finally(() => {
       if (this.desired === intent) this.desired = undefined;
       if (this.running === request) this.running = undefined;

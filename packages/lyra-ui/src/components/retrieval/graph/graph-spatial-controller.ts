@@ -483,7 +483,7 @@ export class GraphSpatialController {
       this.#focusAfterViewChange = false;
       (
         this.host.renderRoot.querySelector<HTMLElement>('[part="spatial-list-item"]') ??
-        this.host.renderRoot.querySelector<HTMLElement>('[part="spatial-canvas"]') ??
+        surface ??
         this.host.renderRoot.querySelector<HTMLElement>('[data-spatial-action="3d"]')
       )?.focus();
     }

@@ -366,7 +366,10 @@ test('protocol handler serves TileJSON from getHeader/getMetadata or getTileJson
   }
 
   // No zoom level is offered that the tile policy refuses.
-  for (const [zooms, expected] of [[{ minZoom: 1, maxZoom: 12 }, 5], [{ minZoom: 0, maxZoom: 4 }, 4], [{}, 5], [{ minZoom: 6, maxZoom: 12 }]]) for (const custom of [false, true]) {
+  for (const [zooms, expected] of [
+    [{ minZoom: 1, maxZoom: 12 }, 5], [{ minZoom: 0, maxZoom: 4 }, 4], [{}, 5],
+    [{ minZoom: 4, maxZoom: null }, 5], [{ minZoom: 0, maxZoom: null }, 5], [{ minZoom: 6, maxZoom: 12 }]
+  ]) for (const custom of [false, true]) {
     const handler = createPmtilesProtocolHandler({ allowedOrigins: ['https://tiles.example.com'], maxZoom: 5, getArchive: () => ({
       async getZxy() { return null; },
       ...(custom ? { async getTileJson() { return { minzoom: zooms.minZoom, maxzoom: zooms.maxZoom, tiles: ['pmtiles://https://tiles.example.com/a.pmtiles/{z}/{x}/{y}'] }; } }
@@ -377,10 +380,10 @@ test('protocol handler serves TileJSON from getHeader/getMetadata or getTileJson
     else assert.equal((await answer).data.maxzoom, expected);
   }
 
-  for (const maxZoom of [undefined, 30]) for (const [maxzoom, expected] of [[31, 30], [30, 30], [undefined, undefined]]) {
+  for (const maxZoom of [undefined, 30]) for (const [maxzoom, expected] of [[31, 30], [30, 30], [undefined, undefined], [null, undefined]]) {
     const handler = createPmtilesProtocolHandler({ allowedOrigins: ['https://tiles.example.com'], maxZoom, getArchive: () => ({
       async getZxy() { return null; },
-      async getTileJson() { return { maxzoom, tiles: ['pmtiles://https://tiles.example.com/a.pmtiles/{z}/{x}/{y}'] }; }
+      async getTileJson() { return { minzoom: 4, maxzoom, tiles: ['pmtiles://https://tiles.example.com/a.pmtiles/{z}/{x}/{y}'] }; }
     }) });
     assert.equal((await handler({ url: 'pmtiles://https://tiles.example.com/a.pmtiles' })).data.maxzoom, expected);
   }
@@ -418,6 +421,11 @@ test('protocol handler serves TileJSON from getHeader/getMetadata or getTileJson
   const archiveUrl = { url: 'pmtiles://https://tiles.example.com/world.pmtiles' };
   candidateTileJson = { tilejson: '3.0.0', tiles: ['pmtiles://https://tiles.example.com/world.pmtiles/{z}/{x}/{y}'] };
   assert.deepEqual((await fromTileJson(archiveUrl)).data, candidateTileJson);
+
+  for (const zooms of [{ minzoom: 31 }, { minzoom: false }, { maxzoom: '' }, { maxzoom: false }, { maxzoom: [] }]) {
+    candidateTileJson = { tiles: candidateTileJson.tiles, ...zooms };
+    await assert.rejects(fromTileJson(archiveUrl), { code: 'invalid-response' });
+  }
 
   // Oversized TileJSON rejects with byte-limit.
   candidateTileJson = { tilejson: '3.0.0', tiles: ['pmtiles://https://tiles.example.com/world.pmtiles/{z}/{x}/{y}'], note: 'x'.repeat(200) };

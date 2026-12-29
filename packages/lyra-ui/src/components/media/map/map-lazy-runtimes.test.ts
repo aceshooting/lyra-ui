@@ -439,20 +439,30 @@ describe('lr-map on-demand runtimes', () => {
     expect([images.imports, overrides.imports]).to.deep.equal([1, 1]); expect(peer.paint.get('water:fill-color')).to.equal('#336699');
   });
 
-  it('keeps the map usable and reports a provider image limit until the provider is cleared', async () => {
-    const { element, peer } = await mount(el => {
+  it('reports a provider image limit until the map is disposed or the provider is cleared', async () => {
+    const { element, peer, wrapper } = await mount(el => {
       el.strings = { imageViewerFailedToLoad: 'Sprite unavailable' };
       el.imageProvider = id => ({ id, width: 2049, height: 1, pixelRatio: 1,
         source: { kind: 'url', url: '/sprite.png' } });
     });
     await settle(element, peer);
     const notice = () => element.shadowRoot!.querySelector('[part="configuration-error"]')?.textContent;
-    await captureDevWarnings(async () => {
-      peer.fire('styleimagemissing', { id: 'oversized' });
+    const exceed = (map: LazyMap) => captureDevWarnings(async () => {
+      map.fire('styleimagemissing', { id: 'oversized' });
       await waitUntil(() => notice() === 'Sprite unavailable');
     }, ['lyra-map-image-provider:']);
+    await exceed(peer);
     expect(peer.images.size).to.equal(0);
     expect(element.map === peer).to.equal(true);
+    element.remove();
+    await waitUntil(() => peer.removed);
+    wrapper.append(element);
+    await waitUntil(() => element.map !== undefined && element.map !== peer);
+    const replacement = element.map as unknown as LazyMap;
+    replacement.fire('load');
+    await settle(element, replacement);
+    expect(notice()).to.equal(undefined);
+    await exceed(replacement);
     element.imageProvider = undefined;
     await element.updateComplete;
     expect(notice()).to.equal(undefined);

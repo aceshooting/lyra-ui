@@ -611,6 +611,21 @@ describe('graph optional engine component integration', () => {
     expect(engine.cameras.at(-1)!.distance).to.be.lessThan(engine.cameras[cameraCount - 1]!.distance);
   });
 
+  it('moves focus from the list to the visible 3D canvas after WebGL fallback', async () => {
+    const { graph } = setup({ available: false });
+    graph.engine = 'webgl';
+    graph.view = '3d';
+    await fixture(graph);
+    const root = graph.shadowRoot!;
+    await waitUntil(() => root.querySelector('[data-webgl-host][hidden]') !== null, 'WebGL fell back');
+    graph.view = 'list';
+    await graph.updateComplete;
+    await focusByKeyboard(listRows(graph)[0]!);
+    graph.view = '3d';
+    await graph.updateComplete;
+    expect(root.activeElement?.matches('canvas[part="spatial-canvas"]')).to.equal(true);
+  });
+
   it('reports unsupported fallback without loading and keeps context-loss callbacks inactive until restore', async () => {
     const unsupported = setup({ available: false }); unsupported.graph.engine = 'webgl'; unsupported.graph.view = '3d';
     const descents: unknown[] = []; unsupported.graph.addEventListener('lr-engine-fallback', (event) => descents.push(event.detail));

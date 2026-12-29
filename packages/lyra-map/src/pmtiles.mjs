@@ -368,10 +368,13 @@ function finalizeTileJson(candidate, policy, maxTileJsonBytes) {
   if (!Array.isArray(tiles) || tiles.length === 0) fail('invalid-response', 'TileJSON must provide a non-empty tiles list.');
   // The copy is bounded, so it comes before the check of each tile address.
   const clean = copyTileJsonData(candidate);
-  // Never offer a zoom that this handler refuses; a map then enlarges the tiles of the last one.
-  // A list without maxzoom stays without one while every zoom level is allowed.
-  if (clean.maxzoom === undefined ? policy.maxZoom < MAX_PMTILES_ZOOM : !(clean.maxzoom <= policy.maxZoom)) clean.maxzoom = policy.maxZoom;
-  if (clean.minzoom > clean.maxzoom) fail('invalid-response', 'The archive has no zoom level up to maxZoom.');
+  // Treat null as an omitted maximum and keep it implicit unless the policy caps it.
+  if (clean.maxzoom === null) delete clean.maxzoom;
+  const minZoom = clean.minzoom ?? 0;
+  const maxZoom = clean.maxzoom ?? MAX_PMTILES_ZOOM;
+  if (typeof minZoom !== 'number' || typeof maxZoom !== 'number') fail('invalid-response', 'Invalid TileJSON zoom range.');
+  if (maxZoom > policy.maxZoom) clean.maxzoom = policy.maxZoom;
+  if (minZoom > (clean.maxzoom ?? policy.maxZoom)) fail('invalid-response', 'The archive has no zoom level up to maxZoom.');
   const serialized = JSON.stringify(clean);
   if (serialized.length > maxTileJsonBytes || textEncoder.encode(serialized).byteLength > maxTileJsonBytes) {
     fail('byte-limit', 'TileJSON payload exceeds maxTileJsonBytes.');

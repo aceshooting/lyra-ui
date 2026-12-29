@@ -520,7 +520,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     if (changed.has('open')) {
       this.flushPendingScrollLockRelease();
       if (this._open) {
-        this.focusReturnOpener = captureFocusReturnOpener(this);
+        // A hide listener can reopen the sheet while focus is still inside it.
+        this.focusReturnOpener = captureFocusReturnOpener(this) ?? this.focusReturnOpener;
       } else {
         const focusInside = composedContains(this, activeFocusFromHost(this));
         const keepPresentation = this.hasAttribute('data-closing');

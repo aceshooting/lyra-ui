@@ -193,7 +193,7 @@ export class Graph2dReconciler {
         ];
       }
       const next = this.actions.svgCursorItems[this.scene.normalizedGraphItem()];
-      if (this.#svgCursorElement !== next) this.#svgCursorElement?.setAttribute('tabindex', '-1');
+      if (this.#svgCursorElement !== next && this.#svgCursorElement?.hasAttribute('tabindex')) this.#svgCursorElement.setAttribute('tabindex', '-1');
       next?.setAttribute('tabindex', '0');
       this.#svgCursorElement = next;
     }

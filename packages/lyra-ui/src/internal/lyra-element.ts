@@ -1055,6 +1055,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const crossDocPending = crossDocFlags !== 0 && !crossDocMod ? loadCrossDocStyles() : undefined;
     if (tokenPending || prefPending || hydrationPending || controlsPending || crossDocPending) {
       return Promise.all([tokenPending, prefPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
+        if (!this.isUpdatePending) return;
         if (crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
         if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
         else if (needsHydration) {

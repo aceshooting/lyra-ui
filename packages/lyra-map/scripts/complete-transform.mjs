@@ -445,6 +445,8 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
         'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {',
         'setStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {\n        {const mutation=this._modularMutation;this._modularMutation=undefined;mutation?.abort();}this._modularReplacement?.abort();this._modularReplacement=undefined;this._modularStyleIntent=(this._modularStyleIntent??0)+1;this._modularPendingMeta={url:this._styleUrl,font:this._localIdeographFontFamily};'
       );
+      // A diff needs a loaded style. Snapshot an object immediately, while a URL can still load in parallel.
+      code = replace(code, '&& this.style && style) {', "&& this.style && style && (typeof style === 'string' || this.style._loaded)) {");
       code = replace(
         code,
         '_updateStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {',
@@ -455,9 +457,9 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
         if(style&&options?.transformStyle&&!options.modularRestore&&this.style&&!this.style._loaded){
             // The transform needs the style that still loads. The map keeps the address of that style, and a newer setStyle() drops this one.
             this._diffStyleRequest?.abort();this._diffStyleRequest=null;
-            try{style=snapshotStyle(style);}catch(error){this.fire(new ErrorEvent(ensureError(error)));return this;}
             const intent=this._modularStyleIntent,url=this._styleUrl,font=this._localIdeographFontFamily;
             if(prevMeta){this._styleUrl=prevMeta.url;this._localIdeographFontFamily=prevMeta.font;}
+            try{style=snapshotStyle(style);}catch(error){this.fire(new ErrorEvent(ensureError(error)));return this;}
             this.style.once('style.load',()=>{
                 if(this._modularStyleIntent!==intent)return;
                 this._modularPendingMeta={url:this._styleUrl,font:this._localIdeographFontFamily};this._styleUrl=url;this._localIdeographFontFamily=font;

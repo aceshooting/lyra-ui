@@ -398,6 +398,22 @@ describe('FormErrorSummaryController', () => {
     controller.disconnect();
   });
 
+  it('leaves validation alone while the field points to an empty or missing form id', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form id="owner"><input required /></form>`);
+    const field = form.querySelector('input')!;
+    const controller = new FormErrorSummaryController(form, { suppressNativeValidation: true });
+    controller.connect();
+    const prevented: boolean[] = [];
+    field.addEventListener('invalid', (event) => prevented.push(event.defaultPrevented));
+    for (const id of ['', 'missing-form', 'owner']) {
+      field.setAttribute('form', id);
+      field.checkValidity();
+      expect(controller.count).to.equal(id === 'owner' ? 1 : 0);
+    }
+    expect(prevented).to.deep.equal([false, false, true]);
+    controller.disconnect();
+  });
+
   it('optionally suppresses native validation UI when suppressNativeValidation is true', async () => {
     const form = await fixture<HTMLFormElement>(html`
       <form>

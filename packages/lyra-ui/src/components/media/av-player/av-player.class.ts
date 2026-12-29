@@ -949,6 +949,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.committingMediaUpdate = false;
     }
     const error = this.refusedSourceError;
+    const identity = this.mediaIdentity;
     this.refusedSourceError = undefined;
     if (this.pendingCueClear) {
       this.pendingCueClear = false;
@@ -956,7 +957,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         this.emit('lr-cue-change', Object.freeze({ cueId: null, index: -1 }));
       }
     }
-    if (!error) return;
+    if (!error || !this.isConnected || identity !== this.resolveMediaIdentity()) return;
     this.announceRenderError();
     this.emit('lr-render-error', { error });
   }
