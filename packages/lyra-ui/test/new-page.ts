@@ -6,6 +6,8 @@ export interface NewPageOptions {
   readonly held?: { readonly path: string; readonly fails: boolean };
   /** Reject imports of this path until releaseChunk() makes the real module available to a retry. */
   readonly offline?: string;
+  /** Loads the modules as in a production build, without the development diagnostics. */
+  readonly production?: boolean;
   /** Markup placed in the page before any module runs. */
   readonly head?: string;
 }
@@ -20,13 +22,13 @@ const sourceUrl = (path: string): string => new URL(`../src/${path}`, import.met
  * In `body`, `releaseChunk()` lets a held chunk go, `load(path)` imports a module from `src/`, and `settle(element)` waits until an
  * element has no update left, including one that a late chunk requests.
  */
-export async function inNewPage<T>(body: string, { blocked = [], held, offline, head = '' }: NewPageOptions = {}): Promise<T> {
+export async function inNewPage<T>(body: string, { blocked = [], held, offline, production, head = '' }: NewPageOptions = {}): Promise<T> {
   const frame = document.createElement('iframe');
   document.body.append(frame);
   try {
     const doc = frame.contentDocument!;
     const view = frame.contentWindow!;
-    if (blocked.length || held || offline) {
+    if (blocked.length || held || offline || production) {
       // A module that throws stays failed in the module map. A thenable namespace instead
       // lets each dynamic import make a fresh decision, like a transient network failure.
       const offlineCode = (extension: string): string => `
@@ -40,6 +42,8 @@ export async function inNewPage<T>(body: string, { blocked = [], held, offline, 
       importMap.type = 'importmap';
       importMap.textContent = JSON.stringify({
         imports: Object.fromEntries(['ts', 'js'].flatMap((extension) => [
+          ...(production ? ['internal/dev-warning', 'internal/dev-mode-attribute-warning'] : [])
+            .map((path) => [sourceUrl(`${path}.${extension}`), sourceUrl(`${path}.production.ts`)]),
           ...blocked.map((path) => [sourceUrl(`${path}.${extension}`), 'data:text/javascript,throw new Error("chunk unavailable")']),
           ...(offline ? [[sourceUrl(`${offline}.${extension}`), `data:text/javascript,${encodeURIComponent(offlineCode(extension))}`]] : []),
           ...(held ? [[sourceUrl(`${held.path}.${extension}`), `data:text/javascript,${encodeURIComponent(heldCode(extension))}`]] : []),

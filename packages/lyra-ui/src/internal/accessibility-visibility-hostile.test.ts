@@ -23,6 +23,15 @@ describe('accessibility text from hostile input', () => {
     expect(composedAccessibilityText([null, 7, 'text', {}, unreadable, text] as unknown as Node[])).to.equal('Readable');
   });
 
+  it('tells a list of nodes from a form that hides its node type', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><input name="nodeType" value="1"><b>Inside</b></form>`);
+    expect(composedAccessibilityText(form)).to.equal(composedAccessibilityText([form]));
+    expect(composedAccessibilityText(form)).to.contain('Inside');
+    for (const list of [form.childNodes, form.children, form.querySelectorAll('b'), new Set([...form.childNodes])]) {
+      expect(composedAccessibilityText(list)).to.contain('Inside');
+    }
+  });
+
   it('discovers label targets structurally, within depth and node budgets', () => {
     const host = document.createElement('div');
     host.innerHTML = '<b aria-labelledby="t t">x</b><i id="t">T</i><u aria-labelledby="">y</u><s aria-labelledby="">z</s><svg><slot><a></a></slot></svg>';

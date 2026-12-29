@@ -162,6 +162,109 @@ describe('default-English locale fast path', () => {
     expect(enrolled).to.deep.equal(['kept']);
   });
 
+  it('looks at its ancestors once, not in every render', async () => {
+    const result = await inNewPage<unknown[]>(`
+      const outer = document.createElement('div');
+      let looks = 0;
+      const read = Element.prototype.getAttribute;
+      Element.prototype.getAttribute = function (name) {
+        if (this === outer && name === 'lang') looks++;
+        return read.call(this, name);
+      };
+      ${PROBE}
+      const probe = create('probe');
+      outer.append(probe);
+      document.body.append(outer);
+      await settle(probe);
+      const first = looks;
+      for (const heading of ['a', 'b', 'c']) {
+        probe.heading = heading;
+        await settle(probe);
+      }
+      return [first > 0, looks - first];
+    `, { production: true });
+    expect(result).to.deep.equal([true, 0]);
+  });
+
+  for (const [title, before, after] of [
+    ['language set before the first catalog', "outer.lang = 'fr';", "registerLyraLocale('fr', FR);"],
+    ['language set after the first catalog', "registerLyraLocale('fr', FR);", "outer.lang = 'fr';"],
+    ['move under another language before the first catalog', 'french.append(probe);', "registerLyraLocale('fr', FR);"],
+  ] as const) {
+    it(`an element that rendered again follows a ${title}`, async () => {
+      const result = await inNewPage<unknown[]>(`
+        ${PROBE}
+        const FR = { close: 'Fermer' };
+        const outer = document.createElement('div');
+        const french = Object.assign(document.createElement('div'), { lang: 'fr' });
+        document.body.append(outer, french);
+        const probe = create('probe');
+        outer.append(probe);
+        await settle(probe);
+        ${before}
+        probe.heading = 'changed';
+        await settle(probe);
+        const between = text(probe);
+        ${after}
+        // The first change of a page loads the observer, which takes a while on a busy machine.
+        const giveUp = performance.now() + 5000;
+        while (text(probe) !== 'Fermer' && performance.now() < giveUp) await settle(probe);
+        return [between, text(probe)];
+      `, { production: true });
+      expect(result).to.deep.equal(['Close', 'Fermer']);
+    });
+  }
+
+  it('formats numbers and plurals for a language set after an element rendered plain text', async () => {
+    const result = await inNewPage<string[]>(`
+      ${PROBE}
+      class Mixed extends LyraElement {
+        static properties = { amount: {} };
+        static defaultStrings = {
+          close: 'Close', named: 'Close {name}', total: 'Total {value}', files: { one: '{count} file', other: '{count} files' },
+        };
+        render() {
+          return this.amount === undefined ? this.localize('close') : [
+            this.localize('named', undefined, { name: 'it' }),
+            this.localize('total', undefined, { value: this.amount }),
+            this.localize('files', undefined, { count: this.amount }),
+          ].join('|');
+        }
+      }
+      customElements.define('mixed-probe', Mixed);
+      const outer = document.createElement('div');
+      const probe = document.createElement('mixed-probe');
+      outer.append(probe);
+      document.body.append(outer);
+      await settle(probe);
+      const before = text(probe);
+      outer.lang = 'de';
+      probe.amount = 1.5;
+      await settle(probe);
+      return [before, text(probe)];
+    `, { production: true });
+    expect(result).to.deep.equal(['Close', 'Close it|Total 1,5|1,5 files']);
+  });
+
+  it('warns in development about a language without a catalog that was set between two renders', async () => {
+    const result = await inNewPage<unknown[]>(`
+      ${PROBE}
+      const outer = document.createElement('div');
+      const probe = create('probe');
+      outer.append(probe);
+      document.body.append(outer);
+      await settle(probe);
+      globalThis.litIssuedWarnings ??= new Set();
+      const warnings = [];
+      console.warn = (message) => warnings.push(String(message));
+      outer.lang = 'fr';
+      probe.heading = 'changed';
+      await settle(probe);
+      return [text(probe), warnings.filter((message) => message.includes('close') && message.includes('fr')).length];
+    `);
+    expect(result).to.deep.equal(['Close', 1]);
+  });
+
   it('follows later locale changes after it was detached while a locale was registered', async () => {
     const texts = await inNewPage<string[]>(`
       ${PROBE}

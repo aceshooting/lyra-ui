@@ -586,6 +586,12 @@ export function observeAccessibleTextReferences(
 }
 
 function isNodeValue(value: unknown): value is Node {
+  // `childNodes` is the usual list. The native `nodeType` read throws for it, which is slow.
+  try {
+    if (value instanceof NodeList) return false;
+  } catch {
+    // No DOM, or a value that cannot be inspected: the read below decides.
+  }
   // A form is iterable, so one that hides its `nodeType` must not pass as a list of nodes.
   return safeNodeType(value) !== undefined;
 }

@@ -1589,7 +1589,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         typeof direct === 'string' &&
         // A proxy descriptor trap can register a catalog while the replacements are checked.
         (values === undefined || isDefaultLocaleRegistryIdle()) &&
-        !hasNonDefaultLocaleAncestor(this)
+        // An enrolled host hears of the first locale or catalog, and one that follows its locale has it
+        // cached. Only the first text of any other host needs the look at its ancestors. Development
+        // builds always look: a language without a catalog gets a warning.
+        ((!DEV_DIAGNOSTICS && (this._lf & FLAG_DEFERRED_LOCALE) !== 0) ||
+          (!this._stopLoc && !hasNonDefaultLocaleAncestor(this)))
       ) {
         this.lastLocalizedLocale = 'en';
         enrollDeferredLocale(this);
