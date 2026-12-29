@@ -114,7 +114,6 @@ export const LYRA_DEFAULT_ingestionStageUnknown: LyraMessage = 'Unknown stage';
 export const LYRA_DEFAULT_ingestionStageUploading: LyraMessage = 'Uploading';
 export const LYRA_DEFAULT_knowledgeBaseActionsColumn: LyraMessage = 'Actions';
 export const LYRA_DEFAULT_knowledgeBaseAdminIngestionTab: LyraMessage = 'Ingestion';
-export const LYRA_DEFAULT_knowledgeBaseAdminInputLimit: LyraMessage = '{collection}: only the first {count} of {total} entries are retained.';
 export const LYRA_DEFAULT_knowledgeBaseAdminLabel: LyraMessage = 'Knowledge base administration';
 export const LYRA_DEFAULT_knowledgeBaseAdminSourcesTab: LyraMessage = 'Sources';
 export const LYRA_DEFAULT_knowledgeBaseCreateSource: LyraMessage = 'Add source';

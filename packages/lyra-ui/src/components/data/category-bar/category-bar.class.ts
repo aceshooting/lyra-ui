@@ -89,7 +89,7 @@ interface ResolvedRange {
  * trailing range's start value is truncated before it rather than painted underneath.
  * `values`, `variants` and `markers` are owned collections: each assignment is detached into a frozen
  * snapshot of at most the first 10,000 entries, so later caller mutation has no effect until a new
- * array is assigned. When values or markers were left out by the limit, the scale is partial:
+ * array is assigned. When the limit left out any of them, the bar is partial:
  * `[part="limit"]` says so, and a later change of it is announced.
  *
  * @customElement lr-category-bar
@@ -102,7 +102,7 @@ interface ResolvedRange {
  * @csspart range-label - One boundary value, at the start of its range or at the scale's end.
  * @csspart description - The visually hidden text that names the marker's range or lists every range.
  * @csspart empty - The localized no-data text shown when no range has a positive width.
- * @csspart limit - Notice that values or markers were left out because the input limit was reached.
+ * @csspart limit - Notice that values, variants or markers were left out because the input limit was reached.
  * @cssprop [--lr-category-bar-size=var(--lr-size-0-5rem)] - Block size of the bar.
  * @cssprop [--lr-category-bar-marker-color=var(--lr-color-text)] - Color of the marker.
  * @status experimental
@@ -233,7 +233,7 @@ export class LyraCategoryBar extends LyraElement {
   private readonly announcements = new AnnouncementSinkController(this);
 
   private inputLimitMessage(): string {
-    return publicCollectionTruncation(this, 'values') || publicCollectionTruncation(this, 'markers')
+    return ['values', 'variants', 'markers'].some((name) => publicCollectionTruncation(this, name))
       ? this.localize('chartInputLimit') : '';
   }
 

@@ -18,7 +18,7 @@ import { resolveLocalizedParts } from '../../../internal/localization-runtime-pa
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_funnelComparisonShare, LYRA_DEFAULT_funnelDropoffDecreased, LYRA_DEFAULT_funnelDropoffIncreased, LYRA_DEFAULT_funnelStagesInputLimit, LYRA_DEFAULT_funnelStagesLimit, LYRA_DEFAULT_trendUnchanged } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_comparePanel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_comparePanel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** One ordered step of a conversion funnel. */
@@ -121,7 +121,7 @@ interface ResolvedStage {
  * @csspart comparison-bar - The comparison series' outline drawn behind a stage's bar.
  * @csspart empty - The empty state shown when there are no stages.
  * @csspart limit - Localized notice shown when `stages` exceeds the 500-stage render ceiling or the
- *   10,000-position admission bound.
+ *   10,000-position admission bound, or `comparison` exceeds that bound.
  * @cssprop [--lr-funnel-bar-color=var(--lr-color-brand)] - Fill of every stage bar that has no own color.
  * @cssprop [--lr-funnel-comparison-color=var(--lr-color-border-strong)] - Outline of the comparison bars.
  * @cssprop [--lr-funnel-track-color=var(--lr-color-surface-raised)] - Background of the bar track.
@@ -135,6 +135,7 @@ export class LyraFunnel extends LyraElement {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     chart: LYRA_DEFAULT_chart,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     comparePanel: LYRA_DEFAULT_comparePanel,
     funnelComparisonShare: LYRA_DEFAULT_funnelComparisonShare,
     funnelDropoffDecreased: LYRA_DEFAULT_funnelDropoffDecreased,
@@ -324,6 +325,8 @@ export class LyraFunnel extends LyraElement {
           count: this.formatLocaleNumber(admission.retained),
           total: this.formatLocaleNumber(admission.source),
         })}</p>`
+      : publicCollectionTruncation(this, 'comparison')
+      ? html`<p part="limit" role="note">${this.localize('chartInputLimit')}</p>`
       : nothing;
     if (resolved.length === 0) {
       return html`<div part="base"><p part="empty">${this.localize('noData')}</p>${limit}</div>`;

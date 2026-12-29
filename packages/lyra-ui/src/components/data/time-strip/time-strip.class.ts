@@ -6,7 +6,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { forcedColorEncoding, type ForcedColorEncodingName } from '../../../internal/forced-color-chart.js';
@@ -28,7 +28,7 @@ import { styles } from './time-strip.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartTableName, LYRA_DEFAULT_sequenceStripCategoryCount, LYRA_DEFAULT_sequenceStripUnnamedCategory, LYRA_DEFAULT_timeStripEdge, LYRA_DEFAULT_timeStripEnd, LYRA_DEFAULT_timeStripSegment, LYRA_DEFAULT_timeStripStart, LYRA_DEFAULT_timeStripSummary } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const MIN_AUTO_THIN_TICK_GAP_PX = 56;
@@ -230,6 +230,7 @@ function segmentAppearance(kind: LyraTimeStripKind, palette: TimeStripPalette | 
  * @csspart table-summary - The interactive summary that opens the disclosure.
  * @csspart table - The alternative data table.
  * @csspart empty - The localized empty state.
+ * @csspart limit - Notice that an input limit left out entries of an assigned array.
  * @cssprop [--lr-time-strip-label-justify=start] - Inline alignment of segment short labels. Use center to center them.
  * @cssprop [--lr-time-strip-height=var(--lr-size-1-5rem)] - Height of a full-size segment.
  * @cssprop [--lr-time-strip-track-bg=transparent] - Background fill of the primary track behind segments.
@@ -253,6 +254,7 @@ export class LyraTimeStrip extends LyraElement {
     ...super.defaultStrings,
     chartCategory: LYRA_DEFAULT_chartCategory,
     chartData: LYRA_DEFAULT_chartData,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartTableName: LYRA_DEFAULT_chartTableName,
     chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     noData: LYRA_DEFAULT_noData,
@@ -724,6 +726,8 @@ export class LyraTimeStrip extends LyraElement {
           return html`<details part="table-disclosure"><summary part="table-summary">${this.localize('chartData')}</summary>
             ${table}</details>`;
         })}` : html`<p part="summary empty" tabindex="-1">${this.localize('noData')}</p>`}
+      ${LyraTimeStrip.ownedCollectionProperties.some(name => publicCollectionTruncation(this, name))
+        ? html`<p part="limit" role="note">${this.localize('chartInputLimit')}</p>` : nothing}
     </div>`;
   }
 }

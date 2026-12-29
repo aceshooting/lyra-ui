@@ -4,6 +4,7 @@ import type { LyraLiteChart } from '../../charts/chart/lite-chart.class.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraExportButton } from '../../utility/export-button/export-button.class.js';
 import type { LyraDataView, LyraDataViewColumn } from './data-view.class.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-data-view.js';
 
 const COLUMNS: LyraDataViewColumn[] = [{ id: 'region' }, { id: 'sales' }, { id: 'visits' }];
@@ -171,4 +172,34 @@ describe('<lr-data-view> stale controls', () => {
     expect(find<LyraLiteChart>(el, 'chart') === firstBar).to.equal(true);
     await expect(el).to.be.accessible();
   });
+});
+
+it('says when rows or columns beyond their limit are left out', async () => {
+  const columns = [{ id: 'region' }, { id: 'sales' }];
+  const rows = [{ region: 'North', sales: 1 }];
+  const el = await fixture<LyraDataView>(html`<lr-data-view view="bar" .columns=${columns} .rows=${rows}></lr-data-view>`);
+  const notices = async () => {
+    await el.updateComplete;
+    return [...el.shadowRoot!.querySelectorAll('[part="limit"][role="note"]')].map((note) => note.textContent);
+  };
+  expect(await notices()).to.deep.equal([]);
+  // Repeated ids and empty rows keep the drawn view small.
+  el.columns = [...columns, ...Array.from({ length: 999 }, () => ({ id: 'region' }))];
+  expect(await notices()).to.deep.equal(['Columns: only the first 1,000 of 1,001 entries are retained.']);
+  el.columns = columns;
+  expectDevWarning('lyra-collection-truncated:lr-data-view:rows');
+  expectDevWarning('lyra-collection-truncated:lr-data-view:columns');
+  el.rows = [...rows, ...Array.from({ length: 10_000 }, () => ({}))];
+  expect(await notices()).to.deep.equal(['Rows: only the first 10,000 of 10,001 entries are retained.']);
+  el.columns = Array.from({ length: 10_001 }, () => ({ id: 'region' }));
+  expect(await notices(), 'one for each').to.deep.equal([
+    'Rows: only the first 10,000 of 10,001 entries are retained.', 'Columns: only the first 1,000 of 10,001 entries are retained.']);
+  el.columns = columns;
+  el.rows = rows;
+  expect(await notices()).to.deep.equal([]);
+  // A plain text table.
+  el.view = 'table';
+  el.columns = [{ id: 'region' }];
+  el.rows = Array.from({ length: 10_001 }, (_, index) => ({ region: `Region ${index}` }));
+  expect(await notices()).to.deep.equal(['Rows: only the first 10,000 of 10,001 entries are retained.']);
 });

@@ -17,6 +17,7 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
   }
   p { margin: 0; }
+  [part='limit'] { color: var(--lr-color-text-quiet); }
   .plot {
     display: flex;
     flex-direction: column;

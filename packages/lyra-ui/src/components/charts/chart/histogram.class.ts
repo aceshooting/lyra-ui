@@ -33,7 +33,7 @@ import {
   derivedHistogramSeries, forwardHistogramLegendRequest, HISTOGRAM_BIN_CLOSURE, histogramBinActivation, histogramBuiltinFormatters,
   histogramBuiltinSeries, histogramContentKeys as sharedContentKeys, histogramDistributionKeys,
   histogramDistributionSummary, histogramZoneColors, HistogramCategoryVisibility, HistogramDistributionCache,
-  HistogramSampleAppender, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
+  histogramOptionsCut, HistogramSampleAppender, joinSentences, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
   type HistogramDistributionProjection, type LyraHistogramBinLabelFormatter, type LyraHistogramZone,
 } from './histogram-shared.js';
 export type { LyraHistogramBinLabelFormatter, LyraHistogramZone } from './histogram-shared.js';
@@ -42,7 +42,7 @@ import { bidiStyles } from './chart-bidi.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_histogramDistributionRange, LYRA_DEFAULT_histogramDistributionSummary, LYRA_DEFAULT_histogramFrequency, LYRA_DEFAULT_histogramInputLimit, LYRA_DEFAULT_liteChartBarLabel } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartSummarySeparator } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -84,6 +84,7 @@ export class LyraHistogram extends LyraChart {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartRenderUnavailable: LYRA_DEFAULT_chartRenderUnavailable,
     chartSummarySeparator: LYRA_DEFAULT_chartSummarySeparator,
     histogramDistributionRange: LYRA_DEFAULT_histogramDistributionRange,
@@ -470,8 +471,13 @@ export class LyraHistogram extends LyraChart {
   }
 
   protected override inputLimitMessage(): string {
-    if (this._distribution != null) return this.preparedSummary() ?? '';
-    return publicCollectionTruncation(this, this.samples == null ? 'values' : 'samples') ? this.localize('histogramInputLimit') : super.inputLimitMessage();
+    const cut = histogramOptionsCut(this) ? this.localize('chartInputLimit') : '';
+    if (this._distribution != null) {
+      const summary = this.preparedSummary() ?? '';
+      return summary && cut ? joinSentences([summary, cut], this.localize('chartSummarySeparator')) : summary;
+    }
+    if (publicCollectionTruncation(this, this.samples == null ? 'values' : 'samples')) return this.localize('histogramInputLimit');
+    return cut || super.inputLimitMessage();
   }
 
   protected override chartContentChanged(changed: PropertyValues): boolean {

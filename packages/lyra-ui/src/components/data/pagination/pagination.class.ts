@@ -255,6 +255,8 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   private _offset?: number;
   /** Whether `page` was assigned since the last update, also with the value it already had. */
   private pageWritten = false;
+  /** The `page` attribute the element started with, or `false` once anything wrote `page` after it. */
+  private parsedPage: string | false | undefined = undefined;
   /** Whether `offset` is the last value that positioned the page (see `applyOffset`). */
   private offsetDrivesPage = false;
   /** Zero-based index of the first item on the applied page, for offset/limit back ends. While
@@ -559,9 +561,13 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       this.browserNumberLocale = true;
     });
     const generatedPage = isServer && !this.pageWritten;
+    if (!isServer && !this.hasUpdated) {
+      // The parser may set the attributes in any order, so they are compared only now.
+      if (this.parsedPage === this.getAttribute('data-generated-page')) this.pageWritten = false;
+      this.removeAttribute('data-generated-page');
+    }
     this.applyOffset(changed);
     if (generatedPage) this.setAttribute('data-generated-page', String(this.page));
-    else if (this.hydratingRender) this.removeAttribute('data-generated-page');
     setCustomState(this.internals, 'disabled', this.disabled);
     if (changed.has('page') || changed.has('pageSize') || changed.has('total')) {
       this.draftPage = this.hasPages ? String(this.currentPage) : '';
@@ -596,11 +602,9 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    const first = name === 'page' && this.parsedPage === undefined && !this.hasUpdated;
     super.attributeChangedCallback(name, oldValue, value);
-    // Only the initial server reflection is implicit. A later write of the same page still wins.
-    if (name === 'page' && oldValue === null && !this.hasUpdated && this.shadowRoot) {
-      if (value === this.getAttribute('data-generated-page')) this.pageWritten = false;
-    }
+    if (first && value !== null) this.parsedPage = value;
   }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
@@ -608,6 +612,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (args[0] !== 'page') return;
     // The field initializer runs before `pageWritten` gets its own initial value, so it never counts.
     this.pageWritten = true;
+    this.parsedPage = false;
     // An unchanged value schedules nothing by itself, and the write must not outlive its update.
     if (!this.isUpdatePending) super.requestUpdate();
   }

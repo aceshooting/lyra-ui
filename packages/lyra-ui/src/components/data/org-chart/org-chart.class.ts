@@ -62,7 +62,7 @@ import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_orgChartAssistantRole, LYRA_DEFAULT_orgChartBranchCollapsed, LYRA_DEFAULT_orgChartBranchExpanded, LYRA_DEFAULT_orgChartCollapseAll, LYRA_DEFAULT_orgChartCollapseBranch, LYRA_DEFAULT_orgChartDescendantCount, LYRA_DEFAULT_orgChartDottedReportTo, LYRA_DEFAULT_orgChartEmpty, LYRA_DEFAULT_orgChartExpandAll, LYRA_DEFAULT_orgChartExpandBranch, LYRA_DEFAULT_orgChartLabel, LYRA_DEFAULT_orgChartLimit, LYRA_DEFAULT_orgChartMinimapLabel, LYRA_DEFAULT_orgChartMinimapViewport, LYRA_DEFAULT_orgChartNodeSelected, LYRA_DEFAULT_orgChartSearchLabel, LYRA_DEFAULT_orgChartSearchPlaceholder, LYRA_DEFAULT_orgChartStatusActive, LYRA_DEFAULT_orgChartStatusAway, LYRA_DEFAULT_orgChartStatusBusy, LYRA_DEFAULT_orgChartStatusOffline, LYRA_DEFAULT_orgChartStatusOpen, LYRA_DEFAULT_orgChartZoomAnnouncement, LYRA_DEFAULT_zoomToFit } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches, LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_clear, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_resetZoom, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches, LYRA_DEFAULT_zoomControls, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Upper bound of `maxNodes`, and so of the keys that can name a node. */
@@ -125,7 +125,8 @@ const DEFAULT_VIEWPORT_HEIGHT = 480;
  * @csspart fit-button - Fit-to-view icon button.
  * @csspart expand-all - Expand-all button.
  * @csspart collapse-all - Collapse-all button.
- * @csspart limit - Localized notice when `maxNodes`, `maxDepth`, or an input limit omits nodes.
+ * @csspart limit - Localized notice when `maxNodes`, `maxDepth`, or an input limit omits nodes, and another when
+ *   the input limit omits `dottedLinks`.
  * @csspart viewport - Interactive pan/zoom viewport frame.
  * @csspart canvas - Transformed coordinate layer holding connectors and cards.
  * @csspart tree - Semantic `role="tree"` container holding visible cards.
@@ -185,6 +186,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     clear: LYRA_DEFAULT_clear,
     orgChartAssistantRole: LYRA_DEFAULT_orgChartAssistantRole,
     orgChartBranchCollapsed: LYRA_DEFAULT_orgChartBranchCollapsed,
@@ -379,8 +381,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this,
     () => this.renderRoot?.querySelector<HTMLElement>('[role="tree"]') ?? null,
     () => {
-      const limit = this.renderRoot?.querySelector('[part="limit"]');
-      return limit ? [limit] : [];
+      return [...this.renderRoot?.querySelectorAll('[part="limit"]') ?? []];
     },
   );
   private readonly viewportObserver = new OwnedResizeObserver(this, () => this.measureViewport(true));
@@ -1601,6 +1602,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const model = this.model;
     const layout = this.layout;
     const hasNodes = layout.nodes.length > 0;
+    const linksCut = hasNodes && publicCollectionTruncation(this, 'dottedLinks');
     const treeLabel = resolveAccessibleName(this, this.label, this.localize('orgChartLabel'));
     const dirSign = this.effectiveDirection === 'rtl' ? -1 : 1;
     const zoom = this.safeZoom;
@@ -1615,6 +1617,9 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
                 total: this.formatLocaleNumber(model.sourceCount + this.omittedNodes),
               })}
             </p>`
+          : nothing}
+        ${linksCut
+          ? html`<p id="org-chart-links-limit" part="limit">${this.localize('chartInputLimit')}</p>`
           : nothing}
         ${!hasNodes
           ? html`<div part="empty"><slot name="empty">${this.localize('orgChartEmpty')}</slot></div>`

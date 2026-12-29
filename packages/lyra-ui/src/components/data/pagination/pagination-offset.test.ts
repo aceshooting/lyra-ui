@@ -125,6 +125,38 @@ describe('lr-pagination page and offset in one step', () => {
     expect(el.page).to.equal(9);
   });
 
+  for (const [name, attributes, write, expected] of [
+    ['the marker first', 'data-generated-page="9" page="9"', undefined, 5],
+    ['the page first', 'page="9" data-generated-page="9"', undefined, 5],
+    ['a later property write', 'data-generated-page="9" page="9"', (el: LyraPagination) => { el.page = 9; }, 9],
+    ['a later attribute write', 'page="9" data-generated-page="9"', (el: LyraPagination) => {
+      el.removeAttribute('page');
+      el.setAttribute('page', '9');
+    }, 9],
+    ['no marker', 'page="9"', undefined, 9],
+  ] as const) {
+    for (const order of ['before', 'after'] as const) {
+      it(`reads server markup with ${name}, defined ${order} it is parsed`, async () => {
+        const host = await fixture<HTMLDivElement & { setHTMLUnsafe(value: string): void }>(html`<div></div>`);
+        const markup = `<lr-pagination total="200" page-size="10" offset="80" ${attributes}><template shadowrootmode="open"></template></lr-pagination>`;
+        if (order === 'before') host.setHTMLUnsafe(markup);
+        else {
+          // Elements of an inert document upgrade once they are adopted.
+          const parsed = document.implementation.createHTMLDocument('').body as HTMLElement & { setHTMLUnsafe(value: string): void };
+          parsed.setHTMLUnsafe(markup);
+          host.append(parsed.firstElementChild!);
+        }
+        const el = host.firstElementChild as LyraPagination;
+        write?.(el);
+        await el.updateComplete;
+        expect([el.page, el.hasAttribute('data-generated-page')]).to.deep.equal([9, false]);
+        el.pageSize = 20;
+        await el.updateComplete;
+        expect(el.page).to.equal(expected);
+      });
+    }
+  }
+
   for (const [explicit, expected] of [[true, 1], [false, 9]] as const) {
     it(`starts on page ${expected} ${explicit ? 'with' : 'without'} an explicit page 1 beside an offset`, async () => {
       const host = await fixture<HTMLDivElement>(html`<div></div>`);

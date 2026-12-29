@@ -60,3 +60,14 @@ it('never invokes an indexed accessor of a caller array', async () => {
   expect(accessorReads).to.equal(0);
   expect([...el.shadowRoot!.querySelectorAll('[part="stage-label"]')].map(node => node.textContent)).to.deep.equal(['Visited']);
 });
+
+it('says when the comparison exceeds the input limit', async () => {
+  const el = await fixture<LyraFunnel>(html`<lr-funnel .stages=${[{ label: 'Head stage', value: 100 }]}></lr-funnel>`);
+  expectDevWarning('lyra-collection-truncated:lr-funnel:comparison');
+  el.comparison = Array.from({ length: 10_001 }, () => null) as never;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.contain('Some chart data was omitted');
+  el.comparison = [];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(0);
+});

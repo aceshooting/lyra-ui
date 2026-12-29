@@ -75,7 +75,8 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
   its content, and the chart makes room for it.
 
 **Getters:** `matchCount` (number of nodes matching a non-empty `query`), `dataTruncated` (whether
-normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit records).
+normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit records). When the input limit of 10,000 entries cuts `dottedLinks`, a second
+`limit` notice says so.
 
 **Methods:** `focusNode(key)` (expands ancestors, centers the node, focuses its `treeitem`),
 `expandAll()`, `collapseAll()`, `expandTo(key)`, `zoomIn()`, `zoomOut()`, `resetZoom()`,

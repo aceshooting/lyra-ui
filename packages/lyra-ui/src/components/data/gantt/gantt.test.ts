@@ -1,4 +1,5 @@
 import { expect, html, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { RESOURCES, TASKS, bar, mountGantt, root, rowIds } from '../../../../test/gantt-fixtures.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
@@ -141,6 +142,31 @@ describe('<lr-gantt>', () => {
     const el = await mountGantt(html`<lr-gantt time-zone="UTC" .tasks=${tasks}></lr-gantt>`);
     expect(root(el).querySelector('[part="limit"]')!.textContent).to.contain('10,000');
     expect(root(el).querySelectorAll('[data-row]').length).to.be.lessThan(40);
+  });
+
+  it('reports and announces truncated resources and columns while its view shows them', async () => {
+    const el = await mountGantt();
+    const omitted = 'Some chart data was omitted because an input limit was reached. Provide a smaller or pre-aggregated dataset to represent the omitted values.';
+    const notices = async () => {
+      await el.updateComplete;
+      return [...root(el).querySelectorAll('[part="limit"]')].map(note => note.textContent);
+    };
+    expectDevWarning('lyra-collection-truncated:lr-gantt:resources');
+    expectDevWarning('lyra-collection-truncated:lr-gantt:columns');
+    el.resources = Array.from({ length: 1_001 }, () => RESOURCES[0]!);
+    expect(await notices(), 'the task tree shows no resources').to.deep.equal([]);
+    el.columns = [{ field: 'title' }, { field: 'resource' }];
+    expect(await notices(), 'a column names them').to.deep.equal([omitted]);
+    expect(sinkTexts()).to.include(omitted);
+    el.columns = [{ field: 'title' }];
+    expect(await notices()).to.deep.equal([]);
+    el.view = 'resources';
+    expect(await notices()).to.deep.equal([omitted]);
+    el.resources = RESOURCES;
+    el.columns = Array.from({ length: 10_001 }, () => ({ field: 'title' as const }));
+    expect(await notices(), 'one row per resource has no such columns').to.deep.equal([]);
+    el.view = 'tasks';
+    expect(await notices()).to.deep.equal([omitted]);
   });
 
   it('marks the selected task and leaves optional chrome on by default', async () => {

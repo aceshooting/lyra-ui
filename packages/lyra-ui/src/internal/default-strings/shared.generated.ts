@@ -109,6 +109,7 @@ export const LYRA_DEFAULT_kbdBackspaceWord: LyraMessage = 'Backspace';
 export const LYRA_DEFAULT_kbdControlVisual: LyraMessage = 'Ctrl';
 export const LYRA_DEFAULT_kbdShiftWord: LyraMessage = 'Shift';
 export const LYRA_DEFAULT_keyValueInputLimitReached: LyraMessage = 'Maximum number of entries reached: {max}.';
+export const LYRA_DEFAULT_knowledgeBaseAdminInputLimit: LyraMessage = '{collection}: only the first {count} of {total} entries are retained.';
 export const LYRA_DEFAULT_knownDateMonth: LyraMessage = 'Month';
 export const LYRA_DEFAULT_knownDateYear: LyraMessage = 'Year';
 export const LYRA_DEFAULT_largeDataInvalid: LyraMessage = 'The data cannot be displayed because {column} is invalid.';

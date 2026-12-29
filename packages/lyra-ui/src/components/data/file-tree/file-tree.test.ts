@@ -662,18 +662,55 @@ describe('lr-file-tree bulk and reveal boundaries', () => {
     expect(el.nodes === before).to.equal(true);
   });
 
-  it('revealPath() resolves false while the inner tree has not rendered yet', async () => {
-    const el = document.createElement('lr-file-tree') as LyraFileTree;
-    el.nodes = nodes;
-    document.body.append(el);
-    try {
-      expect(await el.revealPath('src/app.ts')).to.equal(false);
+  for (const timing of ['before the first render', 'with new nodes'] as const) {
+    /** Runs `call` in the same task that assigns `nodes`; the wrapper keeps its promise unawaited. */
+    const start = async <T>(call: (el: LyraFileTree) => T): Promise<{ el: LyraFileTree; result: T }> => {
+      const stage = await fixture<HTMLDivElement>(html`<div></div>`);
+      const el = document.createElement('lr-file-tree') as LyraFileTree;
+      stage.append(el);
+      if (timing === 'with new nodes') await el.updateComplete;
+      el.nodes = nodes;
+      return { el, result: call(el) };
+    };
+    const expanded = async (el: LyraFileTree) => {
       await el.updateComplete;
-      expect(await el.revealPath('src/app.ts')).to.equal(true);
-    } finally {
-      el.remove();
-    }
-  });
+      const tree = el.shadowRoot!.querySelector<LyraTree>('lr-tree')!;
+      await tree.updateComplete;
+      return tree.querySelector<LyraTreeItem>('lr-tree-item')?.expanded ?? false;
+    };
+
+    it(`revealPath() and expandAll() called ${timing} wait for the render`, async () => {
+      expect(await (await start(el => el.revealPath('src/app.ts'))).result).to.equal(true);
+      const { el, result } = await start(tree => tree.expandAll());
+      await result;
+      expect(await expanded(el)).to.equal(true);
+    });
+
+    it(`drops calls made ${timing} when newer nodes, a collapse or a removal follow`, async () => {
+      const replaced = await start(el => {
+        const calls = [el.revealPath('src/app.ts'), el.expandAll()];
+        el.nodes = [{ path: 'lib', kind: 'directory', children: [{ path: 'lib/a.ts' }] }];
+        return Promise.all(calls);
+      });
+      expect((await replaced.result)[0]).to.equal(false);
+      expect(await expanded(replaced.el)).to.equal(false);
+
+      const collapsed = await start(el => {
+        const pending = el.expandAll();
+        el.collapseAll();
+        return pending;
+      });
+      await collapsed.result;
+      expect(await expanded(collapsed.el)).to.equal(false);
+
+      const removed = await start(el => {
+        const reveal = el.revealPath('src/app.ts');
+        el.remove();
+        return reveal;
+      });
+      expect(await removed.result).to.equal(false);
+    });
+  }
 });
 
 describe('.strings overrides (every localize() key)', () => {

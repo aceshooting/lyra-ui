@@ -13,6 +13,7 @@ const cases: [string, string, unknown[], (index: number) => unknown][] = [
   ['lr-bar-list', 'items', [], () => null],
   ['lr-category-bar', 'values', [3], index => index ? 0 : 1],
   ['lr-category-bar', 'values', [], () => 0],
+  ['lr-category-bar', 'variants', [], () => 'neutral'],
   ['lr-category-bar', 'markers', [], index => index ? null : { value: 1, label: 'Goal' }],
 ];
 for (const [tag, property, complete, entry] of cases) {

@@ -153,5 +153,11 @@ describe('<lr-org-chart> reaches and counts every person', () => {
     el.maxNodes = 1_000;
     await settle(el);
     expect([el.dataTruncated, el.shadowRoot!.querySelectorAll('[part="limit"]').length]).to.deep.equal([false, 0]);
+    expectDevWarning(collectionTruncationWarningKey('lr-org-chart', 'dottedLinks'));
+    el.dottedLinks = Array.from({ length: 10_001 }, () => ({ from: 'a', to: 'a' }));
+    await settle(el);
+    const notices = [...el.shadowRoot!.querySelectorAll('[part="limit"]')];
+    expect(notices.map(notice => notice.textContent)).to.deep.equal(['Some chart data was omitted because an input limit was reached. Provide a smaller or pre-aggregated dataset to represent the omitted values.']);
+    expect(el.shadowRoot!.querySelector('[role="tree"]')!.getAttribute('aria-describedby')).to.equal(notices[0]!.id);
   });
 });

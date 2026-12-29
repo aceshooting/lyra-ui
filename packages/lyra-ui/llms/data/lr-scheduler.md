@@ -101,7 +101,8 @@ scheduler.addEventListener('lr-event-move-request', (event) => {
 **Pointer** (`editable`): drag over empty time to select a range; drag an event to move it across
 times and days (all-day bars move across days); drag its bottom `event-resize-handle` to change its
 end. A press without movement selects the event. `pointercancel`, lost pointer capture and Escape
-abandon the gesture. On touch, a press on an event pans the grid (tap still selects) and a tap on
+abandon the gesture, and so does a change of the view, date, time zone, week start or visible hours,
+which also puts a picked-up event back. On touch, a press on an event pans the grid (tap still selects) and a tap on
 empty time requests a one-slot event; move and resize on touch through the keyboard model or your
 own controls.
 

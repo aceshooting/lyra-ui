@@ -4,7 +4,7 @@ import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
@@ -41,6 +41,7 @@ import type { TableColumn } from '../table/table.class.js';
 import type { LyraExportButton, LyraExportFormatDescriptor } from '../../utility/export-button/export-button.class.js';
 import {
   DATA_VIEW_KINDS,
+  MAX_DATA_VIEW_COLUMNS,
   dataViewBarSeries,
   dataViewPieSlices,
   dataViewValue,
@@ -58,8 +59,8 @@ import {
 import { styles } from './data-view.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_dataViewBarChart, LYRA_DEFAULT_dataViewExportCsv, LYRA_DEFAULT_dataViewExportPng, LYRA_DEFAULT_dataViewExportSvg, LYRA_DEFAULT_dataViewExportXlsx, LYRA_DEFAULT_dataViewOthers, LYRA_DEFAULT_dataViewPieChart, LYRA_DEFAULT_dataViewTable, LYRA_DEFAULT_dataViewValueColumn, LYRA_DEFAULT_dataViewViewChanged } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_download, LYRA_DEFAULT_exportFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_dataViewBarChart, LYRA_DEFAULT_dataViewExportCsv, LYRA_DEFAULT_dataViewExportPng, LYRA_DEFAULT_dataViewExportSvg, LYRA_DEFAULT_dataViewExportXlsx, LYRA_DEFAULT_dataViewOthers, LYRA_DEFAULT_dataViewPieChart, LYRA_DEFAULT_dataViewTable, LYRA_DEFAULT_dataViewValueColumn, LYRA_DEFAULT_dataViewViewChanged, LYRA_DEFAULT_pivotTableZoneColumns, LYRA_DEFAULT_pivotTableZoneRows } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_download, LYRA_DEFAULT_exportFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -229,6 +230,7 @@ interface ChartExporter {
  * @cssprop [--lr-data-view-chart-height=var(--lr-size-16rem)] - Height of a chart when chart-height is unset.
  * @csspart base - The composed `lr-widget` panel.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
+ * @csspart limit - Notice below the active view when `rows` or `columns` exceed their limit; one for each.
  * @csspart view - The wrapper of the active view inside the panel body.
  * @csspart table - The `lr-table` of the table view.
  * @csspart toolbar - The row above a chart holding the value-column picker.
@@ -257,6 +259,9 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     dataViewViewChanged: LYRA_DEFAULT_dataViewViewChanged,
     download: LYRA_DEFAULT_download,
     exportFailed: LYRA_DEFAULT_exportFailed,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
+    pivotTableZoneColumns: LYRA_DEFAULT_pivotTableZoneColumns,
+    pivotTableZoneRows: LYRA_DEFAULT_pivotTableZoneRows,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -271,7 +276,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   @property({ attribute: false }) rows: readonly LyraDataViewRow[] = [];
 
   /** Columns in display order: `{ id, label?, type?, additive?, format? }`. Blank and repeated ids
-   *  are skipped (first wins). Assign a new array to publish a change. */
+   *  are skipped (first wins); at most 1,000 entries are read. Assign a new array to publish a change. */
   @property({ attribute: false }) columns: readonly LyraDataViewColumn[] = [];
 
   private readonly viewsSnapshot = new SnapshotProperty<readonly LyraDataViewKind[]>(DATA_VIEW_KINDS, normalizeViews);
@@ -897,6 +902,21 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
       : nothing}${this.renderPreservedChart('bar', view, model)}${this.renderPreservedChart('pie', view, model)}`;
   }
 
+  /** One sentence for each collection of which only the first entries are kept. */
+  private limitNotices(): string[] {
+    const notice = (collection: string, count: number, total: number) => (total > count
+      ? [this.localize('knowledgeBaseAdminInputLimit', undefined, {
+          collection, count: this.formatLocaleNumber(count), total: this.formatLocaleNumber(total),
+        })]
+      : []);
+    const rows = publicCollectionTruncation(this, 'rows');
+    const columns = publicCollectionTruncation(this, 'columns')?.source ?? (isRuntimeArray(this.columns) ? this.columns.length : 0);
+    return [
+      ...notice(this.localize('pivotTableZoneRows'), rows?.retained ?? 0, rows?.source ?? 0),
+      ...notice(this.localize('pivotTableZoneColumns'), MAX_DATA_VIEW_COLUMNS, columns),
+    ];
+  }
+
   override render(): TemplateResult {
     const model = this.model;
     const available = this.availableViews;
@@ -934,7 +954,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
             @lr-export-complete=${this.onExportComplete}
             @lr-export-error=${this.onExportError}
           ></lr-export-button>`}
-      <div part="view" tabindex="-1" role="group" aria-label=${this.viewName(view)} slot=${views.length ? `view-${view}` : nothing}>${this.renderContent(view, model)}</div>
+      <div part="view" tabindex="-1" role="group" aria-label=${this.viewName(view)} slot=${views.length ? `view-${view}` : nothing}>${this.renderContent(view, model)}${this.limitNotices().map((notice) => html`<p part="limit" role="note">${notice}</p>`)}</div>
     </lr-widget>`;
   }
 }

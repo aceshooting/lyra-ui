@@ -42,13 +42,13 @@ import {
   derivedHistogramSeries, forwardHistogramLegendRequest, HISTOGRAM_BIN_CLOSURE, histogramBinActivation, histogramBuiltinFormatters,
   histogramBuiltinSeries, histogramContentKeys, histogramDistributionKeys, histogramDistributionSummary,
   histogramLegendPlacement, histogramZoneColors, HistogramCategoryVisibility, HistogramDistributionCache,
-  HistogramSampleAppender, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
+  histogramOptionsCut, HistogramSampleAppender, joinSentences, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
   type HistogramDistributionProjection, type LyraHistogramBinLabelFormatter, type LyraHistogramZone,
 } from './histogram-shared.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_histogramDistributionRange, LYRA_DEFAULT_histogramDistributionSummary, LYRA_DEFAULT_histogramFrequency, LYRA_DEFAULT_histogramInputLimit, LYRA_DEFAULT_liteChartBarLabel } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailable, LYRA_DEFAULT_chartSummary, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { LyraHistogramBinLabelFormatter, LyraHistogramZone } from './histogram-shared.js';
 export type { LyraHistogramSample } from './histogram-buckets.js';
@@ -102,7 +102,7 @@ function normalizeLegendPosition(value: unknown): LyraChartLegendPosition {
  *
  * @csspart base - The wrapper around the plot and notices.
  * @csspart plot - The `<lr-lite-chart>` plot.
- * @csspart limit - The distribution summary or retained-samples notice.
+ * @csspart limit - The distribution summary, or the notice that an input limit left out data.
  * @csspart error - The unavailable state for invalid or over-budget input.
  * @csspart data-table - The generated or supplied data table (forwarded from the plot).
  * @csspart data-table-toggle - The data table disclosure (forwarded from the plot).
@@ -128,6 +128,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartPreparedSummary: LYRA_DEFAULT_chartPreparedSummary,
     chartPreparedUnavailable: LYRA_DEFAULT_chartPreparedUnavailable,
     chartSummary: LYRA_DEFAULT_chartSummary,
@@ -388,16 +389,19 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
 
   #limitSummary(): string {
     const projection = this.#distributionProjection();
+    const cut = histogramOptionsCut(this) ? this.localize('chartInputLimit') : '';
     if (this._distribution != null) {
       if (!projection) return '';
       const locale = this.effectiveLocale;
-      return histogramDistributionSummary(projection.snapshot, locale, getNumberFormat(locale), {
+      const summary = histogramDistributionSummary(projection.snapshot, locale, getNumberFormat(locale), {
         summary: values => this.localize('histogramDistributionSummary', undefined, values),
         range: values => this.localize('histogramDistributionRange', undefined, values),
         separator: () => this.localize('chartSummarySeparator'),
       });
+      return cut ? joinSentences([summary, cut], this.localize('chartSummarySeparator')) : summary;
     }
-    return publicCollectionTruncation(this, this.samples == null ? 'values' : 'samples') ? this.localize('histogramInputLimit') : '';
+    if (publicCollectionTruncation(this, this.samples == null ? 'values' : 'samples')) return this.localize('histogramInputLimit');
+    return cut;
   }
 
   protected override willUpdate(changed: PropertyValues): void {

@@ -14,7 +14,6 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../i
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { focusFirstAvailable, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -114,7 +113,7 @@ import { styles } from './gantt.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_ganttBlocks, LYRA_DEFAULT_ganttCancelled, LYRA_DEFAULT_ganttCollapse, LYRA_DEFAULT_ganttColumnDuration, LYRA_DEFAULT_ganttColumnEnd, LYRA_DEFAULT_ganttColumnProgress, LYRA_DEFAULT_ganttColumnResource, LYRA_DEFAULT_ganttColumnStart, LYRA_DEFAULT_ganttColumnTask, LYRA_DEFAULT_ganttDependencyConflict, LYRA_DEFAULT_ganttDependsOn, LYRA_DEFAULT_ganttExpand, LYRA_DEFAULT_ganttFinishToFinish, LYRA_DEFAULT_ganttFinishToStart, LYRA_DEFAULT_ganttInputLimit, LYRA_DEFAULT_ganttLabel, LYRA_DEFAULT_ganttMilestoneLabel, LYRA_DEFAULT_ganttMoved, LYRA_DEFAULT_ganttPickedUp, LYRA_DEFAULT_ganttProgress, LYRA_DEFAULT_ganttProgressChanged, LYRA_DEFAULT_ganttReassigned, LYRA_DEFAULT_ganttResizeTable, LYRA_DEFAULT_ganttResized, LYRA_DEFAULT_ganttStartToFinish, LYRA_DEFAULT_ganttStartToStart, LYRA_DEFAULT_ganttSummaryLabel, LYRA_DEFAULT_ganttTaskLabel, LYRA_DEFAULT_ganttToday, LYRA_DEFAULT_ganttUnassigned, LYRA_DEFAULT_ganttUnscheduled, LYRA_DEFAULT_ganttZoomIn, LYRA_DEFAULT_ganttZoomOut } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -232,7 +231,7 @@ const RANGE_IDLE_MS = 150;
  * effective locale and `timeZone`; week starts and non-working days follow the locale's week data.
  * A bar's `textColor` wins; otherwise a colored bar gets a readable foreground derived from its fill.
  * At most the first 10,000 tasks, 20,000 dependencies and 1,000 resources are used; a localized
- * notice reports omitted tasks.
+ * notice reports omissions.
  *
  * @customElement lr-gantt
  * @slot start - Toolbar content before the built-in zoom and today buttons.
@@ -247,7 +246,7 @@ const RANGE_IDLE_MS = 150;
  * @event lr-range-change - The visible time span settled after scrolling or zooming. Detail: `{ start, end }`.
  * @event lr-table-resize - The splitter resized the table. Detail: `{ inlineSize }`.
  * @csspart base - The wrapper around everything.
- * @csspart limit - Localized notice shown when tasks were omitted by the input limit.
+ * @csspart limit - Localized notice for cut `tasks`, and one for `resources` or `columns` in use.
  * @csspart header - The toolbar row with the start and end slots.
  * @csspart toolbar - The built-in buttons.
  * @csspart zoom-in-button - The zoom-in button.
@@ -311,6 +310,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     ganttBlocks: LYRA_DEFAULT_ganttBlocks,
     ganttCancelled: LYRA_DEFAULT_ganttCancelled,
     ganttCollapse: LYRA_DEFAULT_ganttCollapse,
@@ -853,9 +853,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const limit = publicCollectionTruncation(this, 'tasks');
-    const notice = limit ? this.limitText(limit.retained, limit.source) : '';
-    this.announcements.transition('tasks-limit', notice ? 'limited' : 'ready', notice, 'polite');
+    this.limitNotices().forEach((notice, index) => this.announcements.transition(`limit-${index}`, notice ? 'limited' : 'ready', notice, 'polite'));
     this.todayTimer.cancel();
     const delay = this.withoutTodayMarker || !this.viewport.inline || !this.body ? undefined : todayDelay(this.range, this.offset);
     if (delay !== undefined) this.todayTimer.schedule(delay, () => this.requestUpdate());
@@ -910,9 +908,15 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     }
   }
 
-  private limitText(count: number, total: number): string {
-    const number = getNumberFormat(this.effectiveLocale);
-    return this.localize('ganttInputLimit', undefined, { count: number.format(count), total: number.format(total) });
+  private limitNotices(): string[] {
+    const [tasks, resources, columns] = ['tasks', 'resources', 'columns'].map(name => publicCollectionTruncation(this, name));
+    // Only what the view uses.
+    const shown = this.visibleColumns;
+    const options = (columns && shown === this.effectiveColumns)
+      || (resources && (this.view === 'resources' || shown.some(({ field }) => field === 'resource')));
+    return [tasks ? this.localize('ganttInputLimit', undefined, {
+      count: this.formatLocaleNumber(tasks.retained), total: this.formatLocaleNumber(tasks.source),
+    }) : '', options ? this.localize('chartInputLimit') : ''];
   }
 
   // ---- formatting ----------------------------------------------------------------------------
@@ -1571,7 +1575,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   override render(): TemplateResult {
     const label = hostAriaLabel(this) ?? this.localize('ganttLabel');
-    const limit = publicCollectionTruncation(this, 'tasks');
     const model = this.model;
     const tasksView = this.view === 'tasks';
     const rows = this.displayRows();
@@ -1599,7 +1602,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const bounds = this.viewport.inline ? this.tableBounds() : { min: 0, max: 0 };
     return html`<div part="base" @click=${this.dragClick} @keydown=${this.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
       <span class="probe" data-probe="rem" aria-hidden="true"></span>
-      ${limit ? html`<p part="limit">${this.limitText(limit.retained, limit.source)}</p>` : nothing}
+      ${this.limitNotices().map(notice => notice && html`<p part="limit">${notice}</p>`)}
       ${this.renderHeader()}
       ${empty ? html`<div part="empty"><slot name="empty">${this.localize('noData')}</slot></div>` : renderGanttFrame({
         label,

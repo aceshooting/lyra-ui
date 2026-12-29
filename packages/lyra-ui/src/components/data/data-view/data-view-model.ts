@@ -30,7 +30,7 @@ export type LyraDataViewRow = Readonly<Record<string, unknown>>;
 export const DATA_VIEW_KINDS: readonly LyraDataViewKind[] = Object.freeze(['table', 'bar', 'pie']);
 
 /** Columns accepted from one assignment. */
-const MAX_DATA_VIEW_COLUMNS = 1_000;
+export const MAX_DATA_VIEW_COLUMNS = 1_000;
 
 /** Parses a space-separated view list into a unique subset in the fixed `table bar pie` order. */
 export function parseDataViewKinds(value: unknown): LyraDataViewKind[] {

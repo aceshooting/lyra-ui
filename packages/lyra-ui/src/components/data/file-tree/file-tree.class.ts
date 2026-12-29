@@ -755,7 +755,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     return chain.reverse();
   }
 
-  /** Expands every ancestor of `path` and focuses its row. Resolves `false` when `path` isn't
+  /** Expands every ancestor of `path` and focuses its row. Called right after `nodes` is assigned,
+   *  or before the first render, it waits for that render. Resolves `false` when `path` isn't
    *  present in `nodes` (including a still-unloaded lazy descendant), or when the listing or
    *  source mode changes, the element disconnects, or its document changes before focus commits.
    *  Of several overlapping reveals the one that reaches its row last keeps focus; one that is still
@@ -768,8 +769,6 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     const current = () => this.isConnected && this.ownerDocument === owner && this.sourceModeEpoch === epoch && this.treeSource === undefined && this.nodes === nodes;
     if (!current()) return false;
     const keepsFocus = captureFocusContinuity(this);
-    const treeEl = this.renderRoot.querySelector(tag('tree')) as LyraTree | null;
-    if (!treeEl) return false;
     const chain = this.ancestorChain(path);
     if (chain.length === 0) return false;
     let revoke: () => void = () => {};
@@ -784,9 +783,14 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       if (!this.projectsAllNodes && chain.slice(0, -1).some((id) => !this.expandedPaths.has(id))) {
         for (const id of chain.slice(0, -1)) this.expandedPaths.add(id);
         this.requestUpdate();
-        if (!await settled(this.updateComplete)) return false;
-        if (!await settled(treeEl.updateComplete)) return false;
       }
+      // Also covers `nodes` assigned just before this call: the inner tree does not hold them yet.
+      // An update that only the inner tree has pending may come from an older reveal; waiting for it
+      // would let that one finish first.
+      const late = this.isUpdatePending;
+      if (late && !await settled(this.updateComplete)) return false;
+      const treeEl = this.renderRoot.querySelector<LyraTree>(tag('tree'));
+      if (!treeEl || (late && !await settled(treeEl.updateComplete))) return false;
       for (const id of chain.slice(0, -1)) {
         const branch = treeEl[TREE_ATTACHED_ITEM](id);
         if (!branch) return false;
@@ -804,7 +808,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   }
 
   /** Expands every directory; resolves once the expansion has rendered. Does nothing when `treeSource` is set.
-   *  A pending over-budget expansion is abandoned when `nodes` or `treeSource` changes, or the element
+   *  Called right after `nodes` is assigned, or before the first render, it waits for that render.
+   *  A pending expansion is abandoned when `nodes` or `treeSource` changes, or the element
    *  disconnects or moves to another document. */
   expandAll(): Promise<void> | void {
     if (this.treeSource !== undefined) return;
@@ -812,13 +817,17 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     const owner = this.ownerDocument;
     const expandTree = (): Promise<void> | undefined =>
       this.renderRoot?.querySelector<LyraTree>(tag('tree'))?.expandAll();
-    if (this.projectsAllNodes) return expandTree();
-    // Over the row budget, project every loaded directory first; the inner tree then shows as
-    // many rows as its budget allows and `dataTruncated` reports the rest.
-    for (const [path, node] of this.nodesByPath) {
-      if (node.children?.length) this.expandedPaths.add(path);
+    if (this.projectsAllNodes) {
+      // The inner tree does not hold `nodes` assigned just before this call until the next render.
+      if (!this.isUpdatePending || !this.isConnected) return expandTree();
+    } else {
+      // Over the row budget, project every loaded directory first; the inner tree then shows as
+      // many rows as its budget allows and `dataTruncated` reports the rest.
+      for (const [path, node] of this.nodesByPath) {
+        if (node.children?.length) this.expandedPaths.add(path);
+      }
+      this.requestUpdate();
     }
-    this.requestUpdate();
     return this.updateComplete.then(() =>
       generation === this.bulkToggleGeneration &&
       this.isConnected &&

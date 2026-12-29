@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -37,4 +38,7 @@ export const styles = css`
     min-inline-size: 0;
   }
 
+  [part='limit'] {
+    ${noticeText}
+  }
 `;

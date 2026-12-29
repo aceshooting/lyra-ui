@@ -416,3 +416,31 @@ it('handles a throwing-proxy values assignment safely and supports binClosure an
   expect(el.hasAttribute('with-data-table')).to.equal(false);
   expect(el.hasAttribute('data-table-toggle')).to.equal(false);
 });
+
+it('says when zones or category colors exceed the input limit', async () => {
+  const both = await fixture<HTMLDivElement>(html`<div>
+    <lr-histogram renderer="builtin" .values=${[1, 2]}></lr-histogram>
+    <lr-histogram-core .values=${[1, 2]}></lr-histogram-core></div>`);
+  for (const el of both.children as HTMLCollectionOf<AnyHistogram>) {
+    const notice = async () => {
+      await el.updateComplete;
+      return el.shadowRoot!.querySelector('[part="limit"]')?.textContent;
+    };
+    expect(await notice()).to.equal(undefined);
+    expectDevWarning(collectionTruncationWarningKey(el.localName, 'zones'));
+    el.zones = Array.from({ length: 10_001 }, () => ({ from: 0, color: 'red' }));
+    expect(await notice()).to.contain('Some chart data was omitted');
+    el.zones = [];
+    expect(await notice()).to.equal(undefined);
+    expectDevWarning(collectionTruncationWarningKey(el.localName, 'categoryColors'));
+    el.categoryColors = Array.from({ length: 10_001 }, () => ['A', 'red'] as const);
+    expect(await notice(), 'only stacked samples use them').to.equal(undefined);
+    el.samples = [{ value: 1, category: 'A' }];
+    expect(await notice()).to.contain('Some chart data was omitted');
+    el.distribution = distribution();
+    expect(await notice()).to.contain('invalid samples: 1').and.not.to.contain('omitted');
+    // The zone beyond the limit would have colored the last bin.
+    el.zones = [...Array.from({ length: 10_000 }, (_, index) => ({ from: index - 10_000, color: 'red' })), { from: 60, color: 'blue' }];
+    expect(await notice()).to.contain('invalid samples: 1').and.to.contain('Some chart data was omitted');
+  }
+});

@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-time-strip.js';
@@ -67,4 +68,20 @@ describe('<lr-time-strip> hardening', () => {
     await strip.updateComplete;
     expect(visibleTooltip(strip)).to.contain('Early operation');
   });
+});
+
+it('says when an input limit left entries out, with and without intervals', async () => {
+  const strip = await fixture<LyraTimeStrip>(html`<lr-time-strip max="25" .segments=${segments}></lr-time-strip>`);
+  const notice = async () => {
+    await strip.updateComplete;
+    return allParts(strip, 'limit')[0]?.textContent;
+  };
+  expect(await notice()).to.equal(undefined);
+  expectDevWarning('lyra-collection-truncated:lr-time-strip:kinds');
+  strip.kinds = Array.from({ length: 10_001 }, () => ({ kind: 'active' }));
+  expect(await notice()).to.contain('Some chart data was omitted');
+  strip.segments = [];
+  expect(await notice()).to.contain('Some chart data was omitted');
+  strip.kinds = [];
+  expect(await notice()).to.equal(undefined);
 });

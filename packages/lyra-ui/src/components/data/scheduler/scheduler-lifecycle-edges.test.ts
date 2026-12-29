@@ -467,7 +467,8 @@ it('keeps short and repeated-hour spans through pick-up, refresh and move', asyn
 });
 
 it('abandons a press or drag when its view changes, even alongside fresh data', async () => {
-  for (const change of [{ viewDate: '2026-03-18' }, { view: 'day' }, { timeZone: 'Europe/Paris' }]) {
+  for (const change of [{ viewDate: '2026-03-18' }, { view: 'day' }, { timeZone: 'Europe/Paris' },
+    { firstDayOfWeek: 'sun' }, { dayStartHour: 15 }, { dayEndHour: 12 }]) {
     const el = await mount({ editable: true });
     const seen = requests(el);
     const body = root(el).querySelector('[part="body"]')!;
@@ -484,6 +485,26 @@ it('abandons a press or drag when its view changes, even alongside fresh data', 
     pointer(body, 'pointermove', ...target);
     pointer(body, 'pointerup', ...target);
     expect(seen).to.deep.equal([]);
+  }
+});
+
+it('ends a pick-up but keeps requested changes when the visible hours or the week start change', async () => {
+  for (const change of [{ dayEndHour: 12 }, { dayStartHour: 8 }, { firstDayOfWeek: 'sun' }]) {
+    const el = await mount({ editable: true });
+    await pickUp(el, 'id:tue');
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => eventButton(el, 'id:tue').dataset['pending'] === 'true');
+    await pickUp(el, 'id:thu');
+    Object.assign(el, change);
+    await el.updateComplete;
+    const button = eventButton(el, 'id:tue');
+    expect(button.dataset['pending']).to.equal('true');
+    expect(root(el).querySelectorAll('[data-preview="true"]').length).to.equal(0);
+    let selected = 0;
+    el.addEventListener('lr-event-select', () => { selected += 1; });
+    button.click();
+    expect(selected).to.equal(1);
   }
 });
 

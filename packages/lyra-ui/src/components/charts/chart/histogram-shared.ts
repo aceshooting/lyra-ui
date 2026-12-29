@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
+import { publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { callerFormatted } from '../../../internal/caller-format.js';
 import { MAX_PREPARED_LABEL_UNITS, MAX_PREPARED_METADATA_UNITS } from '../../../internal/chart-prepared-series.js';
 import { tag } from '../../../internal/prefix.js';
@@ -101,9 +102,9 @@ function distributionSampleFormat(edges: readonly number[], locale: string): Int
   return Number.isFinite(width) ? histogramNumberFormat(locale, width) : undefined;
 }
 
-/** Each localized sentence carries its own terminal punctuation; the separator supplies the
+/** @internal Each localized sentence carries its own terminal punctuation; the separator supplies the
  * boundary, so drop a trailing terminator before every separator rather than doubling it. */
-function joinSentences(sentences: readonly string[], separator: string): string {
+export function joinSentences(sentences: readonly string[], separator: string): string {
   return sentences.map((sentence, index) => index < sentences.length - 1
     ? sentence.replace(/\p{Sentence_Terminal}\s*$/u, '') : sentence).join(separator);
 }
@@ -111,6 +112,12 @@ function joinSentences(sentences: readonly string[], separator: string): string 
 function defaultHistogramLabel(bucket: HistogramBucket): string {
   // The bin helpers keep their isolate controls; chart surfaces apply their own bidi isolation.
   return bucket.label.replace(/^⁦|⁩$/gu, '');
+}
+
+/** @internal Whether the input limit cut the colors that `host` draws with: category colors for
+ *  stacked samples, else zones. */
+export function histogramOptionsCut(host: HistogramHost): boolean {
+  return publicCollectionTruncation(host, host.distribution == null && host.samples != null ? 'categoryColors' : 'zones') !== undefined;
 }
 
 function mappedCategoryColors(entries: HistogramHost['categoryColors']): Map<string, string> | undefined {

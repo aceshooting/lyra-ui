@@ -571,10 +571,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       });
     }
     const viewChanged = changed.has('view') || changed.has('viewDate') || changed.has('timeZone');
-    if (viewChanged || changed.has('events')) {
-      if (this.pending.length) this.pending = [];
-      if (viewChanged) this.cancelPreview(false);
-      else this.rebindProposal();
+    if ((viewChanged || changed.has('events')) && this.pending.length) this.pending = [];
+    if (viewChanged || changed.has('firstDayOfWeek') || changed.has('dayStartHour') || changed.has('dayEndHour')) {
+      this.cancelPreview(false);
+    } else if (changed.has('events')) {
+      this.rebindProposal();
     }
     if (changed.has('viewDate') || changed.has('view')) this.activeDay = undefined;
     if (changed.has('editable') && !this.editable) {
