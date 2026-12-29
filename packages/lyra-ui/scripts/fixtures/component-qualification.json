@@ -11697,6 +11697,24 @@
               "state": "populated"
             },
             {
+              "file": "src/components/conversation/chat-composer/chat-composer-toolbar-collapse.test.ts",
+              "test": "keeps chips beside the draft while all fit and above it otherwise (${layout})",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/chat-composer/chat-composer-toolbar-collapse.test.ts",
+              "test": "keeps the name of a control that shows only its icon",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/chat-composer/chat-composer-toolbar-collapse.test.ts",
+              "test": "opens the folded controls beside the button and closes on Escape and on a press outside",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/conversation/chat-composer/chat-composer-toolbar-placement.test.ts",
               "test": "places the toolbar between start and end below the textarea while attachments stay above it",
               "target": "el",
@@ -11843,8 +11861,10 @@
           "src/components/conversation/chat-composer/chat-composer-interaction.test.ts",
           "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
           "src/components/conversation/chat-composer/chat-composer-resize-boundary.test.ts",
+          "src/components/conversation/chat-composer/chat-composer-toolbar-collapse.test.ts",
           "src/components/conversation/chat-composer/chat-composer-toolbar-placement.test.ts",
-          "src/components/conversation/chat-composer/chat-composer.test.ts"
+          "src/components/conversation/chat-composer/chat-composer.test.ts",
+          "src/components/conversation/chat-composer/row-fit.property.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -18094,7 +18114,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
+          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -18128,6 +18148,24 @@
             {
               "file": "src/components/conversation/conversation-item/conversation-item-menu-open-state.test.ts",
               "test": "is accessible while its actions menu is open",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/conversation-item/conversation-item-status.test.ts",
+              "test": "describes the row with the status while a host aria-label names it",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/conversation-item/conversation-item-status.test.ts",
+              "test": "keeps a long title, the status and the time inside 320 px (${dir})",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/conversation-item/conversation-item-status.test.ts",
+              "test": "names each state with its own glyph and text in the accessible name",
               "target": "el",
               "state": "populated"
             },
@@ -18193,16 +18231,21 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
-        },
-        "narrowAllocation": {
           "applicability": "applicable",
           "status": "not-recorded",
           "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/conversation-item/conversation-item-status.test.ts",
+              "test": "keeps a long title, the status and the time inside 320 px (${dir})",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -18262,7 +18305,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 488,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18286,8 +18329,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -18303,6 +18345,7 @@
           "src/components/conversation/conversation-item/conversation-item-inline-rename.test.ts",
           "src/components/conversation/conversation-item/conversation-item-menu-open-state.test.ts",
           "src/components/conversation/conversation-item/conversation-item-remediation.test.ts",
+          "src/components/conversation/conversation-item/conversation-item-status.test.ts",
           "src/components/conversation/conversation-item/conversation-item.test.ts",
           "src/components/conversation/conversation-item/conversation-retirements.test.ts"
         ],
@@ -66878,6 +66921,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/utility/style-panel/style-panel-open-accent.test.ts",
+              "test": "is accessible while open at an anchor in right-to-left text",
+              "target": "panel",
+              "state": "populated"
+            },
+            {
               "file": "src/components/utility/style-panel/style-panel.test.ts",
               "test": "labels opt-in controls through the catalog and honors caller overrides",
               "target": "panel",
@@ -67031,6 +67080,7 @@
           "src/components/utility/style-panel/style-panel-lazy-controls.test.ts",
           "src/components/utility/style-panel/style-panel-lazy-launcher.test.ts",
           "src/components/utility/style-panel/style-panel-lazy-opacity.test.ts",
+          "src/components/utility/style-panel/style-panel-open-accent.test.ts",
           "src/components/utility/style-panel/style-panel-owner-document.test.ts",
           "src/components/utility/style-panel/style-panel.test.ts"
         ],
@@ -70790,6 +70840,7 @@
           "src/components/conversation/thread-list/thread-list-source-page-clamp.test.ts",
           "src/components/conversation/thread-list/thread-list-source-scale.test.ts",
           "src/components/conversation/thread-list/thread-list-source.property.test.ts",
+          "src/components/conversation/thread-list/thread-list-status.test.ts",
           "src/components/conversation/thread-list/thread-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",

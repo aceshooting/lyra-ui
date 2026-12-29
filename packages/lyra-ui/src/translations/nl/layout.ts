@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} opdrachten',
   },
   tabCloseAction: '{label} sluiten',
-  tabGroupMore: 'Meer',
   stepperStateError: 'Fout',
   stepperStatePending: 'Niet gestart',
   stepperStateLocked: 'Vergrendeld',

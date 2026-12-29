@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Walang ginagawa',
   agentRunStatusQueued: 'Nakapila',
   agentRunStatusCollecting: 'Kinokolekta ang konteksto',
-  agentRunStatusWaitingInput: 'Naghihintay ng input',
   agentRunStatusWaitingApproval: 'Naghihintay ng pag-apruba',
   agentRunStatusDone: 'Tapos na',
   agentRunStatusCancelled: 'Kinansela',

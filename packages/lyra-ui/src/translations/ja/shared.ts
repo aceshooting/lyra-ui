@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: '切り詰め済み',
   retrievalFilterChipLabel: '{key}：{value}',
   statusUnknown: '不明',
+  agentRunStatusWaitingInput: '入力待ち',
   moveUp: '上へ移動',
   moveDown: '下へ移動',
   reorderItemMoved: '{total} 件中 {index} 番目へ移動しました',
   signaturePadDrawingLimit: '描画の上限に達しました。',
+  tabGroupMore: 'その他',
   treeLimit: '最初の {count} 項目のみが表示されます。',
   treeSourceError: 'ツリーデータを読み込めませんでした。',
   treeSourceSummary: {

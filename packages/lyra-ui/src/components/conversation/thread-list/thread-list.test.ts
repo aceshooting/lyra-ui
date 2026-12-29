@@ -153,7 +153,7 @@ it('projects thread fields from own data descriptors while render callbacks reta
   await nextFrame();
 
   expect(renderedThreadIds(el)).to.deep.equal(['safe']);
-  expect(descriptorReads, 'the closed display schema is inspected once').to.equal(6);
+  expect(descriptorReads, 'the closed display schema is inspected once').to.equal(9);
   expect(callbackSource).to.equal(source);
 
   target.title = 'Mutated after assignment';

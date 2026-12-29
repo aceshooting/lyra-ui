@@ -8,7 +8,7 @@ import {
 } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { installFormControlInternalsCapture } from '../../../internal/form-control-label-core.js';
-import { tag } from '../../../internal/prefix.js';
+import { isSingleGraphic } from '../../../internal/slot-content.js';
 import { chevronIcon, spinnerIcon } from '../../../internal/icons.js';
 import type { IconOnlyLabelObserver } from '../../../internal/icon-only-content.js';
 import { safeActionLinkHref, safeDocumentNavigationUrl, safeDownloadHref } from '../../../internal/safe-url.js';
@@ -178,6 +178,9 @@ export interface LyraButtonEventMap {
  * `--lr-button-justify`. A `with-caret` button, and one with an `end`/`suffix` adornment, keep the
  * old growing label so that trailing affordance stays pinned to the trailing content edge;
  * `--lr-button-label-grow` overrides both directions.
+ *
+ * A `data-compact` attribute, which a crowded toolbar sets, shows only the icon in `start` (one `lr-icon`,
+ * `svg` or `img`); the label stays in the accessibility tree as the name. Without such an icon nothing changes.
  *
  * @customElement lr-button
  * @event focus - Native focus relayed once from the internal button or anchor.
@@ -1213,7 +1216,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         }
       }
       if (!assigned.length) return undefined;
-      return assigned.length === 1 && [tag('icon'), 'svg', 'img'].includes(assigned[0]!.localName) ? 'graphic' : 'content';
+      return isSingleGraphic(assigned) ? 'graphic' : 'content';
     };
     this.startAdornment = kind('start', 'prefix');
     this.endAdornment = kind('end', 'suffix');

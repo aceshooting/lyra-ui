@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'ตัดทอนแล้ว',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ไม่ทราบ',
+  agentRunStatusWaitingInput: 'กำลังรออินพุต',
   moveUp: 'ย้ายขึ้น',
   moveDown: 'ย้ายลง',
   reorderItemMoved: 'ย้ายไปยังตำแหน่ง {index} จาก {total} แล้ว',
   signaturePadDrawingLimit: 'ถึงขีดจำกัดการวาดแล้ว',
+  tabGroupMore: 'เพิ่มเติม',
   treeLimit: 'แสดงเฉพาะ {count} รายการแรกเท่านั้น',
   treeSourceError: 'ไม่สามารถโหลดข้อมูลแผนผังต้นไม้ได้',
   treeSourceSummary: {

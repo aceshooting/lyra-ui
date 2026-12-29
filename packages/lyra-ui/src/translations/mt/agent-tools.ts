@@ -332,7 +332,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Inattiv',
   agentRunStatusQueued: 'Fil-kju',
   agentRunStatusCollecting: 'Qed jinġabar il-kuntest',
-  agentRunStatusWaitingInput: 'Qed jistenna l-input',
   agentRunStatusWaitingApproval: 'Qed jistenna l-approvazzjoni',
   agentRunStatusDone: 'Lest',
   agentRunStatusCancelled: 'Ikkanċellat',

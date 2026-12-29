@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Gekürzt',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Unbekannt',
+  agentRunStatusWaitingInput: 'Wartet auf Eingabe',
   moveUp: 'Nach oben verschieben',
   moveDown: 'Nach unten verschieben',
   reorderItemMoved: 'An Position {index} von {total} verschoben',
   signaturePadDrawingLimit: 'Limit für die Zeichnung erreicht.',
+  tabGroupMore: 'Mehr',
   treeLimit: 'Es werden nur die ersten {count} Elemente angezeigt.',
   treeSourceError: 'Die Baumdaten konnten nicht geladen werden.',
   treeSourceSummary: {

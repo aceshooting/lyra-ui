@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Afgekapt',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Onbekend',
+  agentRunStatusWaitingInput: 'Wacht op invoer',
   moveUp: 'Omhoog verplaatsen',
   moveDown: 'Omlaag verplaatsen',
   reorderItemMoved: 'Verplaatst naar positie {index} van {total}',
   signaturePadDrawingLimit: 'De tekenlimiet is bereikt.',
+  tabGroupMore: 'Meer',
   treeLimit: 'Alleen de eerste {count} items worden getoond.',
   treeSourceError: 'De boomgegevens kunnen niet worden geladen.',
   treeSourceSummary: {

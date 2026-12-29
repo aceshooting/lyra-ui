@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} umarni',
   },
   tabCloseAction: 'Rufe {label}',
-  tabGroupMore: 'Ƙari',
   stepperStateError: 'Kuskure',
   stepperStatePending: 'Ba a fara ba',
   stepperStateLocked: 'A kulle',

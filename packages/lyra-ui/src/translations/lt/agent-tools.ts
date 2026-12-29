@@ -326,7 +326,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Neveikia',
   agentRunStatusQueued: 'Eilėje',
   agentRunStatusCollecting: 'Renkamas kontekstas',
-  agentRunStatusWaitingInput: 'Laukiama įvesties',
   agentRunStatusWaitingApproval: 'Laukiama patvirtinimo',
   agentRunStatusDone: 'Atlikta',
   agentRunStatusCancelled: 'Atšaukta',

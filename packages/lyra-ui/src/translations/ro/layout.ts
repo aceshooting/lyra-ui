@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} de comenzi',
   },
   tabCloseAction: 'Închideți {label}',
-  tabGroupMore: 'Mai multe',
   stepperStateError: 'Eroare',
   stepperStatePending: 'Neînceput',
   stepperStateLocked: 'Blocat',

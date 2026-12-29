@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} naredbi',
   },
   tabCloseAction: 'Zatvori: {label}',
-  tabGroupMore: 'Više',
   stepperStateError: 'Pogreška',
   stepperStatePending: 'Nije započeto',
   stepperStateLocked: 'Zaključano',

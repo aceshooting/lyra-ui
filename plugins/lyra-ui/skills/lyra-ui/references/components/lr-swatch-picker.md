@@ -130,8 +130,8 @@ selected swatch, defaults to `--lr-color-brand`, themeable independently of the 
 for a soft glow. It is the blur radius of `swatch-fill`'s `box-shadow` ring, and of the equivalent
 `drop-shadow()` used for a `swatch-icon` rendering a consumer-supplied `icon`, since `box-shadow`
 can't follow a slotted icon's real shape), `--lr-swatch-picker-shine-duration` (default `0s`, a
-no-op; set a duration such as `1.6s` for a looping brighten-and-settle pulse on the selected
-swatch. It drives a separate `filter: brightness()` keyframe rather than `box-shadow`, so it
+no-op; set a duration such as `1.6s` for one dim-and-settle shine on a newly selected
+swatch. It animates only `opacity`, so it
 composes with the blur token and works identically for a fill and a consumer-supplied icon;
 disabled outright under `prefers-reduced-motion: reduce`, which also drops the hover/selection
 scale transition), `--lr-swatch-picker-hit-size` (hit-area
@@ -283,7 +283,7 @@ import {
 `--lr-overlay-max-inline-size` lifts the popup's default 20rem cap so the 20rem palette plus the
 popover's own padding fits. Both `--lr-gemstone-selected-*` values reach the trigger glyph and the
 picker's checked glyph alike: a 0.42rem halo at 92% of the accent. Leave
-`--lr-gemstone-selected-shine-duration` unset to keep the default 1.8s shine. For an independent
+`--lr-gemstone-selected-shine-duration` unset to keep the default shine, one run of 1.8s that animates only opacity. For an independent
 **Shine OFF** choice, set `--lr-gemstone-selected-animation: none` on the common popover scope or
 another ancestor of both glyphs. This stops the animation while preserving the static halo,
 selected accent, and checked semantics. Remove the property to restore the default shine;

@@ -308,7 +308,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'ว่าง',
   agentRunStatusQueued: 'อยู่ในคิว',
   agentRunStatusCollecting: 'กำลังรวบรวมบริบท',
-  agentRunStatusWaitingInput: 'กำลังรออินพุต',
   agentRunStatusWaitingApproval: 'กำลังรออนุมัติ',
   agentRunStatusDone: 'เสร็จแล้ว',
   agentRunStatusCancelled: 'ยกเลิกแล้ว',

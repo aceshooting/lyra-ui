@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Inaktiv',
   agentRunStatusQueued: 'I kø',
   agentRunStatusCollecting: 'Samler inn kontekst',
-  agentRunStatusWaitingInput: 'Venter på inndata',
   agentRunStatusWaitingApproval: 'Venter på godkjenning',
   agentRunStatusDone: 'Ferdig',
   agentRunStatusCancelled: 'Avbrutt',

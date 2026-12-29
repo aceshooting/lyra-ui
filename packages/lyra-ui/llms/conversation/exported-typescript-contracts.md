@@ -131,6 +131,8 @@ These named interfaces and helper signatures are available to typed integrations
   `ConversationItemSelectDetail {
     conversationId: string;
   }`
+  Import: `@aceshooting/lyra-ui/components/conversation/conversation-item/conversation-item.class.js`.
+  `ConversationItemStatus = 'idle' | 'running' | 'waiting' | 'error'`
 
 - **`components-conversation-markdown-katex-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui`.

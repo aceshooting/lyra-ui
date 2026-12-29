@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Csonkítva',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Ismeretlen',
+  agentRunStatusWaitingInput: 'Bemenetre vár',
   moveUp: 'Mozgatás felfelé',
   moveDown: 'Mozgatás lefelé',
   reorderItemMoved: 'Áthelyezve, új pozíció: {index}/{total}',
   signaturePadDrawingLimit: 'A rajzolási korlát betelt.',
+  tabGroupMore: 'Továbbiak',
   treeLimit: 'Csak az első {count} elem látható.',
   treeSourceError: 'A fa adatainak betöltése nem sikerült.',
   treeSourceSummary: {

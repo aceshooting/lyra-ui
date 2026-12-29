@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'ተቆርጧል',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ያልታወቀ',
+  agentRunStatusWaitingInput: 'ግቤትን በመጠበቅ ላይ',
   moveUp: 'ወደ ላይ አንቀሳቅስ',
   moveDown: 'ወደ ታች አንቀሳቅስ',
   reorderItemMoved: 'ከ{total} ቦታዎች ወደ {index}ኛ ቦታ ተንቀሳቅሷል',
   signaturePadDrawingLimit: 'የመሳል ገደቡ ላይ ደርሰዋል።',
+  tabGroupMore: 'ተጨማሪ',
   treeLimit: 'የመጀመሪያዎቹ {count} ንጥሎች ብቻ ናቸው የሚታዩት።',
   treeSourceError: 'የዛፍ መዋቅሩን ውሂብ መጫን አልተቻለም።',
   treeSourceSummary: {

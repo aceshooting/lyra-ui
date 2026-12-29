@@ -15,13 +15,8 @@ export const styles = css`
        fixed set of pseudo-classes may follow ::part(), so an attribute selector there can silently
        fail to match. */
     --_lr-swatch-picker-selected-blur: 0;
-    /* Pulsing shine duration for the selected swatch; 0s (the default) is a no-op, since a
-       0-duration animation resolves to its end state instantly. It animates filter: brightness()
-       rather than box-shadow, which --lr-swatch-picker-selected-blur above already owns, so the two
-       compose without fighting over one property. filter also covers a slotted icon, so this reads
-       the same for a plain color circle and an icon swatch with no branching -- unlike the
-       box-shadow and drop-shadow split below, which needs one because box-shadow does not reach
-       into a transparent box's content. */
+    /* Shine duration for the selected swatch; 0s (the default) is a no-op, since a
+       0-duration animation resolves to its end state instantly. */
     --_lr-swatch-picker-shine-duration: 0s;
     /* Aliased onto the shared theme/gemstones.ts export's own tokens (falling back to its exact
        defaults) rather than a second hand-copied literal, so these two private gemstone-mode
@@ -215,16 +210,12 @@ export const styles = css`
       var(--lr-border-width-thick)
       var(--_lr-swatch-sel-color);
     animation: var(--_lr-motion-animation, lr-swatch-picker-shine
-      var(--_lr-swatch-shine)
-      infinite);
+      var(--_lr-swatch-shine));
   }
+  /* Opacity alone, once: the compositor runs it over the painted glow, so no frame repaints it. */
   @keyframes lr-swatch-picker-shine {
-    0%,
-    100% {
-      filter: brightness(1);
-    }
     50% {
-      filter: brightness(1.4);
+      opacity: 0.55;
     }
   }
   /* Custom icons keep a crisp selection edge even when the glow has no blur.
@@ -244,33 +235,11 @@ export const styles = css`
           var(--_lr-swatch-picker-selected-color)
         )
     );
-    animation: var(--_lr-motion-animation, lr-swatch-picker-shine-icon
-      var(--_lr-swatch-shine)
-      infinite);
-  }
-  @keyframes lr-swatch-picker-shine-icon {
-    0%,
-    100% {
-      filter: drop-shadow(
-          0 0
-            var(--_lr-swatch-sel-blur)
-            var(--_lr-swatch-sel-color)
-        )
-        brightness(1);
-    }
-    50% {
-      filter: drop-shadow(
-          0 0
-            var(--_lr-swatch-sel-blur)
-            var(--_lr-swatch-sel-color)
-        )
-        brightness(1.4);
-    }
+    animation: var(--_lr-motion-animation, lr-swatch-picker-shine
+      var(--_lr-swatch-shine));
   }
   /* Under reduced motion the scale keeps its transform but loses its easing -- the ring already
-     conveys selection, so the swatch may snap. The looping shine stops outright at a steady
-     brightness rather than merely losing its easing, per prefers-reduced-motion's intent for
-     anything that loops. */
+     conveys selection, so the swatch may snap. The shine stops outright. */
   @media (prefers-reduced-motion: reduce) {
     [part~="swatch"]:not(:disabled):hover {
       transform: none;

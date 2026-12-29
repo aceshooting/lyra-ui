@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} ordres',
   },
   tabCloseAction: 'Tanca {label}',
-  tabGroupMore: 'Més',
   stepperStateError: 'Error',
   stepperStatePending: 'No iniciat',
   stepperStateLocked: 'Bloquejat',

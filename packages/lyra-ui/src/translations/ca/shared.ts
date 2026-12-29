@@ -214,10 +214,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Truncat',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Desconegut',
+  agentRunStatusWaitingInput: 'S’està esperant una entrada',
   moveUp: 'Mou amunt',
   moveDown: 'Mou avall',
   reorderItemMoved: 'S’ha mogut a la posició {index} de {total}',
   signaturePadDrawingLimit: 'S’ha arribat al límit de dibuix.',
+  tabGroupMore: 'Més',
   treeLimit: 'Només es mostren els primers {count} elements.',
   treeSourceError: 'No s’han pogut carregar les dades de l’arbre.',
   treeSourceSummary: {

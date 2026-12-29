@@ -22,7 +22,7 @@ and `18rem` while keeping halo clearance and the 24px target floor; `--lr-style-
 caps it. The accent axis includes a localized "No accent" action (`[part="clear-accent"]`) to clear
 `accent` to `null` even when `custom-accent` is omitted, and the launcher's accent label names both
 "No accent" and "Custom accent color" through `styleSelectedAccent`. Set `accent-glow` to opt the
-launcher's gemstone trigger glyph into the shared selected-gemstone halo and shine treatment while
+launcher's gemstone trigger glyph into the shared selected-gemstone halo and single shine while
 an accent is active. The language picker
 offers registered locales and applies the selection through `setLyraLocale()`; the panel then emits
 `lr-locale-change` so the application can set the document `lang` and `dir`. Import the optional flag resolver to display national
@@ -134,7 +134,12 @@ pick on that axis started, a reset ran, or `discardFailed()` was called (each on
 panel remembers), or the user re-picked its current choice, which always emits it so a host drops its
 own retry for those axes. A re-picked current choice writes nothing, so no `lr-change` accompanies it.
 
-**Methods:** `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
+**Methods:** `openAccentPicker(anchor?: HTMLElement | null): Promise<boolean>` opens the launcher's accent
+popover (the design dialog with `launcher-collapse="compact"`) and moves focus to the gemstones. Pass an
+anchor, for example the trigger of an overflow menu, to open the popover beside that element and return
+focus to it on close; this also works while the panel itself is hidden, for example by `display: none`
+in a narrow layout, but not inside a hidden ancestor. It resolves to `false` when nothing opened: while
+disabled, in panel layout, or without the `accent` axis. `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
 active control inside the style panel, if any. `retry(axis?:
 LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style

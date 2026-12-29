@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Boşta',
   agentRunStatusQueued: 'Sıraya alındı',
   agentRunStatusCollecting: 'Bağlam toplanıyor',
-  agentRunStatusWaitingInput: 'Girdi bekleniyor',
   agentRunStatusWaitingApproval: 'Onay bekleniyor',
   agentRunStatusDone: 'Tamamlandı',
   agentRunStatusCancelled: 'İptal edildi',

@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Tétlen',
   agentRunStatusQueued: 'Sorba állítva',
   agentRunStatusCollecting: 'Kontextus gyűjtése',
-  agentRunStatusWaitingInput: 'Bemenetre vár',
   agentRunStatusWaitingApproval: 'Jóváhagyásra vár',
   agentRunStatusDone: 'Kész',
   agentRunStatusCancelled: 'Megszakítva',

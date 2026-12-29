@@ -199,6 +199,23 @@ export const WithArchivedShown: Story = {
     </div>`,
 };
 
+export const BackgroundStatus: Story = {
+  render: () => html`
+    <div style="block-size:400px;inline-size:320px;border:1px solid var(--lr-color-border);">
+      <lr-thread-list
+        searchable
+        style="--lr-thread-list-search-border-block-end: none"
+        .threads=${[
+          { ...threads[1]!, status: 'running', elapsed: 252_000 },
+          { ...threads[2]!, status: 'waiting' },
+          { ...threads[3]!, status: 'error' },
+          threads[4]!,
+        ] satisfies LyraChatThread[]}
+      ></lr-thread-list>
+    </div>
+  `,
+};
+
 export const FlatUngrouped: Story = {
   render: () =>
     html`<div style="block-size:400px;inline-size:320px;border:1px solid var(--lr-color-border);">

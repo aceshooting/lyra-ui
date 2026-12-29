@@ -320,7 +320,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Inactiu',
   agentRunStatusQueued: 'En cua',
   agentRunStatusCollecting: 'S’està recopilant el context',
-  agentRunStatusWaitingInput: 'S’està esperant una entrada',
   agentRunStatusWaitingApproval: 'S’està esperant l’aprovació',
   agentRunStatusDone: 'Fet',
   agentRunStatusCancelled: 'Cancel·lat',

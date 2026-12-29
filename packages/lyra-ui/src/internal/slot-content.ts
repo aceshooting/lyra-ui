@@ -1,3 +1,4 @@
+import { tag } from './prefix.js';
 import { hasRealContent } from './a11y.js';
 import { attributeOf, nodeTypeOf, textContentOf } from './safe-dom-read.js';
 
@@ -49,6 +50,11 @@ export function slotContentKindOf(nodes: Iterable<Node>): SlotContentKind {
     if (type === 1) content = 2;
   }
   return content;
+}
+
+/** Whether `elements` are exactly one icon or image, so that they still show something without a text beside them. */
+export function isSingleGraphic(elements: readonly Element[]): boolean {
+  return elements.length === 1 && [tag('icon'), 'svg', 'img'].includes(elements[0]!.localName);
 }
 
 /** The consumer nodes assigned to `name` (omit for the default slot), resolved through

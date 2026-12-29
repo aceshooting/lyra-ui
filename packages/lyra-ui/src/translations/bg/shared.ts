@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Съкратено',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Неизвестно',
+  agentRunStatusWaitingInput: 'Изчакване на въвеждане',
   moveUp: 'Премести нагоре',
   moveDown: 'Премести надолу',
   reorderItemMoved: 'Преместено на позиция {index} от {total}',
   signaturePadDrawingLimit: 'Достигнато е ограничението за рисуване.',
+  tabGroupMore: 'Още',
   treeLimit: 'Показани са само първите {count} елемента.',
   treeSourceError: 'Данните на дървото не могат да се заредят.',
   treeSourceSummary: {

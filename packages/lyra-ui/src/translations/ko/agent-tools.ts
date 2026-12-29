@@ -308,7 +308,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: '대기 중',
   agentRunStatusQueued: '대기열에 있음',
   agentRunStatusCollecting: '컨텍스트 수집 중',
-  agentRunStatusWaitingInput: '입력을 기다리는 중',
   agentRunStatusWaitingApproval: '승인을 기다리는 중',
   agentRunStatusDone: '완료',
   agentRunStatusCancelled: '취소됨',

@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} 個命令',
   },
   tabCloseAction: '關閉{label}',
-  tabGroupMore: '更多',
   stepperStateError: '錯誤',
   stepperStatePending: '未開始',
   stepperStateLocked: '已鎖定',

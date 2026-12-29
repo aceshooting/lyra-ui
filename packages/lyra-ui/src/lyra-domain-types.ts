@@ -192,7 +192,8 @@ export type {
   LyraBranchPickerEventMap,
 } from './components/conversation/branch-picker/branch-picker.class.js';
 export type {
-  ChatComposerActionsLayout, ChatComposerToolbarAlign, ChatComposerToolbarPlacement, ChatComposerFrame,
+  ChatComposerActionsLayout, ChatComposerChipsPlacement, ChatComposerToolbarAlign, ChatComposerToolbarOverflow,
+  ChatComposerToolbarPlacement, ChatComposerFrame,
   ChatComposerStatus, ChatComposerWrap, ChatComposerSelectionDirection, LyraChatComposerEventMap,
 } from './components/conversation/chat-composer/chat-composer.class.js';
 export type {
@@ -214,7 +215,7 @@ export type {
 } from './components/conversation/code-block/code-block-core.class.js';
 export type { LyraCodeBlockEventMap } from './components/conversation/code-block/code-block.class.js';
 export type {
-  ConversationItemRenameDetail, ConversationItemSelectDetail, LyraConversationItemEventMap,
+  ConversationItemRenameDetail, ConversationItemSelectDetail, ConversationItemStatus, LyraConversationItemEventMap,
 } from './components/conversation/conversation-item/conversation-item.class.js';
 export type {
   GenerationMetricsStatus, GenerationMetricsStatusInput, LyraGenerationMetricsEventMap,

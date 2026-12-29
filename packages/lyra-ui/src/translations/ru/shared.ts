@@ -222,10 +222,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Обрезано',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Неизвестно',
+  agentRunStatusWaitingInput: 'Ожидает ввода',
   moveUp: 'Переместить вверх',
   moveDown: 'Переместить вниз',
   reorderItemMoved: 'Перемещено на позицию {index} из {total}',
   signaturePadDrawingLimit: 'Достигнуто ограничение на рисование.',
+  tabGroupMore: 'Ещё',
   treeLimit: 'Показаны только первые {count} элементов.',
   treeSourceError: 'Не удалось загрузить данные дерева.',
   treeSourceSummary: {

@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} käsku',
   },
   tabCloseAction: 'Sule {label}',
-  tabGroupMore: 'Veel',
   stepperStateError: 'Viga',
   stepperStatePending: 'Alustamata',
   stepperStateLocked: 'Lukustatud',

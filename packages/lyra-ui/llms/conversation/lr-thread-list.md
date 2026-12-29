@@ -125,7 +125,9 @@ apply with `dataSource` unset; row presentation/actions apply to provider rows a
 }`
 
 **Exported types:** `LyraChatThread { id: string; title: string; excerpt?: string; timestamp?: Date |
-string | number; pinned?: boolean; archived?: boolean }`; `ThreadRowAction = 'pin' | 'archive' |
+string | number; pinned?: boolean; archived?: boolean; status?: ConversationItemStatus; statusLabel?:
+string; elapsed?: number }` (the last three set the same properties of the row's
+`<lr-conversation-item>`); `ThreadRowAction = 'pin' | 'archive' |
 'delete'`; `ThreadListGrouping = 'date' | 'custom' | 'none'`; `ThreadBucketKey = 'pinned' |
 'today' | 'yesterday' | 'previous7' | 'previous30' | `month:${string}` | 'archived'`;
 `ThreadGroupContext { id: string; threads: readonly LyraChatThread[]; bucket?: ThreadBucketKey;
@@ -328,7 +330,7 @@ provider page-navigation host).
 Data mode additionally forwards each row `<lr-conversation-item>`'s own parts under a `row-item-`
 prefix: `row-item-base`, `row-item-base-menu-open`, `row-item-active-indicator`, `row-item-select-button`, `row-item-start`, `row-item-content`,
 `row-item-label`, `row-item-label-input`, `row-item-rename-button`, `row-item-excerpt`,
-`row-item-meta`, `row-item-timestamp`, `row-item-actions`.
+`row-item-meta`, `row-item-status`, `row-item-timestamp`, `row-item-actions`.
 
 **Row menu-open state:** `row-item-base-menu-open` is carried by `row-item-base` while a menu that
 `renderActions` opened from that row (`lr-dropdown`, `lr-popover`, `lr-context-menu` or a picker (`lr-select`, `lr-combobox`, `lr-color-picker`, `lr-date-input`, `lr-time-input`, `lr-export-button`)) is open,
@@ -396,6 +398,9 @@ Under forced colors a hovered or pressed row action paints `Highlight`/`Highligh
 **Themeable search geometry:** `--lr-thread-list-search-padding` (default `var(--lr-space-s)`) is
 the gutter around the search row and `--lr-thread-list-search-gap` (default `var(--lr-space-xs)`)
 the gap between the field and its clear button; neither follows `size`.
+`--lr-thread-list-search-border-block-end` (default
+`var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`) is the divider below the row, as a
+full border shorthand; `none` removes it.
 `--lr-thread-list-search-min-height` and `--lr-thread-list-search-font-size` are unset while `size`
 is — the field is then as tall as its own text and inherits the ambient text size — and a tier
 resolves them to that tier's shared form-control height and font size.

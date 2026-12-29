@@ -17,8 +17,8 @@ export function gemstoneGlyph(color = 'currentColor'): TemplateResult {
 }
 
 /**
- * The shared "selected" presentation for a rendered `gemstoneGlyph()` -- a looping brightness
- * shine plus a themeable coloured drop-shadow halo -- applied to any element carrying the
+ * The shared "selected" presentation for a rendered `gemstoneGlyph()` -- a themeable coloured
+ * drop-shadow halo plus one shine when the attribute appears -- applied to any element carrying the
  * `data-lr-gemstone-selected` boolean attribute (typically the element wrapping the glyph, since
  * `filter`/`drop-shadow` follows the alpha shape of everything painted inside it regardless of
  * which ancestor carries the declaration).
@@ -35,17 +35,16 @@ export function gemstoneGlyph(color = 'currentColor'): TemplateResult {
  * shine. Application reduced motion (with `preferences.css`) and OS reduced motion take
  * precedence over this hook, including an explicitly supplied animation.
  *
- * Genuinely stops the loop under `prefers-reduced-motion: reduce` (a hand-written
- * `animation: none`) rather than merely shortening it: the shared ambient duration token this
- * treatment defaults to already collapses to an imperceptibly fast, but still infinite, loop
- * under reduced motion, which is not the same as a stopped one.
+ * The shine plays once and animates only `opacity`, so a persistent glyph costs nothing at rest.
+ * `--lr-gemstone-selected-animation: lr-gemstone-selected-shine 1.8s infinite` keeps it looping.
+ * Under `prefers-reduced-motion: reduce` every animation stops (`animation: none`).
  *
  * @cssprop [--lr-gemstone-selected-color=var(--lr-color-brand)] - Halo colour.
  * @cssprop [--lr-gemstone-selected-blur=var(--lr-size-0-5rem)] - Halo blur radius.
- * @cssprop [--lr-gemstone-selected-shine-duration=var(--lr-transition-ambient)] - Shine loop
+ * @cssprop [--lr-gemstone-selected-shine-duration=var(--lr-transition-ambient)] - Shine
  *   duration.
  * @cssprop --lr-gemstone-selected-animation - Selected glyph animation shorthand; unset uses
- *   the shared shine loop. Set `none` to stop the shine while keeping the halo.
+ *   the single shared shine. Set `none` to stop the shine while keeping the halo.
  */
 export const gemstoneSelectedGlyphStyles: CSSResult = css`
   [data-lr-gemstone-selected] {
@@ -56,32 +55,15 @@ export const gemstoneSelectedGlyphStyles: CSSResult = css`
       )
       brightness(1);
     animation: var(--_lr-motion-animation, var(--lr-gemstone-selected-animation, lr-gemstone-selected-shine
-      var(--lr-gemstone-selected-shine-duration, var(--lr-transition-ambient))
-      infinite));
+      var(--lr-gemstone-selected-shine-duration, var(--lr-transition-ambient))));
   }
+  /* Opacity alone: the compositor runs it over the painted halo, so no frame repaints the filter. */
   @keyframes lr-gemstone-selected-shine {
-    0%,
-    100% {
-      filter: drop-shadow(
-          0 0
-            var(--lr-gemstone-selected-blur, var(--lr-size-0-5rem))
-            var(--lr-gemstone-selected-color, var(--lr-color-brand))
-        )
-        brightness(1);
-    }
     50% {
-      filter: drop-shadow(
-          0 0
-            var(--lr-gemstone-selected-blur, var(--lr-size-0-5rem))
-            var(--lr-gemstone-selected-color, var(--lr-color-brand))
-        )
-        brightness(1.4);
+      opacity: 0.55;
     }
   }
-  /* The shared ambient duration token this treatment defaults to only shrinks under reduced
-     motion, per internal/tokens.styles.ts, to an imperceptibly fast loop -- still infinite, not
-     stopped -- so the animation is hand-disabled here too, matching every other looping
-     animation in this library. */
+  /* An application's own animation may loop, so reduced motion stops it instead of shortening it. */
   @media (prefers-reduced-motion: reduce) {
     [data-lr-gemstone-selected] {
       animation: none;

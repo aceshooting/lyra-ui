@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: '已截斷',
   retrievalFilterChipLabel: '{key}：{value}',
   statusUnknown: '未知',
+  agentRunStatusWaitingInput: '等待輸入',
   moveUp: '上移',
   moveDown: '下移',
   reorderItemMoved: '已移到第{index}位，共{total}位',
   signaturePadDrawingLimit: '已達繪製上限。',
+  tabGroupMore: '更多',
   treeLimit: '僅顯示前 {count} 項。',
   treeSourceError: '無法載入樹狀資料。',
   treeSourceSummary: {

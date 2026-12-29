@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} команда',
   },
   tabCloseAction: 'Жабу: {label}',
-  tabGroupMore: 'Тағы',
   stepperStateError: 'Қате',
   stepperStatePending: 'Басталмаған',
   stepperStateLocked: 'Құлыпталған',

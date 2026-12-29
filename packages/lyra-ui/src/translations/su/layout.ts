@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} paréntah',
   },
   tabCloseAction: 'Tutup {label}',
-  tabGroupMore: 'Séjénna',
   stepperStateError: 'Kasalahan',
   stepperStatePending: 'Can dimimitian',
   stepperStateLocked: 'Dikonci',

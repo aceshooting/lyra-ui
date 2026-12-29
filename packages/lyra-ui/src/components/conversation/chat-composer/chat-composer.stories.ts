@@ -2,6 +2,9 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-chat-composer.js';
 import '../../lr-attachment-chip.js';
+import '../../lr-button.js';
+import '../../lr-chip.js';
+import '../../lr-icon.js';
 import type { LyraChatComposer } from '../../lr-chat-composer.js';
 
 const meta: Meta = {
@@ -399,5 +402,25 @@ export const LimitedAttachmentTray: Story = {
         name=${`measurements-of-the-north-building-${index + 1}.pdf`}
       ></lr-attachment-chip>`)}
     </lr-chat-composer>
+  `,
+};
+
+/** One toolbar row at every width: labels go first, then trailing controls move behind the "More" button. */
+export const CollapsingToolbar: Story = {
+  render: () => html`
+    ${['40rem', '24rem', '320px'].map(width => html`<lr-chat-composer
+      actions-layout="below"
+      toolbar-placement="actions"
+      toolbar-overflow="collapse"
+      chips-placement="inline"
+      placeholder="Message the assistant…"
+      style=${`display: block; max-inline-size: ${width}; margin-block-end: 1rem`}
+    >
+      ${[['search', 'Search the web'], ['monitor', 'Share the screen'], ['sun', 'Change the theme']].map(([icon, label]) =>
+        html`<lr-button slot="toolbar" size="s" appearance="plain"><lr-icon slot="start" name=${icon!}></lr-icon>${label}</lr-button>`)}
+      <select slot="toolbar" aria-label="Model"><option>Research model</option><option>Fast model</option></select>
+      <lr-chip slot="chips">notes.txt</lr-chip>
+      <lr-chip slot="chips">plan.pdf</lr-chip>
+    </lr-chat-composer>`)}
   `,
 };

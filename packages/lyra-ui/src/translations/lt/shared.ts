@@ -222,10 +222,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Sutrumpinta',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Nežinoma',
+  agentRunStatusWaitingInput: 'Laukiama įvesties',
   moveUp: 'Perkelti aukštyn',
   moveDown: 'Perkelti žemyn',
   reorderItemMoved: 'Perkelta į {index} poziciją iš {total}',
   signaturePadDrawingLimit: 'Pasiekta piešimo riba.',
+  tabGroupMore: 'Daugiau',
   treeLimit: 'Rodomi tik pirmieji elementai: {count}.',
   treeSourceError: 'Nepavyko įkelti medžio duomenų.',
   treeSourceSummary: {

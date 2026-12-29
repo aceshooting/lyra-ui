@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
     other: 'คำสั่ง {count} รายการ',
   },
   tabCloseAction: 'ปิด {label}',
-  tabGroupMore: 'เพิ่มเติม',
   stepperStateError: 'ข้อผิดพลาด',
   stepperStatePending: 'ยังไม่เริ่ม',
   stepperStateLocked: 'ล็อกอยู่',

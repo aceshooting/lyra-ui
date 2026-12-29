@@ -17,7 +17,6 @@ export const LYRA_DEFAULT_agentRunStatusDone: LyraMessage = 'Done';
 export const LYRA_DEFAULT_agentRunStatusIdle: LyraMessage = 'Idle';
 export const LYRA_DEFAULT_agentRunStatusQueued: LyraMessage = 'Queued';
 export const LYRA_DEFAULT_agentRunStatusWaitingApproval: LyraMessage = 'Waiting for approval';
-export const LYRA_DEFAULT_agentRunStatusWaitingInput: LyraMessage = 'Waiting for input';
 export const LYRA_DEFAULT_agentTraceFilterLabel: LyraMessage = 'Trace span kinds';
 export const LYRA_DEFAULT_approvalQueueEmpty: LyraMessage = 'No tool approvals pending';
 export const LYRA_DEFAULT_approvalQueueLabel: LyraMessage = 'Tool approval queue';

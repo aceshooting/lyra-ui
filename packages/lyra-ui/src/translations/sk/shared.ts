@@ -222,10 +222,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Skrátené',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Neznáme',
+  agentRunStatusWaitingInput: 'Čaká sa na vstup',
   moveUp: 'Posunúť nahor',
   moveDown: 'Posunúť nadol',
   reorderItemMoved: 'Presunuté na pozíciu {index} z {total}',
   signaturePadDrawingLimit: 'Dosiahol sa limit kreslenia.',
+  tabGroupMore: 'Viac',
   treeLimit: 'Zobrazuje sa len prvých {count} položiek.',
   treeSourceError: 'Údaje stromu sa nepodarilo načítať.',
   treeSourceSummary: {

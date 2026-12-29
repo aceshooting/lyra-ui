@@ -308,7 +308,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Kò ṣiṣẹ́',
   agentRunStatusQueued: 'Ń dúró ní ìlà',
   agentRunStatusCollecting: 'Ó ń kó àyíká jọ',
-  agentRunStatusWaitingInput: 'Ń dúró de ìwọlé',
   agentRunStatusWaitingApproval: 'Ń dúró de ìfọwọ́sí',
   agentRunStatusDone: 'Parí',
   agentRunStatusCancelled: 'A fagilé',

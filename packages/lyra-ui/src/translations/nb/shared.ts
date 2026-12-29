@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Avkortet',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Ukjent',
+  agentRunStatusWaitingInput: 'Venter på inndata',
   moveUp: 'Flytt opp',
   moveDown: 'Flytt ned',
   reorderItemMoved: 'Flyttet til posisjon {index} av {total}',
   signaturePadDrawingLimit: 'Tegnegrensen er nådd.',
+  tabGroupMore: 'Mer',
   treeLimit: 'Bare de første {count} elementene vises.',
   treeSourceError: 'Kan ikke laste inn tredata.',
   treeSourceSummary: {

@@ -52,48 +52,29 @@ function normalizeProjectedTimestamp(value: unknown): Date | undefined {
 /** Projects the closed display schema once; render hooks receive only the original source identity. */
 function projectThread(value: unknown): LyraChatThread | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
-  const id = getOwnDataDescriptor(value, 'id');
-  const title = getOwnDataDescriptor(value, 'title');
-  const excerpt = getOwnDataDescriptor(value, 'excerpt');
-  const timestamp = getOwnDataDescriptor(value, 'timestamp');
-  const pinned = getOwnDataDescriptor(value, 'pinned');
-  const archived = getOwnDataDescriptor(value, 'archived');
-  if (
-    id === MISSING_OWN_DATA_DESCRIPTOR ||
-    id === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    title === MISSING_OWN_DATA_DESCRIPTOR ||
-    title === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    typeof id.value !== 'string' ||
-    id.value.trim().length === 0 ||
-    typeof title.value !== 'string'
-  )
-    return undefined;
-  const thread = Object.freeze({
-    id: id.value,
-    title: title.value,
-    excerpt:
-      excerpt === MISSING_OWN_DATA_DESCRIPTOR ||
-      excerpt === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      typeof excerpt.value !== 'string'
-        ? undefined
-        : excerpt.value,
-    timestamp:
-      timestamp === MISSING_OWN_DATA_DESCRIPTOR ||
-      timestamp === UNSAFE_OWN_DATA_DESCRIPTOR
-        ? undefined
-        : normalizeProjectedTimestamp(timestamp.value),
-    pinned:
-      pinned === MISSING_OWN_DATA_DESCRIPTOR ||
-      pinned === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      typeof pinned.value !== 'boolean'
-        ? false
-        : pinned.value,
-    archived:
-      archived === MISSING_OWN_DATA_DESCRIPTOR ||
-      archived === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      typeof archived.value !== 'boolean'
-        ? false
-        : archived.value,
+  const own = (key: keyof LyraChatThread): unknown => {
+    const field = getOwnDataDescriptor(value, key);
+    return field === MISSING_OWN_DATA_DESCRIPTOR || field === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : field.value;
+  };
+  const text = (key: keyof LyraChatThread): string | undefined => {
+    const field = own(key);
+    return typeof field === 'string' ? field : undefined;
+  };
+  const id = text('id');
+  const title = text('title');
+  if (!id?.trim() || title === undefined) return undefined;
+  const elapsed = own('elapsed');
+  const thread: LyraChatThread = Object.freeze({
+    id,
+    title,
+    excerpt: text('excerpt'),
+    timestamp: normalizeProjectedTimestamp(own('timestamp')),
+    pinned: own('pinned') === true,
+    archived: own('archived') === true,
+    // The row itself turns an unknown status into `idle`.
+    status: text('status') as LyraChatThread['status'],
+    statusLabel: text('statusLabel'),
+    elapsed: typeof elapsed === 'number' ? elapsed : undefined,
   });
   sourceThreadByProjection.set(thread, value as typeof value & LyraChatThread);
   return thread;
@@ -158,7 +139,7 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
     if (!isSafeNonArrayObject(raw)) throw new TypeError('Invalid source thread');
     let units = 0;
     const snapshot: Record<string, unknown> = {};
-    for (const key of ['id', 'title', 'excerpt', 'timestamp', 'pinned', 'archived']) {
+    for (const key of ['id', 'title', 'excerpt', 'timestamp', 'pinned', 'archived', 'status', 'statusLabel', 'elapsed']) {
       const field = readOwnSourceField(raw, key, isCurrent);
       snapshot[key] = field;
       if (typeof field === 'string') {

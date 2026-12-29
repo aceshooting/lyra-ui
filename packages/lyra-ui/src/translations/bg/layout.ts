@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} команди',
   },
   tabCloseAction: 'Затвори {label}',
-  tabGroupMore: 'Още',
   stepperStateError: 'Грешка',
   stepperStatePending: 'Не е започнато',
   stepperStateLocked: 'Заключено',

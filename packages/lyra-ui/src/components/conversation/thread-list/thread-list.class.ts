@@ -322,12 +322,15 @@ export interface LyraThreadListEventMap {
  * @csspart row-item-rename-button - Data mode: the row item's pencil/rename affordance.
  * @csspart row-item-excerpt - Data mode: the row item's excerpt line.
  * @csspart row-item-meta - Data mode: the row item's `meta` wrapper.
+ * @csspart row-item-status - Data mode: the row item's status glyph and elapsed time.
  * @csspart row-item-timestamp - Data mode: the row item's `<time>` element.
  * @csspart row-item-actions - Data mode: the row item's `actions` wrapper.
  * @cssprop [--lr-thread-list-search-hover-border-color=var(--lr-color-brand)] - Border color of the
  *   hovered `[part="search-input"]`.
  * @cssprop [--lr-thread-list-search-padding=var(--lr-space-s)] - Gutter around the built-in search
  *   field. Deliberately not tiered by `size`, which sizes the field itself.
+ * @cssprop [--lr-thread-list-search-border-block-end=var(--lr-border-width-thin) solid var(--lr-color-border-subtle)] -
+ *   Divider below the built-in search field, as a full border shorthand; `none` removes it.
  * @cssprop [--lr-thread-list-search-gap=var(--lr-space-xs)] - Gap between the search field and its
  *   clear button.
  * @cssprop [--lr-thread-list-search-min-height] - Minimum row height of the search field. Unset

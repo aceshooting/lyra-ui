@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Kısaltıldı',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Bilinmiyor',
+  agentRunStatusWaitingInput: 'Girdi bekleniyor',
   moveUp: 'Yukarı taşı',
   moveDown: 'Aşağı taşı',
   reorderItemMoved: '{total} öğe içinden {index}. sıraya taşındı',
   signaturePadDrawingLimit: 'Çizim sınırına ulaşıldı.',
+  tabGroupMore: 'Diğer',
   treeLimit: 'Yalnızca ilk {count} öğe gösteriliyor.',
   treeSourceError: 'Ağaç verileri yüklenemedi.',
   treeSourceSummary: {

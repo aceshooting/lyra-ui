@@ -308,7 +308,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Meneng',
   agentRunStatusQueued: 'Antri',
   agentRunStatusCollecting: 'Lagi nglumpukake konteks',
-  agentRunStatusWaitingInput: 'Nunggu input',
   agentRunStatusWaitingApproval: 'Nunggu idin',
   agentRunStatusDone: 'Rampung',
   agentRunStatusCancelled: 'Dibatalake',

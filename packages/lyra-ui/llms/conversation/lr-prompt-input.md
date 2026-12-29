@@ -35,7 +35,9 @@ registration.
 `'above' | 'actions'` to that composer; `'actions'` takes effect with `actions-layout="below"`.
 `toolbarAlign: ChatComposerToolbarAlign = 'start'` (attribute `toolbar-align`) forwards
 `'start' | 'end'`; `'end'` places the bottom toolbar beside the composer's end actions.
-A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The separate data-driven
+A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The composer's
+`toolbar-overflow="collapse"` is not available here, so these controls wrap or scroll and never fold into
+a popup. The separate data-driven
 model, voice and source controls remain above the composer regardless of toolbar placement;
 `spellcheck: boolean = true` (string-aware true-default converter), `autocapitalize: string = ''`,
 `autocorrect: boolean = true` (legacy string writes `'off'`/`'false'` normalize to `false`),

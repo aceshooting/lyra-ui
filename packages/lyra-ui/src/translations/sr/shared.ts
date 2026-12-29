@@ -214,10 +214,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Скраћено',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Непознато',
+  agentRunStatusWaitingInput: 'Чека се унос',
   moveUp: 'Помери нагоре',
   moveDown: 'Помери надоле',
   reorderItemMoved: 'Премештено на позицију {index} од {total}',
   signaturePadDrawingLimit: 'Достигнуто је ограничење цртања.',
+  tabGroupMore: 'Још',
   treeLimit: 'Приказује се само првих {count} ставки.',
   treeSourceError: 'Није могуће учитати податке стабла.',
   treeSourceSummary: {

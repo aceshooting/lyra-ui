@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: '잘림',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: '알 수 없음',
+  agentRunStatusWaitingInput: '입력을 기다리는 중',
   moveUp: '위로 이동',
   moveDown: '아래로 이동',
   reorderItemMoved: '전체 {total}개 중 {index}번째 위치로 이동했습니다',
   signaturePadDrawingLimit: '그리기 한도에 도달했습니다.',
+  tabGroupMore: '더 보기',
   treeLimit: '처음 {count}개 항목만 표시됩니다.',
   treeSourceError: '트리 데이터를 로드할 수 없습니다.',
   treeSourceSummary: {

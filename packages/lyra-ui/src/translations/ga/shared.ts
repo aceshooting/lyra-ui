@@ -230,10 +230,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Teasctha',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Anaithnid',
+  agentRunStatusWaitingInput: 'Ag fanacht le hionchur',
   moveUp: 'Bog suas',
   moveDown: 'Bog síos',
   reorderItemMoved: 'Bogadh go dtí ionad {index} as {total}',
   signaturePadDrawingLimit: 'Sroicheadh an teorainn líníochta.',
+  tabGroupMore: 'Tuilleadh',
   treeLimit: 'Ní thaispeántar ach an chéad {count} mír.',
   treeSourceError: 'Ní féidir sonraí an chrainn a lódáil.',
   treeSourceSummary: {

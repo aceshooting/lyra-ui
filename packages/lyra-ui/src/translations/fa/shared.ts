@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'کوتاه‌شده',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'نامشخص',
+  agentRunStatusWaitingInput: 'در انتظار ورودی',
   moveUp: 'حرکت به بالا',
   moveDown: 'حرکت به پایین',
   reorderItemMoved: 'به موقعیت {index} از {total} منتقل شد',
   signaturePadDrawingLimit: 'به محدودیت رسم رسیده‌اید.',
+  tabGroupMore: 'بیشتر',
   treeLimit: 'فقط {count} مورد نخست نمایش داده می‌شود.',
   treeSourceError: 'داده‌های درخت بارگیری نشد.',
   treeSourceSummary: {

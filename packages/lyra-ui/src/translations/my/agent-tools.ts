@@ -308,7 +308,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'မလှုပ်ရှားပါ',
   agentRunStatusQueued: 'တန်းစီထားသည်',
   agentRunStatusCollecting: 'အကြောင်းအရာ စုဆောင်းနေသည်',
-  agentRunStatusWaitingInput: 'အဝင်ကို စောင့်နေသည်',
   agentRunStatusWaitingApproval: 'အတည်ပြုမှုကို စောင့်နေသည်',
   agentRunStatusDone: 'ပြီးပါပြီ',
   agentRunStatusCancelled: 'ပယ်ဖျက်လိုက်သည်',

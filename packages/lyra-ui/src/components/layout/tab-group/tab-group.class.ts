@@ -37,8 +37,8 @@ import {
 import { TabGroupOverflowController } from './tab-group-overflow-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_scrollNext, LYRA_DEFAULT_scrollPrevious, LYRA_DEFAULT_tabCloseAction, LYRA_DEFAULT_tabGroupMore } from '../../../internal/default-strings/layout.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_navigation } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_scrollNext, LYRA_DEFAULT_scrollPrevious, LYRA_DEFAULT_tabCloseAction } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_navigation, LYRA_DEFAULT_tabGroupMore } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Which edge the tab strip sits on. `start`/`end` are logical, so they mirror under RTL. */
@@ -502,10 +502,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   }
 
   /** @internal */
-  protected get menuRuntime(): Promise<typeof import('./tab-group-overflow-menu.js')> | undefined {
+  protected get menuRuntime(): Promise<typeof import('../../../internal/nonmodal-popup.js')> | undefined {
     return this.overflowController.menuRuntime;
   }
-  protected set menuRuntime(value: Promise<typeof import('./tab-group-overflow-menu.js')> | undefined) {
+  protected set menuRuntime(value: Promise<typeof import('../../../internal/nonmodal-popup.js')> | undefined) {
     this.overflowController.menuRuntime = value;
   }
 

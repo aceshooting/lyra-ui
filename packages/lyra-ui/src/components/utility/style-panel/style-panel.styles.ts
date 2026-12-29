@@ -82,6 +82,19 @@ export const styles = css`
     justify-content: center;
   }
 
+  /* A hidden panel whose accent popover is open at an outside element shows that popover alone. */
+  :host([data-accent-only]) {
+    display: contents !important;
+    visibility: visible !important;
+  }
+  :host([data-accent-only]) [part='base'] {
+    display: contents;
+  }
+  :host([data-accent-only]) [part='base'] > :not([data-anchored]),
+  :host([data-accent-only]) [data-anchored] > [slot='trigger'] {
+    display: none;
+  }
+
   .launcher-tooltip {
     display: contents;
   }

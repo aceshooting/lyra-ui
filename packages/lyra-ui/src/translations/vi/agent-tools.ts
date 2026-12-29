@@ -308,7 +308,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Không hoạt động',
   agentRunStatusQueued: 'Đang xếp hàng',
   agentRunStatusCollecting: 'Đang thu thập ngữ cảnh',
-  agentRunStatusWaitingInput: 'Đang chờ dữ liệu đầu vào',
   agentRunStatusWaitingApproval: 'Đang chờ phê duyệt',
   agentRunStatusDone: 'Xong',
   agentRunStatusCancelled: 'Đã hủy',

@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} polecenia',
   },
   tabCloseAction: 'Zamknij {label}',
-  tabGroupMore: 'Więcej',
   stepperStateError: 'Błąd',
   stepperStatePending: 'Nierozpoczęte',
   stepperStateLocked: 'Zablokowane',

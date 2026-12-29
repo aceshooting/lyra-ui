@@ -1,5 +1,6 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, activeFillDoubled, disabledControl, focusRing, hoverFill, hoverFillDoubled, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 
@@ -180,6 +181,14 @@ export const styles = css`
     overflow: visible;
     display: inline-flex;
     ${iconCentring}
+  }
+  /* A crowded toolbar asks for the icon alone. The label stays the accessible name. */
+  :host([data-compact]) [part~='base']:has(> [part~='start'][data-graphic]:not([hidden])) {
+    min-inline-size: var(--_lr-button-resolved-height);
+    padding-inline: var(--_lr-button-pad-block);
+  }
+  :host([data-compact]) [part~='start'][data-graphic]:not([hidden]) + [part='label'] {
+    ${visuallyHidden}
   }
   [part='caret'] {
     display: var(--lr-button-caret-display, inline-flex);

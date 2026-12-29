@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} command dem dey',
   },
   tabCloseAction: 'Close di {label}',
-  tabGroupMore: 'More tabs',
   stepperStateError: 'Wahala',
   stepperStatePending: 'E never start',
   stepperStateLocked: 'Dem don lock am',

@@ -177,7 +177,7 @@ export const ShiningSelection: Story = {
     docs: {
       description: {
         story:
-          'Combines `--lr-swatch-picker-selected-blur` (a soft glow around the selected gem, tinted by its own color) with `--lr-swatch-picker-shine-duration` (a rhythmic brighten-and-settle pulse) for a genuinely "shining" selected state -- both default to off/static for every other consumer; a gemstone-flavored accent-theme picker like this one opts into both explicitly.',
+          'Combines `--lr-swatch-picker-selected-blur` (a soft glow around the selected gem, tinted by its own color) with `--lr-swatch-picker-shine-duration` (one dim-and-settle shine on selection) for a genuinely "shining" selected state -- both default to off/static for every other consumer; a gemstone-flavored accent-theme picker like this one opts into both explicitly.',
       },
     },
   },

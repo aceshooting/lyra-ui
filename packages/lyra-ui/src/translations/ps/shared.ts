@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'لنډ شوی',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'ناپېژندل شوی',
+  agentRunStatusWaitingInput: 'د ننوتنې په تمه',
   moveUp: 'پورته وړل',
   moveDown: 'ښکته وړل',
   reorderItemMoved: 'له {total} څخه {index} ځای ته ولېږدول شو',
   signaturePadDrawingLimit: 'د رسمولو حد ته ورسېدئ.',
+  tabGroupMore: 'نور',
   treeLimit: 'یوازې لومړي {count} توکي ښودل کېږي.',
   treeSourceError: 'د ونې معلومات راوړل کېدای نه شي.',
   treeSourceSummary: {

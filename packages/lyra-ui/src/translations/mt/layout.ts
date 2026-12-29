@@ -62,7 +62,6 @@ const strings: LyraLocaleStrings = {
     two: '{count} kmandi',
   },
   tabCloseAction: 'Agħlaq {label}',
-  tabGroupMore: 'Aktar',
   stepperStateError: 'Żball',
   stepperStatePending: 'Għadu ma nbediex',
   stepperStateLocked: 'Imsakkar',

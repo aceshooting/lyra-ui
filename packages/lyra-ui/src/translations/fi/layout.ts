@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} komentoa',
   },
   tabCloseAction: 'Sulje: {label}',
-  tabGroupMore: 'Lisää',
   stepperStateError: 'Virhe',
   stepperStatePending: 'Ei aloitettu',
   stepperStateLocked: 'Lukittu',

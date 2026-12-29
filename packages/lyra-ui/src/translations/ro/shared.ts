@@ -214,10 +214,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Trunchiat',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Necunoscut',
+  agentRunStatusWaitingInput: 'Se așteaptă date de intrare',
   moveUp: 'Deplasați mai sus',
   moveDown: 'Deplasați mai jos',
   reorderItemMoved: 'Deplasat la poziția {index} din {total}',
   signaturePadDrawingLimit: 'A fost atinsă limita de desenare.',
+  tabGroupMore: 'Mai multe',
   treeLimit: 'Sunt afișate doar primele {count} elemente.',
   treeSourceError: 'Nu se pot încărca datele arborelui.',
   treeSourceSummary: {

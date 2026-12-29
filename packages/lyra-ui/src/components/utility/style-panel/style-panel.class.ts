@@ -43,6 +43,7 @@ import { GEMSTONE_KEYS, GEMSTONES, type GemstoneKey } from '../../../theme/gemst
 import type { LyraTypographyPresetName } from '../../../theme/options/typography.js';
 import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.js';
 import type { SwatchPickerItem } from '../../forms/swatch-picker/swatch-picker.class.js';
+import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
 import type { LyraLocaleChangeDetail } from '../../forms/locale-picker/locale-picker.class.js';
 import { styles } from './style-panel.styles.js';
 import {
@@ -266,6 +267,8 @@ function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T
  * @slot axis-actions-{axis} - Optional per-axis controls (such as an inline reset or retry action)
  *   rendered immediately after the named axis control (for example `axis-actions-look` or
  *   `axis-actions-accent`). Hidden when empty and inert while the panel is disabled.
+ * @method openAccentPicker - `openAccentPicker(anchor?: HTMLElement | null): Promise<boolean>` — opens the
+ *   launcher's accent popover, at `anchor` when given, and returns focus to it on close.
  * @customElement lr-style-panel
  * @event lr-change - The user changed the style through this panel. `detail: LyraStyleChangeDetail`
  *   (`{ style, changed }`), the same detail as the window `lr-style-change` that change caused.
@@ -463,7 +466,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   /**
    * Opts the launcher's accent gemstone trigger glyph into the shared selected-gemstone halo and
-   * shine treatment (`data-lr-gemstone-selected`) while an accent is active. Off by default.
+   * single shine (`data-lr-gemstone-selected`) while an accent is active. Off by default.
    */
   @property({ type: Boolean, attribute: 'accent-glow', reflect: true }) accentGlow = false;
 
@@ -508,6 +511,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   /** Select axes whose full `<lr-option>` list has been hydrated on first interaction. */
   @state() private hydratedSelects: ReadonlySet<LyraStylePanelAxis> = new Set();
   private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
+  /** The popover that `openAccentPicker(anchor)` opened at an element outside this panel. */
+  private anchoredPopover?: LyraPopover | undefined;
   private lightDomObserver?: MutationObserver;
   private lightDomObserverSubtree = false;
   private styleChangeView?: Window;
@@ -618,6 +623,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.anchoredPopover && !this.anchoredPopover.isConnected) this.releaseAnchoredPopover();
     this.loadOptionalControls();
     this.ensureGemstoneGlowStyles();
   }
@@ -1255,7 +1261,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       if (!labeledButton) tooltips.push({ id, label });
       return html`<lr-popover
         class=${kind} data-trigger-id=${id} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
-        @lr-show=${this.onLauncherPopoverShow}
+        @lr-show=${this.onLauncherPopoverShow} @lr-after-hide=${this.onLauncherPopoverHidden}
       >${labeledButton
         ? html`<lr-button .strings=${this.strings} id=${id} part="compact-trigger" slot="trigger" appearance="plain" .disabled=${this.disabled}><span class="trigger-icon" slot="start" aria-hidden="true">${icon}</span>${label}</lr-button>`
         : html`<lr-icon-button .strings=${this.strings} id=${id} slot="trigger" label=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>`}<div class="controls">${content}</div></lr-popover>`;
@@ -1336,6 +1342,53 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     else if (popover.classList.contains('mode-popover')) this.modeBuilt = true;
     else if (popover.classList.contains('accent-popover')) this.accentBuilt = true;
   };
+
+  private readonly onLauncherPopoverHidden = (event: Event): void => {
+    if (event.target === this.anchoredPopover) this.releaseAnchoredPopover();
+  };
+
+  /** Gives a popover opened at an outside element back to its own launcher button. */
+  private releaseAnchoredPopover(): void {
+    const popover = this.anchoredPopover;
+    this.anchoredPopover = undefined;
+    this.removeAttribute('data-accent-only');
+    if (!popover) return;
+    popover.removeAttribute('data-anchored');
+    popover.anchor = null;
+  }
+
+  /**
+   * Opens the accent popover of `layout="launcher"` and moves focus to the gemstones; with
+   * `launcher-collapse="compact"` it opens the design dialog that holds them. With `anchor`, an
+   * element such as the trigger of an overflow menu, the popover opens beside that element, also while
+   * the panel itself is hidden, and closing returns focus there. The anchor must stay rendered, and the
+   * panel must not sit in a hidden ancestor. Resolves to whether the popover opened: `false` while
+   * disabled, in the panel layout and without the `accent` axis.
+   */
+  async openAccentPicker(anchor?: HTMLElement | null): Promise<boolean> {
+    await this.updateComplete;
+    const popover = this.renderRoot.querySelector<LyraPopover>(
+      this.launcherCollapse === 'compact' ? '.design-popover' : '.accent-popover',
+    );
+    if (!popover || this.disabled || !this.isConnected || !parseAxes(this.axes).includes('accent')) return false;
+    if (anchor) {
+      if (this.anchoredPopover !== popover) this.releaseAnchoredPopover();
+      this.anchoredPopover = popover;
+      popover.anchor = anchor;
+      popover.toggleAttribute('data-anchored', true);
+      const { display, visibility } = getComputedStyle(this);
+      if (display === 'none' || visibility !== 'visible') this.toggleAttribute('data-accent-only', true);
+      await popover.updateComplete;
+    }
+    await popover.show({ returnFocusTo: anchor });
+    if (!popover.open) {
+      if (anchor) this.releaseAnchoredPopover();
+      return false;
+    }
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>('[part="accent-picker"]')?.focus();
+    return true;
+  }
 
   private renderReset(): TemplateResult {
     return html`<lr-button .strings=${this.strings} part="reset" .disabled=${this.disabled} @click=${this.onReset}>${this.localize('stylePanelReset')}</lr-button>`;

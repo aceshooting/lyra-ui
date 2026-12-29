@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} komandų',
   },
   tabCloseAction: 'Uždaryti {label}',
-  tabGroupMore: 'Daugiau',
   stepperStateError: 'Klaida',
   stepperStatePending: 'Nepradėta',
   stepperStateLocked: 'Užrakinta',

@@ -326,7 +326,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Nečinné',
   agentRunStatusQueued: 'Vo fronte',
   agentRunStatusCollecting: 'Zhromažďuje sa kontext',
-  agentRunStatusWaitingInput: 'Čaká sa na vstup',
   agentRunStatusWaitingApproval: 'Čaká sa na schválenie',
   agentRunStatusDone: 'Hotovo',
   agentRunStatusCancelled: 'Zrušené',

@@ -1079,25 +1079,13 @@ describe("lr-swatch-picker", () => {
     );
   });
 
-  it("uses a no-op default shine and pulses brightness via a dedicated keyframe when enabled", async () => {
+  it("uses a no-op default shine and takes a duration", async () => {
     const css = normalizedStyles();
     // Aliased onto the shared theme/gemstones.ts export's own custom property (falling back to
     // the identical literal default), not a second hand-copied literal -- see styles.ts.
     expect(css).to.include(
       "--_lr-swatch-picker-gemstone-shine-duration: var(--lr-gemstone-selected-shine-duration, var(--lr-transition-ambient));"
     );
-    expect(css).to.match(
-      /@keyframes lr-swatch-picker-shine\s*\{[\s\S]*?50%\s*\{[^}]*filter:\s*brightness\(1\.4\)/
-    );
-    // An icon swatch runs a distinct keyframe that composes the selected glow with the brightness
-    // pulse -- sharing the fill's brightness-only one would blank the glow out (see styles.ts).
-    // Excludes [data-lr-gemstone-selected]: that automatic-glyph case now paints through the
-    // imported, shared gemstoneSelectedGlyphStyles rule instead (see the dedicated describe block
-    // below and src/theme/gemstones.test.ts's cross-file parity test).
-    expect(css).to.match(
-      /@keyframes lr-swatch-picker-shine-icon\s*\{[\s\S]*?50%\s*\{[^}]*filter:\s*drop-shadow\([^}]*brightness\(1\.4\)/
-    );
-
     // Check the actual default and override behavior through the browser cascade. The source
     // includes a reduced-motion override variable, so asserting one exact declaration string
     // would couple this behavior test to an implementation detail.
@@ -1135,7 +1123,7 @@ describe("lr-swatch-picker", () => {
     expect(getComputedStyle(uncheckedFill).animationName).to.equal("none");
   });
 
-  it("applies the lr-swatch-picker-shine-icon animation to a checked custom icon", async () => {
+  it("applies the lr-swatch-picker-shine animation to a checked custom icon", async () => {
     const el = (await fixture(html`
       <lr-swatch-picker
         .items=${[
@@ -1164,17 +1152,14 @@ describe("lr-swatch-picker", () => {
       '[part="swatch-icon"]'
     ) as HTMLElement;
     expect(getComputedStyle(checkedIcon).animationName).to.equal(
-      "lr-swatch-picker-shine-icon"
+      "lr-swatch-picker-shine"
     );
     expect(getComputedStyle(checkedIcon).animationDuration).to.equal("1.6s");
     expect(getComputedStyle(uncheckedIcon).animationName).to.equal("none");
   });
 
   it("keeps the selected glow on a checked icon while the shine animation is running", async () => {
-    // Regression: the shine keyframes and the selected-glow rule both target `filter` on
-    // [part='swatch-icon']. A running animation wins the cascade over an author-normal
-    // declaration, so a shared brightness-only keyframe silently blanked the glow out for every
-    // icon swatch -- which is every swatch in mode="gemstone", where the shine is on by default.
+    // A running animation wins over an author declaration, so the shine must not touch `filter`.
     const el = (await fixture(html`
       <lr-swatch-picker
         .items=${[
@@ -1201,7 +1186,9 @@ describe("lr-swatch-picker", () => {
     const filter = getComputedStyle(checkedIcon).filter;
     expect(filter).to.contain("drop-shadow");
     expect(filter).to.contain("rgb(10, 20, 30)");
-    expect(filter).to.contain("brightness");
+    const shine = checkedIcon.getAnimations().find((animation) => (animation as CSSAnimation).animationName === "lr-swatch-picker-shine")!;
+    expect(getComputedStyle(checkedIcon).animationIterationCount).to.equal("1");
+    expect((shine.effect as KeyframeEffect).getKeyframes().some((frame) => "filter" in frame)).to.equal(false);
   });
 
   it("disables the shine animation outright under prefers-reduced-motion, independent of the transform-easing rule", async () => {

@@ -214,10 +214,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'קטוע',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'לא ידוע',
+  agentRunStatusWaitingInput: 'ממתינה לקלט',
   moveUp: 'העבר למעלה',
   moveDown: 'העבר למטה',
   reorderItemMoved: 'הועבר למיקום {index} מתוך {total}',
   signaturePadDrawingLimit: 'הושגה מגבלת הציור.',
+  tabGroupMore: 'עוד',
   treeLimit: 'רק {count} הפריטים הראשונים מוצגים.',
   treeSourceError: 'לא ניתן לטעון את נתוני העץ.',
   treeSourceSummary: {

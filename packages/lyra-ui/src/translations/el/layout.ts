@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} εντολές',
   },
   tabCloseAction: 'Κλείσιμο: {label}',
-  tabGroupMore: 'Περισσότερα',
   stepperStateError: 'Σφάλμα',
   stepperStatePending: 'Δεν έχει ξεκινήσει',
   stepperStateLocked: 'Κλειδωμένο',

@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Ekatami',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Eyebani te',
+  agentRunStatusWaitingInput: 'Ezali kozela entrée',
   moveUp: 'Mata',
   moveDown: 'Kita',
   reorderItemMoved: 'Ekendaki na esika ya {index} kati na {total}',
   signaturePadDrawingLimit: 'Okómi na ndelo ya kosala elilingi.',
+  tabGroupMore: 'Mosusu',
   treeLimit: 'Kaka biloko ya liboso {count} nde elakisami.',
   treeSourceError: 'Ekokaki te kozwa ba données ya ebongiseli ya nzete.',
   treeSourceSummary: {

@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} امرونه',
   },
   tabCloseAction: '{label} تړل',
-  tabGroupMore: 'نور',
   stepperStateError: 'تېروتنه',
   stepperStatePending: 'نه دی پیل شوی',
   stepperStateLocked: 'بند شوی',

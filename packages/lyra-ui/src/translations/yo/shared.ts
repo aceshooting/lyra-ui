@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'A gé kúrú',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'A kò mọ̀',
+  agentRunStatusWaitingInput: 'Ń dúró de ìwọlé',
   moveUp: 'Gbé sókè',
   moveDown: 'Gbé sọ̀kalẹ̀',
   reorderItemMoved: 'A gbé e sí ipò {index} nínú {total}',
   signaturePadDrawingLimit: 'A ti dé ààlà yíya.',
+  tabGroupMore: 'Síwájú sí i',
   treeLimit: 'Àwọn ohun {count} àkọ́kọ́ nìkan ni a fi hàn.',
   treeSourceError: 'Kò ṣeé ṣe láti gbé dátà igi wọlé.',
   treeSourceSummary: {

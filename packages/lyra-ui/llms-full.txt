@@ -11267,6 +11267,10 @@ In a constrained button the default label ellipsizes. A single `lr-icon`, `svg` 
 a leading or trailing slot keeps its natural width up to the available row width. Text and mixed
 adornments are capped at 40% of the row, including through the `prefix` and `suffix` aliases.
 
+With a `data-compact` attribute on the host and one `lr-icon`, `svg` or `img` in `start`, only that graphic
+is painted. The label stays the accessible name. A control without such a graphic keeps its label.
+`lr-chat-composer toolbar-overflow="collapse"` sets the attribute on the controls of a crowded toolbar.
+
 A detected icon-only label (the `icon-button` state) has no text to ellipsize, so it does not clip
 paint. A glow drawn around the glyph extends past the label box instead of being cut to a square,
 for example `gemstoneSelectedGlyphStyles`' drop-shadow halo on a `data-lr-gemstone-selected`
@@ -13639,8 +13643,8 @@ selected swatch, defaults to `--lr-color-brand`, themeable independently of the 
 for a soft glow. It is the blur radius of `swatch-fill`'s `box-shadow` ring, and of the equivalent
 `drop-shadow()` used for a `swatch-icon` rendering a consumer-supplied `icon`, since `box-shadow`
 can't follow a slotted icon's real shape), `--lr-swatch-picker-shine-duration` (default `0s`, a
-no-op; set a duration such as `1.6s` for a looping brighten-and-settle pulse on the selected
-swatch. It drives a separate `filter: brightness()` keyframe rather than `box-shadow`, so it
+no-op; set a duration such as `1.6s` for one dim-and-settle shine on a newly selected
+swatch. It animates only `opacity`, so it
 composes with the blur token and works identically for a fill and a consumer-supplied icon;
 disabled outright under `prefers-reduced-motion: reduce`, which also drops the hover/selection
 scale transition), `--lr-swatch-picker-hit-size` (hit-area
@@ -13792,7 +13796,7 @@ import {
 `--lr-overlay-max-inline-size` lifts the popup's default 20rem cap so the 20rem palette plus the
 popover's own padding fits. Both `--lr-gemstone-selected-*` values reach the trigger glyph and the
 picker's checked glyph alike: a 0.42rem halo at 92% of the accent. Leave
-`--lr-gemstone-selected-shine-duration` unset to keep the default 1.8s shine. For an independent
+`--lr-gemstone-selected-shine-duration` unset to keep the default shine, one run of 1.8s that animates only opacity. For an independent
 **Shine OFF** choice, set `--lr-gemstone-selected-animation: none` on the common popover scope or
 another ancestor of both glyphs. This stops the animation while preserving the static halo,
 selected accent, and checked semantics. Remove the property to restore the default shine;
@@ -17592,6 +17596,10 @@ button): state is conveyed by `aria-pressed` alone, so a "Mute"/"Unmute" swap is
 
 In a compact toggle, graphic-only start and end adornments keep their width up to the available
 row width. Text-bearing adornments remain capped so they leave space for the label.
+
+With a `data-compact` attribute on the host and one `lr-icon`, `svg` or `img` in `start`, only that graphic
+is painted. The label stays the accessible name. A control without such a graphic keeps its label.
+`lr-chat-composer toolbar-overflow="collapse"` sets the attribute on the controls of a crowded toolbar.
 
 **Properties:**
 
@@ -45648,7 +45656,7 @@ and `18rem` while keeping halo clearance and the 24px target floor; `--lr-style-
 caps it. The accent axis includes a localized "No accent" action (`[part="clear-accent"]`) to clear
 `accent` to `null` even when `custom-accent` is omitted, and the launcher's accent label names both
 "No accent" and "Custom accent color" through `styleSelectedAccent`. Set `accent-glow` to opt the
-launcher's gemstone trigger glyph into the shared selected-gemstone halo and shine treatment while
+launcher's gemstone trigger glyph into the shared selected-gemstone halo and single shine while
 an accent is active. The language picker
 offers registered locales and applies the selection through `setLyraLocale()`; the panel then emits
 `lr-locale-change` so the application can set the document `lang` and `dir`. Import the optional flag resolver to display national
@@ -45760,7 +45768,12 @@ pick on that axis started, a reset ran, or `discardFailed()` was called (each on
 panel remembers), or the user re-picked its current choice, which always emits it so a host drops its
 own retry for those axes. A re-picked current choice writes nothing, so no `lr-change` accompanies it.
 
-**Methods:** `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
+**Methods:** `openAccentPicker(anchor?: HTMLElement | null): Promise<boolean>` opens the launcher's accent
+popover (the design dialog with `launcher-collapse="compact"`) and moves focus to the gemstones. Pass an
+anchor, for example the trigger of an overflow menu, to open the popover beside that element and return
+focus to it on close; this also works while the panel itself is hidden, for example by `display: none`
+in a narrow layout, but not inside a hidden ancestor. It resolves to `false` when nothing opened: while
+disabled, in panel layout, or without the `accent` axis. `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
 active control inside the style panel, if any. `retry(axis?:
 LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style
@@ -64875,6 +64888,22 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   `toolbar-placement="actions"`, `end` places the toolbar next to the end actions in either
   writing direction. Wrapping, horizontal scrolling, and Tab order are preserved. Invalid or
   removed values reset to `'start'`.
+- `toolbarOverflow: ChatComposerToolbarOverflow = 'wrap'` (attribute `toolbar-overflow`, reflected) —
+  `'wrap' | 'collapse'`, in both toolbar placements. `'collapse'` keeps the toolbar on one row. When the
+  controls do not fit, the composer first sets `data-compact` on them (and on the `slot="trigger"` child
+  of a dropdown or popover wrapper): `lr-button` and `lr-toggle` with a graphic in `start` then show only
+  that graphic and keep their label as the accessible name. Your own controls can style `[data-compact]`
+  the same way. Trailing controls that still do not fit move into a popup behind one "More" button. They
+  are the same elements: the composer changes their `slot` attribute to `toolbar-overflow` and back, so
+  state and listeners stay. Send and Stop are never folded, and focus moves to the button when the focused
+  control folds away. Put each control in the `toolbar` slot itself: one wrapper around all of them folds as
+  a whole. The content of a forwarded `<slot slot="toolbar">` belongs to another component and is never
+  moved: it stays on the row, the other controls fold first, and then it gets shorter (a long
+  `lr-button` label ends in an ellipsis). A select or popover inside the popup opens above it, and
+  Escape closes the inner one first.
+- `chipsPlacement: ChatComposerChipsPlacement = 'above'` (attribute `chips-placement`, reflected) —
+  `'above' | 'inline'`. `'inline'` puts the chips beside the draft while all of them fit there on one
+  line, and moves them together above the draft otherwise.
 - `withoutEnterSubmit: boolean = false` (reflected, attribute `without-enter-submit`) — when set,
   Enter always inserts a newline instead of submitting.
 - `submitDisabled: boolean = false` (reflected, attribute `submit-disabled`) — consumer-controlled
@@ -64928,9 +64957,10 @@ frame above the chips tray and input row by default, or between start/end below 
 `:focus-within` affordance),
 `start` (content at the logical start of the input/action layout, e.g. an attach-file trigger button), `end` (overrides the
 built-in send/stop button entirely when it has assigned content), `chips` (an attachment tray
-rendered above the input row).
+rendered above the input row, or beside the draft with `chips-placement="inline"`), `toolbar-overflow`
+(reserved: `toolbar-overflow="collapse"` moves controls here itself).
 
-**CSS parts:** `base`, `toolbar`, `chips`, `row`, `start`, `textarea`, `end`, `send-glyph`,
+**CSS parts:** `base`, `toolbar`, `toolbar-overflow-button`, `toolbar-overflow-popup`, `chips`, `row`, `start`, `textarea`, `end`, `send-glyph`,
 `stop-glyph`, `action-button`
 
 **Themeable custom properties:** `--lr-chat-composer-busy-bg` (default `var(--lr-color-text-quiet)`)
@@ -64948,6 +64978,9 @@ composer docked into a themed panel can match it. `--lr-chat-composer-padding` d
 `--lr-chat-composer-textarea-padding-block` (default `var(--lr-space-xs)`) sets the space above and
 below the draft text. Raise it when a one-line field should be as tall as other touch targets, for
 example under `@media (pointer: coarse)`.
+`--lr-chat-composer-textarea-padding-inline` (default: the browser's own textarea padding) sets the space
+at the inline start and end of the draft text. `--lr-chat-composer-textarea-line-height` (default
+`var(--lr-line-height-normal)`) sets its line height; auto-grow, `min-rows` and `max-rows` measure with it.
 `--lr-chat-composer-chips-gap` (default `var(--lr-space-xs)`) sets the CSS gap inside the chips
 tray. Set it to `var(--lr-space-2xs)` to compact attachments, or supply two values for the gap
 between wrapped chip rows and the gap between chips on a row. Toolbar items use
@@ -65232,6 +65265,13 @@ after composition.
   rendering (clock time for same-day timestamps, otherwise a calendar date). Not a fuzzy "2 hours ago"
   relative string — bucketed relative grouping is a list-level concern, not this row's job. A
   server-rendered timestamp switches to the reader's day and time zone right after hydration.
+- `status: ConversationItemStatus = 'idle'` (reflected; `'idle' | 'running' | 'waiting' | 'error'`) — what the
+  session is doing in the background. Each state has its own glyph and a text equivalent that belongs
+  to the row's accessible name, or to its description when the host has an `aria-label`. `idle`
+  renders nothing. A change is not announced: many rows can change in the background.
+- `statusLabel: string = ''` (attribute `status-label`) — replaces the localized text of `status`.
+- `elapsed?: number` — milliseconds shown beside the glyph with at most two units (`4m 12s`). Update
+  it from the application; the row runs no timer. Not shown while `status` is `idle`.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
 - `disabled: boolean = false` (reflected) — disables selection and inline rename.
@@ -65284,7 +65324,8 @@ plus bubbling/composed native `blur` and `focus` `FocusEvent`s relayed from the 
 
 **CSS parts:** `base`, `base-menu-open` (state alias on `base` while a menu opened from the
 `actions` slot is open), `active-indicator` (decorative, rendered only while `active`),
-`select-button`, `start`, `content`, `label`, `label-input`, `rename-button`, `excerpt`, `meta`, `timestamp`,
+`select-button`, `start`, `content`, `label`, `label-input`, `rename-button`, `excerpt`, `meta`, `status`
+(only while `status` is not `idle`), `timestamp`,
 `actions`. `rename-button` reads the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states), like `lr-thread-list`'s row actions beside it.
 
@@ -65308,7 +65349,7 @@ lr-conversation-item:is(:hover, :focus-within, :state(menu-open)) .row-menu {
 
 **Themeable custom properties:** `--lr-conversation-item-active-bg` (default
 `var(--lr-color-brand-quiet)`) — the row's background while `active`. `--lr-conversation-item-active-color`
-(default `var(--lr-color-text)`) — the text color of `[part='excerpt']` and `[part='timestamp']`
+(default `var(--lr-color-text)`) — the text color of `[part='excerpt']`, `[part='status']` and `[part='timestamp']`
 while `active`. Both are declared as inline `var()` fallbacks at the point of use and never on
 `:host`, so either can be set on the element _or on any ancestor_ (a thread-list wrapper, a page
 theme layer); `::part(base)[active]` is not valid CSS — Shadow Parts forbids an attribute selector
@@ -67809,7 +67850,9 @@ apply with `dataSource` unset; row presentation/actions apply to provider rows a
 }`
 
 **Exported types:** `LyraChatThread { id: string; title: string; excerpt?: string; timestamp?: Date |
-string | number; pinned?: boolean; archived?: boolean }`; `ThreadRowAction = 'pin' | 'archive' |
+string | number; pinned?: boolean; archived?: boolean; status?: ConversationItemStatus; statusLabel?:
+string; elapsed?: number }` (the last three set the same properties of the row's
+`<lr-conversation-item>`); `ThreadRowAction = 'pin' | 'archive' |
 'delete'`; `ThreadListGrouping = 'date' | 'custom' | 'none'`; `ThreadBucketKey = 'pinned' |
 'today' | 'yesterday' | 'previous7' | 'previous30' | `month:${string}` | 'archived'`;
 `ThreadGroupContext { id: string; threads: readonly LyraChatThread[]; bucket?: ThreadBucketKey;
@@ -68012,7 +68055,7 @@ provider page-navigation host).
 Data mode additionally forwards each row `<lr-conversation-item>`'s own parts under a `row-item-`
 prefix: `row-item-base`, `row-item-base-menu-open`, `row-item-active-indicator`, `row-item-select-button`, `row-item-start`, `row-item-content`,
 `row-item-label`, `row-item-label-input`, `row-item-rename-button`, `row-item-excerpt`,
-`row-item-meta`, `row-item-timestamp`, `row-item-actions`.
+`row-item-meta`, `row-item-status`, `row-item-timestamp`, `row-item-actions`.
 
 **Row menu-open state:** `row-item-base-menu-open` is carried by `row-item-base` while a menu that
 `renderActions` opened from that row (`lr-dropdown`, `lr-popover`, `lr-context-menu` or a picker (`lr-select`, `lr-combobox`, `lr-color-picker`, `lr-date-input`, `lr-time-input`, `lr-export-button`)) is open,
@@ -68080,6 +68123,9 @@ Under forced colors a hovered or pressed row action paints `Highlight`/`Highligh
 **Themeable search geometry:** `--lr-thread-list-search-padding` (default `var(--lr-space-s)`) is
 the gutter around the search row and `--lr-thread-list-search-gap` (default `var(--lr-space-xs)`)
 the gap between the field and its clear button; neither follows `size`.
+`--lr-thread-list-search-border-block-end` (default
+`var(--lr-border-width-thin) solid var(--lr-color-border-subtle)`) is the divider below the row, as a
+full border shorthand; `none` removes it.
 `--lr-thread-list-search-min-height` and `--lr-thread-list-search-font-size` are unset while `size`
 is — the field is then as tall as its own text and inherits the ambient text size — and a tier
 resolves them to that tier's shared form-control height and font size.
@@ -69265,7 +69311,9 @@ registration.
 `'above' | 'actions'` to that composer; `'actions'` takes effect with `actions-layout="below"`.
 `toolbarAlign: ChatComposerToolbarAlign = 'start'` (attribute `toolbar-align`) forwards
 `'start' | 'end'`; `'end'` places the bottom toolbar beside the composer's end actions.
-A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The separate data-driven
+A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The composer's
+`toolbar-overflow="collapse"` is not available here, so these controls wrap or scroll and never fold into
+a popup. The separate data-driven
 model, voice and source controls remain above the composer regardless of toolbar placement;
 `spellcheck: boolean = true` (string-aware true-default converter), `autocapitalize: string = ''`,
 `autocorrect: boolean = true` (legacy string writes `'off'`/`'false'` normalize to `false`),
@@ -69755,6 +69803,8 @@ These named interfaces and helper signatures are available to typed integrations
   `ConversationItemSelectDetail {
     conversationId: string;
   }`
+  Import: `@aceshooting/lyra-ui/components/conversation/conversation-item/conversation-item.class.js`.
+  `ConversationItemStatus = 'idle' | 'running' | 'waiting' | 'error'`
 
 - **`components-conversation-markdown-katex-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui`.

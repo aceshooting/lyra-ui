@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Terpotong',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Tidak diketahui',
+  agentRunStatusWaitingInput: 'Menunggu masukan',
   moveUp: 'Pindahkan ke atas',
   moveDown: 'Pindahkan ke bawah',
   reorderItemMoved: 'Dipindahkan ke posisi {index} dari {total}',
   signaturePadDrawingLimit: 'Batas gambar tercapai.',
+  tabGroupMore: 'Lainnya',
   treeLimit: 'Hanya {count} item pertama yang ditampilkan.',
   treeSourceError: 'Data pohon tidak dapat dimuat.',
   treeSourceSummary: {

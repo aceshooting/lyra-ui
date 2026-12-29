@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'வெட்டப்பட்டது',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'தெரியவில்லை',
+  agentRunStatusWaitingInput: 'உள்ளீட்டுக்காகக் காத்திருக்கிறது',
   moveUp: 'மேலே நகர்த்து',
   moveDown: 'கீழே நகர்த்து',
   reorderItemMoved: '{total}-இல் {index}-வது இடத்திற்கு நகர்த்தப்பட்டது',
   signaturePadDrawingLimit: 'வரைதல் வரம்பை அடைந்துவிட்டது.',
+  tabGroupMore: 'மேலும்',
   treeLimit: 'முதல் {count} உருப்படிகள் மட்டுமே காட்டப்படுகின்றன.',
   treeSourceError: 'மரத் தரவை ஏற்ற முடியவில்லை.',
   treeSourceSummary: {

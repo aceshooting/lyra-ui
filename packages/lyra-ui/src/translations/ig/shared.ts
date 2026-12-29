@@ -202,10 +202,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Ebelatala',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Amaghị',
+  agentRunStatusWaitingInput: 'Na-eche ntinye',
   moveUp: 'Bugharịa elu',
   moveDown: 'Bugharịa ala',
   reorderItemMoved: 'Ebugara ya n’ọnọdụ {index} n’ime {total}',
   signaturePadDrawingLimit: 'E ruru oke ise ihe.',
+  tabGroupMore: 'Ndị ọzọ',
   treeLimit: 'Naanị ihe {count} mbụ ka egosiri.',
   treeSourceError: 'Enweghị ike ibunye data usoro osisi.',
   treeSourceSummary: {

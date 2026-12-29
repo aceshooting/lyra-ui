@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Imekatizwa',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Haijulikani',
+  agentRunStatusWaitingInput: 'Inasubiri ingizo',
   moveUp: 'Sogeza juu',
   moveDown: 'Sogeza chini',
   reorderItemMoved: 'Imehamishwa hadi nafasi {index} kati ya {total}',
   signaturePadDrawingLimit: 'Kikomo cha kuchora kimefikiwa.',
+  tabGroupMore: 'Zaidi',
   treeLimit: 'Vipengee {count} vya kwanza pekee ndivyo vinavyoonyeshwa.',
   treeSourceError: 'Imeshindikana kupakia data ya mti.',
   treeSourceSummary: {

@@ -3,6 +3,7 @@ import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { ScrollRegionController } from '../../../internal/scroll-region.js';
+import { packChips } from './chips-packing.js';
 
 type TrayHost = ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean };
 
@@ -11,6 +12,7 @@ type TrayHost = ReactiveControllerHost & HTMLElement & { readonly hasUpdated: bo
  * scroll container only while its chips do not fit, so an unlimited tray never clips a focus ring.
  * While it scrolls, it is a named keyboard-reachable region, and a chip that is added or that gets
  * keyboard focus is brought fully into view inside the tray, never by moving the page.
+ * `field` is the box the tray shares with the draft, when chips may sit beside it.
  */
 export class ChipsTrayController implements ReactiveController {
   private readonly region: ScrollRegionController;
@@ -20,7 +22,8 @@ export class ChipsTrayController implements ReactiveController {
   private chips?: Set<Element>;
   private added?: Element;
 
-  constructor(private readonly host: TrayHost, private readonly find: () => HTMLElement | null, name: () => string) {
+  constructor(private readonly host: TrayHost, private readonly find: () => HTMLElement | null, name: () => string,
+    private readonly field: () => HTMLElement | null) {
     host.addController(this);
     this.region = new ScrollRegionController(host, () => {
       const el = this.find();
@@ -62,8 +65,11 @@ export class ChipsTrayController implements ReactiveController {
       if (this.chips) this.added = chip;
     }
     // A composer without chips observes nothing.
-    if (chips.size > 0) this.sizes.observe(this.tray!);
-    else if (this.tray) this.sizes.unobserve(this.tray);
+    for (const box of [this.tray, this.field()]) {
+      if (!box) continue;
+      if (chips.size > 0) this.sizes.observe(box);
+      else this.sizes.unobserve(box);
+    }
     this.chips = chips;
     if (this.added && !chips.has(this.added)) this.added = undefined;
     this.measure();
@@ -72,6 +78,8 @@ export class ChipsTrayController implements ReactiveController {
   private measure(): void {
     const tray = this.tray;
     if (!tray || !this.host.isConnected) return;
+    const field = this.field();
+    if (field) packChips(field, tray, this.chips ?? []);
     // A limited tray reports the overflow of its chips whether or not it scrolls yet.
     const scrolls = tray.scrollHeight - tray.clientHeight > 1;
     if (tray.classList.contains('scrolls') !== scrolls) {

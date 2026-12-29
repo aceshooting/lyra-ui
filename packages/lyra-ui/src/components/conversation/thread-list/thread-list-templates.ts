@@ -198,7 +198,7 @@ function renderRowActions(
 }
 
 export const ROW_ITEM_EXPORTPARTS_BASE =
-  'base:row-item-base, base-menu-open:row-item-base-menu-open, active-indicator:row-item-active-indicator, select-button:row-item-select-button, start:row-item-start, content:row-item-content, label:row-item-label, label-input:row-item-label-input, rename-button:row-item-rename-button, excerpt:row-item-excerpt, meta:row-item-meta, timestamp:row-item-timestamp, actions:row-item-actions';
+  'base:row-item-base, base-menu-open:row-item-base-menu-open, active-indicator:row-item-active-indicator, select-button:row-item-select-button, start:row-item-start, content:row-item-content, label:row-item-label, label-input:row-item-label-input, rename-button:row-item-rename-button, excerpt:row-item-excerpt, meta:row-item-meta, status:row-item-status, timestamp:row-item-timestamp, actions:row-item-actions';
 export const ROW_ITEM_EXPORTPARTS_CLAMPED = `${ROW_ITEM_EXPORTPARTS_BASE}, excerpt:lr-excerpt-clamped`;
 
 export function renderThreadListRow(
@@ -217,6 +217,9 @@ export function renderThreadListRow(
       label=${thread.title}
       excerpt=${thread.excerpt ?? ''}
       .timestamp=${thread.timestamp}
+      .status=${thread.status ?? 'idle'}
+      .statusLabel=${thread.statusLabel ?? ''}
+      .elapsed=${thread.elapsed}
       ?active=${thread.id === options.activeConversationId}
       size=${options.size}
       .strings=${options.strings}
@@ -328,7 +331,7 @@ export function renderThreadListDataContent(
             ? html`<div part="empty">${options.emptyLabel()}</div>`
             : html`<lr-virtual-list
                 ?data-stacked-actions=${options.hasStackedRowActions}
-                exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, group-icon-collapsed:group-icon-collapsed, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"
+                exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, group-icon-collapsed:group-icon-collapsed, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-status:row-item-status, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"
                 row-height="auto"
                 .items=${guard([options.items, options.source], () =>
                   options.source ? [] : options.items,

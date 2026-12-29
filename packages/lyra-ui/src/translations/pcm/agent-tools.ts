@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'E no dey work',
   agentRunStatusQueued: 'E dey queue',
   agentRunStatusCollecting: 'E dey collect context',
-  agentRunStatusWaitingInput: 'E dey wait for input',
   agentRunStatusWaitingApproval: 'E dey wait for approval',
   agentRunStatusDone: 'E don finish',
   agentRunStatusCancelled: 'Dem cancel am',

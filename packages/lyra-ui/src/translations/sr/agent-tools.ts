@@ -320,7 +320,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Неактивно',
   agentRunStatusQueued: 'У реду чекања',
   agentRunStatusCollecting: 'Прикупљање контекста',
-  agentRunStatusWaitingInput: 'Чека се унос',
   agentRunStatusWaitingApproval: 'Чека се одобрење',
   agentRunStatusDone: 'Готово',
   agentRunStatusCancelled: 'Отказано',

@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} פקודות',
   },
   tabCloseAction: 'סגור את {label}',
-  tabGroupMore: 'עוד',
   stepperStateError: 'שגיאה',
   stepperStatePending: 'לא התחיל',
   stepperStateLocked: 'נעול',

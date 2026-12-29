@@ -95,11 +95,13 @@ export const styles = css`
 
   /* The thread-list row retains this tint while its actions menu is open. The tint's contrast is
      too close to quiet text for the timestamp, so promote secondary text for the same held state. */
-  /* no-pressed-state: excerpt and timestamp are passive text; press feedback belongs to the row.
+  /* no-pressed-state: excerpt, status and timestamp are passive text; press feedback belongs to the row.
      no-transition-needed: promote the text immediately to preserve contrast as the row tint lands. */
   :host(:where(:not([disabled])):hover) [part='excerpt'],
+  :host(:where(:not([disabled])):hover) [part='status'],
   :host(:where(:not([disabled])):hover) [part='timestamp'],
   [part~='base-menu-open'] [part='excerpt'],
+  [part~='base-menu-open'] [part='status'],
   [part~='base-menu-open'] [part='timestamp'] {
     color: var(--lr-color-text);
   }
@@ -108,6 +110,7 @@ export const styles = css`
      [part='size'] and lr-chat-message's [part='footer']: full-strength text color once active.
      Keep this after hover/menu-open so the explicit active-color hook retains precedence. */
   :host([active]) [part='excerpt'],
+  :host([active]) [part='status'],
   :host([active]) [part='timestamp'] {
     color: var(--lr-conversation-item-active-color, var(--lr-color-text));
   }
@@ -191,6 +194,35 @@ export const styles = css`
     text-align: right;
   }
 
+  [part='status'] {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--lr-space-2xs);
+    flex: 0 0 auto;
+    white-space: nowrap;
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The tone needs only the 3:1 of a graphic; the elapsed time beside it stays text-coloured. */
+  :host([status='running']:not([active], [disabled])) [part='status'] svg {
+    color: var(--lr-color-brand);
+  }
+  :host([status='waiting']:not([active], [disabled])) [part='status'] svg {
+    color: var(--lr-color-warning);
+  }
+  :host([status='error']:not([active], [disabled])) [part='status'] svg {
+    color: var(--lr-color-danger);
+  }
+  :host([status='running']) [part='status'] svg {
+    animation: var(--_lr-motion-animation, lr-conversation-item-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite);
+  }
+  @keyframes lr-conversation-item-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
   [part='timestamp'] {
     flex: 0 0 auto;
     white-space: nowrap;
@@ -245,10 +277,10 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     :host([disabled]) [part='select-button'],
-    :host([disabled]) :is([part='label'], [part='excerpt'], [part='timestamp']) {
+    :host([disabled]) :is([part='label'], [part='excerpt'], [part='status'], [part='timestamp']) {
       color: GrayText;
     }
-    :host([active]:not([disabled])) :is([part='label'], [part='excerpt'], [part='timestamp']) {
+    :host([active]:not([disabled])) :is([part='label'], [part='excerpt'], [part='status'], [part='timestamp']) {
       color: HighlightText;
     }
     :host([active]:not([disabled])) [part='select-button']:focus-visible {

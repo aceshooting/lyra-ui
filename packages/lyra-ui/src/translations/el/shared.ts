@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Περικόπηκε',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Άγνωστο',
+  agentRunStatusWaitingInput: 'Αναμονή εισόδου',
   moveUp: 'Μετακίνηση προς τα πάνω',
   moveDown: 'Μετακίνηση προς τα κάτω',
   reorderItemMoved: 'Μετακινήθηκε στη θέση {index} από {total}',
   signaturePadDrawingLimit: 'Συμπληρώθηκε το όριο σχεδίασης.',
+  tabGroupMore: 'Περισσότερα',
   treeLimit: 'Εμφανίζονται μόνο τα πρώτα {count} στοιχεία.',
   treeSourceError: 'Δεν ήταν δυνατή η φόρτωση των δεδομένων του δέντρου.',
   treeSourceSummary: {

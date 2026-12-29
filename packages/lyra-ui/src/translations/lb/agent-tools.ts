@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Inaktiv',
   agentRunStatusQueued: 'An der Waardeschlaang',
   agentRunStatusCollecting: 'Kontext gëtt gesammelt',
-  agentRunStatusWaitingInput: 'Waart op eng Agab',
   agentRunStatusWaitingApproval: 'Waart op eng Fräigab',
   agentRunStatusDone: 'Fäerdeg',
   agentRunStatusCancelled: 'Ofgebrach',

@@ -203,6 +203,10 @@ In a constrained button the default label ellipsizes. A single `lr-icon`, `svg` 
 a leading or trailing slot keeps its natural width up to the available row width. Text and mixed
 adornments are capped at 40% of the row, including through the `prefix` and `suffix` aliases.
 
+With a `data-compact` attribute on the host and one `lr-icon`, `svg` or `img` in `start`, only that graphic
+is painted. The label stays the accessible name. A control without such a graphic keeps its label.
+`lr-chat-composer toolbar-overflow="collapse"` sets the attribute on the controls of a crowded toolbar.
+
 A detected icon-only label (the `icon-button` state) has no text to ellipsize, so it does not clip
 paint. A glow drawn around the glyph extends past the label box instead of being cut to a square,
 for example `gemstoneSelectedGlyphStyles`' drop-shadow halo on a `data-lr-gemstone-selected`

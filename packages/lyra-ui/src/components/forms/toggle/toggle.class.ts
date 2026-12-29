@@ -31,6 +31,7 @@ import {
   hasIconOnlyDefaultContent,
   IconOnlyLabelObserver,
 } from '../../../internal/icon-only-content.js';
+import { isSingleGraphic, slotConsumerNodes } from '../../../internal/slot-content.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { AdjacentRunPosition } from '../../../internal/adjacent-runs.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
@@ -135,6 +136,9 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  * Component-scoped custom properties are not declared on the host, so a value set on an ancestor
  * theme wrapper overrides the built-in fallback.
  *
+ * A `data-compact` attribute, which a crowded toolbar sets, shows only the icon in `start` (one `lr-icon`,
+ * `svg` or `img`); the label stays in the accessibility tree as the name. Without such an icon nothing changes.
+ *
  * @customElement lr-toggle
  * @slot - The label or icon content. It is the toggle's accessible name unless the host supplies one.
  * @slot start - Leading adornment, hidden while empty.
@@ -208,6 +212,8 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   /** Whether the default slot holds a single visible element and no text. Only this state
    *  releases the label's paint clip, so a glow drawn around a glyph is not cut to its box. */
   @state() private isIconOnly = false;
+  /** Whether `start` shows an icon that can stand for the whole toggle under `data-compact`. */
+  @state() private hasStartGraphic = false;
   private readonly toolbarAction = this.createToolbarAction();
   @query('[part~="button"]') private button?: HTMLButtonElement | null;
 
@@ -478,8 +484,13 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => {
       this.isIconOnly = hasIconOnlyDefaultContent(this);
+      this.onStartSlotChange();
     });
   }
+
+  private onStartSlotChange = (): void => {
+    this.hasStartGraphic = isSingleGraphic(slotConsumerNodes(this, 'start').filter((node): node is Element => node.nodeType === 1));
+  };
 
   private onDefaultSlotChange = (): void => {
     this.isIconOnly = hasIconOnlyDefaultContent(this);
@@ -505,7 +516,8 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
       @focus=${this.onFocus}
       @blur=${this.onBlur}
     ><span part="start" ?hidden=${!this.slots.has('start')}
-      ?data-textless=${this.slots.hasResolved('start') && this.slots.textless('start')}><slot name="start"></slot></span
+      ?data-textless=${this.slots.hasResolved('start') && this.slots.textless('start')}
+      ?data-graphic=${this.hasStartGraphic}><slot name="start" @slotchange=${this.onStartSlotChange}></slot></span
     ><span part="label" ?data-icon-only=${this.isIconOnly}><slot @slotchange=${this.onDefaultSlotChange}></slot></span
     ><span part="end" ?hidden=${!this.slots.has('end')}
       ?data-textless=${this.slots.hasResolved('end') && this.slots.textless('end')}><slot name="end"></slot></span></button>`;

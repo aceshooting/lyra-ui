@@ -308,7 +308,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: '空閒',
   agentRunStatusQueued: '排隊中',
   agentRunStatusCollecting: '收集上下文',
-  agentRunStatusWaitingInput: '等待輸入',
   agentRunStatusWaitingApproval: '等待核准',
   agentRunStatusDone: '完成',
   agentRunStatusCancelled: '已取消',

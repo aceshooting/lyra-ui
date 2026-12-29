@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Đã cắt bớt',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Không xác định',
+  agentRunStatusWaitingInput: 'Đang chờ dữ liệu đầu vào',
   moveUp: 'Di chuyển lên',
   moveDown: 'Di chuyển xuống',
   reorderItemMoved: 'Đã chuyển đến vị trí {index} trên {total}',
   signaturePadDrawingLimit: 'Đã đạt giới hạn vẽ.',
+  tabGroupMore: 'Thêm',
   treeLimit: 'Chỉ có {count} mục đầu tiên được hiển thị.',
   treeSourceError: 'Không thể tải dữ liệu cây.',
   treeSourceSummary: {

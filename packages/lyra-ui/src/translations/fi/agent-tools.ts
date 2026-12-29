@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Toimeton',
   agentRunStatusQueued: 'Jonossa',
   agentRunStatusCollecting: 'Kerätään kontekstia',
-  agentRunStatusWaitingInput: 'Odottaa syötettä',
   agentRunStatusWaitingApproval: 'Odottaa hyväksyntää',
   agentRunStatusDone: 'Valmis',
   agentRunStatusCancelled: 'Peruttu',

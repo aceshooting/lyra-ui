@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Αδρανές',
   agentRunStatusQueued: 'Σε ουρά',
   agentRunStatusCollecting: 'Συλλογή συμφραζομένων',
-  agentRunStatusWaitingInput: 'Αναμονή εισόδου',
   agentRunStatusWaitingApproval: 'Αναμονή έγκρισης',
   agentRunStatusDone: 'Ολοκληρώθηκε',
   agentRunStatusCancelled: 'Ακυρώθηκε',

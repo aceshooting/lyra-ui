@@ -62,6 +62,71 @@ export const styles = css`
     gap: var(--lr-space-xs);
   }
 
+  :host([toolbar-overflow='collapse']) [part='toolbar'] {
+    position: relative;
+    flex-wrap: nowrap;
+    min-inline-size: 0;
+  }
+  :host([toolbar-overflow='collapse']) [part='toolbar'] ::slotted(*) {
+    flex: 0 0 auto;
+  }
+  /* Nothing else can leave the row: what is left on it gets shorter. */
+  :host([toolbar-overflow='collapse']) [part='toolbar'][data-tight] ::slotted(*) {
+    flex-shrink: 1;
+    min-inline-size: 0;
+  }
+  [part='toolbar-overflow-button'] {
+    display: inline-flex;
+    flex: 0 0 auto;
+    ${iconHitTarget}
+    ${iconCentring}
+    padding: 0;
+    border: none;
+    border-radius: var(--lr-radius);
+    background: transparent;
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-lg);
+    line-height: var(--lr-line-height-none);
+    cursor: pointer;
+    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+  }
+  /* Out of the row but still laid out: its size is known before the first control folds. */
+  [part='toolbar-overflow-button'][data-idle] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    visibility: hidden;
+  }
+  :where([part='toolbar-overflow-button']):hover:where(:not(:disabled)),
+  [part='toolbar-overflow-button'][aria-expanded='true'] {
+    background: ${hoverFill('transparent')};
+    color: var(--lr-color-text);
+  }
+  :where([part='toolbar-overflow-button']):active:where(:not(:disabled)) {
+    background: ${activeFill('transparent')};
+  }
+  [part='toolbar-overflow-button']:focus-visible {
+    ${focusRing}
+  }
+  [part='toolbar-overflow-button']:disabled {
+    cursor: not-allowed;
+  }
+  [part='toolbar-overflow-popup'] {
+    position: fixed;
+    z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-xs);
+    max-inline-size: var(--lr-positioner-available-inline-size, 100vi);
+    max-block-size: var(--lr-positioner-available-block-size, 100vb);
+    overflow: auto;
+    padding: var(--lr-space-s);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface);
+    box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
+  }
+
   /* :empty never matches [part='chips'] -- it always contains a literal <slot> child regardless of
      assigned content -- so emptiness is tracked in JS (hasChipsSlot) and reflected via [hidden],
      the same fix as lr-date-input's hint/error parts. Author display rules beat the UA [hidden]
@@ -96,6 +161,37 @@ export const styles = css`
     align-items: flex-end;
   }
 
+  /* Groups the chips with the draft in chips-placement="inline"; otherwise it takes no part in the layout. */
+  .field {
+    display: contents;
+  }
+  :host([chips-placement='inline']) .field {
+    display: flex;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    align-items: center;
+    column-gap: var(--lr-space-s);
+    row-gap: var(--lr-chat-composer-gap, var(--lr-space-xs));
+  }
+  :host([chips-placement='inline']) [part='row'][data-multiline] .field {
+    align-items: flex-start;
+  }
+  .field [part='chips'] {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+  /* Set by packChips() while the chips do not fit beside the draft. */
+  :host([chips-placement='inline']) [part='row'][data-chips-above] {
+    align-items: flex-end;
+  }
+  [part='row'][data-chips-above] .field {
+    flex-wrap: wrap;
+  }
+  [part='row'][data-chips-above] .field [part='chips'] {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+  }
+
   [part='start'] {
     display: flex;
     flex: 0 0 auto;
@@ -119,8 +215,9 @@ export const styles = css`
     /* A concrete, unitless line-height so the auto-resize logic (chat-composer.class.ts's
        resizeTextarea()) can read a real pixel value back out of getComputedStyle() -- the UA
        default of "normal" has no single resolved px figure to measure rows against. */
-    line-height: var(--lr-line-height-normal);
+    line-height: var(--lr-chat-composer-textarea-line-height, var(--lr-line-height-normal));
     padding-block: var(--lr-chat-composer-textarea-padding-block, var(--lr-space-xs));
+    padding-inline: var(--lr-chat-composer-textarea-padding-inline, revert);
     overflow-x: hidden;
     overflow-y: hidden;
   }
@@ -158,7 +255,7 @@ export const styles = css`
     grid-row: 1;
     padding-block-end: 0;
   }
-  :host([actions-layout='stacked']) [part='textarea'] {
+  :host([actions-layout='stacked']) :is(.field, [part='textarea']) {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
@@ -177,7 +274,7 @@ export const styles = css`
     grid-template-rows: auto auto;
     align-items: center;
   }
-  :host([actions-layout='below']) [part='textarea'] {
+  :host([actions-layout='below']) :is(.field, [part='textarea']) {
     grid-column: 1 / -1;
     grid-row: 1;
   }
@@ -298,6 +395,14 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
+    :where([part='toolbar-overflow-button']):hover:where(:not(:disabled)) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    [part='toolbar-overflow-button']:disabled {
+      color: GrayText;
+    }
     [part='base']:focus-within {
       border-color: Highlight;
     }

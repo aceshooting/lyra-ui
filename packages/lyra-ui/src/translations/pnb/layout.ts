@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} کمانڈاں',
   },
   tabCloseAction: '{label} بند کرو',
-  tabGroupMore: 'ہور',
   stepperStateError: 'خرابی',
   stepperStatePending: 'شروع نئیں ہویا',
   stepperStateLocked: 'تالا لگیا',

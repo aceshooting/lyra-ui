@@ -332,7 +332,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Díomhaoin',
   agentRunStatusQueued: 'Sa scuaine',
   agentRunStatusCollecting: 'Comhthéacs á bhailiú',
-  agentRunStatusWaitingInput: 'Ag fanacht le hionchur',
   agentRunStatusWaitingApproval: 'Ag fanacht le ceadú',
   agentRunStatusDone: 'Déanta',
   agentRunStatusCancelled: 'Cealaithe',

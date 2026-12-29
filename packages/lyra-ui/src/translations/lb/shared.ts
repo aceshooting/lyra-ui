@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Gekierzt',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Onbekannt',
+  agentRunStatusWaitingInput: 'Waart op eng Agab',
   moveUp: 'Eropréckelen',
   moveDown: 'Erofréckelen',
   reorderItemMoved: 'Op d’Positioun {index} vun {total} geréckelt',
   signaturePadDrawingLimit: 'Zeechelimitt erreecht.',
+  tabGroupMore: 'Méi',
   treeLimit: 'Nëmmen déi éischt {count} Elementer ginn ugewisen.',
   treeSourceError: 'D’Bamdonnéeë konnten net geluede ginn.',
   treeSourceSummary: {

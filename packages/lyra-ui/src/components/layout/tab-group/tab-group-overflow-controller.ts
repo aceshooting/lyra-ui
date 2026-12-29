@@ -2,7 +2,7 @@ import type { PropertyValues, ReactiveControllerHost } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
 import { html as staticHtml, literal, unsafeStatic } from 'lit/static-html.js';
 import { repeat } from 'lit/directives/repeat.js';
-import type { mountTabOverflowMenu } from './tab-group-overflow-menu.js';
+import type { mountNonmodalPopup } from '../../../internal/nonmodal-popup.js';
 import type { TabDef } from './tab-group-projection.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
@@ -125,8 +125,8 @@ export class TabGroupOverflowController {
   private _moreFocused = false;
   private overflowMeasureFrame?: OwnerAnimationFrameWaiter;
   private overflowMeasurePending = false;
-  private menuSession?: ReturnType<typeof mountTabOverflowMenu>;
-  menuRuntime?: Promise<typeof import('./tab-group-overflow-menu.js')>;
+  private menuSession?: ReturnType<typeof mountNonmodalPopup>;
+  menuRuntime?: Promise<typeof import('../../../internal/nonmodal-popup.js')>;
   private _pendingMenu?: DocumentPointerListener;
   /** A tab still to scroll into view once it has rendered and the scroll controls have settled. */
   private pendingReveal: string | null = null;
@@ -444,10 +444,10 @@ export class TabGroupOverflowController {
       if (!event.composedPath().includes(this.moreButton()!)) this.closeOverflow(false);
     }));
     pending.bind();
-    const runtime = (this.menuRuntime ??= import('./tab-group-overflow-menu.js'));
-    let mountMenu: typeof mountTabOverflowMenu;
+    const runtime = (this.menuRuntime ??= import('../../../internal/nonmodal-popup.js'));
+    let mountMenu: typeof mountNonmodalPopup;
     try {
-      ({ mountTabOverflowMenu: mountMenu } = await runtime);
+      ({ mountNonmodalPopup: mountMenu } = await runtime);
     } catch {
       if (this.menuRuntime === runtime) this.menuRuntime = undefined;
       if (this._pendingMenu === pending) this.closeOverflow(false);

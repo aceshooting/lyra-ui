@@ -320,7 +320,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'לא פעילה',
   agentRunStatusQueued: 'בתור',
   agentRunStatusCollecting: 'איסוף הקשר',
-  agentRunStatusWaitingInput: 'ממתינה לקלט',
   agentRunStatusWaitingApproval: 'ממתינה לאישור',
   agentRunStatusDone: 'הושלמה',
   agentRunStatusCancelled: 'בוטלה',

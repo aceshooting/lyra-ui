@@ -214,10 +214,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Saīsināts',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Nezināms',
+  agentRunStatusWaitingInput: 'Gaida ievadi',
   moveUp: 'Pārvietot augšup',
   moveDown: 'Pārvietot lejup',
   reorderItemMoved: 'Pārvietots uz pozīciju {index} no {total}',
   signaturePadDrawingLimit: 'Sasniegts zīmēšanas ierobežojums.',
+  tabGroupMore: 'Vairāk',
   treeLimit: 'Tiek rādīti tikai pirmie {count} vienumi.',
   treeSourceError: 'Neizdevās ielādēt koka datus.',
   treeSourceSummary: {

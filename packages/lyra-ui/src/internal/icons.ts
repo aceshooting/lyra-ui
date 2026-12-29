@@ -91,6 +91,15 @@ export function menuIcon(): SVGTemplateResult {
   `);
 }
 
+/** Three dots in a row, for a button that shows what did not fit. */
+export function moreIcon(): SVGTemplateResult {
+  return iconFrame(svg`
+    <circle cx="5" cy="12" r="1"></circle>
+    <circle cx="12" cy="12" r="1"></circle>
+    <circle cx="19" cy="12" r="1"></circle>
+  `);
+}
+
 /** A right-pointing play triangle. */
 export function playIcon(): SVGTemplateResult {
   return iconFrame(svg`<polygon points="5 4 19 12 5 20 5 4"></polygon>`);

@@ -21,6 +21,9 @@ const arrowSideRotation = css`
 const overlayHostTriggerStyles = css`
   :host { display: inline-block; }
   [part='trigger'] { display: inline-flex; align-items: center; }
+  /* A crowded toolbar gives the host less room than its trigger asks for: the trigger gets shorter with it. */
+  :host([data-compact]) [part='trigger'] { max-inline-size: 100%; }
+  :host([data-compact]) [part='trigger'] > slot::slotted(*) { min-inline-size: 0; }
   :host([full-width-trigger]) { display: block; }
   :host([full-width-trigger]) [part='trigger'] { display: block; }
   :host([full-width-trigger]) [part='trigger'] > slot::slotted(*) {

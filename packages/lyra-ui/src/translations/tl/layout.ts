@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} command',
   },
   tabCloseAction: 'Isara ang {label}',
-  tabGroupMore: 'Higit pa',
   stepperStateError: 'Error',
   stepperStatePending: 'Hindi pa nasimulan',
   stepperStateLocked: 'Naka-lock',

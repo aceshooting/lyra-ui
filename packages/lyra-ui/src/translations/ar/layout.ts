@@ -63,7 +63,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} أمر',
   },
   tabCloseAction: 'إغلاق {label}',
-  tabGroupMore: 'المزيد',
   stepperStateError: 'خطأ',
   stepperStatePending: 'لم تبدأ',
   stepperStateLocked: 'مقفل',

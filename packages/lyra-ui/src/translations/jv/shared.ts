@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Dipotong',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Ora dingerteni',
+  agentRunStatusWaitingInput: 'Nunggu input',
   moveUp: 'Pindhah munggah',
   moveDown: 'Pindhah mudhun',
   reorderItemMoved: 'Dipindhah menyang posisi {index} saka {total}',
   signaturePadDrawingLimit: 'Wates nggambar wis tekan.',
+  tabGroupMore: 'Liyane',
   treeLimit: 'Mung {count} item pisanan sing ditampilake.',
   treeSourceError: 'Data wit ora bisa dimuat.',
   treeSourceSummary: {

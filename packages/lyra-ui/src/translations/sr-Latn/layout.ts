@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} komandi',
   },
   tabCloseAction: 'Zatvori {label}',
-  tabGroupMore: 'Još',
   stepperStateError: 'Greška',
   stepperStatePending: 'Nije započeto',
   stepperStateLocked: 'Zaključano',

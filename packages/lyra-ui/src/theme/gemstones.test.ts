@@ -130,7 +130,10 @@ describe('gemstoneSelectedGlyphStyles', () => {
               expect(paint.filter).to.contain('3px');
               if (stopped) expect(paint.filter).to.contain('brightness(1)');
               else {
-                expect(paint.animationIterationCount).to.equal('infinite');
+                expect(paint.animationIterationCount).to.equal(shine === 'explicit-on' ? 'infinite' : '1');
+                const frames = (glyph.getAnimations()[0]!.effect as KeyframeEffect).getKeyframes();
+                expect(frames.some(frame => 'filter' in frame), 'the shine repaints no filter').to.equal(false);
+                expect(frames.some(frame => 'opacity' in frame)).to.equal(true);
                 expect(paint.animationDuration).to.equal(shine === 'explicit-on' ? '2s' : '1.8s');
               }
             }
@@ -176,7 +179,7 @@ describe('gemstoneSelectedGlyphStyles', () => {
     expect(getComputedStyle(wrapper).animationName).to.equal('none');
   });
 
-  it('applies the looping shine and coloured halo to a bare glyph outside any picker once the attribute is set', async () => {
+  it('applies one shine and the coloured halo to a bare glyph outside any picker once the attribute is set', async () => {
     const el = await fixture<GemstoneGlyphProbe>(
       html`<lr-gemstone-glyph-probe selected></lr-gemstone-glyph-probe>`
     );
@@ -184,9 +187,10 @@ describe('gemstoneSelectedGlyphStyles', () => {
     const filter = getComputedStyle(wrapper).filter;
     expect(filter).to.contain('drop-shadow');
     expect(getComputedStyle(wrapper).animationName).to.not.equal('none');
-    expect(getComputedStyle(wrapper).animationIterationCount).to.equal(
-      'infinite'
-    );
+    expect(getComputedStyle(wrapper).animationIterationCount).to.equal('1');
+    wrapper.getAnimations()[0]!.finish();
+    expect(wrapper.getAnimations().length, 'nothing runs once the shine is over').to.equal(0);
+    expect(getComputedStyle(wrapper).filter).to.equal(filter);
   });
 
   it('themes the halo colour and blur through --lr-gemstone-selected-color/-blur', async () => {
@@ -202,7 +206,7 @@ describe('gemstoneSelectedGlyphStyles', () => {
     expect(filter).to.contain('3px');
   });
 
-  it('genuinely stops the loop under prefers-reduced-motion instead of merely speeding it up', async () => {
+  it('stops the shine under prefers-reduced-motion instead of merely speeding it up', async () => {
     try {
       await setReducedMotion('no-preference');
       const el = await fixture<GemstoneGlyphProbe>(

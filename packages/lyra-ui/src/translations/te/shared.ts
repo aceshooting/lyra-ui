@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'కుదించారు',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'తెలియదు',
+  agentRunStatusWaitingInput: 'ఇన్‌పుట్ కోసం వేచి ఉంది',
   moveUp: 'పైకి తరలించండి',
   moveDown: 'కిందికి తరలించండి',
   reorderItemMoved: '{total}లో {index}వ స్థానానికి తరలించారు',
   signaturePadDrawingLimit: 'గీయడానికి ఉన్న పరిమితిని చేరుకున్నారు.',
+  tabGroupMore: 'మరిన్ని',
   treeLimit: 'మొదటి {count} అంశాలు మాత్రమే చూపబడతాయి.',
   treeSourceError: 'ట్రీ డేటాను లోడ్ చేయడం సాధ్యపడలేదు.',
   treeSourceSummary: {

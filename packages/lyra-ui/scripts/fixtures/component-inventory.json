@@ -30299,6 +30299,16 @@
             "default": true
           },
           {
+            "name": "chips-placement",
+            "property": "chipsPlacement",
+            "type": "ChatComposerChipsPlacement",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "above"
+          },
+          {
             "name": "custom-error",
             "property": "customError",
             "type": "string | null",
@@ -30487,6 +30497,16 @@
             "default": "start"
           },
           {
+            "name": "toolbar-overflow",
+            "property": "toolbarOverflow",
+            "type": "ChatComposerToolbarOverflow",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "wrap"
+          },
+          {
             "name": "toolbar-placement",
             "property": "toolbarPlacement",
             "type": "ChatComposerToolbarPlacement",
@@ -30587,6 +30607,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "chipsPlacement",
+            "attribute": "chips-placement",
+            "type": "ChatComposerChipsPlacement",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "above"
           },
           {
             "name": "customError",
@@ -30905,6 +30935,16 @@
             "default": "start"
           },
           {
+            "name": "toolbarOverflow",
+            "attribute": "toolbar-overflow",
+            "type": "ChatComposerToolbarOverflow",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "wrap"
+          },
+          {
             "name": "toolbarPlacement",
             "attribute": "toolbar-placement",
             "type": "ChatComposerToolbarPlacement",
@@ -30996,6 +31036,10 @@
           },
           {
             "name": "toolbar",
+            "deprecated": null
+          },
+          {
+            "name": "toolbar-overflow",
             "deprecated": null
           }
         ],
@@ -31094,6 +31138,14 @@
           },
           {
             "name": "toolbar",
+            "deprecated": null
+          },
+          {
+            "name": "toolbar-overflow-button",
+            "deprecated": null
+          },
+          {
+            "name": "toolbar-overflow-popup",
             "deprecated": null
           }
         ],
@@ -31237,10 +31289,21 @@
             "default": "none"
           },
           {
+            "name": "--lr-chat-composer-textarea-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-line-height-normal)"
+          },
+          {
             "name": "--lr-chat-composer-textarea-padding-block",
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-space-xs)"
+          },
+          {
+            "name": "--lr-chat-composer-textarea-padding-inline",
+            "deprecated": null,
+            "hasDefault": false
           }
         ],
         "cssStates": [
@@ -49672,6 +49735,15 @@
             "default": false
           },
           {
+            "name": "elapsed",
+            "property": "elapsed",
+            "type": "number | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "excerpt",
             "property": "excerpt",
             "type": "string",
@@ -49720,6 +49792,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "status",
+            "property": "status",
+            "type": "ConversationItemStatus",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "idle"
+          },
+          {
+            "name": "status-label",
+            "property": "statusLabel",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "without-rename",
@@ -49784,6 +49876,15 @@
             "default": false
           },
           {
+            "name": "elapsed",
+            "attribute": "elapsed",
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "excerpt",
             "attribute": "excerpt",
             "type": "string",
@@ -49841,6 +49942,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": true
+          },
+          {
+            "name": "status",
+            "attribute": "status",
+            "type": "ConversationItemStatus",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "idle"
+          },
+          {
+            "name": "statusLabel",
+            "attribute": "status-label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "timestamp",
@@ -49961,6 +50082,10 @@
           },
           {
             "name": "start",
+            "deprecated": null
+          },
+          {
+            "name": "status",
             "deprecated": null
           },
           {
@@ -194612,6 +194737,22 @@
             ]
           },
           {
+            "name": "openAccentPicker",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "anchor",
+                    "type": "HTMLElement | null",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "Promise<boolean>"
+              }
+            ]
+          },
+          {
             "name": "retry",
             "overloads": [
               {
@@ -205893,6 +206034,10 @@
             "deprecated": null
           },
           {
+            "name": "row-item-status",
+            "deprecated": null
+          },
+          {
             "name": "row-item-timestamp",
             "deprecated": null
           },
@@ -206111,6 +206256,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-thread-list-search-border-block-end",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thin) solid var(--lr-color-border-subtle)"
           },
           {
             "name": "--lr-thread-list-search-border-color",

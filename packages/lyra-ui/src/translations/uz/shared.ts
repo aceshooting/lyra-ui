@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Qisqartirildi',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Nomaʼlum',
+  agentRunStatusWaitingInput: 'Maʼlumot kiritilishi kutilmoqda',
   moveUp: 'Yuqoriga koʻchirish',
   moveDown: 'Pastga koʻchirish',
   reorderItemMoved: '{total} tadan {index}-oʻringa koʻchirildi',
   signaturePadDrawingLimit: 'Chizish chegarasiga yetildi.',
+  tabGroupMore: 'Yana',
   treeLimit: 'Faqat birinchi {count} ta element koʻrsatiladi.',
   treeSourceError: 'Daraxt maʼlumotlarini yuklab boʻlmadi.',
   treeSourceSummary: {

@@ -39,7 +39,7 @@ for (const [name, value] of [
   });
 }
 
-for (const field of ['id', 'title', 'excerpt', 'timestamp', 'pinned', 'archived'] as const) {
+for (const field of ['id', 'title', 'excerpt', 'timestamp', 'pinned', 'archived', 'status', 'statusLabel', 'elapsed'] as const) {
   it(`rejects a provider ${field} accessor without executing it`, async () => {
     let reads = 0;
     const value = { id: 't0', title: 'Thread' };

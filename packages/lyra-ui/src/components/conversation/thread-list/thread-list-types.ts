@@ -1,3 +1,4 @@
+import type { ConversationItemStatus } from '../conversation-item/conversation-item.class.js';
 import type { LyraTimestamp } from '../timestamp.js';
 
 export interface LyraChatThread {
@@ -8,6 +9,12 @@ export interface LyraChatThread {
   timestamp?: LyraTimestamp;
   pinned?: boolean;
   archived?: boolean;
+  /** Background activity shown on the row; `idle` and unset show nothing. */
+  status?: ConversationItemStatus;
+  /** Replaces the localized text of `status`. */
+  statusLabel?: string;
+  /** Milliseconds shown beside the status glyph. The application updates it. */
+  elapsed?: number;
 }
 
 export type ThreadListGrouping = 'date' | 'custom' | 'none';

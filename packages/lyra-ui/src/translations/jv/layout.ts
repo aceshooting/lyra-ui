@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} prentah',
   },
   tabCloseAction: 'Tutup {label}',
-  tabGroupMore: 'Liyane',
   stepperStateError: 'Kasalahan',
   stepperStatePending: 'Durung diwiwiti',
   stepperStateLocked: 'Dikunci',

@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Kunqanyuliwe',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Akwaziwa',
+  agentRunStatusWaitingInput: 'Ilinde okufakwayo',
   moveUp: 'Yisa phezulu',
   moveDown: 'Yisa phansi',
   reorderItemMoved: 'Kuyiswe endaweni {index} kokungu-{total}',
   signaturePadDrawingLimit: 'Umkhawulo wokudweba ufinyelelwe.',
+  tabGroupMore: 'Okwengeziwe',
   treeLimit: 'Kuboniswa kuphela izinto zokuqala ezingu-{count}.',
   treeSourceError: 'Ayikwazi ukulayisha idatha yesihlahla.',
   treeSourceSummary: {

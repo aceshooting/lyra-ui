@@ -198,10 +198,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Dipendekkan',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Tidak diketahui',
+  agentRunStatusWaitingInput: 'Menunggu input',
   moveUp: 'Alih ke atas',
   moveDown: 'Alih ke bawah',
   reorderItemMoved: 'Dialihkan ke kedudukan {index} daripada {total}',
   signaturePadDrawingLimit: 'Had lukisan dicapai.',
+  tabGroupMore: 'Lagi',
   treeLimit: 'Hanya {count} item pertama dipaparkan.',
   treeSourceError: 'Data pepohon tidak dapat dimuatkan.',
   treeSourceSummary: {

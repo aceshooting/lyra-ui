@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} ta buyruq',
   },
   tabCloseAction: '{label}ni yopish',
-  tabGroupMore: 'Yana',
   stepperStateError: 'Xato',
   stepperStatePending: 'Boshlanmagan',
   stepperStateLocked: 'Qulflangan',

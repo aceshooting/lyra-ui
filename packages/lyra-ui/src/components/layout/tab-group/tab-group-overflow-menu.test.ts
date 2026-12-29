@@ -119,7 +119,7 @@ describe('lr-tab-group menu overflow', () => {
       key: 'Escape', bubbles: true, cancelable: true, composed: true,
     });
     more.dispatchEvent(escape);
-    await import('./tab-group-overflow-menu.js');
+    await import('../../../internal/nonmodal-popup.js');
     await twoFrames();
     expect(escape.defaultPrevented).to.equal(true);
     expect(Boolean(menu(el))).to.equal(false);
@@ -155,7 +155,7 @@ describe('lr-tab-group menu overflow', () => {
     const more = trigger(el)!;
     await focusByKeyboard(more);
     let fail!: (error: Error) => void;
-    const pending = new Promise<typeof import('./tab-group-overflow-menu.js')>((_resolve, reject) => { fail = reject; });
+    const pending = new Promise<typeof import('../../../internal/nonmodal-popup.js')>((_resolve, reject) => { fail = reject; });
     // Model a failed chunk fetch on this instance. The next opening loads the real menu module.
     (el as unknown as { menuRuntime: typeof pending }).menuRuntime = pending;
     await sendKeys({ press: 'ArrowDown' });
@@ -358,7 +358,7 @@ describe('lr-tab-group menu overflow', () => {
     trigger(el)!.click();
     // Dispatch in the same turn so even a cached dynamic import has not resumed the open.
     outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
-    await import('./tab-group-overflow-menu.js');
+    await import('../../../internal/nonmodal-popup.js');
     await twoFrames();
     expect(Boolean(menu(el))).to.equal(false);
     expect(trigger(el)!.getAttribute('aria-expanded')).to.equal('false');
@@ -374,7 +374,7 @@ describe('lr-tab-group menu overflow', () => {
     let moved = false;
     el.addEventListener('click', () => { moved = el.focusTab('Overview'); }, { once: true });
     more.click();
-    await import('./tab-group-overflow-menu.js');
+    await import('../../../internal/nonmodal-popup.js');
     await twoFrames();
     expect(moved).to.equal(true);
     expect(focused(el)?.dataset['slot']).to.equal('Overview');
@@ -747,7 +747,7 @@ it('preserves a sibling shadow control focus change while the More menu loads', 
   // A listener can select an external field without another pointer event.
   group.addEventListener('click', () => second.focusTab('Overview'), { once: true });
   trigger(group)!.click();
-  await import('./tab-group-overflow-menu.js');
+  await import('../../../internal/nonmodal-popup.js');
   await twoFrames();
   expect(root.activeElement === second).to.equal(true);
   expect(Boolean(menu(group))).to.equal(false);

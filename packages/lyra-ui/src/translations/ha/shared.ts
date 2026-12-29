@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'An taƙaita',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Ba a sani ba',
+  agentRunStatusWaitingInput: 'Ana jiran bayanan shigarwa',
   moveUp: 'Matsar sama',
   moveDown: 'Matsar ƙasa',
   reorderItemMoved: 'An matsar zuwa matsayi na {index} cikin {total}',
   signaturePadDrawingLimit: 'An kai iyakar zane.',
+  tabGroupMore: 'Ƙari',
   treeLimit: 'Abubuwan {count} na farko ne kawai ake nunawa.',
   treeSourceError: 'Ba a iya loda bayanan tsarin bishiya ba.',
   treeSourceSummary: {

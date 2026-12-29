@@ -320,7 +320,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Inactiv',
   agentRunStatusQueued: 'În coadă',
   agentRunStatusCollecting: 'Se colectează contextul',
-  agentRunStatusWaitingInput: 'Se așteaptă date de intrare',
   agentRunStatusWaitingApproval: 'Se așteaptă aprobare',
   agentRunStatusDone: 'Finalizat',
   agentRunStatusCancelled: 'Anulat',

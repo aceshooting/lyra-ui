@@ -1,4 +1,5 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { AutocorrectState, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import {
@@ -12,12 +13,14 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { pencilIcon } from '../../../internal/icons.js';
+import { pencilIcon, statusErrorIcon, statusPendingIcon, statusRunningIcon } from '../../../internal/icons.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { formatTimeOfDay, getDateTimeFormat } from '../../../internal/intl-cache.js';
+import { safeDurationMs } from '../../../internal/duration.js';
+import { formatDuration } from '../../../internal/elapsed-duration.js';
 import { isRepeatedActivationKey, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { styles } from './conversation-item.styles.js';
-import { autocorrectConverter, spellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -28,7 +31,20 @@ import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_rename, LYRA_DEFAULT_untitledConversation } from '../../../internal/default-strings/conversation.generated.js';
+import { LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+/** What the session is doing in the background; `idle` shows nothing. */
+export type ConversationItemStatus = 'idle' | 'running' | 'waiting' | 'error';
+
+const CONVERSATION_ITEM_STATUS = literalSetConverter<ConversationItemStatus>(['idle', 'running', 'waiting', 'error'], 'idle');
+
+const STATUS_ICON = { running: statusRunningIcon, waiting: statusPendingIcon, error: statusErrorIcon };
+const STATUS_LABEL_KEY: Readonly<Record<Exclude<ConversationItemStatus, 'idle'>, string>> = {
+  running: 'statusRunning',
+  waiting: 'agentRunStatusWaitingInput',
+  error: 'statusError',
+};
 
 export interface ConversationItemRenameDetail {
   conversationId: string;
@@ -92,8 +108,9 @@ function formatConversationTimestamp(date: Date, locale: string): string {
  * description of what's on screen.
  *
  * Without an authored host `aria-label`, the selectable region is named from its visible content in
- * reading order -- start, title, excerpt, meta and timestamp -- so a screen-reader or speech user
- * gets the same row summary a sighted user reads. A host `aria-label` replaces that name.
+ * reading order -- start, title, excerpt, meta, status and timestamp -- so a screen-reader or speech user
+ * gets the same row summary a sighted user reads. A host `aria-label` replaces that name; the status
+ * then describes the region. A status change is never announced by itself.
  *
  * Inline rename is a dedicated pencil/edit icon button (not a double-click
  * on the label) -- double-click has no keyboard/screen-reader equivalent
@@ -154,6 +171,8 @@ function formatConversationTimestamp(date: Date, locale: string): string {
  * @csspart rename-button - The pencil/edit affordance that starts a rename (only rendered while `without-rename` is unset and not already renaming).
  * @csspart excerpt - The last-message preview snippet. Only rendered when `excerpt` is non-empty.
  * @csspart meta - The wrapper around the `meta` slot. Only rendered in the built-in content path (not when the `content` slot is used), and `hidden` while the `meta` slot is empty.
+ * @csspart status - The status glyph, its visually hidden text and the `elapsed` time. Only rendered
+ *   while `status` is not `idle`.
  * @csspart timestamp - The formatted `timestamp`, rendered in a `<time>` element. Only rendered when `timestamp` is set and valid.
  * @csspart actions - The wrapper around the `actions` slot.
  * @cssprop [--lr-conversation-item-active-bg=var(--lr-color-brand-quiet)] - Background of the row
@@ -162,7 +181,7 @@ function formatConversationTimestamp(date: Date, locale: string): string {
  *   4.5:1 ratio against `--lr-conversation-item-active-color` (excerpt/timestamp) and against
  *   `--lr-color-text` (the label, which is not restyled by the pair).
  * @cssprop [--lr-conversation-item-active-color=var(--lr-color-text)] - Text color of
- *   `[part="excerpt"]` and `[part="timestamp"]` while `active`. **Contrast-sensitive:** it exists
+ *   `[part="excerpt"]`, `[part="status"]` and `[part="timestamp"]` while `active`. **Contrast-sensitive:** it exists
  *   precisely because `--lr-color-text-quiet` only reaches ~4.25:1 against the active background;
  *   override it together with `--lr-conversation-item-active-bg`, never alone.
  * @cssprop [--lr-conversation-item-active-indicator-color=var(--lr-color-brand)] - Color of the
@@ -202,14 +221,21 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentRunStatusWaitingInput: LYRA_DEFAULT_agentRunStatusWaitingInput,
+    durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
+    durationSeconds: LYRA_DEFAULT_durationSeconds,
     rename: LYRA_DEFAULT_rename,
+    statusError: LYRA_DEFAULT_statusError,
+    statusRunning: LYRA_DEFAULT_statusRunning,
     untitledConversation: LYRA_DEFAULT_untitledConversation,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, srOnly, styles];
   private readonly hostDescription = new HostDescriptionController(
     this, () => this.renderRoot.querySelector<HTMLElement>('[part~="select-button"][role="button"]'),
+    // Named from its content, the region already includes the status text.
+    () => this.hasAttribute('aria-label') ? [...this.renderRoot.querySelectorAll('[part="status"]')] : [],
   );
 
   /** Disables row selection and rename controls and discards an open rename draft. */
@@ -243,6 +269,17 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   /** Overrides the default absolute-time rendering of `timestamp` when an application
    *  needs a different timestamp style (mirrors `<lr-chat-message>`'s identical hook). */
   @property({ attribute: false }) formatTimestamp?: (date: Date) => string;
+
+  /** Background activity of the session, shown as a glyph with a text equivalent. `idle` (the
+   *  default) renders nothing. */
+  @property({ reflect: true, useDefault: true, converter: CONVERSATION_ITEM_STATUS }) status: ConversationItemStatus = 'idle';
+
+  /** Replaces the localized text of `status` for assistive technology. */
+  @property({ attribute: 'status-label', converter: declaredDefaultConverter('') }) statusLabel = '';
+
+  /** Milliseconds shown next to the `status` glyph; omit for none. The application updates it: the
+   *  row runs no timer. */
+  @property({ converter: blankNumberConverter<number | undefined>(undefined) }) elapsed?: number;
 
   /** Whether this is the currently-selected/open session. Drives the
    *  brand-quiet background treatment. */
@@ -497,6 +534,19 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     });
   };
 
+  private renderStatus(): TemplateResult | typeof nothing {
+    const status = CONVERSATION_ITEM_STATUS.normalize(this.status);
+    if (status === 'idle') return nothing;
+    const elapsed = safeDurationMs(this.elapsed);
+    return html`<span part="status">
+      ${STATUS_ICON[status]()}
+      <span class="sr-only">${normalizeLabel(this.statusLabel) ?? this.localize(STATUS_LABEL_KEY[status])}</span>
+      ${elapsed === null
+        ? nothing
+        : html`<span dir="auto">${formatDuration(elapsed / 1000, this.effectiveLocale, { style: 'narrow', maxUnits: 2 })}</span>`}
+    </span>`;
+  }
+
   override render(): TemplateResult {
     const ts = this.normalizedTimestamp;
     const displayLabel = normalizeLabel(this.label) ?? this.localize('untitledConversation');
@@ -579,6 +629,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
                 `
               : nothing}
           </div>
+          ${this.renderStatus()}
           ${ts
             ? html`<time
                 part="timestamp"

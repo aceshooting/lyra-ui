@@ -1,9 +1,9 @@
-import { deferredPlaceReady } from '../../../internal/anchored-overlay-runtime.js';
-import { DocumentPointerListener } from '../../../internal/document-pointer.js';
-import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-manager.js';
+import { deferredPlaceReady } from './anchored-overlay-runtime.js';
+import { DocumentPointerListener } from './document-pointer.js';
+import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 
-/** Registers and positions one visible tab overflow menu. Loaded only by menu-mode groups. */
-export function mountTabOverflowMenu(
+/** Registers and positions one visible popup below or above its trigger. Escape and a press outside dismiss it. */
+export function mountNonmodalPopup(
   host: HTMLElement,
   trigger: HTMLButtonElement,
   panel: HTMLElement,

@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Қысқартылған',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Белгісіз',
+  agentRunStatusWaitingInput: 'Енгізу күтілуде',
   moveUp: 'Жоғары жылжыту',
   moveDown: 'Төмен жылжыту',
   reorderItemMoved: 'Жаңа орны: {index}, барлығы {total}',
   signaturePadDrawingLimit: 'Сызу шегіне жетті.',
+  tabGroupMore: 'Тағы',
   treeLimit: 'Тек бірінші {count} элемент көрсетіледі.',
   treeSourceError: 'Ағаш деректерін жүктеу мүмкін болмады.',
   treeSourceSummary: {

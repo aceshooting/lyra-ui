@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'সংক্ষিপ্ত করা হয়েছে',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'অজানা',
+  agentRunStatusWaitingInput: 'ইনপুটের অপেক্ষায়',
   moveUp: 'উপরে সরান',
   moveDown: 'নিচে সরান',
   reorderItemMoved: 'মোট {total}টির মধ্যে {index} নম্বর অবস্থানে সরানো হয়েছে',
   signaturePadDrawingLimit: 'আঁকার সীমা পূর্ণ হয়েছে।',
+  tabGroupMore: 'আরও',
   treeLimit: 'শুধুমাত্র প্রথম {count}টি আইটেম দেখানো হয়েছে।',
   treeSourceError: 'ট্রির তথ্য লোড করা যায়নি।',
   treeSourceSummary: {

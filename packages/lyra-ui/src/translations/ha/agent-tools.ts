@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Ba ya aiki',
   agentRunStatusQueued: 'An saka a layin jira',
   agentRunStatusCollecting: 'Ana tattara mahalli',
-  agentRunStatusWaitingInput: 'Ana jiran bayanan shigarwa',
   agentRunStatusWaitingApproval: 'Ana jiran amincewa',
   agentRunStatusDone: 'An gama',
   agentRunStatusCancelled: 'An soke',

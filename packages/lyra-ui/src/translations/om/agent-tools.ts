@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Hojii hin jiru',
   agentRunStatusQueued: 'Tarree keessa jira',
   agentRunStatusCollecting: 'Yaadannoo walitti qabaa jira',
-  agentRunStatusWaitingInput: 'Galtee eegaa jira',
   agentRunStatusWaitingApproval: 'Eeyyama eegaa jira',
   agentRunStatusDone: 'Xumurameera',
   agentRunStatusCancelled: 'Haqameera',

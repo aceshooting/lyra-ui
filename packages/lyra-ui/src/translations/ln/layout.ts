@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: 'ba commande {count}',
   },
   tabCloseAction: 'Kanga {label}',
-  tabGroupMore: 'Mosusu',
   stepperStateError: 'Libunga',
   stepperStatePending: 'Ebandaki naino te',
   stepperStateLocked: 'Ekangami',

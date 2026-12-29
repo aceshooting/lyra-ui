@@ -1,4 +1,5 @@
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -138,6 +139,11 @@ export const styles = css`
   [part='start']:where([data-textless]),
   [part='end']:where([data-textless]) {
     max-inline-size: 100%;
+  }
+
+  /* A crowded toolbar asks for the icon alone. The label stays the accessible name. */
+  :host([data-compact]) [part='start'][data-graphic] + [part='label'] {
+    ${visuallyHidden}
   }
 
   /* Last, so each rule here is at least as specific as the one it overrides. Pressed states keep

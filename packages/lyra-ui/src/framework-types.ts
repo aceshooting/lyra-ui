@@ -3054,6 +3054,7 @@ export interface LyraComponentTypeMap {
       | 'autocapitalize'
       | 'autocomplete'
       | 'autocorrect'
+      | 'chipsPlacement'
       | 'customError'
       | 'defaultValue'
       | 'disabled'
@@ -3081,6 +3082,7 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'submitDisabled'
       | 'toolbarAlign'
+      | 'toolbarOverflow'
       | 'toolbarPlacement'
       | 'value'
       | 'withoutEnterSubmit'
@@ -3128,10 +3130,13 @@ export interface LyraComponentTypeMap {
       | '--lr-chat-composer-send-glyph-offset-block'
       | '--lr-chat-composer-send-glyph-offset-inline'
       | '--lr-chat-composer-shadow'
-      | '--lr-chat-composer-textarea-padding-block';
+      | '--lr-chat-composer-textarea-line-height'
+      | '--lr-chat-composer-textarea-padding-block'
+      | '--lr-chat-composer-textarea-padding-inline';
     attributeAliases: {
       'actions-layout'?: LyraChatComposer['actionsLayout'];
       'aria-label'?: LyraChatComposer['accessibleLabel'];
+      'chips-placement'?: LyraChatComposer['chipsPlacement'];
       'custom-error'?: LyraChatComposer['customError'];
       'enterkeyhint'?: LyraChatComposer['enterKeyHint'];
       'inputmode'?: LyraChatComposer['inputMode'];
@@ -3139,6 +3144,7 @@ export interface LyraComponentTypeMap {
       'min-rows'?: LyraChatComposer['minRows'];
       'submit-disabled'?: LyraChatComposer['submitDisabled'];
       'toolbar-align'?: LyraChatComposer['toolbarAlign'];
+      'toolbar-overflow'?: LyraChatComposer['toolbarOverflow'];
       'toolbar-placement'?: LyraChatComposer['toolbarPlacement'];
       'without-enter-submit'?: LyraChatComposer['withoutEnterSubmit'];
       'without-stop'?: LyraChatComposer['withoutStop'];
@@ -4764,12 +4770,15 @@ export interface LyraComponentTypeMap {
       | 'autocorrect'
       | 'conversationId'
       | 'disabled'
+      | 'elapsed'
       | 'excerpt'
       | 'formatTimestamp'
       | 'label'
       | 'locale'
       | 'size'
       | 'spellcheck'
+      | 'status'
+      | 'statusLabel'
       | 'strings'
       | 'timestamp'
       | 'withoutRename',
@@ -4804,6 +4813,7 @@ export interface LyraComponentTypeMap {
       | '--lr-icon-button-radius';
     attributeAliases: {
       'conversation-id'?: LyraConversationItem['conversationId'];
+      'status-label'?: LyraConversationItem['statusLabel'];
       'without-rename'?: LyraConversationItem['withoutRename'];
     };
   };
@@ -18710,6 +18720,7 @@ export interface LyraComponentTypeMap {
       | '--lr-thread-list-row-action-hover-bg'
       | '--lr-thread-list-row-action-hover-color'
       | '--lr-thread-list-search-bg'
+      | '--lr-thread-list-search-border-block-end'
       | '--lr-thread-list-search-border-color'
       | '--lr-thread-list-search-clear-size'
       | '--lr-thread-list-search-color'

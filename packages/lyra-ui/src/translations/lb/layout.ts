@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} Kommandoen',
   },
   tabCloseAction: '{label} zoumaachen',
-  tabGroupMore: 'Méi',
   stepperStateError: 'Feeler',
   stepperStatePending: 'Net ugefaangen',
   stepperStateLocked: 'Gespaart',

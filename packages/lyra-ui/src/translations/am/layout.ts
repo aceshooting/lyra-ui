@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} ትእዛዞች',
   },
   tabCloseAction: '{label}ን ዝጋ',
-  tabGroupMore: 'ተጨማሪ',
   stepperStateError: 'ስህተት',
   stepperStatePending: 'አልተጀመረም',
   stepperStateLocked: 'ተቆልፏል',

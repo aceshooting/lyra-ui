@@ -16,7 +16,7 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { sendIcon, stopIcon } from '../../../internal/icons.js';
+import { moreIcon, sendIcon, stopIcon } from '../../../internal/icons.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import type {
   LyraSelectionDirection,
@@ -32,6 +32,7 @@ import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage, norma
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styles } from './chat-composer.styles.js';
 import { ChipsTrayController } from './chips-tray.js';
+import { ToolbarCollapseController } from './toolbar-collapse.js';
 import { normalizeChatComposerStatus, type ChatComposerStatus } from '../../../internal/chat-composer-status.js';
 export { CHAT_COMPOSER_STATUSES, normalizeChatComposerStatus } from '../../../internal/chat-composer-status.js';
 export type { ChatComposerStatus } from '../../../internal/chat-composer-status.js';
@@ -54,7 +55,7 @@ import { HostDescription } from '../../../internal/host-description.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_composerLabel, LYRA_DEFAULT_promptInputAttachments, LYRA_DEFAULT_sendMessage, LYRA_DEFAULT_stopGenerating } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputTooLong, LYRA_DEFAULT_inputTooShort, LYRA_DEFAULT_tabGroupMore, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Whether the root draws itself as a bounded card — an alias of the shared {@linkcode LyraFrame},
@@ -90,6 +91,22 @@ export type ChatComposerToolbarAlign = 'start' | 'end';
 const CHAT_COMPOSER_TOOLBAR_ALIGN = literalSetConverter<ChatComposerToolbarAlign>(
   ['start', 'end'],
   'start'
+);
+
+/** What a toolbar does when its controls do not fit on one row. */
+export type ChatComposerToolbarOverflow = 'wrap' | 'collapse';
+
+const CHAT_COMPOSER_TOOLBAR_OVERFLOW = literalSetConverter<ChatComposerToolbarOverflow>(
+  ['wrap', 'collapse'],
+  'wrap'
+);
+
+/** Placement of the attachment chips relative to the draft. */
+export type ChatComposerChipsPlacement = 'above' | 'inline';
+
+const CHAT_COMPOSER_CHIPS_PLACEMENT = literalSetConverter<ChatComposerChipsPlacement>(
+  ['above', 'inline'],
+  'above'
 );
 
 export interface LyraChatComposerEventMap {
@@ -154,8 +171,11 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  * @slot toolbar - Auxiliary controls (e.g. a model or provider picker) rendered inside the frame,
  * above the chips tray and input row by default, or between start and end below the textarea
  * with toolbar-placement="actions" and actions-layout="below", sharing `[part="base"]`'s `:focus-within` affordance.
+ * @slot toolbar-overflow - Reserved for `toolbar-overflow="collapse"`: the composer moves toolbar controls
+ * that do not fit here and back by their `slot` attribute. Put controls in `toolbar`.
  * @slot start - Content at the logical start of the input/action layout (e.g. an attach-file trigger).
- * @slot chips - An attachment tray rendered above the input row (e.g. files queued for this message).
+ * @slot chips - An attachment tray rendered above the input row (e.g. files queued for this message), or
+ * beside the draft with `chips-placement="inline"` while all chips fit there.
  * @slot end - Overrides the built-in send/stop button entirely when it has assigned content.
  * @event input - One realm-correct native `InputEvent` relayed from the textarea for each user edit.
  * @event change - One native `Event` relayed from the textarea when its edit is committed.
@@ -172,6 +192,9 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  * part instead of the border-color shift.
  * @csspart toolbar - The toolbar wrapper, above attachments by default or in the bottom action row
  * with toolbar-placement="actions" and actions-layout="below". Hidden entirely when empty.
+ * @csspart toolbar-overflow-button - The button that shows the folded toolbar controls. Rendered only with
+ * toolbar-overflow="collapse" and visible only while controls are folded.
+ * @csspart toolbar-overflow-popup - The popup holding the folded toolbar controls.
  * @csspart chips - The wrapper around the `chips` slot. Hidden entirely when the slot is empty.
  * @csspart row - The input/action layout holding the textarea, start and end, plus the toolbar
  * when toolbar-placement="actions" and actions-layout="below".
@@ -219,6 +242,10 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  *   inside `[part="base"]`, including the toolbar when placed above the draft.
  * @cssprop [--lr-chat-composer-textarea-padding-block=var(--lr-space-xs)] - Space above and below the
  *   draft text inside the textarea. Raise it for a taller one-line field on touch screens.
+ * @cssprop --lr-chat-composer-textarea-padding-inline - Space at the inline start and end of the draft
+ *   text inside the textarea. Defaults to the browser's own textarea padding.
+ * @cssprop [--lr-chat-composer-textarea-line-height=var(--lr-line-height-normal)] - Line height of the
+ *   draft text. Auto-grow and `min-rows`/`max-rows` measure with it.
  * @cssprop [--lr-chat-composer-chips-gap=var(--lr-space-xs)] - CSS gap between attachment chips
  *   and between wrapped chip rows inside `[part="chips"]`. Toolbar items use `--lr-space-xs`.
  * @cssprop [--lr-chat-composer-chips-max-block-size=none] - Largest height of `[part="chips"]`. Chips
@@ -254,6 +281,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     promptInputAttachments: LYRA_DEFAULT_promptInputAttachments,
     sendMessage: LYRA_DEFAULT_sendMessage,
     stopGenerating: LYRA_DEFAULT_stopGenerating,
+    tabGroupMore: LYRA_DEFAULT_tabGroupMore,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -369,6 +397,24 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   }
 
   private toolbarAlignValue: ChatComposerToolbarAlign = 'start';
+
+  /** What the toolbar does when its controls do not fit on one row. `'wrap'` continues them on further
+   *  rows. `'collapse'` keeps one row: the controls first get a `data-compact` attribute, which Lyra
+   *  buttons and toggles with an icon and a label answer by hiding the label visually; trailing
+   *  controls that still do not fit move into a popup behind one button. Send and Stop never move.
+   *  Invalid attribute values read as `'wrap'`.
+   *  @default 'wrap' */
+  @property({ reflect: true, useDefault: true, attribute: 'toolbar-overflow', converter: CHAT_COMPOSER_TOOLBAR_OVERFLOW })
+  toolbarOverflow: ChatComposerToolbarOverflow = 'wrap';
+
+  /** Placement of the chips. `'above'` keeps them in a tray above the input row. `'inline'` puts them
+   *  beside the draft while all of them fit there on one line, and moves them together above the draft
+   *  otherwise. Invalid attribute values read as `'above'`.
+   *  @default 'above' */
+  @property({ reflect: true, useDefault: true, attribute: 'chips-placement', converter: CHAT_COMPOSER_CHIPS_PLACEMENT })
+  chipsPlacement: ChatComposerChipsPlacement = 'above';
+
+  private readonly toolbarCollapse = new ToolbarCollapseController(this, () => this.toolbarOverflow === 'collapse');
 
   private get toolbarInActions(): boolean {
     return this.actionsLayout === 'below' && this.toolbarPlacement === 'actions';
@@ -491,7 +537,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.requestUpdate('toolbarPlacement', undefined);
     this.requestUpdate('toolbarAlign', undefined);
     installInteractionOnInvalid(this, () => { this.touched = true; });
-    new ChipsTrayController(this, () => this.chipsEl ?? null, () => this.localize('promptInputAttachments'));
+    new ChipsTrayController(this, () => this.chipsEl ?? null, () => this.localize('promptInputAttachments'),
+      () => this.chipsPlacement === 'inline' ? this.renderRoot.querySelector<HTMLElement>('.field') : null);
   }
 
   /** The internal native textarea for integrations that require direct DOM access. */
@@ -830,8 +877,42 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   }
 
   private renderToolbar(): TemplateResult {
-    return html`<div part="toolbar" ?hidden=${!this.slots.has('toolbar')}>
+    if (this.toolbarOverflow !== 'collapse') {
+      return html`<div part="toolbar" ?hidden=${!this.slots.has('toolbar')}>
+        <slot name="toolbar"></slot>
+      </div>`;
+    }
+    const { hasFolded, popupOpen, toggle, update } = this.toolbarCollapse;
+    const more = this.localize('tabGroupMore');
+    return html`<div
+      part="toolbar"
+      ?hidden=${!this.slots.has('toolbar') && !hasFolded}
+      @slotchange=${update}
+    >
       <slot name="toolbar"></slot>
+      <button
+        part="toolbar-overflow-button"
+        type="button"
+        aria-label=${more}
+        aria-expanded=${popupOpen ? 'true' : 'false'}
+        aria-controls="toolbar-overflow-popup"
+        ?data-idle=${!hasFolded}
+        ?disabled=${this.effectiveDisabled}
+        @click=${toggle}
+      >${moreIcon()}</button>
+      <div
+        part="toolbar-overflow-popup"
+        id="toolbar-overflow-popup"
+        role="group"
+        aria-label=${more}
+        ?hidden=${!popupOpen}
+      ><slot name="toolbar-overflow"></slot></div>
+    </div>`;
+  }
+
+  private renderChips(): TemplateResult {
+    return html`<div part="chips" ?hidden=${!this.slots.has('chips')}>
+      <slot name="chips"></slot>
     </div>`;
   }
 
@@ -850,12 +931,10 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     return html`
       <div part="base">
         ${this.toolbarInActions ? nothing : this.renderToolbar()}
-        <div part="chips" ?hidden=${!this.slots.has('chips')}>
-          <slot name="chips"></slot>
-        </div>
+        ${this.chipsPlacement === 'inline' ? nothing : this.renderChips()}
         <div part="row">
           ${this.toolbarInActions ? nothing : this.renderStart()}
-          <textarea
+          <div class="field">${this.chipsPlacement === 'inline' ? this.renderChips() : nothing}<textarea
             part="textarea"
             aria-label=${this.accessibleLabel === '' ? '' :
               normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.placeholder) ?? this.localize('composerLabel')}
@@ -886,7 +965,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
             @keydown=${this.onTextareaKeyDown}
             @focus=${this.onTextareaFocus}
             @blur=${this.onTextareaBlur}
-          ></textarea>
+          ></textarea></div>
           ${this.toolbarInActions ? this.renderStart() : nothing}
           ${this.toolbarInActions ? this.renderToolbar() : nothing}
           <span part="end">

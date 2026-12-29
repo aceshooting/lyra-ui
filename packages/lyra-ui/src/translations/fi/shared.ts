@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Katkaistu',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Tuntematon',
+  agentRunStatusWaitingInput: 'Odottaa syötettä',
   moveUp: 'Siirrä ylös',
   moveDown: 'Siirrä alas',
   reorderItemMoved: 'Siirretty kohtaan {index}/{total}',
   signaturePadDrawingLimit: 'Piirtoraja saavutettu.',
+  tabGroupMore: 'Lisää',
   treeLimit: 'Vain ensimmäiset {count} kohdetta näytetään.',
   treeSourceError: 'Puun tietojen lataaminen epäonnistui.',
   treeSourceSummary: {

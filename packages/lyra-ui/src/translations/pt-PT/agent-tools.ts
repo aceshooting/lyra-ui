@@ -319,7 +319,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Ocioso',
   agentRunStatusQueued: 'Na fila',
   agentRunStatusCollecting: 'A reunir contexto',
-  agentRunStatusWaitingInput: 'A aguardar entrada',
   agentRunStatusWaitingApproval: 'A aguardar aprovação',
   agentRunStatusDone: 'Concluído',
   agentRunStatusCancelled: 'Cancelado',

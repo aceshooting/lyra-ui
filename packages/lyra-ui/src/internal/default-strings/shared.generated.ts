@@ -3,6 +3,7 @@ import type { LyraMessage } from '../localization.js';
 
 export const LYRA_DEFAULT_accessibleLabelSeparator: LyraMessage = ' — ';
 export const LYRA_DEFAULT_agentQuestionFormLoadFailed: LyraMessage = 'This component could not be loaded.';
+export const LYRA_DEFAULT_agentRunStatusWaitingInput: LyraMessage = 'Waiting for input';
 export const LYRA_DEFAULT_anchorJumped: LyraMessage = 'Jumped to highlighted passage.';
 export const LYRA_DEFAULT_anchorJumpedToPage: LyraMessage = 'Jumped to page {page}.';
 export const LYRA_DEFAULT_anchorNotFound: LyraMessage = 'Passage not found in this document.';
@@ -195,6 +196,7 @@ export const LYRA_DEFAULT_styleAccentRuby: LyraMessage = 'Ruby';
 export const LYRA_DEFAULT_styleAccentSapphire: LyraMessage = 'Sapphire';
 export const LYRA_DEFAULT_styleAccentTopaz: LyraMessage = 'Topaz';
 export const LYRA_DEFAULT_styleAccentTourmaline: LyraMessage = 'Tourmaline';
+export const LYRA_DEFAULT_tabGroupMore: LyraMessage = 'More';
 export const LYRA_DEFAULT_tableLoadFailed: LyraMessage = 'Could not load data';
 export const LYRA_DEFAULT_tagFacetLimit: LyraMessage = { one: '+{count} more tag', other: '+{count} more tags' };
 export const LYRA_DEFAULT_taskListLabel: LyraMessage = 'Tasks';

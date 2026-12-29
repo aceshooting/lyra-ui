@@ -230,10 +230,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Maqtugħ',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Mhux magħruf',
+  agentRunStatusWaitingInput: 'Qed jistenna l-input',
   moveUp: 'Ċaqlaq ’il fuq',
   moveDown: 'Ċaqlaq ’l isfel',
   reorderItemMoved: 'Imċaqlaq għall-pożizzjoni {index} minn {total}',
   signaturePadDrawingLimit: 'Intlaħaq il-limitu tat-tpinġija.',
+  tabGroupMore: 'Aktar',
   treeLimit: 'Qed jintwerew biss l-ewwel {count} elementi.',
   treeSourceError: 'Ma tistax tiġi mgħobbija d-data tas-siġra.',
   treeSourceSummary: {

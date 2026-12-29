@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'ሥራ ፈት',
   agentRunStatusQueued: 'በወረፋ ላይ',
   agentRunStatusCollecting: 'አውድ በመሰብሰብ ላይ',
-  agentRunStatusWaitingInput: 'ግቤትን በመጠበቅ ላይ',
   agentRunStatusWaitingApproval: 'ማጽደቅን በመጠበቅ ላይ',
   agentRunStatusDone: 'ተጠናቋል',
   agentRunStatusCancelled: 'ተሰርዟል',

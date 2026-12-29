@@ -238,10 +238,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'مقتطع',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'غير معروف',
+  agentRunStatusWaitingInput: 'في انتظار الإدخال',
   moveUp: 'تحريك لأعلى',
   moveDown: 'تحريك لأسفل',
   reorderItemMoved: 'تم النقل إلى الموضع {index} من {total}',
   signaturePadDrawingLimit: 'تم بلوغ حد الرسم.',
+  tabGroupMore: 'المزيد',
   treeLimit: 'يتم عرض العناصر الـ {count} الأولى فقط.',
   treeSourceError: 'تعذّر تحميل بيانات الشجرة.',
   treeSourceSummary: {

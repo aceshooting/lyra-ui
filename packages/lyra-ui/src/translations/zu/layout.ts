@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} imiyalo',
   },
   tabCloseAction: 'Vala u-{label}',
-  tabGroupMore: 'Okwengeziwe',
   stepperStateError: 'Iphutha',
   stepperStatePending: 'Akuqalwa',
   stepperStateLocked: 'Kukhiyiwe',

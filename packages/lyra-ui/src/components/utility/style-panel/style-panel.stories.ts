@@ -181,3 +181,19 @@ export const FailedPickRetry: StoryObj = {
     </div>`;
   },
 };
+
+/** An application button, here in place of an overflow menu trigger, opens the accent popover of a hidden launcher. */
+export const AccentPickerAtAnotherTrigger: StoryObj = {
+  render: () => html`<div>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      @click=${(event: Event) => {
+        const button = event.currentTarget as HTMLElement;
+        void (button.nextElementSibling as HTMLElement & { openAccentPicker(anchor?: HTMLElement): Promise<boolean> })
+          .openAccentPicker(button);
+      }}
+    >Accent colour</button>
+    <lr-style-panel layout="launcher" axes="accent mode" accent-glow style="display: none"></lr-style-panel>
+  </div>`,
+};

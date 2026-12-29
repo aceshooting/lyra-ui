@@ -41,6 +41,10 @@ button): state is conveyed by `aria-pressed` alone, so a "Mute"/"Unmute" swap is
 In a compact toggle, graphic-only start and end adornments keep their width up to the available
 row width. Text-bearing adornments remain capped so they leave space for the label.
 
+With a `data-compact` attribute on the host and one `lr-icon`, `svg` or `img` in `start`, only that graphic
+is painted. The label stays the accessible name. A control without such a graphic keeps its label.
+`lr-chat-composer toolbar-overflow="collapse"` sets the attribute on the controls of a crowded toolbar.
+
 **Properties:**
 
 - `pressed: boolean` (reflected, default `false`) — the toggle state. Programmatic writes are silent.

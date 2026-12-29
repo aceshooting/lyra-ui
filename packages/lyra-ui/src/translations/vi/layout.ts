@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} lệnh',
   },
   tabCloseAction: 'Đóng {label}',
-  tabGroupMore: 'Thêm',
   stepperStateError: 'Lỗi',
   stepperStatePending: 'Chưa bắt đầu',
   stepperStateLocked: 'Đã khóa',

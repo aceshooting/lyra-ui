@@ -32,6 +32,13 @@ after composition.
   rendering (clock time for same-day timestamps, otherwise a calendar date). Not a fuzzy "2 hours ago"
   relative string — bucketed relative grouping is a list-level concern, not this row's job. A
   server-rendered timestamp switches to the reader's day and time zone right after hydration.
+- `status: ConversationItemStatus = 'idle'` (reflected; `'idle' | 'running' | 'waiting' | 'error'`) — what the
+  session is doing in the background. Each state has its own glyph and a text equivalent that belongs
+  to the row's accessible name, or to its description when the host has an `aria-label`. `idle`
+  renders nothing. A change is not announced: many rows can change in the background.
+- `statusLabel: string = ''` (attribute `status-label`) — replaces the localized text of `status`.
+- `elapsed?: number` — milliseconds shown beside the glyph with at most two units (`4m 12s`). Update
+  it from the application; the row runs no timer. Not shown while `status` is `idle`.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
 - `disabled: boolean = false` (reflected) — disables selection and inline rename.
@@ -84,7 +91,8 @@ plus bubbling/composed native `blur` and `focus` `FocusEvent`s relayed from the 
 
 **CSS parts:** `base`, `base-menu-open` (state alias on `base` while a menu opened from the
 `actions` slot is open), `active-indicator` (decorative, rendered only while `active`),
-`select-button`, `start`, `content`, `label`, `label-input`, `rename-button`, `excerpt`, `meta`, `timestamp`,
+`select-button`, `start`, `content`, `label`, `label-input`, `rename-button`, `excerpt`, `meta`, `status`
+(only while `status` is not `idle`), `timestamp`,
 `actions`. `rename-button` reads the shared `--lr-icon-button-*` tokens (`bg`, `color`, `radius` and
 their `-hover`/`-active` states), like `lr-thread-list`'s row actions beside it.
 
@@ -108,7 +116,7 @@ lr-conversation-item:is(:hover, :focus-within, :state(menu-open)) .row-menu {
 
 **Themeable custom properties:** `--lr-conversation-item-active-bg` (default
 `var(--lr-color-brand-quiet)`) — the row's background while `active`. `--lr-conversation-item-active-color`
-(default `var(--lr-color-text)`) — the text color of `[part='excerpt']` and `[part='timestamp']`
+(default `var(--lr-color-text)`) — the text color of `[part='excerpt']`, `[part='status']` and `[part='timestamp']`
 while `active`. Both are declared as inline `var()` fallbacks at the point of use and never on
 `:host`, so either can be set on the element _or on any ancestor_ (a thread-list wrapper, a page
 theme layer); `::part(base)[active]` is not valid CSS — Shadow Parts forbids an attribute selector

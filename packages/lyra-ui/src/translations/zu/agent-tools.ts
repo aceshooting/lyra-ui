@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Ayisebenzi',
   agentRunStatusQueued: 'Kusemgqeni',
   agentRunStatusCollecting: 'Kuqoqwa umongo',
-  agentRunStatusWaitingInput: 'Ilinde okufakwayo',
   agentRunStatusWaitingApproval: 'Ilinde ukugunyazwa',
   agentRunStatusDone: 'Kwenziwe',
   agentRunStatusCancelled: 'Kukhanseliwe',

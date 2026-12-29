@@ -60,7 +60,6 @@ const strings: LyraLocaleStrings = {
     zero: '{count} komandas',
   },
   tabCloseAction: 'Aizvērt {label}',
-  tabGroupMore: 'Vairāk',
   stepperStateError: 'Kļūda',
   stepperStatePending: 'Nav sākts',
   stepperStateLocked: 'Bloķēts',

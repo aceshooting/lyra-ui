@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Ezali kosala te',
   agentRunStatusQueued: 'Na molɔngɔ',
   agentRunStatusCollecting: 'Ezali kosangisa contexte',
-  agentRunStatusWaitingInput: 'Ezali kozela entrée',
   agentRunStatusWaitingApproval: 'Ezali kozela approbation',
   agentRunStatusDone: 'Esili',
   agentRunStatusCancelled: 'Ekatami',

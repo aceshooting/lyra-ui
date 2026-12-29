@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} amri',
   },
   tabCloseAction: 'Funga {label}',
-  tabGroupMore: 'Zaidi',
   stepperStateError: 'Hitilafu',
   stepperStatePending: 'Haijaanza',
   stepperStateLocked: 'Imefungwa',

@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Dem cut am short',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Dem no know',
+  agentRunStatusWaitingInput: 'E dey wait for input',
   moveUp: 'Move am up',
   moveDown: 'Move am down',
   reorderItemMoved: 'Dem move am go position {index} out of {total}',
   signaturePadDrawingLimit: 'You don reach di limit for drawing.',
+  tabGroupMore: 'More tabs',
   treeLimit: 'Na only di first {count} items dem show.',
   treeSourceError: 'Tree data no fit load.',
   treeSourceSummary: {

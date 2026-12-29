@@ -65,6 +65,22 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   `toolbar-placement="actions"`, `end` places the toolbar next to the end actions in either
   writing direction. Wrapping, horizontal scrolling, and Tab order are preserved. Invalid or
   removed values reset to `'start'`.
+- `toolbarOverflow: ChatComposerToolbarOverflow = 'wrap'` (attribute `toolbar-overflow`, reflected) —
+  `'wrap' | 'collapse'`, in both toolbar placements. `'collapse'` keeps the toolbar on one row. When the
+  controls do not fit, the composer first sets `data-compact` on them (and on the `slot="trigger"` child
+  of a dropdown or popover wrapper): `lr-button` and `lr-toggle` with a graphic in `start` then show only
+  that graphic and keep their label as the accessible name. Your own controls can style `[data-compact]`
+  the same way. Trailing controls that still do not fit move into a popup behind one "More" button. They
+  are the same elements: the composer changes their `slot` attribute to `toolbar-overflow` and back, so
+  state and listeners stay. Send and Stop are never folded, and focus moves to the button when the focused
+  control folds away. Put each control in the `toolbar` slot itself: one wrapper around all of them folds as
+  a whole. The content of a forwarded `<slot slot="toolbar">` belongs to another component and is never
+  moved: it stays on the row, the other controls fold first, and then it gets shorter (a long
+  `lr-button` label ends in an ellipsis). A select or popover inside the popup opens above it, and
+  Escape closes the inner one first.
+- `chipsPlacement: ChatComposerChipsPlacement = 'above'` (attribute `chips-placement`, reflected) —
+  `'above' | 'inline'`. `'inline'` puts the chips beside the draft while all of them fit there on one
+  line, and moves them together above the draft otherwise.
 - `withoutEnterSubmit: boolean = false` (reflected, attribute `without-enter-submit`) — when set,
   Enter always inserts a newline instead of submitting.
 - `submitDisabled: boolean = false` (reflected, attribute `submit-disabled`) — consumer-controlled
@@ -118,9 +134,10 @@ frame above the chips tray and input row by default, or between start/end below 
 `:focus-within` affordance),
 `start` (content at the logical start of the input/action layout, e.g. an attach-file trigger button), `end` (overrides the
 built-in send/stop button entirely when it has assigned content), `chips` (an attachment tray
-rendered above the input row).
+rendered above the input row, or beside the draft with `chips-placement="inline"`), `toolbar-overflow`
+(reserved: `toolbar-overflow="collapse"` moves controls here itself).
 
-**CSS parts:** `base`, `toolbar`, `chips`, `row`, `start`, `textarea`, `end`, `send-glyph`,
+**CSS parts:** `base`, `toolbar`, `toolbar-overflow-button`, `toolbar-overflow-popup`, `chips`, `row`, `start`, `textarea`, `end`, `send-glyph`,
 `stop-glyph`, `action-button`
 
 **Themeable custom properties:** `--lr-chat-composer-busy-bg` (default `var(--lr-color-text-quiet)`)
@@ -138,6 +155,9 @@ composer docked into a themed panel can match it. `--lr-chat-composer-padding` d
 `--lr-chat-composer-textarea-padding-block` (default `var(--lr-space-xs)`) sets the space above and
 below the draft text. Raise it when a one-line field should be as tall as other touch targets, for
 example under `@media (pointer: coarse)`.
+`--lr-chat-composer-textarea-padding-inline` (default: the browser's own textarea padding) sets the space
+at the inline start and end of the draft text. `--lr-chat-composer-textarea-line-height` (default
+`var(--lr-line-height-normal)`) sets its line height; auto-grow, `min-rows` and `max-rows` measure with it.
 `--lr-chat-composer-chips-gap` (default `var(--lr-space-xs)`) sets the CSS gap inside the chips
 tray. Set it to `var(--lr-space-2xs)` to compact attachments, or supply two values for the gap
 between wrapped chip rows and the gap between chips on a row. Toolbar items use

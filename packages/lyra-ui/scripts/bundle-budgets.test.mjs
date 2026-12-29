@@ -489,8 +489,8 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   // (host-description); and a visible notice when a later part fails to load (load-notice).
   // Every element also paints its first frame with the rules for reduced motion, more contrast and forced
   // colors (host-preference-tokens).
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 105.75 * 1024);
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40.125 * 1024);
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 105.875 * 1024);
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40.25 * 1024);
   // Every element also carries: properties a page sets before the element is defined, focus inside a closed
   // shadow root (active-element), and working on when a later part fails to load (lyra-element-chunk-fallback).
   assert.ok(

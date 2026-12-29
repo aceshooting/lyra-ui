@@ -58,6 +58,16 @@ export const ActiveAndInactive: Story = {
   `,
 };
 
+export const BackgroundStatus: Story = {
+  render: () => html`
+    <nav aria-label="Conversations" style="max-width: 22rem;">
+      <lr-conversation-item label="Nightly build failure" status="running" elapsed="252000"></lr-conversation-item>
+      <lr-conversation-item label="Deploy hotfix to staging" status="waiting" status-label="Waiting for your approval"></lr-conversation-item>
+      <lr-conversation-item label="Quarterly report outline" status="error" active></lr-conversation-item>
+    </nav>
+  `,
+};
+
 export const NoExcerptOrTimestamp: Story = {
   name: 'No excerpt / no timestamp',
   render: () => html`

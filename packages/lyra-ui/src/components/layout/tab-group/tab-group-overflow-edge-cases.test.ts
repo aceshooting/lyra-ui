@@ -218,7 +218,7 @@ describe('lr-tab-group overflow controller edge cases', () => {
     expect(hiddenMore.hidden).to.equal(true);
 
     // Preload overflow menu runtime, then cancel an open mid-update by switching overflow mode.
-    await import('./tab-group-overflow-menu.js');
+    await import('../../../internal/nonmodal-popup.js');
     const el = await createGroup({ overflow: 'menu', width: '220px' });
     const more = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-trigger"]')!;
     await waitUntil(() => !more.hidden, 'more trigger visible');

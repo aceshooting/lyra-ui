@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} příkazů',
   },
   tabCloseAction: 'Zavřít {label}',
-  tabGroupMore: 'Další',
   stepperStateError: 'Chyba',
   stepperStatePending: 'Nezahájeno',
   stepperStateLocked: 'Uzamčeno',

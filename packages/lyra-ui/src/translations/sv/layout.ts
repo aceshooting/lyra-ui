@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} kommandon',
   },
   tabCloseAction: 'Stäng {label}',
-  tabGroupMore: 'Mer',
   stepperStateError: 'Fel',
   stepperStatePending: 'Ej påbörjad',
   stepperStateLocked: 'Låst',

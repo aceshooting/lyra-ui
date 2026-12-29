@@ -338,7 +338,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'خامل',
   agentRunStatusQueued: 'في قائمة الانتظار',
   agentRunStatusCollecting: 'جارٍ جمع السياق',
-  agentRunStatusWaitingInput: 'في انتظار الإدخال',
   agentRunStatusWaitingApproval: 'في انتظار الموافقة',
   agentRunStatusDone: 'تم',
   agentRunStatusCancelled: 'مُلغى',

@@ -314,7 +314,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'নিষ্ক্রিয়',
   agentRunStatusQueued: 'সারিতে আছে',
   agentRunStatusCollecting: 'প্রসঙ্গ সংগ্রহ হচ্ছে',
-  agentRunStatusWaitingInput: 'ইনপুটের অপেক্ষায়',
   agentRunStatusWaitingApproval: 'অনুমোদনের অপেক্ষায়',
   agentRunStatusDone: 'সম্পন্ন',
   agentRunStatusCancelled: 'বাতিল করা হয়েছে',

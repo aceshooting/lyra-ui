@@ -320,7 +320,6 @@ const strings: LyraLocaleStrings = {
   agentRunStatusIdle: 'Dīkstāvē',
   agentRunStatusQueued: 'Rindā',
   agentRunStatusCollecting: 'Apkopo kontekstu',
-  agentRunStatusWaitingInput: 'Gaida ievadi',
   agentRunStatusWaitingApproval: 'Gaida apstiprinājumu',
   agentRunStatusDone: 'Gatavs',
   agentRunStatusCancelled: 'Atcelts',

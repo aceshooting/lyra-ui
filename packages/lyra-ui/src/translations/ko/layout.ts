@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
     other: '명령 {count}개',
   },
   tabCloseAction: '{label} 닫기',
-  tabGroupMore: '더 보기',
   stepperStateError: '오류',
   stepperStatePending: '시작 안 됨',
   stepperStateLocked: '잠김',

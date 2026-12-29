@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
     other: 'iwu {count}',
   },
   tabCloseAction: 'Mechie {label}',
-  tabGroupMore: 'Ndị ọzọ',
   stepperStateError: 'Njehie',
   stepperStatePending: 'Amalitebeghị',
   stepperStateLocked: 'Emechiri',

@@ -222,10 +222,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'Скорочено',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'Невідомо',
+  agentRunStatusWaitingInput: 'Очікує на введення',
   moveUp: 'Перемістити вгору',
   moveDown: 'Перемістити вниз',
   reorderItemMoved: 'Переміщено на позицію {index} із {total}',
   signaturePadDrawingLimit: 'Досягнуто обмеження на малювання.',
+  tabGroupMore: 'Більше',
   treeLimit: 'Показано лише перші {count} елементів.',
   treeSourceError: 'Не вдалося завантажити дані дерева.',
   treeSourceSummary: {

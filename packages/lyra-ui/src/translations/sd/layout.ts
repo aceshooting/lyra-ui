@@ -59,7 +59,6 @@ const strings: LyraLocaleStrings = {
     other: '{count} ڪمانڊون',
   },
   tabCloseAction: '{label} بند ڪريو',
-  tabGroupMore: 'وڌيڪ',
   stepperStateError: 'غلطي',
   stepperStatePending: 'شروع نه ٿيو',
   stepperStateLocked: 'بند ڪيل',

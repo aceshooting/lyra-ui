@@ -206,10 +206,12 @@ const strings: LyraLocaleStrings = {
   contextInspectorTruncated: 'काटल गइल',
   retrievalFilterChipLabel: '{key}: {value}',
   statusUnknown: 'अज्ञात',
+  agentRunStatusWaitingInput: 'इनपुट के इंतजार',
   moveUp: 'ऊपर सरकाईं',
   moveDown: 'नीचे सरकाईं',
   reorderItemMoved: '{total} में {index} जगह पर सरकल',
   signaturePadDrawingLimit: 'बनावे के सीमा पूरा हो गइल बा।',
+  tabGroupMore: 'अउरी',
   treeLimit: 'खाली पहिला {count} आइटम देखावल गइल बा।',
   treeSourceError: 'ट्री के डेटा लोड ना हो सकल।',
   treeSourceSummary: {
