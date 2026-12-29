@@ -276,7 +276,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   protected override async scheduleUpdate(): Promise<unknown> {
     // One attempt per source, retry and connection: a repeated one would delay every later render.
-    if (this.sourceMode && !this.sequenceController && !this.sourceModuleFailed) {
+    if (this.needsSequenceController) {
       try {
         const module = await this.loadSourceController();
         if (this.sourceMode && this.isConnected) {
@@ -309,6 +309,13 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     this.invalidateSource(); this.requestUpdate('sourceVersion', null); this.requestUpdate('source', previous);
   }
   private get sourceMode(): boolean { return this.source != null; }
+  private get needsSequenceController(): boolean { return this.sourceMode && !this.sequenceController && !this.sourceModuleFailed; }
+
+  /** Values set before registration arrive during the first render, so what they need loads for a second one. */
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    if (this.needsSequenceController) queueMicrotask(() => this.requestUpdate());
+  }
   private invalidateSource(): void {
     this.sourceEpoch += 1;
     this.sourceFocusIntent += 1;

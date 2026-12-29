@@ -265,10 +265,18 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   protected override scheduleUpdate(): void | Promise<unknown> {
     // One attempt per source and connection: a repeated one would delay every later render.
-    if (this.matrixSource && !this.matrixController && this.isConnected && !this.sourceModuleFailed) {
-      return this.loadMatrixSourceAndScheduleUpdate();
-    }
+    if (this.needsMatrixController) return this.loadMatrixSourceAndScheduleUpdate();
     return super.scheduleUpdate();
+  }
+
+  private get needsMatrixController(): boolean {
+    return !!this.matrixSource && !this.matrixController && this.isConnected && !this.sourceModuleFailed;
+  }
+
+  /** Values set before registration arrive during the first render, so what they need loads for a second one. */
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    if (this.needsMatrixController) queueMicrotask(() => this.requestUpdate('matrixSource'));
   }
 
   // @renderController HeatmapMatrixSourceController

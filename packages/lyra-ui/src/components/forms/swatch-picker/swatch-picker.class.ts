@@ -632,6 +632,12 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     return super.scheduleUpdate();
   }
 
+  /** Values set before registration arrive during the first render, so what they need loads for a second one. */
+  protected override firstUpdated(changed: PropertyValues<this>): void {
+    super.firstUpdated(changed);
+    if (this.usesAutomaticGemstones() && !getSwatchGemstoneAssets()) queueMicrotask(() => this.requestUpdate());
+  }
+
   override render(): TemplateResult {
     const ariaLabel = hostAriaLabel(this) ?? nothing;
     // WAI-ARIA APG radiogroup: exactly one radio is ever tabbable. That's normally the checked
