@@ -34,6 +34,7 @@ import {
   resolveLyraLocale,
   snapshotLyraLocaleStrings,
   subscribeLyraLocaleForHost,
+  textOnlyDefault,
   trustedLyraDefaultStrings,
 } from './localization-runtime.js';
 import {
@@ -1583,15 +1584,23 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (
       !this.stringsValue &&
       fallback === undefined &&
-      values === undefined &&
+      (values === undefined || (this.hydratingServerShadow === false && !this._stopLoc)) &&
       !hasLocaleOverride(this.locale) &&
       isDefaultLocaleRegistryIdle()
     ) {
-      const direct = (trustedDefaults as Record<string, unknown>)[key];
-      if (typeof direct === 'string' && !hasNonDefaultLocaleAncestor(this)) {
+      const direct = values === undefined
+        ? (trustedDefaults as Record<string, unknown>)[key]
+        : textOnlyDefault(trustedDefaults, key, values);
+      if (
+        typeof direct === 'string' &&
+        // A proxy descriptor trap can register a catalog while the replacements are checked.
+        (values === undefined || isDefaultLocaleRegistryIdle()) &&
+        !hasNonDefaultLocaleAncestor(this)
+      ) {
         this.lastLocalizedLocale = 'en';
         enrollDeferredLocale(this);
-        return direct;
+        if (values === undefined) return direct;
+        return resolveLyraStringWithLocale(() => this.effectiveMessageLocale, key, undefined, direct, values);
       }
     }
     ensureLocaleCache(this);

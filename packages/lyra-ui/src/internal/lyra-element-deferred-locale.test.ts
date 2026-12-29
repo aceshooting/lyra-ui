@@ -88,6 +88,46 @@ describe('default-English locale fast path', () => {
     }
   });
 
+  it('interpolates a text label without loading the observer and follows a later catalog', async () => {
+    const result = await inNewPage<unknown[]>(`
+      await load('components/lr-result-field.ts');
+      const { registerLyraLocale } = await load('internal/localization.ts');
+      const field = document.createElement('lr-result-field');
+      field.label = 'Status';
+      document.body.append(field);
+      await settle(field);
+      const label = () => field.shadowRoot.querySelector('[part="label"]').textContent;
+      const before = label();
+      const observer = performance.getEntriesByType('resource')
+        .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+      registerLyraLocale('en', { resultFieldLabel: '[{label}]' });
+      await settle(field);
+      return [before, observer, label()];
+    `);
+    expect(result).to.deep.equal(['Status:', false, '[Status]']);
+  });
+
+  it('keeps numeric replacements sensitive to changes of the inherited locale', async () => {
+    const result = await inNewPage<string[]>(`
+      ${PROBE}
+      document.documentElement.lang = 'en-GB';
+      class NumberProbe extends LyraElement {
+        static defaultStrings = { amount: 'Total {value}' };
+        render() { return this.localize('amount', undefined, { value: 1.5 }); }
+      }
+      customElements.define('number-probe', NumberProbe);
+      const probe = document.createElement('number-probe');
+      document.body.append(probe);
+      await settle(probe);
+      const before = text(probe);
+      document.documentElement.lang = 'de';
+      const giveUp = performance.now() + 5000;
+      while (text(probe) === before && performance.now() < giveUp) await settle(probe);
+      return [before, text(probe)];
+    `);
+    expect(result).to.deep.equal(['Total 1.5', 'Total 1,5']);
+  });
+
   it('follows English messages registered after English metadata', async () => {
     const result = await inNewPage<string[]>(`
       ${PROBE}

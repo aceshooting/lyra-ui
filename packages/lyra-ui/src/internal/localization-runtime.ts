@@ -10,6 +10,7 @@ import type {
   LyraPluralMessage,
 } from './localization-types.js';
 import { requestContextUpdate } from './context-update.js';
+import { readOwnDataValue } from './data-descriptors.js';
 import {
   ENGLISH_ONLY_CANDIDATES,
   MAX_LOCALE_CANDIDATES,
@@ -548,6 +549,22 @@ export function resolveLyraString(
   );
 }
 
+const placeholder = /\{(\w+)\}/g;
+
+/** Only text substitutions can defer locale observation. Never read a getter twice. */
+export function textOnlyDefault(
+  defaults: Readonly<LyraLocaleStrings>,
+  key: string,
+  values: Record<string, string | number>,
+): string | undefined {
+  const text = typeof key === 'string' ? safeMessageAt(defaults, key) : undefined;
+  if (typeof text !== 'string') return undefined;
+  for (const [, name] of text.matchAll(placeholder)) {
+    if (typeof readOwnDataValue(values, name!) !== 'string') return undefined;
+  }
+  return text;
+}
+
 /**
  * Resolves a component message using its effective locale property, including before Lit reflects
  * that property to the host attribute during the current update.
@@ -601,7 +618,7 @@ export function resolveLyraStringWithLocale(
   }
   if (!values) return text;
   let numberFormat: Intl.NumberFormat | undefined;
-  return text.replace(/\{(\w+)\}/g, (match, name: string) => {
+  return text.replace(placeholder, (match, name: string) => {
     try {
       const value = values[name];
       if (typeof value === 'string') return value;
