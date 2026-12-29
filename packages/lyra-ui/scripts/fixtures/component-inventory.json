@@ -145261,6 +145261,15 @@
             "default": ""
           },
           {
+            "name": "max-page",
+            "property": "maxPage",
+            "type": "number | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "next-label",
             "property": "nextLabel",
             "type": "string | undefined",
@@ -145368,6 +145377,16 @@
           {
             "name": "with-summary",
             "property": "withSummary",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-jump",
+            "property": "withoutJump",
             "type": "boolean",
             "reflects": true,
             "inferred": false,
@@ -145534,6 +145553,15 @@
             "default": ""
           },
           {
+            "name": "maxPage",
+            "attribute": "max-page",
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "nextLabel",
             "attribute": "next-label",
             "type": "string | undefined",
@@ -145650,6 +145678,16 @@
           {
             "name": "withEdges",
             "attribute": "with-edges",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutJump",
+            "attribute": "without-jump",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
@@ -169989,6 +170027,26 @@
             "default": null
           },
           {
+            "name": "distance",
+            "property": "distance",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 8
+          },
+          {
+            "name": "for",
+            "property": "for",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string",
@@ -170019,6 +170077,25 @@
             "default": "auto"
           },
           {
+            "name": "narrow-breakpoint",
+            "property": "narrowBreakpoint",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "40rem"
+          },
+          {
+            "name": "narrow-shape",
+            "property": "narrowShape",
+            "type": "LyraResponsivePanelNarrowShape | undefined",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "open",
             "property": "open",
             "type": "boolean",
@@ -170037,6 +170114,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "768px"
+          },
+          {
+            "name": "placement",
+            "property": "placement",
+            "type": "Placement",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
           },
           {
             "name": "shape",
@@ -170061,6 +170148,26 @@
             "default": null
           },
           {
+            "name": "anchor",
+            "attribute": null,
+            "type": "Element | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "distance",
+            "attribute": "distance",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 8
+          },
+          {
             "name": "effectiveMode",
             "attribute": null,
             "type": "LyraResponsivePanelEffectiveMode",
@@ -170068,6 +170175,16 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "for",
+            "attribute": "for",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           },
           {
             "name": "label",
@@ -170100,6 +170217,25 @@
             "default": "auto"
           },
           {
+            "name": "narrowBreakpoint",
+            "attribute": "narrow-breakpoint",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "40rem"
+          },
+          {
+            "name": "narrowShape",
+            "attribute": "narrow-shape",
+            "type": "LyraResponsivePanelNarrowShape | undefined",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "open",
             "attribute": "open",
             "type": "boolean",
@@ -170118,6 +170254,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "768px"
+          },
+          {
+            "name": "placement",
+            "attribute": "placement",
+            "type": "Placement",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "top"
           },
           {
             "name": "shape",
@@ -170261,6 +170407,12 @@
             "name": "--lr-responsive-panel-padding",
             "deprecated": null,
             "hasDefault": false
+          },
+          {
+            "name": "--lr-responsive-panel-popover-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-20rem)"
           },
           {
             "name": "--lr-responsive-panel-sheet-max-block-size",
@@ -194580,6 +194732,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "m"
+          },
+          {
+            "name": "truncate",
+            "property": "truncate",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "properties": [
@@ -194660,6 +194822,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "m"
+          },
+          {
+            "name": "truncate",
+            "attribute": "truncate",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           }
         ],
         "slots": [],

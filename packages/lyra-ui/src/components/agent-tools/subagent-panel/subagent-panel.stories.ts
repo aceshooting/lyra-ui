@@ -111,6 +111,11 @@ const densityRuns: SubagentRun[] = [
   { id: 'writer', parentId: 'research', label: 'Writer', status: 'waiting-input', task: 'Draft the response' },
 ];
 
+const longLabelRuns: SubagentRun[] = [
+  { id: 'research', label: 'Research primary sources for the regional market overview', status: 'running' },
+  { id: 'writer', parentId: 'research', label: 'Draft the summary for the quarterly planning meeting', status: 'waiting-input' },
+];
+
 export const DensityAndChrome: Story = {
   name: 'size="s" + frame="plain"',
   render: () => html`
@@ -130,6 +135,16 @@ export const DensityAndChrome: Story = {
       },
     },
   },
+};
+
+/** Long labels stay on one line in a narrow sidebar; a cut label shows its full text as a `title`. */
+export const Truncate: Story = {
+  render: () => html`
+    <div style="display:grid; gap:1rem; inline-size:18rem; max-inline-size:100%;">
+      <lr-subagent-panel truncate .runs=${longLabelRuns}></lr-subagent-panel>
+      <lr-subagent-panel truncate .navigationRuns=${longLabelRuns.map((run) => ({ ...run, href: `#${run.id}` }))}></lr-subagent-panel>
+    </div>
+  `,
 };
 
 export const RetryAttempts: Story = {

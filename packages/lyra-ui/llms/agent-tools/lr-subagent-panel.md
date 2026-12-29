@@ -19,6 +19,10 @@ entirely. `frame: LyraFrame = 'card'` (reflected) — container treatment for ea
 row, in the library-wide `frame` vocabulary (`'card' | 'plain'`). `'card'` keeps each run's own
 border/radius; `'plain'` drops it, for a transcript or message-bubble context that already draws its
 own border around a nested `<lr-subagent-panel>` and would otherwise double it.
+`truncate: boolean = false` (reflected) — keeps each run's label or link on one line and ends it with
+an ellipsis when it does not fit; the full label stays in the accessible name, and a cut label
+shows it as a `title` under the pointer. It covers `runs` and `navigationRuns`. Without it a long
+label wraps.
 `SubagentRun = { id: string; parentId?: string; label: string; status: AgentStatusKind; task?:
 string; model?: string; readonly progressRatio?: number; startedAt?: number; endedAt?: number;
 metadata?: Record<string, unknown> }`. `progressRatio` represents completion from `0` to `1`,

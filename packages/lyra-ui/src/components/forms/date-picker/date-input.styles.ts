@@ -118,6 +118,7 @@ export const styles: CSSResultGroup = [css`
   [part="input"] {
     flex: 1 1 var(--lr-size-4ch);
     min-inline-size: 0;
+    min-block-size: 100%;
     padding-block: var(--lr-date-input-padding-block, var(--_lr-date-input-padding-block));
     border: none;
     outline: none;
@@ -190,6 +191,7 @@ export const styles: CSSResultGroup = [css`
     --_lr-date-input-action-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
     min-inline-size: var(--_lr-date-input-action-size);
     min-block-size: var(--_lr-date-input-action-size);
+    block-size: 100%;
     font-size: var(--lr-font-size-m);
     ${iconCentring}
     ${interactiveTransition}

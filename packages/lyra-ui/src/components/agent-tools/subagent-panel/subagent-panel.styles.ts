@@ -58,6 +58,7 @@ export const styles = css`
   }
   [part='run-trigger']:focus-visible { ${focusRingInsetOffset} }
   [part='label'], [part='task'], [part='model'] { min-inline-size: 0; overflow-wrap: break-word; }
+  :host([truncate]) [part='label'] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   [part='task'], [part='model'] { grid-column: 1 / -1; color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); }
   [part='progress'] {
     grid-column: 1 / -1;
@@ -135,10 +136,13 @@ export const styles = css`
       justify-content: space-between;
     }
     [part='run-trigger'] > [part='label'] { flex: 1 0 auto; max-inline-size: 100%; }
+    /* Shares the first line with the status, which moves down only when fewer characters would show. */
+    :host([truncate]) [part='run-trigger'] > [part='label'] { flex: 1 1 var(--lr-size-6ch); }
     [part='run-trigger'] > [part='status'] { flex: 0 0 auto; }
     [part='run-trigger'] > :is([part='task'], [part='model']) { flex: 1 0 100%; max-inline-size: 100%; }
     [part='status'] { justify-self: start; min-inline-size: 0; max-inline-size: 100%; }
     [part='run-row'] { grid-template-columns: minmax(0, 1fr); }
+    :host([truncate]) [part='run-row'].navigation-row { grid-template-columns: minmax(0, 1fr) auto; }
     [part='actions']:has(> button) {
       background: var(--_lr-sp-bg);
       border-block-start: var(--lr-border-width-thin) solid var(--_lr-sp-border);

@@ -147,6 +147,27 @@ its outer footprint.
 also the checked-state fallback. `--lr-switch-checked-thumb-fill` (default
 `var(--lr-switch-thumb-fill)`) independently retints the thumb only while checked, leaving the
 unchecked thumb untouched.
+
+The unchecked colours have at least 3:1 contrast on the surfaces of the built-in looks. The track is
+the control border colour and does not follow your own surface colours, so check it when you set
+`--lr-theme-color-surface-*`. The standard dark track is too faint on this lifted palette, for example.
+A lighter track fill gives both the track and the thumb enough contrast:
+
+```css
+:root {
+  --lr-theme-color-surface-default: #1f2023;
+  --lr-theme-color-surface-raised: #26272b;
+  --lr-theme-color-surface-overlay: #26272b;
+  --lr-switch-track-fill: #7a7a7a;
+}
+```
+
+Set `--lr-switch-thumb-fill` too when the thumb needs another colour than the surface. To lift the
+boundary of every control instead, set `--lr-theme-color-surface-border`.
+
+In a narrow flex row the switch keeps the width of its longest word, so words are not split. To let an
+unbroken label wrap inside a small popover, set `min-inline-size: 0` on the `<lr-switch>` itself.
+
 `--lr-switch-label-font-size` (default `var(--lr-font-size-md-sm)`) sets `[part='label']`'s text size.
 `--lr-switch-label-color` (default `var(--lr-color-text)`) controls `[part='label']`'s text color,
 and is also the checked-state fallback. `--lr-switch-checked-label-color` (default

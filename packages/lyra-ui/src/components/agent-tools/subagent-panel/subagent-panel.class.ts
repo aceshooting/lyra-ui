@@ -210,6 +210,11 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
   @property({ reflect: true, converter: frameConverter })
   frame: LyraFrame = 'card';
 
+  /** Keeps each run's label or link on one line and ends it with an ellipsis when it does not fit.
+   *  The full label stays in the accessible name, and a cut label shows it as a `title` under the
+   *  pointer. Off by default, so a long label wraps. */
+  @property({ type: Boolean, reflect: true }) truncate = false;
+
   /** Roving-tabindex focus target. `null` defaults the first rendered row to `tabindex="0"`. */
   @state() private focusedId: string | null = null;
   /**
@@ -540,6 +545,12 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       : nothing;
   }
 
+  private readonly titleCutLabel = (event: PointerEvent): void => {
+    const label = event.currentTarget as HTMLElement;
+    if (this.truncate && label.scrollWidth > label.clientWidth) label.title = label.textContent;
+    else label.removeAttribute('title');
+  };
+
   private renderNavigationRows(runs: readonly SubagentNavigationRun[], hierarchy: OrderedRuns<SubagentNavigationRun>, depth: number) {
     return repeat(runs, (run) => run.id, (run): TemplateResult => {
       const href = safeLinkHref(run.href);
@@ -563,8 +574,8 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
           <div part="run-row" class="navigation-row">
             ${href ? html`<a part="run-link" href=${href} target=${target || nothing}
               rel=${resolveGuardedRel(rel, target) ?? nothing}
-              aria-current=${selected ? 'page' : nothing}><span part="label">${label}</span></a>`
-              : html`<span part="label">${label}</span>`}
+              aria-current=${selected ? 'page' : nothing}><span part="label" @pointerenter=${this.titleCutLabel}>${label}</span></a>`
+              : html`<span part="label" @pointerenter=${this.titleCutLabel}>${label}</span>`}
             ${status ? this.renderStatus(status) : nothing}
             ${run.task ? html`<span part="task">${run.task}</span>` : nothing}
             ${run.model ? html`<span part="model">${run.model}</span>` : nothing}
@@ -605,7 +616,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
             tabindex=${buttonTabindex}
             @click=${(event: Event) => this.requestRunActivate(event.currentTarget as Node | null, run, runId)}
           >
-            <span part="label">${run.label}</span>
+            <span part="label" @pointerenter=${this.titleCutLabel}>${run.label}</span>
             ${this.renderStatus(status)}
             ${run.task ? html`<span part="task">${run.task}</span>` : nothing}
             ${run.model ? html`<span part="model">${run.model}</span>` : nothing}

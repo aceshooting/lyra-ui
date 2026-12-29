@@ -24,6 +24,7 @@ export const styles = css`
     color: var(--lr-input-action-color, var(--lr-color-text-quiet));
     padding: var(--lr-space-xs);
     ${iconHitTarget}
+    block-size: 100%;
     line-height: var(--lr-line-height-none);
     font-size: var(--lr-input-font-size, var(--_lr-input-font-size-default));
     /* Hover/active below repaint color, and active also fills a background, so both channels

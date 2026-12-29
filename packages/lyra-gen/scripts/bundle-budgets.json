@@ -89,7 +89,7 @@
     "gen-view": {
       "measured": {
         "eagerJsBytes": 217768,
-        "eagerJsGzipBytes": 73249,
+        "eagerJsGzipBytes": 73289,
         "lazyJsBytes": 64935,
         "lazyJsGzipBytes": 17627,
         "eagerCssBytes": 0,
@@ -100,7 +100,7 @@
       },
       "ceilings": {
         "eagerJsBytes": 222123,
-        "eagerJsGzipBytes": 73280,
+        "eagerJsGzipBytes": 73344,
         "lazyJsBytes": 66233,
         "lazyJsGzipBytes": 17979,
         "eagerCssBytes": 0,
@@ -113,7 +113,7 @@
     },
     "chat-composition": {
       "measured": {
-        "eagerJsBytes": 485736,
+        "eagerJsBytes": 485855,
         "eagerJsGzipBytes": 169106,
         "lazyJsBytes": 844454,
         "lazyJsGzipBytes": 280368,
@@ -124,7 +124,7 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 485760,
+        "eagerJsBytes": 485888,
         "eagerJsGzipBytes": 169152,
         "lazyJsBytes": 861343,
         "lazyJsGzipBytes": 280384,

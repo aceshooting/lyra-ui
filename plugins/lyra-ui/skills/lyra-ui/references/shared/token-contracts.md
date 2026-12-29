@@ -67,6 +67,11 @@ dark mode, including inherited slots when overriding only part of a row. Also ch
 surrounding surface and rendered hover/press states, especially with component foreground or
 background overrides and translucent surfaces.
 
+Control borders do not follow your surface colours either. When you lift `--lr-theme-color-surface-*`,
+check `--lr-color-border` at 3:1 on each surface and raise `--lr-theme-color-surface-border` where it
+falls below. The unchecked `lr-switch` track uses that colour as its fill; to change only the switch, set
+[`--lr-switch-track-fill` and `--lr-switch-thumb-fill`](../components/lr-switch.md).
+
 For a complete static brand row, this example meets the contract on the **Lyra look with a solid
 surface**: its page/raised colours are `#ffffff`/`#f6f8fa` in light mode and
 `#1a1a1a`/`#22272e` in dark mode. Put the inputs on an explicit scope such as

@@ -9,6 +9,7 @@ import {
   shadowFocusTarget,
 } from '../../../internal/active-element.js';
 import {
+  clearPlacementStyles,
   deferredPlaceReady,
   loadAnchoredOverlayRuntime,
   syncTopLayerRelease,
@@ -57,16 +58,6 @@ export interface LyraNavigationMenuToggleDetail {
 export interface LyraNavigationMenuItemEventMap {
   'lr-toggle': CustomEvent<LyraNavigationMenuToggleDetail>;
 }
-
-/** Inline placement writes the positioner leaves behind once a panel stops floating. */
-const PLACEMENT_STYLE_PROPERTIES = [
-  'position',
-  'margin',
-  'left',
-  'top',
-  '--lr-positioner-available-inline-size',
-  '--lr-positioner-available-block-size',
-] as const;
 
 const SHOW_OFFSET = 'translateY(var(--lr-size-neg-0-25rem))';
 
@@ -339,7 +330,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     this.stopPlacement();
     const panel = this.panelElement;
     if (panel) {
-      this.clearPlacementStyles(panel);
+      clearPlacementStyles(panel);
       this.releasePanelTopLayer(panel);
     } else {
       this.placedTopLayer = false;
@@ -533,7 +524,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
       this.stopPlacement();
       if (this.overlayHandle) this.releaseOverlay(false);
       if (panel && !this.closing) {
-        this.clearPlacementStyles(panel);
+        clearPlacementStyles(panel);
         // Crossing from the floating bar into the collapsed flow layout keeps this same panel
         // open and visible, so it never settles through [hidden]: release a top-layer promotion
         // explicitly or the panel would stay out of flow instead of rendering below its trigger.
@@ -622,10 +613,6 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     const handle = this.overlayHandle;
     this.overlayHandle = undefined;
     handle?.deactivate({ restoreFocus });
-  }
-
-  private clearPlacementStyles(panel: HTMLElement): void {
-    for (const property of PLACEMENT_STYLE_PROPERTIES) panel.style.removeProperty(property);
   }
 
   private onOverlayEscape(): void {

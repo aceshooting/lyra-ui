@@ -237,6 +237,7 @@ export const styles: CSSResultGroup = [
     flex: 1 1 auto;
     align-items: center;
     min-inline-size: 0;
+    min-block-size: 100%;
     direction: ltr;
   }
 
@@ -253,6 +254,7 @@ export const styles: CSSResultGroup = [
     flex: 1 1 auto;
     min-inline-size: 0;
     inline-size: 100%;
+    align-self: stretch;
     padding-block: var(--lr-phone-input-padding-block, var(--_lr-phone-input-padding-block-default));
     padding-inline: var(--lr-space-s);
     border: none;

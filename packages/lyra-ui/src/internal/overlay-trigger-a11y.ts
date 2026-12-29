@@ -1,6 +1,6 @@
-import { composedParentElement } from '../../../internal/active-element.js';
-import { attributeOf, getRootNodeOf, isConnectedOf, matchesOf, querySelectorAllOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
-import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
+import { composedParentElement } from './active-element.js';
+import { attributeOf, getRootNodeOf, isConnectedOf, matchesOf, querySelectorAllOf, shadowRootOf } from './safe-dom-read.js';
+import { CustomElementUpgradeObserver } from './custom-element-upgrade-observer.js';
 
 // WAI-ARIA 1.2 aria-expanded roles, including inherited support. A semantic role alone does not
 // make an image, heading or text field a disclosure control.

@@ -317,7 +317,7 @@ the label and hint on the host font.
 `--lr-input-control-height` pins an **exact** outer control-row height (both floors and caps it) —
 for example to pixel-match an `<lr-select>` or `<lr-combobox>` in the same toolbar row. It is
 undeclared by default, leaving `--lr-input-control-min-height` as a floor only and the row free to
-grow. `--lr-input-gap` (default `--lr-space-xs`, the gap inside `[part='input-wrapper']`) is
+grow. The text field and the password button fill an exact height, so a press anywhere in the row counts. `--lr-input-gap` (default `--lr-space-xs`, the gap inside `[part='input-wrapper']`) is
 retunable without a `::part(input-wrapper)` rule and, unlike the properties above, does not
 vary by `size` — the adornment gap a text field wants between an adornment and the caret is looser
 than the icon-beside-label gap the ladder is tuned for. `--lr-input-radius` (default

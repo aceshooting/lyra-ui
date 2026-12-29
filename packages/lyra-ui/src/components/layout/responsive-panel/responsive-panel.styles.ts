@@ -37,7 +37,7 @@ export const styles: CSSResultGroup = [css`
   }
   /* Bottom-sheet anchors its panel to the block-end edge instead of stretching it full-height like
      fullscreen does. */
-  :host([shape='bottom-sheet'][open]) [part='base'].overlay {
+  :host([open]) [part='base'].overlay.bottom-sheet {
     align-items: flex-end;
   }
 
@@ -101,7 +101,7 @@ export const styles: CSSResultGroup = [css`
 
   /* Overlay/bottom-sheet: a partial-height sheet rounded only on the top edge, leaving the backdrop
      and whatever page content sits behind it visible above. */
-  :host([shape='bottom-sheet']) [part='base'].overlay [part='panel'] {
+  [part='base'].overlay.bottom-sheet [part='panel'] {
     block-size: auto;
     max-block-size: var(--lr-responsive-panel-sheet-max-block-size, 85vh);
     border-start-start-radius: var(--lr-radius);
@@ -112,7 +112,7 @@ export const styles: CSSResultGroup = [css`
      once the value comes from a custom property, an unsupported dvh unit fails at computed-value
      time and resets max-block-size to none instead of falling back to the vh declaration. */
   @supports (max-block-size: 1dvh) {
-    :host([shape='bottom-sheet']) [part='base'].overlay [part='panel'] {
+    [part='base'].overlay.bottom-sheet [part='panel'] {
       max-block-size: var(--lr-responsive-panel-sheet-max-block-size, 85dvh);
     }
   }
@@ -122,47 +122,72 @@ export const styles: CSSResultGroup = [css`
      flow and anchored directly with logical inset-inline and border-radius properties, so both the
      anchored edge and the panel's rounded free edge flip together under dir="rtl" with no :dir()
      selector needed anywhere here. */
-  :host([shape='start']) [part='base'].overlay [part='panel'],
-  :host([shape='end']) [part='base'].overlay [part='panel'] {
+  [part='base'].overlay.start [part='panel'],
+  [part='base'].overlay.end [part='panel'] {
     position: absolute;
     inset-block: 0;
     block-size: 100%;
     inline-size: var(--lr-responsive-panel-side-inline-size, var(--lr-size-20rem));
     max-inline-size: 100%;
   }
-  :host([shape='start']) [part='base'].overlay [part='panel'] {
+  [part='base'].overlay.start [part='panel'] {
     inset-inline-start: 0;
     border-start-end-radius: var(--lr-radius);
     border-end-end-radius: var(--lr-radius);
   }
-  :host([shape='end']) [part='base'].overlay [part='panel'] {
+  [part='base'].overlay.end [part='panel'] {
     inset-inline-end: 0;
     border-start-start-radius: var(--lr-radius);
     border-end-start-radius: var(--lr-radius);
   }
   /* Safe-area padding only on the viewport edges each partial shape actually touches: a bottom
      sheet stops short of the top, and a side sheet leaves its free inline edge to the scrim. */
-  :host([shape='bottom-sheet']) [part='base'].overlay [part='panel'] {
+  [part='base'].overlay.bottom-sheet [part='panel'] {
     padding-block-start: 0;
   }
-  :host([shape='start']) [part='base'].overlay [part='panel'] {
+  [part='base'].overlay.start [part='panel'] {
     padding-inline-end: 0;
   }
-  :host([shape='end']) [part='base'].overlay [part='panel'] {
+  [part='base'].overlay.end [part='panel'] {
     padding-inline-start: 0;
   }
   /* Forced colors flatten the fill and drop the shadow, so a partial sheet's free edge would merge
      with the page behind the scrim; a system-colour edge keeps it visible. */
   @media (forced-colors: active) {
-    :host([shape='bottom-sheet']) [part='base'].overlay [part='panel'] {
+    [part='base'].overlay.bottom-sheet [part='panel'] {
       border-block-start: var(--lr-border-width-thin) solid CanvasText;
     }
-    :host([shape='start']) [part='base'].overlay [part='panel'] {
+    [part='base'].overlay.start [part='panel'] {
       border-inline-end: var(--lr-border-width-thin) solid CanvasText;
     }
-    :host([shape='end']) [part='base'].overlay [part='panel'] {
+    [part='base'].overlay.end [part='panel'] {
       border-inline-start: var(--lr-border-width-thin) solid CanvasText;
     }
+  }
+
+  /* Overlay/popover: the positioner places the panel at its anchor. The base around it has no box,
+     so the page beside the panel stays usable. */
+  :host([open]) [part='base'].overlay.popover {
+    display: contents;
+  }
+  [part='base'].overlay.popover [part='panel'] {
+    position: fixed;
+    top: 0;
+    /* policy-allow(physical-css): the positioner overwrites this same physical property. */
+    left: 0;
+    z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
+    inline-size: var(--lr-responsive-panel-popover-inline-size, var(--lr-size-20rem));
+    max-inline-size: var(--lr-positioner-available-inline-size, 100vw);
+    block-size: auto;
+    max-block-size: var(--lr-positioner-available-block-size, 100vh);
+    padding: 0;
+    border: var(--lr-border-width-thin) solid var(--lr-overlay-border, var(--lr-color-border-subtle));
+    border-radius: var(--lr-overlay-radius, var(--lr-radius-container));
+    color: inherit;
+    box-shadow: var(
+      --lr-responsive-panel-overlay-panel-shadow,
+      var(--lr-overlay-shadow-anchored, var(--lr-shadow-m))
+    );
   }
 
   [part='header'] {

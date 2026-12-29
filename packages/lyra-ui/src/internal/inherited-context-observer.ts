@@ -726,6 +726,13 @@ function recordContextRead<T>(state: InheritedContextState, baseline: ContextBas
   }
 }
 
+/** The last locale committed to the DOM, before any reads made between renders. */
+export function renderedInheritedLocale(host: Element): string | undefined {
+  const state = hostStates.get(host);
+  if (state?.activeUpdateRendered && state.locale.active !== undefined) return state.locale.active;
+  return state?.locale.rendered;
+}
+
 /** Records that a connected host's rendered output consumed inherited locale. */
 export function recordInheritedLocaleRead(
   host: Element,

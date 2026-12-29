@@ -16,6 +16,7 @@ export const styles = css`
     color: var(--lr-input-action-color, var(--lr-color-text-quiet));
     padding: var(--lr-space-xs);
     ${formControlIconHitTarget}
+    block-size: 100%;
     line-height: var(--lr-line-height-none);
     font-size: var(--lr-font-size-m);
     ${interactiveTransition}

@@ -412,6 +412,18 @@ export function topLayerPlacement(
   return { strategy: topLayer ? 'fixed' : strategy, topLayer };
 }
 
+/** Removes the inline styles a placement leaves behind, for a panel that stays visible unplaced. */
+export function clearPlacementStyles(popup: HTMLElement): void {
+  for (const property of [
+    'position',
+    'margin',
+    'left',
+    'top',
+    '--lr-positioner-available-inline-size',
+    '--lr-positioner-available-block-size',
+  ]) popup.style.removeProperty(property);
+}
+
 /**
  * Placement never demotes on its own, so a surface whose `topLayer` was just switched off calls
  * this before re-placing to release the forced promotion; the next run promotes again only if an

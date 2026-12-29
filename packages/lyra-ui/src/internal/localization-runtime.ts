@@ -17,6 +17,7 @@ import {
   MAX_LOCALE_PARENT_DEPTH,
   deliverLocaleListeners,
   ensureLocaleRegistry,
+  hostLocaleDiffers,
   inheritedLocale,
   invalidateLyraLocaleCache,
   isPrefixOf,
@@ -24,7 +25,6 @@ import {
   localeIdentity,
   mergeCatalogs,
   peekLocaleRegistry,
-  peekLyraLocale,
   registerLocaleCatalogRuntime,
   resolveLyraLocale,
   safeMessageAt,
@@ -436,11 +436,7 @@ export function setLyraLocale(locale: string): void {
   for (let index = 0; index < hostSnapshot.length; index += 1) {
     const host = hostSnapshot[index]!;
     const nextLocale = inheritedLocale(host);
-    const cached = peekLyraLocale(host);
-    if (
-      nextLocale !== previousHostLocales[index] ||
-      (cached !== undefined && cached !== nextLocale)
-    ) {
+    if (nextLocale !== previousHostLocales[index] || hostLocaleDiffers(host, nextLocale)) {
       invalidateLyraLocaleCache(host, true, false);
       affectedHosts.push(host);
     }

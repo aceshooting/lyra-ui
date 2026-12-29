@@ -57,6 +57,8 @@ export const inputFrame = css`
   [part='input'] {
     flex: 1 1 var(--lr-size-4ch);
     min-inline-size: 0;
+    /* Fills a row with an exact height, so a press anywhere in it reaches the field. */
+    min-block-size: 100%;
     padding-block: var(--lr-input-padding-block, var(--_lr-input-padding-block-default));
     border: none;
     outline: none;

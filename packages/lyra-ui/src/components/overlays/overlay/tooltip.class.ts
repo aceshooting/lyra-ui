@@ -66,7 +66,7 @@ import {
   resolveOverlayInteractionTrigger,
   type OverlayVirtualRect,
 } from '../../../internal/overlay-shared.js';
-import { OverlayTriggerObserver } from './overlay-trigger-a11y.js';
+import { OverlayTriggerObserver } from '../../../internal/overlay-trigger-a11y.js';
 import { syncTooltipOverflowState } from './overlay-positioning.js';
 import { TooltipContentController, type TooltipContentSnapshot } from './tooltip-content-controller.js';
 import { tooltipStyles } from './overlay.styles.js';

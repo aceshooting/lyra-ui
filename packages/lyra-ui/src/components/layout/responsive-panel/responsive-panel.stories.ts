@@ -206,6 +206,23 @@ export const ForcedOverlaySide: Story = {
   `,
 };
 
+export const PopoverWithNarrowSheet: Story = {
+  name: 'shape="popover" narrow-shape="bottom-sheet"',
+  parameters: { docs: { description: { story: 'Anchored to its control and non-modal on a wide viewport; a modal bottom sheet at or below `narrow-breakpoint`. The field keeps its text and focus when the viewport crosses that width.' } } },
+  render: () => html`<button
+      id="filters-toggle"
+      @click=${(event: Event) => {
+        const panel = (event.currentTarget as HTMLElement).parentElement!.querySelector('lr-responsive-panel')!;
+        if (panel.open) panel.close();
+        else panel.show();
+      }}
+    >Filters</button>
+    <lr-responsive-panel mode="overlay" shape="popover" for="filters-toggle" placement="bottom-start" narrow-shape="bottom-sheet" label="Filters">
+      <label>Name <input /></label>
+      <button slot="footer">Apply</button>
+    </lr-responsive-panel>`,
+};
+
 export const CancelableClose: Story = {
   name: 'Cancelable close veto',
   parameters: {

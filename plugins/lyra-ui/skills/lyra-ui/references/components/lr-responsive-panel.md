@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 6 parts, 14 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 6 parts, 15 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `backdrop`: `--lr-responsive-panel-overlay-color`; `base`: `--lr-responsive-panel-docked-block-size`; `body`: `--lr-responsive-panel-body-overflow`; `panel`: `--lr-responsive-panel-bg`, `--lr-responsive-panel-overlay-panel-bg`, `--lr-responsive-panel-overlay-panel-shadow`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -46,6 +46,19 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
   Has no visual effect while the effective presentation resolves to `'inline'`. An unsupported
   value, or removing the attribute, normalizes to `'fullscreen'` (property and reflected attribute
   alike).
+  `'popover'` is the one non-modal shape: it places the panel beside its anchor, without backdrop,
+  focus trap, inert page or scroll lock.
+- `for: string = ''` (reflected) — id of the control in the panel's own root that `shape="popover"`
+  is anchored to. The control also receives `aria-haspopup`, `aria-expanded` and `aria-controls`, and
+  the focus when the panel closes.
+- `anchor: Element | null = null` (property only) — element to place the popover against, ahead of
+  `for`. It receives no ARIA.
+- `placement: Placement = 'top'` and `distance: number = 8` — as on `lr-popover`.
+- `narrowShape: LyraResponsivePanelNarrowShape | undefined` (attribute `narrow-shape`, reflected) —
+  `'fullscreen'|'bottom-sheet'|'start'|'end'`: the modal shape that replaces the popover on a narrow
+  viewport. Unset, the panel stays a popover at every width.
+- `narrowBreakpoint: string = '40rem'` (attribute `narrow-breakpoint`) — the viewport width for
+  `narrow-shape`, as a media query length.
 - `label: string = ''` — accessible name for the overlay presentation's `role="dialog"`, used
   verbatim when set — but a plain `aria-label` attribute on the host wins outright over `label`
   when both are present, the standard ARIA convention for a consumer that wants full control over
@@ -91,7 +104,7 @@ the _effective_ mode — not the `mode` prop's possibly-`'auto'` literal value �
 `footer` (optional footer content, e.g. action buttons, rendered below the body).
 
 **CSS parts:** `base`, `backdrop`, `panel`, `header`, `body`, `footer` (`backdrop` is only rendered
-in the overlay presentation).
+in the modal overlay presentations).
 
 The docked frame accepts `--lr-responsive-panel-bg`, `--lr-responsive-panel-docked-radius` and
 `--lr-responsive-panel-docked-border-color`. Set `--lr-responsive-panel-padding` to override
@@ -124,6 +137,8 @@ stops short of the top of the viewport instead of covering it; it has no effect 
 `--lr-responsive-panel-side-inline-size` (default `var(--lr-size-20rem)` — the width of a
 `shape="start"`/`shape="end"` overlay panel along the inline axis; no effect on any other shape or
 on the inline presentation),
+`--lr-responsive-panel-popover-inline-size` (default `var(--lr-size-20rem)` — the width of a
+`shape="popover"` panel, capped by the space beside its anchor),
 `--lr-responsive-panel-overlay-panel-bg` (default `var(--lr-overlay-surface, var(--lr-color-surface-container-highest))`), and
 `--lr-responsive-panel-overlay-panel-shadow` (default `var(--lr-overlay-shadow-modal, var(--lr-shadow-l))`). The latter two are
 inherited inline fallbacks for `[part="panel"]` only while the effective presentation is overlay;
@@ -152,6 +167,20 @@ inline edge of `start`/`end`), and under forced colors a partial sheet draws its
 </lr-responsive-panel>
 ```
 
+**Popover shape.** The application opens the panel, as with every other shape; a click on the anchor
+does not toggle it by itself. Escape closes it with reason `'escape'`, a press outside the panel and
+its anchor with reason `'backdrop'`. An `autofocus` control inside takes the focus on opening,
+otherwise the focus stays where it is. Without a `for` or `anchor` element the panel opens as a modal
+`fullscreen` panel and warns once in development.
+
+```html
+<button id="filters" onclick="const p = document.getElementById('filter-panel'); p.open ? p.close() : p.show()">Filters</button>
+<lr-responsive-panel id="filter-panel" mode="overlay" shape="popover" for="filters"
+  placement="bottom-start" narrow-shape="bottom-sheet" label="Filters">
+  <label>Name <input></label>
+</lr-responsive-panel>
+```
+
 Breakpoint detection uses `ResizeObserver` on the component allocation. Resizing a parent layout
 across `overlayBreakpoint` while `mode="auto"` updates the effective presentation without
 unmounting or re-creating the slotted content.
@@ -171,7 +200,7 @@ presentation participates in the shared modal stack rather than nesting a `<lr-d
 The granular route exports the pure
 `resolveResponsivePanelEffectiveMode(mode: LyraResponsivePanelMode,
 belowBreakpoint: boolean): LyraResponsivePanelEffectiveMode` resolver alongside the
-`LyraResponsivePanelMode`/`LyraResponsivePanelEffectiveMode`/`LyraResponsivePanelShape`/
+`LyraResponsivePanelMode`/`LyraResponsivePanelEffectiveMode`/`LyraResponsivePanelShape`/`LyraResponsivePanelNarrowShape`/
 `LyraResponsivePanelCloseReason`/`LyraResponsivePanelCloseDetail`/`LyraResponsivePanelModeChangeDetail`
 types. It's the same logic
 the element's allocation observer calls: `'inline'`/`'overlay'` pass straight through

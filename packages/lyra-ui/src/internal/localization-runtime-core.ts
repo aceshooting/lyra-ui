@@ -48,6 +48,7 @@ type HostLocaleSubscription = WeakRef<HostLocaleTarget>;
  * arbitrary elements passed to the public resolvers get no caching.
  */
 interface HostContextCache {
+  renderedLocale?: ((host: Element) => string | undefined) | undefined;
   attribute?: string | undefined;
   locale?: string | undefined;
   direction?: 'ltr' | 'rtl' | undefined;
@@ -603,9 +604,21 @@ export function inheritedLocale(host: Element, localeAttribute = attributeOf(hos
  * output on the next update anyway, so per-cycle reuse changes nothing
  * observable.
  */
-export function enableLyraLocaleCache(host: Element): void {
+export function enableLyraLocaleCache(host: Element, renderedLocale?: HostContextCache['renderedLocale']): void {
   const caches = ensureHostContextCaches();
-  if (!caches.has(host)) caches.set(host, {});
+  const cache = caches.get(host);
+  if (!cache) caches.set(host, { renderedLocale });
+  else if (renderedLocale) cache.renderedLocale = renderedLocale;
+}
+
+/** A document language change can already be visible to the DOM walk and the memo while the
+ *  host still shows the previous translation. An explicit locale bypasses inherited reads. */
+export function hostLocaleDiffers(host: Element, next: string): boolean {
+  const cache = peekHostContextCaches()?.get(host);
+  if (!cache) return false;
+  if (cache.locale !== undefined && cache.locale !== next) return true;
+  const rendered = cache.renderedLocale?.(host);
+  return rendered !== undefined && rendered !== next && !attributeOf(host, 'locale')?.trim();
 }
 
 /** Drops a host's memoized locale and/or direction so the next read re-resolves. */

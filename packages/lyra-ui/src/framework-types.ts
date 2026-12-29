@@ -13317,6 +13317,7 @@ export interface LyraComponentTypeMap {
       | 'lastLabel'
       | 'loading'
       | 'locale'
+      | 'maxPage'
       | 'nextLabel'
       | 'offset'
       | 'page'
@@ -13331,6 +13332,7 @@ export interface LyraComponentTypeMap {
       | 'total'
       | 'withEdges'
       | 'withSummary'
+      | 'withoutJump'
       | 'withoutNav'
       | 'withoutSinglePage',
       {}
@@ -13376,6 +13378,7 @@ export interface LyraComponentTypeMap {
       'href-template'?: LyraPagination['hrefTemplate'];
       'item-label'?: LyraPagination['itemLabel'];
       'last-label'?: LyraPagination['lastLabel'];
+      'max-page'?: LyraPagination['maxPage'];
       'next-label'?: LyraPagination['nextLabel'];
       'page-label'?: LyraPagination['pageLabel'];
       'page-size'?: LyraPagination['pageSize'];
@@ -13384,6 +13387,7 @@ export interface LyraComponentTypeMap {
       'sibling-count'?: LyraPagination['siblingCount'];
       'with-edges'?: LyraPagination['withEdges'];
       'with-summary'?: LyraPagination['withSummary'];
+      'without-jump'?: LyraPagination['withoutJump'];
       'without-nav'?: LyraPagination['withoutNav'];
       'without-single-page'?: LyraPagination['withoutSinglePage'];
     };
@@ -15491,11 +15495,17 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraResponsivePanel,
       | 'accessibleLabel'
+      | 'anchor'
+      | 'distance'
+      | 'for'
       | 'label'
       | 'locale'
       | 'mode'
+      | 'narrowBreakpoint'
+      | 'narrowShape'
       | 'open'
       | 'overlayBreakpoint'
+      | 'placement'
       | 'shape'
       | 'strings',
       {}
@@ -15516,11 +15526,14 @@ export interface LyraComponentTypeMap {
       | '--lr-responsive-panel-overlay-panel-bg'
       | '--lr-responsive-panel-overlay-panel-shadow'
       | '--lr-responsive-panel-padding'
+      | '--lr-responsive-panel-popover-inline-size'
       | '--lr-responsive-panel-sheet-max-block-size'
       | '--lr-responsive-panel-side-inline-size';
     attributeAliases: {
       'aria-describedby'?: LyraAttributeValue<string | null>;
       'aria-label'?: LyraResponsivePanel['accessibleLabel'];
+      'narrow-breakpoint'?: LyraResponsivePanel['narrowBreakpoint'];
+      'narrow-shape'?: LyraResponsivePanel['narrowShape'];
       'overlay-breakpoint'?: LyraResponsivePanel['overlayBreakpoint'];
     };
   };
@@ -17693,7 +17706,8 @@ export interface LyraComponentTypeMap {
       | 'runs'
       | 'selectedRunId'
       | 'size'
-      | 'strings',
+      | 'strings'
+      | 'truncate',
       {}
     >;
     events: LyraSubagentPanelEventMap;

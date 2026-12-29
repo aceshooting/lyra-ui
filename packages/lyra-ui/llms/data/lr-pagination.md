@@ -91,6 +91,15 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   current one marks the page field `aria-invalid="true"` and announces the correction, like an
   out-of-range page with a known total: the message names the current page as the maximum, the field
   carries it as `max`, and a draft still being typed is judged again when `hasNext` changes
+- `maxPage?: number` (attribute `max-page`) — highest page the page field may jump to in indeterminate
+  mode, for cursor/keyset APIs that can only load pages they have already reached. A higher number is
+  invalid: the field carries the limit as `max`, `page-error` shows it, and nothing is emitted. The
+  next button still follows `hasNext`, so raise `max-page` when a further page has loaded. The current
+  page always counts as reachable. Unset, zero, negative and non-finite values set no limit
+- `withoutJump: boolean = false` (attribute `without-jump`, reflected) — leaves out the page field
+  (and its page count) in indeterminate mode and `format="compact"`, so only previous/next and any
+  `with-edges` controls remain. The numbered list of `format="standard"` is not affected. The applied
+  page is still announced; show it yourself where sighted users need it
 - `disabled: boolean = false` (reflected) — not form-associated: like a native link it ignores an
   ancestor `<fieldset disabled>`; set it to disable the controls with a form
 - `loading: boolean = false` (reflected) — disables all controls and sets `aria-busy="true"` on the
@@ -208,7 +217,8 @@ resting paint under the pointer.
 **Methods:** `focus(options?)`, `blur()` and `click()` resolve the primary control for the active
 format at call time: the applied `[part="page-current"]` button/link in `standard`, or the
 `[part="page-input"]` page-jump input in `compact` and in indeterminate mode. `click()` additionally does nothing while the
-controls are disabled.
+controls are disabled. With `without-jump` there is no such control: `focus()` goes to the next button, or
+the previous one when there is no next page, and `click()` does nothing.
 
 **Slots:** `first-icon`, `previous-icon`, `next-icon`, and `last-icon` replace the corresponding
 directional glyph while leaving its localized accessible name on the owning control.

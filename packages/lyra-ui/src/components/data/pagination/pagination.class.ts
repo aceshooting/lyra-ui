@@ -70,6 +70,9 @@ export interface LyraPaginationEventMap {
   focus: FocusEvent;
 }
 
+/** A button or link that can be pressed. */
+const AVAILABLE = ':not(:disabled, [aria-disabled="true"])';
+
 const STEP_PARTS = {
   first: { part: 'button first-button' },
   previous: { part: 'button previous-button' },
@@ -90,7 +93,7 @@ const STEP_PARTS = {
  * page control (or the compact page field).
  * Public `focus()`, `blur()`, and `click()` resolve the primary control for the active format:
  * the applied page control in standard format, or the page-jump input in compact format and in
- * indeterminate mode.
+ * indeterminate mode. With `without-jump`, `focus()` goes to the next or previous button instead.
  *
  * `total="-1"` enters indeterminate mode for a server API that never returns a total (limit/offset
  * and cursor/keyset APIs typically don't) -- it renders previous/next plus a page-number field, no
@@ -98,7 +101,8 @@ const STEP_PARTS = {
  * `with-edges` are ignored in this mode: there is no total to lay a page list or a "last page"
  * button against. `hasNext` (default `true`) is the one extra signal the mode needs -- previous
  * availability stays derivable from `page` alone, but forward availability generally is not for a
- * caller with no total. Any OTHER negative `total` (e.g. a computed `-50`) still renders the
+ * caller with no total. For cursor-based data, `maxPage` limits the field to pages the application
+ * can already load, and `withoutJump` removes the field. Any OTHER negative `total` (e.g. a computed `-50`) still renders the
  * ordinary empty state: only the exact `-1` sentinel opts in, so a garbage or
  * miscalculated negative value never silently reclassifies into a different rendering mode. Event, focus-management, and announcement contracts are
  * unchanged: `lr-before-page-change`/`lr-page-change`/`lr-activate` fire the same way, and the
@@ -114,7 +118,8 @@ const STEP_PARTS = {
  *   field's `lr-input`/`lr-change`/`lr-change-request`/`lr-invalid`) stay inside the pager, so an
  *   ancestor listener can neither observe nor veto a typed draft; key events, including the Enter
  *   that commits it, still reach the host. A draft past the last
- *   requestable page (the current page in indeterminate mode once `has-next` is false) or text
+ *   requestable page (in indeterminate mode `max-page`, or the current page once `has-next` is
+ *   false) or text
  *   the field cannot parse marks the field `aria-invalid="true"` while typed.
  * @event lr-page-change - Fired when a button or compact field requests a valid page.
  *   `detail: { page, pageSize, offset }`. The component remains controlled and never mutates `page`
@@ -285,6 +290,14 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  `true` so an indeterminate pager stays navigable until told otherwise. */
   @property({ type: Boolean, attribute: 'has-next', reflect: true, converter: trueDefaultBooleanConverter })
   hasNext = true;
+  /** Highest page the page field may jump to in indeterminate mode, for example the furthest page a
+   *  cursor-based application has already loaded. A higher number is marked invalid and shows the
+   *  correction message. The next button still follows `hasNext`, and the current page always counts
+   *  as reachable. Unset, zero, negative and non-finite values leave the field without a limit. */
+  @property({ converter: blankNumberConverter(undefined), attribute: 'max-page' }) maxPage?: number;
+  /** Leaves out the page field that indeterminate mode and `format="compact"` render, so only the
+   *  previous/next (and optional edge) controls remain. The numbered page list is not affected. */
+  @property({ type: Boolean, attribute: 'without-jump', reflect: true }) withoutJump = false;
   /** Disables all navigation controls. Pagination is navigation, not a form control: like a native
    *  link, it ignores an ancestor `<fieldset disabled>`, so set this to disable it with a form. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -392,6 +405,8 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   /** Handle on the shared light-DOM live region page changes actually announce through. */
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private pendingFocusPage?: number;
+  /** The focused control of `without-jump` before an update: a link that loses its `href` also loses the focus. */
+  private focusedStep?: Element | null;
   private pendingFocusOrigin: Element | null = null;
 
   private clearPendingFocus(): void {
@@ -411,15 +426,28 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     super.disconnectedCallback();
   }
 
-  /** The primary page control for the active format. Indeterminate mode always renders the
-   *  page-jump field, regardless of `format`. */
+  /** Whether only step controls render: no page field and no numbered list. */
+  private get stepsOnly(): boolean {
+    return this.withoutJump && (this.format === 'compact' || this.indeterminate);
+  }
+
+  private stepControl(step: 'next' | 'previous'): HTMLElement | undefined {
+    return this.renderRoot?.querySelector<HTMLElement>(
+      `[part~="${step}-button"]${AVAILABLE}`,
+    ) ?? undefined;
+  }
+
+  /** The primary page control for the active format. Indeterminate mode renders the page-jump
+   *  field regardless of `format`. */
   private get primaryControl(): HTMLElement | undefined {
+    if (this.stepsOnly) return this.stepControl('next') ?? this.stepControl('previous');
     return this.format === 'compact' || this.indeterminate
       ? this.pageInput
       : this.renderRoot?.querySelector<HTMLElement>('[part~="page-current"]') ?? undefined;
   }
 
-  /** Focus the current-page button/link, or the editable page-jump input in compact format. */
+  /** Focus the current-page button/link, or the editable page-jump input in compact format. With
+   *  `without-jump`, focus the next button, or the previous one when there is no next page. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     this.primaryControl?.focus(options);
@@ -427,12 +455,13 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   /** Blur the primary page control for the active format. */
   override blur(): void {
-    this.primaryControl?.blur();
+    (this.stepsOnly ? this.shadowRoot?.activeElement as HTMLElement | null : this.primaryControl)?.blur();
   }
 
-  /** Forward host activation to the primary page control for the active format. */
+  /** Forward host activation to the primary page control for the active format. Does nothing when
+   *  `without-jump` leaves only the step controls, because a click there would change the page. */
   override click(): void {
-    if (!this.controlsDisabled && !deferClick(this)) this.primaryControl?.click();
+    if (!this.controlsDisabled && !this.stepsOnly && !deferClick(this)) this.primaryControl?.click();
   }
 
   /** Read-time-safe view of `total` -- non-negative, finite, truncated to a whole item count. */
@@ -473,9 +502,12 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return this.hasNext ? Number.MAX_SAFE_INTEGER : Math.max(1, this.currentPage);
   }
 
-  /** The last page the field accepts, or `undefined` while indeterminate mode has further pages. */
+  /** The last page the field accepts, or `undefined` while indeterminate mode has further pages and
+   *  `maxPage` sets no limit. */
   private get knownLastPage(): number | undefined {
-    return this.indeterminate && this.hasNext ? undefined : Math.max(1, this.maxRequestablePage);
+    if (!this.indeterminate || !this.hasNext) return Math.max(1, this.maxRequestablePage);
+    const limit = finiteCount(this.maxPage ?? 0);
+    return limit === 0 ? undefined : Math.max(limit, this.currentPage);
   }
 
   /** Read-time-safe view of the controlled `page` property, clamped to `[1, totalPages]` -- never mutates
@@ -567,13 +599,14 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       this.removeAttribute('data-generated-page');
     }
     this.applyOffset(changed);
+    this.focusedStep = this.stepsOnly ? this.shadowRoot?.activeElement : null;
     if (generatedPage) this.setAttribute('data-generated-page', String(this.page));
     setCustomState(this.internals, 'disabled', this.disabled);
     if (changed.has('page') || changed.has('pageSize') || changed.has('total')) {
       this.draftPage = this.hasPages ? String(this.currentPage) : '';
       this.invalidDraft = false;
       this.announcedInvalidDraft = null;
-    } else if (changed.has('hasNext') && this.indeterminate && this.draftPage !== '') {
+    } else if ((changed.has('hasNext') || changed.has('maxPage')) && this.indeterminate && this.draftPage !== '') {
       // The limit moved under a typed draft. Empty and unparseable text stay as they were judged.
       this.invalidDraft = this.validRequestedPage(this.draftPage) === null;
       this.announcedInvalidDraft = null;
@@ -639,8 +672,17 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // Only the page-jump field composes a child element (the localized number field).
-    if (this.indeterminate || this.format === 'compact') ensureLazyChildren(this, 'pagination', true);
-    if (!changed.has('page') || this.pendingFocusPage === undefined) return;
+    if (!this.stepsOnly && (this.indeterminate || this.format === 'compact')) ensureLazyChildren(this, 'pagination', true);
+    const step = this.focusedStep;
+    this.focusedStep = null;
+    if (!changed.has('page')) return;
+    if (step) {
+      // The pressed button or link keeps the focus until it has no page left to go to.
+      this.clearPendingFocus();
+      if (!step.matches(AVAILABLE)) this.primaryControl?.focus();
+      return;
+    }
+    if (this.pendingFocusPage === undefined) return;
     const requestedPage = this.pendingFocusPage;
     // Read from the host's own tree (closed application roots included) and treat any focus inside
     // this pager -- nested shadow roots such as the localized page field's included -- or fallen
@@ -655,21 +697,17 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       !this.focusTargetIsInside(active);
     this.clearPendingFocus();
     if (this.currentPage !== requestedPage || focusMovedOutside) return;
-    const target =
-      this.format === 'compact' || this.indeterminate
-        ? this.pageInput
-        : this.renderRoot.querySelector<HTMLElement>('[part~="page-current"]');
-    target?.focus();
+    this.primaryControl?.focus();
   }
 
   private validRequestedPage(value: string): number | null {
     if (value.trim() === '') return null;
     const page = Number(value);
-    if (!Number.isInteger(page) || page < 1 || page > this.maxRequestablePage) return null;
+    if (!Number.isInteger(page) || page < 1 || page > Math.min(this.maxRequestablePage, this.knownLastPage ?? Infinity)) return null;
     return page;
   }
 
-  private requestPage(page: number): void {
+  private requestPage(page: number, fromField = false): void {
     if (this.controlsDisabled || page < 1 || page > this.maxRequestablePage) {
       return;
     }
@@ -687,7 +725,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       // A listener may also have disabled or detached the control; the accepted request no longer
       // applies. (A listener may still change `pageSize`: the request reports what was proposed.)
       if (vetoed || !this.isConnected || this.controlsDisabled || this.page !== previousPage ||
-        page > this.maxRequestablePage || (this.indeterminate && page > this.currentPage && !this.hasNext)) {
+        page > this.maxRequestablePage || (fromField && this.validRequestedPage(String(page)) === null) || (this.indeterminate && page > this.currentPage && !this.hasNext)) {
         this.draftPage = this.hasPages ? String(this.currentPage) : '';
         this.invalidDraft = false;
         this.announcedInvalidDraft = null;
@@ -743,7 +781,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       }
       return;
     }
-    this.requestPage(page);
+    this.requestPage(page, true);
   };
 
   private pageSizeOptionText(size: number): string {
@@ -1005,7 +1043,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         <div part="controls">
           ${showEdges ? this.renderStepButton('first') : nothing}
           ${this.withoutNav ? nothing : this.renderStepButton('previous')}
-          ${this.indeterminate || this.format === 'compact' ? this.renderPageField() : this.renderPageList()}
+          ${this.stepsOnly ? nothing : this.indeterminate || this.format === 'compact' ? this.renderPageField() : this.renderPageList()}
           ${this.withoutNav ? nothing : this.renderStepButton('next')}
           ${showEdges ? this.renderStepButton('last') : nothing}
           ${this.renderPageSize()}

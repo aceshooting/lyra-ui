@@ -77,7 +77,7 @@ import {
   type LyraPopupRole,
 } from './popover-interactions.js';
 import { PopoverPeerController } from './popover-peers.js';
-import { OverlayTriggerObserver, supportsTriggerExpansion } from './overlay-trigger-a11y.js';
+import { OverlayTriggerObserver, supportsTriggerExpansion } from '../../../internal/overlay-trigger-a11y.js';
 import { computeArrowTipAllowance, waitForPendingContentUpdates } from './overlay-positioning.js';
 import { styles } from './overlay.styles.js';
 import { glassPopoverStyles } from './popover-glass.styles.js';

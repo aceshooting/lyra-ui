@@ -1,3 +1,4 @@
+import { captureReentrantUpdateWarning } from '../../test/expected-lit-update.js';
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html } from "@open-wc/testing";
 import { registerLyraLocale } from './localization.js';
@@ -735,32 +736,69 @@ it('tracks effectiveDirection reads made only in updated() across LTR-RTL-LTR tr
   expect(probe.observedDirections).to.deep.equal(['ltr', 'rtl', 'ltr']);
 });
 
-it('invalidates cached host locales when setLyraLocale() follows a same-task <html lang> change', async () => {
-  const root = document.documentElement;
-  const previousLang = root.getAttribute('lang');
-  const previousActive = getLyraLocale();
-  const locale = uniqueLocale('sametask');
-  registerLyraLocale(locale, { noData: 'Same-task locale' });
-  setLyraLocale('');
-  root.setAttribute('lang', 'en');
+for (const memo of ['retained', 'cleared', 'refreshed']) {
+  it(`updates mounted text after <html lang> then setLyraLocale() with a ${memo} locale cache`, async () => {
+    const root = document.documentElement;
+    const previousLang = root.getAttribute('lang');
+    const previousActive = getLyraLocale();
+    const locale = uniqueLocale('sametask');
+    registerLyraLocale(locale, { noData: 'Same-task locale' });
+    setLyraLocale('');
+    root.setAttribute('lang', 'en');
+    try {
+      const probe = await fixture<LocalizationRenderProbe>(
+        html`<x-localization-render-probe></x-localization-render-probe>`,
+      );
+      await probe.updateComplete;
+      expect(resolveLyraLocale(probe)).to.equal('en');
+      expect(probeText(probe)).to.equal('No data');
+
+      // Mutate <html lang> and call setLyraLocale() in the same task before MutationObserver fires.
+      root.setAttribute('lang', locale);
+      if (memo !== 'retained') probe.classList.add('new-style');
+      if (memo === 'refreshed') expect(resolveLyraLocale(probe)).to.equal(locale);
+      setLyraLocale(locale);
+      expect(probe.isUpdatePending, 'the locale change schedules the render immediately').to.equal(true);
+      expect(resolveLyraLocale(probe)).to.equal(locale);
+      await probe.updateComplete;
+      expect(probeText(probe)).to.equal('Same-task locale');
+    } finally {
+      setLyraLocale(previousActive);
+      if (previousLang === null) root.removeAttribute('lang');
+      else root.setAttribute('lang', previousLang);
+    }
+  });
+}
+
+it('honors a switch back from a controller just after the new text is rendered', async () => {
+  const previous = getLyraLocale();
+  const first = uniqueLocale('first');
+  const second = uniqueLocale('second');
+  registerLyraLocale(first, { noData: 'First' });
+  registerLyraLocale(second, { noData: 'Second' });
+  setLyraLocale(first);
   try {
     const probe = await fixture<LocalizationRenderProbe>(
       html`<x-localization-render-probe></x-localization-render-probe>`,
     );
-    await probe.updateComplete;
-    expect(resolveLyraLocale(probe)).to.equal('en');
-    expect(probeText(probe)).to.equal('No data');
-
-    // Mutate <html lang> and call setLyraLocale() in the same task before MutationObserver fires.
-    root.setAttribute('lang', locale);
-    setLyraLocale(locale);
-    expect(resolveLyraLocale(probe)).to.equal(locale);
-    await probe.updateComplete;
-    expect(probeText(probe)).to.equal('Same-task locale');
+    const seen: string[] = [];
+    probe.addController({
+      hostUpdated() {
+        seen.push(probeText(probe));
+        if (seen.length !== 1) return;
+        probe.classList.add('new-style');
+        setLyraLocale(first);
+      },
+    });
+    // The controller deliberately changes the locale inside hostUpdated().
+    await captureReentrantUpdateWarning(probe.localName, async () => {
+      setLyraLocale(second);
+      await probe.updateComplete;
+      await probe.updateComplete;
+    });
+    expect(seen).to.deep.equal(['Second', 'First']);
   } finally {
-    setLyraLocale(previousActive);
-    if (previousLang === null) root.removeAttribute('lang');
-    else root.setAttribute('lang', previousLang);
+    setLyraLocale(previous);
   }
 });
 

@@ -25194,6 +25194,7 @@
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-control-height.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-actions-forced-colors.test.ts",
@@ -36678,6 +36679,7 @@
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-control-height.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-actions-forced-colors.test.ts",
@@ -46829,6 +46831,7 @@
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-control-height.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-actions-forced-colors.test.ts",
@@ -47265,7 +47268,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu-item/navigation-menu-item.class.ts",
-              "line": 614,
+              "line": 605,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48341,6 +48344,7 @@
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-control-height.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-actions-forced-colors.test.ts",
@@ -49917,6 +49921,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/data/pagination/pagination-cursor.test.ts",
+              "test": "name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/pagination/pagination-numbered-page-list.test.ts",
               "test": "is accessible as a populated page list, as links, and in the compact layout",
               "target": "standard",
@@ -49966,8 +49976,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/pagination/pagination-integrity.test.ts",
-              "test": "returns focus to the page field when focus fell back to the document element",
+              "file": "src/components/data/pagination/pagination-cursor.test.ts",
+              "test": "name",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -50102,6 +50112,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/pagination/pagination-blank-labels.test.ts",
+          "src/components/data/pagination/pagination-cursor.test.ts",
           "src/components/data/pagination/pagination-forced-colors.test.ts",
           "src/components/data/pagination/pagination-hostile-options.test.ts",
           "src/components/data/pagination/pagination-indeterminate-mode.test.ts",
@@ -57536,6 +57547,7 @@
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-control-height.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-actions-forced-colors.test.ts",
@@ -58582,6 +58594,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/layout/responsive-panel/responsive-panel-popover.test.ts",
+              "test": "keeps content, focus and a clean surface through every presentation",
+              "target": "panel",
+              "state": "open"
+            },
+            {
               "file": "src/components/layout/responsive-panel/responsive-panel.test.ts",
               "test": "gives a docked body of long text a named tab stop only while it overflows",
               "target": "el",
@@ -58769,6 +58787,7 @@
           "src/components/layout/responsive-panel/responsive-panel-hardening.test.ts",
           "src/components/layout/responsive-panel/responsive-panel-heading-fallback.test.ts",
           "src/components/layout/responsive-panel/responsive-panel-interaction.test.ts",
+          "src/components/layout/responsive-panel/responsive-panel-popover.test.ts",
           "src/components/layout/responsive-panel/responsive-panel-top-layer.test.ts",
           "src/components/layout/responsive-panel/responsive-panel.test.ts"
         ],
@@ -67055,6 +67074,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/agent-tools/subagent-panel/subagent-panel-truncate.test.ts",
+              "test": "keeps a long ${navigation ? 'link' : 'label'} on one line at ${width}px ${dir}",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/agent-tools/subagent-panel/subagent-panel.test.ts",
               "test": "renders a semantic nested list with optional detail and status",
               "target": "el",
@@ -67209,6 +67234,7 @@
           "src/components/agent-tools/subagent-panel/subagent-panel-coverage-navigation.test.ts",
           "src/components/agent-tools/subagent-panel/subagent-panel-focus-ownership.test.ts",
           "src/components/agent-tools/subagent-panel/subagent-panel-stale-keys.test.ts",
+          "src/components/agent-tools/subagent-panel/subagent-panel-truncate.test.ts",
           "src/components/agent-tools/subagent-panel/subagent-panel.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -68040,6 +68066,7 @@
           "src/components/forms/switch/focus-ring-target.test.ts",
           "src/components/forms/switch/switch-checked-label-weight.test.ts",
           "src/components/forms/switch/switch-forced-colors.test.ts",
+          "src/components/forms/switch/switch-raised-surface.test.ts",
           "src/components/forms/switch/switch-reactive-accessor-hardening.test.ts",
           "src/components/forms/switch/switch-remediation.test.ts",
           "src/components/forms/switch/switch.test.ts"
@@ -71158,6 +71185,7 @@
           "src/components/forms/input/event-detail-snapshot.test.ts",
           "src/components/forms/input/field-adornment-shrink.test.ts",
           "src/components/forms/input/field-appearance-parity.test.ts",
+          "src/components/forms/input/field-control-height.test.ts",
           "src/components/forms/input/field-invalid-border.test.ts",
           "src/components/forms/input/form-action-focus.test.ts",
           "src/components/forms/input/input-actions-forced-colors.test.ts",

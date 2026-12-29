@@ -177,6 +177,24 @@ export const IndeterminateTotal: Story = {
   },
 };
 
+/** Cursor-based data: `max-page` limits the page field to the pages already loaded while the next
+ *  button can still go one further. `without-jump` leaves only the previous and next buttons. */
+export const CursorPages: Story = {
+  render: () => {
+    const apply = (event: Event): void => {
+      const el = event.currentTarget as LyraPagination;
+      const page = (event as CustomEvent<{ page: number }>).detail.page;
+      el.page = page;
+      el.maxPage = Math.max(el.maxPage ?? 1, page);
+      el.hasNext = page < 8;
+    };
+    return html`<div style="display:grid;gap:var(--lr-space-m)">
+      <lr-pagination total="-1" page="3" max-page="3" @lr-page-change=${apply}></lr-pagination>
+      <lr-pagination total="-1" page="3" without-jump @lr-page-change=${apply}></lr-pagination>
+    </div>`;
+  },
+};
+
 /** `pageSizeOptions` (a JS property) opts in to a page-size selector, in every format and in
  *  indeterminate mode. A change emits the cancelable `lr-before-page-size-change`, then
  *  `lr-page-size-change` with `{ page, pageSize }`, where `page` keeps the current first item in

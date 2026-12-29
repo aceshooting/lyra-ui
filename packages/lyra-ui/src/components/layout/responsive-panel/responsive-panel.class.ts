@@ -12,13 +12,23 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import type { Placement } from '@floating-ui/dom';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { RelativeBreakpointUnitObserver } from '../../../internal/relative-breakpoint-unit-observer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import {
+  blankNumberConverter,
+  declaredDefaultConverter,
+  literalSetConverter,
+  omittedEmptyStringConverter,
+  optionalLiteralSetConverter,
+} from '../../../internal/converters.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
+import { finiteNumber } from '../../../internal/numbers.js';
+import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import {
@@ -35,6 +45,7 @@ import {
   targetNearRemoved,
 } from '../../../internal/deferred-focus-return.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { ResponsivePanelPopover } from './responsive-panel-popover.js';
 import { styles } from './responsive-panel.styles.js';
 import { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 import type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
@@ -84,18 +95,27 @@ const RESPONSIVE_PANEL_MODE = literalSetConverter<LyraResponsivePanelMode>(
   'auto'
 );
 
-export type LyraResponsivePanelShape = 'fullscreen' | 'bottom-sheet' | 'start' | 'end';
+/** The modal shapes, which can also replace a popover on a narrow viewport. */
+export type LyraResponsivePanelNarrowShape = 'fullscreen' | 'bottom-sheet' | 'start' | 'end';
+export type LyraResponsivePanelShape = LyraResponsivePanelNarrowShape | 'popover';
 
 const RESPONSIVE_PANEL_SHAPE = literalSetConverter<LyraResponsivePanelShape>(
-  ['fullscreen', 'bottom-sheet', 'start', 'end'],
+  ['fullscreen', 'bottom-sheet', 'start', 'end', 'popover'],
   'fullscreen'
 );
+const RESPONSIVE_PANEL_NARROW_SHAPE = optionalLiteralSetConverter<LyraResponsivePanelNarrowShape>(
+  ['fullscreen', 'bottom-sheet', 'start', 'end'],
+);
+/** The width at which `lr-dialog fullscreen-narrow` switches too. */
+const DEFAULT_NARROW_BREAKPOINT = '40rem';
+const DEFAULT_DISTANCE = 8;
 
 /** Reason the panel was closed, forwarded as `lr-close` detail.reason --
  *  mirrors lr-dialog's own `DialogCloseReason` shape. `'escape'` and
  *  `'backdrop'` are emitted by the overlay presentation's own built-in
  *  dismiss triggers (they can't occur while inline, since there's no
- *  backdrop/document-keydown trap wired up then); any other string is
+ *  backdrop/document-keydown trap wired up then); a press outside a popover
+ *  is `'backdrop'` too. Any other string is
  *  whatever a caller passes to `close()`. */
 export type LyraResponsivePanelCloseReason =
   | 'escape'
@@ -152,6 +172,12 @@ export interface LyraResponsivePanelEventMap {
  * Its surface enters the browser top layer, so sticky headers and ancestor
  * stacking contexts cannot cover it. The host stays in its authored slot.
  *
+ * `shape="popover"` presents the overlay beside the element that `for` or `anchor` names instead:
+ * non-modal, without backdrop, focus trap or scroll lock. Escape and a press outside close it, and
+ * focus returns to that control. The panel does not open itself on a click; the application writes
+ * `open`, as with every other shape. `narrow-shape` replaces the popover with a modal shape while the
+ * viewport is narrow. Slotted content stays mounted through every change of presentation.
+ *
  * Accessible name (overlay presentation only -- the inline presentation has
  * no dialog semantics to name), in priority order: if the host element itself
  * has an `aria-label` attribute set, its value wins outright, overriding
@@ -186,8 +212,8 @@ export interface LyraResponsivePanelEventMap {
  *   initial render, only for a live change thereafter.
  * @csspart base - The root wrapper; `display: none` while closed, positioned `fixed` while open
  *   and in the overlay presentation.
- * @csspart backdrop - The full-viewport scrim behind the panel -- only rendered in the overlay
- *   presentation.
+ * @csspart backdrop - The full-viewport scrim behind the panel -- only rendered in the modal overlay
+ *   presentations, not for a popover.
  * @csspart panel - The panel surface itself (`role="dialog"` while open and in the overlay
  *   presentation).
  * @csspart header - The wrapper around the `header` slot.
@@ -214,6 +240,8 @@ export interface LyraResponsivePanelEventMap {
  *   `shape="bottom-sheet"` overlay panel (falls back to `85vh` where `dvh` is unsupported).
  * @cssprop [--lr-responsive-panel-side-inline-size=var(--lr-size-20rem)] - Width of the
  *   `shape="start"`/`shape="end"` overlay panel along the inline axis.
+ * @cssprop [--lr-responsive-panel-popover-inline-size=var(--lr-size-20rem)] - Width of the
+ *   `shape="popover"` panel, capped by the space beside its anchor.
  * @cssprop [--lr-responsive-panel-docked-block-size=auto] - Block size of the docked `base`. Set
  *   `100%` to fill a host whose block size is set instead of shrinking to the content.
  * @cssprop [--lr-responsive-panel-body-overflow=auto] - Overflow of `body`. Set `hidden` (with the
@@ -263,11 +291,34 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    *  `inset-inline-*`/border-radius properties, no `:dir()` selector involved). No entrance motion
    *  is implied by any shape value. This is a presentation-shape axis, not the library's shared
    *  semantic-tone `variant` vocabulary (`lr-button`/`lr-badge`/etc.) -- it deliberately uses a
-   *  different property name to avoid colliding with that meaning. An unsupported value, or
+   *  different property name to avoid colliding with that meaning. `'popover'` is the one non-modal
+   *  shape: it anchors the panel to `for`/`anchor` (see the class doc). An unsupported value, or
    *  removing the attribute, normalizes to `'fullscreen'`.
    *  @default 'fullscreen' */
   @property({ reflect: true, converter: RESPONSIVE_PANEL_SHAPE })
   shape: LyraResponsivePanelShape = 'fullscreen';
+
+  /** Id of the control in this panel's own root that `shape="popover"` is anchored to. The control
+   *  also receives `aria-expanded`, `aria-controls` and the returned focus. */
+  @property({ reflect: true, converter: omittedEmptyStringConverter }) for = '';
+
+  /** Element that `shape="popover"` is positioned against, ahead of `for`. It receives no ARIA. */
+  @property({ attribute: false }) anchor: Element | null = null;
+
+  /** Preferred side and alignment of `shape="popover"`; flips when space is short and mirrors under RTL. */
+  @property({ converter: declaredDefaultConverter('top') }) placement: Placement = 'top';
+
+  /** Distance in pixels between `shape="popover"` and its anchor. */
+  @property({ converter: blankNumberConverter(DEFAULT_DISTANCE) }) distance = DEFAULT_DISTANCE;
+
+  /** Modal shape that replaces `shape="popover"` while the viewport is at most `narrow-breakpoint`
+   *  wide. Unset, the panel stays a popover at every width. */
+  @property({ attribute: 'narrow-shape', reflect: true, converter: RESPONSIVE_PANEL_NARROW_SHAPE })
+  narrowShape: LyraResponsivePanelNarrowShape | undefined;
+
+  /** Viewport width for `narrow-shape`, as a media query length. */
+  @property({ attribute: 'narrow-breakpoint', converter: declaredDefaultConverter(DEFAULT_NARROW_BREAKPOINT) })
+  narrowBreakpoint = DEFAULT_NARROW_BREAKPOINT;
 
   /** Accessible name for the overlay presentation's `role="dialog"`. Unused in the inline
    *  presentation, which has no dialog semantics to name. When empty, falls back to the `header`
@@ -289,6 +340,10 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   @state() private belowBreakpoint = false;
   @state() private resolvedMode: LyraResponsivePanelEffectiveMode = 'inline';
+  @state() private narrow = false;
+  /** Assumed until a browser has looked for the anchor. */
+  @state() private anchored = true;
+  private releaseNarrowQuery?: () => void;
   private readonly slotPresence = new SlotPresenceController(this);
   /** Fallback accessible name sourced from the `header` slot's content. */
   @state() private headingText?: string;
@@ -318,6 +373,11 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     this.nativeModal,
     () => this.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? null,
   );
+  private readonly popoverSurface = new ResponsivePanelPopover(this, {
+    panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null,
+    opener: () => this.lastTrigger,
+    unplaceable: () => this.close(),
+  });
   private readonly headerObserver = new OwnedMutationObserver(this, () => {
     this.syncHeaderSlot(this.headerChildren());
   });
@@ -346,17 +406,36 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     this.hostDescription ??= new HostDescriptionController(this, this.descriptionTarget);
   }
   private ownerRealmGeneration = 0;
-  /** Whether the overlay-only mechanics (scroll-lock and shared overlay registration) are currently
-   *  engaged -- derived from `effectiveMode === 'overlay' && open`, tracked separately from those
-   *  two properties so willUpdate can diff "was engaged" vs "should be engaged now" regardless of
-   *  which of the two changed. */
-  private overlayChromeActive = false;
+  /** Which overlay mechanics are engaged: the modal ones (scroll lock and shared modal registration),
+   *  those of the popover, or none while closed or docked. Tracked apart from the properties it
+   *  follows, so willUpdate can compare before and after regardless of which one changed. */
+  private engaged?: 'modal' | 'popover' | undefined;
   private focusOverlayAfterUpdate = false;
   private isFirstUpdate = true;
 
   /** The currently resolved presentation. Composition/measurement is the sole write authority. */
   get effectiveMode(): LyraResponsivePanelEffectiveMode {
     return this.resolvedMode;
+  }
+
+  /** The shape on screen in the overlay presentation. */
+  private get shownShape(): LyraResponsivePanelShape {
+    if (this.shape !== 'popover') return this.shape;
+    if (this.narrowShape && this.narrow) return this.narrowShape;
+    return this.anchored ? 'popover' : 'fullscreen';
+  }
+
+  private syncNarrowQuery(): void {
+    this.releaseNarrowQuery?.();
+    this.releaseNarrowQuery = undefined;
+    this.narrow = false;
+    const view = this.ownerDocument.defaultView;
+    if (this.shape !== 'popover' || !this.narrowShape || !this.isConnected || !view?.matchMedia) return;
+    const query = view.matchMedia(`(max-width: ${this.narrowBreakpoint.trim() || DEFAULT_NARROW_BREAKPOINT})`);
+    const apply = (): void => { this.narrow = query.matches; };
+    query.addEventListener('change', apply);
+    this.releaseNarrowQuery = () => query.removeEventListener('change', apply);
+    apply();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -369,7 +448,12 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
         // Measure once, after Lit restores any mode or breakpoint set before registration.
         this.measureAllocation();
         this.headingText = this.headerText(this.headerChildren()).text.trim() || undefined;
+        this.syncNarrowQuery();
+        this.anchored = this.shape !== 'popover' || this.popoverSurface.anchor !== null;
       });
+    } else {
+      if (['shape', 'narrowShape', 'narrowBreakpoint'].some((name) => changed.has(name))) this.syncNarrowQuery();
+      this.anchored = this.shape !== 'popover' || this.popoverSurface.anchor !== null;
     }
     if (
       !this.isFirstUpdate &&
@@ -403,18 +487,24 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
       this.lastTrigger = captureFocusReturnOpener(this) ?? this.lastTrigger;
     }
 
-    const wasOverlayChrome = this.overlayChromeActive;
-    const overlayOpen = this.resolvedMode === 'overlay' && this.open;
-    if (overlayOpen !== this.overlayChromeActive) {
-      this.overlayChromeActive = overlayOpen;
-      if (overlayOpen) {
+    const wasEngaged = this.engaged;
+    const engaged = this.resolvedMode !== 'overlay' || !this.open ? undefined
+      : this.shownShape === 'popover' ? 'popover' : 'modal';
+    if (engaged !== wasEngaged) {
+      this.engaged = engaged;
+      if (wasEngaged === 'popover') {
+        const active = activeFocusFromHost(this);
+        // Focus that the user moved elsewhere on the page stays there.
+        this.popoverSurface.hide(!this.open && (!active || active === this.ownerDocument.body || composedContains(this, active)));
+      }
+      if (engaged === 'modal') {
         this.activateOverlayChrome();
         // Once the presentation becomes modal, focus cannot remain behind
         // it. The manager preserves focus that is already inside the panel
         // and otherwise moves it to the first composed focus target.
         this.focusOverlayAfterUpdate = true;
-      } else {
-        // Removing modal chrome while the still-open panel becomes inline
+      } else if (wasEngaged === 'modal') {
+        // Removing modal chrome while the still-open panel becomes inline or a popover
         // must preserve focus in that same panel. Only a real open -> closed
         // transition restores the opener.
         const restoreFocus = changed.has('open') && !this.open;
@@ -424,7 +514,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     if (changed.has('open') && !this.open) {
       const opener = this.lastTrigger;
       this.lastTrigger = undefined;
-      if (!wasOverlayChrome && opener) {
+      if (!wasEngaged && opener) {
         const active = activeFocusFromHost(this);
         if (active && composedContains(this, active)) {
           if (!focusFirstAvailable([opener, ...closedOverlayTargetsFor(opener)])) {
@@ -447,6 +537,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.showOverlaySurface();
+    this.syncPopover(changed.has('open'));
     // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
     // write while the first update is already rendering, and Lit drops that change record.
     this.syncHostDescription();
@@ -476,7 +567,11 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   override connectedCallback(): void {
     this.connectionSerial += 1;
     super.connectedCallback();
-    if (this.hasUpdated) this.measureAllocation();
+    if (this.hasUpdated) {
+      this.measureAllocation();
+      this.syncNarrowQuery();
+      if (this.shape === 'popover') this.requestUpdate();
+    }
     this.observeAllocation();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element instance) fires
     // disconnectedCallback then connectedCallback synchronously with no update in between, so
@@ -485,7 +580,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     // (opened while detached, or a move across the breakpoint) engages once, in the pending update.
     this.modalSurface.reconnect({
       isOpen: () =>
-        this.overlayChromeActive &&
+        this.engaged === 'modal' &&
         this.open &&
         resolveResponsivePanelEffectiveMode(this.mode, this.belowBreakpoint) === 'overlay',
       overlay: () => this.overlayHandle,
@@ -500,6 +595,10 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     const serial = this.connectionSerial;
     // Finish connection cleanup and suspend the overlay before modal teardown can flush a queued reconnect.
     this.resetOwnerRealmWork();
+    this.releaseNarrowQuery?.();
+    this.releaseNarrowQuery = undefined;
+    this.popoverSurface.hide(false);
+    this.popoverSurface.unlink();
     this.overlayHandle?.suspend();
     this.modalSurface.disconnect();
     super.disconnectedCallback();
@@ -598,10 +697,28 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
 
   private showOverlaySurface(): void {
-    if (!this.isConnected || !this.open || this.effectiveMode !== 'overlay') return;
+    if (!this.isConnected || this.engaged !== 'modal') return;
     // Reconcile registration against the newly rendered surface before using stack order.
     this.overlayHandle?.resume();
     this.modalSurface.show();
+  }
+
+  private syncPopover(opening: boolean): void {
+    if (!this.isConnected) return;
+    if (this.shape === 'popover') this.popoverSurface.link(this.effectiveMode === 'overlay' ? 'dialog' : null);
+    else this.popoverSurface.unlink();
+    if (this.engaged === 'popover') {
+      this.popoverSurface.show({
+        placement: rtlAwarePlacement(this.placement, this, this.effectiveDirection),
+        distance: finiteNumber(this.distance, DEFAULT_DISTANCE),
+      }, opening);
+    }
+    if (DEV_DIAGNOSTICS && this.engaged === 'modal' && !this.anchored) {
+      devWarnOnce(
+        'lr-responsive-panel:popover-anchor',
+        '<lr-responsive-panel shape="popover"> found no element for `for` or `anchor`, so it opened as a modal panel.',
+      );
+    }
   }
 
   private measureAllocation(): void {
@@ -753,17 +870,18 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   override render(): TemplateResult {
     const overlay = this.effectiveMode === 'overlay';
+    const modal = overlay && this.shownShape !== 'popover';
     const accessibleName = this.accessibleName;
     // Bound flush: an inherited preserving `white-space` would otherwise render the template's own
     // line breaks as blank lines around the header, body and footer content.
-    return this.nativeModal.render(html`<div part="base" class=${overlay ? 'overlay' : 'inline'}
-      >${overlay
+    return this.nativeModal.render(html`<div part="base" class=${overlay ? `overlay ${this.shownShape}` : 'inline'}
+      >${modal
           ? html`<div part="backdrop" @click=${this.onBackdropClick}></div>`
           : nothing}<div
           part="panel"
           data-lr-glass-surface=${overlay ? 'scroll' : nothing}
           role=${overlay && !this.nativeModal.requested ? 'dialog' : nothing}
-          aria-modal=${overlay && !this.nativeModal.requested ? 'true' : nothing}
+          aria-modal=${modal && !this.nativeModal.requested ? 'true' : nothing}
           aria-label=${overlay && !this.nativeModal.requested ? accessibleName : nothing}
           tabindex=${overlay ? '-1' : nothing}
         ><span class="glass-scroll-layer" aria-hidden="true"></span><div part="header" ?hidden=${!this.slotPresence.has('header')}

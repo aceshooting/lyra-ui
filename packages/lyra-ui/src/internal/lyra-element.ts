@@ -229,7 +229,7 @@ interface PendingInheritedBaseline {
 }
 let inheritedObserverMod: InheritedContextModule | undefined;
 const pendingInheritedHosts = /* @__PURE__ */ new WeakList<LyraElement<any>>();
-let pendingInheritedBaselines: WeakMap<LyraElement<any>, PendingInheritedBaseline> | undefined;
+let pendingInheritedBaselines: WeakMap<Element, PendingInheritedBaseline> | undefined;
 
 const DIRECTION_STYLE_HINT = /(?:^|[;\s])(?:direction|all)\s*:|--(?!lr-overlay-stack-index\s*:)/i;
 function directionStyleSig(raw: string | null): string {
@@ -577,7 +577,11 @@ const localeAttributeConverter = {
 function ensureLocaleCache(host: LyraElement<any>): void {
   if ((host._lf & FLAG_LOCALE_CACHE) !== 0) return;
   host._lf |= FLAG_LOCALE_CACHE;
-  enableLyraLocaleCache(host);
+  enableLyraLocaleCache(host, renderedLocale);
+}
+
+function renderedLocale(host: Element): string | undefined {
+  return inheritedObserverMod?.renderedInheritedLocale(host) ?? pendingInheritedBaselines?.get(host)?.locale;
 }
 
 function ensureInheritedContextObservation(host: LyraElement<any>): void {
