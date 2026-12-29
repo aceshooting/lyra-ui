@@ -4,7 +4,6 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { SpatialSourceController } from '../../../internal/spatial-source-controller.js';
 import type { LyraSpatialChartPoint } from '../../../utilities/data-spatial.js';
 import type { PreparedChartModel } from './chart-prepared-data.js';
-import type { ChartStreamBuffer } from './chart-stream-buffer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteAdd } from '../../../internal/numbers.js';
 import { chartBandLowerValues } from './chart-band.js';
@@ -153,7 +152,7 @@ export class ChartModel {
       localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
       config(): LyraChartConfiguration | undefined;
       width(): number;
-      streamBuffer(): ChartStreamBuffer | undefined;
+      streamBuffer(): { readonly generation: number } | undefined;
       slotted(): LyraChartConfiguration | undefined;
       hidden(): readonly number[] | undefined;
       stacked(axis: 'x' | 'y' | 'y2'): boolean;
@@ -187,7 +186,7 @@ export class ChartModel {
   prepared?: PreparedChartModel;
   builtPrepared?: PreparedChartModel;
   /** Keep the drawn ring generation without materializing a snapshot on every stream frame. */
-  drawnData?: EffectiveChartData | { buffer: ChartStreamBuffer; generation: number };
+  drawnData?: EffectiveChartData | { buffer: { readonly generation: number }; generation: number };
   preparedCache?: { model: PreparedChartModel; data: EffectiveChartData };
 
   isDrawnDataCurrent(): boolean {
