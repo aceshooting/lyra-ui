@@ -13,6 +13,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
@@ -806,7 +807,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     if (this.liveDisabled || shouldIgnoreNavigationKey(e)) return;
     // The same RTL left/right swap as onPointerMove: physical ArrowRight moves toward
     // inset-inline-start, i.e. a lower value.
-    const action = rangeKeyAction(e.key, this.effectiveDirection === 'rtl');
+    const action = rangeKeyAction(e.key, isRtl(this.track));
     if (action === undefined) return;
     e.preventDefault();
     if (action !== 'min' && action !== 'max' && !(Number.isFinite(this.step) && this.step > 0)) return;
@@ -861,13 +862,17 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     const base = this.renderRoot.querySelector('[part="base"]') as HTMLElement | null;
     if (!base || base.ownerDocument.defaultView !== captureTarget.ownerDocument.defaultView) return undefined;
     return this.dragController.begin(e, {
-      handle, changed: false, captureTarget, rect: measured ?? this.trackRect(), rtl: this.effectiveDirection === 'rtl',
+      handle, changed: false, captureTarget, rect: measured ?? this.trackRect(), rtl: isRtl(this.track),
     });
+  }
+
+  private get track(): HTMLElement {
+    return this.renderRoot.querySelector('[part="track"]')!;
   }
 
   /** The track spans the handle centers. Snapshot it once per gesture after CSS resolves the insets. */
   private trackRect(): DOMRect {
-    return this.renderRoot.querySelector('[part="track"]')!.getBoundingClientRect();
+    return this.track.getBoundingClientRect();
   }
 
   /** Domain value at a pointer position, using the same mirrored ratio `onPointerMove` uses so a
@@ -902,7 +907,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     if (handles.length === 0 || handles.includes(e.target as HTMLElement)) return;
     const rect = this.trackRect();
     if (rect.width === 0) return;
-    const target = this.valueAtPointer(e.clientX, rect, this.effectiveDirection === 'rtl');
+    const target = this.valueAtPointer(e.clientX, rect, isRtl(this.track));
     const handle = this.nearestHandle(target);
     const handleEl = this.renderRoot.querySelector<HTMLElement>(`[part="handle-${handle}"]`)!;
     const drag = this.beginDrag(handle, e, handleEl, rect);

@@ -529,9 +529,9 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     const rawRowGap = computedBase.rowGap;
     const fallbackSpaceM = computedHost.getPropertyValue('--lr-space-m').trim();
     const authoredMinWidth = computedBase.getPropertyValue('--lr-masonry-min-column-width').trim();
-    const direction = this.effectiveDirection;
-    const rtl = direction === 'rtl';
-    this.lastDirection = direction;
+    // The items follow the live CSS direction; the inherited one stays observed for changes.
+    const rtl = computedBase.direction === 'rtl';
+    this.lastDirection = this.effectiveDirection;
 
     const visibleItems: HTMLElement[] = [];
     const hiddenItems: HTMLElement[] = [];

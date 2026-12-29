@@ -521,3 +521,11 @@ it('forgets a press on an event when editing is turned off before the release', 
   await el.updateComplete;
   expect(root(el).querySelectorAll('[part~="event-preview"]')).to.have.length(1);
 });
+
+it('draws an empty calendar while its events are still undefined', async () => {
+  const el = await fixture<LyraScheduler>(html`<lr-scheduler time-zone="UTC" view-date="2026-03-11" .events=${undefined}></lr-scheduler>`);
+  expect(root(el).querySelectorAll('[part="day-column"]').length).to.be.greaterThan(0);
+  el.events = EVENTS;
+  await el.updateComplete;
+  expect(eventButton(el, 'id:tue') !== null).to.equal(true);
+});

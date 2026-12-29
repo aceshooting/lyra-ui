@@ -164,7 +164,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
   private resolveLayout(): SankeyLayoutResult {
     const { width, height } = this.chart.plotSize;
     const memo = this.memo;
-    if (memo?.nodes === this.nodes && memo.links === this.links && memo.width === width && memo.height === height) {
+    if (memo && memo.nodes === this.nodes && memo.links === this.links && memo.width === width && memo.height === height) {
       return memo.layout;
     }
     const layout = layoutSankey(this.nodes, this.links, width, height);

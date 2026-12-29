@@ -6,7 +6,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
-import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
+import { aimsAtNestedControl, OWNS_CONTENT_PRESS } from '../../../internal/nested-interactive.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
@@ -327,15 +327,9 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     return Boolean(selection && !selection.isCollapsed && selection.containsNode(this, true));
   }
 
-  /** A nested card owns presses on its content even when its button or link is a sibling. */
-  private aimsAtNestedControl(event: Event): boolean {
-    if (containsNestedInteractive(event, event.currentTarget)) return true;
-    const path = event.composedPath();
-    return path.slice(0, path.indexOf(event.currentTarget!)).some((node) => {
-      if (!isElementNode(node) || node.localName !== this.localName) return false;
-      const card = node as LyraCard;
-      return card.actionable || safeLinkHref(card.href) !== null;
-    });
+  /** @internal */
+  get [OWNS_CONTENT_PRESS](): boolean {
+    return this.actionable || safeLinkHref(this.href) !== null;
   }
 
   /**
@@ -362,7 +356,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
       this.emit('lr-card-activate', null);
       return;
     }
-    if (this.hasSelectionInside() || this.aimsAtNestedControl(e)) return;
+    if (this.hasSelectionInside() || aimsAtNestedControl(e)) return;
     this.emit('lr-card-activate', null);
   };
 
@@ -373,7 +367,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   private onLinkedContentPress = (event: PointerEvent): void => {
     if (!event.isTrusted || this.disabled || event.defaultPrevented || this.hasSelectionInside()) return;
     if (!this.usesLinkedPointerCapture(event)) return;
-    if (this.aimsAtNestedControl(event)) return;
+    if (aimsAtNestedControl(event)) return;
     // A captured pointer releases on the real link, so the browser receives the trusted click
     // or auxclick and applies its own tab/window policy for this gesture.
     const link = this.renderRoot.querySelector<HTMLAnchorElement>('a[part~="base"][href]');
@@ -401,7 +395,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     // Returning BEFORE the stopPropagation() below is deliberate: a disabled card swallows its own
     // navigation proxy, not the consumer's click event.
     if (this.disabled) return;
-    if (e.defaultPrevented || this.hasSelectionInside() || this.aimsAtNestedControl(e)) return;
+    if (e.defaultPrevented || this.hasSelectionInside() || aimsAtNestedControl(e)) return;
     // Replace the proxy source click with the native anchor click. Without containment, both
     // composed events escape the card and one physical activation looks like two application
     // clicks even though navigation happens only once.

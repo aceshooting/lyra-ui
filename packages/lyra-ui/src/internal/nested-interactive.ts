@@ -32,3 +32,15 @@ export function nestedInteractiveTarget(
 export function containsNestedInteractive(event: Event, root: EventTarget | null): boolean {
   return nestedInteractiveTarget(event, (target) => target === root) !== null;
 }
+
+/** Set by a component whose stretched link or button lies beside its content, so a press on that
+ *  content does not pass the control: whether such a control exists, enabled or not. */
+export const OWNS_CONTENT_PRESS: unique symbol = Symbol.for('@aceshooting/lyra-ui.owns-content-press.v1');
+
+/** Whether `event` aims at a control inside its current target, a nested whole-surface one included. */
+export function aimsAtNestedControl(event: Event): boolean {
+  if (containsNestedInteractive(event, event.currentTarget)) return true;
+  const path = event.composedPath();
+  return path.slice(0, path.indexOf(event.currentTarget!))
+    .some((node) => (node as { [OWNS_CONTENT_PRESS]?: boolean })[OWNS_CONTENT_PRESS] === true);
+}

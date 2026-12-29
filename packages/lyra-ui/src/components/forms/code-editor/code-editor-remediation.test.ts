@@ -385,11 +385,11 @@ for (const [wrap, resize] of [
 }
 
 
-for (const [wrap, direction] of [['off', 'ltr'], ['off', 'rtl'], ['soft', 'ltr'], ['soft', 'rtl']] as const) {
-  it(`keeps ${wrap}/${direction} end and start carets outside native scrollbars and the pinned gutter`, async () => {
+for (const [wrap, direction, dir = direction] of [['off', 'ltr'], ['off', 'rtl'], ['soft', 'ltr'], ['soft', 'rtl'], ['off', 'rtl', 'ltr']] as const) {
+  it(`keeps ${wrap}/${direction}${dir === direction ? '' : ' (from CSS)'} end and start carets outside native scrollbars and the pinned gutter`, async () => {
     const value = Array.from({ length: 40 }, (_, index) => index === 39 ? 'last line' : 'long source '.repeat(12)).join('\n');
-    const el = await fixture<LyraCodeEditor>(html`<lr-code-editor .wrap=${wrap} dir=${direction} resize="none"
-      style="inline-size: 250px; block-size: 160px" .value=${value}></lr-code-editor>`);
+    const el = await fixture<LyraCodeEditor>(html`<lr-code-editor .wrap=${wrap} dir=${dir} resize="none"
+      style="direction: ${direction}; inline-size: 250px; block-size: 160px" .value=${value}></lr-code-editor>`);
     const frame = el.shadowRoot!.querySelector<HTMLElement>('[part="editor"]')!;
     const marker = el.shadowRoot!.querySelector<HTMLElement>('.editor-caret-measure')!;
     const visible = (): boolean => {

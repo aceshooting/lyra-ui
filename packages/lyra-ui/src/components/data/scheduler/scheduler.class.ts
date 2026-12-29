@@ -438,7 +438,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private itemsMemo?: { events: readonly unknown[]; zone: string; items: SchedulerItem[] };
   private get items(): SchedulerItem[] {
     const events = this.events as readonly unknown[];
-    if (this.itemsMemo?.events !== events || this.itemsMemo.zone !== this.timeZone) {
+    if (!this.itemsMemo || this.itemsMemo.events !== events || this.itemsMemo.zone !== this.timeZone) {
       this.itemsMemo = { events, zone: this.timeZone, items: projectSchedulerItems(Array.isArray(events) ? events : [], this.offset) };
     }
     return this.itemsMemo.items;

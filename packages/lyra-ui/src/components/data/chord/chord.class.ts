@@ -203,7 +203,7 @@ export class LyraChord extends LyraElement<LyraChordEventMap> {
   };
 
   private resolveView() {
-    if (this.memo?.entities === this.entities && this.memo.matrix === this.matrix) return this.memo;
+    if (this.memo && this.memo.entities === this.entities && this.memo.matrix === this.matrix) return this.memo;
     const layout = layoutChord(this.entities, this.matrix);
     const byId = new Map(layout.arcs.map((arc, index) => [arc.id, index] as const));
     const incident = new Map<string, number[]>();

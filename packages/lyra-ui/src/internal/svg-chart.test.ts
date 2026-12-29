@@ -1,5 +1,9 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { svg } from 'lit';
+import '../components/lr-chord.js';
+import '../components/lr-choropleth.js';
+import '../components/lr-sankey.js';
+import '../components/lr-treemap.js';
 import { LyraElement } from './lyra-element.js';
 import { defineElement, tag } from './prefix.js';
 import { SvgChartInteraction } from './svg-chart.js';
@@ -135,3 +139,16 @@ describe('SvgChartInteraction disconnect guards', () => {
     expect(el.shadowRoot!.querySelector('[part="tooltip"]') === null).to.equal(true);
   });
 });
+
+for (const [name, inputs] of [
+  ['lr-chord', ['entities', 'matrix']], ['lr-choropleth', []], ['lr-sankey', ['nodes', 'links']], ['lr-treemap', ['nodes']],
+] as const) {
+  it(`${name} renders while its data and table options are still undefined`, async () => {
+    const stage = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement(name) as LyraElement;
+    for (const input of [...inputs, 'withDataTable', 'dataTableToggle']) Reflect.set(el, input, undefined);
+    stage.append(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.childElementCount).to.be.greaterThan(0);
+  });
+}

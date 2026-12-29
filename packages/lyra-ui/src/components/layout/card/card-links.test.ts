@@ -1,6 +1,8 @@
 import { fixture, expect, html, waitUntil } from "@open-wc/testing";
+import { sendKeys } from '@web/test-runner-commands';
 import "../../lr-card.js";
 import "../../lr-button.js";
+import "../../lr-stat.js";
 import type { LyraCard } from "../../lr-card.js";
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { roundedCenterOf } from '../../../../test/geometry.js';
@@ -342,4 +344,42 @@ it('releases a captured middle press dragged outside the linked card without fol
     await sendMouse({ type: 'up', button: 'middle' });
     expect(navigations).to.equal(0);
   } finally { await resetMouse(); }
+});
+
+it('leaves presses on a nested linked stat, and on a disabled card in a linked stat, alone', async () => {
+  const outer = await fixture<LyraCard>(html`<lr-card href="#card"><lr-stat href="#stat" label="Users" value="42"><span slot="sub">Details</span></lr-stat></lr-card>`);
+  const stat = outer.querySelector('lr-stat')!;
+  await stat.updateComplete;
+  const clicks: string[] = [];
+  const watch = (host: Element) => {
+    const link = host.shadowRoot!.querySelector('a')!;
+    for (const type of ['auxclick', 'click']) link.addEventListener(type, event => { event.preventDefault(); clicks.push(link.hash); });
+  };
+  watch(outer);
+  watch(stat);
+  const content = stat.querySelector('span')!;
+  let captured: boolean | undefined;
+  outer.addEventListener('pointerdown', event => {
+    captured = outer.shadowRoot!.querySelector('a')!.hasPointerCapture(event.pointerId);
+  });
+  try {
+    await sendKeys({ down: 'Shift' });
+    await sendMouse({ type: 'click', position: roundedCenterOf(content) });
+    await waitUntil(() => clicks.length > 0);
+    expect(clicks).to.deep.equal(['#stat']);
+    expect(captured).to.equal(false);
+    await sendKeys({ up: 'Shift' });
+    await sendMouse({ type: 'click', button: 'middle', position: roundedCenterOf(content) });
+    expect(clicks).to.not.include('#card');
+  } finally {
+    await sendKeys({ up: 'Shift' });
+    await resetMouse();
+  }
+
+  const linked = await fixture<HTMLElement>(html`<lr-stat href="#stat" label="Users" value="42"><lr-card slot="sub" href="#inner" disabled><span>Details</span></lr-card></lr-stat>`);
+  await linked.querySelector('lr-card')!.updateComplete;
+  clicks.length = 0;
+  watch(linked);
+  linked.querySelector('span')!.click();
+  expect(clicks).to.deep.equal([]);
 });

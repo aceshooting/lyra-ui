@@ -284,7 +284,7 @@ export class SvgChartInteraction implements ReactiveController {
   render(options: SvgChartOptions): TemplateResult {
     this.released = false;
     const { withDataTable, dataTableToggle } = options;
-    if (this.disclosure?.withDataTable !== withDataTable || this.disclosure.dataTableToggle !== dataTableToggle) {
+    if (!this.disclosure || this.disclosure.withDataTable !== withDataTable || this.disclosure.dataTableToggle !== dataTableToggle) {
       this.expanded = null;
     }
     this.disclosure = { withDataTable, dataTableToggle };

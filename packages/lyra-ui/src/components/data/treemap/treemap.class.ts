@@ -194,7 +194,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     const { width, height } = this.chart.plotSize;
     const labelHeight = this.labelHeight.value;
     const memo = this.memo;
-    if (memo?.nodes === this.nodes && memo.width === width && memo.height === height && memo.labelHeight === labelHeight) return memo;
+    if (memo && memo.nodes === this.nodes && memo.width === width && memo.height === height && memo.labelHeight === labelHeight) return memo;
     const headerHeight = labelHeight * HEADER_SCALE;
     let truncated = Boolean(publicCollectionTruncation(this, 'nodes'));
     let tooSmall = false;

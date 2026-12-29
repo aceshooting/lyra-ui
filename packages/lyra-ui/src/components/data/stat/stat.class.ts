@@ -14,7 +14,7 @@ import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { detectPlatform } from '../../../internal/platform.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
+import { aimsAtNestedControl, OWNS_CONTENT_PRESS } from '../../../internal/nested-interactive.js';
 import {
   writeOptionalSize,
   optionalSizeConverter,
@@ -425,8 +425,13 @@ export class LyraStat extends LyraElement {
     }
   }
 
+  /** @internal */
+  get [OWNS_CONTENT_PRESS](): boolean {
+    return safeLinkHref(this.href) !== null;
+  }
+
   private onLinkedContentClick = (event: Event): void => {
-    if (containsNestedInteractive(event, event.currentTarget)) return;
+    if (aimsAtNestedControl(event)) return;
     if (event.defaultPrevented) return;
     const anchor = this.shadowRoot?.querySelector<HTMLAnchorElement>('[part="base"][href]');
     const view = this.ownerDocument.defaultView;

@@ -19,6 +19,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import {
   FormAssociated,
   isBarredFromValidation,
@@ -936,8 +937,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     const gutterWidth = this.gutter?.getBoundingClientRect().width ?? 0;
     const viewportLeft = frame.left + editor.clientLeft;
     const viewportTop = frame.top + editor.clientTop;
-    const textLeft = viewportLeft + (this.effectiveDirection === 'rtl' ? 0 : gutterWidth);
-    const textRight = viewportLeft + editor.clientWidth - (this.effectiveDirection === 'rtl' ? gutterWidth : 0);
+    const rtl = isRtl(editor);
+    const textLeft = viewportLeft + (rtl ? 0 : gutterWidth);
+    const textRight = viewportLeft + editor.clientWidth - (rtl ? gutterWidth : 0);
     const viewportBottom = viewportTop + editor.clientHeight;
     const left =
       caret.left < textLeft

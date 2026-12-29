@@ -12,6 +12,7 @@ import {
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   finiteCount,
@@ -737,7 +738,7 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
       Math.min(1, (event.clientX - rect.left) / rect.width)
     );
     const logicalFraction =
-      this.effectiveDirection === 'rtl'
+      isRtl(this.rating ?? this)
         ? 1 - physicalFraction
         : physicalFraction;
     const effectiveFraction =
@@ -798,10 +799,9 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || !this.interactive || shouldIgnoreNavigationKey(event)) return;
-    const forwardKey =
-      this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-    const backwardKey =
-      this.effectiveDirection === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+    const rtl = isRtl(this.rating ?? this);
+    const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
+    const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
     if (event.key === forwardKey || event.key === 'ArrowUp') {
       event.preventDefault();
       this.setValue(this.safeValue + this.safePrecision);
