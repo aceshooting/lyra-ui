@@ -638,8 +638,8 @@ test('retains room for new components above the reviewed required-artifact inven
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 34_499_602,
-    headroomBytes: 37_870,
+    reviewedMeasurementBytes: 34_500_769,
+    headroomBytes: 36_703,
     targetAt25PercentBytes: 28_882_563,
   });
 
