@@ -34,6 +34,7 @@ export class MapUpdates {
     const { host, session } = this;
     const { lease, camera, view, controls, anchors, pointer, controlsReadiness, readiness, engine,
       chrome } = session;
+    if (property === 'engine') engine.restoreInitialEngine();
     const currentValue = property === undefined ? undefined : (property in host ? Reflect.get(host, property) : Reflect.get(view, property));
     const valueChanged = property === undefined || !Object.is(previous, currentValue);
     const name = String(property);
@@ -293,6 +294,7 @@ export class MapUpdates {
   prepare(changed: PropertyValues): void {
     const session = this.session;
     const { view, anchors, model, legend, engine } = session;
+    if (!this.host.hasUpdated) engine.loadInitialEngine();
     // Drop the previous provider's warning in the render that replaces it.
     if (changed.has('imageProvider')) view.imageBudgetIssue = false;
     // A disabled coordinate menu closes in this update, never by scheduling another one.

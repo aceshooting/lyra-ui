@@ -303,9 +303,6 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     // running `show()` or `hide()` writes it.
     if (!this.hasUpdated && !this.disclosure.requesting) {
       this.setOpen(normalized);
-      if (this.isConnected && this.peers.connectionSequence > 0) {
-        this.updateBrowserDerivedState(() => this.peers.reconcileInitialPeers());
-      }
       return;
     }
     if (normalized) void this.show();
@@ -650,6 +647,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // A group assigned before definition becomes available only in the first update.
+    if (!this.hasUpdated && this.open) this.seedFirstRenderState(() => this.peers.reconcileInitialPeers());
     // Resolving inherited CSS direction can flush layout. Read it when the popup needs placement.
     const direction = this.open ? this.effectiveDirection : this.positioningDirection;
     this.directionChanged = direction !== this.positioningDirection;
@@ -777,7 +776,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     super.connectedCallback();
     this.peers.onConnect();
     this.interactions.bindHostFocus();
-    this.updateBrowserDerivedState(() => this.peers.reconcileInitialPeers());
+    if (this.hasUpdated) this.peers.reconcileInitialPeers();
     this.syncAnchorIdentityObservation();
     if (!this.id) this.id = this.generatedHostId;
     this.syncInteractionTrigger();

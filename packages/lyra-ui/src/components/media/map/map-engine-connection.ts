@@ -132,6 +132,25 @@ export class MapEngineConnection {
   pendingMapLoad = false;
   mapLoadEmitted = false;
 
+  // Lit restores a property written before registration during the first update. Only that
+  // replay can replace the connection's choice; later writes belong to the next connection.
+  #initialEngine?: { selected: MapHost['engine']; replayed: boolean };
+
+  restoreInitialEngine(): void {
+    const pending = this.#initialEngine;
+    if (pending && !pending.replayed && this.session.updating) {
+      pending.selected = this.host.engine;
+      pending.replayed = true;
+    }
+  }
+
+  loadInitialEngine(): void {
+    const pending = this.#initialEngine;
+    if (!pending || !this.host.isConnected) return;
+    this.#initialEngine = undefined;
+    this.#loadEngine(pending.selected, this.session.connection);
+  }
+
   connect(): void {
     const { host, session } = this;
     const { playback, anchors, lease, scene, view, camera } = session;
@@ -190,6 +209,13 @@ export class MapEngineConnection {
     this.constructionMode = this.initializationMode;
     this.constructionDelay = view.safeInitializationDelay;
     scheduler.connect(this.constructionMode, this.constructionDelay);
+    if (host.hasUpdated) this.#loadEngine(host.engine, generation);
+    else this.#initialEngine = { selected: host.engine, replayed: false };
+  }
+
+  #loadEngine(selected: MapHost['engine'], generation: number): void {
+    const { host, session } = this;
+    const { view } = session;
     // The server renders the loading state, and the engine can settle before the update that adopts
     // that markup, so its result waits for it. A client render applies the result at once.
     const settle = (apply: () => void): void => {
@@ -200,9 +226,12 @@ export class MapEngineConnection {
     const failMissingPeer = (): void => { settle(() => { this.failInitialization('missing-peer'); }); };
     let libraryLoad: ReturnType<typeof loadMaplibre>;
     try {
-      libraryLoad = view.loadLibrary(host.engine);
+      libraryLoad = view.loadLibrary(selected);
     } catch {
-      failMissingPeer();
+      // The first update still has to advance the style generation. Report a synchronous
+      // failure against that generation just like a rejected import.
+      if (session.updating) queueMicrotask(failMissingPeer);
+      else failMissingPeer();
       return;
     }
     void loadMapMarkerRuntimeStyles().catch(() => undefined);
@@ -292,6 +321,7 @@ export class MapEngineConnection {
   /** A same-task move keeps the connection; only state derived from the new ancestry is re-read. */
   private resumeAfterMove(): void {
     const { view, pointer, camera, anchors } = this.session;
+    if (this.host.hasUpdated) this.loadInitialEngine();
     const blocked = view.interactionBlocked;
     pointer.observeState();
     const observer = pointer.observer;
@@ -304,6 +334,7 @@ export class MapEngineConnection {
 
   /** A genuine disconnect's teardown; a same-task DOM move cancels it. */
   #releaseConnection(): void {
+    this.#initialEngine = undefined;
     const { camera, playback, anchors, drawing, lease, scene } = this.session;
     this.session.pendingLoads.cancelAll();
     camera.deferredEpoch += 1;

@@ -366,6 +366,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     // the server's name and reads the header right after it.
     if (this.isFirstUpdate) {
       this.seedFirstRenderState(() => {
+        // Measure once, after Lit restores any mode or breakpoint set before registration.
+        this.measureAllocation();
         this.headingText = this.headerText(this.headerChildren()).text.trim() || undefined;
       });
     }
@@ -473,10 +475,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   override connectedCallback(): void {
     this.connectionSerial += 1;
     super.connectedCallback();
-    // A server render has no allocation to measure, so a hydrating first render keeps its inline
-    // presentation and measures right after it.
     if (this.hasUpdated) this.measureAllocation();
-    else this.seedFirstRenderState(() => this.measureAllocation());
     this.observeAllocation();
     // A reconnect (e.g. a drag-and-drop reparent keeping this same element instance) fires
     // disconnectedCallback then connectedCallback synchronously with no update in between, so

@@ -982,6 +982,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       this.announcementBaseline.images === this.activeImages &&
       this.announcementBaseline.source === this.imageSource;
     if (
+      this.firstUpdateDone &&
       !isConnectionBaseline &&
       this.sourceBindingCurrent &&
       this.open &&

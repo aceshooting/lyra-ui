@@ -457,7 +457,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.requestUpdate('mode', undefined);
+    this.requestUpdate('mode');
     if (!this.hasAttribute('data-state')) this.setAttribute('data-state', this._state);
   }
 

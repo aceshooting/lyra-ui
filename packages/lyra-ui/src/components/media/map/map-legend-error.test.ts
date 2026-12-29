@@ -36,11 +36,7 @@ afterEach(() => fixtureCleanup());
 // indication anything is wrong. Its interrupting announcement belongs in the pre-mounted shared
 // light-DOM sink, not in a shadow-root live region.
 it('renders a visible, accessible error state instead of a blank container when the maplibre-gl peer fails to load', async () => {
-  // Deliberately not using `fixture()` (which connects the element and fires its own real
-  // connectedCallback() immediately): `loadLibrary` must be overridden *before* the element ever
-  // connects, since connectedCallback() calls it unconditionally and synchronously on connect --
-  // same technique box-plot.test.ts uses for the identical "construct detached, stub the loader,
-  // then connect" need.
+  // Install the loader before connecting so the first render uses the missing-peer result.
   const el = document.createElement('lr-map') as unknown as LyraMap;
   el.engine = 'maplibre';
   (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => Promise.resolve(null);

@@ -189,6 +189,9 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   private _disabled = false;
   private reflectingDisabled = false;
   private _selectionMode: LyraToggleGroupSelectionMode = 'multiple';
+  // An assignment made before registration can override the single-mode attribute. Link and
+  // project immediately, but wait for Lit to restore that assignment before releasing toggles.
+  private awaitingMode = typeof Node !== 'undefined' && this.getAttribute('selection-mode') === 'single';
   private _orientation: LyraOrientation = 'horizontal';
   private _size?: LyraSize;
   private _appearance?: LyraToggleAppearance;
@@ -385,6 +388,14 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     super.disconnectedCallback();
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (this.awaitingMode) {
+      this.awaitingMode = false;
+      if (this.selectionMode === 'single') this.seedFirstRenderState(this.syncNow);
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.isConnected) this.syncGroupLabel();
@@ -496,7 +507,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
         if (!this.linked.has(toggle)) toggle.joinGroup(this.link);
       }
       this.linked = current;
-      if (this.selectionMode === 'single') this.keepOnePressed(toggles);
+      if (!this.awaitingMode && this.selectionMode === 'single') this.keepOnePressed(toggles);
       if (this.pendingValue !== undefined && toggles.length > 0) {
         // Held until one of its values names a toggle, like `lr-radio-group`'s pending selection.
         const pending = this.pendingValue;

@@ -31,7 +31,7 @@ export class PopoverPeerController {
   private _connectionSequence = 0;
 
   constructor(
-    readonly host: HTMLElement,
+    readonly host: HTMLElement & { readonly hasUpdated: boolean },
     private readonly hooks: PopoverPeerHooks,
   ) {}
 
@@ -143,6 +143,8 @@ export class PopoverPeerController {
     // An ungrouped dropdown or virtual anchor deliberately has no peer candidates.
     let winner: PopoverPeerController = this;
     for (const peer of this.peers()) {
+      // A pending peer will reconcile its own group once Lit has restored its initial properties.
+      if (peer !== this && !peer.host.hasUpdated) continue;
       if (!peer.host.isConnected || !peer.hooks.open() || !(peer.connectionSequence > 0)) continue;
       peers.push(peer);
       if (peer.connectionSequence > winner.connectionSequence) winner = peer;

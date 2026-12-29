@@ -356,6 +356,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     }
   });
   private allocationMeasured = false;
+  private connectionBreakpoint?: string;
   private allocationInlineSize?: number;
   private allocationBreakpoint?: number;
   private readonly allocationFrame = new OwnedFrame(this);
@@ -409,6 +410,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     this.connectionSerial++;
     super.connectedCallback();
     this.allocationMeasured = false;
+    this.connectionBreakpoint = this.mobileBreakpoint;
     this.measureAllocation();
     this.observeAllocation();
     if (this.hasUpdated && this.autoStickyOffsets) this.observeStickyOffsets();
@@ -484,7 +486,13 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     }
     // A Page connected inside a host whose slots had not rendered yet measured nothing; classify it
     // before the first render so the view is not corrected by a second update.
-    if (!this.hasUpdated && !this.allocationMeasured) this.measureAllocation();
+    if (!this.hasUpdated) {
+      if (!this.allocationMeasured) this.measureAllocation();
+      // Lit may have restored a pre-registration breakpoint since connection. Reuse the width.
+      else if (this.connectionBreakpoint !== this.mobileBreakpoint && this.allocationInlineSize !== undefined) {
+        this.applyMeasuredInlineSize(this.allocationInlineSize);
+      }
+    }
     if (this.view === 'mobile' && this.navOpen && !this.overlayHandle) this.modalSurface.prepare();
     if (this.view !== 'mobile' || !this.navOpen) {
       this.modalSurface.hide();

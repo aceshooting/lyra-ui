@@ -7,7 +7,7 @@ import { hostDescriptionReferences } from '../../../internal/aria-reflection.js'
 import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
 import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { LyraElement, observeLyraHostAttribute } from '../../../internal/lyra-element.js';
+import { LyraElement, noteWrite, observeLyraHostAttribute } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { tag } from '../../../internal/prefix.js';
@@ -311,6 +311,10 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   private standaloneForm: HTMLFormElement | null = null;
   private standaloneName = '';
   private standaloneMissing = false;
+  // On upgrade a checked radio's name may still change when Lit restores an earlier assignment.
+  // Keep the candidate until then, including a checked peer that joined the same set later.
+  private initialSelection: LyraRadio | undefined =
+    typeof Node !== 'undefined' && this.hasAttribute('checked') && this.hasAttribute('name') ? this : undefined;
 
   override get required(): boolean { return super.required; }
   override set required(value: boolean) {
@@ -325,6 +329,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     const next = value ?? '';
     if (old === next) {
       if (!next && this.hasAttribute('name')) this.removeAttribute('name');
+      noteWrite(this, 'name');
       return;
     }
     this._radioName = next;
@@ -671,6 +676,13 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
    *  group's selection decides, an empty string or `null` too; without one, the radio's own `checked` attribute stands. */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.initialSelection) {
+      const selected = this.initialSelection;
+      this.initialSelection = undefined;
+      if (this.checked && this.standaloneRoot) {
+        this.refreshStandaloneSet(this.standaloneRoot, this.standaloneForm, this.standaloneName, selected);
+      }
+    }
     if (typeof Node !== 'undefined') return;
     const group = serverSlotOwner(this, tag('radio-group')) as typeof this.serverGroup;
     if (!group) return;
@@ -764,7 +776,9 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     else if (oldRoot) this.updateValidity();
   }
 
-  private refreshStandaloneSet(root: Document | ShadowRoot, form: HTMLFormElement | null, name: string): void {
+  private refreshStandaloneSet(
+    root: Document | ShadowRoot, form: HTMLFormElement | null, name: string, initial?: LyraRadio,
+  ): void {
     const candidates = 'getElementsByName' in root ? root.getElementsByName(name)
       : root.querySelectorAll(`${tag('radio')},${tag('radio-button')}`);
     const peers: LyraRadio[] = [];
@@ -772,11 +786,16 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       const peer = element as LyraRadio;
       if (peer.standaloneRoot === root && peer.standaloneForm === form && peer.standaloneName === name) peers.push(peer);
     }
-    if (this.checked && peers.includes(this)) {
+    if (!this.initialSelection && this.checked && peers.includes(this)) {
+      const selected = initial?.checked && peers.includes(initial) ? initial : this;
       const nested = uncheckingStandalonePeers;
       uncheckingStandalonePeers = true;
       try {
-        for (const peer of peers) if (peer !== this && peer.checked) peer.setCheckedPreservingDirty(false);
+        for (const peer of peers) {
+          if (peer === selected || !peer.checked) continue;
+          if (!peer.initialSelection) peer.setCheckedPreservingDirty(false);
+          else if (!initial) peer.initialSelection = this;
+        }
       } finally {
         uncheckingStandalonePeers = nested;
       }
