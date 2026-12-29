@@ -12,7 +12,7 @@ import { chartValueFractionDigits, formatChartValue } from '../../../internal/ch
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { styles } from './sparkline.styles.js';
 import { blankNumberConverter, literalSetConverter, normalizedOptionalProperty, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
@@ -61,12 +61,15 @@ function isNumericTypedArray(value: unknown): value is NumericTypedArray {
   }
 }
 
-/** An own data element of a caller array, without invoking accessors or inherited values. */
-function ownSample(values: object, key: string): number {
-  const descriptor = getOwnDataDescriptor(values, key);
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR || typeof descriptor.value !== 'number'
-    ? Number.NaN
-    : descriptor.value;
+/** An own data element of a caller array, without invoking accessors or inherited values. Large
+ *  lists are read on every change, so this asks for the descriptor directly and by number. */
+function ownSample(values: object, key: string | number): number {
+  try {
+    const value: unknown = Object.getOwnPropertyDescriptor(values, key)?.value;
+    return typeof value === 'number' ? value : Number.NaN;
+  } catch {
+    return Number.NaN;
+  }
 }
 
 /** Visits own finite-candidate samples of caller data in ascending index order with bounded work.
@@ -78,7 +81,7 @@ function scanValues(values: object, length: number, visit: (value: number, index
     return;
   }
   if (length <= MAX_DENSE_SCAN) {
-    for (let index = 0; index < length; index++) visit(ownSample(values, String(index)), index);
+    for (let index = 0; index < length; index++) visit(ownSample(values, index), index);
     return;
   }
   let previous = -1;
@@ -150,7 +153,7 @@ function sampleValues(data: string, values: unknown): SparklineSample {
       let min = Number.POSITIVE_INFINITY;
       let max = Number.NEGATIVE_INFINITY;
       while (copy.length < length) {
-        const entry = ownSample(array, String(copy.length));
+        const entry = ownSample(array, copy.length);
         if (!Number.isFinite(entry)) break;
         if (entry < min) min = entry;
         if (entry > max) max = entry;
@@ -358,7 +361,9 @@ function normalizeCurve(value: unknown): LyraSparklineCurve {
  *
  * @customElement lr-sparkline
  * @csspart sparkline - The outer SVG wrapper.
- * @csspart fill - The filled area rendered by `fill-style="solid"` and `fill-style="gradient"`.
+ * @csspart fill - The filled area: a path with `fill-style="solid"`, a group with the gradient and its
+ *   path with `fill-style="gradient"`. Color a gradient through the fill color tokens, on the host or
+ *   on this part; a `fill` property on the part changes only a solid area.
  * @csspart line - The stroked trend path.
  * @csspart status - The visible localized invalid-prepared-input message.
  * @csspart bar - The bars of the additive `mark="bar"` mode: one rectangle per sample, or a single
@@ -845,7 +850,9 @@ export class LyraSparkline extends LyraElement {
     }
     if (showFill && fillStyle === 'gradient') {
       const id = this.#resolvedGradientId();
-      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><defs><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop class="gradient-start" offset="0%"></stop><stop class="gradient-end" offset="100%"></stop></linearGradient><mask id=${`${id}-mask`} maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill=${`url(#${id})`}></rect></mask></defs><path part="fill" d=${paths.fillPath} mask=${`url(#${id}-mask)`}></path><path part="line" d=${paths.path}></path></svg>`;
+      // The gradient sits inside the part, so its stop takes a color token set on the part. A mask
+      // would do the same, but the browser then composites every sparkline on its own.
+      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><g part="fill"><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop class="gradient-start" offset="0%"></stop><stop class="gradient-end" offset="100%"></stop></linearGradient><path d=${paths.fillPath} fill=${`url(#${id})`}></path></g><path part="line" d=${paths.path}></path></svg>`;
     }
     if (showFill) {
       return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><path part="fill" d=${paths.fillPath}></path><path part="line" d=${paths.path}></path></svg>`;

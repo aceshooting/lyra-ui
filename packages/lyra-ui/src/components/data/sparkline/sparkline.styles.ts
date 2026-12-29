@@ -53,13 +53,13 @@ export const styles = css`
     fill: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
     stroke: none;
   }
-  /* The gradient is only the mask of the fill part, which keeps its own color. */
-  .gradient-start {
-    stop-color: white;
+  /* Both ends share the color: SVG would fade toward the black of a transparent end. */
+  .gradient-start,
+  .gradient-end {
+    stop-color: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
     stop-opacity: var(--lr-opacity-muted);
   }
   .gradient-end {
-    stop-color: white;
     stop-opacity: 0;
   }
   [part="bar"] {
@@ -76,15 +76,15 @@ export const styles = css`
       fill: Highlight;
       fill-opacity: 0.35;
     }
-    [part="bar"] {
+    [part="bar"],
+    g[part~="fill"] {
       fill-opacity: 1;
     }
-    [part~="fill"][mask] {
-      fill-opacity: 1;
-    }
+    /* A gradient does not follow the fill above, so its stops take the same system color. */
     .gradient-start,
     .gradient-end {
       forced-color-adjust: none;
+      stop-color: Highlight;
     }
   }
 `;

@@ -47,7 +47,7 @@ it('preserves original x positions and splits linear/natural/step lines and thei
   for (const curve of ['linear','natural','step'] as const) {
     element.curve = curve; element.fillStyle = 'gradient'; await element.updateComplete;
     const line = element.shadowRoot!.querySelector('[part="line"]')!.getAttribute('d')!;
-    const fill = element.shadowRoot!.querySelector('[part="fill"]')!.getAttribute('d')!;
+    const fill = element.shadowRoot!.querySelector('[part="fill"] path')!.getAttribute('d')!;
     expect(line.match(/M/g)).to.have.length(2); expect(fill.match(/Z/g)).to.have.length(2);
   }
   element.dir = 'rtl'; element.curve = 'linear'; await element.updateComplete;

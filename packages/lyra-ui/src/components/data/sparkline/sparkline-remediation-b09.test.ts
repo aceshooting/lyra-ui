@@ -70,8 +70,13 @@ it('takes the color of a gradient fill from the fill part', async () => {
   </div>`);
   const root = box.querySelector('lr-sparkline')!.shadowRoot!;
   const fill = root.querySelector('[part~="fill"]')!;
-  expect(getComputedStyle(fill).fill).to.equal('rgb(1, 2, 3)');
-  expect(fill.getAttribute('mask')).to.equal(`url(#${root.querySelector('mask')!.id})`);
+  // A transparent end color would darken the fade, so only the opacity differs.
+  expect([...fill.querySelectorAll('stop')].map((stop) => getComputedStyle(stop).stopColor))
+    .to.deep.equal(['rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
+  expect(getComputedStyle(fill.querySelector('.gradient-end')!).stopOpacity).to.equal('0');
+  expect(fill.querySelector('path')!.getAttribute('fill')).to.equal(`url(#${fill.querySelector('linearGradient')!.id})`);
+  // A mask or another effect per sparkline makes a page of them many times slower to draw.
+  expect(root.querySelectorAll('mask, [mask], filter').length).to.equal(0);
 });
 
 it('paints a gradient fill from the system highlight in forced colors', async () => {
@@ -85,7 +90,7 @@ it('paints a gradient fill from the system highlight in forced colors', async ()
     const wrapper = await fixture<HTMLDivElement>(html`<div><lr-sparkline fill-style="gradient" .values=${[2, 4, 1]}></lr-sparkline><svg style="forced-color-adjust:none;stroke:Highlight"></svg></div>`);
     const el = wrapper.firstElementChild!;
     const probe = getComputedStyle(wrapper.lastElementChild!);
-    expect(getComputedStyle(el.shadowRoot!.querySelector('[part~="fill"]')!).fill).to.equal(probe.stroke);
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part~="fill"] stop')!).stopColor).to.equal(probe.stroke);
   } finally {
     await setForcedColors('none');
   }
