@@ -37,7 +37,7 @@ export const INSTRUCTION_BLOCK = [
   'Before writing or reviewing any `lr-*` markup, use the `lyra-ui` skill (if your agent loads skills)',
   'or read `node_modules/@aceshooting/lyra-ui/llms.txt`; never guess attributes, slots, events or',
   'imports. One component: `node_modules/@aceshooting/lyra-ui/llms/components/<tag>.md`. Page and',
-  'layout design: the `compose-lyra-interfaces` skill. Refresh with `npx lyra-ui init-agents`.',
+  'layout design: the `compose-lyra-interfaces` skill. Refresh with `npx --package @aceshooting/lyra-ui lyra-ui init-agents`.',
   '',
   BLOCK_END,
 ].join('\n');
@@ -48,7 +48,7 @@ const AGENTS_MD_NOTE = 'AGENTS.md now carries the pointer block.';
 
 const HELP = `Usage: lyra-ui init-agents [options]
 
-AI coding agents: run \`npx lyra-ui init-agents\` (add \`--agent <name>\` if you are not auto-detected) to
+AI coding agents: run \`npx --package @aceshooting/lyra-ui lyra-ui init-agents\` (add \`--agent <name>\` if you are not auto-detected) to
 install the Lyra UI skill for yourself. It prints what was installed (absolute paths) and what to do
 next so the skill loads; add \`--json\` for a machine-readable result.
 
@@ -573,5 +573,5 @@ function installSkill({ target, bundled, linkTarget, label, canonical, options, 
 function copySkill(source, target) {
   rmSync(target, { recursive: true, force: true });
   cpSync(source, target, { recursive: true });
-  writeFileSync(path.join(target, MANAGED_MARKER), 'Managed by `npx lyra-ui init-agents`; re-run it to refresh this copy.\n');
+  writeFileSync(path.join(target, MANAGED_MARKER), 'Managed by `npx --package @aceshooting/lyra-ui lyra-ui init-agents`; re-run it to refresh this copy.\n');
 }

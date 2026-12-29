@@ -18,9 +18,9 @@ dependency on Shoelace or Web Awesome. The tag list lives in `references/index.m
 remembered count.
 
 <!-- plugin-only:start -->
-AI coding agents: run `npx lyra-ui init-agents` (add `--agent <name>` if not auto-detected) to install
+AI coding agents: run `npx --package @aceshooting/lyra-ui lyra-ui init-agents` (add `--agent <name>` if not auto-detected) to install
 this skill for yourself at the installed package's own version; it prints what to do so your agent
-loads it. Humans: `npm i @aceshooting/lyra-ui && npx lyra-ui init-agents` (a terminal prompts for agents).
+loads it. Humans: `npm i @aceshooting/lyra-ui && npx --package @aceshooting/lyra-ui lyra-ui init-agents` (a terminal prompts for agents).
 <!-- plugin-only:end -->
 
 ## Look up the exact API before writing `lr-*` markup
@@ -68,7 +68,7 @@ instead of guessing.
 
 Verify each name in the component file before use.
 
-- Invented `--lr-*` names (silent no-ops) → `npx lyra-ui check-tokens <src>` in the app's check script.
+- Invented `--lr-*` names (silent no-ops) → `npx --package @aceshooting/lyra-ui lyra-ui check-tokens <src>` in the app's check script.
 - `::part()`/`!important`/`shadowRoot` reach-ins (lose hover/press) → the documented token, attribute or slot.
 - App CSS reading `--lr-theme-*` inputs or raw `z-index` → resolved `--lr-color-*` roles, `--lr-layer-*`.
 - Full `theme.css` for one fixed look → `theme-core.css` + that look's sheets + `data-lr-look`.

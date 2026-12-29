@@ -65,7 +65,7 @@ docs/agents/                      detail behind this file's digests
 .storybook/ | .agents/            Storybook docs site | Codex skill links + marketplace metadata
 plugins/lyra-ui/                  AUTHORED skills + commands (single source); shared Codex/Claude
                                   plugin; skills/lyra-ui/references/ GENERATED
-packages/lyra-ui/skills/          GENERATED npm-bundled skills for `npx lyra-ui init-agents`, from
+packages/lyra-ui/skills/          GENERATED npm-bundled skills for `npx --package @aceshooting/lyra-ui lyra-ui init-agents`, from
                                   plugins/lyra-ui (scripts/build-skill-bundle.mjs); refs -> llms/
 skills/*.skill                    packaged skill bundles, GENERATED (all by ./package.sh)
 ```

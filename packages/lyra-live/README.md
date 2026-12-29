@@ -443,7 +443,7 @@ also carries JSDoc in its `.d.ts`.
 
 ## For coding agents
 
-Install this package with both peers, then run `npx lyra-ui init-agents` in the application to
+Install this package with both peers, then run `npx --package @aceshooting/lyra-ui lyra-ui init-agents` in the application to
 install Lyra UI's bundled skills. For an existing installation, use the references under
 `node_modules/@aceshooting/lyra-live/` so they match the installed version:
 

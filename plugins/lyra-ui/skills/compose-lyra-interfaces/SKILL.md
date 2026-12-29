@@ -45,7 +45,7 @@ within an authorized migration or redesign.
    reset, loading/empty/error recovery, 320px allocation, long translated content, RTL arrows,
    reduced motion, forced colors, SSR/hydration where applicable, and optional-peer failure. Run
    automated accessibility checks on populated/open states. Walk the sibling skill's **Pitfalls**
-   list and run `npx lyra-ui check-tokens <source dir>`. Report human visual or assistive-technology
+   list and run `npx --package @aceshooting/lyra-ui lyra-ui check-tokens <source dir>`. Report human visual or assistive-technology
    review only when it actually occurred.
 
 ## Output contract

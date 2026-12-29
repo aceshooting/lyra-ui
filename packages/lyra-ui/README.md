@@ -183,10 +183,10 @@ installed version.
 
 ```bash
 npm install @aceshooting/lyra-ui
-npx lyra-ui init-agents            # --dry-run previews; --agent claude,codex,... if not auto-detected
+npx --package @aceshooting/lyra-ui lyra-ui init-agents            # --dry-run previews; --agent claude,codex,... if not auto-detected
 ```
 
-AI coding agents can run `npx lyra-ui init-agents` themselves (add `--agent <name>` if not
+AI coding agents can run `npx --package @aceshooting/lyra-ui lyra-ui init-agents` themselves (add `--agent <name>` if not
 auto-detected); it prints the installed paths and the step that makes the agent load the skill (add
 `--json` for machine-readable output). In a terminal it asks which agents (Claude Code, Codex,
 OpenCode, Cursor, Gemini CLI, GitHub Copilot, Amp, Windsurf) to set up; agents and CI get the
@@ -194,13 +194,13 @@ detected defaults. It installs the bundled `lyra-ui` and `compose-lyra-interface
 shared `.agents/skills/` plus a link for agents with their own directory (Claude Code:
 `.claude/skills/`), as symlinks into `node_modules` so upgrades refresh them (`--copy`, `--dry-run`,
 `--agents claude,opencode|all`, `--force`), and adds a short marked block to `AGENTS.md` (and
-`CLAUDE.md` if present). Re-running is safe; `npx lyra-ui init-agents --help` lists every option.
+`CLAUDE.md` if present). Re-running is safe; `npx --package @aceshooting/lyra-ui lyra-ui init-agents --help` lists every option.
 Prefer a marketplace? `/plugin marketplace add aceshooting/lyra-ui` then `/plugin install
 lyra-ui@aceshooting` (Claude Code), or `codex plugin marketplace add aceshooting/lyra-ui` then
 `codex plugin add lyra-ui@aceshooting` (Codex). pnpm's "Agent skills awaiting approval" notice is
 safe: `pnpm approve @aceshooting/lyra-ui`.
 
-For a Lyra Live task, install all three packages as shown above, then run `npx lyra-ui init-agents`.
+For a Lyra Live task, install all three packages as shown above, then run `npx --package @aceshooting/lyra-ui lyra-ui init-agents`.
 Read the installed `node_modules/@aceshooting/lyra-live/README.md`, `docs/api.md` and
 `custom-elements.json`; backend integrations also use that package's `docs/protocol.md`,
 `protocol/*.schema.json` and `protocol/fixtures/`. Prefer the installed files when the website
@@ -215,7 +215,7 @@ section). Its component search and API lookup tools are read-only.
 
 ### Check application tokens
 
-From a project with Lyra UI installed, run `npx lyra-ui check-tokens app` or narrow the scan with a quoted glob such as `npx lyra-ui check-tokens 'src/**/*.{css,ts,html}'`. The command checks static `var(--lr-…)` reads (including fallbacks), custom-property declarations, and literal CSSOM property names against the installed design tokens, every documented `--lr-theme-*` input (including those only looks and option presets set), every input a design token reads (such as the subtree lever `--lr-icon-button-size-scope`), component CSS properties, the properties shared treatments document (such as the gemstone selection halo `--lr-gemstone-selected-*`), the custom properties Lyra's own stylesheets declare or read (such as the Glass input `--lr-theme-surface-opacity`, the surface chrome fill `--lr-surface-background` and the native element inputs `--lr-native-*`), and the CSS properties declared by installed companion packages such as `@aceshooting/lyra-gen` and `@aceshooting/lyra-docs`. It reports each unknown name with its file, line, column and nearest known name. Private `--_lr-*` names are ignored. With no arguments it scans the current directory. Directories include CSS, HTML, TS and TSX sources and exclude hidden, dependency and build directories. Exit codes are 0 for a clean scan, 1 for unknown tokens and 2 for input errors.
+From a project with Lyra UI installed, run `npx --package @aceshooting/lyra-ui lyra-ui check-tokens app` or narrow the scan with a quoted glob such as `npx --package @aceshooting/lyra-ui lyra-ui check-tokens 'src/**/*.{css,ts,html}'`. The command checks static `var(--lr-…)` reads (including fallbacks), custom-property declarations, and literal CSSOM property names against the installed design tokens, every documented `--lr-theme-*` input (including those only looks and option presets set), every input a design token reads (such as the subtree lever `--lr-icon-button-size-scope`), component CSS properties, the properties shared treatments document (such as the gemstone selection halo `--lr-gemstone-selected-*`), the custom properties Lyra's own stylesheets declare or read (such as the Glass input `--lr-theme-surface-opacity`, the surface chrome fill `--lr-surface-background` and the native element inputs `--lr-native-*`), and the CSS properties declared by installed companion packages such as `@aceshooting/lyra-gen` and `@aceshooting/lyra-docs`. It reports each unknown name with its file, line, column and nearest known name. Private `--_lr-*` names are ignored. With no arguments it scans the current directory. Directories include CSS, HTML, TS and TSX sources and exclude hidden, dependency and build directories. Exit codes are 0 for a clean scan, 1 for unknown tokens and 2 for input errors.
 
 > **Independent implementation.** Lyra is not affiliated with, endorsed by, or a fork or rebrand of
 > Shoelace or Web Awesome. Selected Web Awesome-compatible components retain documented public names
@@ -429,7 +429,7 @@ release function (safe to call twice); the handle is document-scoped, nestable a
 [`llms/shared.md`](./llms/shared.md)) covers cross-cutting topics, and [`llms/tokens.md`](./llms/tokens.md),
 [`llms/peers.md`](./llms/peers.md) and [`llms/migration.md`](./llms/migration.md) cover tokens, optional peers and
 `wa-*`/`sl-*` rules; `llms-full.txt`, attached to each GitHub release rather than the npm package, concatenates everything. Family files and `llms/shared/*.md` are authored, the rest
-is generated by `pnpm run llms`. `npx lyra-ui init-agents` installs the bundled skills; the `lyra-ui@aceshooting`
+is generated by `pnpm run llms`. `npx --package @aceshooting/lyra-ui lyra-ui init-agents` installs the bundled skills; the `lyra-ui@aceshooting`
 marketplace plugin ships the same content. Contributing to this repo? See
 [`AGENTS.md`](https://github.com/aceshooting/lyra-ui/blob/main/AGENTS.md).
 

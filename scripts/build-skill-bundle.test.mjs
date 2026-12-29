@@ -51,7 +51,7 @@ test('the committed bundle is current, valid and within the size budget', () => 
   assert.deepEqual(problems, []);
   assert.deepEqual(bundleDifferences(files, path.join(repoRoot, 'packages/lyra-ui/skills')), []);
   const bytes = [...files.values()].reduce((sum, text) => sum + Buffer.byteLength(text), 0);
-  assert.ok(bytes < 70_000, `bundle is ${bytes} bytes`);
+  assert.ok(bytes < 71_000, `bundle is ${bytes} bytes`);
   for (const name of ['lyra-ui', 'compose-lyra-interfaces']) {
     const meta = parseFrontmatter(files.get(`${name}/SKILL.md`));
     assert.equal(meta.name, name);

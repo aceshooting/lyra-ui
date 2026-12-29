@@ -227,15 +227,15 @@ the agent reads documentation that matches your `node_modules`:
 
 ```bash
 npm install @aceshooting/lyra-ui
-npx lyra-ui init-agents            # --dry-run previews; --agent claude,codex,... if not auto-detected
+npx --package @aceshooting/lyra-ui lyra-ui init-agents            # --dry-run previews; --agent claude,codex,... if not auto-detected
 ```
 
 It links the bundled `lyra-ui` and `compose-lyra-interfaces` skills into `.agents/skills/` (and
 `.claude/skills/` for Claude Code) and adds a short marked block to `AGENTS.md`. Re-running is safe;
-`npx lyra-ui init-agents --help` lists every option. The installed
+`npx --package @aceshooting/lyra-ui lyra-ui init-agents --help` lists every option. The installed
 `node_modules/@aceshooting/lyra-ui/llms.txt` indexes the same references.
 
-For a Lyra Live task, install all three packages as shown above, then run `npx lyra-ui init-agents`.
+For a Lyra Live task, install all three packages as shown above, then run `npx --package @aceshooting/lyra-ui lyra-ui init-agents`.
 Read `node_modules/@aceshooting/lyra-live/README.md` to choose a mode, `docs/api.md` inside that
 package for exports, and `custom-elements.json` for the element contract. A backend integration
 also uses its `docs/protocol.md`, `protocol/*.schema.json` and `protocol/fixtures/`. Prefer these
@@ -454,7 +454,7 @@ records per-tag results.
 ## Codex and Claude Code plugin
 
 The npm package already bundles both skills and the command playbooks under `skills/`;
-`npx lyra-ui init-agents` installs them into a project (see [Using Lyra with coding agents](#using-lyra-with-coding-agents)).
+`npx --package @aceshooting/lyra-ui lyra-ui init-agents` installs them into a project (see [Using Lyra with coding agents](#using-lyra-with-coding-agents)).
 The repository is also a shared [Codex](https://learn.chatgpt.com/docs/plugins) and
 [Claude Code](https://claude.com/claude-code) plugin marketplace, generated from the same source in
 [`plugins/lyra-ui`](./plugins/lyra-ui), for users who prefer a marketplace install; the marketplace

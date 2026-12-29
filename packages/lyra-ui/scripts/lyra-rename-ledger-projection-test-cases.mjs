@@ -163,7 +163,7 @@ test('the migration reference is generated from the ledger and its deprecation r
   assert.match(reference, /Run the CLI of the installed package after upgrading, within Lyra 21 or to Lyra 22\. It\napplies only the entries the installed release ships/);
   assert.doesNotMatch(reference, /Upgrade to Lyra 22 first/);
   assert.match(reference, /\| Component \| Kind \| Deprecated name \| New name \| Handling \|/);
-  assert.match(reference, /npx lyra-ui-migrate --origin=lyra-v21 --diff src > lyra-v21\.patch/);
+  assert.match(reference, /npx --package @aceshooting\/lyra-ui lyra-ui-migrate --origin=lyra-v21 --diff src > lyra-v21\.patch/);
   assert.match(reference, /`lyra-migrate-reviewed: CODE:name`/);
   assert.match(reference, /\| `RENAME_TARGET_SHARED_REVIEW` \|/);
   assert.match(reference, /\| `<lr-sample-panel>` \| attribute \| `arrow` \| `without-arrow` \| Inverted boolean: static HTML and Lit attributes rewritten, everything else reported \|/);

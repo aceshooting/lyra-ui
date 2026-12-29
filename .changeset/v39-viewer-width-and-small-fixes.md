@@ -4,7 +4,7 @@
 
 - `lr-docx-viewer`, `lr-email-viewer` and `lr-document-preview`: wide content scrolls inside the viewer in a narrow flex row or grid column, instead of widening it.
 - `lr-pdf-viewer`: the list of a drop-down form field uses the surface and text colours of its area, also in a dark area of a light page.
-- `npx lyra-ui check-usage --check-imports` reports missing imports in a file that imports `start` from the autoloader and never calls it, also when the word `start` occurs elsewhere, such as in `slot="start"`.
+- `npx --package @aceshooting/lyra-ui lyra-ui check-usage --check-imports` reports missing imports in a file that imports `start` from the autoloader and never calls it, also when the word `start` occurs elsewhere, such as in `slot="start"`.
 - Development builds name `source-page-number` when an element still has the removed `source-page` attribute.
 - `lr-ebook-viewer`: when location changes, chapter buttons, anchor jumps, searches and links inside the book overlap, the one started last decides the place, however long each takes. A late failure of an older one no longer shows an error, and a search that is still running when another book replaces its own resolves with 0.
 - `lr-archive-viewer`, `lr-calendar-viewer`, `lr-contact-viewer`, `lr-csv-viewer`, `lr-dataset-viewer`, `lr-email-viewer`, `lr-geojson-viewer`, `lr-html-viewer`, `lr-include`, `lr-pptx-viewer` and `lr-spreadsheet-viewer`: when anchor jumps, searches and search steps overlap, the one started last decides the place. A search without a match leaves an earlier jump alone, and a search that is replaced or cleared no longer scrolls.

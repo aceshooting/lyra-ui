@@ -14,7 +14,7 @@ otherwise use the plugin copy.
 <!-- plugin-only:end -->
 
 Upgrading between Lyra majors is a separate task for `/lyra-ui:update`. Run each profile with the
-CLI of the **target** release after upgrading (`npx lyra-ui-migrate --help` lists every profile
+CLI of the **target** release after upgrading (`npx --package @aceshooting/lyra-ui lyra-ui-migrate --help` lists every profile
 supported by the installed version — for example `--origin=lyra-v31`, `--origin=lyra-v32`, and,
 starting in Lyra 39, `--origin=lyra-v38` for Lyra 38 to 39). The
 [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading)
@@ -31,9 +31,9 @@ Shoelace alert listener timing) stay manual.
    `@shoelace-style/shoelace` imports (check `package.json` for the exact specifier). List every
    distinct tag by source library with `file:line` and the installed source version. If neither
    library is present, say so and stop.
-2. **Mechanical pass (optional).** `npx lyra-ui-migrate --diff <path>` shows the edits and
+2. **Mechanical pass (optional).** `npx --package @aceshooting/lyra-ui lyra-ui-migrate --diff <path>` shows the edits and
    writes nothing. Review them against steps 3 and 4 rather than trusting them blindly, then run the
-   same command without `--diff` to apply them. (`npx lyra-ui migrate-wa` is the same tool.) It
+   same command without `--diff` to apply them. (`npx --package @aceshooting/lyra-ui lyra-ui migrate-wa` is the same tool.) It
    changes only exact and fully rewritten inventory mappings and reports the rest with
    source-located warnings; `--check` exits nonzero while rewrites or warnings remain.
 3. **Look up each tag** in its own source's row of `migration.md` (a tag absent from the tables has

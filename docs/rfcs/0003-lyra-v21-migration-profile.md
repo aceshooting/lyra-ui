@@ -206,10 +206,10 @@ major 23, and `since` is no later than `22.0.0`. The unchanged gate adds `remova
 
 ```bash
 # Run the CLI of the installed release, after upgrading. Preview (writes nothing):
-npx lyra-ui-migrate --origin=lyra-v21 --diff src > lyra-v21.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v21 --diff src > lyra-v21.patch
 # Gate (exits 1 while a rewrite or an unacknowledged report remains):
-npx lyra-ui-migrate --origin=lyra-v21 --check --report=lyra-v21.json src
-npx lyra-ui-migrate --origin=lyra-v21 src   # apply
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v21 --check --report=lyra-v21.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v21 src   # apply
 ```
 
 | Option | Status | Behavior |

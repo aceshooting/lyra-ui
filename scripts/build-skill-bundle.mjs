@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates packages/lyra-ui/skills/ (the skills that ship inside the npm package and that
-// `npx lyra-ui init-agents` installs) from the single authored source, plugins/lyra-ui. The plugin
+// `npx --package @aceshooting/lyra-ui lyra-ui init-agents` installs) from the single authored source, plugins/lyra-ui. The plugin
 // keeps its own generated references/ copy for marketplace installs; the bundle instead points at the
 // package's own llms/ directory (`node_modules/@aceshooting/lyra-ui/llms/`), so nothing is duplicated.
 //

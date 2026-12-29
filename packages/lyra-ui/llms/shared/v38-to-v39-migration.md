@@ -240,11 +240,14 @@ Many elements now load the elements inside them only when they need them. If you
 inner element without importing it, it stays empty and **no error appears**. List the missing imports:
 
 ```bash
-npx lyra-ui check-usage --check-imports src
+npx --package @aceshooting/lyra-ui lyra-ui check-usage --check-imports src
 ```
 
 The same command reports removed events, properties and slots that templates still use, with their new names where
 available. Use the migration tool for listeners added by scripts.
+
+Always name the package as shown here: the bare npm name `lyra-ui` belongs to somebody else. In a workspace, run the
+command in the package that depends on Lyra UI.
 
 An import anywhere in the scanned files counts for all of them. If your application has several pages or loads parts
 on demand, run the command for the files of each one.

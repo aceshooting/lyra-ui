@@ -567,3 +567,15 @@ describe('bundled skills of this checkout', () => {
     assert.match(migrate.stdout, /Usage: lyra-ui-migrate/u);
   });
 });
+
+test('published commands name the scoped package, because the bare npm name belongs to somebody else', () => {
+  const plugin = '../../../plugins/lyra-ui/';
+  for (const file of [
+    '../README.md', '../llms/00-llms-txt-intro.md', '../llms/shared/imports-and-registration.md',
+    '../llms/shared/v38-to-v39-migration.md', 'init-agents.mjs', 'lib/lyra-rename-reference.mjs', '../../../README.md',
+    `${plugin}skills/lyra-ui/SKILL.md`, ...['frontend', 'migrate', 'review', 'update'].map((name) => `${plugin}commands/${name}.md`),
+  ]) {
+    const unscoped = readFileSync(path.join(scriptsDir, file), 'utf8').match(/npx (?:-y |--yes )?lyra-ui.*/g);
+    assert.equal(unscoped, null, file);
+  }
+});
