@@ -154,8 +154,10 @@ own retry for those axes. A re-picked current choice writes nothing, so no `lr-c
 popover (the design dialog with `launcher-collapse="compact"`) and moves focus to the gemstones. Pass an
 anchor, for example the trigger of an overflow menu, to open the popover beside that element and return
 focus to it on close; this also works while the panel itself is hidden, for example by `display: none`
-in a narrow layout, but not inside a hidden ancestor. It resolves to `false` when nothing opened: while
-disabled, in panel layout, or without the `accent` axis. `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
+in a narrow layout, but not inside a hidden ancestor, and moves nothing around the panel. The popover
+closes when the panel or the anchor leaves the document. It resolves to `false` when nothing opened: while
+disabled, in panel layout, without the `accent` axis, or when the anchor (without one, the panel's own
+button) is not visible. `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
 active control inside the style panel, if any. `retry(axis?:
 LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style

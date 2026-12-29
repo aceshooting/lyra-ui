@@ -1,6 +1,7 @@
 import { html, nothing, svg, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { callerFormatted } from '../../../internal/caller-format.js';
+import { optionalLiteralSetConverter } from '../../../internal/converters.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
@@ -50,6 +51,7 @@ const KIND_ICON: Readonly<Record<ActivityEntryKind, () => SVGTemplateResult>> = 
   tool: toolIcon,
   subagent: agentIcon,
 };
+const ACTIVITY_ENTRY_KIND = optionalLiteralSetConverter(Object.keys(KIND_ICON) as ActivityEntryKind[]);
 
 /** The variant dot's `part` list: the shared `variant-dot` name plus a variant-specific one. Shadow
  *  Parts forbids an attribute selector after `::part()`, so
@@ -89,7 +91,7 @@ function statusPart(status: ToolStatus): string {
 
 export interface ActivityEntryView {
   readonly expanded: ReadonlySet<string>;
-  /** Entries whose body was shown once; it stays in the document while collapsed. */
+  /** Entries whose body was shown once; it stays in the document while collapsed, until `entries` changes. */
   readonly opened: ReadonlySet<string>;
   readonly renderText?: (entry: ActivityEntry) => TemplateResult;
   readonly renderDetail?: (entry: ActivityEntry) => TemplateResult;
@@ -119,11 +121,11 @@ export function renderActivityEntry(
   const variant = entry.variant ?? 'neutral';
   const dotPart = variantDotPart(variant);
   const text = view.renderText ? callerFormatted(view.renderText, [entry], () => entry.text) : entry.text;
-  const kindIcon = entry.kind && KIND_ICON[entry.kind];
+  const kind = ACTIVITY_ENTRY_KIND.normalize(entry.kind);
   const status = isToolCallStatus(entry.status) ? entry.status : undefined;
   const duration = safeDurationMs(entry.durationMs);
   const line = html`<span part="entry-icon" aria-hidden="true"
-      >${entry.icon ? entry.icon : kindIcon ? kindIcon() : html`<span part=${dotPart} data-variant=${variant}></span>`}</span
+      >${entry.icon ? entry.icon : kind ? KIND_ICON[kind]() : html`<span part=${dotPart} data-variant=${variant}></span>`}</span
     >
     <span part="entry-text" data-lr-virtual-list-link>${text}</span>
     ${status
@@ -149,13 +151,13 @@ export function renderActivityEntry(
   const expanded = view.expanded.has(entry.id);
   const detail = (): TemplateResult => html`<div part="entry-detail entry-detail-text">${entry.detail}</div>`;
   // hit-area-exempt: the full-width row takes its minimum size from `activityRow`.
-  return html`<div part="entry entry-disclosure" role=${ownRole ? 'listitem' : nothing} data-variant=${variant}>
+  return html`<div part="entry entry-disclosure" data-entry-id=${entry.id} role=${ownRole ? 'listitem' : nothing} data-variant=${variant}>
     <button part="entry-header" type="button" aria-expanded=${expanded ? 'true' : 'false'} @click=${() => { view.toggle(entry.id); }}>
       <span part=${expanded ? 'entry-toggle entry-toggle-expanded' : 'entry-toggle'} aria-hidden="true">${chevronIcon()}</span>
       ${line}
     </button>
     ${view.opened.has(entry.id)
-      ? html`<div part="entry-body" data-entry-id=${entry.id} ?hidden=${!expanded}>
+      ? html`<div part="entry-body" ?hidden=${!expanded}>
           ${!hasDetail
             ? nothing
             : view.renderDetail

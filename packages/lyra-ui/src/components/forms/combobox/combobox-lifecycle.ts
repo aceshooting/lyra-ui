@@ -22,6 +22,7 @@ import type { PositioningStrategyState } from '../../../internal/positioning-str
 import { revealRow } from '../../../internal/reveal-row.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraAppearance } from '../../../internal/variants.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { handleComboboxKeyDown, meetsComboboxMinimumQuery } from './combobox-keyboard.js';
 import { ComboboxListbox } from './combobox-listbox.js';
 import { ComboboxOptionCatalog } from './combobox-option-catalog.js';
@@ -151,6 +152,7 @@ export class ComboboxLifecycleController {
 
   explicitInputValue = false;
   textEdited = false;
+  private readonly inputWriteGuard = new VetoWriteGuard();
   rawOpen = false;
   clickRows: readonly ComboboxSourceRow[] = [];
 
@@ -273,7 +275,18 @@ export class ComboboxLifecycleController {
       () => this.sourceErrorShown,
       () => {
         if (this.catalog.commitsText && this.textEdited && !this.interactionBarred) {
-          this.selectionActions.commitText(state.query);
+          const mark = this.inputWriteGuard.open();
+          if (this.selectionActions.commitText(state.query)) return;
+          this.textEdited = false;
+          if (this.explicitInputValue && this.inputWriteGuard.touchedSince(mark)) {
+            // Close without clearing the replacement text supplied by the listener.
+            this.closeCleanupPending = false;
+            host.open = false;
+          } else if (!host.open) {
+            // Escape may already have closed the popup, leaving no close update to clear the draft.
+            this.finalizeCloseState();
+            host.requestUpdate();
+          }
         }
       },
     );
@@ -358,6 +371,7 @@ export class ComboboxLifecycleController {
   }
 
   setInputValue(next: string): void {
+    markVetoGuardWrite(this.inputWriteGuard);
     this.explicitInputValue = true;
     this.state.query = next ?? '';
     const input = this.host.input;
@@ -371,6 +385,7 @@ export class ComboboxLifecycleController {
     const input = this.host.input;
     if (!input) return;
     setNativeRangeText(input, replacement, start, end, selectMode);
+    markVetoGuardWrite(this.inputWriteGuard);
     this.explicitInputValue = true;
     this.state.query = input.value;
     this.state.activeIndex = -1;
@@ -570,7 +585,7 @@ export class ComboboxLifecycleController {
       if ((this.hidesStaleSourceResults || this.serverRequests) && changed.get('open') !== undefined) {
         abort = this.sourceController.abortOnStaleClose();
       }
-      this.finalizeCloseState();
+      if (this.closeCleanupPending) this.finalizeCloseState();
     }
     if (changed.has('source')) {
       abort = this.sourceController.resetForSourceChange() ?? abort;
@@ -830,7 +845,6 @@ export class ComboboxLifecycleController {
   }
 
   private finalizeCloseState(): void {
-    if (!this.closeCleanupPending) return;
     this.closeCleanupPending = false;
     this.state.activeIndex = -1;
     if (!this.host.multiple) {

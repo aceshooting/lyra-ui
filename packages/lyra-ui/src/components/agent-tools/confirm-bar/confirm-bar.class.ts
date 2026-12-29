@@ -217,12 +217,17 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  * @cssprop [--lr-confirm-bar-radius=var(--lr-radius)] - Frame corner radius.
  * @cssprop [--lr-confirm-bar-heading-font-size=inherit] - Heading font size.
  * @cssprop [--lr-confirm-bar-heading-font-weight=var(--lr-font-weight-semibold)] - Heading font weight.
+ * @cssprop [--lr-confirm-bar-justify=flex-end (footer) | normal (compact row)] - `justify-content` of the
+ *   buttons in `[part='footer']`, and of the whole row while `size` is `s` or smaller. In a narrow bar
+ *   the buttons fill the footer instead.
  * @cssprop [--lr-confirm-bar-bg=var(--lr-color-surface)] - Resting background of `[part='base']`.
  * `frame="plain"` still paints transparent.
  * @cssprop [--lr-confirm-bar-compact-padding=var(--lr-space-s)] - Padding of `[part='base']` while
  * `size` is `s` or smaller. Accepts any padding shorthand. Overridden entirely by `frame="plain"`.
  * @cssprop [--lr-confirm-bar-compact-gap=var(--lr-space-s)] - Gap between the row's items while
  * `size` is `s` or smaller.
+ * @cssprop [--lr-confirm-bar-compact-inline-size=auto] - Inline size of `[part='base']` while `size` is
+ *   `s` or smaller; `100%` fills a host that is wider than its content.
  * @cssprop --lr-decision-positive-color - Shared approved status color.
  * @cssprop --lr-decision-negative-color - Shared denied status color.
  * @cssprop [--lr-confirm-bar-approved-color=var(--lr-color-success)] - `[part='status']` text/icon

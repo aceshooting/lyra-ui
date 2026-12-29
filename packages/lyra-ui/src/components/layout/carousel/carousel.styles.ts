@@ -142,6 +142,34 @@ export const styles = css`
     display: contents;
   }
 
+  /* The slides overflow the track's end padding. Place a zero-width item flush with
+     the last slide, then resolve its extension against the scroll container so a
+     percentage hint uses the same dimensions as the snap padding. */
+  .track-end {
+    flex: none;
+    margin-inline-start: calc(-1 * var(--slide-gap, var(--lr-space-m)));
+    visibility: hidden;
+  }
+
+  .track-end::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inline-size: var(--scroll-hint, 0);
+  }
+
+  [data-orientation="vertical"] .track-end {
+    margin-inline-start: 0;
+    margin-block-start: calc(-1 * var(--slide-gap, var(--lr-space-m)));
+  }
+
+  [data-orientation="vertical"] .track-end::after {
+    inset-block: auto;
+    inset-inline: 0;
+    inline-size: auto;
+    block-size: var(--scroll-hint, 0);
+  }
+
   /* A looping page that runs past the last slide shows the first slides themselves, one round
      further along the track, and their copies stand in their own place. The exchange itself is
      never animated, whatever transition the slide has. */

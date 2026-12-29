@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 24 parts, 73 custom properties — see `@csspart`/`@cssprop` below
-- **Tokens by part** (prefer these over a `::part()` rule) `code-block`: `--lr-code-block-tab-size`, `--lr-markdown-code-bg`, `--lr-markdown-code-block-color`, `--lr-markdown-code-block-font-size`, `--lr-markdown-code-block-line-height`, `--lr-markdown-code-block-padding`, `--lr-markdown-code-block-radius`; `content`: `--lr-markdown-font-mono`, `--lr-markdown-max-height`; `table`: `--lr-markdown-table-header-bg`
+- **Themeable via** 24 parts, 76 custom properties — see `@csspart`/`@cssprop` below
+- **Tokens by part** (prefer these over a `::part()` rule) `code-block`: `--lr-code-block-tab-size`, `--lr-markdown-code-bg`, `--lr-markdown-code-block-color`, `--lr-markdown-code-block-font-size`, `--lr-markdown-code-block-line-height`, `--lr-markdown-code-block-overflow`, `--lr-markdown-code-block-padding`, `--lr-markdown-code-block-radius`; `content`: `--lr-markdown-font-mono`, `--lr-markdown-max-height`; `table`: `--lr-markdown-table-header-bg`
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -93,7 +93,8 @@ uses for its own `[part="body"]`.
   raw-HTML `<img>` and `<input type="image">` become their alt text, `<picture>` sources and SVG
   `<image>`/`<feImage>` are removed, MathML `<mglyph>` becomes its alt text, `<audio>` and `<video>`
   lose their sources, tracks and `poster`, a table its `background`, and an
-  SVG shape any attribute that names an external resource, such as `mask`. `sanitize` mode always removes
+  SVG shape any attribute that names an external resource, such as `mask`. An SVG element other than a
+  link keeps `href` and `xlink:href` only for a `#fragment` of the same document. `sanitize` mode always removes
   authored `<style>` elements; `trusted` mode does not inspect authored CSS. Changing it
   re-renders. Pair it with the default `sanitize` mode for language-model output:
   `<lr-markdown without-images></lr-markdown>`.
@@ -127,7 +128,8 @@ uses for its own `[part="body"]`.
 - `internalLinkPrefix: string = ''` (attribute `internal-link-prefix`) — when set, a rendered link
   whose `href` _attribute_ (not the browser-resolved `.href` property) starts with this prefix is
   routed through `lr-link-activate` on an unmodified primary click. Modified clicks and clicks
-  already handled by another listener keep their normal behavior. An empty prefix disables routing.
+  already handled by another listener keep their normal behavior. Links in SVG (`href` or
+  `xlink:href`) and MathML are routed too. An empty prefix disables routing.
 - `headingOffset: number = 0` (attribute `heading-offset`) — added to every rendered heading's
   source `token.depth` before emitting `<h${depth}>` (e.g. `heading-offset="2"` renders a source `#`
   as `<h3>`); clamped to `[1, 6]` so a source `######` with a positive offset stays at `<h6>` rather
@@ -307,7 +309,8 @@ every heading; a leading heading keeps none), `--lr-markdown-heading-margin-bloc
 `--lr-markdown-heading-4-font-size` (default `var(--lr-size-1em)`) — together these restate the
 browser scale — `--lr-markdown-heading-font-weight`
 (default `var(--lr-font-weight-bold)`), `--lr-markdown-heading-color` (default `inherit`, so
-headings take the content colour), `--lr-markdown-link-color` (default `var(--lr-color-brand)`)
+headings take the content colour), `--lr-markdown-heading-letter-spacing` (default `inherit`),
+`--lr-markdown-link-color` (default `var(--lr-color-brand)`)
 and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-link-text-decoration` (default `underline`),
 `--lr-markdown-blockquote-border-color` (default `var(--lr-color-border-subtle)`),
 `--lr-markdown-blockquote-border-width` (default `var(--lr-border-width-thick)`),
@@ -394,7 +397,9 @@ other surface that reads the shared brand-quiet token), `--lr-markdown-code-bloc
 (overrides the background of plain fenced code independently, including in a dark palette), `--lr-markdown-code-padding` (default
 `var(--lr-size-0-125rem) var(--lr-size-0-3125rem)` — inline `code` span padding),
 `--lr-markdown-code-radius` (default `calc(var(--lr-radius) * 0.5)` — inline `code` span border
-radius), `--lr-markdown-code-block-padding` (default `var(--lr-space-s) var(--lr-space-m)` — the
+radius), `--lr-markdown-inline-code-border` (default `0` — inline `code` span border shorthand),
+`--lr-markdown-code-block-overflow` (one `overflow` keyword for both axes of the fenced `code-block`;
+unset, a long line scrolls inline), `--lr-markdown-code-block-padding` (default `var(--lr-space-s) var(--lr-space-m)` — the
 fenced `code-block` surface's padding), `--lr-markdown-code-block-radius` (default `var(--lr-radius)`
 — the fenced `code-block` surface's border radius), `--lr-markdown-table-header-bg` (default
 `var(--lr-color-brand-quiet)` — background of every rendered `[part="table"]` header cell),

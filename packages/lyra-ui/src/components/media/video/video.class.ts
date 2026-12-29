@@ -54,7 +54,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayFocusEvent } from '../../../internal/focus-relay.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { reportFailedSource } from '../../../internal/failed-source.js';
-import { HeldPlayback } from '../../../internal/held-playback.js';
+import { commitFirstUpdate, HeldPlayback } from '../../../internal/held-playback.js';
 import type { ThumbnailCue } from './video-thumbnails.js';
 import { VideoThumbnailLoader } from './video-thumbnail-loader.js';
 import { styles } from './video.styles.js';
@@ -888,12 +888,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   private readonly heldPlay = new HeldPlayback(() => this.mediaSignature());
 
-  /** Hydrates a served player, so that a play request finds its video element. Returns a promise only
-   *  while that first update has to wait, for its code say. */
-  private commitHydration(): Promise<unknown> | undefined {
-    if (!this.hydratingRender || !this.isConnected || this.committingUpdate || this.hasAttribute('defer-hydration')) return undefined;
-    const held = this.scheduleUpdate();
-    return this.hasUpdated || !held ? undefined : held;
+  private commitFirstUpdate(): Promise<unknown> | undefined {
+    return commitFirstUpdate(this, this.committingUpdate, () => this.scheduleUpdate());
   }
 
   private preparePlayback(): void {
@@ -906,11 +902,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   /** Applies pending media and playback preferences before returning the exact native play promise.
-   *  Resolves without playing while the player is not in a document. A server-rendered player that is
-   *  still loading its code starts once it has hydrated. */
+   *  Resolves without playing while the player is not in a document. A player whose first render
+   *  waits for its code or a style sheet starts after it. */
   play(): Promise<void> {
     if (!this.isConnected) return Promise.resolve();
-    const held = this.commitHydration();
+    const held = this.commitFirstUpdate();
     if (held) return this.heldPlay.after(held, () => this.play());
     this.preparePlayback();
     return this.mediaController.play();
@@ -1050,7 +1046,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Plays when paused and pauses when playing. */
   togglePlay(): void {
     if (this.heldPlay.pending) return this.pause();
-    const held = this.commitHydration();
+    const held = this.commitFirstUpdate();
     if (held) return void this.heldPlay.after(held, () => this.togglePlay());
     this.preparePlayback();
     if (this.videoEl?.paused ?? true) this.playFromControl();

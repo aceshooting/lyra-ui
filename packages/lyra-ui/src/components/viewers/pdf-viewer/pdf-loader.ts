@@ -76,6 +76,8 @@ export interface PdfDocumentOptions {
   cMapUrl?: string;
   cMapPacked?: boolean;
   standardFontDataUrl?: string;
+  /** Pixels of the largest image that is decoded; a larger one is left out of its page. */
+  maxImageSize?: number;
 }
 
 export interface PdfJsApi {

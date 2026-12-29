@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Kilépés a teljes képernyőből: {label}',
   widgetExpandToFullscreen: 'Kibontás teljes képernyőre',
   widgetExpandToFullscreenWithLabel: '{label} kibontása teljes képernyőre',
+  menuBack: 'Vissza: {label}',
   skipToContent: 'Ugrás a tartalomhoz',
   dashboardGridLabel: 'Irányítópult-rács',
   dashboardCellCollisionRejected: '{label} nem helyezhető ide, mert átfedésben van egy másik cellával.',

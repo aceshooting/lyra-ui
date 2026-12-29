@@ -18,7 +18,9 @@ export class ChipsTrayController implements ReactiveController {
   private readonly region: ScrollRegionController;
   private readonly sizes: OwnedResizeObserver;
   private readonly frame: OwnedFrame;
-  private tray?: HTMLElement;
+  private tray?: HTMLElement | undefined;
+  /** The observed `field`. */
+  private shared?: HTMLElement | undefined;
   private chips?: Set<Element>;
   private added?: Element;
 
@@ -43,11 +45,22 @@ export class ChipsTrayController implements ReactiveController {
   hostUpdated(): void {
     const tray = this.find() ?? undefined;
     if (tray === this.tray) return;
+    this.release();
     this.tray = tray;
     if (!tray) return;
     tray.addEventListener('slotchange', this.onSlotChange);
     tray.addEventListener('focusin', this.onFocusIn);
     this.onSlotChange();
+  }
+
+  /** Lets go of the tray and the field that another placement of the chips replaces. */
+  private release(): void {
+    const { tray, shared } = this;
+    tray?.removeEventListener('slotchange', this.onSlotChange);
+    tray?.removeEventListener('focusin', this.onFocusIn);
+    for (const box of [tray, shared]) if (box) this.sizes.unobserve(box);
+    shared?.parentElement?.removeAttribute('data-chips-above');
+    this.shared = undefined;
   }
 
   hostDisconnected(): void {
@@ -65,7 +78,8 @@ export class ChipsTrayController implements ReactiveController {
       if (this.chips) this.added = chip;
     }
     // A composer without chips observes nothing.
-    for (const box of [this.tray, this.field()]) {
+    this.shared = this.field() ?? undefined;
+    for (const box of [this.tray, this.shared]) {
       if (!box) continue;
       if (chips.size > 0) this.sizes.observe(box);
       else this.sizes.unobserve(box);

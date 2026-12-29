@@ -4,6 +4,7 @@ import './markdown-editor.js';
 import './date-input.js';
 import './date-picker.js';
 import './period-picker.js';
+import './locale-picker.js';
 import './phone-input.js';
 import './rubric-form.js';
 import './swatch-picker.js';

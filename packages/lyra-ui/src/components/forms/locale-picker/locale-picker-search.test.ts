@@ -50,6 +50,26 @@ describe('lr-locale-picker optional text filtering', () => {
     await resetMouse();
   });
 
+  it('activates the first native alias found after a delayed lookup and commits it with Enter', async () => {
+    const original = Intl.DisplayNames.prototype.of;
+    Intl.DisplayNames.prototype.of = tag => tag;
+    try {
+      const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker searchable without-flags
+        locale="en" value="en" .locales=${[{ tag: 'en', label: 'English' }, { tag: 'el', label: 'Greek' }]}>
+      </lr-locale-picker>`);
+      await openSearch(el);
+      await filter(el, 'ε');
+      expect(tags(el)).to.deep.equal(['el']);
+      expect(activeTag(el)).to.equal('el');
+      await sendKeys({ press: 'Enter' });
+      await el.updateComplete;
+      expect(el.value).to.equal('el');
+      expect(el.shadowRoot!.querySelector('[part="trigger-label"]')?.textContent?.trim()).to.equal('Greek');
+    } finally {
+      Intl.DisplayNames.prototype.of = original;
+    }
+  });
+
   it('preserves browser shortcuts on the trigger and search input', async () => {
     const el = await create();
     const key = () => new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true, cancelable: true });

@@ -66,8 +66,6 @@ export const MAX_ALL_DAY_LANES = 3;
 /** Shortest keyboard-grid row in minutes: shorter slots still snap drags, but the grid's
  *  accessibility tree stays at quarter hours (96 rows a day) instead of 288. */
 export const MIN_GRID_MINUTES = 15;
-/** Pointer travel, in CSS pixels, before a press on an event becomes a move. */
-export const DRAG_THRESHOLD = 4;
 
 export interface SchedulerItem {
   readonly key: string;
@@ -159,7 +157,7 @@ export interface SchedulerCursor {
 
 export interface SchedulerGesture {
   /** The element that takes pointer capture once the press is a drag. */
-  readonly target: HTMLElement;
+  readonly element: HTMLElement;
   readonly kind: SchedulerChangeKind;
   readonly pointerId: number;
   readonly x: number;

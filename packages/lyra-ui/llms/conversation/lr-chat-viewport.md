@@ -84,13 +84,16 @@ unread divider to the top of the view, returning `false` when `unreadStartIndex`
 range; does not re-engage `follow`. `scrollToTop(options?)` — scrolls to the start of the transcript
 and releases `follow`. `scrollToMessage(target, options?)` — scrolls a message into view and releases
 `follow`; returns `false` and does nothing when the transcript does not hold it. `target` is an element of the
-transcript, also deep inside a wrapper around the messages, an index as in `unreadStartIndex`, or a message id: the `id` of a slotted element, the
+transcript, also deep inside a wrapper around the messages, an index (`items` row, slotted element, or, when one element wraps all messages, child of it), or a message id: the `id` of a slotted element, the
 row key of a slotted virtual list (`keyFunction` with `items`, `indexOfKey` of an indexed `source`). `options` are
 `block: 'start' | 'end' | 'nearest' = 'start'` (the edge of the scroll area the message is aligned to) and `behavior: ScrollBehavior = 'smooth'`; `'instant'` jumps even where a style sets `scroll-behavior: smooth`, as in all four scroll methods. Only the
 transcript scrolls, never the page. A message that has no height yet is waited for
 only shortly: it is scrolled to when it gets one within two seconds. Neither method emits `lr-follow-change`, and
 `follow` stays off where they end, even at the end of the transcript; it resumes when the view later
-moves down to the end.
+moves down to the end. `observeVisibleRange(callback)` — calls `callback` with
+`{ start, end }`, the first and last message in view counted as in `scrollToMessage()`, at once and
+whenever they change, or with `null` while none is in view; returns the function that ends it. The
+messages in view are only looked up while somebody observes them.
 
 **Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
 change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct

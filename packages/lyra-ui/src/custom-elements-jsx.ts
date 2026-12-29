@@ -730,6 +730,8 @@ export type LyraTraceTreeReactProps = LyraReactElementProps<'lr-trace-tree'>;
 
 export type LyraTranscriptFeedReactProps = LyraReactElementProps<'lr-transcript-feed'>;
 
+export type LyraTranscriptMinimapReactProps = LyraReactElementProps<'lr-transcript-minimap'>;
+
 export type LyraTransferListReactProps = LyraReactElementProps<'lr-transfer-list'>;
 
 export type LyraTransferManagerReactProps = LyraReactElementProps<'lr-transfer-manager'>;
@@ -1117,6 +1119,7 @@ export interface LyraReactIntrinsicElements {
   'lr-tour': LyraTourReactProps;
   'lr-trace-tree': LyraTraceTreeReactProps;
   'lr-transcript-feed': LyraTranscriptFeedReactProps;
+  'lr-transcript-minimap': LyraTranscriptMinimapReactProps;
   'lr-transfer-list': LyraTransferListReactProps;
   'lr-transfer-manager': LyraTransferManagerReactProps;
   'lr-tree': LyraTreeReactProps;

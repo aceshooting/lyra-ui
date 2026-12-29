@@ -1,7 +1,10 @@
 import { activeFill, focusRing, formControlIconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { formControlRowActionFill } from '../../../internal/form-control.styles.js';
 import { css } from 'lit';
+
+const rowActionFill = formControlRowActionFill(css`--lr-input-control-height`);
 
 /** `<lr-input>`'s password reveal button. Only `lr-input` has a password type, so the number, time
  *  and recurrence fields sharing `input.styles.ts` never load it. Painted like the clear action. */
@@ -16,7 +19,7 @@ export const styles = css`
     color: var(--lr-input-action-color, var(--lr-color-text-quiet));
     padding: var(--lr-space-xs);
     ${formControlIconHitTarget}
-    block-size: 100%;
+    ${rowActionFill}
     line-height: var(--lr-line-height-none);
     font-size: var(--lr-font-size-m);
     ${interactiveTransition}

@@ -92,7 +92,7 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   `'off'`. An HTTP(S) link with `download` is reported by `lr-link-activate` like any other, because
   browsers ignore `download` across origins. Every other address is blocked. The other built-in
   viewers and the fallback preview show addresses as text. A click with or without a modifier key, a
-  middle click and Enter are all reported, also on `area` and SVG links. The viewer's own download
+  middle click and Enter are all reported, also on `area`, SVG and MathML links. The viewer's own download
   link is not. A custom renderer that opens windows or adds a frame handles those links itself.
   Instance-level `.strings` overrides are likewise forwarded and kept synchronized onto the active registered renderer as well as the shell
   dialog and fallback preview.

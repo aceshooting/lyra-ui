@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Ondoka kwenye skrini nzima: {label}',
   widgetExpandToFullscreen: 'Panua hadi skrini nzima',
   widgetExpandToFullscreenWithLabel: 'Panua {label} hadi skrini nzima',
+  menuBack: 'Rudi nyuma: {label}',
   skipToContent: 'Ruka hadi kwenye maudhui',
   dashboardGridLabel: 'Gridi ya dashibodi',
   dashboardCellCollisionRejected: '{label} haiwezi kuwekwa hapo kwa sababu inafunika kisanduku kingine.',

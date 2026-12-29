@@ -732,6 +732,8 @@ export type LyraTraceTreeSvelteProps = LyraSvelteElementProps<'lr-trace-tree'>;
 
 export type LyraTranscriptFeedSvelteProps = LyraSvelteElementProps<'lr-transcript-feed'>;
 
+export type LyraTranscriptMinimapSvelteProps = LyraSvelteElementProps<'lr-transcript-minimap'>;
+
 export type LyraTransferListSvelteProps = LyraSvelteElementProps<'lr-transfer-list'>;
 
 export type LyraTransferManagerSvelteProps = LyraSvelteElementProps<'lr-transfer-manager'>;
@@ -1119,6 +1121,7 @@ export interface LyraSvelteElements {
   'lr-tour': LyraTourSvelteProps;
   'lr-trace-tree': LyraTraceTreeSvelteProps;
   'lr-transcript-feed': LyraTranscriptFeedSvelteProps;
+  'lr-transcript-minimap': LyraTranscriptMinimapSvelteProps;
   'lr-transfer-list': LyraTransferListSvelteProps;
   'lr-transfer-manager': LyraTransferManagerSvelteProps;
   'lr-tree': LyraTreeSvelteProps;
@@ -1488,6 +1491,7 @@ export interface LyraElementTagNameMap {
   'lr-tour': LyraComponentTypeMap['lr-tour']['element'];
   'lr-trace-tree': LyraComponentTypeMap['lr-trace-tree']['element'];
   'lr-transcript-feed': LyraComponentTypeMap['lr-transcript-feed']['element'];
+  'lr-transcript-minimap': LyraComponentTypeMap['lr-transcript-minimap']['element'];
   'lr-transfer-list': LyraComponentTypeMap['lr-transfer-list']['element'];
   'lr-transfer-manager': LyraComponentTypeMap['lr-transfer-manager']['element'];
   'lr-tree': LyraComponentTypeMap['lr-tree']['element'];

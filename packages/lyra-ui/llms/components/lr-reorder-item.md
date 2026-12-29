@@ -9,6 +9,6 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 6 parts, 5 custom properties — see `lr-reorder-list.md`
+- **Themeable via** 6 parts, 7 custom properties — see `lr-reorder-list.md`
 - **Documented with** `lr-reorder-list`: see [lr-reorder-list.md](./lr-reorder-list.md).
 - [Shared guides](../index.md#library-wide-topics)

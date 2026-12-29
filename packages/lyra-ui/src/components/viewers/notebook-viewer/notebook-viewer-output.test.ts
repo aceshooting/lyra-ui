@@ -255,6 +255,26 @@ describe('notebook document links', () => {
     expect(events).to.have.length(3);
   });
 
+  it('gives a formula that is a link the same policy as any other link', async () => {
+    const source = '<math><mtext href="/formula">x</mtext></math> <math><mi href="/other">y</mi><mo>+</mo></math>';
+    const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${{ ...notebook, cells: [{ cell_type: 'markdown', source }] }}></lr-notebook-viewer>`);
+    const rows = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!;
+    const markdown = (): ShadowRoot | null | undefined => rows.querySelector('lr-markdown')?.shadowRoot;
+    await waitUntil(() => markdown()?.querySelector('mtext') && markdown()!.querySelector('[href]') === null, 'no address is left on a formula');
+    const links = [...markdown()!.querySelectorAll('mtext, mi')];
+    const events: string[] = [];
+    el.addEventListener('lr-link-activate', event => events.push((event as CustomEvent<{ href: string }>).detail.href));
+    const activate = (): boolean[] => links.map(link => !link.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true })));
+    expect(activate()).to.deep.equal([true, true]);
+    expect(events).to.deep.equal(['/formula', '/other'].map(path => new URL(path, document.baseURI).href));
+    expect(links.map(link => link.getAttribute('role'))).to.deep.equal(['link', 'link']);
+    expect(markdown()!.querySelector('mo')!.hasAttribute('role')).to.equal(false);
+    el.links = 'off';
+    await waitUntil(() => links.every(link => !link.hasAttribute('role')));
+    expect(activate()).to.deep.equal([true, true]);
+    expect(events.length).to.equal(2);
+  });
+
   it('keeps off and invalid modes passive across Markdown replacement and rejects unsafe destinations', async () => {
     const { el, list } = await mount();
     const events: string[] = [];

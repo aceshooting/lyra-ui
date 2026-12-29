@@ -7,7 +7,7 @@ const long = 'Research primary sources for the regional market overview and the 
 const run = (label: string): SubagentRun => ({ id: 'a', label, status: 'running' });
 
 const hoveredTitle = (label: HTMLElement): string | null => {
-  label.dispatchEvent(new PointerEvent('pointerenter'));
+  label.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }));
   return label.getAttribute('title');
 };
 
@@ -53,6 +53,33 @@ describe('lr-subagent-panel truncate', () => {
       expect(hoveredTitle(label)).to.equal(null);
     });
   }
+
+  it('has a title only while a mouse or pen is over a cut label', async () => {
+    const { el, label } = await render(long, 240, true, true, 'ltr');
+    label.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'touch' }));
+    expect(label.hasAttribute('title'), 'touch').to.equal(false);
+    expect(hoveredTitle(label)).to.equal(long);
+    label.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(label.hasAttribute('title'), 'after the pointer left').to.equal(false);
+
+    hoveredTitle(label);
+    const other = long.replace('Research', 'Compare');
+    const rename = (text: string) => { el.navigationRuns = [{ ...run(text), href: '#a' }]; };
+    for (const [name, change, title] of [
+      ['another long label', () => rename(other), other],
+      ['a short label', () => rename('Research'), null],
+      ['the long label again', () => rename(long), long],
+      ['no truncate', () => { el.truncate = false; }, null],
+    ] as const) {
+      change();
+      await el.updateComplete;
+      expect(label.getAttribute('title'), name).to.equal(title);
+    }
+    el.truncate = true;
+    await el.updateComplete;
+    el.parentElement!.style.inlineSize = '1200px';
+    expect(hoveredTitle(label), 'a wide panel').to.equal(null);
+  });
 
   it('cuts nested, selected and unlinked navigation rows beside their details', async () => {
     const el = await fixture<LyraSubagentPanel>(html`

@@ -27,6 +27,19 @@ describe('lr-task-list virtual rows', () => {
     expect(mounted(el)).to.equal(5);
   });
 
+  it('fills a tall viewport before any scroll, and follows its size', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 1400px; overflow: auto">
+      <lr-task-list .maxNodes=${5_000} .items=${items(1_500)}></lr-task-list></div>`);
+    const el = scroller.querySelector('lr-task-list')!;
+    const expected = (): number => Math.ceil(scroller.clientHeight / el.shadowRoot!.querySelector<HTMLElement>('[part="item"]')!.offsetHeight) + 8;
+    for (const size of [1400, 2400, 240]) {
+      scroller.style.blockSize = `${size}px`;
+      await twoFrames();
+      await waitUntil(() => mounted(el) === expected(), `the rows do not fit a viewport of ${size}px`);
+    }
+    expect(scroller.scrollTop).to.equal(0);
+  });
+
   it('stops listening to the scrolling ancestor when a tree source takes over', async () => {
     const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
       <lr-task-list .maxNodes=${5_000} .items=${items(1_500)}></lr-task-list></div>`);

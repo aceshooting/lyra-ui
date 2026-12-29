@@ -349,6 +349,7 @@ export const AUTOLOADER_TAGS = [
   'lr-tour',
   'lr-trace-tree',
   'lr-transcript-feed',
+  'lr-transcript-minimap',
   'lr-transfer-list',
   'lr-transfer-manager',
   'lr-tree',
@@ -718,6 +719,7 @@ export type AutoloadableTagName =
   | 'lr-tour'
   | 'lr-trace-tree'
   | 'lr-transcript-feed'
+  | 'lr-transcript-minimap'
   | 'lr-transfer-list'
   | 'lr-transfer-manager'
   | 'lr-tree'

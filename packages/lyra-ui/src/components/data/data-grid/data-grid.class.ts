@@ -12,6 +12,7 @@ import {
   repairReflectedAttribute,
   declaredDefaultConverter,
   optionalStringConverter,
+  viewAccessors,
 } from '../../../internal/converters.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -431,6 +432,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   protected static override readonly immutableEventDetails = DATA_GRID_IMMUTABLE_EVENTS;
   protected static override readonly identityEventDetailProperties = DATA_GRID_IDENTITY_EVENT_PROPERTIES;
+  static override properties = {
+    ...viewAccessors('selectedRows'),
+  };
+
   static override styles = [LyraElement.styles, missingNoticeStyles, sizes, srOnly, styles];
 
   static { installDeprecatedAliases(); }

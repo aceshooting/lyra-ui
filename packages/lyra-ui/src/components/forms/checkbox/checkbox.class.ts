@@ -22,7 +22,7 @@ import { styles } from './checkbox.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { requestFromComposite, requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import { isActionableElement } from '../../../internal/focus-navigation.js';
+import { hasNestedAction } from '../../../internal/actionable-element.js';
 import { CheckedFormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { deferClick } from '../../../internal/deferred-click.js';
@@ -486,17 +486,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   }
 
   private onClick = (event: MouseEvent): void => {
-    const owner = this[VALIDITY_ANCHOR]();
-    for (const target of event.composedPath()) {
-      if (target === event.currentTarget) break;
-      if (
-        target &&
-        typeof target === 'object' &&
-        (target as Node).nodeType === 1 &&
-        target !== owner &&
-        isActionableElement(target as Element)
-      ) return;
-    }
+    if (event.defaultPrevented || hasNestedAction(event, this[VALIDITY_ANCHOR]())) return;
     this.toggle();
   };
 

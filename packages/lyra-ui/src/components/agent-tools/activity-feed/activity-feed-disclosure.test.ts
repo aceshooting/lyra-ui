@@ -4,6 +4,8 @@ import '../../lr-tool-call-block.js';
 import '../../lr-thinking-panel.js';
 import type { ActivityEntry, LyraActivityFeed } from '../../lr-activity-feed.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 const entries: ActivityEntry[] = [
@@ -28,7 +30,7 @@ const rows = (el: LyraActivityFeed): ParentNode =>
   el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot ?? el.shadowRoot!;
 const header = (el: LyraActivityFeed, text: string) =>
   [...rows(el).querySelectorAll<HTMLButtonElement>('[part="entry-header"]')].find((button) => button.textContent!.includes(text))!;
-const body = (el: LyraActivityFeed, id: string) => rows(el).querySelector<HTMLElement>(`[data-entry-id="${id}"]`);
+const body = (el: LyraActivityFeed, id: string) => rows(el).querySelector<HTMLElement>(`[data-entry-id="${id}"] > [part="entry-body"]`);
 const settled = async (el: LyraActivityFeed): Promise<void> => {
   await el.updateComplete;
   await el.shadowRoot!.querySelector('lr-virtual-list')?.updateComplete;
@@ -111,6 +113,68 @@ for (const virtualized of [false, true]) {
     expect(shadowFocusTarget(el)?.getAttribute('part') ?? (rows(el) as ShadowRoot).activeElement?.getAttribute('part')).to.equal('entry-header');
   });
 }
+
+const link = () => html`<a href="#x">Open</a>`;
+const [, plan, agent] = entries as [ActivityEntry, ActivityEntry, ActivityEntry];
+const [c1, c2] = agent.children!;
+const focusRepairs: readonly [name: string, id: string, inHeader: boolean, change: (el: LyraActivityFeed) => void, target: string][] = [
+  ['renderDetail loses the control', 'plan', false, (el) => { el.renderDetail = () => html`<b>Done</b>`; }, 'Planned'],
+  ['renderDetail is cleared', 'empty', false, (el) => { el.renderDetail = undefined; }, 'feed'],
+  ['a child loses its detail', 'c2', false, (el) => { el.entries = [plan, { ...agent, children: [c1!, { ...c2!, detail: undefined }] }]; }, 'Reviewed'],
+  ['a child with focus on its header leaves', 'c2', true, (el) => { el.entries = [plan, { ...agent, children: [c1!] }]; }, 'Reviewed'],
+  ['the whole entry leaves', 'c2', false, (el) => { el.entries = [plan]; }, 'feed'],
+];
+for (const virtualized of [false, true]) {
+  for (const [name, id, inHeader, change, target] of focusRepairs) {
+    it(`keeps focus at the nearest surviving header when ${name} (${virtualized ? 'virtualized' : 'plain'})`, async () => {
+      const el = await feed(virtualized, [plan, agent, { id: 'empty', text: 'Empty', detail: '' }]);
+      el.renderDetail = link;
+      el.expandedEntryIds = ['plan', 'agent', 'c2', 'empty'];
+      await settled(el);
+      (inHeader ? header(el, 'Ran') : body(el, id)!.querySelector('a')!).focus();
+      change(el);
+      await settled(el);
+      const expected = target === 'feed' ? el.shadowRoot!.querySelector('[part="header"]')! : header(el, target);
+      await waitUntil(() => expected.matches(':focus'), `focus on ${target}`);
+    });
+  }
+}
+
+it('forgets a closed body when the entries change and keeps an open one', async () => {
+  const el = await feed();
+  el.expandedEntryIds = ['plan', 'agent'];
+  await settled(el);
+  el.expandedEntryIds = ['agent'];
+  await settled(el);
+  const kept = body(el, 'agent');
+  const asked: string[] = [];
+  el.renderDetail = (entry) => { asked.push(entry.id); return html`${entry.text}`; };
+  el.entries = [{ id: 'plan', text: 'Next run', detail: 'b' }, agent];
+  await settled(el);
+  expect([asked, body(el, 'plan') === null, body(el, 'agent') === kept]).to.deep.equal([[], true, true]);
+});
+
+for (const virtualized of [false, true]) {
+  it(`paints the quiet texts in the row color while a key presses the row (${virtualized ? 'virtualized' : 'plain'})`, async function () {
+    const el = await feed(virtualized);
+    const button = header(el, 'Planned');
+    await focusByKeyboard(button);
+    try {
+      await sendKeys({ down: 'Space' });
+      // Not every engine matches :active for a key press.
+      if (!button.matches(':active')) this.skip();
+      await waitUntil(() => getComputedStyle(button.querySelector('[part="entry-duration"]')!).color === getComputedStyle(button).color, 'the pressed color');
+    } finally {
+      await sendKeys({ up: 'Space' });
+    }
+  });
+}
+
+it('treats an unknown kind as unset', async () => {
+  const list = ['constructor', 'toString', 'bogus'].map((kind) => ({ id: kind, text: kind, kind }) as unknown as ActivityEntry);
+  const el = await feed(false, list);
+  expect(rows(el).querySelectorAll('[part="entry-icon"] [part~="variant-dot"]').length).to.equal(3);
+});
 
 it('gives every kind its glyph without a status and shows the word of a stopped step', async () => {
   const kinds = ['reasoning', 'narration', 'tool', 'subagent'] as const;

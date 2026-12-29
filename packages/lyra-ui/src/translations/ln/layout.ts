@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Longwa na écran mobimba: {label}',
   widgetExpandToFullscreen: 'Kolisá tii écran mobimba',
   widgetExpandToFullscreenWithLabel: 'Kolisá {label} na écran mobimba',
+  menuBack: 'Zonga sima: {label}',
   skipToContent: 'Kende mbala moko na makambo',
   dashboardGridLabel: 'Grille ya tablo ya bokambi',
   dashboardCellCollisionRejected: '{label} ekoki te kotiamaka kuna mpo ekoti na cellule mosusu.',

@@ -1,8 +1,10 @@
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { createOptionalPeerLoader, hasPeerMethods, type HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
+import type { MammothImages, MammothOptions } from './docx-conversion-limits.js';
 
 export interface MammothApi {
-  convertToHtml(input: { arrayBuffer: ArrayBuffer }): Promise<{
+  readonly images?: MammothImages;
+  convertToHtml(input: { arrayBuffer: ArrayBuffer }, options?: MammothOptions): Promise<{
     value: string;
     messages: unknown[];
   }>;

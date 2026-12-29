@@ -86,6 +86,22 @@ describe('<lr-gantt> pointer', () => {
     expect([detail.resourceId, detail.previousResourceId]).to.deep.equal(['ben', 'ana']);
   });
 
+  for (const view of ['tasks', 'resources']) {
+    it(`drops a bar of the ${view} view where the pointer is released, not where it last moved`, async () => {
+      const el = await mountGantt(editable(view));
+      const spec = bar(el, 'spec')!;
+      const point = center(spec);
+      const row = view === 'resources' ? center(root(el).querySelector('[data-row="1"] [part="chart"]')!).y : point.y;
+      const moved = oneEvent(el, 'lr-task-move-request');
+      pointer(spec, 'pointerdown', point.x, point.y);
+      pointer(spec, 'pointermove', point.x + Math.round(unitPx(el)), point.y);
+      pointer(spec, 'pointerup', point.x + Math.round(unitPx(el) * 3), row);
+      const detail = (await moved).detail as GanttMoveDetail;
+      expect(detail.startDay).to.equal('2026-03-05');
+      if (view === 'resources') expect(detail.resourceId).to.equal('ben');
+    });
+  }
+
   it('abandons a drag on pointercancel, lost capture, Escape and disconnect without an event', async () => {
     const el = await mountGantt(editable());
     let requests = 0;

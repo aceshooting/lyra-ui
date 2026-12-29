@@ -26,6 +26,32 @@ const status = (step: LyraStep): string =>
   step.shadowRoot!.querySelector('[part="status"]')!.textContent!.trim();
 
 describe('lr-stepper child mode', () => {
+  it('ignores a canceled activation of a data-driven step', async () => {
+    const el = await fixture<LyraStepper>(html`<lr-stepper .steps=${[{ stepId: 'cart', label: 'Cart', state: 'current' }]}></lr-stepper>`);
+    const step = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="step"]')!;
+    let selects = 0;
+    el.addEventListener('lr-step-select', () => { selects++; });
+    el.addEventListener('click', event => event.preventDefault(), { once: true, capture: true });
+    step.click();
+    expect(selects).to.equal(0);
+    step.click();
+    expect(selects).to.equal(1);
+  });
+
+  it('does not request a jump from a canceled child click', async () => {
+    const el = await fixture<LyraStepper>(three(true));
+    await waitUntil(() => stepsOf(el)[0]!.active);
+    const target = stepsOf(el)[1]!;
+    let requests = 0;
+    el.addEventListener('lr-before-step-change', () => { requests++; });
+    target.addEventListener('click', event => event.preventDefault(), { once: true });
+    target.click();
+    expect(requests).to.equal(0);
+    target.click();
+    expect(el.active).to.equal('shipping');
+    expect(requests).to.equal(1);
+  });
+
   it('numbers its lr-step children and marks the first as current', async () => {
     const el = await fixture<LyraStepper>(three());
     await el.updateComplete;

@@ -563,3 +563,24 @@ it('keeps every label of an adjacent run on one line', async () => {
   expect(heights[1]).to.be.closeTo(heights[0]!, 0.5);
   expect(heights[2]).to.be.closeTo(heights[0]!, 0.5);
 });
+
+it('keeps the value of a group whose radios are parsed after it over their checked attribute', async () => {
+  const group = document.createElement('lr-radio-group') as LyraRadioGroup;
+  group.setAttribute('value', 'a');
+  const append = (value: string, checked: boolean): void => {
+    group.insertAdjacentHTML('beforeend', `<lr-radio value="${value}"${checked ? ' checked' : ''}>${value}</lr-radio>`);
+  };
+  const state = (): unknown[] => [group.value, ...[...group.querySelectorAll('lr-radio')].map((radio) => radio.checked)];
+  document.body.append(group);
+  try {
+    append('a', false);
+    append('b', true);
+    await settle(group);
+    expect(state()).to.deep.equal(['a', true, false]);
+    append('c', true);
+    await settle(group);
+    expect(state(), 'a checked radio added later').to.deep.equal(['c', false, false, true]);
+  } finally {
+    group.remove();
+  }
+});

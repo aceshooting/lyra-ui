@@ -33,6 +33,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import {
   activateOverlay,
+  type OverlayActivationOptions,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
@@ -44,7 +45,7 @@ import {
   scheduleDeferredFocusReturn,
   targetNearRemoved,
 } from '../../../internal/deferred-focus-return.js';
-import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { focusFirstAvailable, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { ResponsivePanelPopover } from './responsive-panel-popover.js';
 import { styles } from './responsive-panel.styles.js';
 import { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
@@ -375,7 +376,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   );
   private readonly popoverSurface = new ResponsivePanelPopover(this, {
     panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null,
-    opener: () => this.lastTrigger,
+    focusReturn: () => this.focusReturn(),
     unplaceable: () => this.close(),
   });
   private readonly headerObserver = new OwnedMutationObserver(this, () => {
@@ -513,17 +514,18 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     }
     if (changed.has('open') && !this.open) {
       const opener = this.lastTrigger;
+      const targets = this.returnTargets(opener);
       this.lastTrigger = undefined;
-      if (!wasEngaged && opener) {
+      if (!wasEngaged && targets.length > 0) {
         const active = activeFocusFromHost(this);
         if (active && composedContains(this, active)) {
-          if (!focusFirstAvailable([opener, ...closedOverlayTargetsFor(opener)])) {
-            if (!opener.isConnected) focusFirstAvailable(targetNearRemoved(opener, this));
+          if (!focusFirstAvailable([...targets, ...targets.flatMap(closedOverlayTargetsFor)])) {
+            if (opener && !opener.isConnected) focusFirstAvailable(targetNearRemoved(opener, this));
           }
           if (this.isConnected) {
             scheduleDeferredFocusReturn({
               host: this,
-              candidates: () => [opener],
+              candidates: () => this.returnTargets(opener),
               isCurrent: () => !this.open,
             });
           }
@@ -678,15 +680,30 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
         this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null,
       onEscape: () => this.close('escape'),
       onBackdrop: () => this.close('backdrop'),
-      restoreFocusTo: this.lastTrigger ?? null,
+      ...this.focusReturn(),
       lockScroll: true,
       suspendWhenUnrendered: true,
-      // Covers an opener the host only re-shows after the close.
+    });
+  }
+
+  /** Where focus returns, by preference. A popover prefers its control, also in its narrow shape. */
+  private returnTargets(opener: HTMLElement | undefined): HTMLElement[] {
+    if (this.shape === 'popover') return this.popoverSurface.returnTargets(opener);
+    return opener ? [opener] : [];
+  }
+
+  private focusReturn(): Pick<OverlayActivationOptions, 'restoreFocusTo' | 'deferredReturn'> {
+    return {
+      restoreFocusTo: this.shape === 'popover'
+        ? () => this.returnTargets(this.lastTrigger).find((target) => isComposedFocusAvailable(target)) ?? null
+        : this.lastTrigger ?? null,
+      // Covers a target the host only re-shows after the close.
       deferredReturn: () => {
         const opener = this.lastTrigger;
-        return opener ? { candidates: () => [opener], isCurrent: () => !this.open } : undefined;
+        if (this.returnTargets(opener).length === 0) return undefined;
+        return { candidates: () => this.returnTargets(opener), isCurrent: () => !this.open };
       },
-    });
+    };
   }
 
   private deactivateOverlayChrome(restoreFocus = true): void {

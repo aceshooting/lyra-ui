@@ -3,6 +3,19 @@ import { TypeAheadBuffer, type TypeAheadMemo } from './type-ahead-buffer.js';
 import { foldSearchText } from './search-haystack.js';
 
 describe('type-ahead buffer', () => {
+  it('keeps the original prefix and repeated-key fallback after the live buffer clears', () => {
+    const buffer = new TypeAheadBuffer(document.createElement('div'));
+    buffer.add('b', 'en');
+    buffer.add('b', 'en');
+    const pending = buffer.snapshot();
+    buffer.clear();
+    buffer.add('a', 'en');
+    const rows = ['Beta', 'Alpha', 'Bravo'];
+    expect(pending.match(rows, 0, row => row, 'en')).to.equal(2);
+    expect(buffer.match(rows, 0, row => row, 'en')).to.equal(1);
+    buffer.clear();
+  });
+
   it('matches from after the active row and skips unavailable matches', () => {
     const host = document.createElement('div');
     const buffer = new TypeAheadBuffer(host);

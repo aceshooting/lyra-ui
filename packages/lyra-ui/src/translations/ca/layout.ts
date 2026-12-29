@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Surt de la pantalla completa: {label}',
   widgetExpandToFullscreen: 'Amplia a pantalla completa',
   widgetExpandToFullscreenWithLabel: 'Amplia {label} a pantalla completa',
+  menuBack: 'Enrere: {label}',
   skipToContent: 'Salta al contingut',
   dashboardGridLabel: 'Graella del tauler de control',
   dashboardCellCollisionRejected: '{label} no es pot col·locar aquí perquè se superposa amb una altra cel·la.',

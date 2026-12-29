@@ -143,13 +143,14 @@ slide too and the reduced-motion flattening of the shared `--lr-duration-*` toke
 
 ---
 
-The drawer inherits the dialog's opt-in `fullscreen-narrow` attribute (a viewport narrower than 40rem fills the screen) and `--lr-dialog-divider-color`. `--lr-dialog-max-height` and `--lr-dialog-viewport-inset` have no effect on a drawer: use `--lr-drawer-height` for a top or bottom drawer, and `--lr-drawer-inset` for the gap of a `floating` one.
+The drawer inherits the dialog's opt-in `fullscreen-narrow` attribute (a viewport narrower than 40rem fills the screen) and `--lr-dialog-divider-color`. `--lr-dialog-max-height` and `--lr-dialog-viewport-inset` have no effect on a drawer: use `--lr-drawer-height` for a top or bottom drawer, and `--lr-drawer-inset` for the gap of a `floating` one. `--lr-dialog-radius` has no effect either: use `--lr-drawer-radius`.
 
 Further custom properties:
 
 - `--lr-dialog-body-overflow` (default `auto`): `overflow` of the body region, for example `hidden` when slotted content manages its own scrolling.
 - `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`): Text colour of the drawer panel.
 - `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`): Inherited dialog close-button tokens.
+- `--lr-dialog-close-size` (default `var(--lr-icon-button-size)`, never below `1.5rem`) and `--lr-dialog-close-radius` (default `var(--lr-overlay-radius, var(--lr-radius-container))`): Inherited size and corner radius of the close button alone.
 - `--lr-drawer-close-color` (default `var(--lr-dialog-close-color, var(--lr-color-text-quiet))`), `--lr-drawer-close-hover-color` (default `var(--lr-dialog-close-hover-color, var(--lr-color-brand))`) and `--lr-drawer-close-hover-bg` (default `var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))`): Drawer-scoped close-button foreground and hover/press background tokens; win over `--lr-dialog-close-*` without cascading `--lr-icon-button-*` into slotted body controls.
 - `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-border`, `--lr-icon-button-hover-border` and `--lr-icon-button-active-border`: The shared icon-button tokens also paint the close button. Set on the drawer or an ancestor, they reach slotted icon buttons too.
 - `--lr-dialog-header-bg` (default `transparent`): Background of the header row.

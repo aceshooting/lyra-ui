@@ -662,23 +662,14 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
     this.syncHostSemantics();
   }
 
-  /** Idempotent, and an arrow so it can be handed straight to `addEventListener`. */
-  private markInteracted = (): void => {
-    this.setInteracted(true);
-  };
-
   /** `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered. */
   private markBlurInteracted = (): void => {
     if (isLiveDisabled(this)) return;
-    this.markInteracted();
+    this.setInteracted(true);
   };
 
   private setValue(next: number): void {
     if (!this.interactive) return;
-    // Reached only from the click and keydown handlers, so any call here is a user gesture —
-    // marked before the no-op guard below, since clicking the star already selected is still
-    // interaction even though it changes nothing.
-    this.markInteracted();
     const clamped = clampSteppedValue(next, 0, this.safeMax, this.safePrecision);
     // Compared with the rating the control shows: an out-of-range or non-finite raw `value` is
     // already displayed and submitted at its clamped bound, so re-committing that bound is a no-op.
@@ -694,6 +685,7 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
           // A listener that narrows `max` or changes `precision` can make the proposal impossible.
           if (!this.interactive || clampSteppedValue(next, 0, this.safeMax, this.safePrecision) !== clamped) return;
           committed = true;
+          this.setInteracted(true);
           this.value = clamped;
           const detail = { value: this.value };
           emitValueEvents(this, 'input', detail, detail => this.emit('lr-input', detail));
@@ -702,6 +694,8 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
       });
       // Refused, or resolved by the listener itself: nothing was committed here.
       if (!committed) return;
+    } else {
+      this.setInteracted(true);
     }
     // Every interactive commit reports, including the re-commit of the current rating that
     // `lr-change` is defined to stay silent for. See the class doc's `lr-activate` entry.

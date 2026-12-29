@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'မျက်နှာပြင်အပြည့်မှ ထွက်ရန်: {label}',
   widgetExpandToFullscreen: 'မျက်နှာပြင်အပြည့် ချဲ့ရန်',
   widgetExpandToFullscreenWithLabel: '{label} ကို မျက်နှာပြင်အပြည့် ချဲ့ရန်',
+  menuBack: 'နောက်သို့: {label}',
   skipToContent: 'အကြောင်းအရာသို့ ကျော်သွားရန်',
   dashboardGridLabel: 'ဒက်ရှ်ဘုတ် ဇယားကွက်',
   dashboardCellCollisionRejected: 'အခြားအကွက်တစ်ခုနှင့် ထပ်နေသောကြောင့် {label} ကို ထိုနေရာတွင် ထား၍မရပါ။',

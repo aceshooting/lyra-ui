@@ -415,6 +415,8 @@ background, the mobile overlay presentation; kept separate from `--lr-app-rail-b
 `--lr-app-rail-overlay-color` since the panel is deliberately themed as a modal surface, not the
 docked rail chrome). `--lr-app-rail-header-padding` and `--lr-app-rail-footer-padding` (both default
 `var(--lr-space-m)`) retune `[part="header"]`/`[part="footer"]`'s padding independently.
+`--lr-app-rail-footer-max-block-size` (default `none`) caps the footer; set `--lr-app-rail-footer-overflow`
+(default `visible`) to `auto` beside it, so that a longer footer scrolls on its own.
 `--lr-app-rail-header-min-block-size` (default `auto`, the property's own initial value, so unset leaves the height natural) reserves a minimum height for `[part="header"]`, for content that
 mounts or resizes asynchronously. `--lr-app-rail-nav-padding` and `--lr-app-rail-nav-gap` (default `var(--lr-space-s)`/`var(--lr-space-xs)`) retune `[part="nav"]`'s own padding and inter-item gap — the rail's vertical rhythm. Plus shared
 tokens (`--lr-color-border`, `--lr-color-border-subtle`,

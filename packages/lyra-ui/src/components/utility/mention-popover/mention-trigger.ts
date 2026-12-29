@@ -1,6 +1,7 @@
 import { mentionBindings } from './mention-binding.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
-import { composedContains } from '../../../internal/composed-tree.js';
+import { composedContains, ownerView } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import type { LyraMentionItem, LyraMentionPopover } from './mention-popover.class.js';
 
@@ -80,7 +81,8 @@ export interface LyraMentionTriggerOptions {
   requireMatches?: boolean | undefined;
   /**
    * Optional candidates, or a function asked for them each time this trigger opens the list. The
-   * popover's items and filter can also be updated directly, for example once a request ends.
+   * function runs again when focus returns to an active trigger after leaving the field and list
+   * or switching windows. You can also update the popover's items and filter directly.
    */
   items?: readonly LyraMentionItem[] | (() => readonly LyraMentionItem[]) | undefined;
 }
@@ -237,6 +239,76 @@ export function attachMentionTrigger(
     : attachNativeTrigger(field as NativeMentionField, popover, rules);
 }
 
+/** Moving between the field and the options keeps one session. Leaving either for another
+ * control or window ends it, including a list held closed while it waits for candidates. */
+function trackTriggerFocus(
+  field: LyraMentionField,
+  popover: LyraMentionPopover,
+  signal: AbortSignal,
+  ownsFocus: () => boolean,
+  close: () => boolean,
+  sync: () => void,
+): () => void {
+  let resume = false;
+  let away = false;
+  const leave = () => { if (close()) resume = true; };
+  const focusout = (event: Event) => {
+    const next = (event as FocusEvent).relatedTarget;
+    // A shadow boundary can retarget either endpoint to an ancestor. In that case check
+    // the actual focus after the move. A definite exit ends even a same-task round trip.
+    if (isElementNode(next) && !composedContains(field, next) && !composedContains(popover, next) &&
+        !composedContains(next, field) && !composedContains(next, popover)) {
+      leave();
+    } else {
+      queueMicrotask(() => { if (!signal.aborted && !ownsFocus()) leave(); });
+    }
+  };
+  const enter = () => {
+    if (!signal.aborted && !away && resume && composedContains(field, activeFocusFromHost(field))) {
+      resume = false;
+      sync();
+    }
+  };
+  field.addEventListener('focusout', focusout, { signal });
+  popover.addEventListener('focusout', focusout, { signal });
+  // A native field can still be restoring its selection during focusin.
+  field.addEventListener('focusin', () => { if (resume) queueMicrotask(enter); }, { signal });
+
+  // A window can lose focus without changing activeElement. Listen only for the life of
+  // the connected binding and ignore bubbling focus events re-emitted by controls.
+  let view: Window | null | undefined;
+  const onWindowFocus = (event: Event) => {
+    if (event.target !== view) return;
+    away = event.type === 'blur';
+    if (away) leave();
+    else enter();
+  };
+  const connection = {
+    hostConnected() {
+      view = ownerView(field);
+      view?.addEventListener('blur', onWindowFocus);
+      view?.addEventListener('focus', onWindowFocus);
+    },
+    hostDisconnected() {
+      view?.removeEventListener('blur', onWindowFocus);
+      view?.removeEventListener('focus', onWindowFocus);
+      view = undefined;
+      resume = false;
+      away = false;
+    },
+  };
+  popover.addController(connection);
+  signal.addEventListener('abort', () => {
+    connection.hostDisconnected();
+    popover.removeController(connection);
+  }, { once: true });
+  return () => {
+    if (away) return;
+    resume = false;
+    sync();
+  };
+}
+
 /** The native route: the field's own text control carries the caret and the edit. */
 function attachNativeTrigger(
   field: NativeMentionField,
@@ -257,10 +329,12 @@ function attachNativeTrigger(
   };
   const editable = (control: NativeField) => !control.readOnly && !control.matches(':disabled') && !field.matches(':disabled, [readonly]');
   const close = () => {
-    if (session && popover.anchor === session.control) popover.open = false;
+    const active = !!session && popover.anchor === session.control && (session.waiting || popover.open);
+    if (active) popover.open = false;
     session = undefined;
+    return active;
   };
-  const sync = () => {
+  const sync = trackTriggerFocus(field, popover, controller.signal, ownsFocus, close, () => {
     const control = native();
     if (inserting) return;
     if (composing || !control || !field.isConnected || !popover.isConnected || !editable(control) ||
@@ -281,7 +355,7 @@ function attachNativeTrigger(
     }
     session = { control, value: control.value, from, to, rule, query, waiting: false };
     present(popover, session);
-  };
+  });
   const sessionValid = () => {
     const control = native();
     return Boolean(
@@ -353,9 +427,6 @@ function attachNativeTrigger(
       void popover.focusActiveOption({ ownsFocus: () => session === expected && ownsFocus() });
     }
   }, { ...listeners, capture: true });
-  const leave = () => queueMicrotask(() => { if (!controller.signal.aborted && !ownsFocus()) close(); });
-  field.addEventListener('focusout', leave, listeners);
-  popover.addEventListener('focusout', leave, listeners);
   field.addEventListener('click', sync, listeners);
   field.addEventListener('keyup', event => {
     // policy-allow(rtl-arrow-keys): symmetric keyup resync after the native text control moves the caret in its own bidi direction.
@@ -385,10 +456,12 @@ function attachSurfaceTrigger(
   };
   const editable = () => !field.matches(':disabled, [readonly]');
   const close = () => {
-    if (session && popover.anchor === field) popover.open = false;
+    const active = !!session && popover.anchor === field && (session.waiting || popover.open);
+    if (active) popover.open = false;
     session = undefined;
+    return active;
   };
-  const sync = () => {
+  const sync = trackTriggerFocus(field, popover, controller.signal, ownsFocus, close, () => {
     if (inserting) return;
     if (composing || !field.isConnected || !popover.isConnected || !editable() || !focused()) { close(); return; }
     const prefix = field.textBeforeCaret(SURFACE_LOOKBEHIND + SURFACE_LEAD);
@@ -407,7 +480,7 @@ function attachSurfaceTrigger(
     }
     session = { prefix, query, value: field.value, rule, waiting: false };
     present(popover, session);
-  };
+  });
   const live = () =>
     Boolean(
       session && field.isConnected && popover.isConnected && popover.anchor === field &&
@@ -464,9 +537,6 @@ function attachSurfaceTrigger(
       void popover.focusActiveOption({ ownsFocus: () => session === expected && ownsFocus() });
     }
   }, { ...listeners, capture: true });
-  const leave = () => queueMicrotask(() => { if (!controller.signal.aborted && !ownsFocus()) close(); });
-  field.addEventListener('focusout', leave, listeners);
-  popover.addEventListener('focusout', leave, listeners);
   sync();
   return dispose;
 }

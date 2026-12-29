@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-color-picker.js';
 import type { LyraColorPicker } from '../../lr-color-picker.js';
 
@@ -133,6 +134,26 @@ it('checks the swatch that was picked among several enabled ones of the same col
   el.value = '#0000ff';
   await el.updateComplete;
   expect(checked()).to.equal(0);
+});
+
+it('keeps the picked duplicate checked and focused when the next color is refused', async () => {
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" value="#ff0000"
+    swatches="#ff000080;#00ff00;#ff0000"></lr-color-picker>`);
+  await focusByKeyboard(swatches(el)[0]!);
+  await sendKeys({ press: 'End' });
+  await el.updateComplete;
+  const selected = () => swatches(el).findIndex(button =>
+    button.getAttribute('aria-checked') === 'true' && button.part.contains('swatch-selected') && button.tabIndex === 0);
+  expect(selected()).to.equal(2);
+  const requests: string[] = [];
+  el.addEventListener('lr-change-request', event => {
+    requests.push(event.detail.value);
+    event.preventDefault();
+  });
+  await sendKeys({ press: 'ArrowLeft' });
+  await el.updateComplete;
+  expect(requests).to.deep.equal(['#00ff00']);
+  expect([el.value, selected(), el.shadowRoot!.activeElement === swatches(el)[2]]).to.deep.equal(['#ff0000', 2, true]);
 });
 
 it('ignores a press that ends after its swatch got another color', async () => {

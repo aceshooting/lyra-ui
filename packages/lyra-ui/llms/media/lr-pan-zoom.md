@@ -83,7 +83,8 @@ action and that visible percentage, so the visible label is contained in the com
 
 **Themeable custom properties:** `--lr-pan-zoom-min-block-size` (default `var(--lr-size-10rem)`)
 sets the viewport minimum when the host grows with its content. A definite host block size
-bounds the viewport and leaves room for the controls. `--lr-pan-zoom-zoom` is read-only. Scaling
+bounds the viewport and leaves room for the controls. `--lr-pan-zoom-content-inline-size` (default
+`max-content`) sizes slotted content; set `100%` for content that wraps to the viewport. `--lr-pan-zoom-zoom` is read-only. Scaling
 uses layout-participating CSS `zoom`, not a paint-only transform, so the viewport's native scroll
 range reaches the entire painted footprint at both logical edges in LTR and RTL.
 

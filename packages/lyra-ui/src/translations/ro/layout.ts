@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Ieșire din ecran complet: {label}',
   widgetExpandToFullscreen: 'Extindeți pe tot ecranul',
   widgetExpandToFullscreenWithLabel: 'Extindeți {label} pe tot ecranul',
+  menuBack: 'Înapoi: {label}',
   skipToContent: 'Salt la conținut',
   dashboardGridLabel: 'Grila tabloului de bord',
   dashboardCellCollisionRejected: '{label} nu poate fi plasat aici pentru că se suprapune cu altă celulă.',

@@ -13,10 +13,13 @@ import {
   formControlLabelDisplay,
   formControlLabelTypography,
   formControlRequiredMarker,
+  formControlRowActionFill,
   formControlSupportingText,
 } from '../../../internal/form-control.styles.js';
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+
+const rowActionFill = formControlRowActionFill(css`--lr-time-input-control-height`);
 
 export const styles: CSSResultGroup = [css`
   :host {
@@ -179,6 +182,7 @@ export const styles: CSSResultGroup = [css`
     --_lr-time-input-action-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
     min-inline-size: var(--lr-time-input-action-inline-size, var(--_lr-time-input-action-size));
     min-block-size: var(--_lr-time-input-action-size);
+    ${rowActionFill}
     padding: var(--lr-space-2xs);
     border: none;
     border-radius: var(--lr-form-control-radius);

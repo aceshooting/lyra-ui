@@ -300,6 +300,8 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @cssprop [--lr-dialog-panel-bg=var(--lr-overlay-surface)] - Fill of this panel only. Unlike
  *   `--lr-overlay-surface`, it does not reach the popups, menus and listboxes opened inside the
  *   dialog. The glass surface treatment applies to it in the same way.
+ * @cssprop [--lr-dialog-radius=var(--lr-overlay-radius, var(--lr-radius-container))] - Corner radius of this
+ *   panel only. Unlike `--lr-overlay-radius`, it does not reach the popups opened inside the dialog.
  * @cssprop [--lr-dialog-color=var(--lr-overlay-color, inherit)] - Text color of the dialog panel.
  * @cssprop [--lr-dialog-divider-color=var(--lr-overlay-border)] - Colour of the header's and footer's
  *   dividing rules. Left unset they follow the panel edge colour.
@@ -310,6 +312,10 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  *   colour of the built-in close button.
  * @cssprop [--lr-dialog-close-hover-bg=var(--lr-color-brand-quiet)] - Hover background of the
  *   built-in close button (and base for its press fill).
+ * @cssprop [--lr-dialog-close-size=var(--lr-icon-button-size)] - Minimum inline and block size of the
+ *   built-in close button, never below 1.5rem, without resizing icon buttons in the body.
+ * @cssprop [--lr-dialog-close-radius=var(--lr-overlay-radius, var(--lr-radius-container))] - Corner radius of
+ *   the built-in close button. `--lr-icon-button-radius` wins over it.
  * @cssprop [--lr-dialog-header-wrap=wrap] - Flex wrapping (`flex-wrap`) of the dialog header row.
  * @cssprop [--lr-dialog-heading-font-family=var(--lr-font-heading)] - Font family of the visible
  *   header title.

@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Έξοδος από πλήρη οθόνη: {label}',
   widgetExpandToFullscreen: 'Επέκταση σε πλήρη οθόνη',
   widgetExpandToFullscreenWithLabel: 'Επέκταση του {label} σε πλήρη οθόνη',
+  menuBack: 'Πίσω: {label}',
   skipToContent: 'Μετάβαση στο περιεχόμενο',
   dashboardGridLabel: 'Πλέγμα πίνακα ελέγχου',
   dashboardCellCollisionRejected: 'Το {label} δεν μπορεί να τοποθετηθεί εκεί, επειδή επικαλύπτεται με άλλο κελί.',

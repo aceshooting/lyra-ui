@@ -118,7 +118,7 @@ import {
   type CalendarMode,
   type WeekdayFormat,
 } from './calendar-core.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, viewAccessors } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -411,6 +411,10 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   static {
     installServerControlSupport();
   }
+
+  static override properties = {
+    ...viewAccessors('selection', 'valueAsDate', 'valueAsLocalDate', 'valueAsUTCDate', 'valueAsRange'),
+  };
 
   static override styles = [LyraElement.styles, srOnly, scrollOverflowFadeStyles, loadNoticeStyles, styles];
 

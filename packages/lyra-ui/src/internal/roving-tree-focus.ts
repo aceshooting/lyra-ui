@@ -1,5 +1,8 @@
+import type { ReactiveControllerHost } from 'lit';
 import { shouldIgnoreNavigationKey } from './key-guards.js';
-import { isRovingTargetAvailable, isRovingTargetFocusable, resolveListMove } from './list-navigation.js';
+import type { RovingItemStates } from './accessibility-exposure.js';
+import { FirstStopCheck } from './first-stop-check.js';
+import { isRovingTargetAvailable, isRovingTargetEnabled, isRovingTargetFocusable, resolveListMove } from './list-navigation.js';
 
 const NAVIGATION_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 
@@ -23,10 +26,24 @@ export interface RovingTreeFocusOptions {
 export class RovingTreeFocus {
   private stop?: HTMLElement;
 
-  constructor(private readonly options: RovingTreeFocusOptions) {}
+  /** `host` renders the tree; it tells when a tree that was removed early is connected again. */
+  constructor(private readonly options: RovingTreeFocusOptions, host?: ReactiveControllerHost) {
+    host?.addController({
+      hostConnected: () => {
+        const tree = this.options.tree();
+        if (tree) this.firstStop.request(tree.ownerDocument);
+      },
+    });
+  }
 
-  private available(control: HTMLElement, tree: HTMLElement): boolean {
-    return isRovingTargetAvailable(control, tree);
+  private enabled(control: HTMLElement, tree: HTMLElement): boolean {
+    return isRovingTargetEnabled(control, tree);
+  }
+
+  /** Reads rendered styles, so only a moving stop asks. */
+  private available(control: HTMLElement, tree: HTMLElement, states?: RovingItemStates): boolean {
+    return isRovingTargetAvailable(control, tree, states,
+      () => [...tree.querySelectorAll<HTMLElement>(this.options.control)].filter((other) => this.enabled(other, tree)));
   }
 
   /** Re-applies the single tab stop; call after every render of the tree. */
@@ -36,11 +53,12 @@ export class RovingTreeFocus {
     // Walk the query result in place: a long tree re-syncs after every render, and copying
     // the matches into an array each time is avoidable allocation.
     const controls = tree.querySelectorAll<HTMLElement>(this.options.control);
-    const kept = this.stop && this.stop.isConnected && tree.contains(this.stop) && this.available(this.stop, tree);
+    const kept = this.stop && this.stop.isConnected && tree.contains(this.stop) && this.enabled(this.stop, tree);
     let stop = kept ? this.stop : undefined;
     if (!stop) {
+      const states: RovingItemStates = new Map();
       for (const control of controls) {
-        if (this.available(control, tree)) { stop = control; break; }
+        if (this.stop ? this.available(control, tree, states) : this.enabled(control, tree)) { stop = control; break; }
       }
     }
     // With every control unavailable (`aria-disabled`), the first one that can still take focus
@@ -51,12 +69,26 @@ export class RovingTreeFocus {
         if (isRovingTargetFocusable(control, tree)) { stop = control; break; }
       }
     }
+    // A tree filled again after it was empty starts anew.
+    if (stop) this.firstStop.request(tree.ownerDocument, !this.stop);
     this.stop = stop;
     for (const control of controls) {
       const value = control === stop ? 0 : -1;
       if (control.tabIndex !== value || !control.hasAttribute('tabindex')) control.tabIndex = value;
     }
   }
+
+  private readonly firstStop = new FirstStopCheck(() => {
+    const tree = this.options.tree();
+    if (!tree?.isConnected || !this.stop?.isConnected) return false;
+    const states: RovingItemStates = new Map();
+    if (!this.available(this.stop, tree, states)) {
+      const controls = [...tree.querySelectorAll<HTMLElement>(this.options.control)];
+      this.stop = controls.find((control) => this.available(control, tree, states)) ?? this.stop;
+      this.sync();
+    }
+    return true;
+  });
 
   private rowControls(current: HTMLElement, tree: HTMLElement): HTMLElement[] {
     const row = current.closest(this.options.row);
@@ -76,7 +108,7 @@ export class RovingTreeFocus {
   private rows(tree: HTMLElement): HTMLElement[][] {
     const rows = new Map<Element, HTMLElement[]>();
     for (const control of tree.querySelectorAll<HTMLElement>(this.options.control)) {
-      if (!this.available(control, tree)) continue;
+      if (!this.enabled(control, tree)) continue;
       const row = control.closest(this.options.row) ?? control;
       const list = rows.get(row);
       if (list) list.push(control);
@@ -97,7 +129,7 @@ export class RovingTreeFocus {
     if (event.defaultPrevented || shouldIgnoreNavigationKey(event) || !NAVIGATION_KEYS.has(event.key)) return;
     const tree = this.options.tree();
     const current = (event.target as Element | null)?.closest<HTMLElement>(this.options.control);
-    if (!tree || !current || !tree.contains(current) || !this.available(current, tree)) return;
+    if (!tree || !current || !tree.contains(current) || !this.enabled(current, tree)) return;
     let next: HTMLElement | undefined;
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       const controls = this.rowControls(current, tree);
@@ -116,14 +148,17 @@ export class RovingTreeFocus {
       const row = rows.findIndex(controls => controls.includes(current));
       if (row < 0) return;
       const column = rows[row]!.indexOf(current);
+      const states: RovingItemStates = new Map();
+      const available = (control: HTMLElement): boolean => this.available(control, tree, states);
       const index = resolveListMove(event, {
+        isAvailable: candidate => rows[candidate]!.some(available),
         count: rows.length,
         current: row,
         orientation: 'vertical',
         wrap: false,
         clamp: true,
       });
-      const target = index === null ? undefined : rows[index];
+      const target = index === null ? undefined : rows[index]!.filter(available);
       if (target) {
         const part = current.getAttribute('part');
         next = event.key === 'Home' ? target[0] : event.key === 'End' ? target.at(-1)

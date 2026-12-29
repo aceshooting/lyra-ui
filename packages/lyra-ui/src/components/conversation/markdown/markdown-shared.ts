@@ -1,3 +1,4 @@
+import { dropOutsideSvgReferences, markupLinkHref } from '../../../internal/markup-links.js';
 import type { MarkdownHtmlMode, MarkdownMathFilter, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import {
   isMarkdownFenceClosed,
@@ -1054,7 +1055,7 @@ function restoreMarkdownHighlightStylesInRoot(root: DocumentFragment): boolean {
 /** SVG presentation attributes that can name an image or an external resource with `url(...)`. */
 const SVG_RESOURCE_SELECTOR = [...SVG_URL_PRESENTATION_ATTRIBUTES].map((name) => `[${name}]`).join();
 const MARKDOWN_IMAGE_MARKUP = new RegExp(
-  `<(?:img|image|feimage|input|source|video|audio|track|mglyph)\\b|\\b(?:background|${[...SVG_URL_PRESENTATION_ATTRIBUTES].join('|')})\\s*=`, 'i',
+  `<(?:img|svg|image|feimage|input|source|video|audio|track|mglyph)\\b|\\b(?:background|${[...SVG_URL_PRESENTATION_ATTRIBUTES].join('|')})\\s*=`, 'i',
 );
 
 /**
@@ -1063,7 +1064,8 @@ const MARKDOWN_IMAGE_MARKUP = new RegExp(
  * `<img>` and `<input type="image">` become their alt text (as a refused Markdown image does),
  * MathML `<mglyph>` too; `<picture>` sources and SVG `<image>`/`<feImage>` are removed, `<audio>` and
  * `<video>` lose their sources, tracks and poster, and the
- * `background` attribute and an SVG attribute that names an external resource are dropped.
+ * `background` attribute and an SVG attribute that names an external resource are dropped, as is the
+ * reference of any SVG element but a link to another file.
  */
 function stripMarkdownImagesInRoot(root: DocumentFragment): boolean {
   const doc = root.ownerDocument;
@@ -1093,7 +1095,7 @@ function stripMarkdownImagesInRoot(root: DocumentFragment): boolean {
       changed = true;
     }
   }
-  return changed;
+  return dropOutsideSvgReferences(root) || changed;
 }
 
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
@@ -1509,25 +1511,18 @@ export function applyMarkdownAriaBusy(host: Element, busy: boolean): void {
 
 const nativeElementGetAttribute =
   typeof Element === 'undefined' ? undefined : Element.prototype.getAttribute;
-const nativeAnchorHref =
-  typeof HTMLAnchorElement === 'undefined'
-    ? undefined
-    : Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'href')?.get;
 
-/** Returns a genuine HTML anchor from a composed-path entry, rejecting hostile and structural
- * lookalikes without relying on ambient-realm `instanceof` checks. The captured native calls
- * brand-check foreign and adopted elements without trusting candidate-owned realm metadata. */
-export function markdownAnchorFromTarget(target: unknown): HTMLAnchorElement | undefined {
-  if ((typeof target !== 'object' && typeof target !== 'function') || target === null) {
-    return undefined;
-  }
-  if (!nativeElementGetAttribute || !nativeAnchorHref) return undefined;
+/** The address of a composed-path entry that is a link, in HTML, SVG or MathML, and `null` for any
+ * other one. The captured native call brand-checks foreign and adopted elements, so a hostile or
+ * structural lookalike is rejected without trusting candidate-owned realm metadata. */
+export function markdownLinkHref(target: unknown): string | null {
+  if ((typeof target !== 'object' && typeof target !== 'function') || target === null) return null;
+  if (!nativeElementGetAttribute) return null;
   try {
     nativeElementGetAttribute.call(target as Element, 'data-lr-brand-probe');
-    nativeAnchorHref.call(target as HTMLAnchorElement);
-    return target as HTMLAnchorElement;
+    return markupLinkHref(target as Element);
   } catch {
-    return undefined;
+    return null;
   }
 }
 
@@ -1539,13 +1534,11 @@ export function markdownAnchorFromTarget(target: unknown): HTMLAnchorElement | u
  *  relative/prefixed path, which would never match a relative `internal-link-prefix`. */
 export function internalLinkHrefFrom(e: MouseEvent, prefix: string): string | null {
   if (!prefix || e.defaultPrevented || e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return null;
-  const anchor = e.composedPath().find(
-    (target): target is HTMLAnchorElement => markdownAnchorFromTarget(target) !== undefined,
-  );
-  if (!anchor) return null;
-  // The anchor passed markdownAnchorFromTarget()'s native brand probe, so this read cannot throw.
-  const href = nativeElementGetAttribute!.call(anchor, 'href') ?? '';
-  return href.startsWith(prefix) ? href : null;
+  for (const target of e.composedPath()) {
+    const href = markdownLinkHref(target);
+    if (href !== null) return href.startsWith(prefix) ? href : null;
+  }
+  return null;
 }
 
 /** Resolves the shared accessible name without baking locale into parsed HTML. */

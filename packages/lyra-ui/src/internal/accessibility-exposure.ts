@@ -80,6 +80,53 @@ export function isAccessibilityVisibilityHidden(element: Element): boolean {
   return accessibilityElementState(element).visibilityHidden;
 }
 
+/** One pass over the items of a roving group reads each element once. */
+export type RovingItemStates = Map<Element, Pick<AccessibilityElementState, 'subtreeExcluded' | 'visibilityHidden'> & {
+  /** For a hidden group: whether one of its items is shown again. */
+  showsItem?: boolean;
+}>;
+
+/**
+ * Whether an item of the roving group `owner` can hold the tab stop: neither it nor an element up to
+ * `owner` is excluded, and it is not `visibility: hidden` by itself. Visibility is inherited but can
+ * be set back, so only the item's own computed value counts. A group that is hidden as a whole keeps
+ * its stop, because nothing tells it when an ancestor shows it again; `items` lists the enabled items
+ * of the group, so that one shown again in it goes first. Without an `owner`, all ancestors count and visibility
+ * does not.
+ */
+export function isRovingItemExposed(
+  item: Element,
+  owner: Element | null,
+  states: RovingItemStates = new Map(),
+  { authoredOnly = false, ariaDisabled = true, items }: {
+    authoredOnly?: boolean; ariaDisabled?: boolean; items?: () => readonly Element[];
+  } = {},
+): boolean {
+  const read = (element: Element) => {
+    let state = states.get(element);
+    if (!state) {
+      state = authoredOnly
+        ? { subtreeExcluded: hasAuthoredExclusion(element), visibilityHidden: false }
+        : accessibilityElementState(element);
+      if (ariaDisabled && isAriaTrue(attributeOf(element, 'aria-disabled'))) state = { ...state, subtreeExcluded: true };
+      states.set(element, state);
+    }
+    return state;
+  };
+  const excluded = (element: Element): boolean => {
+    for (let current: Element | null = element; current; current = composedParentElement(current)) {
+      if (read(current).subtreeExcluded) return true;
+      if (current === owner) break;
+    }
+    return false;
+  };
+  if (excluded(item)) return false;
+  if (!owner || !read(item).visibilityHidden) return true;
+  const group = read(owner);
+  return group.visibilityHidden && !(group.showsItem ??=
+    items?.().some((other) => !read(other).visibilityHidden && !excluded(other)) ?? false);
+}
+
 /**
  * Whether `host` itself takes part in rendered layout. A component computing its own name passes
  * this as `requireRendered`, so a `display: none` ancestor OUTSIDE the component (a hidden tab

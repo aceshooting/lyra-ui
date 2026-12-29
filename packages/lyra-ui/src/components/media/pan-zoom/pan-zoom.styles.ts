@@ -53,7 +53,7 @@ export const styles = css`
     place-items: center;
     min-inline-size: 100%;
     min-block-size: 100%;
-    inline-size: max-content;
+    inline-size: var(--lr-pan-zoom-content-inline-size, max-content);
     block-size: max-content;
     /* CSS zoom participates in layout, so scaled content expands the scrollable footprint instead
        of painting into an unreachable area outside transform-based scroll geometry. */

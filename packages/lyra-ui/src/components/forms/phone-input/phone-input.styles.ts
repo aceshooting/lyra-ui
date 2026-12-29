@@ -6,6 +6,7 @@ import {
   formControlLabelDisplay,
   formControlLabelTypography,
   formControlRequiredMarker,
+  formControlRowFill,
   formControlSupportingText,
   formControlTextWrap,
   formControlTouchFontFloor,
@@ -13,6 +14,8 @@ import {
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+
+const rowFill = formControlRowFill(css`--lr-phone-input-control-height`);
 
 export const styles: CSSResultGroup = [
   css`
@@ -237,7 +240,7 @@ export const styles: CSSResultGroup = [
     flex: 1 1 auto;
     align-items: center;
     min-inline-size: 0;
-    min-block-size: 100%;
+    ${rowFill}
     direction: ltr;
   }
 

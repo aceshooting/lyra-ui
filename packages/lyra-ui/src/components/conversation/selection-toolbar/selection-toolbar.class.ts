@@ -606,8 +606,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
         current = composedParentElement(current);
       }
     }
-    const options = observeStopChanges();
-    for (const root of roots) observer.observe(root, options);
+    observeStopChanges(observer, roots);
     this.actionObserver = observer;
   }
 

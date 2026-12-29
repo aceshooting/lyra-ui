@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: '退出全屏：{label}',
   widgetExpandToFullscreen: '展开为全屏',
   widgetExpandToFullscreenWithLabel: '将{label}展开为全屏',
+  menuBack: '返回：{label}',
   skipToContent: '跳到主要内容',
   dashboardGridLabel: '仪表板网格',
   dashboardCellCollisionRejected: '{label}无法放置在此处，因为它与另一个单元格重叠。',

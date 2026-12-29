@@ -8660,6 +8660,18 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-app-rail-footer-max-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
+            "name": "--lr-app-rail-footer-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "visible"
+          },
+          {
             "name": "--lr-app-rail-footer-padding",
             "deprecated": null,
             "hasDefault": true,
@@ -9941,6 +9953,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-app-rail-item-padding-inline-end",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-app-rail-item-padding-inline-start",
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "--lr-app-rail-item-radius",
@@ -26208,6 +26230,12 @@
             "default": "14rem"
           },
           {
+            "name": "--lr-callout-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "flex-start"
+          },
+          {
             "name": "--lr-callout-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -32701,6 +32729,22 @@
         ],
         "cssStates": [],
         "methods": [
+          {
+            "name": "observeVisibleRange",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "callback",
+                    "type": "(range: { start: number; end: number } | null) => void",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "() => void"
+              }
+            ]
+          },
           {
             "name": "scrollToBottom",
             "overloads": [
@@ -47641,6 +47685,12 @@
             "default": "var(--lr-space-s)"
           },
           {
+            "name": "--lr-confirm-bar-compact-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--lr-confirm-bar-compact-padding",
             "deprecated": null,
             "hasDefault": true,
@@ -47663,6 +47713,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-font-weight-semibold)"
+          },
+          {
+            "name": "--lr-confirm-bar-justify",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "flex-end (footer) | normal (compact row)"
           },
           {
             "name": "--lr-confirm-bar-radius",
@@ -49436,6 +49492,12 @@
             "default": "var(--lr-opacity-disabled)"
           },
           {
+            "name": "--lr-context-meter-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
+          },
+          {
             "name": "--lr-context-meter-legend-color",
             "deprecated": null,
             "hasDefault": true,
@@ -49452,6 +49514,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-space-2xs) var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-context-meter-legend-item-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-2xs)"
           },
           {
             "name": "--lr-context-meter-legend-item-padding",
@@ -49476,6 +49544,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-context-meter-legend-margin-block-start",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
+          },
+          {
             "name": "--lr-context-meter-legend-swatch-radius",
             "deprecated": null,
             "hasDefault": true,
@@ -49486,6 +49560,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-size-0-625rem)"
+          },
+          {
+            "name": "--lr-context-meter-legend-value-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
           },
           {
             "name": "--lr-context-meter-legend-value-font-weight",
@@ -49717,6 +49797,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-space-xs)"
+          },
+          {
+            "name": "--lr-control-group-justify",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "normal"
           }
         ],
         "cssStates": [],
@@ -63260,6 +63346,24 @@
             "default": "var(--lr-duration-base)"
           },
           {
+            "name": "--lr-details-content-display",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "block"
+          },
+          {
+            "name": "--lr-details-content-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "normal"
+          },
+          {
+            "name": "--lr-details-content-overflow",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--lr-details-content-padding-block-end",
             "deprecated": null,
             "hasDefault": true,
@@ -63320,13 +63424,31 @@
             "default": "var(--lr-space-s)"
           },
           {
+            "name": "--lr-details-header-actions-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "center"
+          },
+          {
             "name": "--lr-details-header-actions-flex",
             "deprecated": null,
             "hasDefault": true,
             "default": "0 1 auto"
           },
           {
+            "name": "--lr-details-header-actions-justify",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "normal"
+          },
+          {
             "name": "--lr-details-header-actions-order",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-details-header-actions-padding-inline",
             "deprecated": null,
             "hasDefault": true,
             "default": 0
@@ -64740,6 +64862,18 @@
             "default": "var(--lr-color-brand)"
           },
           {
+            "name": "--lr-dialog-close-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-radius, var(--lr-radius-container))"
+          },
+          {
+            "name": "--lr-dialog-close-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-icon-button-size)"
+          },
+          {
             "name": "--lr-dialog-color",
             "deprecated": null,
             "hasDefault": true,
@@ -64840,6 +64974,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-duration-base)"
+          },
+          {
+            "name": "--lr-dialog-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-radius, var(--lr-radius-container))"
           },
           {
             "name": "--lr-dialog-spacing",
@@ -70927,6 +71067,18 @@
             "default": "var(--lr-color-brand)"
           },
           {
+            "name": "--lr-dialog-close-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-radius, var(--lr-radius-container))"
+          },
+          {
+            "name": "--lr-dialog-close-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-icon-button-size)"
+          },
+          {
             "name": "--lr-dialog-color",
             "deprecated": null,
             "hasDefault": true,
@@ -71027,6 +71179,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-duration-base)"
+          },
+          {
+            "name": "--lr-dialog-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-overlay-radius, var(--lr-radius-container))"
           },
           {
             "name": "--lr-dialog-spacing",
@@ -73694,6 +73852,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "inherit"
+          },
+          {
+            "name": "--lr-menu-item-icon-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-menu-item-icon-size, auto)"
           },
           {
             "name": "--lr-menu-item-icon-size",
@@ -122677,6 +122841,11 @@
             "default": "var(--lr-line-height-normal)"
           },
           {
+            "name": "--lr-markdown-code-block-overflow",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "--lr-markdown-code-block-padding",
             "deprecated": null,
             "hasDefault": true,
@@ -122832,6 +123001,12 @@
             "default": "var(--lr-font-weight-bold)"
           },
           {
+            "name": "--lr-markdown-heading-letter-spacing",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
             "name": "--lr-markdown-heading-margin-block-end",
             "deprecated": null,
             "hasDefault": true,
@@ -122884,6 +123059,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-warning-quiet)"
+          },
+          {
+            "name": "--lr-markdown-inline-code-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "--lr-markdown-line-height",
@@ -123780,6 +123961,11 @@
             "default": "var(--lr-line-height-normal)"
           },
           {
+            "name": "--lr-markdown-code-block-overflow",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "--lr-markdown-code-block-padding",
             "deprecated": null,
             "hasDefault": true,
@@ -123935,6 +124121,12 @@
             "default": "var(--lr-font-weight-bold)"
           },
           {
+            "name": "--lr-markdown-heading-letter-spacing",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
             "name": "--lr-markdown-heading-margin-block-end",
             "deprecated": null,
             "hasDefault": true,
@@ -123987,6 +124179,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-warning-quiet)"
+          },
+          {
+            "name": "--lr-markdown-inline-code-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "--lr-markdown-line-height",
@@ -127580,6 +127778,16 @@
             "default": ""
           },
           {
+            "name": "submenu-layout",
+            "property": "submenuLayout",
+            "type": "LyraMenuSubmenuLayout",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "flyout"
+          },
+          {
             "name": "top-layer",
             "property": "topLayer",
             "type": "boolean",
@@ -127621,6 +127829,16 @@
             "default": ""
           },
           {
+            "name": "submenuLayout",
+            "attribute": "submenu-layout",
+            "type": "LyraMenuSubmenuLayout",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "flyout"
+          },
+          {
             "name": "topLayer",
             "attribute": "top-layer",
             "type": "boolean",
@@ -127654,6 +127872,10 @@
           }
         ],
         "parts": [
+          {
+            "name": "back",
+            "deprecated": null
+          },
           {
             "name": "footer",
             "deprecated": null
@@ -128308,6 +128530,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "inherit"
+          },
+          {
+            "name": "--lr-menu-item-icon-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-menu-item-icon-size, auto)"
           },
           {
             "name": "--lr-menu-item-icon-size",
@@ -146719,6 +146947,12 @@
             "default": "var(--lr-radius)"
           },
           {
+            "name": "--lr-pan-zoom-content-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "max-content"
+          },
+          {
             "name": "--lr-pan-zoom-control-hover-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -155960,7 +156194,8 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
-        "@aiden0z/pptx-renderer"
+        "@aiden0z/pptx-renderer",
+        "dompurify"
       ],
       "maturity": {
         "status": "stable",
@@ -169405,6 +169640,12 @@
         ],
         "cssProperties": [
           {
+            "name": "--lr-reorder-item-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "center"
+          },
+          {
             "name": "--lr-reorder-item-gap",
             "deprecated": null,
             "hasDefault": true,
@@ -169433,6 +169674,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-reorder-item-move-button-margin-block-start",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           }
         ],
         "cssStates": [
@@ -192710,6 +192957,12 @@
             "default": "var(--lr-color-neutral-on-normal)"
           },
           {
+            "name": "--lr-stepper-justify",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "normal"
+          },
+          {
             "name": "--lr-stepper-marker-size",
             "deprecated": null,
             "hasDefault": true,
@@ -197953,10 +198206,22 @@
             "default": "var(--lr-tab-group-hover-color, var(--lr-color-text))"
           },
           {
+            "name": "--lr-tab-group-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "100%"
+          },
+          {
             "name": "--lr-tab-group-body-overflow",
             "deprecated": null,
             "hasDefault": true,
             "default": "auto"
+          },
+          {
+            "name": "--lr-tab-group-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
           },
           {
             "name": "--lr-tab-group-hover-color",
@@ -198136,6 +198401,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "nowrap"
+          },
+          {
+            "name": "--lr-tab-group-tablist-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m) (horizontal) | var(--lr-space-2xs) (vertical)"
           },
           {
             "name": "--lr-tab-group-tablist-justify",
@@ -221005,6 +221276,290 @@
       }
     },
     {
+      "tag": "lr-transcript-minimap",
+      "family": "conversation",
+      "classModule": "src/components/conversation/transcript-minimap/transcript-minimap.class.ts",
+      "registrationModule": "src/components/lr-transcript-minimap.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-tooltip"
+        ],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "aria-label",
+            "property": "accessibleLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "for",
+            "property": "for",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "placement",
+            "property": "placement",
+            "type": "TranscriptMinimapPlacement",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "end"
+          },
+          {
+            "name": "show-on-touch",
+            "property": "showOnTouch",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "properties": [
+          {
+            "name": "accessibleLabel",
+            "attribute": "aria-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "for",
+            "attribute": "for",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "items",
+            "attribute": null,
+            "type": "readonly TranscriptMinimapItem[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "placement",
+            "attribute": "placement",
+            "type": "TranscriptMinimapPlacement",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "end"
+          },
+          {
+            "name": "showOnTouch",
+            "attribute": "show-on-touch",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "viewport",
+            "attribute": null,
+            "type": "LyraChatViewport | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          }
+        ],
+        "slots": [],
+        "events": [
+          {
+            "name": "lr-turn-select",
+            "type": "CustomEvent<TranscriptMinimapSelectDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "mark",
+            "deprecated": null
+          },
+          {
+            "name": "mark-assistant",
+            "deprecated": null
+          },
+          {
+            "name": "mark-in-view",
+            "deprecated": null
+          },
+          {
+            "name": "mark-system",
+            "deprecated": null
+          },
+          {
+            "name": "mark-user",
+            "deprecated": null
+          },
+          {
+            "name": "preview",
+            "deprecated": null
+          },
+          {
+            "name": "preview-range",
+            "deprecated": null
+          },
+          {
+            "name": "preview-snippet",
+            "deprecated": null
+          },
+          {
+            "name": "preview-title",
+            "deprecated": null
+          },
+          {
+            "name": "tick",
+            "deprecated": null
+          },
+          {
+            "name": "tooltip__base",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-transcript-minimap-hover-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "100%"
+          },
+          {
+            "name": "--lr-transcript-minimap-in-view-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-transcript-minimap-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "1.5rem"
+          },
+          {
+            "name": "--lr-transcript-minimap-mark-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-transcript-minimap-mark-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-medium)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
       "tag": "lr-transfer-list",
       "family": "forms",
       "classModule": "src/components/forms/transfer-list/transfer-list.class.ts",
@@ -231945,6 +232500,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-widget-body-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "normal"
           },
           {
             "name": "--lr-widget-body-padding",

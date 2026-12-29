@@ -1,4 +1,5 @@
 import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { passiveBlob } from '../../../internal/document-object-url.js';
 import { hasCfbfMagic, hasFormatHint } from '../../../internal/file-signatures.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { splitLines } from '../../../internal/text-lines.js';
@@ -282,9 +283,10 @@ function normalizeParsedEmail(value: unknown): NormalizedParsedEmail | null {
   });
 }
 
-/** `Blob` copies its parts, so the retained bytes need no intermediate copy. */
+/** `Blob` copies its parts, so the retained bytes need no intermediate copy. The declared type stays in
+ *  the event's `mimeType`. */
 function immutableAttachmentBlob(content: Uint8Array, mimeType: string): Blob {
-  return new Blob([content as Uint8Array<ArrayBuffer>], { type: mimeType });
+  return passiveBlob(new Blob([content as Uint8Array<ArrayBuffer>], { type: mimeType }));
 }
 
 class LyraEmailViewerBase extends LyraElement<LyraEmailViewerEventMap> {
@@ -425,8 +427,9 @@ function isMsgHint(response: Response, src: string, name: string): boolean {
  * Plain-text messages remain useful without DOMPurify. Attachment rows are real buttons that emit
  * `lr-attachment-open` with an immutable Blob snapshot of the decoded bytes -- this component
  * never opens, downloads, or object-URLs the content; a host routes the Blob into e.g.
- * `URL.createObjectURL(content)` -> `lr-document-viewer` ->
- * revoke on `lr-close`. `fold-quotes` collapses trailing quoted-reply text/HTML behind a
+ * `URL.createObjectURL(content)` -> `lr-document-viewer` with the event's `mimeType` ->
+ * revoke on `lr-close`. The Blob keeps the type of a raster image, audio or video; any other content
+ * is `application/octet-stream`, and `mimeType` holds the declared type. `fold-quotes` collapses trailing quoted-reply text/HTML behind a
  * localized toggle. A missing attachment filename uses the localized
  * `emailViewerUnnamedAttachment` fallback in both visible and accessible names, resolved while
  * rendering so a later locale or `strings` change updates an already-parsed message.

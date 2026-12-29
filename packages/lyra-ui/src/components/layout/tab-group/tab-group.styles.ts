@@ -37,11 +37,12 @@ export const styles = css`
   [part~="base"] {
     display: flex;
     flex-direction: column;
-    gap: var(--lr-space-s);
+    gap: var(--lr-tab-group-gap, var(--lr-space-s));
     min-inline-size: 0;
     min-block-size: 0;
-    max-block-size: 100%;
-    block-size: 100%;
+    /* One token for both: "auto" is no valid maximum, which then falls back to none. */
+    max-block-size: var(--lr-tab-group-block-size, 100%);
+    block-size: var(--lr-tab-group-block-size, 100%);
   }
   /* Tablist plus its two overflow controls: an own row lets the controls flank the scroll
      container without becoming children of role="tablist", whose only legal children are tabs.
@@ -86,7 +87,7 @@ export const styles = css`
     display: flex;
     align-items: stretch;
     flex-wrap: var(--lr-tab-group-tablist-wrap, nowrap);
-    gap: var(--lr-space-m);
+    gap: var(--lr-tab-group-tablist-gap, var(--lr-space-m));
     border-block-end: var(--_lr-tg-track);
     overflow-x: auto;
     overflow-y: hidden;
@@ -564,7 +565,7 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: 0;
     max-inline-size: 100%;
-    gap: var(--lr-space-2xs);
+    gap: var(--lr-tab-group-tablist-gap, var(--lr-space-2xs));
     overflow-x: hidden;
     overflow-y: auto;
     min-block-size: 0;

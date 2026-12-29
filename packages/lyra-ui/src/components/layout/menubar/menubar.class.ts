@@ -7,7 +7,8 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import { isRovingItemExposed } from '../../../internal/accessibility-exposure.js';
+import { isRovingTargetEnabled, resolveListMove } from '../../../internal/list-navigation.js';
 import {
   isRepeatedActivationKey,
   shouldIgnoreNavigationKey,
@@ -17,7 +18,7 @@ import {
   activateNonmodalOverlay,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
-import { activeFocusFromHost } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
@@ -179,20 +180,22 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   }
 
   private isNavigable(item: LyraMenubarItem): boolean {
-    return isRovingTargetAvailable(item);
+    return isRovingTargetEnabled(item);
   }
 
   /** Whether a title may hold the bar's one tab stop, judged by its own state only. A hidden or
    *  inert ancestor makes every title unreachable alike, and nothing re-syncs the stop when that
    *  ancestor is shown again, so judging by it would leave the bar with no stop at all. */
   private canHoldStop(item: LyraMenubarItem): boolean {
-    return isRovingTargetAvailable(item, item);
+    const enabled = (candidate: LyraMenubarItem): boolean => isRovingTargetEnabled(candidate, candidate);
+    return enabled(item) &&
+      isRovingItemExposed(item, composedParentElement(item), undefined, { ariaDisabled: false, items: () => this.items.filter(enabled) });
   }
 
   private observeItems(): void {
     this.itemObserver.clear();
     for (const item of this.items) this.itemObserver.observe(item, {
-      attributes: true, attributeFilter: ['disabled', 'hidden', 'aria-hidden', 'inert'],
+      attributes: true, attributeFilter: ['disabled', 'hidden', 'aria-hidden', 'inert', 'class', 'style'],
     });
   }
 
@@ -243,7 +246,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (!active || !this.canHoldStop(active)) {
       this.rehome(this.activeIndex, !!active && this.heldFocus(active));
     }
-    if (this.expandedItem && (!this.isNavigable(this.expandedItem) || !this.expandedItem.hasMenu)) this.collapse();
+    if (this.expandedItem && (!this.canHoldStop(this.expandedItem) || !this.expandedItem.hasMenu)) this.collapse();
   }
 
   private setActive(item: LyraMenubarItem, focus = false): void {
@@ -351,6 +354,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   }
 
   private onClick = (event: MouseEvent): void => {
+    if (event.defaultPrevented) return;
     const found = this.eventItem(event); if (!found || found.inMenu) return;
     const { item } = found; this.setActive(item, true);
     if (!item.hasMenu) { if (this.expandedItem) this.collapse(); return; }
@@ -387,6 +391,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
       count: navigable.length,
       current: index,
       orientation: 'horizontal',
+      isAvailable: (candidate) => this.canHoldStop(navigable[candidate]!),
       // The titles lay out in the rendered direction, which a `dir` attribute alone may not set.
       // Only the inline arrows need it, so other keys never pay for the style read.
       direction: event.key === 'ArrowLeft' || event.key === 'ArrowRight'
@@ -409,7 +414,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
         index,
         (candidate) => candidate.textLabel,
         this.effectiveLocale,
-        undefined,
+        (candidate) => this.canHoldStop(candidate),
         this.typeAheadLabels,
       );
       if (match !== null) next = navigable[match];

@@ -15,9 +15,6 @@ export const ZIP_FLAG_UTF8 = 0x0800;
 const ZIP_EXTRA_ZIP64 = 0x0001;
 const ZIP_EXTRA_UNICODE_PATH = 0x7075;
 const ZIP_EXTRA_AES = 0x9901;
-/** Little-endian halves of the OLE compound file signature `D0 CF 11 E0 A1 B1 1A E1`. */
-const COMPOUND_FILE_SIGNATURE = 0xe011cfd0;
-const COMPOUND_FILE_SIGNATURE_END = 0xe11ab1a1;
 /** Code page 437, bytes 0x80 to 0xff. */
 const CP437_UPPER =
   'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
@@ -200,15 +197,9 @@ export function parseZipStructure(
   // permissiveLayout explicitly admits a preamble before the first entry.
   if (!permissive && firstSignature !== ZIP_LOCAL_FILE_SIGNATURE && firstSignature !== ZIP_END_SIGNATURE) {
     if (options.allowNonZip) {
-      // A compound document (.xls) is dispatched on its own signature and never opened as a ZIP, yet
+      // The records of a legacy workbook start with their own mark and are never opened as a ZIP, yet
       // Excel stores its theme as a complete embedded package, so the scan below would reject it.
-      if (
-        firstSignature === COMPOUND_FILE_SIGNATURE
-        && bytes.byteLength >= 8
-        && view.getUint32(4, true) === COMPOUND_FILE_SIGNATURE_END
-      ) {
-        return null;
-      }
+      if (bytes[0] === 0x09 && bytes[1]! <= 0x08) return null;
       // Legacy non-ZIP formats may deliberately share this guard, but a ZIP signature appearing
       // after byte zero is not such a format: it is a prefixed/polyglot ZIP and must not bypass the
       // archive ceilings merely because the first four bytes describe something else.

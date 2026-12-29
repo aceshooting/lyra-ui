@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: '전체 화면 종료: {label}',
   widgetExpandToFullscreen: '전체 화면으로 확장',
   widgetExpandToFullscreenWithLabel: '{label}을(를) 전체 화면으로 확장',
+  menuBack: '뒤로: {label}',
   skipToContent: '본문으로 건너뛰기',
   dashboardGridLabel: '대시보드 그리드',
   dashboardCellCollisionRejected: '{label}은(는) 다른 셀과 겹치므로 여기에 배치할 수 없습니다.',

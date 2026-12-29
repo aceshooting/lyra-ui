@@ -725,6 +725,8 @@ export type LyraTraceTreeVueProps = LyraVueCustomElement<'lr-trace-tree'>;
 
 export type LyraTranscriptFeedVueProps = LyraVueCustomElement<'lr-transcript-feed'>;
 
+export type LyraTranscriptMinimapVueProps = LyraVueCustomElement<'lr-transcript-minimap'>;
+
 export type LyraTransferListVueProps = LyraVueCustomElement<'lr-transfer-list'>;
 
 export type LyraTransferManagerVueProps = LyraVueCustomElement<'lr-transfer-manager'>;
@@ -1112,6 +1114,7 @@ export interface LyraVueGlobalComponents {
   'lr-tour': LyraTourVueProps;
   'lr-trace-tree': LyraTraceTreeVueProps;
   'lr-transcript-feed': LyraTranscriptFeedVueProps;
+  'lr-transcript-minimap': LyraTranscriptMinimapVueProps;
   'lr-transfer-list': LyraTransferListVueProps;
   'lr-transfer-manager': LyraTransferManagerVueProps;
   'lr-tree': LyraTreeVueProps;

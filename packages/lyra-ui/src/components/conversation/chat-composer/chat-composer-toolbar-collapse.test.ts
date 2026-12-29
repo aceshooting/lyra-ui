@@ -196,6 +196,81 @@ describe('lr-chat-composer toolbar-overflow', () => {
     expect(folded(el)).to.be.greaterThan(0);
   });
 
+  for (const by of ['composer', 'fieldset']) {
+    it(`closes the popup when the ${by} is disabled`, async () => {
+      const el = await composer(140);
+      const fieldset = document.createElement('fieldset');
+      el.before(fieldset);
+      fieldset.append(el);
+      await settle();
+      more(el).click();
+      const last = controls(el).at(-1)!;
+      await waitUntil(() => last.getBoundingClientRect().width > 0);
+      if (by === 'composer') el.disabled = true;
+      else fieldset.disabled = true;
+      await settle();
+      expect([more(el).getAttribute('aria-expanded'), last.getBoundingClientRect().width]).to.deep.equal(['false', 0]);
+      el.disabled = fieldset.disabled = false;
+      await settle();
+      expect(more(el).getAttribute('aria-expanded'), 'it stays closed').to.equal('false');
+    });
+  }
+
+  it('moves the focus of a removed control to the next one, the previous one or the text field', async () => {
+    const el = await composer(20);
+    await focusByKeyboard(more(el));
+    await sendKeys({ press: 'Enter' });
+    const [first, second, third, last] = controls(el);
+    await waitUntil(() => last!.getBoundingClientRect().width > 0 && getComputedStyle(last!).visibility === 'visible');
+    second!.focus();
+    for (const [removed, heir] of [[second, third], [third, last], [last, first]]) {
+      expect(document.activeElement === removed, `${removed!.textContent} has the focus`).to.equal(true);
+      removed!.remove();
+      await waitUntil(() => document.activeElement === heir, `${heir!.textContent} takes over`);
+      await settle();
+    }
+    first!.remove();
+    await waitUntil(() => el.shadowRoot!.activeElement === part(el, 'textarea'), 'the text field takes over');
+  });
+
+  it('keeps the focus when it stops or starts to collapse', async () => {
+    const el = await composer(140);
+    const last = controls(el).at(-1)!;
+    await focusByKeyboard(more(el));
+    el.toolbarOverflow = 'wrap';
+    await waitUntil(() => document.activeElement === last, 'the last control takes over from the button');
+    el.toolbarOverflow = 'collapse';
+    await waitUntil(() => el.shadowRoot!.activeElement === more(el), 'the button takes over from a folded control');
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => last.getBoundingClientRect().width > 0 && getComputedStyle(last).visibility === 'visible');
+    last.focus();
+    el.toolbarOverflow = 'wrap';
+    await settle();
+    await waitUntil(() => document.activeElement === last, 'the control in the popup keeps it');
+  });
+
+  it('takes back no focus that the reader gave up', async () => {
+    const el = await composer(1000);
+    const last = controls(el).at(-1)!;
+    last.focus();
+    last.blur();
+    await settle();
+    last.remove();
+    await resize(el, 140);
+    expect(document.activeElement === document.body).to.equal(true);
+  });
+
+  it('does not scroll a row of low controls because of the button that is not shown', async () => {
+    const el = await fixture<LyraChatComposer>(html`<lr-chat-composer
+      actions-layout="below" toolbar-placement="actions" toolbar-overflow="collapse"
+      style="display: block; inline-size: 600px; --lr-icon-button-size: 60px"
+    ><composer-test-meter slot="toolbar" style="display: inline-block; inline-size: 60px; block-size: 20px"></composer-test-meter></lr-chat-composer>`);
+    await settle();
+    const toolbar = part(el, 'toolbar');
+    expect(getComputedStyle(more(el)).visibility).to.equal('hidden');
+    expect(toolbar.scrollHeight - toolbar.clientHeight).to.be.at.most(1);
+  });
+
   for (const dir of ['ltr', 'rtl']) {
     it(`folds a select, a wrapped control and a custom element around forwarded content that stays (${dir})`, async () => {
       const page = await fixture<HTMLElement>(html`<div dir=${dir} lang="en"><lr-popover slot="extra"
@@ -344,6 +419,36 @@ describe('lr-chat-composer chips-placement', () => {
       expect(part(el, 'textarea') === textarea, 'the same draft').to.equal(true);
     });
   }
+});
+
+describe('lr-chat-composer chips-placement changes', () => {
+  it('lets go of the tray and the field it leaves', async () => {
+    const { observe, unobserve } = ResizeObserver.prototype;
+    const watching = new Map<ResizeObserver, Set<Element>>();
+    const watched = (target: Element): boolean => [...watching.values()].some(targets => targets.has(target));
+    ResizeObserver.prototype.observe = function (target, options) {
+      watching.set(this, (watching.get(this) ?? new Set()).add(target));
+      observe.call(this, target, options);
+    };
+    ResizeObserver.prototype.unobserve = function (target) {
+      watching.get(this)?.delete(target);
+      unobserve.call(this, target);
+    };
+    try {
+      const el = await fixture<LyraChatComposer>(html`<lr-chat-composer
+        actions-layout="below" chips-placement="inline" style="display: block; inline-size: 330px"
+      >${[0, 1].map(() => html`<button slot="chips" style="inline-size: 100px">File</button>`)}</lr-chat-composer>`);
+      await settle();
+      const [tray, field, row] = [part(el, 'chips'), el.shadowRoot!.querySelector('.field')!, part(el, 'row')];
+      expect([watched(tray), watched(field), row.hasAttribute('data-chips-above')]).to.deep.equal([true, true, true]);
+      el.chipsPlacement = 'above';
+      await settle();
+      expect([watched(tray), watched(field), row.hasAttribute('data-chips-above')]).to.deep.equal([false, false, false]);
+      expect(watched(part(el, 'chips')), 'the new tray').to.equal(true);
+    } finally {
+      Object.assign(ResizeObserver.prototype, { observe, unobserve });
+    }
+  });
 });
 
 describe('lr-chat-composer draft spacing', () => {

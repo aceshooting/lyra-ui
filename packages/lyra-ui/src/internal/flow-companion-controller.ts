@@ -4,7 +4,7 @@ import { tag } from './prefix.js';
 
 type RootWithIds = Document | ShadowRoot;
 
-/** Shared lifecycle-safe resolver used by each flow-canvas companion. */
+/** Shared lifecycle-safe resolver of the element that `for` names, a flow canvas unless `targetName` says otherwise. */
 export class FlowCanvasCompanionController<T extends HTMLElement> {
   private observer?: OwnedMutationObserver;
   private generation = 0;
@@ -18,6 +18,7 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
     private readonly host: HTMLElement & { for: string },
     private readonly isCapable: (element: HTMLElement) => element is T,
     private readonly onTargetChange: (next: T | null, previous: T | null) => void,
+    private readonly targetName = 'flow-canvas',
   ) {}
 
   get target(): T | null {
@@ -68,11 +69,11 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
   private candidate(): HTMLElement | null {
     if (this.host.for) {
       const byId = this.root().getElementById?.(this.host.for);
-      return byId?.nodeType === 1 && byId.localName === tag('flow-canvas')
+      return byId?.nodeType === 1 && byId.localName === tag(this.targetName)
         ? (byId as HTMLElement)
         : null;
     }
-    return this.host.closest<HTMLElement>(tag('flow-canvas'));
+    return this.host.closest<HTMLElement>(tag(this.targetName));
   }
 
   private setTarget(next: T | null): void {
@@ -97,12 +98,12 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
     const ownerDocument = this.host.ownerDocument;
     // The canvas can belong to a scoped registry, which upgrades it on its own.
     const registry = ownRegistry(candidate);
-    if (!registry || registry.get(tag('flow-canvas')) !== undefined) return;
+    if (!registry || registry.get(tag(this.targetName)) !== undefined) return;
     const generation = this.generation;
     if (this.awaited?.registry === registry && this.awaited.generation === generation) return;
     this.awaited = { registry, generation };
     const root = this.root();
-    void registry.whenDefined(tag('flow-canvas')).then(() => {
+    void registry.whenDefined(tag(this.targetName)).then(() => {
       if (
         generation !== this.generation ||
         !this.host.isConnected ||

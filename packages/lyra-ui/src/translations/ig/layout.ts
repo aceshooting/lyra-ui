@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Pụọ na ihuenyo zuru ezu: {label}',
   widgetExpandToFullscreen: 'Mụbaa ka ọ bụrụ ihuenyo zuru ezu',
   widgetExpandToFullscreenWithLabel: 'Mụbaa {label} ka ọ bụrụ ihuenyo zuru ezu',
+  menuBack: 'Laghachi azụ: {label}',
   skipToContent: 'Mafee gaa n’ọdịnaya',
   dashboardGridLabel: 'Grid bọọdụ nchịkọta data',
   dashboardCellCollisionRejected: 'Enweghị ike idowe {label} ebe ahụ n’ihi na ọ gafere sel ọzọ.',

@@ -18,7 +18,8 @@ import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigatio
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
-import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, consumeSuppressedClick } from '../../../internal/pointer-capture.js';
+import { PointerDragSession } from '../../../internal/pointer-drag-session.js';
 import { ReadableForegroundResolver } from '../../../internal/readable-foreground.js';
 import { rowWindow } from '../../../internal/row-window.js';
 import { sanitizeCssDeclarationValue, sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -167,8 +168,6 @@ export interface LyraGanttEventMap {
 
 const VIEW = literalSetConverter<LyraGanttView>(['tasks', 'resources'], 'tasks');
 const SCALE = literalSetConverter<LyraGanttScale>(['hour', 'day', 'week', 'month', 'quarter', 'year'], 'day');
-/** Pointer travel, in CSS pixels, before a press on a bar becomes a drag. */
-const DRAG_THRESHOLD = 4;
 /** Rows assumed visible before the first measurement (server render, hidden first paint). */
 const ESTIMATED_ROWS = 20;
 const OVERSCAN = 5;
@@ -442,7 +441,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     body: () => this.body,
     emitResize: () => this.emit('lr-table-resize', { inlineSize: this.tableInlineSize }),
   });
-  private gesture?: GanttGesture;
+  private readonly drag = new PointerDragSession<GanttGesture>((gesture, event) => {
+    gesture.lastX = event.clientX;
+    gesture.lastY = event.clientY;
+    this.updateDrag();
+  });
   private readonly dragClickKey = nextId('gantt-drag');
   private disarmDragClick?: () => void;
   /** The click that ends a drag selects nothing, here or in a listener above the chart. */
@@ -842,10 +845,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (changed.has('view')) {
       this.cursor = { row: 0, col: 0 };
       this.cursorKey = undefined;
-      if (this.preview || this.gesture) this.cancelPreview(false);
+      if (this.preview || this.drag.press) this.cancelPreview(false);
     }
     // A press that has not crossed the drag threshold has a gesture and no preview yet.
-    if (changed.has('editable') && !this.editable && (this.preview || this.gesture)) this.cancelPreview(false);
+    if (changed.has('editable') && !this.editable && (this.preview || this.drag.press)) this.cancelPreview(false);
     this.reconcileProposal();
     this.splitter.reconcile();
     const clamped = this.clampedCursor();
@@ -1013,11 +1016,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** New data during a drag or pick-up: follow the task, or abandon the gesture when it is gone. */
   private rebindProposal(from?: Placement): void {
     const { preview } = this;
-    const current = preview?.node ?? this.gesture?.node;
+    const current = preview?.node ?? this.drag.press?.node;
     if (!current) return;
     const fresh = rebindSubject([...this.model.nodes.values()], current);
     if (!fresh || fresh.start === undefined) { this.cancelPreview(true); return; }
-    const handle = this.gesture?.handle;
+    const handle = this.drag.press?.handle;
     // An edge or progress drag needs its handle, and progress is measured against the bar's length.
     if (
       handle && handle !== 'move' &&
@@ -1030,7 +1033,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       const placement = rebasePlacement(preview.placement, from, displayPlacement(fresh, this.pending), minimumSpan(this.scale, fresh.allDay));
       this.preview = { ...preview, node: fresh, placement };
     }
-    if (this.gesture) this.gesture = { ...this.gesture, node: fresh };
+    if (this.drag.press) this.drag.press = { ...this.drag.press, node: fresh };
   }
 
   /** What the start values of a pointer drag depend on. New tasks alone leave it as it is. */
@@ -1040,7 +1043,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   /** Ends a drag whose layout changed, and any proposal whose bar or target resource is no longer shown. */
   private reconcileProposal(): void {
-    const { gesture, preview } = this;
+    const { drag: { press: gesture }, preview } = this;
     const node = gesture?.node ?? preview?.node;
     if (!node) return;
     const target = preview?.placement.resourceId;
@@ -1342,7 +1345,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   // ---- pointer -------------------------------------------------------------------------------
 
   private onPointerDown(event: PointerEvent): void {
-    if (event.button !== 0 || this.gesture || this.preview?.grabbed) return;
+    if (event.button !== 0 || this.drag.press || this.preview?.grabbed) return;
     const path = event.composedPath();
     let element: HTMLElement | undefined;
     let handle: GanttGesture['handle'] = 'move';
@@ -1359,41 +1362,25 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if ((task.children.length || task.milestone) && handle !== 'move') handle = 'move';
     const body = this.body!;
     const { x: scaleX } = visualScaleOf(body);
-    this.gesture = {
+    this.drag.press = {
       pointerId: event.pointerId, node: task, handle, element: grid,
       x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
       scrollLeft: this.readInlineScroll(body), unitPx: this.unitPx(), layout: this.gestureLayout(),
       barPx: readUntransformedInlineSize(element) || element.getBoundingClientRect().width / scaleX, moved: false,
     };
-    // Capture waits for the drag threshold: a captured press sends its click to the grid, never to the bar.
   }
 
-  /** A press that leaves before the threshold keeps its drag, so its release is never missed. */
   private onPointerLeave(event: PointerEvent): void {
-    if (this.gesture?.pointerId === event.pointerId) capturePointer(this.gesture.element, event.pointerId);
-  }
-
-  private onLostCapture(event: PointerEvent): void {
-    if (this.gesture?.pointerId === event.pointerId) this.cancelPreview(false);
+    this.drag.leave(event);
   }
 
   private onPointerMove(event: PointerEvent): void {
-    const gesture = this.gesture;
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    gesture.lastX = event.clientX;
-    gesture.lastY = event.clientY;
-    if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < DRAG_THRESHOLD) return;
-    if (!gesture.moved) {
-      gesture.moved = true;
-      capturePointer(gesture.element, gesture.pointerId);
-    }
-    this.updateDrag();
-    this.autoscroll();
+    if (this.drag.move(event)) this.autoscroll();
   }
 
   /** Recomputes the preview from the gesture's last pointer position and the current scroll. */
   private updateDrag(): void {
-    const gesture = this.gesture!;
+    const gesture = this.drag.press!;
     const body = this.body!;
     const node = gesture.node;
     const rtl = this.effectiveDirection === 'rtl';
@@ -1426,7 +1413,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   /** Scrolls while a drag is within 2rem of the body's edge, proportionally to the depth. */
   private autoscroll(): void {
-    const gesture = this.gesture!;
+    const gesture = this.drag.press!;
     const body = this.body!;
     const rect = body.getBoundingClientRect();
     const { x: scaleX, y: scaleY } = visualScaleOf(body);
@@ -1439,7 +1426,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const dy = localY < edge ? -(edge - localY) : localY > body.clientHeight - edge ? localY - (body.clientHeight - edge) : 0;
     if (!dx && !dy) return;
     this.autoscrollFrame.schedule(() => {
-      if (this.gesture !== gesture) return;
+      if (this.drag.press !== gesture) return;
       const beforeLeft = body.scrollLeft;
       const beforeTop = body.scrollTop;
       body.scrollBy({ left: Math.round(Math.min(Math.max(dx, -edge), edge) / 2), top: Math.round(Math.min(Math.max(dy, -edge), edge) / 2) });
@@ -1450,9 +1437,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private onPointerUp(event: PointerEvent): void {
-    const gesture = this.gesture;
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    this.endGesture();
+    const gesture = this.drag.release(event);
+    if (!gesture) return;
+    this.autoscrollFrame.cancel();
     const preview = this.preview;
     if (!gesture.moved || !preview) { this.preview = undefined; return; }
     const view = this.ownerDocument.defaultView;
@@ -1468,19 +1455,16 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private onPointerCancel(event: PointerEvent): void {
-    if (this.gesture?.pointerId === event.pointerId) this.cancelPreview(false);
+    if (this.drag.owns(event)) this.cancelPreview(false);
   }
 
   private endGesture(): void {
-    const gesture = this.gesture;
-    this.gesture = undefined;
+    this.drag.end();
     this.autoscrollFrame.cancel();
-    if (!gesture) return;
-    releasePointer(gesture.element, gesture.pointerId);
   }
 
   private onHostKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.gesture && !shouldIgnoreNavigationKey(event)) {
+    if (event.key === 'Escape' && this.drag.press && !shouldIgnoreNavigationKey(event)) {
       event.preventDefault();
       this.cancelPreview(true);
     }
@@ -1553,7 +1537,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       cursor,
       top,
       span,
-      activeBarId: this.gesture?.node.id ?? this.preview?.node.id,
+      activeBarId: this.drag.press?.node.id ?? this.preview?.node.id,
       tableHidden: this.isTableHidden,
       lastCol: this.lastCol,
       placementOf: node => this.placementOf(node),
@@ -1577,7 +1561,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const window = tasksView
       ? rowWindow({ scrollTop: this.chartScrollTop / rowPx, viewport: Math.max(0, viewportRows - 2), rowSize: 1, count: rows.length, overscan: OVERSCAN, pinned: cursor.row })
       : { start: 0, endExclusive: rows.length };
-    const draggedId = this.gesture?.node.id ?? this.preview?.node.id;
+    const draggedId = this.drag.press?.node.id ?? this.preview?.node.id;
     const { mounted, tops, totalRows } = computeGanttRowMetrics(
       tasksView,
       rows,
@@ -1633,7 +1617,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         onPointerUp: event => this.onPointerUp(event),
         onPointerLeave: event => this.onPointerLeave(event),
         onPointerCancel: event => this.onPointerCancel(event),
-        onLostCapture: event => this.onLostCapture(event),
         onSplitterDown: this.splitter.onPointerDown,
         onSplitterKeyDown: this.splitter.onKeyDown,
       })}

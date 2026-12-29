@@ -73,14 +73,17 @@ export function computeGanttDragPlacement(input: GanttDragInput): GanttDragResul
           end: clampWall(Math.max(snapWall(base.end + delta, scale, node.allDay, firstDay), base.start + min), base.end),
         },
       };
-    case 'progress':
+    case 'progress': {
+      // Dragging a clipped bar still adjusts progress over the entire task.
+      const fullWidth = (base.end - base.start) / unitMs(scale) * unitPx;
       return {
         kind: 'progress',
         placement: {
           ...base,
-          progress: Math.min(1, Math.max(0, Math.round((base.progress + dx / Math.max(1, barPx)) * 100) / 100)),
+          progress: Math.min(1, Math.max(0, Math.round((base.progress + dx / Math.max(1, barPx, fullWidth)) * 100) / 100)),
         },
       };
+    }
     default: {
       const duration = base.end - base.start;
       const start = clampWall(snapWall(base.start + delta, scale, node.allDay, firstDay), base.start);

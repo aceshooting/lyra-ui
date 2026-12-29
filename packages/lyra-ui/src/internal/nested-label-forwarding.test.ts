@@ -4,6 +4,8 @@ import '../components/lr-checkbox.js';
 import '../components/lr-menu-item.js';
 import '../components/lr-option.js';
 import '../components/lr-radio.js';
+import '../components/lr-radio-button.js';
+import '../components/lr-toggle.js';
 import '../components/lr-switch.js';
 import '../components/lr-tree-item.js';
 
@@ -59,5 +61,22 @@ for (const [name, read, expected] of cases) {
       seen.push(read(host));
     }
     expect(seen).to.deep.equal(['', expected[0], '', expected[1]]);
+  });
+}
+
+for (const name of ['lr-checkbox', 'lr-switch', 'lr-radio', 'lr-radio-button', 'lr-toggle'] as const) {
+  it(`${name} ignores a canceled click and accepts the next activation`, async () => {
+    const wrap = await fixture<HTMLElement>(`<div><label for="choice">Choice</label><${name} id="choice">Choose</${name}></div>`);
+    const host = wrap.querySelector(name)!;
+    const active = () => 'checked' in host ? host.checked : host.pressed;
+    let requests = 0;
+    wrap.addEventListener('lr-change-request', () => { requests++; });
+    wrap.addEventListener('click', event => event.preventDefault(), { capture: true, once: true });
+    host.click();
+    expect([active(), requests]).to.deep.equal([false, 0]);
+    if (name === 'lr-toggle') host.click();
+    else wrap.querySelector('label')!.click();
+    await twoFrames();
+    expect([active(), requests]).to.deep.equal([true, 1]);
   });
 }

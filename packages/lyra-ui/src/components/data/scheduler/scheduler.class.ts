@@ -7,7 +7,8 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import { focusFirstAvailable, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
-import { armClickSuppression, consumeSuppressedClick, releasePointer, trySetPointerCapture } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, capturePointer, consumeSuppressedClick } from '../../../internal/pointer-capture.js';
+import { PointerDragSession } from '../../../internal/pointer-drag-session.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
 import { dateTimeFormat, localeWeekend, resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
@@ -41,7 +42,6 @@ import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
 import { ReadableForegroundResolver as EventForegroundResolver } from '../../../internal/readable-foreground.js';
 import { styles } from './scheduler.styles.js';
 import {
-  DRAG_THRESHOLD,
   MAX_ALL_DAY_LANES,
   MIN_GRID_MINUTES,
   SCHEDULER_VIEW,
@@ -317,7 +317,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   /** Its own focus move follows the render. */
   private navigating = false;
   private readonly initialScrollFrame = new OwnedFrame(this);
-  private gesture?: SchedulerGesture;
+  private readonly drag = new PointerDragSession<SchedulerGesture>((gesture, event) => this.updateDrag(gesture, event));
   private readonly dragClickKey = nextId('scheduler-drag');
   private disarmDragClick?: () => void;
   /** The click that ends a drag selects nothing, here or in a listener above the scheduler. */
@@ -381,7 +381,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     this.receivedAllocation = false;
     this.disarmDragClick?.();
     this.disarmDragClick = undefined;
-    this.endGesture();
+    this.drag.end();
     this.preview = undefined;
     // A request nobody answered before the element left the document is not shown again.
     this.pending = [];
@@ -581,7 +581,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (changed.has('editable') && !this.editable) {
       this.cursor = undefined;
       // Also a press that is no drag yet: its release has no listener any more.
-      if (this.preview || this.gesture) this.cancelPreview(false);
+      if (this.preview || this.drag.press) this.cancelPreview(false);
     }
     // Under the focus, a cursor moved into the shorter range stays there. Otherwise a range that
     // grows again brings back the slot the user chose.
@@ -632,7 +632,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   /** New data during a drag or keyboard pick-up: follow the source or its unique caller ID and
    *  apply the change to its new placement, or abandon the gesture when the event is gone. */
   private rebindProposal(): void {
-    const current = this.preview?.item ?? this.gesture?.item;
+    const current = this.preview?.item ?? this.drag.press?.item;
     if (!current) return;
     const fresh = this.currentItem(current);
     if (!fresh) {
@@ -651,7 +651,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       if (rebased.focusDay !== preview.focusDay) this.activeDay = days[rebased.focusDay!];
       this.preview = rebased;
     }
-    if (this.gesture?.item) this.gesture = { ...this.gesture, item: fresh };
+    if (this.drag.press?.item) this.drag.press = { ...this.drag.press, item: fresh };
     if (this.preview?.grabbed) this.focusEvent(fresh.key, this.preview.focusDay!);
   }
 
@@ -798,7 +798,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   private cancelPreview(announce: boolean): void {
     this.preview = undefined;
-    this.endGesture();
+    this.drag.end();
     if (announce) this.announcements.announcePolite(this.localize('schedulerCancelled'));
   }
 
@@ -1116,7 +1116,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   private onPointerDown(event: PointerEvent): void {
-    if (!this.editable || event.button !== 0 || this.gesture || this.preview?.grabbed) return;
+    if (!this.editable || event.button !== 0 || this.drag.press || this.preview?.grabbed) return;
     const path = event.composedPath();
     let kind: SchedulerChangeKind = 'create';
     let key: string | undefined;
@@ -1137,14 +1137,13 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const columns = this.columnRects();
     if (!columns.length) return;
     const { day, minute } = this.pointAt(columns, event.clientX, event.clientY);
-    const target = event.currentTarget as HTMLElement;
-    this.gesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, target, kind, item, day, minute, moved: false };
-    // Capture is an optimization; without it, window-edge drags may end early. On an event it waits
-    // for the drag threshold: a captured press sends its click to the grid, never to the event.
+    const element = event.currentTarget as HTMLElement;
+    this.drag.press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, element, kind, item, day, minute, moved: false };
+    // An empty slot has no click to lose, so its press need not wait for the drag distance.
     if (kind === 'create') {
-      trySetPointerCapture(target, event.pointerId);
+      capturePointer(element, event.pointerId);
       event.preventDefault();
-      this.updateCreatePreview(this.gesture, minute);
+      this.updateCreatePreview(this.drag.press, minute);
     }
   }
 
@@ -1154,20 +1153,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   private onPointerMove(event: PointerEvent): void {
-    const gesture = this.gesture;
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < DRAG_THRESHOLD) return;
-    if (!gesture.moved) {
-      gesture.moved = true;
-      if (gesture.kind !== 'create') trySetPointerCapture(gesture.target, gesture.pointerId);
-    }
-    this.updateDrag(gesture, event);
+    this.drag.move(event);
   }
 
-  /** A press that leaves before the threshold keeps its drag, so its release is never missed. */
   private onPointerLeave(event: PointerEvent): void {
-    const gesture = this.gesture;
-    if (gesture?.pointerId === event.pointerId && gesture.target === event.currentTarget) trySetPointerCapture(gesture.target, gesture.pointerId);
+    this.drag.leave(event);
   }
 
   private updateDrag(gesture: SchedulerGesture, event: PointerEvent): void {
@@ -1194,18 +1184,9 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (this.preview?.start !== start || this.preview.end !== end) this.preview = { ...original, start, end };
   }
 
-  private endGesture(): void {
-    const gesture = this.gesture;
-    // Cleared first: releasing dispatches lostpointercapture, which would cancel a live gesture.
-    this.gesture = undefined;
-    if (gesture) releasePointer(gesture.target, gesture.pointerId);
-  }
-
   private onPointerUp(event: PointerEvent): void {
-    const gesture = this.gesture;
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (gesture.moved) this.updateDrag(gesture, event);
-    this.endGesture();
+    const gesture = this.drag.release(event);
+    if (!gesture) return;
     const preview = this.preview;
     if (gesture.kind !== 'create' && !gesture.moved) { this.preview = undefined; return; }
     const view = this.ownerDocument.defaultView;
@@ -1219,12 +1200,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   private onPointerCancel(event: PointerEvent): void {
-    if (!this.gesture || event.pointerId !== this.gesture.pointerId) return;
-    this.cancelPreview(false);
+    if (this.drag.owns(event)) this.cancelPreview(false);
   }
 
   private onHostKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.gesture && !shouldIgnoreNavigationKey(event)) {
+    if (event.key === 'Escape' && this.drag.press && !shouldIgnoreNavigationKey(event)) {
       event.preventDefault();
       this.cancelPreview(true);
     }

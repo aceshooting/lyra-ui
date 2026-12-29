@@ -47,6 +47,18 @@ async function click(target: HTMLElement): Promise<void> {
 }
 
 describe('lr-menubar', () => {
+  it('leaves the menu closed when the item label cancels its click', async () => {
+    const bar = await sample();
+    const file = item(bar, 'file');
+    const label = file.querySelector<HTMLElement>('#file-label')!;
+    label.addEventListener('click', event => event.preventDefault(), { once: true });
+    label.click();
+    await file.updateComplete;
+    expect(file.getAttribute('aria-expanded')).to.equal('false');
+    label.click();
+    await opened(file);
+  });
+
   afterEach(async () => { await resetMouse(); });
 
   it('is declared in HTMLElementTagNameMap, so DOM lookups return the component classes', () => {

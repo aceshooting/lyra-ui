@@ -36,5 +36,6 @@
   "lr-realtime-session",
   "consumer-integration-notes",
   "exported-typescript-contracts",
-  "lr-comment-thread"
+  "lr-comment-thread",
+  "lr-transcript-minimap"
 ]

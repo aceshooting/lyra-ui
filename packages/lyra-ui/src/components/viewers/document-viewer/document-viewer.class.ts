@@ -15,6 +15,7 @@ import { getLocalSourceBlob, localFileName } from '../../../internal/viewer-sour
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
 import { safeDownloadHref } from '../../../internal/safe-url.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { markupLinkHref } from '../../../internal/markup-links.js';
 import { externalDocumentHref, type LyraViewerLinks } from '../../../internal/viewer-links.js';
 import type { DialogCloseReason, LyraDialogCloseDetail } from '../../overlays/dialog/dialog.class.js';
 import {
@@ -938,17 +939,9 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const path = event.composedPath();
     const limit = path.indexOf(body as EventTarget);
     const scope = limit >= 0 ? path.slice(0, limit) : path;
-    const xlinkNs = 'http://www.w3.org/1999/xlink';
-    const anchor = scope.find((node): node is Element =>
-      isElementNode(node)
-      && (node.localName === 'a' || node.localName === 'area')
-      && (node.hasAttribute('href') || node.hasAttribute('xlink:href') || node.hasAttributeNS(xlinkNs, 'href')));
+    const anchor = scope.find((node): node is Element => isElementNode(node) && markupLinkHref(node) !== null);
     if (!anchor) return;
-    const raw = anchor.getAttribute('href')
-      ?? anchor.getAttributeNS(xlinkNs, 'href')
-      ?? anchor.getAttribute('xlink:href')
-      ?? '';
-    const trimmed = raw.trim();
+    const trimmed = markupLinkHref(anchor)!.trim();
     if (trimmed.startsWith('#') && !anchor.hasAttribute('download')) return;
     if (this.links !== 'off' && this.isBrowserHandledLink(anchor, trimmed, event)) return;
     event.preventDefault();

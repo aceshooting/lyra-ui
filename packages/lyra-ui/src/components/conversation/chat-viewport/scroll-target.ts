@@ -3,12 +3,12 @@ import type {
   LyraVirtualList,
   LyraVirtualListIndexedSource,
 } from '../../layout/virtual-list/virtual-list.class.js';
-import { isInTranscript } from './reading-row.js';
+import { isInTranscript, messageRows } from './reading-row.js';
 
 /** Where a message ends up in the view: `nearest` does not move one that is already in it. */
 export type ChatViewportScrollBlock = 'start' | 'end' | 'nearest';
 
-/** An element anywhere inside the transcript, a message id, or the index that `unreadStartIndex` counts with. */
+/** An element anywhere inside the transcript, a message id, or the index of a message. */
 export type ChatViewportMessageTarget = Element | string | number;
 
 export const virtualCount = (list: LyraVirtualList): number => {
@@ -21,7 +21,10 @@ const isIndex = (value: number | undefined, count: number): value is number =>
 
 /** The slotted element that `target` stands for, if the transcript holds it. */
 export function findMessage(rows: readonly HTMLElement[], target: ChatViewportMessageTarget): HTMLElement | undefined {
-  if (typeof target === 'number') return isIndex(target, rows.length) ? rows[target] : undefined;
+  if (typeof target === 'number') {
+    const messages = messageRows(rows);
+    return isIndex(target, messages.length) ? messages[target] : undefined;
+  }
   const element = typeof target === 'string'
     ? (rows[0]?.getRootNode() as Partial<Document> | undefined)?.getElementById?.(target)
     : target;

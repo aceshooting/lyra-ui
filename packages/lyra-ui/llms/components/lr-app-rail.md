@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `withoutCloseButton` / `without-close-button` since `unreleased`; use property `without-close`; removal not before `41.0.0` — Components with a close action share the name without-close.
 - **Optional peers** none
-- **Themeable via** 14 parts, 61 custom properties — see `@csspart`/`@cssprop` below
-- **Tokens by part** (prefer these over a `::part()` rule) `backdrop`: `--lr-app-rail-panel-inset-block-start`; `base`: `--lr-app-rail-bg`, `--lr-app-rail-shadow`; `footer`: `--lr-app-rail-footer-padding`; `header`: `--lr-app-rail-header-min-block-size`, `--lr-app-rail-header-padding`; `nav`: `--lr-app-rail-nav-gap`, `--lr-app-rail-nav-padding`; `panel`: `--lr-app-rail-panel-bg`, `--lr-app-rail-panel-inset-block-start`, `--lr-app-rail-panel-overflow-block`, `--lr-app-rail-panel-overflow-inline`, `--lr-app-rail-panel-radius`, `--lr-app-rail-panel-radius-end-end`, `--lr-app-rail-panel-radius-end-start`, `--lr-app-rail-panel-radius-start-end`, `--lr-app-rail-panel-radius-start-start`, `--lr-app-rail-panel-shadow`; `resizer`: `--lr-app-rail-resizer-z-index`; `toggle`: `--lr-app-rail-collapse-toggle-active-bg`
+- **Themeable via** 14 parts, 63 custom properties — see `@csspart`/`@cssprop` below
+- **Tokens by part** (prefer these over a `::part()` rule) `backdrop`: `--lr-app-rail-panel-inset-block-start`; `base`: `--lr-app-rail-bg`, `--lr-app-rail-shadow`; `footer`: `--lr-app-rail-footer-max-block-size`, `--lr-app-rail-footer-overflow`, `--lr-app-rail-footer-padding`; `header`: `--lr-app-rail-header-min-block-size`, `--lr-app-rail-header-padding`; `nav`: `--lr-app-rail-nav-gap`, `--lr-app-rail-nav-padding`; `panel`: `--lr-app-rail-panel-bg`, `--lr-app-rail-panel-inset-block-start`, `--lr-app-rail-panel-overflow-block`, `--lr-app-rail-panel-overflow-inline`, `--lr-app-rail-panel-radius`, `--lr-app-rail-panel-radius-end-end`, `--lr-app-rail-panel-radius-end-start`, `--lr-app-rail-panel-radius-start-end`, `--lr-app-rail-panel-radius-start-start`, `--lr-app-rail-panel-shadow`; `resizer`: `--lr-app-rail-resizer-z-index`; `toggle`: `--lr-app-rail-collapse-toggle-active-bg`
 - **Documented with** `lr-app-rail-item`, `lr-app-rail-group` (same section below)
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -433,6 +433,8 @@ background, the mobile overlay presentation; kept separate from `--lr-app-rail-b
 `--lr-app-rail-overlay-color` since the panel is deliberately themed as a modal surface, not the
 docked rail chrome). `--lr-app-rail-header-padding` and `--lr-app-rail-footer-padding` (both default
 `var(--lr-space-m)`) retune `[part="header"]`/`[part="footer"]`'s padding independently.
+`--lr-app-rail-footer-max-block-size` (default `none`) caps the footer; set `--lr-app-rail-footer-overflow`
+(default `visible`) to `auto` beside it, so that a longer footer scrolls on its own.
 `--lr-app-rail-header-min-block-size` (default `auto`, the property's own initial value, so unset leaves the height natural) reserves a minimum height for `[part="header"]`, for content that
 mounts or resizes asynchronously. `--lr-app-rail-nav-padding` and `--lr-app-rail-nav-gap` (default `var(--lr-space-s)`/`var(--lr-space-xs)`) retune `[part="nav"]`'s own padding and inter-item gap — the rail's vertical rhythm. Plus shared
 tokens (`--lr-color-border`, `--lr-color-border-subtle`,
@@ -935,6 +937,8 @@ labeled rows more compact, set it to `2rem` and reduce block padding as needed. 
 24 CSS px on hovering fine-pointer devices without touch input. Other devices retain the
 shared icon-button floor. Other controls keep their own sizes.
 `--lr-app-rail-item-padding` (default `var(--lr-space-s)`),
+`--lr-app-rail-item-padding-inline-start` and `--lr-app-rail-item-padding-inline-end` (unset, each
+follows `--lr-app-rail-item-padding`; icon-only items keep no inline padding),
 `--lr-app-rail-item-gap` (default `var(--lr-space-s)`, the gap between `[part="icon"]` and
 `[part="label"]`, and also between the item's control and the `meta`/`end` adornments),
 `--lr-app-rail-item-meta-color` (default `var(--lr-color-text-quiet)`),

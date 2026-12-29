@@ -292,11 +292,13 @@ export const styles = css`
   :host([fill-body]) [part="body"]:not([hidden]) {
     display: flex;
     flex-direction: column;
+    gap: var(--lr-widget-body-gap, normal);
     min-block-size: 0;
   }
   :host([fill-body]) [part="body"] > [data-view-id]:not([hidden]) {
     display: flex;
     flex-direction: column;
+    gap: var(--lr-widget-body-gap, normal);
     flex: 1 1 auto;
     min-block-size: 0;
   }

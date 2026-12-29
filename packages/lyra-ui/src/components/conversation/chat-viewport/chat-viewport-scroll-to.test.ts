@@ -103,6 +103,52 @@ describe('chat viewport: scrolling to a place', () => {
     }
   });
 
+  it('stays released when content is added above a view near the end', async () => {
+    const older = (): HTMLElement => {
+      const row = document.createElement('div');
+      row.style.cssText = 'block-size:60px;flex:none';
+      return row;
+    };
+    for (const sameTask of [true, false]) {
+      const el = await slotted();
+      const view = scroller(el);
+      const last = el.querySelector('#m19')!;
+      let changes = 0;
+      el.addEventListener('lr-follow-change', () => { changes += 1; });
+      for (const round of [1, 2]) {
+        const name = `slotted, same task ${sameTask}, round ${round}`;
+        el.scrollToMessage(last, { behavior: 'instant' });
+        if (!sameTask) await nextFrame();
+        el.prepend(older());
+        await nextFrame();
+        await nextFrame();
+        expect([el.follow, changes], name).to.deep.equal([false, 0]);
+        expect(last.getBoundingClientRect().bottom, name).to.be.at.most(view.getBoundingClientRect().bottom + 1);
+      }
+      // Something new below, then the reader goes to it.
+      el.append(older());
+      await nextFrame();
+      expect(el.follow).to.equal(false);
+      view.scrollTop = view.scrollHeight;
+      await waitUntil(() => el.follow, 'the reader arrives');
+      el.remove();
+    }
+
+    const { el, list, view } = await virtual();
+    el.scrollToMessage('m199', { behavior: 'instant' });
+    // wait-reason: the jump of the list counts as finished after a rest of 500 ms.
+    await new Promise(resolve => setTimeout(resolve, 700));
+    const before = view.scrollTop;
+    list.items = [{ id: 'older1' }, { id: 'older2' }, ...(list.items as readonly unknown[])];
+    await list.updateComplete;
+    // The page keeps the place in a virtual list.
+    view.scrollTop = before + 80;
+    expect(view.scrollTop).to.be.closeTo(before + 80, 1);
+    await nextFrame();
+    await nextFrame();
+    expect(el.follow, 'virtual').to.equal(false);
+  });
+
   it('jumps at once with "instant" where a style asks for smooth scrolling', async () => {
     const el = await slotted();
     const view = scroller(el);

@@ -20,6 +20,7 @@ import {
   acquireResolvedAriaRelationship,
   type ResolvedAriaRelationshipLease,
 } from '../../../internal/aria-controls.js';
+import { composedParentElement } from '../../../internal/active-element.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -363,6 +364,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  once it's clear whether the specific row that held focus actually disappeared. The snapshot
    *  already records that row as its `activeElement`, so no parallel node field is kept. */
   private pendingEntryFocusRepair?: ComposedFocusRepairSnapshot;
+  /** The entry around the captured focus, then its parent. */
+  private pendingEntryFocusIds: readonly string[] = [];
   private entryFocusRepairRequest = 0;
 
   override connectedCallback(): void {
@@ -516,12 +519,17 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       this.follow = true;
     }
     if (changed.has('expandedEntryIds')) this.syncExpandedEntries();
+    if (changed.has('entries')) {
+      // A new entry may reuse the id of a closed one, whose body must not appear in it.
+      for (const id of this.openedEntries) if (!this.expandedEntries.has(id)) this.openedEntries.delete(id);
+    }
     if (changed.has('expanded') && changed.get('expanded') === true && !this.expanded) {
       this.repairFocusOnCollapse();
     }
     if (
       changed.has('entries') ||
       changed.has('renderText') ||
+      changed.has('renderDetail') ||
       changed.has('virtualizeAt') ||
       this.explicitRowRefresh
     ) {
@@ -641,6 +649,11 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    */
   private captureEntryFocusRepair(): void {
     this.pendingEntryFocusRepair = captureComposedFocusRepair(this, this.headerElement) ?? undefined;
+    const ids: string[] = [];
+    for (let node = this.pendingEntryFocusRepair?.activeElement ?? null; node && node !== this; node = composedParentElement(node)) {
+      if (node.matches('[part~="entry-disclosure"]')) ids.push((node as HTMLElement).dataset['entryId']!);
+    }
+    this.pendingEntryFocusIds = ids;
   }
 
   private virtualListReady(list: LyraVirtualList): Promise<unknown> {
@@ -657,6 +670,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   private settleEntryFocusRepair(): void {
     const pending = this.pendingEntryFocusRepair!;
     this.pendingEntryFocusRepair = undefined;
+    const entryIds = this.pendingEntryFocusIds;
     const request = ++this.entryFocusRepairRequest;
     const generation = this.ownerRealmGeneration;
     const settle = (): void => {
@@ -669,9 +683,11 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       }
       // Still connected: the render kept (or reordered) this row, so its focus is still valid.
       if (pending.activeElement.isConnected) return;
-      // The fallback is resolved as a thunk, at apply time, so the repair names whichever header
-      // node the settled render left behind rather than the one captured before it.
-      applyComposedFocusRepair(pending, () => this.headerElement);
+      // Looked up now: the render may have replaced the header nodes.
+      applyComposedFocusRepair(pending, [
+        ...entryIds.map((id) => this.rowRoot.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"] > [part="entry-header"]`)),
+        this.headerElement,
+      ]);
     };
     const list = this.virtualListEl;
     if (list) {
@@ -896,14 +912,17 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     return new Set(Array.isArray(this.expandedEntryIds) ? this.expandedEntryIds : []);
   }
 
+  private get rowRoot(): ParentNode {
+    return this.virtualListEl?.renderRoot ?? this.renderRoot;
+  }
+
   /** Takes over `expandedEntryIds`. Focus inside a body that closes moves to the button of its entry. */
   private syncExpandedEntries(): void {
     this.expandedEntries = this.requestedEntries();
     for (const id of this.expandedEntries) this.openedEntries.add(id);
     if (!this.hasUpdated) return;
-    const rows = this.virtualListEl?.renderRoot ?? this.renderRoot;
-    for (const body of rows.querySelectorAll<HTMLElement>('[part="entry-body"]:not([hidden])')) {
-      if (!this.expandedEntries.has(body.dataset['entryId']!)) repairComposedFocus(body, () => body.previousElementSibling as HTMLElement);
+    for (const body of this.rowRoot.querySelectorAll<HTMLElement>('[part="entry-body"]:not([hidden])')) {
+      if (!this.expandedEntries.has(body.parentElement!.dataset['entryId']!)) repairComposedFocus(body, () => body.previousElementSibling as HTMLElement);
     }
   }
 

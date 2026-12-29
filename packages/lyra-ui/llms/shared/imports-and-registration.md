@@ -133,7 +133,7 @@ The entry points, then:
   bundles.
 
 - **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
-  366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
+  367 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
   be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
   page, and shows its localized fallback when they are missing. Vite, esbuild and
   webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing

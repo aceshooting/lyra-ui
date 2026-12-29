@@ -58,6 +58,7 @@ export type {
 import { GraphActions } from './graph-actions.js';
 import { GraphLifecycleController } from './graph-lifecycle-controller.js';
 import { renderGraphTemplate } from './graph-template.js';
+import { readAuthoredHostAttribute, writeHostAttribute } from '../../../internal/generated-host-attribute.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphCommunity, LYRA_DEFAULT_graphCustomNodesError, LYRA_DEFAULT_graphCustomNodesUnavailable, LYRA_DEFAULT_graphDataList, LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_graphDiagram, LYRA_DEFAULT_graphEdgeLimit, LYRA_DEFAULT_graphExpandableItem, LYRA_DEFAULT_graphFit, LYRA_DEFAULT_graphGlowUnavailable, LYRA_DEFAULT_graphItemAnnouncement, LYRA_DEFAULT_graphLink, LYRA_DEFAULT_graphMissingLibrary, LYRA_DEFAULT_graphNode, LYRA_DEFAULT_graphNodeFocused, LYRA_DEFAULT_graphNodeLimit, LYRA_DEFAULT_graphNodesHidden, LYRA_DEFAULT_graphOrbitDown, LYRA_DEFAULT_graphOrbitLeft, LYRA_DEFAULT_graphOrbitRight, LYRA_DEFAULT_graphOrbitUp, LYRA_DEFAULT_graphSelectionCount, LYRA_DEFAULT_graphSpatialControls, LYRA_DEFAULT_graphSpatialInstructions, LYRA_DEFAULT_graphSpatialPage, LYRA_DEFAULT_graphSpatialUnavailable, LYRA_DEFAULT_graphTypedNode, LYRA_DEFAULT_graphView3d, LYRA_DEFAULT_graphViewList } from '../../../internal/default-strings/retrieval.generated.js';
@@ -871,11 +872,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   #syncGraphHostRole(): void {
+    if (!this.hasUpdated) this.#authorRole = readAuthoredHostAttribute(this, 'role');
     if (this.#authorRole !== null) return;
     this.#syncingGraphHostRole = true;
     try {
-      if (this.#hostOwnsGraphSemantics()) this.setAttribute('role', 'group');
-      else this.removeAttribute('role');
+      writeHostAttribute(this, 'role', this.#hostOwnsGraphSemantics() ? 'group' : null);
     } finally {
       this.#syncingGraphHostRole = false;
     }

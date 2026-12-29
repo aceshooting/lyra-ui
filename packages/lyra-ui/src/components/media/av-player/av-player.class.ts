@@ -9,7 +9,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
-import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter, optionalStringConverter, viewAccessors } from '../../../internal/converters.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
@@ -295,6 +295,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   static override properties = {
     playbackRate: { converter: blankNumberConverter(1), attribute: 'playback-rate', reflect: true, noAccessor: true },
     volume: { converter: blankNumberConverter(1), reflect: true, noAccessor: true },
+    ...viewAccessors('currentTime'),
   };
 
   /** Media URL; validated with `safeMediaSrc` before it ever reaches the `<audio>`/`<video>` `src`.

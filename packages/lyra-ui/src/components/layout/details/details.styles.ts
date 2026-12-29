@@ -187,7 +187,9 @@ export const styles = css`
     display: flex;
     flex: var(--lr-details-header-actions-flex, 0 1 auto);
     order: var(--lr-details-header-actions-order, 0);
-    align-items: center;
+    align-items: var(--lr-details-header-actions-align, center);
+    justify-content: var(--lr-details-header-actions-justify, normal);
+    padding-inline: var(--lr-details-header-actions-padding-inline, 0);
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: break-word;
@@ -227,7 +229,10 @@ export const styles = css`
     /* A shrinkable flex child owns the scrollport once the host reaches its size limit. */
     flex: 1 1 auto;
     min-block-size: 0;
-    overflow: auto;
+    overflow: var(--lr-details-content-overflow, auto);
+    display: var(--lr-details-content-display, block);
+    flex-direction: column;
+    gap: var(--lr-details-content-gap, normal);
   }
   [part='content']:focus-visible {
     ${focusRingInset}

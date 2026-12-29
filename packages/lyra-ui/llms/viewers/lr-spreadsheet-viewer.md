@@ -234,7 +234,10 @@ empty, and once per repeat when it has content), and binary (`.bin`) parts count
 cell ceiling by size. A `.xls` file may also hold UTF-8 markup or delimited text, as many exports
 do, in UTF-8, a one-byte encoding, or UTF-16: its rows and cells are counted before SheetJS reads
 it. Other text formats that share the extension (SYLK, DIF, RTF, dBASE) are not supported and show
-the normal load failure, `documentPreviewFailedToLoad`. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
+the normal load failure, `documentPreviewFailedToLoad`. A binary `.xls` file is opened by a bounded reader
+of this library, which hands only its workbook records to SheetJS. The sheet limit applies before the
+worksheets of an Office Open XML workbook are read, and one that lists a worksheet twice shows the load
+failure. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
 `spreadsheetViewerUnavailable`. The fetched-workbook path yields after archive admission before
 SheetJS parsing, and between sheet projections; each parse/projection pass remains synchronous.
 

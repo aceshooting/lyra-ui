@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Iskiriinii guutuu keessaa ba\'i: {label}',
   widgetExpandToFullscreen: 'Gara iskiriinii guutuutti bal\'isi',
   widgetExpandToFullscreenWithLabel: '{label} gara iskiriinii guutuutti bal\'isi',
+  menuBack: 'Duubatti: {label}',
   skipToContent: 'Gara qabiyyeetti darbii',
   dashboardGridLabel: 'Giriidii daashboordii',
   dashboardCellCollisionRejected: '{label} bakka sana kaa\'uun hin danda\'amu; seelii biraa irra bu\'a.',

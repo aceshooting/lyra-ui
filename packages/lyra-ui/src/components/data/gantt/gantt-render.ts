@@ -315,8 +315,17 @@ export function renderGanttBar(
   lane = 0,
 ): TemplateResult | typeof nothing {
   if (node.start === undefined) return nothing;
-  const { origin } = ctx.range;
+  const { origin, end } = ctx.range;
   const placement = ctx.placementOf(node);
+  // Only the paint is bounded. Keep the full placement for requests and descriptions,
+  // and keep the keyboard target even when the whole task lies outside the timeline.
+  const first = Math.max(origin, placement.start);
+  const last = Math.min(end, placement.end);
+  const point = placement.start === placement.end;
+  const outside = point ? first !== placement.start || first >= end : last <= first;
+  const duration = placement.end - placement.start;
+  const completed = duration * placement.progress - (first - placement.start);
+  const progress = last > first ? Math.max(0, Math.min(1, completed / (last - first))) : placement.progress;
   const pending = ctx.pending.has(node.id);
   const previewing = ctx.previewNodeId === node.id;
   const summary = node.children.length > 0;
@@ -324,9 +333,9 @@ export function renderGanttBar(
   const describedBy = ctx.withoutDependencies || !ctx.byTask.has(node.id) ? undefined : `gantt-deps-${node.order}`;
   const style = {
     ...ctx.barStyle(node),
-    '--_lr-gantt-at': String(unitOffset(placement.start, origin, ctx.scale)),
-    '--_lr-gantt-length': String(unitOffset(placement.end, placement.start, ctx.scale)),
-    '--_lr-gantt-progress': String(placement.progress),
+    '--_lr-gantt-at': String(outside ? 0 : unitOffset(first, origin, ctx.scale)),
+    '--_lr-gantt-length': String(outside ? 0 : unitOffset(last, first, ctx.scale)),
+    '--_lr-gantt-progress': String(progress),
     '--_lr-gantt-lane': String(lane),
   };
   let parts = node.milestone ? 'milestone' : 'bar';
@@ -334,16 +343,21 @@ export function renderGanttBar(
   if (node.critical) parts += ' bar-critical';
   if (pending || previewing) parts += ' bar-pending';
   if (selected) parts += ' bar-selected';
-  const handles = ctx.editable && !summary && !node.milestone;
+  const handles = ctx.editable && !summary && !node.milestone && !outside;
   // hit-area-exempt: a bar's box is its time span; its handles carry the minimum hit area.
   return html`<div part=${parts} role="button" data-bar=${node.id} tabindex=${focusable ? '0' : '-1'}
     aria-label=${ctx.taskLabel(node, placement)} aria-describedby=${describedBy ?? nothing}
     aria-pressed=${selected ? 'true' : 'false'}
     data-pending=${pending ? 'true' : nothing} data-preview=${previewing ? 'true' : nothing}
+    ?data-outside=${outside} ?data-at-end=${last === end}
     style=${styleMap(style)}
     @click=${() => ctx.onBarClick(node)}
     @keyup=${(event: KeyboardEvent) => { if (event.key === ' ' && ctx.editable) event.preventDefault(); }}
-  >${node.milestone ? nothing : html`<span part="progress" aria-hidden="true"></span>`}<span part="bar-label" aria-hidden="true">${bdi(node.title)}</span>${handles ? html`<span part="resize-handle-start" data-handle="start" aria-hidden="true"></span><span part="resize-handle-end" data-handle="end" aria-hidden="true"></span><span part="progress-handle" data-handle="progress" aria-hidden="true"></span>` : nothing}${describedBy ? html`<span id=${describedBy} class="sr-only">${ctx.dependencyText(node.id)}</span>` : nothing}</div>`;
+  >${node.milestone ? nothing : html`<span part="progress" aria-hidden="true"></span>`}<span part="bar-label" aria-hidden="true">${bdi(node.title)}</span>${
+    handles && first === placement.start ? html`<span part="resize-handle-start" data-handle="start" aria-hidden="true"></span>` : nothing}${
+    handles && last === placement.end ? html`<span part="resize-handle-end" data-handle="end" aria-hidden="true"></span>` : nothing}${
+    handles ? html`<span part="progress-handle" data-handle="progress" aria-hidden="true"></span>` : nothing}${
+    describedBy ? html`<span id=${describedBy} class="sr-only">${ctx.dependencyText(node.id)}</span>` : nothing}</div>`;
 }
 
 export function renderGanttTaskRow(params: {
@@ -463,7 +477,6 @@ export interface GanttFrameRenderParams {
   readonly onPointerUp: (event: PointerEvent) => void;
   readonly onPointerLeave: (event: PointerEvent) => void;
   readonly onPointerCancel: (event: PointerEvent) => void;
-  readonly onLostCapture: (event: PointerEvent) => void;
   readonly onSplitterDown: (event: PointerEvent) => void;
   readonly onSplitterKeyDown: (event: KeyboardEvent) => void;
 }
@@ -509,7 +522,7 @@ export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult
       <div data-grid role=${params.tasksView ? 'treegrid' : 'grid'} aria-label=${params.label} aria-rowcount=${rows.length + 1} aria-colcount=${params.columnCount + 1}
         @keydown=${params.onGridKeyDown} @focusin=${params.onGridFocusIn} @focusout=${params.onGridFocusOut}
         @pointerdown=${params.onPointerDown} @pointermove=${params.onPointerMove} @pointerup=${params.onPointerUp}
-        @pointerleave=${params.onPointerLeave} @pointercancel=${params.onPointerCancel} @lostpointercapture=${params.onLostCapture}>
+        @pointerleave=${params.onPointerLeave} @pointercancel=${params.onPointerCancel} @lostpointercapture=${params.onPointerCancel}>
         <div role="row" class="head" aria-rowindex="1">
           <div part="table-header" role="none" data-probe="table">${columns.map((column, col) => html`<div role="columnheader" part="column-header" class=${col === 0 ? 'first' : nothing}
             >${col === 0 && !params.tasksView ? params.localize('ganttColumnResource') : column.label ?? params.localize(GANTT_FIELD_KEYS[column.field])}</div>`)}</div>
@@ -532,12 +545,14 @@ export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult
             : repeat(mounted, at => rowKey(rows[at]), at => params.renderResourceRow(rows[at] as GanttResourceRow, at, cursor, tops[at]!, span))}
         </div>
       </div>
+      ${params.withoutTable ? nothing
+        // hit-area-exempt: a thin painted rule; its ::before supplies the full-size pointer target.
+        : html`<div class="splitter-track"><div class="splitter-anchor">
+          <div part="splitter" role="separator" tabindex="0" aria-orientation="vertical"
+            aria-label=${params.localize('ganttResizeTable')} aria-valuenow=${Math.round(params.tablePx)}
+            aria-valuemin=${Math.round(params.tableMin)} aria-valuemax=${Math.round(params.tableMax)}
+            @pointerdown=${params.onSplitterDown} @keydown=${params.onSplitterKeyDown}></div>
+        </div></div>`}
     </div>
-    ${params.withoutTable ? nothing
-      // hit-area-exempt: a thin painted rule; its ::before supplies the full-size pointer target.
-      : html`<div part="splitter" role="separator" tabindex="0" aria-orientation="vertical"
-      aria-label=${params.localize('ganttResizeTable')} aria-valuenow=${Math.round(params.tablePx)}
-      aria-valuemin=${Math.round(params.tableMin)} aria-valuemax=${Math.round(params.tableMax)}
-      @pointerdown=${params.onSplitterDown} @keydown=${params.onSplitterKeyDown}></div>`}
   </div>`;
 }

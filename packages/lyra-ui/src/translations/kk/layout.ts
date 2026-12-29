@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Толық экраннан шығу: {label}',
   widgetExpandToFullscreen: 'Толық экранға жаю',
   widgetExpandToFullscreenWithLabel: '{label} элементін толық экранға жаю',
+  menuBack: 'Артқа: {label}',
   skipToContent: 'Мазмұнға өту',
   dashboardGridLabel: 'Деректер тақтасының торы',
   dashboardCellCollisionRejected: '{label} элементін ол жерге орналастыру мүмкін емес, себебі ол басқа ұяшықпен қабаттасады.',

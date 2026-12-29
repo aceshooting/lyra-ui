@@ -403,8 +403,8 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     this.labelLease = undefined;
   }
 
-  private onClick = (): void => {
-    if (this.effectiveDisabled) return;
+  private onClick = (event: MouseEvent): void => {
+    if (event.defaultPrevented || this.effectiveDisabled) return;
     const next = !this.pressed;
     const requestedValue = this.value;
     const connected = this.isConnected;

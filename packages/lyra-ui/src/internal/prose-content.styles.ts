@@ -24,6 +24,8 @@ export interface ProseContentTokens {
   readonly headingFontWeight?: string;
   /** Heading color; omitted, headings inherit. */
   readonly headingColor?: string;
+  /** Heading letter spacing; omitted, headings inherit. */
+  readonly headingLetterSpacing?: string;
   /** Font sizes of `h1` onward; levels past the end of the list keep the browser's size. */
   readonly headingFontSizes?: readonly string[];
   readonly codeFont?: string;
@@ -31,6 +33,8 @@ export interface ProseContentTokens {
   /** Inline code color; omitted, inline code inherits. */
   readonly codeColor?: string;
   readonly codeRadius?: string;
+  /** Inline code border; omitted, inline code has none. */
+  readonly codeBorder?: string;
   readonly codePadding?: string;
 }
 
@@ -89,6 +93,7 @@ export function proseContentStyles(scope: string, tokens: ProseContentTokens = {
       margin-block: ${tokens.headingMarginBlockStart ?? '0'} ${tokens.headingMarginBlockEnd ?? gap};
       line-height: ${tokens.headingLineHeight ?? 'var(--lr-line-height-snug)'};
       font-weight: ${tokens.headingFontWeight ?? 'var(--lr-font-weight-semibold)'};
+      ${tokens.headingLetterSpacing ? `letter-spacing: ${tokens.headingLetterSpacing};` : ''}
       ${tokens.headingColor ? `color: ${tokens.headingColor};` : ''}
     }
     ${sizes.join('\n    ')}
@@ -113,6 +118,7 @@ export function proseContentStyles(scope: string, tokens: ProseContentTokens = {
       font-size: ${tokens.codeFontSize ?? 'var(--lr-font-size-sm)'};
       ${tokens.codeColor ? `color: ${tokens.codeColor};` : ''}
       background: ${code};
+      ${tokens.codeBorder ? `border: ${tokens.codeBorder};` : ''}
       border-radius: ${tokens.codeRadius ?? 'var(--lr-radius-xs)'};
       padding: ${tokens.codePadding ?? '0 var(--lr-space-2xs)'};
     }

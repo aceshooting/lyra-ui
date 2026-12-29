@@ -609,14 +609,14 @@ test('retains room for new components above the reviewed required-artifact inven
   const fileBudget = actualBudgets.fileCountBudget;
   assert.equal(
     fileBudget.stableTagAliasCount,
-    366,
-    'the normal tarball has 366 stable registration aliases',
+    367,
+    'the normal tarball has 367 stable registration aliases',
   );
   assert.equal(
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    4_151,
+    4_176,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -626,20 +626,20 @@ test('retains room for new components above the reviewed required-artifact inven
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    4_156,
+    4_181,
     'the complete inventory plus the reserve',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 34_668_544],
+    [9_999_999, 34_734_080],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 34_612_991,
-    headroomBytes: 55_553,
+    reviewedMeasurementBytes: 34_713_951,
+    headroomBytes: 20_129,
     targetAt25PercentBytes: 28_882_563,
   });
 
@@ -736,7 +736,7 @@ test('retains room for new components above the reviewed required-artifact inven
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [4_151, 4_156, 4_157]) {
+  for (const fileCount of [4_176, 4_181, 4_182]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -749,7 +749,7 @@ test('retains room for new components above the reviewed required-artifact inven
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 4_157 ? ['fileCount 4,157 exceeds hard budget 4,156'] : [],
+      fileCount === 4_182 ? ['fileCount 4,182 exceeds hard budget 4,181'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -775,7 +775,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_314);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_187_712, 12_129_984],
+    [2_193_984, 12_150_272],
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
@@ -786,7 +786,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 4, files: ide }, '@aceshooting/lyra-ide', actualBudgets), []);
   assert.deepEqual(
     companionBudgetFindings({ packedBytes: 1, unpackedBytes: 99_000_000, fileCount: 3, files: ide.slice(1) }, '@aceshooting/lyra-ide', actualBudgets),
-    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 12,129,984'],
+    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 12,150,272'],
   );
   assert.throws(() => companionBudgetFindings({ files: [] }, '@example/other', actualBudgets), /no companion package budget/u);
   assert.deepEqual(parsePackageSizeArguments(['--package', '@aceshooting/lyra-translations', '--tarball', 'a.tgz']), { package: '@aceshooting/lyra-translations', tarball: 'a.tgz' });

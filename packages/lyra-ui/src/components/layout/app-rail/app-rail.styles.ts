@@ -347,6 +347,8 @@ export const styles: CSSResultGroup = [css`
        axis matching wide slotted content. */
     overflow-block: var(--lr-app-rail-panel-overflow-block, auto);
     overflow-inline: var(--lr-app-rail-panel-overflow-inline, clip);
+    /* Scrolling past the end of the open drawer must not move the page behind it. */
+    overscroll-behavior: contain;
     /* A one-pixel overshoot keeps fractional-width rasterized edges outside the viewport. */
     transform: translateX(calc(-100% - var(--lr-size-1px)));
   }
@@ -542,6 +544,11 @@ export const styles: CSSResultGroup = [css`
     display: inline-flex;
   }
   [part="footer"] {
+    /* A capped footer keeps its cap in a short rail, where the navigation gives way first. */
+    flex: none;
+    max-block-size: var(--lr-app-rail-footer-max-block-size, none);
+    overflow: var(--lr-app-rail-footer-overflow, visible);
+    overscroll-behavior: contain;
     padding: var(--lr-app-rail-footer-padding, var(--lr-space-m));
     border-block-start: var(
       --lr-app-rail-footer-border,

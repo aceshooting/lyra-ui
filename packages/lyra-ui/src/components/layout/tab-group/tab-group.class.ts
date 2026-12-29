@@ -219,6 +219,8 @@ export interface LyraTabGroupEventMap {
  * @csspart active-tab-indicator - Indicator inside the active tab.
  * @cssprop [--lr-tab-group-tablist-justify=normal] - Inline alignment of fitting horizontal tabs. Accepts start, center or end. Overflow stays aligned to the logical start.
  * @cssprop [--lr-tab-group-tablist-wrap=nowrap] - `flex-wrap` of `[part~="tablist"]` (defaults to `wrap` under `overflow="wrap"`). Set `wrap` inside a media or container query for CSS-only multi-row wrapping.
+ * @cssprop [--lr-tab-group-tablist-gap=var(--lr-space-m) (horizontal) | var(--lr-space-2xs) (vertical)] - Gap between the tabs.
+ * @cssprop [--lr-tab-group-gap=var(--lr-space-s)] - Gap between the tab strip and the panel.
  * @cssprop --indicator-color - Upstream alias for the active indicator color.
  * @cssprop --track-color - Upstream track color.
  * @cssprop --track-width - Upstream track width. Wins over `--lr-tab-group-track-width`.
@@ -270,6 +272,7 @@ export interface LyraTabGroupEventMap {
  *   inline size of a vertical `start`/`end` nav. Long labels ellipsize inside that bound so the
  *   panel remains usable at narrow allocations.
  * @cssprop [--lr-tab-group-body-overflow=auto] - `overflow` of the body part. Set `visible` or `clip` where content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) would otherwise show a scrollbar. `fill-body` keeps its own `clip`.
+ * @cssprop [--lr-tab-group-block-size=100%] - Block size and maximum block size of the group inside its host. Set `auto`, with `--lr-tab-group-body-overflow: visible`, for a group that keeps its natural height while an outer container scrolls.
  * @cssprop [--lr-tab-group-panel-padding=var(--lr-tab-group-panel-padding-block-start, var(--lr-space-xs)) 0 0 0] - Shorthand padding of the panel wrapper.
  * @cssprop [--lr-tab-group-panel-padding-block-start=var(--lr-space-xs)] - Block-start padding of the panel wrapper when `--lr-tab-group-panel-padding` is unset.
  * @cssprop [--lr-tab-group-panel-hover-outline-width=var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))] - Outline width

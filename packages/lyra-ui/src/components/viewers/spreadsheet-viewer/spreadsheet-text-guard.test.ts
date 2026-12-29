@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as XLSX from 'xlsx';
 import { expectResourceLimit } from '../../../../test/zip-fixtures.js';
-import { readableSpreadsheetSource } from './spreadsheet-text-guard.js';
+import { readableSpreadsheetText } from './spreadsheet-text-guard.js';
 import { assertXlsxArchiveWithinLimits } from './xlsx-resource-guard.js';
 
 const latin = (text: string): ArrayBuffer => Uint8Array.from(text, (char) => char.charCodeAt(0)).buffer;
@@ -13,12 +13,12 @@ const utf16 = (text: string): ArrayBuffer => {
 };
 
 async function admit(source: ArrayBuffer, maxRows: number, maxCells: number): Promise<void> {
-  await assertXlsxArchiveWithinLimits(readableSpreadsheetSource(source), 10, 100_000, { maxRows, maxCells });
+  await assertXlsxArchiveWithinLimits(readableSpreadsheetText(source), 10, 100_000, { maxRows, maxCells });
 }
 
 /** The dimensions SheetJS gives the sheet, which the count must never fall below. */
 function parsedSize(source: ArrayBuffer): { rows: number; columns: number } {
-  const book = XLSX.read(readableSpreadsheetSource(source), { type: 'array' });
+  const book = XLSX.read(readableSpreadsheetText(source), { type: 'array' });
   const range = XLSX.utils.decode_range(book.Sheets[book.SheetNames[0]!]!['!ref']!);
   return { rows: range.e.r + 1, columns: range.e.c + 1 };
 }

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 35 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 18 parts, 36 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `actions`: `--lr-scroll-fade-size`; `backdrop`: `--lr-widget-backdrop-inset`, `--lr-widget-overlay-color`; `collapse-button`: `--lr-widget-collapse-button-hover-bg`, `--lr-widget-collapse-button-hover-color`; `fullscreen-button`: `--lr-widget-fullscreen-button-hover-bg`, `--lr-widget-fullscreen-button-hover-color`; `label-end`: `--lr-widget-label-end-gap`; `title`: `--lr-widget-title-min-inline-size`; `view-toggle`: `--lr-widget-view-toggle-hover-bg`, `--lr-widget-view-toggle-hover-color`; `view-toggles`: `--lr-scroll-fade-size`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -177,7 +177,8 @@ primary label reads `--lr-widget-label-font-size` (default `inherit`),
 `--lr-widget-label-line-height` (default `inherit`), and
 `--lr-widget-label-white-space` (default `nowrap`). Set white space to `normal` to allow a long
 label to wrap (`overflow-wrap: anywhere` keeps unbroken strings inside the header). `--lr-widget-header-padding`, `--lr-widget-body-padding`
-and `--lr-widget-gap` override the size tier's padding and header gap. The selected view has a
+and `--lr-widget-gap` override the size tier's padding and header gap. `--lr-widget-body-gap`
+(default `normal`) spaces the elements of a `fill-body` body. The selected view has a
 visible outline in forced colors. Collapsing a body that held focus returns focus to its toggle.
 
 **Themeable custom properties:** `--lr-widget-overlay-color` (default `var(--lr-color-overlay)` —

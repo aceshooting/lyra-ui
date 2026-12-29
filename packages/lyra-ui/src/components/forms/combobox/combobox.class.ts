@@ -37,6 +37,7 @@ import {
   blankNumberConverter,
   declaredDefaultConverter,
   optionalStringConverter,
+  viewAccessors,
 } from '../../../internal/converters.js';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { PositioningStrategyState, positioningStrategyConverter } from '../../../internal/positioning-strategy.js';
@@ -552,6 +553,7 @@ export class LyraCombobox<
     // numeric-guard-exempt: alias that reads and writes sourceDelay, whose setter guards the value.
     filterDebounce: { converter: blankNumberConverter(200), attribute: 'filter-debounce', noAccessor: true },
     minQueryLength: { converter: blankNumberConverter(0), attribute: 'min-query-length', noAccessor: true },
+    ...viewAccessors('selectedRows', 'inputValue', 'currentOption', 'validationTarget', 'selectionStart', 'selectionEnd', 'selectionDirection'),
   };
 
   /** Placeholder shown in the filter input while empty; hidden once a single-select value is chosen. */

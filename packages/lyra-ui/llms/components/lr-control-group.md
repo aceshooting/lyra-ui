@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 1 part, 1 custom property — see `@csspart`/`@cssprop` below
+- **Themeable via** 1 part, 2 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -47,7 +47,8 @@ toolbars that combine segmented controls, selects, buttons, and other interactiv
 that wrapper.
 
 **Themeable custom properties:** `--lr-control-group-gap` (default `var(--lr-space-xs)`) — gap
-between grouped controls; shared spacing and layout tokens apply as well.
+between grouped controls; `--lr-control-group-justify` (default `normal`) — `justify-content` in a
+group wider than its controls; shared spacing and layout tokens apply as well.
 
 ```html
 <lr-control-group label="Chart controls">

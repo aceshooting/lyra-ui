@@ -119,6 +119,20 @@ function isTextControl(el: Element): el is TextControl {
   return el.localName === 'input' && ((el as HTMLInputElement).type === 'text' || (el as HTMLInputElement).type === 'search');
 }
 
+/** Compare only the normalized snapshots. A custom filter can read extra own fields. */
+function sameCandidates(left: readonly LyraMentionItem[], right: readonly LyraMentionItem[]): boolean {
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) {
+    const a = left[i], b = right[i];
+    if (a === b) continue;
+    if (!a || !b) return false;
+    const keys = Object.keys(a) as (keyof LyraMentionItem)[];
+    if (keys.length !== Object.keys(b).length ||
+        keys.some(key => !Object.hasOwn(b, key) || !Object.is(a[key], b[key]))) return false;
+  }
+  return true;
+}
+
 function isTextareaAnchor(el: Element): el is HTMLTextAreaElement {
   return Boolean(el.ownerDocument.defaultView) && isHtmlElement(el) && el.localName === 'textarea';
 }
@@ -315,9 +329,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     items: { attribute: false, noAccessor: true },
   };
 
-  // This must initialize before reactive field initializers below: requestUpdate() is the
-  // synchronous seam that invalidates a pending textarea focus transfer before Lit batches work.
-  private _textareaFocusSessionGeneration = 0;
+  // Initialize before reactive fields: a pending focus transfer belongs to one suggestion session.
+  private _focusTransferGeneration = 0;
 
   override requestUpdate(
     name?: PropertyKey,
@@ -326,11 +339,12 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   ): void {
     if (
       (name === 'open' || name === 'anchor' || name === 'query' || name === 'items' || name === 'filter') &&
-      // An assignment of the present value, as the trigger helper makes at every update, changes nothing.
       !Object.is(oldValue, this[name]) &&
-      this.hasTextareaFocusSession()
+      (name !== 'items' || !Array.isArray(oldValue) || !sameCandidates(oldValue, this.items))
     ) {
-      this._textareaFocusSessionGeneration += 1;
+      this._focusTransferGeneration++;
+      // A key can move the highlight before the pending render. Reset on the write, never after the key.
+      if (this.activeIndex && (name === 'items' || name === 'query' || name === 'filter')) this.activeIndex = 0;
     }
     if (name === undefined) this.filteredMemo = undefined;
     super.requestUpdate(name, oldValue, options);
@@ -361,7 +375,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    *  displays a localized limit notice when additional candidates are omitted. Assignment takes a shallow frozen snapshot;
    *  malformed rows without a string `label` remain in that snapshot but are omitted from every
    *  filtered/rendered projection. Assign a new array to update: mutating an array and assigning it
-   *  again does not. */
+   *  again does not. A fresh array with the same rows and shallow field values keeps the highlight. */
   get items(): readonly Readonly<LyraMentionItem>[] {
     return this.itemsSnapshot.read();
   }
@@ -475,7 +489,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private filteredMemo?: [readonly Readonly<LyraMentionItem>[], string, LyraMentionFilter | null, string, readonly Readonly<LyraMentionItem>[]];
   private visibleMemo?: [readonly Readonly<LyraMentionItem>[], readonly Readonly<LyraMentionItem>[]];
   private _focusOwnerPredicate?: () => boolean;
-  private _focusTransferGeneration = 0;
   private anchorRelationship?: AnchorRelationship;
   private overlayHandle?: OverlayHandle;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
@@ -530,7 +543,6 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       this._ownsFocus = false;
       this._focusOwnerPredicate = undefined;
     }
-    if (changed.has('query') || changed.has('items') || changed.has('filter')) this.activeIndex = 0;
     const candidatesChanged = changed.has('query') || changed.has('items') || changed.has('filter');
     if (this._ownsFocus && changed.has('open') && !this.open) {
       if (this.callFocusOwner(this._focusOwnerPredicate)) this.restoreAnchorFocus();
@@ -1049,16 +1061,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       return false;
     }
     const generation = ++this._focusTransferGeneration;
-    const textareaSession = this.anchor !== undefined && isTextareaAnchor(this.anchor);
-    const textareaSessionGeneration = this._textareaFocusSessionGeneration;
-    const snapshot = {
-      ownerDocument: this.ownerDocument,
-      anchor: this.anchor,
-      items: this.items,
-      query: this.query,
-      filter: this.filter,
-      activeIndex: this.activeIndex,
-    };
+    const { ownerDocument, activeIndex } = this;
     await this.updateComplete;
 
     if ((await this.cleanup?.ready) === false) {
@@ -1067,15 +1070,10 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
 
     if (
       generation !== this._focusTransferGeneration ||
-      (textareaSession && textareaSessionGeneration !== this._textareaFocusSessionGeneration) ||
       !this.isConnected ||
       !this.open ||
-      this.ownerDocument !== snapshot.ownerDocument ||
-      this.anchor !== snapshot.anchor ||
-      this.items !== snapshot.items ||
-      this.query !== snapshot.query ||
-      this.filter !== snapshot.filter ||
-      this.activeIndex !== snapshot.activeIndex ||
+      this.ownerDocument !== ownerDocument ||
+      this.activeIndex !== activeIndex ||
       !this.callFocusOwner(ownsFocus)
     ) {
       return false;

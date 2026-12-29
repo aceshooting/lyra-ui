@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { sendKeys } from '@web/test-runner-commands';
@@ -313,6 +313,54 @@ describe('<lr-time-zone-picker> compact collapse and deferred focus', () => {
       el.remove();
     }
   });
+
+  for (const tag of ['lr-select', 'lr-combobox'] as const) {
+    it(`keeps the compact ${tag} mounted when focus leaves and hide is vetoed`, async () => {
+      const wrap = await fixture<HTMLDivElement>(html`<div>
+        <lr-time-zone-picker trigger-display="compact" ?searchable=${tag === 'lr-combobox'}
+          value="UTC" .timeZones=${ZONES}></lr-time-zone-picker>
+        <button type="button">Next</button>
+      </div>`);
+      const el = wrap.querySelector('lr-time-zone-picker')!;
+      await customElements.whenDefined(tag);
+      const shown = oneEvent(el, 'lr-after-show');
+      el.click();
+      await shown;
+      const control = el.shadowRoot!.querySelector(tag)!;
+      expect(control.open).to.equal(true);
+      let vetoed = false;
+      const veto = (event: Event): void => {
+        event.preventDefault();
+        vetoed ||= event.defaultPrevented;
+      };
+      el.addEventListener('lr-hide', veto);
+      const next = wrap.querySelector('button')!;
+      for (const exit of ['Tab', 'script']) {
+        if (exit === 'Tab') {
+          await sendKeys({ press: 'Tab' });
+        } else {
+          await focusByKeyboard(control);
+          vetoed = false;
+          await focusByKeyboard(next);
+        }
+        await el.updateComplete;
+        expect(vetoed, exit).to.equal(true);
+        expect(control.isConnected && control.open && el.matches(':state(expanded)'), exit).to.equal(true);
+        expect(document.activeElement === next, exit).to.equal(true);
+      }
+
+      el.removeEventListener('lr-hide', veto);
+      if (tag === 'lr-combobox') {
+        await focusByKeyboard(control);
+        await sendKeys({ press: 'Escape' });
+        await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'compact-trigger');
+      } else {
+        await control.hide();
+        await waitUntil(() => !el.matches(':state(expanded)'));
+        expect(document.activeElement === next).to.equal(true);
+      }
+    });
+  }
 
   it('collapses on an outside press once its list is closed', async () => {
     const el = await fixture<LyraTimeZonePicker>(html`

@@ -28,7 +28,8 @@ import {
   projectLyraSpans,
   type LyraSpan,
 } from '../../../internal/trace-span.js';
-import { composedParentElement, shadowFocusTarget } from '../../../internal/active-element.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { OuterVirtualWindow } from '../../../internal/outer-virtual-window.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
@@ -82,7 +83,6 @@ const COMPACT_TOKEN_THRESHOLD = 100_000;
 /** Row counts above this render a windowed slice with spacers so large flat traces stay responsive. */
 const VIRTUAL_ROW_THRESHOLD = 1_000;
 const VIRTUAL_DEFAULT_ROW_HEIGHT = 36;
-const VIRTUAL_DEFAULT_VIEWPORT_HEIGHT = 600;
 const VIRTUAL_OVERSCAN = 8;
 const EMPTY_HIDDEN_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
 
@@ -402,7 +402,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   override disconnectedCallback(): void {
     this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
-    this.detachVirtualScroll();
+    this.virtualWindow.detach();
     this.virtualRowHeightMeasured = false;
     this.sourceHost.invalidate({ clearReveal: true, clearAnnouncement: true });
     this.pendingAnnouncement = null;
@@ -509,7 +509,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   /** Ids of rows explicitly collapsed by the user. Absence means expanded — every row starts expanded. */
   @state() private collapsedIds = new Set<string>();
   @state() private focusedId: string | null = null;
-  @state() private virtualWindowStart = 0;
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
   private previousStatuses = new Map<string, LyraSpan['status']>();
@@ -520,10 +519,14 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   private renderedProjectionTruncated = false;
   private virtualRowHeight = VIRTUAL_DEFAULT_ROW_HEIGHT;
   private virtualRowHeightMeasured = false;
-  private virtualViewportHeight = VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
-  private virtualScrollTarget: HTMLElement | Window | null = null;
-  private virtualScrollFrame = 0;
-  private virtualResizeObserver?: ResizeObserver;
+  private readonly virtualWindow = new OuterVirtualWindow(this, {
+    count: () => {
+      const count = this.treeSource === undefined ? this.rowsMemo?.rows.length ?? 0 : 0;
+      return count > VIRTUAL_ROW_THRESHOLD ? count : 0;
+    },
+    rowHeight: () => this.virtualRowHeight,
+    overscan: VIRTUAL_OVERSCAN,
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -845,101 +848,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (id !== undefined) this.selectRow(id);
   };
 
-  private resolveVirtualScrollTarget(): HTMLElement | Window | null {
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow) return null;
-    for (let node: Element | null = this; node !== null; node = composedParentElement(node)) {
-      if (!isHtmlElement(node)) continue;
-      const overflowY = ownerWindow.getComputedStyle(node).overflowY;
-      if (overflowY === 'auto' || overflowY === 'scroll') return node;
-    }
-    return ownerWindow;
-  }
-
-  /** Only the number of rows follows the viewport; the first one follows scrolling and navigation. */
-  private readonly measureVirtualViewport = (): void => {
-    const target = this.virtualScrollTarget;
-    if (!target) return;
-    const visible = this.virtualVisibleCount();
-    this.virtualViewportHeight =
-      (isHtmlElement(target) ? target.clientHeight : target.innerHeight) || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
-    if (this.virtualVisibleCount() !== visible) this.requestUpdate('virtualViewportHeight', null);
-  };
-
-  private syncVirtualScrollPosition(rowCount: number): void {
-    const target = this.virtualScrollTarget;
-    if (!target || rowCount <= VIRTUAL_ROW_THRESHOLD) return;
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow) return;
-    let scrollTop = 0;
-    if (target === this) {
-      scrollTop = this.scrollTop;
-    } else if (isHtmlElement(target)) {
-      const hostRect = this.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      scrollTop = Math.max(0, targetRect.top - hostRect.top);
-    } else {
-      const hostRect = this.getBoundingClientRect();
-      scrollTop = Math.max(0, -hostRect.top);
-    }
-    this.measureVirtualViewport();
-    const rowHeight = Math.max(1, this.virtualRowHeight);
-    const nextStart = Math.max(0, Math.min(rowCount - 1, Math.floor(scrollTop / rowHeight) - VIRTUAL_OVERSCAN));
-    if (nextStart !== this.virtualWindowStart) {
-      this.virtualWindowStart = nextStart;
-    }
-  }
-
-  private readonly onVirtualScroll = (): void => {
-    if (this.virtualScrollFrame !== 0) return;
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow) return;
-    this.virtualScrollFrame = ownerWindow.requestAnimationFrame(() => {
-      this.virtualScrollFrame = 0;
-      if (!this.isConnected || this.treeSource !== undefined) return;
-      this.syncVirtualScrollPosition(this.buildRowsSnapshot().rows.length);
-    });
-  };
-
-  private attachVirtualScroll(): void {
-    const target = this.resolveVirtualScrollTarget();
-    if (target === this.virtualScrollTarget) return;
-    this.detachVirtualScroll();
-    if (!target) return;
-    this.virtualScrollTarget = target;
-    target.addEventListener('scroll', this.onVirtualScroll, { passive: true });
-    if (isHtmlElement(target)) {
-      const ResizeObserverCtor = this.ownerDocument.defaultView?.ResizeObserver;
-      this.virtualResizeObserver = ResizeObserverCtor && new ResizeObserverCtor(this.measureVirtualViewport);
-      this.virtualResizeObserver?.observe(target);
-    } else target.addEventListener('resize', this.measureVirtualViewport);
-    void this.updateComplete.then(this.measureVirtualViewport);
-  }
-
-  private detachVirtualScroll(): void {
-    if (this.virtualScrollFrame !== 0) {
-      this.ownerDocument.defaultView?.cancelAnimationFrame(this.virtualScrollFrame);
-      this.virtualScrollFrame = 0;
-    }
-    if (this.virtualScrollTarget) {
-      this.virtualScrollTarget.removeEventListener('scroll', this.onVirtualScroll);
-      this.virtualScrollTarget.removeEventListener('resize', this.measureVirtualViewport);
-      this.virtualResizeObserver?.disconnect();
-      this.virtualResizeObserver = undefined;
-      this.virtualScrollTarget = null;
-    }
-  }
-
-  private virtualVisibleCount(): number {
-    return Math.max(1, Math.ceil(this.virtualViewportHeight / Math.max(1, this.virtualRowHeight)));
-  }
-
   private ensureVirtualIndexVisible(index: number, rowCount: number): void {
-    const visible = this.virtualVisibleCount();
-    const start = Math.max(0, Math.min(rowCount - 1, this.virtualWindowStart));
-    const end = Math.min(rowCount, start + visible + VIRTUAL_OVERSCAN * 2);
+    const { start, end } = this.virtualWindow.range();
     if (index >= start && index < end) return;
-    this.virtualWindowStart = Math.max(0, Math.min(rowCount - 1, index - Math.floor(visible / 2) - VIRTUAL_OVERSCAN));
+    this.virtualWindow.start = Math.max(0, Math.min(rowCount - 1, index - Math.floor(this.virtualWindow.visibleCount / 2) - VIRTUAL_OVERSCAN));
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -1014,7 +926,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       this.pendingAnnouncement = null;
       this.previousStatuses.clear();
       this.renderedProjectionTruncated = false;
-      this.detachVirtualScroll();
+      this.virtualWindow.detach();
       return;
     }
     if (this.wasSource) {
@@ -1099,9 +1011,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         visibleAncestor(this.activeSpanId);
 
       if (rows.length <= VIRTUAL_ROW_THRESHOLD) {
-        if (this.virtualWindowStart !== 0) this.virtualWindowStart = 0;
+        this.virtualWindow.start = 0;
       } else {
-        if (this.virtualWindowStart >= rows.length) this.virtualWindowStart = 0;
+        if (this.virtualWindow.start >= rows.length) this.virtualWindow.start = 0;
         if (changed.has('activeSpanId') && this.activeSpanId) {
           const activeIndex = indexById.get(this.activeSpanId);
           if (activeIndex !== undefined) this.ensureVirtualIndexVisible(activeIndex, rows.length);
@@ -1135,7 +1047,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (this.treeSource !== undefined) { this.sourceHost.updateEffects(); return; }
     const rowCount = this.rowsMemo!.rows.length;
     if (rowCount > VIRTUAL_ROW_THRESHOLD) {
-      this.attachVirtualScroll();
+      this.virtualWindow.attach();
       if (!this.virtualRowHeightMeasured) {
         const firstRow = this.renderRoot.querySelector<HTMLElement>('[part="row"]');
         if (firstRow && firstRow.offsetHeight > 0) {
@@ -1146,9 +1058,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
           if (resized) void this.updateComplete.then(() => { this.requestUpdate('virtualRowHeight', null); });
         }
       }
-    } else if (this.virtualScrollTarget) {
-      this.detachVirtualScroll();
-    }
+    } else this.virtualWindow.detach();
     if (changed.has('activeSpanId') && this.activeSpanId) {
       const row = this.renderedRowById(this.activeSpanId);
       if (row) {
@@ -1256,11 +1166,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (rows.length <= VIRTUAL_ROW_THRESHOLD) {
       return html`${repeat(rows, (row) => row.span.id, (row) => this.renderRow(row, ctx))}`;
     }
-    const visible = this.virtualVisibleCount();
-    const start = Math.max(0, Math.min(rows.length - 1, this.virtualWindowStart));
-    const end = Math.min(rows.length, start + visible + VIRTUAL_OVERSCAN * 2);
+    const { start, end } = this.virtualWindow.range();
     const focusIndex = indexById.get(this.focusedId!)!;
-    const rowHeight = Math.max(1, this.virtualRowHeight);
+    const rowHeight = this.virtualRowHeight;
     return renderWindowedRows({
       window: { start, endExclusive: end, ...(focusIndex < start || focusIndex >= end ? { pinned: focusIndex } : {}) },
       count: rows.length,

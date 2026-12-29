@@ -46,6 +46,7 @@ import {
   optionalLiteralSetConverter,
   declaredDefaultConverter,
   optionalStringConverter,
+  viewAccessors,
 } from '../../../internal/converters.js';
 import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
 import { isImplicitSubmission, submitOnEnter } from '../../../internal/submit-on-enter.js';
@@ -307,6 +308,10 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   static {
     installNativeSelectionAccessors(this.prototype, host => host.#inputEl, { methods: false });
   }
+
+  static override properties = {
+    ...viewAccessors('type', 'valueAsDate', 'valueAsLocalDate', 'valueAsUTCDate', 'valueAsNumber'),
+  };
 
   // `sizes` is the library's one form-control ladder, pulled in ahead of this component's own sheet
   // so every `--lr-input-*` geometry knob can simply point at the active tier's value -- and so
@@ -682,17 +687,6 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     return INTERNAL_IDS;
   }
 
-  constructor() {
-    super();
-    // A `type` assigned before the element was defined is an own property that would shadow a fixed
-    // type's accessor; Lit has already taken over the settable one.
-    if (Object.hasOwn(this, 'type')) {
-      const early: unknown = this.type;
-      delete (this as { type?: unknown }).type;
-      Reflect.set(this, 'type', early);
-    }
-  }
-
   protected override onInvalidInteraction(): void {
     this.touched = true;
   }
@@ -811,7 +805,10 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  `value` written earlier in the same task applies before Lit renders it. `undefined` before the
    *  first render, where the views keep their native `null`/`NaN`. */
   #nativeValueView(): HTMLInputElement | undefined {
-    if (!this.#inputEl) return undefined;
+    return this.#inputEl ? this.#createNativeValueView() : undefined;
+  }
+
+  #createNativeValueView(): HTMLInputElement {
     const view = nativeProbe(this.ownerDocument, this.type);
     view.value = this.value;
     return view;
@@ -824,9 +821,18 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   set valueAsDate(next: Date | null) {
-    const view = this.#nativeValueView();
-    if (!view) return;
-    view.valueAsDate = next;
+    this.#writeNativeValueView('valueAsDate', next);
+  }
+
+  #writeNativeValueView<K extends 'valueAsDate' | 'valueAsNumber'>(name: K, next: HTMLInputElement[K]): void {
+    const view = this.#createNativeValueView();
+    try {
+      view[name] = next;
+    } catch (error) {
+      // Before the first render, a `type` without this view ignores the write.
+      if (!this.#inputEl) return;
+      throw error;
+    }
     this.value = view.value;
   }
 
@@ -858,10 +864,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   set valueAsNumber(next: number) {
-    const view = this.#nativeValueView();
-    if (!view) return;
-    view.valueAsNumber = next;
-    this.value = view.value;
+    this.#writeNativeValueView('valueAsNumber', next);
   }
 
   /**

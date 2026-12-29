@@ -104,6 +104,80 @@ describe('lr-table focus when a control in a row goes', () => {
     expect(document.activeElement === outside).to.equal(true);
   });
 
+  const change = async (el: LyraTable<Item>, update: () => unknown): Promise<void> => {
+    update();
+    await el.updateComplete;
+    for (let frame = 0; frame < 4; frame++) await nextFrame();
+  };
+  const row = (el: LyraTable<Item>): string | undefined => active(el as unknown as LyraTable<Row>)?.dataset['rowKey'];
+  const lock = items.map((item) => ({ ...item, locked: item.id === 'b' }));
+  const without = (name: string): TableColumn<Item> => ({ ...actions[1]!, cell: (item) => html`<div part="cell-actions">
+    ${name === 'Delete' ? html`<button class="edit">Edit ${item.id}</button>` : html`<button class="delete">Delete ${item.id}</button>`}</div>` });
+
+  for (const [name, from, update] of [
+    ['is disabled', 'Delete b', (el) => { el.rows = lock; }],
+    ['leaves its row', 'Delete b', (el) => { el.columns = [actions[0]!, without('Delete')]; }],
+    ['is in expanded content that closes', 'More b', (el) => { el.expandedRowKeys = []; }],
+    ['leaves the expanded content', 'More b', (el) => { el.expandedContent = () => 'Nothing more'; }],
+    ['is in expanded content that is taken away', 'More b', (el) => { el.expandedContent = undefined; }],
+    ['is in a row that can no longer expand', 'More b', (el) => { el.canExpand = (item) => item.id !== 'b'; }],
+    ['is in the second open row of a table that now opens one', 'More b', (el) => { el.expandedRowKeys = ['a', 'b']; el.expansionMode = 'single'; }],
+  ] as [string, string, (el: LyraTable<Item>) => void][]) {
+    it(`goes to the row when the control ${name}`, async () => {
+      const el = await table(from);
+      await change(el, () => { update(el); });
+      expect(row(el)).to.equal('string:b');
+    });
+  }
+
+  it('goes to the row when the expand button itself is taken away', async () => {
+    const el = await table('Edit b');
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[data-row-key="string:b"] [part="row-expand-toggle"]')!);
+    await change(el, () => { el.expandedContent = undefined; });
+    expect(row(el)).to.equal('string:b');
+  });
+
+  it('keeps focus elsewhere in the table when only the expansion changes', async () => {
+    const el = await table('More b');
+    for (const place of ['th[data-col-key="id"]', '[data-row-key="string:c"]', '[data-row-key="string:c"] .edit', '[data-row-key="string:b"] [part="row-expand-toggle"]']) {
+      el.expandedRowKeys = ['a', 'b'];
+      el.expansionMode = 'multiple';
+      await el.updateComplete;
+      const target = el.shadowRoot!.querySelector<HTMLElement>(place)!;
+      await focusByKeyboard(target);
+      await change(el, () => {
+        el.expandedContent = (item) => `Less ${item.id}`;
+        el.canExpand = (item) => item.id !== 'a';
+        el.expansionMode = 'single';
+      });
+      expect(el.shadowRoot!.activeElement === target, place).to.equal(true);
+    }
+  });
+
+  it('returns to a control in expanded content that a new order moved', async () => {
+    const el = await table('More b');
+    await change(el, () => { el.rows = [...items].reverse(); });
+    expect(focused(el)).to.equal('More b');
+  });
+
+  it('finds the control by its column when the columns change with the rows', async () => {
+    const el = await table('Edit b');
+    const other: TableColumn<Item> = { key: 'other', label: 'Other', cell: (item) => html`<button class="edit">Other ${item.id}</button>` };
+    await change(el, () => { el.columns = [actions[1]!, other]; el.rows = only('a', 'c', 'd'); });
+    expect(focused(el)).to.equal('Edit c');
+  });
+
+  it('leaves the focus that a listener places after the update', async () => {
+    const el = await table('Delete b');
+    await change(el, () => {
+      el.columns = [actions[0]!, without('Delete')];
+      void el.updateComplete.then(() => nextFrame()).then(() => {
+        [...el.shadowRoot!.querySelectorAll('button')].find((button) => button.textContent === 'Edit b')!.focus();
+      });
+    });
+    expect(focused(el)).to.equal('Edit b');
+  });
+
   describe('across a reload', () => {
     const reload = async (el: LyraTable<Item>, rows: Item[], meanwhile?: () => unknown): Promise<void> => {
       el.loading = true;

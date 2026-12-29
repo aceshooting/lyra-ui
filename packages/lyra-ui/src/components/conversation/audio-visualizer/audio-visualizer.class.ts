@@ -12,6 +12,7 @@ import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { DEFAULT_CANVAS_COLOR, resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { literalSetConverter, blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { styles } from './audio-visualizer.styles.js';
+import { readAuthoredHostAttribute, writeHostAttribute } from '../../../internal/generated-host-attribute.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_audioVisualizerIdle, LYRA_DEFAULT_audioVisualizerLabel, LYRA_DEFAULT_audioVisualizerListening, LYRA_DEFAULT_audioVisualizerSpeaking, LYRA_DEFAULT_audioVisualizerThinking } from '../../../internal/default-strings/conversation.generated.js';
@@ -411,6 +412,10 @@ export class LyraAudioVisualizer extends LyraElement {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('stream') || (changed.has('mode') && this.stream)) this.syncAnalyser();
+    if (!this.hasUpdated) {
+      this.generatedAriaLabel = this.serverGenerated('aria-label');
+      this.generatedRole = this.serverGenerated('role');
+    }
     const currentAriaLabel = this.getAttribute('aria-label');
     const consumerSuppliedAriaLabel = currentAriaLabel !== this.generatedAriaLabel &&
       (currentAriaLabel === '' || normalizeLabel(currentAriaLabel) !== undefined);
@@ -419,10 +424,15 @@ export class LyraAudioVisualizer extends LyraElement {
     } else {
       const generated = this.label === '' ? '' : normalizeLabel(this.label) ??
         this.localize('audioVisualizerLabel', undefined, { state: this.stateLabel() });
-      if (currentAriaLabel !== generated) this.setAttribute('aria-label', generated);
+      writeHostAttribute(this, 'aria-label', generated);
       this.generatedAriaLabel = generated;
     }
     this.syncDefaultRole();
+  }
+
+  /** The value the server generated for `name`; `undefined` when the author wrote it or it is absent. */
+  private serverGenerated(name: string): string | undefined {
+    return readAuthoredHostAttribute(this, name) === null ? this.getAttribute(name) ?? undefined : undefined;
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -436,7 +446,7 @@ export class LyraAudioVisualizer extends LyraElement {
     // An img role with no name is invalid, so an empty accessible name drops the role to presentation.
     const wanted = normalizeLabel(this.getAttribute('aria-label')) === undefined ? 'presentation' : 'img';
     this.generatedRole = wanted;
-    if (role !== wanted) this.setAttribute('role', wanted);
+    writeHostAttribute(this, 'role', wanted);
   }
 
   protected override updated(changed: PropertyValues): void {

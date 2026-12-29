@@ -346,6 +346,9 @@ export interface LyraAppRailEventMap {
  *   subtle border, with a stronger boundary when the resizer is present and no border for the
  *   plain frame. The plain frame keeps its system-colored boundary in forced colors.
  * @cssprop [--lr-app-rail-footer-padding=var(--lr-space-m)] - `[part="footer"]`'s padding.
+ * @cssprop [--lr-app-rail-footer-max-block-size=none] - Maximum block size of `[part="footer"]`. Set `--lr-app-rail-footer-overflow`
+ *   to `auto` beside it, so that a longer footer scrolls.
+ * @cssprop [--lr-app-rail-footer-overflow=visible] - `overflow` of `[part="footer"]`.
  * @cssprop [--lr-app-rail-nav-padding=var(--lr-space-s)] - `[part="nav"]`'s padding.
  * @cssprop [--lr-app-rail-nav-gap=var(--lr-space-xs)] - Gap between slotted items inside
  *   `[part="nav"]`.

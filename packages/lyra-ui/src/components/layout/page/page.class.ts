@@ -33,7 +33,7 @@ import { RelativeBreakpointUnitObserver } from '../../../internal/relative-break
 import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { menuIcon } from '../../../internal/icons.js';
-import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter, viewAccessors } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -240,6 +240,10 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   private readonly navOpenGuard = new VetoWriteGuard();
   private _navOpen = false;
   private requestingNavOpen = false;
+
+  static override properties = {
+    ...viewAccessors('disableSticky'),
+  };
 
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
 
@@ -897,10 +901,12 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   }
 
   private readonly onDefaultToggleClick = (event: MouseEvent): void => {
+    if (event.defaultPrevented) return;
     this.rememberTriggerAndToggle(event.currentTarget as HTMLElement);
   };
 
   private readonly onToggleSlotClick = (event: MouseEvent): void => {
+    if (event.defaultPrevented) return;
     // The assigned toggle itself, found by identity: a toggle forwarded through another
     // component's slot carries that slot's name, not `navigation-toggle`.
     const trigger = event
@@ -912,6 +918,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   };
 
   private readonly onPageClick = (event: MouseEvent): void => {
+    if (event.defaultPrevented) return;
     let trigger: HTMLElement | undefined;
     // Only the part of the path inside this Page counts: a control beyond the host, or one owned by
     // a nested Page between the control and this host, belongs to another shell.

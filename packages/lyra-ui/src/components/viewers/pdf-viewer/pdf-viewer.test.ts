@@ -699,7 +699,8 @@ describe('reflected attribute normalization, safe CMap/font URLs, RTL layers, fo
       installRecordingLoader(bare);
       bare.src = 'https://example.test/unset.pdf';
       await waitFor(bare, '[part="toolbar"]');
-      expect(Object.keys(calls[0]!).sort()).to.deep.equal(['data']);
+      expect(Object.keys(calls[0]!).sort()).to.deep.equal(['data', 'maxImageSize']);
+      expect(calls[0]!['maxImageSize'], 'above an A0 scan at 300 dpi').to.be.within(9_933 * 14_043, 2 ** 28);
 
       const configured = await fixture<LyraPdfViewer>(html`
         <lr-pdf-viewer
@@ -723,7 +724,7 @@ describe('reflected attribute normalization, safe CMap/font URLs, RTL layers, fo
       installRecordingLoader(unsafe);
       unsafe.src = 'https://example.test/unsafe.pdf';
       await waitFor(unsafe, '[part="toolbar"]');
-      expect(Object.keys(calls[2]!).sort()).to.deep.equal(['data']);
+      expect(Object.keys(calls[2]!).sort()).to.deep.equal(['data', 'maxImageSize']);
     } finally {
       restore();
     }

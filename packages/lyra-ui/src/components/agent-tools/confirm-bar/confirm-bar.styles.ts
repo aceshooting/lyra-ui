@@ -61,7 +61,7 @@ export const styles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: var(--lr-confirm-bar-justify, flex-end);
     gap: var(--lr-space-s);
   }
   /* Decided with nothing slotted, the row is empty: drop it so it costs no gap at any size. */
@@ -126,6 +126,8 @@ export const styles = css`
     flex-direction: row;
     align-items: center;
     flex-wrap: wrap;
+    justify-content: var(--lr-confirm-bar-justify, normal);
+    inline-size: var(--lr-confirm-bar-compact-inline-size, auto);
     gap: var(--lr-confirm-bar-compact-gap, var(--lr-space-s));
     padding: var(--lr-confirm-bar-compact-padding, var(--lr-space-s));
   }

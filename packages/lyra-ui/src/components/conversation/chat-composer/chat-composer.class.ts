@@ -882,12 +882,14 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
         <slot name="toolbar"></slot>
       </div>`;
     }
-    const { hasFolded, popupOpen, toggle, update } = this.toolbarCollapse;
+    const { hasFolded, popupOpen, toggle, update, onFocusIn, onFocusOut } = this.toolbarCollapse;
     const more = this.localize('tabGroupMore');
     return html`<div
       part="toolbar"
       ?hidden=${!this.slots.has('toolbar') && !hasFolded}
       @slotchange=${update}
+      @focusin=${onFocusIn}
+      @focusout=${onFocusOut}
     >
       <slot name="toolbar"></slot>
       <button

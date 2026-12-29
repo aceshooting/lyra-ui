@@ -1,4 +1,13 @@
-import type { ComplexAttributeConverter } from 'lit';
+import type { ComplexAttributeConverter, PropertyDeclaration } from 'lit';
+
+/**
+ * Declarations for public accessors that only read and write other state. Lit then also takes over
+ * a value assigned before the element was defined, which would otherwise hide the accessor for
+ * good, and passes it to the setter after the values of all properties declared before it.
+ */
+export function viewAccessors(...names: readonly string[]): Record<string, PropertyDeclaration> {
+  return Object.fromEntries(names.map((name) => [name, { attribute: false, noAccessor: true }]));
+}
 
 /**
  * Repairs a reflected attribute when a direct property write normalizes to a value that disagrees

@@ -937,8 +937,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     }
     const observer = new Observer(this.onStopMutations);
     const roots = new Set<Node>([base, ...this.actionRoots()]);
-    const options = observeStopChanges();
-    for (const root of roots) observer.observe(root, options);
+    observeStopChanges(observer, roots);
     this.stopObserver = observer;
   }
 

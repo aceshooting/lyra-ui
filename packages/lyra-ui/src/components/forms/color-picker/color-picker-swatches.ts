@@ -55,10 +55,19 @@ export function isSwatchUnavailable(entry: ProjectedSwatch): boolean {
 }
 
 /** Whether `entry` is the color in use. Without `opacity` a pick is opaque, so alpha does not count. */
-export function swatchMatches(entry: ProjectedSwatch, color: LyraColorHsva, opacity: boolean): boolean {
+function swatchMatches(entry: ProjectedSwatch, color: LyraColorHsva, opacity: boolean): boolean {
   return opacity
     ? entry.hexa === formatColor(color, 'hexa')
     : entry.hexa.slice(0, 7) === formatColor(color, 'hex');
+}
+
+/** Selection and keyboard focus prefer the last accepted pick among matching colors. */
+export function pickableSwatchIndex(
+  entries: readonly ProjectedSwatch[], color: LyraColorHsva, opacity: boolean, pickedIndex: number,
+): number {
+  const isPickable = (entry: ProjectedSwatch | undefined): boolean =>
+    entry !== undefined && !isSwatchUnavailable(entry) && swatchMatches(entry, color, opacity);
+  return isPickable(entries[pickedIndex]) ? pickedIndex : entries.findIndex(isPickable);
 }
 
 /** Whether a press means the same in both entries: the same color, and pickable in both or in neither. */
@@ -181,11 +190,8 @@ export interface RenderSwatchesOptions {
 
 export function renderColorPickerSwatches(options: RenderSwatchesOptions): TemplateResult {
   const { entries, currentColor, pickedIndex, opacity, disabled, readonly, locale, strings, localize, onKeyDown, onPointerDown, onClick } = options;
-  const matches = (entry: ProjectedSwatch): boolean => swatchMatches(entry, currentColor, opacity);
-  const isPickable = (entry: ProjectedSwatch | undefined): boolean =>
-    entry !== undefined && matches(entry) && !isSwatchUnavailable(entry);
-  const pickable = isPickable(entries[pickedIndex]) ? pickedIndex : entries.findIndex(isPickable);
-  const selected = pickable >= 0 ? pickable : entries.findIndex(matches);
+  const pickable = pickableSwatchIndex(entries, currentColor, opacity, pickedIndex);
+  const selected = pickable >= 0 ? pickable : entries.findIndex(entry => swatchMatches(entry, currentColor, opacity));
   const tabbable = pickable >= 0
     ? pickable
     : entries.findIndex((entry) => !isSwatchUnavailable(entry));

@@ -28,7 +28,7 @@ export const styles = css`
   }
   [part='base'] {
     display: flex;
-    align-items: center;
+    align-items: var(--lr-reorder-item-align, center);
     gap: var(--lr-reorder-item-gap, var(--lr-space-xs));
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -63,6 +63,9 @@ export const styles = css`
       var(--lr-icon-button-hover-color, var(--lr-color-brand))
     );
     --_lr-icon-button-radius-default: var(--_lr-reorder-item-move-radius);
+  }
+  :is([part~='move-up-button'], [part~='move-down-button']) {
+    margin-block-start: var(--lr-reorder-item-move-button-margin-block-start, 0);
   }
   /* chevronIcon() bakes in no rotation (see icons.ts), so the whole button rotates -- as
      lr-tree-item's [part='toggle'] does. */

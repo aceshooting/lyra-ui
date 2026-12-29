@@ -272,6 +272,9 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
  * @cssprop [--lr-context-meter-tone-warning-bg=var(--lr-color-warning)] - Fill of a `data-tone="warning"` band, legend swatch, and ring arc, scoped to just this component.
  * @cssprop [--lr-context-meter-tone-danger-bg=var(--lr-color-danger)] - Fill of a `data-tone="danger"` band, legend swatch, and ring arc, scoped to just this component.
  * @cssprop [--lr-context-meter-legend-gap=var(--lr-space-2xs) var(--lr-space-s)] - Row and column gaps between legend entries.
+ * @cssprop [--lr-context-meter-gap=var(--lr-space-xs)] - Gap between the label, the track, the summary and the legend of the `bar` shape.
+ * @cssprop [--lr-context-meter-legend-item-gap=var(--lr-space-2xs)] - Gap between the swatch, the label and the count of a legend entry.
+ * @cssprop [--lr-context-meter-legend-margin-block-start=var(--lr-space-xs)] - Space before the legend.
  * @cssprop [--lr-context-meter-legend-font-size=var(--lr-font-size-xs)] - Legend font size.
  * @cssprop [--lr-context-meter-legend-color=var(--lr-color-text-quiet)] - Legend text color.
  * @cssprop [--lr-context-meter-legend-swatch-radius=var(--lr-radius-xs)] - Legend swatch radius.
@@ -280,6 +283,7 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
  * @cssprop --lr-context-meter-legend-item-selected-bg - Background of a selected interactive legend row (a colour; unset leaves the row unfilled). Its hover and press fills are mixed from it.
  * @cssprop --lr-context-meter-legend-item-selected-color - Text colour of a selected interactive legend row, held through hover and press (unset, those keep their own).
  * @cssprop [--lr-context-meter-legend-value-font-weight=inherit] - Legend count font weight.
+ * @cssprop [--lr-context-meter-legend-value-color=inherit] - Legend count text color.
  * @cssprop [--lr-context-meter-legend-swatch-size=var(--lr-size-0-625rem)] - Inline and block size of a legend swatch.
  * @cssprop [--lr-context-meter-track-size=var(--lr-size-0-5rem)] - Block size (thickness) of the `bar`-shape track, and therefore of its filled segments.
  * @cssprop [--lr-context-meter-track-radius=calc(var(--lr-radius) * 0.5)] - Corner radius of the `bar`-shape track.

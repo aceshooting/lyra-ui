@@ -381,9 +381,16 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const combined = day && time.value ? readDateTime(day + 'T' + time.value, this.timeZone) : undefined;
     const next = unchanged ? baseline.value : combined?.value ?? '';
     this.partial = !next && (day === null || Boolean(day || time.value) || time.validity.badInput);
+    const previousValue = this.value;
     super.value = next;
     this.beforeEdit = undefined;
     this.requestUpdate();
+    if (previousValue !== next) this.emitInput(next, previousValue);
+  }
+
+  private emitInput(value: string, previousValue: string): void {
+    dispatchNativeInputEvent(this);
+    this.emit('lr-input', { value, previousValue });
   }
 
   private handleEdit(event: CustomEvent<{ value: string; previousValue?: string }>): void {
@@ -422,8 +429,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
         this.emit('lr-change', { value: next, previousValue: before });
       }
     } else {
-      dispatchNativeInputEvent(this);
-      this.emit('lr-input', { value: next, previousValue });
+      this.emitInput(next, previousValue);
     }
   }
 

@@ -245,6 +245,7 @@
     "./components/conversation/suggestion-chips/suggestion-chips.class.js": "./dist/components/conversation/suggestion-chips/suggestion-chips.class.js",
     "./components/conversation/thread-list/thread-list.class.js": "./dist/components/conversation/thread-list/thread-list.class.js",
     "./components/conversation/transcript-feed/transcript-feed.class.js": "./dist/components/conversation/transcript-feed/transcript-feed.class.js",
+    "./components/conversation/transcript-minimap/transcript-minimap.class.js": "./dist/components/conversation/transcript-minimap/transcript-minimap.class.js",
     "./components/conversation/typing-indicator/typing-indicator.class.js": "./dist/components/conversation/typing-indicator/typing-indicator.class.js",
     "./components/conversation/usage-badge/usage-badge.class.js": "./dist/components/conversation/usage-badge/usage-badge.class.js",
     "./components/conversation/voice-picker/voice-picker.class.js": "./dist/components/conversation/voice-picker/voice-picker.class.js",
@@ -1209,6 +1210,7 @@
     },
     "./components/lr-locale-picker.js": {
       "types": "./dist/components/lr-locale-picker.d.ts",
+      "node": "./dist/ssr/locale-picker.js",
       "default": "./dist/components/lr-locale-picker.js"
     },
     "./components/lr-log-viewer.js": {
@@ -1900,6 +1902,10 @@
     "./components/lr-transcript-feed.js": {
       "types": "./dist/components/lr-transcript-feed.d.ts",
       "default": "./dist/components/lr-transcript-feed.js"
+    },
+    "./components/lr-transcript-minimap.js": {
+      "types": "./dist/components/lr-transcript-minimap.d.ts",
+      "default": "./dist/components/lr-transcript-minimap.js"
     },
     "./components/lr-transfer-list.js": {
       "types": "./dist/components/lr-transfer-list.d.ts",

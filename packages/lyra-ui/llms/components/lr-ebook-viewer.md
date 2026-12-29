@@ -17,7 +17,8 @@
 ## `lr-ebook-viewer`
 
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
-requires `connect-src blob:`. Chapter iframes inherit the page's CSP.
+requires `connect-src blob:`. Chapter iframes inherit the page's CSP, so allow `blob:` and `data:` in
+`img-src`: SVG picture files of a book show from `data:` addresses, its other files from `blob:` ones.
 
 Renders EPUB ebooks through the optional `epubjs` peer. `src` is fetched as an `ArrayBuffer`, and
 epub.js renders the reading area into its stable `mount` element, using an internal iframe for
@@ -139,6 +140,10 @@ Replacing or clearing `src` cancels a pending `scrollToAnchor()` retry, which th
 without `lr-anchor-result`; an anchor applied after a same-task `src` change never navigates the
 outgoing book. A `location` assigned while the first chapter is still displaying is shown once that
 display finishes.
+
+Files of the book keep their type as raster images, audio, video and style sheets; any other file has
+the type `application/octet-stream`. A chapter whose SVG `<use>` and paint references would render
+more than 100,000 elements shows its inline drawings empty and keeps its text.
 
 Every serialized chapter starts with the viewer's chapter Content-Security-Policy `<meta>` (no
 network access, only archived `blob:`/`data:` resources and inline styles, plus `base-uri 'none'`

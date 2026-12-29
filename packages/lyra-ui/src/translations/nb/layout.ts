@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Avslutt fullskjerm: {label}',
   widgetExpandToFullscreen: 'Utvid til fullskjerm',
   widgetExpandToFullscreenWithLabel: 'Utvid {label} til fullskjerm',
+  menuBack: 'Tilbake: {label}',
   skipToContent: 'Hopp til innhold',
   dashboardGridLabel: 'Rutenett for kontrollpanel',
   dashboardCellCollisionRejected: '{label} kan ikke plasseres der fordi den overlapper en annen celle.',

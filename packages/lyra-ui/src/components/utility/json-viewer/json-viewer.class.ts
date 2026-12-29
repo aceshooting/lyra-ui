@@ -838,7 +838,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     control: '[part~="toggle"], [part~="copy-button"]',
     // [part="tree"] keeps left-to-right row order under RTL, so arrows stay visual.
     direction: () => 'ltr',
-  });
+  }, this);
   /** Keeps the capped-height tree body keyboard-scrollable while it overflows. Skips eager layout
    *  measurement on an empty default mount until data, a height cap, or a tree source is present. */
   private readonly scrollRegions = trackScrollRegions(this, () => {

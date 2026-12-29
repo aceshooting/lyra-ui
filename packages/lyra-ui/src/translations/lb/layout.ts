@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Vollbild verloossen: {label}',
   widgetExpandToFullscreen: 'Op Vollbild vergréisseren',
   widgetExpandToFullscreenWithLabel: '{label} op Vollbild vergréisseren',
+  menuBack: 'Zréck: {label}',
   skipToContent: 'Op den Inhalt sprangen',
   dashboardGridLabel: 'Dashboard-Raster',
   dashboardCellCollisionRejected: '{label} kann net do placéiert ginn, well et eng aner Zell iwwerlappt.',

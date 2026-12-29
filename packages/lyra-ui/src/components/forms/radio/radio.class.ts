@@ -23,7 +23,7 @@ import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { serverSlotOwner } from '../../../internal/server-ancestor.js';
 import { slotContentKindOf, type SlotContentKind } from '../../../internal/slot-content.js';
-import { isActionableElement } from '../../../internal/focus-navigation.js';
+import { hasNestedAction } from '../../../internal/actionable-element.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -55,8 +55,9 @@ interface RadioGroupController {
   readonly customError?: string | null;
   setCustomValidity?: (message: string) => void;
   ownsRadio?: (radio: LyraRadio) => boolean;
-  radioCheckedChanged?: (radio: LyraRadio) => void;
+  radioCheckedChanged?: (radio: LyraRadio, changed?: boolean) => void;
   reconcileRadio?: (radio: LyraRadio) => boolean;
+  radioDisabledChanged?: () => void;
   releaseRadio?: (radio: LyraRadio) => void;
   selectRadio?: (radio: LyraRadio) => boolean;
 }
@@ -375,11 +376,12 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     }
   }
 
-  /** A write that changes nothing is not a state change (and never notifies the group). */
+  /** A same-value write can resolve a group request without changing the selection. */
   protected override acceptsCheckedWrite(previous: boolean, next: boolean): boolean {
     // Unconditional, including the value already held: the guard records that a write happened.
     markVetoGuardWrite(this.selectGuard);
     this.checkedByAttribute = this.readingAttribute;
+    if (previous === next && !this.serverGroup) this.currentGroup()?.radioCheckedChanged?.(this, false);
     return previous !== next;
   }
 
@@ -491,7 +493,9 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
 
   override formDisabledCallback(disabled: boolean): void {
     super.formDisabledCallback(disabled);
-    if (this.checked) this.currentGroup()?.reconcileRadio?.(this);
+    const group = this.currentGroup();
+    if (this.checked) group?.reconcileRadio?.(this);
+    group?.radioDisabledChanged?.();
   }
 
   /** @internal Reconcile standalone sets when the platform changes this control's form owner. */
@@ -815,32 +819,18 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   /** Actual contiguous button-run position. Standalone and non-adjacent controls stay rounded. */
   protected get buttonRunPosition(): RadioButtonRunPosition { return this._buttonRunPosition; }
 
-  private isNestedInteractiveEvent(event: Event): boolean {
-    const currentTarget = event.currentTarget;
-    for (const entry of event.composedPath()) {
-      if (entry === currentTarget) break;
-      if (
-        entry &&
-        typeof entry === 'object' &&
-        (entry as Node).nodeType === 1 &&
-        isActionableElement(entry as Element)
-      ) return true;
-    }
-    return false;
-  }
-
   // Protected rather than private so `<lr-radio-button>` can render different chrome around the
   // identical activation contract instead of reimplementing (and drifting from) it.
   protected onClick: () => void = (event?: MouseEvent): void => {
-    if (event && this.isNestedInteractiveEvent(event)) {
+    if (event && hasNestedAction(event)) {
       event.stopPropagation();
       return;
     }
-    this.select();
+    if (!event?.defaultPrevented) this.select();
   };
   protected onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreActivationKey(event)) return;
-    if (this.isNestedInteractiveEvent(event)) {
+    if (hasNestedAction(event)) {
       event.stopPropagation();
       return;
     }

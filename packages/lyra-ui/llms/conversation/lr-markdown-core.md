@@ -93,7 +93,7 @@ tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
 `--lr-markdown-heading-1-font-size`,
 `--lr-markdown-heading-2-font-size`, `--lr-markdown-heading-3-font-size`,
 `--lr-markdown-heading-4-font-size`,
-`--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-code-color` (inline `code` text colour, default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
+`--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-heading-letter-spacing` (default `inherit`), `--lr-markdown-code-color` (inline `code` text colour, default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
 `--lr-markdown-link-text-decoration`,
 `--lr-markdown-blockquote-border-color`, `--lr-markdown-blockquote-border-width`,
 `--lr-markdown-blockquote-bg`, `--lr-markdown-blockquote-padding-block`,
@@ -107,7 +107,9 @@ tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
 fenced `code-block` surface), `--lr-markdown-code-padding`/`--lr-markdown-code-radius`/
 `--lr-markdown-code-font-size` (inline `code` span padding/radius/font-size, defaulting to
 `var(--lr-size-0-125rem) var(--lr-size-0-3125rem)`/`calc(var(--lr-radius) * 0.5)`/`var(--lr-size-0-875em)`),
-`--lr-markdown-code-block-color` (plain fenced code text color, defaulting to
+`--lr-markdown-inline-code-border` (inline `code` span border shorthand, default `0`),
+`--lr-markdown-code-block-overflow` (one `overflow` keyword for both axes of the fenced block; unset,
+a long line scrolls inline), `--lr-markdown-code-block-color` (plain fenced code text color, defaulting to
 `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), and `--lr-markdown-code-block-padding`/
 `--lr-markdown-code-block-radius` (the fenced `code-block` surface's padding/radius, defaulting to
 `var(--lr-space-s) var(--lr-space-m)`/`var(--lr-radius)`), `--lr-markdown-code-block-font-size`/

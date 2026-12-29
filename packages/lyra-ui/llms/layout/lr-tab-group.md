@@ -326,7 +326,9 @@ scroll-control opt-out is set. Non-overflow and inactive-edge qualifiers are wra
 own `::part(scroll-button)` rule can override presentation without `!important`.
 
 **Themeable custom properties:** `--lr-tab-group-nav-slot-gap` (default `var(--lr-space-m)`)
-spaces navigation slot items and separates them from the tab strip.
+spaces navigation slot items and separates them from the tab strip. `--lr-tab-group-tablist-gap`
+(default `var(--lr-space-m)`, `var(--lr-space-2xs)` on a vertical strip) spaces the tabs, and
+`--lr-tab-group-gap` (default `var(--lr-space-s)`) separates the strip from the panel.
 `--lr-scroll-fade-size` (default `2rem`) — width of the mask fade
 at each inline scroll edge of the tablist, painted only while the tablist actually overflows and
 only for a horizontal `placement`. `--lr-tab-group-selected-color` (default
@@ -383,6 +385,8 @@ inline fallback, so a wrapper can retheme the interaction state without affectin
 selection, or the other control state.
 
 `--lr-tab-group-body-overflow` (default `auto`) sets the body part's `overflow`; set `visible` or `clip` when content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) shows a spurious scrollbar. `fill-body` keeps its own `clip`.
+
+`--lr-tab-group-block-size` (default `100%`) is the block size, and the maximum, of the group inside its host. Where an outer container scrolls the page, set it to `auto` and `--lr-tab-group-body-overflow` to `visible`: the group then keeps its natural height and has no scroll area of its own.
 
 Set `--lr-tab-group-panel-padding` (default `var(--lr-tab-group-panel-padding-block-start, var(--lr-space-xs)) 0 0 0`) or `--lr-tab-group-panel-padding-block-start` (default `var(--lr-space-xs)`) on the group or an ancestor to adjust the padding of the `panel` wrapper; both accept `0` for a flush layout. Use `--padding` on an individual `lr-tab-panel` for its inner padding.
 

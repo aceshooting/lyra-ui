@@ -31,6 +31,7 @@ export { LyraStreamingTextCore } from '../lr-streaming-text-core.js';
 export * from '../lr-suggestion-chips.js';
 export * from '../lr-thread-list.js';
 export * from '../lr-transcript-feed.js';
+export * from '../lr-transcript-minimap.js';
 export * from '../lr-typing-indicator.js';
 export * from '../lr-usage-badge.js';
 export * from '../lr-voice-picker.js';

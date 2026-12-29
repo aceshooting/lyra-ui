@@ -267,7 +267,8 @@ When PDF.js reports a missing worker, the viewer shows a localized error. Both
 and the diagnostic types from `@aceshooting/lyra-ui/components/lr-pdf-viewer.js`.
 
 PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
-`documentPreviewResourceTooLarge` message.
+`documentPreviewResourceTooLarge` message. An image of more than 160,000,000 pixels, above an A0 scan at
+300 dpi, is left out of its page.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
 prevents stale page/text/region work from scrolling or reporting success. A page change by the reader

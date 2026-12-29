@@ -55,6 +55,31 @@ function firstRowBelow(rows: readonly HTMLElement[], edge: number, from: number)
   return low;
 }
 
+/** The rows that hold the messages: `rows`, or what is inside the one element that wraps them all,
+ *  beside which there may be a "Show earlier" button. */
+export function messageRows(rows: readonly HTMLElement[]): readonly HTMLElement[] {
+  const message = tag('chat-message');
+  let current = rows;
+  for (let depth = 0; depth < MAX_DEPTH && current.length <= MAX_WRAPPERS; depth++) {
+    const [only, ...others] = current.filter(row => !isAside(row));
+    if (!only || others.length > 0 || localNameOf(only) === message) break;
+    const inside = contentOf(only);
+    if (!isWrapper(only, inside)) break;
+    current = childrenOf(inside);
+  }
+  return current;
+}
+
+/** The rows that `view` shows at least partly, as first and last index. */
+export function visibleRows(rows: readonly HTMLElement[], view: DOMRect): { start: number; end: number } | null {
+  const start = firstRowBelow(rows, view.top + 1, 0);
+  if (start >= rows.length || boundingRectOf(rows[start]!).top >= view.bottom) return null;
+  let end = Math.min(firstRowBelow(rows, view.bottom - 1, start), rows.length - 1);
+  // The view can end in the space between two rows, or before rows without a height.
+  while (end > start && (boundingRectOf(rows[end]!).height === 0 || boundingRectOf(rows[end]!).top >= view.bottom)) end--;
+  return { start, end };
+}
+
 /** Where the rows inside `row` are: its open shadow root when it is given no content of its own. */
 const contentOf = (row: HTMLElement): HTMLElement | ShadowRoot =>
   shadowRootOf(row) && elementsIn(row).length === 0 && !textContentOf(row)?.trim() ? shadowRootOf(row)! : row;

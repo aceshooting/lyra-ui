@@ -28,7 +28,7 @@ import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '.
 import { renderLoadNotice } from '../../../internal/load-notice.js';
 import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 import { tag } from '../../../internal/prefix.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, viewAccessors } from '../../../internal/converters.js';
 import { callerFormatted } from '../../../internal/caller-format.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -237,6 +237,10 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     retry: LYRA_DEFAULT_retry,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static override properties = {
+    ...viewAccessors('period', 'valueAsDate', 'valueAsRange'),
+  };
 
   static override styles = [LyraElement.styles, loadNoticeStyles, styles];
 

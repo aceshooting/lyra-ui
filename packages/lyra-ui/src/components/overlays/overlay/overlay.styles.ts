@@ -19,7 +19,9 @@ const arrowSideRotation = css`
 `;
 
 const overlayHostTriggerStyles = css`
-  :host { display: inline-block; }
+  /* A flex box, not a line box: an inherited line height must not make the host taller than its
+     trigger. flex-start keeps the trigger's own baseline as the baseline of the host. */
+  :host { display: inline-flex; align-items: flex-start; }
   [part='trigger'] { display: inline-flex; align-items: center; }
   /* A crowded toolbar gives the host less room than its trigger asks for: the trigger gets shorter with it. */
   :host([data-compact]) [part='trigger'] { max-inline-size: 100%; }

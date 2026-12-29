@@ -53,7 +53,9 @@ space, an opening bracket or quote, or text in a script written without spaces. 
 plain text inside links, paths and addresses. An `items` list is assigned when its trigger takes over,
 so a later direct assignment to `popover.items` stays. An `items` function is called each time its
 trigger opens the list: return what you have, start loading the rest, and assign `popover.items` when
-it arrives.
+it arrives. Leaving the field and list, or switching windows, ends the current session. Returning to
+the field with the trigger still active asks the function again, even if the previous list was
+waiting for matches. Moving focus to an option keeps the session.
 
 A trigger such as `/` or `{{` is often ordinary text. `requireMatches` keeps the list closed while no
 candidate matches, instead of showing the "no matches" message, and opens it once one does, also when
@@ -334,8 +336,11 @@ fresh `query` is the proxy for "the caret may have moved").
 - A caret that moves for a reason other than typing (e.g. a mouse click elsewhere in the text while
   the popover happens to still be open) is not separately tracked — force a re-measure by toggling
   `open` or reassigning `anchor`.
-- `activeIndex` resets to `0` whenever `query`, `items`, or `filter` changes, but not when only
-  `anchor` changes — reassigning `anchor` alone preserves whatever row was last highlighted. If
+- Changing `query`, `filter`, or the candidate data resets the highlight to the first match
+  before the next key is handled. You can press an arrow key as soon as the list opens.
+  Replacing `anchor` alone or supplying the same candidates in a new array keeps the highlight.
+  Rows must be in the same order with the same own fields and shallow values, including custom
+  filter data. Nested objects compare by reference. If
   fallback focus currently lives in the listbox and filtering removes every option, closing,
   emptying, or disconnecting the popover returns focus to the connected anchor before removing the
   active option.

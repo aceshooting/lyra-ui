@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Poistu koko näytön tilasta: {label}',
   widgetExpandToFullscreen: 'Laajenna koko näytölle',
   widgetExpandToFullscreenWithLabel: 'Laajenna {label} koko näytölle',
+  menuBack: 'Takaisin: {label}',
   skipToContent: 'Siirry sisältöön',
   dashboardGridLabel: 'Koontinäytön ruudukko',
   dashboardCellCollisionRejected: 'Kohdetta {label} ei voi sijoittaa tähän, koska se menee toisen solun päälle.',

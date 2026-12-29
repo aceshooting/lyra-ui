@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Thoát chế độ toàn màn hình: {label}',
   widgetExpandToFullscreen: 'Mở rộng toàn màn hình',
   widgetExpandToFullscreenWithLabel: 'Mở rộng {label} ra toàn màn hình',
+  menuBack: 'Quay lại: {label}',
   skipToContent: 'Chuyển đến nội dung',
   dashboardGridLabel: 'Lưới bảng điều khiển',
   dashboardCellCollisionRejected: 'Không thể đặt {label} ở đó vì vị trí bị chồng lên một ô khác.',

@@ -50,7 +50,7 @@ whole catalog. `llms/index.md` maps every tag to its family and entry point.
 - **Media, files & maps** — 29 tags in `components/media/`
 - **Charts** — 14 tags in `components/charts/`
 - **Document & file viewers** — 27 tags in `components/viewers/`
-- **Conversation & chat UI** — 35 tags in `components/conversation/`
+- **Conversation & chat UI** — 36 tags in `components/conversation/`
 - **Agent tooling, tool calls & evaluation** — 46 tags in `components/agent-tools/`
 - **Retrieval, knowledge graph & grounding** — 31 tags in `components/retrieval/`
 - **Reference tables** — design tokens (`llms/tokens.md`), optional peers (`llms/peers.md`), `wa-*`/`sl-*` migration (`llms/migration.md`)
@@ -193,7 +193,7 @@ The entry points, then:
   bundles.
 
 - **`all.js` registers everything.** `import '@aceshooting/lyra-ui/all.js';` registers all
-  366 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
+  367 tags, the same set as the server entry `@aceshooting/lyra-ui/ssr/all.js`. No optional peer has to
   be installed: a chart, map, graph or viewer loads its peers with a dynamic import when one is on the
   page, and shows its localized fallback when they are missing. Vite, esbuild and
   webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing
@@ -12086,7 +12086,10 @@ the label and hint on the host font.
 `--lr-input-control-height` pins an **exact** outer control-row height (both floors and caps it) —
 for example to pixel-match an `<lr-select>` or `<lr-combobox>` in the same toolbar row. It is
 undeclared by default, leaving `--lr-input-control-min-height` as a floor only and the row free to
-grow. The text field and the password button fill an exact height, so a press anywhere in the row counts. `--lr-input-gap` (default `--lr-space-xs`, the gap inside `[part='input-wrapper']`) is
+grow. The text field and its buttons fill the row,
+whatever makes it tall: an exact or minimum height, the size tier, or a tall adornment. A press anywhere
+between its top and bottom edge counts. A parent that stretches the host does not make the row taller; set
+one of the two height properties for that. `--lr-input-gap` (default `--lr-space-xs`, the gap inside `[part='input-wrapper']`) is
 retunable without a `::part(input-wrapper)` rule and, unlike the properties above, does not
 vary by `size` — the adornment gap a text field wants between an adornment and the caret is looser
 than the icon-beside-label gap the ladder is tuned for. `--lr-input-radius` (default
@@ -20814,7 +20817,8 @@ The default entry registers `lr-pagination`, `lr-skeleton`, `lr-empty`, and `lr-
 Locale changes recollate and filter the view without activating a row. Header and body have
 separate roving tab stops. After a controlled update, each restores its focused key or uses
 the nearest surviving index. Nested editors retain their own focus behavior. Moving focus
-outside the table takes precedence.
+outside the table takes precedence. A header or row hidden with CSS gets no tab stop, but one hidden
+by CSS alone after the table was drawn keeps its stop until the table updates again.
 
 **TypeScript:** In `LyraTable<T, K extends string | number = string | number>`, `K` types
 the `rowKey` return, selected and expanded key sets, and event-detail keys.
@@ -25472,11 +25476,14 @@ is set; a presentational meter carries the bare `segment` and `legend-item` part
 **Themeable custom properties:** `--lr-context-meter-segment-color` is set per segment when its
 `color` field is supplied, and is read by both `segment` and its matching `legend-swatch` so the
 two can never disagree. `--lr-context-meter-legend-gap` accepts a row/column gap shorthand
-(default `var(--lr-space-2xs) var(--lr-space-s)`). `--lr-context-meter-legend-font-size` (default
+(default `var(--lr-space-2xs) var(--lr-space-s)`), and `--lr-context-meter-legend-margin-block-start`
+(default `var(--lr-space-xs)`) separates the legend from the track.
+`--lr-context-meter-gap` (default `var(--lr-space-xs)`) spaces the stacked parts of the bar shape and
+`--lr-context-meter-legend-item-gap` (default `var(--lr-space-2xs)`) the swatch, label and count. `--lr-context-meter-legend-font-size` (default
 `var(--lr-font-size-xs)`) and `--lr-context-meter-legend-color` (default `var(--lr-color-text-quiet)`)
 style legend text. `--lr-context-meter-legend-swatch-radius` (default `var(--lr-radius-xs)`) rounds
-the swatches, and `--lr-context-meter-legend-value-font-weight` (default `inherit`) styles the
-absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
+the swatches, and `--lr-context-meter-legend-value-font-weight` and
+`--lr-context-meter-legend-value-color` (both default `inherit`) style the absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
 sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
 (default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
 `var(--lr-radius-xs)` interactive), and, for a selected interactive row,
@@ -30679,7 +30686,8 @@ primary label reads `--lr-widget-label-font-size` (default `inherit`),
 `--lr-widget-label-line-height` (default `inherit`), and
 `--lr-widget-label-white-space` (default `nowrap`). Set white space to `normal` to allow a long
 label to wrap (`overflow-wrap: anywhere` keeps unbroken strings inside the header). `--lr-widget-header-padding`, `--lr-widget-body-padding`
-and `--lr-widget-gap` override the size tier's padding and header gap. The selected view has a
+and `--lr-widget-gap` override the size tier's padding and header gap. `--lr-widget-body-gap`
+(default `normal`) spaces the elements of a `fill-body` body. The selected view has a
 visible outline in forced colors. Collapsing a body that held focus returns focus to its toggle.
 
 **Themeable custom properties:** `--lr-widget-overlay-color` (default `var(--lr-color-overlay)` —
@@ -31467,7 +31475,9 @@ scroll-control opt-out is set. Non-overflow and inactive-edge qualifiers are wra
 own `::part(scroll-button)` rule can override presentation without `!important`.
 
 **Themeable custom properties:** `--lr-tab-group-nav-slot-gap` (default `var(--lr-space-m)`)
-spaces navigation slot items and separates them from the tab strip.
+spaces navigation slot items and separates them from the tab strip. `--lr-tab-group-tablist-gap`
+(default `var(--lr-space-m)`, `var(--lr-space-2xs)` on a vertical strip) spaces the tabs, and
+`--lr-tab-group-gap` (default `var(--lr-space-s)`) separates the strip from the panel.
 `--lr-scroll-fade-size` (default `2rem`) — width of the mask fade
 at each inline scroll edge of the tablist, painted only while the tablist actually overflows and
 only for a horizontal `placement`. `--lr-tab-group-selected-color` (default
@@ -31524,6 +31534,8 @@ inline fallback, so a wrapper can retheme the interaction state without affectin
 selection, or the other control state.
 
 `--lr-tab-group-body-overflow` (default `auto`) sets the body part's `overflow`; set `visible` or `clip` when content that rounds one device pixel taller than the body (some zoom levels and pixel ratios) shows a spurious scrollbar. `fill-body` keeps its own `clip`.
+
+`--lr-tab-group-block-size` (default `100%`) is the block size, and the maximum, of the group inside its host. Where an outer container scrolls the page, set it to `auto` and `--lr-tab-group-body-overflow` to `visible`: the group then keeps its natural height and has no scroll area of its own.
 
 Set `--lr-tab-group-panel-padding` (default `var(--lr-tab-group-panel-padding-block-start, var(--lr-space-xs)) 0 0 0`) or `--lr-tab-group-panel-padding-block-start` (default `var(--lr-space-xs)`) on the group or an ancestor to adjust the padding of the `panel` wrapper; both accept `0` for a flush layout. Use `--padding` on an individual `lr-tab-panel` for its inner padding.
 
@@ -31785,6 +31797,8 @@ assistive technology.
 
 **Themeable custom properties:** `--lr-stepper-step-padding` (default `var(--lr-space-2xs)`), `--lr-stepper-step-radius` (default
 `var(--lr-radius)`) and `--lr-stepper-step-min-block-size` (default `auto`) size the step targets.
+`--lr-stepper-justify` (default `normal`) aligns the steps while they fit, for example `center` or `space-between`;
+overflowing steps stay aligned to the start.
 `--lr-stepper-step-color` (default `var(--lr-color-text-quiet)`) sets resting step text.
 
 `--lr-stepper-hover-bg` (default
@@ -32081,7 +32095,8 @@ toolbars that combine segmented controls, selects, buttons, and other interactiv
 that wrapper.
 
 **Themeable custom properties:** `--lr-control-group-gap` (default `var(--lr-space-xs)`) — gap
-between grouped controls; shared spacing and layout tokens apply as well.
+between grouped controls; `--lr-control-group-justify` (default `normal`) — `justify-content` in a
+group wider than its controls; shared spacing and layout tokens apply as well.
 
 ```html
 <lr-control-group label="Chart controls">
@@ -32341,7 +32356,9 @@ remains the one exception that does not cross this way: use `--lr-theme-icon-but
 never reaches a composed child (see `llms/tokens.md`).
 
 **Themeable custom properties:** `--lr-reorder-item-gap` (default `var(--lr-space-xs)`) — gap
-between the move buttons and the row content. The move-button interaction paints are independent,
+between the move buttons and the row content; `--lr-reorder-item-align` (default `center`) sets
+their `align-items`, and `--lr-reorder-item-move-button-margin-block-start` (default `0`) lowers the
+buttons to the first line of content aligned to `flex-start`. The move-button interaction paints are independent,
 inherited inline fallbacks: `--lr-reorder-item-move-button-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-reorder-item-move-button-hover-color` (default
 `var(--lr-color-brand)`), `--lr-reorder-item-move-button-active-bg` (default `color-mix(in oklab,
@@ -33567,6 +33584,8 @@ background, the mobile overlay presentation; kept separate from `--lr-app-rail-b
 `--lr-app-rail-overlay-color` since the panel is deliberately themed as a modal surface, not the
 docked rail chrome). `--lr-app-rail-header-padding` and `--lr-app-rail-footer-padding` (both default
 `var(--lr-space-m)`) retune `[part="header"]`/`[part="footer"]`'s padding independently.
+`--lr-app-rail-footer-max-block-size` (default `none`) caps the footer; set `--lr-app-rail-footer-overflow`
+(default `visible`) to `auto` beside it, so that a longer footer scrolls on its own.
 `--lr-app-rail-header-min-block-size` (default `auto`, the property's own initial value, so unset leaves the height natural) reserves a minimum height for `[part="header"]`, for content that
 mounts or resizes asynchronously. `--lr-app-rail-nav-padding` and `--lr-app-rail-nav-gap` (default `var(--lr-space-s)`/`var(--lr-space-xs)`) retune `[part="nav"]`'s own padding and inter-item gap — the rail's vertical rhythm. Plus shared
 tokens (`--lr-color-border`, `--lr-color-border-subtle`,
@@ -34069,6 +34088,8 @@ labeled rows more compact, set it to `2rem` and reduce block padding as needed. 
 24 CSS px on hovering fine-pointer devices without touch input. Other devices retain the
 shared icon-button floor. Other controls keep their own sizes.
 `--lr-app-rail-item-padding` (default `var(--lr-space-s)`),
+`--lr-app-rail-item-padding-inline-start` and `--lr-app-rail-item-padding-inline-end` (unset, each
+follows `--lr-app-rail-item-padding`; icon-only items keep no inline padding),
 `--lr-app-rail-item-gap` (default `var(--lr-space-s)`, the gap between `[part="icon"]` and
 `[part="label"]`, and also between the item's control and the `meta`/`end` adornments),
 `--lr-app-rail-item-meta-color` (default `var(--lr-color-text-quiet)`),
@@ -34559,8 +34580,17 @@ menu's fallback name; a `label` or `aria-label` on the menu itself takes precede
   ordinary `z-index`. An enclosing menu's or `<lr-menubar>`'s `top-layer` applies too. The menu's
   own and an enclosing menu's apply live to an open submenu; the menubar's applies the next time a
   menu opens.
+
   A submenu surface stacks at its enclosing overlay's `--lr-overlay-stack-index`, falling back to
   `--lr-layer-dropdown`.
+- `submenuLayout: 'flyout' | 'drilldown' = 'flyout'` (attribute `submenu-layout`) — where submenus
+  open. `drilldown` shows a submenu in place of the rows, in the same panel, for narrow panels and
+  touch. A click, Enter, Space or the into key opens a parent row; nothing opens on hover. Focus
+  goes to the first row of the submenu. The row above it (part `back`, named after the parent row)
+  leads back, as do Escape and the out key; focus then returns to the parent row. The other rows,
+  the header and the footer of the levels above are hidden meanwhile, and closing the menu returns to
+  the first level. The outermost menu decides for all its submenus. In `<lr-dropdown>` and
+  `<lr-context-menu>`, put the rows into one `<lr-menu submenu-layout="drilldown">`.
 
 **Events:**
 
@@ -34579,7 +34609,7 @@ semantics or keyboard navigation. Put arbitrary content in `slot="header"` or `s
 forwards into its own menu is not covered: its default slot mirrors `sl-dropdown`'s free-form
 content.
 
-**CSS parts:** `header`, `list`, and `footer`. Root `trigger` and `popup` parts do not exist;
+**CSS parts:** `header`, `list`, `back` (the row that leads one level up in a drilldown), and `footer`. Root `trigger` and `popup` parts do not exist;
 style those on `<lr-dropdown>` when using the overlay composition.
 
 **Themeable custom properties:** the standalone menu surface and a submenu's own surface paint from
@@ -34784,7 +34814,9 @@ Row density hooks, also inline fallbacks: `--lr-menu-item-padding-block` (defaul
 `--lr-menu-item-details-color` (default `var(--lr-color-text-quiet)`) for `[part="details"]`, and
 `--lr-menu-item-icon-size` (default `inherit`), which sets both the font size and fixed inline/block
 box dimensions of `[part="icon"]` (remaining `auto` when unset) to size and align a slotted
-`lr-icon` or any `1em` glyph. `lr-dropdown-item`
+`lr-icon` or any `1em` glyph. `--lr-menu-item-icon-inline-size` (default
+`var(--lr-menu-item-icon-size, auto)`) sets the width of the icon column apart from the glyph, which
+stays centred in it. `lr-dropdown-item`
 reads the same row tokens.
 
 ```html
@@ -35995,6 +36027,9 @@ independently of each other and of `--lr-details-spacing`: `--lr-details-summary
 and `--lr-details-content-padding-inline` control the panel content alone. The trailing and inline
 padding properties default to the same `--lr-details-spacing` resolution described above, mirroring
 how `--lr-details-gap`/`--lr-details-radius` (below) are already independent of the spacing knob.
+`--lr-details-content-overflow` (default `auto`) sets the content's `overflow`. To space the slotted
+content evenly, set `--lr-details-content-display` (default `block`) to `flex`, which lays it out as a
+column, or `grid`, and `--lr-details-content-gap` (default `normal`) to the gap.
 `--lr-details-header-bg` (default `transparent`) and `--lr-details-header-border` (default `none`)
 style `[part="header"]`, with per-side logical overrides `--lr-details-header-border-block-start`,
 `--lr-details-header-border-block-end`, `--lr-details-header-border-inline-start`, and
@@ -36002,7 +36037,9 @@ style `[part="header"]`, with per-side logical overrides `--lr-details-header-bo
 Set `--lr-details-disabled-summary-display: none` to hide `[part="summary"]` and reclaim its header
 space while `disabled` is set (defaults to `flex` on the summary and `block` on its internal
 wrapper); `--lr-details-header-actions-flex` (default `0 1 auto`) and
-`--lr-details-header-actions-order` (default `0`) grow or reorder `[part="header-actions"]`. `--spacing` aliases the Details rhythm and remains the highest-precedence
+`--lr-details-header-actions-order` (default `0`) grow or reorder `[part="header-actions"]`;
+`--lr-details-header-actions-align` (default `center`), `--lr-details-header-actions-justify` (default
+`normal`) and `--lr-details-header-actions-padding-inline` (default `0`) align and inset it. `--spacing` aliases the Details rhythm and remains the highest-precedence
 override, ahead of the spacing-derived padding hooks as well. `--show-duration` and
 `--hide-duration` (both default `var(--lr-duration-base)`) tune its icon transitions. Motion stops
 under `prefers-reduced-motion`, so the `lr-after-*` events still settle promptly in that branch.
@@ -39062,13 +39099,14 @@ slide too and the reduced-motion flattening of the shared `--lr-duration-*` toke
 
 ---
 
-The drawer inherits the dialog's opt-in `fullscreen-narrow` attribute (a viewport narrower than 40rem fills the screen) and `--lr-dialog-divider-color`. `--lr-dialog-max-height` and `--lr-dialog-viewport-inset` have no effect on a drawer: use `--lr-drawer-height` for a top or bottom drawer, and `--lr-drawer-inset` for the gap of a `floating` one.
+The drawer inherits the dialog's opt-in `fullscreen-narrow` attribute (a viewport narrower than 40rem fills the screen) and `--lr-dialog-divider-color`. `--lr-dialog-max-height` and `--lr-dialog-viewport-inset` have no effect on a drawer: use `--lr-drawer-height` for a top or bottom drawer, and `--lr-drawer-inset` for the gap of a `floating` one. `--lr-dialog-radius` has no effect either: use `--lr-drawer-radius`.
 
 Further custom properties:
 
 - `--lr-dialog-body-overflow` (default `auto`): `overflow` of the body region, for example `hidden` when slotted content manages its own scrolling.
 - `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`): Text colour of the drawer panel.
 - `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`): Inherited dialog close-button tokens.
+- `--lr-dialog-close-size` (default `var(--lr-icon-button-size)`, never below `1.5rem`) and `--lr-dialog-close-radius` (default `var(--lr-overlay-radius, var(--lr-radius-container))`): Inherited size and corner radius of the close button alone.
 - `--lr-drawer-close-color` (default `var(--lr-dialog-close-color, var(--lr-color-text-quiet))`), `--lr-drawer-close-hover-color` (default `var(--lr-dialog-close-hover-color, var(--lr-color-brand))`) and `--lr-drawer-close-hover-bg` (default `var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))`): Drawer-scoped close-button foreground and hover/press background tokens; win over `--lr-dialog-close-*` without cascading `--lr-icon-button-*` into slotted body controls.
 - `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-border`, `--lr-icon-button-hover-border` and `--lr-icon-button-active-border`: The shared icon-button tokens also paint the close button. Set on the drawer or an ancestor, they reach slotted icon buttons too.
 - `--lr-dialog-header-bg` (default `transparent`): Background of the header row.
@@ -39357,7 +39395,9 @@ still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.
 `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`) sets the panel's text colour,
-`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons, and
+`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons,
+`--lr-dialog-close-size` (default `var(--lr-icon-button-size)`, never below `1.5rem`) and
+`--lr-dialog-close-radius` (default `var(--lr-overlay-radius, var(--lr-radius-container))`) size and round that button alone, and
 `--lr-dialog-header-wrap` (default `wrap`) controls `flex-wrap` on the header row.
 `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`)
 is the header's bottom rule as a border shorthand (`none` removes it; the footer rule keeps
@@ -39377,7 +39417,8 @@ panel's elevation). None is declared on `:host`, so one declaration on `:root` (
 to scope it) retints the dialog together with every popup opened from it. Two dialog-scoped hooks
 split the panel from that family: `--lr-dialog-panel-bg` (default: the `--lr-overlay-surface` chain)
 fills this panel only, so popups, menus and listboxes opened inside the dialog keep the overlay
-surface, and `--lr-dialog-divider-color` (default: the `--lr-overlay-border` chain) colours the
+surface, `--lr-dialog-radius` (default `var(--lr-overlay-radius, var(--lr-radius-container))`) rounds
+this panel only, and `--lr-dialog-divider-color` (default: the `--lr-overlay-border` chain) colours the
 header's and footer's dividing rules apart from the panel edge. The modal tier is a
 separate name from `--lr-overlay-shadow-anchored`, which anchored popups read, so raising popups
 never raises dialogs.
@@ -40280,7 +40321,7 @@ If the import fails, leave the native disclosure visible and usable.
 - `fullWidthTrigger: boolean = false` (attribute `full-width-trigger`, reflected) — lays the
   trigger out at full width: the host becomes `display: block` and the `trigger` part and the
   slotted trigger element stretch to the host's inline size (a trigger in a form column or
-  sidebar). Unset, the host and trigger stay `inline-block`. It does not size the popup; pair it
+  sidebar). Unset, the host and trigger keep the width of the trigger. It does not size the popup; pair it
   with `--lr-overlay-inline-size` (or `lr-dropdown`'s `sync`) for that.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — names the popup. An authored host
   attribute wins by presence, including `aria-label=""` (whitespace-only is ignored); otherwise the property
@@ -40602,7 +40643,7 @@ Removing `content` omits tooltip fallback text, and the property reads `''`; lat
   trigger out at full width, as on `<lr-popover>`: the host becomes a block box and the `trigger`
   part and the slotted trigger stretch to the host's inline size, so a block trigger such as an
   actionable card in a grid cell fills its column (and a truncated title inside it can ellipsize).
-  Off by default, which keeps the `inline-block` trigger. Positioning is unaffected.
+  Off by default, which keeps the width of the trigger. Positioning is unaffected.
 - `fullHeightTrigger: boolean = false` (attribute `full-height-trigger`, reflected) — lays the
   trigger out at full height: the host, `[part='trigger']`, and the slotted trigger element stretch
   to `block-size: 100%`, for stretch-aligned grid tiles or full-height cells. Off by default.
@@ -41849,7 +41890,7 @@ authoritative only for the panel.
 `--lr-callout-gap` (default `var(--lr-space-s)` — the space between the icon, the
 content and the close action. It deliberately does _not_ vary by `size`: it separates three adjacent
 boxes rather than setting the panel's density, and shrinking it at the small tiers only crowds
-them).
+them). `--lr-callout-align` (default `flex-start`) sets `align-items` for the same three boxes.
 
 Initial content and initially distributed slots are silent. After that first render/slot
 distribution settles, heading-property changes and direct or nested default/heading-slot additions,
@@ -43829,7 +43870,9 @@ space, an opening bracket or quote, or text in a script written without spaces. 
 plain text inside links, paths and addresses. An `items` list is assigned when its trigger takes over,
 so a later direct assignment to `popover.items` stays. An `items` function is called each time its
 trigger opens the list: return what you have, start loading the rest, and assign `popover.items` when
-it arrives.
+it arrives. Leaving the field and list, or switching windows, ends the current session. Returning to
+the field with the trigger still active asks the function again, even if the previous list was
+waiting for matches. Moving focus to an option keeps the session.
 
 A trigger such as `/` or `{{` is often ordinary text. `requireMatches` keeps the list closed while no
 candidate matches, instead of showing the "no matches" message, and opens it once one does, also when
@@ -44110,8 +44153,11 @@ fresh `query` is the proxy for "the caret may have moved").
 - A caret that moves for a reason other than typing (e.g. a mouse click elsewhere in the text while
   the popover happens to still be open) is not separately tracked — force a re-measure by toggling
   `open` or reassigning `anchor`.
-- `activeIndex` resets to `0` whenever `query`, `items`, or `filter` changes, but not when only
-  `anchor` changes — reassigning `anchor` alone preserves whatever row was last highlighted. If
+- Changing `query`, `filter`, or the candidate data resets the highlight to the first match
+  before the next key is handled. You can press an arrow key as soon as the list opens.
+  Replacing `anchor` alone or supplying the same candidates in a new array keeps the highlight.
+  Rows must be in the same order with the same own fields and shallow values, including custom
+  filter data. Nested objects compare by reference. If
   fallback focus currently lives in the listbox and filtering removes every option, closing,
   emptying, or disconnecting the popover returns focus to the connected anchor before removing the
   active option.
@@ -45779,8 +45825,10 @@ own retry for those axes. A re-picked current choice writes nothing, so no `lr-c
 popover (the design dialog with `launcher-collapse="compact"`) and moves focus to the gemstones. Pass an
 anchor, for example the trigger of an overflow menu, to open the popover beside that element and return
 focus to it on close; this also works while the panel itself is hidden, for example by `display: none`
-in a narrow layout, but not inside a hidden ancestor. It resolves to `false` when nothing opened: while
-disabled, in panel layout, or without the `accent` axis. `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
+in a narrow layout, but not inside a hidden ancestor, and moves nothing around the panel. The popover
+closes when the panel or the anchor leaves the document. It resolves to `false` when nothing opened: while
+disabled, in panel layout, without the `accent` axis, or when the anchor (without one, the panel's own
+button) is not visible. `focus(options?)` focuses the first enabled control. `blur()` removes focus from the
 active control inside the style panel, if any. `retry(axis?:
 LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style
@@ -50965,7 +51013,8 @@ action and that visible percentage, so the visible label is contained in the com
 
 **Themeable custom properties:** `--lr-pan-zoom-min-block-size` (default `var(--lr-size-10rem)`)
 sets the viewport minimum when the host grows with its content. A definite host block size
-bounds the viewport and leaves room for the controls. `--lr-pan-zoom-zoom` is read-only. Scaling
+bounds the viewport and leaves room for the controls. `--lr-pan-zoom-content-inline-size` (default
+`max-content`) sizes slotted content; set `100%` for content that wraps to the viewport. `--lr-pan-zoom-zoom` is read-only. Scaling
 uses layout-participating CSS `zoom`, not a paint-only transform, so the viewport's native scroll
 range reaches the entire painted footprint at both logical edges in LTR and RTL.
 
@@ -59309,7 +59358,7 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   `'off'`. An HTTP(S) link with `download` is reported by `lr-link-activate` like any other, because
   browsers ignore `download` across origins. Every other address is blocked. The other built-in
   viewers and the fallback preview show addresses as text. A click with or without a modifier key, a
-  middle click and Enter are all reported, also on `area` and SVG links. The viewer's own download
+  middle click and Enter are all reported, also on `area`, SVG and MathML links. The viewer's own download
   link is not. A custom renderer that opens windows or adds a frame handles those links itself.
   Instance-level `.strings` overrides are likewise forwarded and kept synchronized onto the active registered renderer as well as the shell
   dialog and fallback preview.
@@ -59709,7 +59758,9 @@ the tag it eventually registers.
 
 DOCX resources are capped at 16 MiB, and a remote body stops streaming at that ceiling. Exceeding
 the limit surfaces the localized
-`documentPreviewResourceTooLarge` message.
+`documentPreviewResourceTooLarge` message. So does a document that becomes too large when it is
+converted: a note, link address, style name or picture counts at every place that uses it, up to
+250,000 elements, 64 MiB of text at two bytes a character, and 64 MiB of pictures. A Mammoth style map embedded in the file is not applied.
 
 ```html
 <lr-docx-viewer
@@ -59735,8 +59786,9 @@ remain available without DOMPurify. Header values, attachment filenames and plai
 `mimeType` never reaches the DOM) and their content is never rendered by this component. Each
 attachment row is a real `<button>` that emits `lr-attachment-open` with an immutable Blob snapshot
 of the decoded bytes; opening, downloading, or object-URL'ing them is the host's job (e.g.
-`URL.createObjectURL(content)` → `<lr-document-viewer>` → revoke on
-`lr-close`).
+`URL.createObjectURL(content)` → `<lr-document-viewer>` with the event's `mimeType` → revoke on
+`lr-close`). The Blob's own `type` is kept for raster images, audio and video; any other content is
+`application/octet-stream`, so read the declared type from `mimeType`.
 The attachment action’s accessible name includes the visible filename and formatted size.
 An attachment with no filename uses the localized `emailViewerUnnamedAttachment` fallback
 (`"Unnamed attachment"` in English) for its visible name, open-button accessible name, and
@@ -60025,7 +60077,8 @@ of the entry listing.
 ## `lr-ebook-viewer`
 
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
-requires `connect-src blob:`. Chapter iframes inherit the page's CSP.
+requires `connect-src blob:`. Chapter iframes inherit the page's CSP, so allow `blob:` and `data:` in
+`img-src`: SVG picture files of a book show from `data:` addresses, its other files from `blob:` ones.
 
 Renders EPUB ebooks through the optional `epubjs` peer. `src` is fetched as an `ArrayBuffer`, and
 epub.js renders the reading area into its stable `mount` element, using an internal iframe for
@@ -60148,6 +60201,10 @@ without `lr-anchor-result`; an anchor applied after a same-task `src` change nev
 outgoing book. A `location` assigned while the first chapter is still displaying is shown once that
 display finishes.
 
+Files of the book keep their type as raster images, audio, video and style sheets; any other file has
+the type `application/octet-stream`. A chapter whose SVG `<use>` and paint references would render
+more than 100,000 elements shows its inline drawings empty and keeps its text.
+
 Every serialized chapter starts with the viewer's chapter Content-Security-Policy `<meta>` (no
 network access, only archived `blob:`/`data:` resources and inline styles, plus `base-uri 'none'`
 and `form-action 'none'`), added after epub.js's archive-resource substitution. Chapter parsing also
@@ -60183,6 +60240,15 @@ that holds one, with the limits that `<lr-svg-viewer>` documents for metafiles. 
 `.pptx` file the drawing replaces the picture before the peer opens the presentation; one that cannot be
 drawn keeps the placeholder of the peer. The pictures of a presentation share 67,108,864 bitmap
 pixels, 64 MiB of output and five seconds; those past a limit are left out.
+
+SVG pictures of a `.pptx` file pass through the optional `dompurify` peer with the same rules as in
+`<lr-svg-viewer>`: scripts, links, style sheets and `style` attributes are left out, so colors must
+come from attributes such as `fill`. Without the peer, or when a picture cannot be read, the placeholder
+for a missing picture is shown. Names in charts are always shown as text.
+An embedded font that declares larger tables or outlines than it holds is not loaded; its text uses a
+replacement font. The same applies to a compressed font that unpacks to more than 2 MiB, and to the fonts
+after the first 64, after 16 MiB of font files, or after 16 MiB of unpacked compressed fonts in one
+presentation.
 
 `data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
 ArrayBuffer up to `maxBytes` (default 25 MiB, configurable up to 250 MiB via `max-bytes`). A
@@ -61131,7 +61197,8 @@ When PDF.js reports a missing worker, the viewer shows a localized error. Both
 and the diagnostic types from `@aceshooting/lyra-ui/components/lr-pdf-viewer.js`.
 
 PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
-`documentPreviewResourceTooLarge` message.
+`documentPreviewResourceTooLarge` message. An image of more than 160,000,000 pixels, above an A0 scan at
+300 dpi, is left out of its page.
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
 prevents stale page/text/region work from scrolling or reporting success. A page change by the reader
@@ -61502,7 +61569,10 @@ empty, and once per repeat when it has content), and binary (`.bin`) parts count
 cell ceiling by size. A `.xls` file may also hold UTF-8 markup or delimited text, as many exports
 do, in UTF-8, a one-byte encoding, or UTF-16: its rows and cells are counted before SheetJS reads
 it. Other text formats that share the extension (SYLK, DIF, RTF, dBASE) are not supported and show
-the normal load failure, `documentPreviewFailedToLoad`. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
+the normal load failure, `documentPreviewFailedToLoad`. A binary `.xls` file is opened by a bounded reader
+of this library, which hands only its workbook records to SheetJS. The sheet limit applies before the
+worksheets of an Office Open XML workbook are read, and one that lists a worksheet twice shows the load
+failure. Without SheetJS, `.xls`, `.xlsb`, and `.ods` fail closed with
 `spreadsheetViewerUnavailable`. The fetched-workbook path yields after archive admission before
 SheetJS parsing, and between sheet projections; each parse/projection pass remains synchronous.
 
@@ -63158,13 +63228,16 @@ These named interfaces and helper signatures are available to typed integrations
   }`
   Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
   `MammothApi {
+    readonly images?: MammothImages;
     convertToHtml(input: {
       arrayBuffer: ArrayBuffer;
-    }): Promise<{
+    }, options?: MammothOptions): Promise<{
       value: string;
       messages: unknown[];
     }>;
   }`
+  `MammothImages` is the `images` helper of Mammoth, used for its `imgElement()`. `MammothOptions` are
+  the converter options the viewer passes: `includeEmbeddedStyleMap`, `transformDocument` and `convertImage`.
 
 - **`components-viewers-docx-viewer-docx-viewer-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/viewers/docx-viewer/docx-viewer.class.js`.
@@ -63841,7 +63914,8 @@ uses for its own `[part="body"]`.
   raw-HTML `<img>` and `<input type="image">` become their alt text, `<picture>` sources and SVG
   `<image>`/`<feImage>` are removed, MathML `<mglyph>` becomes its alt text, `<audio>` and `<video>`
   lose their sources, tracks and `poster`, a table its `background`, and an
-  SVG shape any attribute that names an external resource, such as `mask`. `sanitize` mode always removes
+  SVG shape any attribute that names an external resource, such as `mask`. An SVG element other than a
+  link keeps `href` and `xlink:href` only for a `#fragment` of the same document. `sanitize` mode always removes
   authored `<style>` elements; `trusted` mode does not inspect authored CSS. Changing it
   re-renders. Pair it with the default `sanitize` mode for language-model output:
   `<lr-markdown without-images></lr-markdown>`.
@@ -63875,7 +63949,8 @@ uses for its own `[part="body"]`.
 - `internalLinkPrefix: string = ''` (attribute `internal-link-prefix`) — when set, a rendered link
   whose `href` _attribute_ (not the browser-resolved `.href` property) starts with this prefix is
   routed through `lr-link-activate` on an unmodified primary click. Modified clicks and clicks
-  already handled by another listener keep their normal behavior. An empty prefix disables routing.
+  already handled by another listener keep their normal behavior. Links in SVG (`href` or
+  `xlink:href`) and MathML are routed too. An empty prefix disables routing.
 - `headingOffset: number = 0` (attribute `heading-offset`) — added to every rendered heading's
   source `token.depth` before emitting `<h${depth}>` (e.g. `heading-offset="2"` renders a source `#`
   as `<h3>`); clamped to `[1, 6]` so a source `######` with a positive offset stays at `<h6>` rather
@@ -64055,7 +64130,8 @@ every heading; a leading heading keeps none), `--lr-markdown-heading-margin-bloc
 `--lr-markdown-heading-4-font-size` (default `var(--lr-size-1em)`) — together these restate the
 browser scale — `--lr-markdown-heading-font-weight`
 (default `var(--lr-font-weight-bold)`), `--lr-markdown-heading-color` (default `inherit`, so
-headings take the content colour), `--lr-markdown-link-color` (default `var(--lr-color-brand)`)
+headings take the content colour), `--lr-markdown-heading-letter-spacing` (default `inherit`),
+`--lr-markdown-link-color` (default `var(--lr-color-brand)`)
 and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-link-text-decoration` (default `underline`),
 `--lr-markdown-blockquote-border-color` (default `var(--lr-color-border-subtle)`),
 `--lr-markdown-blockquote-border-width` (default `var(--lr-border-width-thick)`),
@@ -64142,7 +64218,9 @@ other surface that reads the shared brand-quiet token), `--lr-markdown-code-bloc
 (overrides the background of plain fenced code independently, including in a dark palette), `--lr-markdown-code-padding` (default
 `var(--lr-size-0-125rem) var(--lr-size-0-3125rem)` — inline `code` span padding),
 `--lr-markdown-code-radius` (default `calc(var(--lr-radius) * 0.5)` — inline `code` span border
-radius), `--lr-markdown-code-block-padding` (default `var(--lr-space-s) var(--lr-space-m)` — the
+radius), `--lr-markdown-inline-code-border` (default `0` — inline `code` span border shorthand),
+`--lr-markdown-code-block-overflow` (one `overflow` keyword for both axes of the fenced `code-block`;
+unset, a long line scrolls inline), `--lr-markdown-code-block-padding` (default `var(--lr-space-s) var(--lr-space-m)` — the
 fenced `code-block` surface's padding), `--lr-markdown-code-block-radius` (default `var(--lr-radius)`
 — the fenced `code-block` surface's border radius), `--lr-markdown-table-header-bg` (default
 `var(--lr-color-brand-quiet)` — background of every rendered `[part="table"]` header cell),
@@ -64402,7 +64480,7 @@ tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
 `--lr-markdown-heading-1-font-size`,
 `--lr-markdown-heading-2-font-size`, `--lr-markdown-heading-3-font-size`,
 `--lr-markdown-heading-4-font-size`,
-`--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-code-color` (inline `code` text colour, default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
+`--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-heading-letter-spacing` (default `inherit`), `--lr-markdown-code-color` (inline `code` text colour, default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
 `--lr-markdown-link-text-decoration`,
 `--lr-markdown-blockquote-border-color`, `--lr-markdown-blockquote-border-width`,
 `--lr-markdown-blockquote-bg`, `--lr-markdown-blockquote-padding-block`,
@@ -64416,7 +64494,9 @@ tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
 fenced `code-block` surface), `--lr-markdown-code-padding`/`--lr-markdown-code-radius`/
 `--lr-markdown-code-font-size` (inline `code` span padding/radius/font-size, defaulting to
 `var(--lr-size-0-125rem) var(--lr-size-0-3125rem)`/`calc(var(--lr-radius) * 0.5)`/`var(--lr-size-0-875em)`),
-`--lr-markdown-code-block-color` (plain fenced code text color, defaulting to
+`--lr-markdown-inline-code-border` (inline `code` span border shorthand, default `0`),
+`--lr-markdown-code-block-overflow` (one `overflow` keyword for both axes of the fenced block; unset,
+a long line scrolls inline), `--lr-markdown-code-block-color` (plain fenced code text color, defaulting to
 `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), and `--lr-markdown-code-block-padding`/
 `--lr-markdown-code-block-radius` (the fenced `code-block` surface's padding/radius, defaulting to
 `var(--lr-space-s) var(--lr-space-m)`/`var(--lr-radius)`), `--lr-markdown-code-block-font-size`/
@@ -67541,13 +67621,16 @@ unread divider to the top of the view, returning `false` when `unreadStartIndex`
 range; does not re-engage `follow`. `scrollToTop(options?)` — scrolls to the start of the transcript
 and releases `follow`. `scrollToMessage(target, options?)` — scrolls a message into view and releases
 `follow`; returns `false` and does nothing when the transcript does not hold it. `target` is an element of the
-transcript, also deep inside a wrapper around the messages, an index as in `unreadStartIndex`, or a message id: the `id` of a slotted element, the
+transcript, also deep inside a wrapper around the messages, an index (`items` row, slotted element, or, when one element wraps all messages, child of it), or a message id: the `id` of a slotted element, the
 row key of a slotted virtual list (`keyFunction` with `items`, `indexOfKey` of an indexed `source`). `options` are
 `block: 'start' | 'end' | 'nearest' = 'start'` (the edge of the scroll area the message is aligned to) and `behavior: ScrollBehavior = 'smooth'`; `'instant'` jumps even where a style sets `scroll-behavior: smooth`, as in all four scroll methods. Only the
 transcript scrolls, never the page. A message that has no height yet is waited for
 only shortly: it is scrolled to when it gets one within two seconds. Neither method emits `lr-follow-change`, and
 `follow` stays off where they end, even at the end of the transcript; it resumes when the view later
-moves down to the end.
+moves down to the end. `observeVisibleRange(callback)` — calls `callback` with
+`{ start, end }`, the first and last message in view counted as in `scrollToMessage()`, at once and
+whenever they change, or with `null` while none is in view; returns the function that ends it. The
+messages in view are only looked up while somebody observes them.
 
 **Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
 change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct
@@ -70310,6 +70393,70 @@ The cancel-reply icon button reads `--lr-icon-button-bg`, `--lr-icon-button-hove
 </lr-comment-thread>
 ```
 
+## `lr-transcript-minimap`
+
+A narrow column of marks beside an `lr-chat-viewport`, one for each turn of a long conversation. Marks
+of turns in view are highlighted. Pointing at a mark, or reaching it with the keyboard, previews the
+turn; activating it scrolls the viewport there.
+
+Place it beside the viewport in a flex or grid row, which gives it its height; it has no height of its
+own beyond a small minimum. When there are more turns than fit, neighbouring turns share a mark, which
+previews and opens the first of them and shows the numbers of all, so 10,000 turns need no more
+elements than 100.
+
+**Properties:** `for: string = ''` — id of the viewport in the same document or shadow root; it may be
+added later. `viewport: LyraChatViewport | null = null` (property only) — the viewport itself, where
+an id cannot reach it; wins over `for`. `items: readonly TranscriptMinimapItem[] = []` (property only)
+— the turns in transcript order, required: the viewport does not know titles. Replace the array to
+change them. `placement: 'start' | 'end' = 'end'` (reflected) — the edge of the transcript the
+minimap stands at; the preview opens away from it. `label?: string` — accessible name; unset uses the
+localized word for navigation. `accessibleLabel: string | null = null` (attribute `aria-label`) — wins
+over `label`. `showOnTouch: boolean = false` (attribute `show-on-touch`, reflected) — by default the
+minimap is hidden where the primary pointer is a finger, whose touch is larger than a mark.
+
+`TranscriptMinimapItem { id: string; title: string; snippet?: string; role?: ChatMessageRole; index?: number }`. `snippet` is plain text, cut
+after three lines. `role` (`'user' | 'assistant' | 'system'`) only sets the length of the mark, so say
+who wrote the turn in `title` where that matters. `index` is the row of the viewport the turn begins
+at, counted as in its `scrollToMessage()`: `items` row, slotted element, or, when one element wraps all
+messages, child of it. It defaults to the position in `items`; set it when a turn has several rows or
+there are date lines between messages.
+
+**Events:** `lr-turn-select` (cancelable) — a mark was activated. Its `detail` is
+`TranscriptMinimapSelectDetail { id: string; index: number }`; `index` is the position in `items`.
+Canceling it leaves the viewport where it is.
+
+**Keyboard:** one tab stop. ArrowUp and ArrowDown move by one mark, Home and End to the first and
+last, Enter or Space activates, Escape closes the preview.
+
+**CSS parts:** `base` (the toolbar), `tick` (the button of a mark), `mark` (its visible line, with the
+aliases `mark-in-view`, `mark-user`, `mark-assistant`, `mark-system`), `tooltip__base` (the surface of
+the preview), `preview`, `preview-title`, `preview-range`, `preview-snippet`.
+
+**Themeable custom properties:** `--lr-transcript-minimap-inline-size` (default `1.5rem`),
+`--lr-transcript-minimap-mark-size` (thickness), `--lr-transcript-minimap-mark-color`,
+`--lr-transcript-minimap-in-view-color`, and `--lr-transcript-minimap-hover-inline-size` (default
+`100%`) — length of a mark under the pointer or with keyboard focus.
+
+```html
+<div style="display: flex; block-size: 30rem">
+  <lr-chat-viewport id="chat" style="flex: 1; min-inline-size: 0">
+    <lr-chat-message message-role="user">How do I start?</lr-chat-message>
+    <lr-chat-message message-role="assistant">Install the package.</lr-chat-message>
+  </lr-chat-viewport>
+  <lr-transcript-minimap for="chat"></lr-transcript-minimap>
+</div>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-chat-viewport.js';
+  import '@aceshooting/lyra-ui/components/lr-chat-message.js';
+  import '@aceshooting/lyra-ui/components/lr-transcript-minimap.js';
+
+  document.querySelector('lr-transcript-minimap').items = [
+    { id: 'q1', title: 'How do I start?', role: 'user' },
+    { id: 'a1', title: 'Answer', snippet: 'Install the package.', role: 'assistant' },
+  ];
+</script>
+```
+
 # Agent tooling, tool calls & evaluation (`components/agent-tools/`)
 
 ## `lr-tool-call-chip`
@@ -72854,7 +73001,7 @@ button with a chevron that opens its body in place.
   A child can have its own `detail`. Ids must be unique across the feed, children included.
 - `expandedEntryIds: readonly string[] = []` (property only) — the open entries. A user toggle assigns
   a new list, then emits `lr-entry-toggle`; assign your own list to control it. A body is created when
-  its entry first opens and is kept while closed (a virtualized row that scrolls away is recreated).
+  its entry first opens and is kept while closed until `entries` changes (a virtualized row that scrolls away is recreated).
 - In a disclosure entry the `renderText` content sits inside a button, so keep it non-interactive and
   put links or controls in `renderDetail`.
 
@@ -73310,6 +73457,9 @@ companion to the dense-tier levers below; `frame="plain"` still drops the fill e
 radius. The defaults are `var(--lr-color-border-subtle)` (or `var(--lr-color-danger)` in the danger
 variant) and `var(--lr-radius)`. Use `--lr-confirm-bar-heading-font-size` (default `inherit`) and
 `--lr-confirm-bar-heading-font-weight` (default `var(--lr-font-weight-semibold)`) to style the heading.
+`--lr-confirm-bar-justify` (default `flex-end` for the footer, `normal` for the dense row) places the
+buttons, and the whole row of a dense bar; in a narrow bar the buttons fill the footer instead.
+`--lr-confirm-bar-compact-inline-size` (default `auto`) set to `100%` lets a dense bar fill a wider host.
 The dense `size` tier is retunable through two further properties, both
 scoped to `[part="base"]` while `size` is `s` or smaller: `--lr-confirm-bar-compact-padding` (default
 `var(--lr-space-s)`, any padding shorthand — overridden entirely by `frame="plain"`) and

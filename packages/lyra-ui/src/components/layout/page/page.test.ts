@@ -360,6 +360,24 @@ it('emits a non-cancelable lr-nav-open-change after navOpen commits, and not for
   expect(seen.length).to.equal(1);
 });
 
+for (const kind of ['default', 'slot', 'delegate'] as const) {
+  it(`respects a canceled ${kind} navigation toggle click`, async () => {
+    const page = await fixture<LyraPage>(html`<lr-page style="inline-size:320px">
+      ${kind === 'slot' ? html`<button slot="navigation-toggle">Menu</button>` : html`<button data-toggle-nav>Menu</button>`}
+    </lr-page>`);
+    access(page).applyMeasuredInlineSize(320);
+    await page.updateComplete;
+    const toggle = kind === 'default' ? byPart(page, 'navigation-toggle') : page.querySelector('button')!;
+    let requests = 0;
+    page.addEventListener('lr-nav-toggle-request', () => { requests++; });
+    page.addEventListener('click', event => event.preventDefault(), { capture: true, once: true });
+    toggle.click();
+    expect([page.navOpen, requests]).to.deep.equal([false, 0]);
+    toggle.click();
+    expect([page.navOpen, requests]).to.deep.equal([true, 1]);
+  });
+}
+
 it('gives the default toggle an exact controls/expanded contract and supports its icon slot', async () => {
   const page = (await fixture(html`
     <lr-page style="inline-size:320px"

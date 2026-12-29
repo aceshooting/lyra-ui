@@ -328,7 +328,7 @@ export async function openEigenpalDocument(
       : Promise.resolve(html ? sanitizeClipboardHtmlSync(html) : null));
   };
   listen('paste', event => {
-    if (destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
+    if (event.defaultPrevented || destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;
     const clipboard = (event as ClipboardEvent).clipboardData;
     if (!clipboard) return;
     const plain = clipboard.getData('text/plain') ?? '';

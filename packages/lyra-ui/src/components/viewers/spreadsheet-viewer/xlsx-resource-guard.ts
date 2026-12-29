@@ -1,3 +1,5 @@
+import { parseCfbf, readRootStream } from '../../../internal/cfbf.js';
+import { hasCfbfMagic } from '../../../internal/file-signatures.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import {
   assertZipArchiveMetadataWithinLimits,
@@ -11,9 +13,8 @@ import {
   decodeMarkupSpreadsheet,
   isMarkupSpreadsheet,
   isTextBehindMarkup,
+  readableSpreadsheetText,
 } from './spreadsheet-text-guard.js';
-
-export { readableSpreadsheetSource } from './spreadsheet-text-guard.js';
 
 const DEFAULT_MAX_XLSX_ENTRIES = 10_000;
 const DEFAULT_MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
@@ -26,8 +27,8 @@ const MIN_BINARY_CELL_BYTES = 7;
 const ODS_MIMETYPE = 'application/vnd.oasis.opendocument.spreadsheet';
 /** Maximum bytes accepted for the OpenDocument `mimetype` entry. */
 const MAX_ODS_MIMETYPE_BYTES = 256;
-/** Parts that make SheetJS read the archive as Numbers or a nested workbook. */
-const FOREIGN_PACKAGE_PART = /^(?:objectdata\.xml|index\/document\.iwa|(?:.*\/)?index\.zip)$/;
+/** Parts that make SheetJS read the archive as Numbers or a nested workbook, or read a part under another name. */
+const FOREIGN_PACKAGE_PART = /^(?:root entry\/.*|objectdata\.xml|index\/document\.iwa|(?:.*\/)?index\.zip)$/;
 /** Power Pivot models (UTF-16 inside) and printer settings, which Excel writes beside the XML parts. */
 const BINARY_PACKAGE_PART = /^\/?xl[\\/](?:model|printersettings)[\\/][^\\/]+$/i;
 
@@ -43,8 +44,6 @@ const XML_DASH = 0x2d;
 const XML_QUESTION = 0x3f;
 const ZIP_LOCAL_FILE_SIGNATURE = 0x04034b50;
 const ZIP_END_SIGNATURE = 0x06054b50;
-const COMPOUND_FILE_SIGNATURE = 0xe011cfd0;
-const COMPOUND_FILE_SIGNATURE_END = 0xe11ab1a1;
 const NON_ZIP_SLICE_BYTES = 64 * 1024;
 const MAX_REPEAT_VALUE_CHARS = 64;
 const ODS_TABLE_ROW = 'table-row';
@@ -100,16 +99,21 @@ function isZipHeader(source: ArrayBuffer): boolean {
   return sig === ZIP_LOCAL_FILE_SIGNATURE || sig === ZIP_END_SIGNATURE;
 }
 
-function isBoundedLegacyBinaryXls(bytes: Uint8Array): boolean {
-  if (bytes.byteLength < 4) return false;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const first = view.getUint32(0, true);
-  if (first === COMPOUND_FILE_SIGNATURE) {
-    if (bytes.byteLength === 4) return true;
-    return bytes.byteLength >= 8 && view.getUint32(4, true) === COMPOUND_FILE_SIGNATURE_END;
-  }
-  // Legacy BIFF2-BIFF5 BOF record header (0x0009..0x0809).
-  return bytes[0] === 0x09 && bytes[1]! <= 0x08;
+/** Whether the bytes start with the first record (BOF) of a BIFF2 to BIFF8 workbook. */
+function isLegacyWorkbookStream(bytes: Uint8Array): boolean {
+  return bytes.byteLength >= 4 && bytes[0] === 0x09 && bytes[1]! <= 0x08;
+}
+
+/**
+ * The bytes that admission counts and SheetJS reads: text as marked UTF-8, and of a binary `.xls`
+ * file only its workbook records, taken out by the bounded compound-file reader of this library.
+ */
+export function readableSpreadsheetSource(source: ArrayBuffer, maxBytes: number): ArrayBuffer {
+  if (!hasCfbfMagic(new Uint8Array(source))) return readableSpreadsheetText(source);
+  const archive = parseCfbf(source, 'Excel', maxBytes);
+  const records = readRootStream(archive, 'Workbook') ?? readRootStream(archive, 'Book');
+  if (!records || !isLegacyWorkbookStream(records)) throw new Error('The spreadsheet format is not supported.');
+  return records.slice().buffer;
 }
 
 /**
@@ -630,16 +634,17 @@ export function requiresSheetJsZipReader(source: ArrayBuffer): boolean {
  * reference whatever their name; `.bin` parts are bounded by size, valid OpenDocument Spreadsheet
  * packages (`mimetype` + `content.xml`) are bounded on `table-row`/`table-cell` counts, with the
  * repeats of cells that hold content expanded, while other OpenDocument/Numbers packages and UTF-16 parts are refused. Non-ZIP input
- * is admitted only for bounded CFBF/BIFF `.xls` binaries, UTF-8 XML/FODS/SpreadsheetML/HTML
+ * is admitted only for the BIFF records of a bounded `.xls` binary, UTF-8 XML/FODS/SpreadsheetML/HTML
  * workbooks that pass the same XML/row/cell admission ceilings, and delimited text whose rows and
- * cells pass them. Another format is an ordinary error, not a resource limit.
+ * cells pass them. Another format is an ordinary error, not a resource limit. Resolves to whether
+ * the source is an Office Open XML package, whose sheets refer to their parts.
  */
 export async function assertXlsxArchiveWithinLimits(
   source: ArrayBuffer,
   maxEntries = DEFAULT_MAX_XLSX_ENTRIES,
   maxUncompressedBytes = DEFAULT_MAX_XLSX_UNCOMPRESSED_BYTES,
   options: XlsxResourceGuardOptions = {},
-): Promise<void> {
+): Promise<boolean> {
   const maxRows = options.maxRows ?? DEFAULT_MAX_XLSX_ROWS;
   const maxCells = options.maxCells ?? DEFAULT_MAX_XLSX_CELLS;
   const inspectXml = createXmlComplexityInspectorFactory({
@@ -668,7 +673,7 @@ export async function assertXlsxArchiveWithinLimits(
       }
       if (name === 'meta-inf/manifest.xml') hasManifest = true;
       else if (name === 'content.xml') hasOdsContent = true;
-      else if (name === 'xl/workbook.xml' || name === 'xl/workbook.bin') hasOoxmlWorkbook = true;
+      else if (name === 'xl/workbook.xml' || name === 'xl/workbook.bin' || name === '[content_types].xml') hasOoxmlWorkbook = true;
       const counter = inspectXml(entry)!;
       const inspector = BINARY_PACKAGE_PART.test(name) ? countUtf16Markup(counter) : counter;
       if (name === 'mimetype') {
@@ -724,7 +729,7 @@ export async function assertXlsxArchiveWithinLimits(
   if (hasManifest && !(hasOdsMimetype && hasOdsContent && !hasOoxmlWorkbook)) {
     throw new Error('The spreadsheet archive is not a supported workbook.');
   }
-  if (isZip) return;
+  if (isZip) return !hasManifest;
 
   if (options.signal?.aborted) {
     throw new DOMException('The operation was aborted.', 'AbortError');
@@ -733,7 +738,7 @@ export async function assertXlsxArchiveWithinLimits(
     throw new LyraResourceLimitError('The expanded spreadsheet archive is too large.');
   }
   const bytes = new Uint8Array(source);
-  if (isBoundedLegacyBinaryXls(bytes)) return;
+  if (isLegacyWorkbookStream(bytes)) return false;
   if (isMarkupSpreadsheet(bytes)) {
     // Counted as SheetJS decodes it: invalid UTF-8 could otherwise hide markup from the counters.
     const markup = decodeMarkupSpreadsheet(bytes);
@@ -754,7 +759,8 @@ export async function assertXlsxArchiveWithinLimits(
     xmlInspector.close();
     markupInspector.close();
     if (isTextBehindMarkup(markup.text)) admitTextBehindMarkup(markup.text, maxRows, maxCells);
-    return;
+    return false;
   }
   if (!admitDelimitedSpreadsheet(bytes, maxRows, maxCells)) throw new Error('The spreadsheet format is not supported.');
+  return false;
 }

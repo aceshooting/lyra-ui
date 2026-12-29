@@ -161,6 +161,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-tool-select-dialog': ['lr-checkbox', 'lr-switch'],
   'lr-tool-timeline': ['lr-button', 'lr-copy-button', 'lr-details', 'lr-empty', 'lr-icon-button', 'lr-json-viewer', 'lr-skeleton', 'lr-tool-approval-dialog', 'lr-tool-call-chip', 'lr-tool-result-view', 'lr-tooltip', 'lr-virtual-list'],
   'lr-trace-tree': ['lr-empty', 'lr-live-region', 'lr-virtual-list'],
+  'lr-transcript-minimap': ['lr-tooltip'],
   'lr-transfer-manager': ['lr-icon', 'lr-number-input', 'lr-pagination'],
   'lr-tree': ['lr-empty', 'lr-live-region', 'lr-tree-item', 'lr-virtual-list'],
   'lr-unit-picker': ['lr-combobox', 'lr-empty', 'lr-option', 'lr-select'],

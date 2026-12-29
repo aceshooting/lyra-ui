@@ -25,17 +25,17 @@ describe('xlsx resource guard', () => {
   it('rejects an excessive entry count and malformed ZIP input, but allows legacy XLS bytes', async () => {
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(zipWithDeclaredSizes([1, 1]), 1, 100));
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(new Uint8Array([0x50, 0x4b, 0x03, 0x04]).buffer));
-    await assertXlsxArchiveWithinLimits(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer);
+    await assertXlsxArchiveWithinLimits(new Uint8Array([0x09, 0x08, 0x10, 0x00]).buffer);
   });
 
   it('admits a legacy workbook whose theme record embeds a complete package', async () => {
     const theme = new Uint8Array(await new JSZip().file('theme/theme/theme1.xml', '<a/>').generateAsync({ type: 'arraybuffer' }));
     const legacy = new Uint8Array(512 + theme.length);
-    legacy.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    legacy.set([0x09, 0x08, 0x10, 0x00]);
     legacy.set(theme, 512);
     await assertXlsxArchiveWithinLimits(legacy.buffer);
     expect(requiresSheetJsZipReader(legacy.buffer)).to.equal(false);
-    legacy[7] = 0;
+    legacy[0] = 0;
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(legacy.buffer));
   });
 

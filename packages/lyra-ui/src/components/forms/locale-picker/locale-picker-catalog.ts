@@ -1,5 +1,5 @@
+import { isServer } from 'lit';
 import { getDisplayNames, languageNativeName } from '../../../internal/intl-cache.js';
-import { LOCALE_ENDONYMS } from '../../../internal/locale-names.generated.js';
 import { getRegisteredLyraLocales } from '../../../internal/localization-runtime.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
@@ -81,16 +81,18 @@ export function snapshotLocaleCatalog(source: unknown): { rows: LyraLocaleCatalo
   return { rows: Object.freeze(rows) as LyraLocaleCatalog, limited: length > MAX_LOCALE_ENTRIES };
 }
 
-/** The tag's endonym from the running Intl, falling back to the library's pinned table when that
- *  Intl has no display name (it then returns the bare tag). */
-export function localeNativeName(tag: string): string {
-  const name = languageNativeName(tag);
-  // An own-key lookup: a caller tag such as `constructor` must never resolve an inherited member.
-  return name === tag && Object.hasOwn(LOCALE_ENDONYMS, tag) ? LOCALE_ENDONYMS[tag]! : name;
+let endonyms: Readonly<Record<string, string>> | undefined;
+let loadingNames: Promise<void> | undefined;
+
+/** A server entry provides the fallback before the first synchronous render. */
+export function setLocalePickerEndonyms(names: Readonly<Record<string, string>>): void {
+  endonyms = names;
 }
 
 /** A row whose derived endonym is resolved only when something reads `label`. */
-function normalizeLocaleEntry(tag: string, label?: string, country?: string): NormalizedLocaleEntry {
+function normalizeLocaleEntry(
+  nameFor: (tag: string) => string, tag: string, label?: string, country?: string,
+): NormalizedLocaleEntry {
   if (label !== undefined && label.trim().length > 0) {
     return country === undefined ? { tag, label } : { tag, label, country };
   }
@@ -98,7 +100,7 @@ function normalizeLocaleEntry(tag: string, label?: string, country?: string): No
   return {
     tag,
     get label(): string {
-      return resolved ??= localeNativeName(tag);
+      return resolved ??= nameFor(tag);
     },
     ...(country === undefined ? {} : { country }),
   };
@@ -110,6 +112,30 @@ export function normalizeLocaleSearch(text: string, locale: string): string {
 
 /** Caches normalized locale rows, tag lookup maps, and folded search haystacks. */
 export class LocalePickerCatalogCache {
+  constructor(private readonly namesReady?: () => void) {}
+
+  pendingNames?: Promise<void>;
+
+  /** Resolve the fallback table only when Intl has no name. Each interested picker
+   * rebuilds its cached labels and search keys once the shared import settles. */
+  readonly nativeName = (tag: string): string => {
+    const name = languageNativeName(tag);
+    if (name !== tag) return name;
+    if (endonyms) return Object.hasOwn(endonyms, tag) ? endonyms[tag]! : tag;
+    if (isServer) return tag;
+    if (!this.pendingNames) {
+      loadingNames ??= import('../../../internal/locale-names.generated.js').then(
+        module => { setLocalePickerEndonyms(module.LOCALE_ENDONYMS); },
+        () => { endonyms = {}; },
+      );
+      this.pendingNames = loadingNames.then(() => {
+        this.pendingNames = undefined;
+        this.namesReady?.();
+      });
+    }
+    return tag;
+  };
+
   private entriesCache?: { raw: unknown; tick: number; rows: NormalizedLocaleEntry[] };
   private entryIndex?: { rows: NormalizedLocaleEntry[]; byTag: Map<string, NormalizedLocaleEntry> };
   private searchKeys?: {
@@ -130,10 +156,10 @@ export class LocalePickerCatalogCache {
     const rows = raw !== undefined
       ? raw.map((entry): NormalizedLocaleEntry =>
           typeof entry === 'string'
-            ? normalizeLocaleEntry(entry)
-            : normalizeLocaleEntry(entry.tag, entry.label, entry.country),
+            ? normalizeLocaleEntry(this.nativeName, entry)
+            : normalizeLocaleEntry(this.nativeName, entry.tag, entry.label, entry.country),
         )
-      : getRegisteredLyraLocales().map((tag) => normalizeLocaleEntry(tag));
+      : getRegisteredLyraLocales().map((tag) => normalizeLocaleEntry(this.nativeName, tag));
     this.entriesCache = { raw, tick: registryTick, rows };
     return rows;
   }
@@ -176,7 +202,7 @@ export class LocalePickerCatalogCache {
           try { localizedName = names?.of(row.tag) ?? ''; } catch { /* Literal tag remains searchable. */ }
           try { englishName = englishNames?.of(row.tag) ?? ''; } catch { /* Literal tag remains searchable. */ }
           return {
-            local: [row.label, localeNativeName(row.tag), localizedName].map((text) => fold(text, locale)),
+            local: [row.label, this.nativeName(row.tag), localizedName].map((text) => fold(text, locale)),
             invariant: [row.tag, englishName].map((text) => fold(text, 'en')),
           };
         }),

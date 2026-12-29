@@ -240,6 +240,12 @@ export class DataGridColumns<Row> {
         });
       }
       this.#naturalInputs = inputs;
+    } else {
+      // Discard the old tracks before pooled rows choose their offsets for this render.
+      // Small unpinned grids leave flexible widths to CSS and won't measure them again.
+      this.#resolvedWidths = undefined;
+      this.#resolvedInputs = undefined;
+      this.#naturalInputs = undefined;
     }
     return this.model.memoize('gridTemplate', [this.model.visibleColumns, this.settings.widths, this.model.selectionEnabled], () => this.#computeGridTemplate());
   }
@@ -298,14 +304,8 @@ export class DataGridColumns<Row> {
 
   /** CSS resolves fractional, flexible and content-constrained tracks; offsets use that same layout. */
   syncWidths(): void {
+    if (!this.#needsResolvedTrackSync()) return;
     const columns = this.model.visibleColumns;
-    if (
-      columns.length <= 50 &&
-      !columns.some(({ id }) => normalizePinSide(this.host.getColumnPin(id)) !== false)
-    ) {
-      this.#resolvedInputs = undefined;
-      return;
-    }
     const inputs = this.#geometryInputs();
     if (this.#sameGeometry(this.#resolvedInputs, inputs)) return;
     // Allocation can change after rendering; restore natural tracks before measuring again.

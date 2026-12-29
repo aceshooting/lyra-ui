@@ -913,7 +913,7 @@ describe('lr-spreadsheet-viewer', () => {
           utils: { sheet_to_json: () => rows },
         });
     const restore = fetchBuffer(
-      new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer
+      new Uint8Array([0x09, 0x08, 0x10, 0x00]).buffer
     );
     try {
       el.src = 'https://example.test/book.xls';
@@ -945,7 +945,7 @@ describe('lr-spreadsheet-viewer', () => {
             utils: { sheet_to_json: () => [] },
           });
       const restore = fetchBuffer(
-        new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer
+        new Uint8Array([0x09, 0x08, 0x10, 0x00]).buffer
       );
       try {
         const event = oneEvent(el, 'lr-render-error');
@@ -980,7 +980,7 @@ describe('lr-spreadsheet-viewer', () => {
           read: () => ({ SheetNames: ['Ghost'], Sheets: {} }),
           utils: { sheet_to_json: () => [['Name', null], [undefined, 'Kept'], [new Date(Date.UTC(2024, 0, 2, 3, 4, 5)), 'Stamp']] },
         });
-    const restore = fetchBuffer(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer);
+    const restore = fetchBuffer(new Uint8Array([0x09, 0x08, 0x10, 0x00]).buffer);
     try {
       el.src = 'https://example.test/book.xls';
       await waitUntil(() => el.shadowRoot!.querySelector('[part="sheet"]') !== null);
@@ -1005,7 +1005,7 @@ describe('lr-spreadsheet-viewer', () => {
           read: () => ({ SheetNames: ['Broken'], Sheets: { Broken: { '!ref': 'not a range' } } }),
           utils: { sheet_to_json: () => [] },
         });
-    const restore = fetchBuffer(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer);
+    const restore = fetchBuffer(new Uint8Array([0x09, 0x08, 0x10, 0x00]).buffer);
     try {
       const event = oneEvent(el, 'lr-render-error');
       el.src = 'https://example.test/book.xls';
@@ -1036,7 +1036,7 @@ describe('lr-spreadsheet-viewer', () => {
           utils: { sheet_to_json: () => [] },
         });
     const restore = fetchBuffer(
-      new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer
+      new Uint8Array([0x09, 0x08, 0x10, 0x00]).buffer
     );
     try {
       const event = oneEvent(el, 'lr-render-error');

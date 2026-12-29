@@ -30,6 +30,7 @@ import { styles } from './control-group.styles.js';
  * @slot - Form controls, buttons, or any other action content.
  * @csspart base - The group wrapper (`role="group"`).
  * @cssprop [--lr-control-group-gap=var(--lr-space-xs)] - Gap between grouped controls.
+ * @cssprop [--lr-control-group-justify=normal] - `justify-content` of the controls in a group wider than them.
  * @status stable
  * @since 4.0.0
  */

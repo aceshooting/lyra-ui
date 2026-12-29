@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Toʻliq ekrandan chiqish: {label}',
   widgetExpandToFullscreen: 'Toʻliq ekranga yoyish',
   widgetExpandToFullscreenWithLabel: '{label}ni toʻliq ekranga yoyish',
+  menuBack: 'Orqaga: {label}',
   skipToContent: 'Kontentga oʻtish',
   dashboardGridLabel: 'Boshqaruv paneli toʻri',
   dashboardCellCollisionRejected: '{label} boshqa katak bilan ustma-ust tushgani uchun bu yerga joylashtirib boʻlmaydi.',

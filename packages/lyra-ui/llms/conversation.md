@@ -40,3 +40,4 @@
 - [consumer-integration-notes.md](./conversation/consumer-integration-notes.md) — Consumer integration notes
 - [exported-typescript-contracts.md](./conversation/exported-typescript-contracts.md) — Exported TypeScript contracts
 - [lr-comment-thread.md](./conversation/lr-comment-thread.md) — `lr-comment-thread`
+- [lr-transcript-minimap.md](./conversation/lr-transcript-minimap.md) — `lr-transcript-minimap`

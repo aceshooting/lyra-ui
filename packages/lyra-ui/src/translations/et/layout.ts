@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Välju täisekraanist: {label}',
   widgetExpandToFullscreen: 'Laienda täisekraanile',
   widgetExpandToFullscreenWithLabel: 'Laienda {label} täisekraanile',
+  menuBack: 'Tagasi: {label}',
   skipToContent: 'Liigu sisu juurde',
   dashboardGridLabel: 'Juhtpaneeli ruudustik',
   dashboardCellCollisionRejected: '{label} ei saa sinna paigutada, sest see kattub teise lahtriga.',

@@ -1,6 +1,6 @@
 import { scrollToHeadingAnchor, scrollToResolvedRange } from '../../../internal/heading-anchor.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
-import { markdownAnchorFromTarget, type MarkdownHeadingItem } from './markdown-shared.js';
+import { markdownLinkHref, type MarkdownHeadingItem } from './markdown-shared.js';
 import { buildQuoteAnchor, IncrementalTextQuoteScope, rangeFromTextQuoteMatch, scopeFromElement } from '../../../internal/text-quote.js';
 import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
 import { createTextQuoteIndex, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
@@ -65,7 +65,7 @@ export function keyboardHighlightIdFrom(
   // forms rather than treating keyboard activation as an ordinary off-highlight click.
   if (event.detail !== 0 && !coordinateLess) return null;
   const anchor = event.composedPath().find(
-    (target): target is HTMLAnchorElement => markdownAnchorFromTarget(target) !== undefined,
+    (target): target is Element => markdownLinkHref(target) !== null,
   );
   if (!anchor) return null;
   for (let index = ranges.length - 1; index >= 0; index--) {

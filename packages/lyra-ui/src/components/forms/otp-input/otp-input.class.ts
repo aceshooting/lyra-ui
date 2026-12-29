@@ -35,7 +35,7 @@ import {
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, viewAccessors } from '../../../internal/converters.js';
 import { observeScrollOverflow, type ScrollOverflowController } from '../../../internal/scroll-overflow.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
@@ -295,6 +295,10 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static override properties = {
+    ...viewAccessors('selectionStart', 'selectionEnd', 'selectionDirection'),
+  };
 
   /** Public WA-compatible intrinsic validator catalog. */
   static get validators(): LyraFormValidator<LyraOtpInput>[] {
@@ -1021,7 +1025,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   };
 
   private onPaste = (event: ClipboardEvent): void => {
-    if (isLiveDisabled(this) || this.readonly) return;
+    if (event.defaultPrevented || isLiveDisabled(this) || this.readonly) return;
     const pasted = this.sanitize(event.clipboardData?.getData('text') ?? '');
     event.preventDefault();
     if (!pasted) return;

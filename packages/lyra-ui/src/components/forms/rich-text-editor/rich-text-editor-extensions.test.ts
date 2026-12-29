@@ -160,6 +160,24 @@ describe('lr-rich-text-editor opt-in task-list and table editing', () => {
     expect(el.value).to.not.include('<table>');
   });
 
+  it('commits a task checkbox toggle once when the editor starts unfocused', async () => {
+    const el = await mounted(html`
+      <lr-rich-text-editor label="Checklist" task-list
+        value='<ul data-type="task-list"><li data-checked="false"><p>Ship</p></li></ul>'></lr-rich-text-editor>
+    `);
+    expect(el.matches(':focus-within')).to.equal(false);
+    const events: string[] = [];
+    for (const type of ['input', 'lr-input', 'change', 'lr-change']) el.addEventListener(type, () => events.push(type));
+    content(el).querySelector('.lr-task-checkbox')!.dispatchEvent(
+      new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
+    );
+    await el.updateComplete;
+    expect(events).to.deep.equal(['input', 'lr-input']);
+    el.blur();
+    expect(el.value).to.include('data-checked="true"');
+    expect(events).to.deep.equal(['input', 'lr-input', 'change', 'lr-change']);
+  });
+
   it('supports opt-in task-list editing, checkbox click toggle, Mod+Enter toggle, Enter split, sanitization, and a11y', async () => {
     const el = await mounted(html`
       <lr-rich-text-editor label="Checklist" task-list value="<p>Buy milk</p>"></lr-rich-text-editor>

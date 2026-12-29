@@ -390,9 +390,8 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
       this.pressingRetry = false;
       return;
     }
-    const returnFocus = this.compactReturnFocusOnHide;
     queueMicrotask(() => {
-      if (this.compactExpanded && !this.control?.open) void this.collapseCompact(returnFocus);
+      if (this.compactExpanded && !this.control?.open) void this.collapseCompact(this.compactReturnFocusOnHide);
     });
   };
 
@@ -405,12 +404,21 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
     }
   };
 
+  private onExpandedFocusIn(): void {
+    // Focus can return to the same control after an outside dismissal was vetoed.
+    this.compactReturnFocusOnHide = true;
+  }
+
   private readonly onExpandedFocusOut = (event: FocusEvent): void => {
     if (this.compactTransitioning || !this.compactExpanded) return;
     const next = event.relatedTarget;
     if (!isElementNode(next) || composedContains(this, next)) return;
     this.compactReturnFocusOnHide = false;
-    void this.collapseCompact(false);
+    const control = this.control;
+    // Scripted focus moves can reach focusout before the child has offered its cancelable hide.
+    void control?.updateComplete.then(() => {
+      if (!this.compactReturnFocusOnHide && control === this.control && !control.open) void this.collapseCompact(false);
+    });
   };
 
   override render(): TemplateResult {
@@ -420,6 +428,7 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
         class="compact-expanded"
         @lr-hide=${this.onExpandedHide}
         @keydown=${this.onExpandedKeyDown}
+        @focusin=${this.onExpandedFocusIn}
         @focusout=${this.onExpandedFocusOut}
       >${super.render()}</div>`;
     }

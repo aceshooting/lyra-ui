@@ -25,6 +25,7 @@ export const styles = css`
        segmented control, a plain button), and none re-centers its own content
        inside a taller host box, so stretching would misalign them. */
     align-items: center;
+    justify-content: var(--lr-control-group-justify, normal);
     gap: var(--lr-control-group-gap, var(--lr-space-xs));
     /* Unconditional fill chain, matching the established pattern in
        media/file-input/file-input.styles.ts: :host is 'inline-flex' (an inline-level box that

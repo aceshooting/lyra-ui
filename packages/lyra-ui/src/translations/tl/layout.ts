@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Lumabas sa fullscreen: {label}',
   widgetExpandToFullscreen: 'Palawakin sa fullscreen',
   widgetExpandToFullscreenWithLabel: 'Palawakin ang {label} sa fullscreen',
+  menuBack: 'Bumalik: {label}',
   skipToContent: 'Lumaktaw sa nilalaman',
   dashboardGridLabel: 'Grid ng dashboard',
   dashboardCellCollisionRejected: 'Hindi mailalagay ang {label} doon dahil sasapaw ito sa ibang cell.',

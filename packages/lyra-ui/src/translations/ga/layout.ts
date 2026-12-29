@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Scoir den lánscáileán: {label}',
   widgetExpandToFullscreen: 'Leathnaigh go lánscáileán',
   widgetExpandToFullscreenWithLabel: 'Leathnaigh {label} go lánscáileán',
+  menuBack: 'Siar: {label}',
   skipToContent: 'Léim chuig an ábhar',
   dashboardGridLabel: 'Greille na deaise',
   dashboardCellCollisionRejected: 'Ní féidir {label} a chur ansin mar go bhforluíonn sé cill eile.',

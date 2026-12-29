@@ -350,6 +350,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-tour': () => import('../components/utility/tour/tour.class.js').then((module) => module.LyraTour),
   'lr-trace-tree': () => import('../components/agent-tools/trace-tree/trace-tree.class.js').then((module) => module.LyraTraceTree),
   'lr-transcript-feed': () => import('../components/conversation/transcript-feed/transcript-feed.class.js').then((module) => module.LyraTranscriptFeed),
+  'lr-transcript-minimap': () => import('../components/conversation/transcript-minimap/transcript-minimap.class.js').then((module) => module.LyraTranscriptMinimap),
   'lr-transfer-list': () => import('../components/forms/transfer-list/transfer-list.class.js').then((module) => module.LyraTransferList),
   'lr-transfer-manager': () => import('../components/utility/transfer-manager/transfer-manager.class.js').then((module) => module.LyraTransferManager),
   'lr-tree': () => import('../components/data/tree/tree.class.js').then((module) => module.LyraTree),

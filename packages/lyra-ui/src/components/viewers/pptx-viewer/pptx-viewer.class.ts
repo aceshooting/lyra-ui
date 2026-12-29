@@ -15,7 +15,6 @@ import type {
 import { DEFAULT_MAX_RESOURCE_BYTES, LyraUserFacingError, resolveMaxResourceBytes, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
-  adaptPptxViewer,
   getPptxRenderer,
   type PptxFitMode,
   type PptxSearchHighlightHandle,
@@ -51,7 +50,7 @@ import { viewerFrameStyles } from '../viewer-frame.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
-import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
+import { boundedViewerSearchQuery } from '../viewer-search-limits.js';
 import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { canExitFullscreen, canFullscreenInRealm, rejectNotSupported } from '../../../internal/media-controller.js';
@@ -62,6 +61,7 @@ import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { onScrollInput } from '../../../internal/scroll-input.js';
 import { AnchorIntent, NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
+import { acceptedPptxSearchResults } from './pptx-search-results.js';
 import { PptxSlideDriver } from './pptx-slide-driver.js';
 import type { PptxTextRuntime } from './pptx-text-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -80,7 +80,6 @@ export type {
 type PptxPhase = 'idle' | 'loading' | 'mounted' | 'error';
 type PptxNotesStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
 const FULLSCREEN_UNAVAILABLE = 'Fullscreen is unavailable for this presentation.';
-const MAX_PPTX_SEARCH_MATCHES = 10_000;
 const MAX_PPTX_THUMBNAIL_WIDTH = 2_048;
 const MAX_CONCURRENT_PPTX_THUMBNAILS = 4;
 const MIN_PPTX_ZOOM = 0.25;
@@ -121,6 +120,7 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * at their position; master artwork, headers, footers, fills, lines, animation and speaker notes are
  * left out. Encrypted and older files show the load error.
  * EMF and WMF pictures of either format are drawn by a built-in reader, loaded only when there are any.
+ * SVG pictures of a `.pptx` file pass through the optional `dompurify` peer; without it a placeholder is shown.
  * Slides and thumbnails block external images, picture fills, audio, video, and posters linked
  * by the presentation. Embedded package media remains; linked media is omitted or gets a placeholder.
  * Hyperlinks require host handling by default. Thumbnails are passive.
@@ -375,7 +375,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) {
         return 0;
       }
-      const normalized = this.normalizeSearchResults(raw, viewer.slideCount);
+      const normalized = acceptedPptxSearchResults(raw, viewer.slideCount);
       const count = normalized.matches.length;
       this.pptxSearchMatches = normalized.matches;
       this.pptxSearchMatchCountExact = normalized.matchCountExact;
@@ -588,7 +588,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (!bounded.accepted || !bounded.needle) return -1;
     let matches: PptxTextSearchResult[];
     try {
-      matches = this.normalizeSearchResults(viewer.searchText(quote, { matchCase: false }), viewer.slideCount).matches;
+      matches = acceptedPptxSearchResults(viewer.searchText(quote, { matchCase: false }), viewer.slideCount).matches;
     } catch (cause) {
       this.reportPeerDiagnostic('pptx-search-error', cause);
       return -1;
@@ -1335,46 +1335,6 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.pptxSearchActiveIndex = -1;
   }
 
-  private normalizeSearchResults(
-    value: unknown,
-    slideCount: number,
-  ): { matches: PptxTextSearchResult[]; matchCountExact: boolean } {
-    if (!Array.isArray(value)) throw new TypeError('PPTX search returned a non-array result.');
-    const matches: PptxTextSearchResult[] = [];
-    const work = new ViewerSearchWorkBudget();
-    let matchCountExact = true;
-    for (const candidate of value) {
-      if (!work.consume('')) {
-        matchCountExact = false;
-        break;
-      }
-      if (!candidate || typeof candidate !== 'object') continue;
-      const result = candidate as Partial<PptxTextSearchResult>;
-      if (
-        !Number.isSafeInteger(result.slideIndex)
-        || result.slideIndex! < 0
-        || result.slideIndex! >= slideCount
-        || typeof result.nodeId !== 'string'
-        || typeof result.text !== 'string'
-        || !Number.isSafeInteger(result.matchStart)
-        || !Number.isSafeInteger(result.matchEnd)
-        || result.matchStart! < 0
-        || result.matchEnd! < result.matchStart!
-        || result.matchEnd! > result.text.length
-      ) continue;
-      if (!work.consume(result.nodeId) || !work.consume(result.text)) {
-        matchCountExact = false;
-        break;
-      }
-      if (matches.length === MAX_PPTX_SEARCH_MATCHES) {
-        matchCountExact = false;
-        break;
-      }
-      matches.push(candidate as PptxTextSearchResult);
-    }
-    return { matches, matchCountExact: matchCountExact && work.complete };
-  }
-
   private async focusPptxSearchMatch(
     index: number,
     generation: number,
@@ -1497,9 +1457,9 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       if (this.isLoadStale(token)) return;
       if (hasCfbfMagic(new Uint8Array(buffer))) return this.openBinaryPresentation(buffer, token);
     }
-    const [module, { assertPptxArchiveWithinLimits, pptxMetafileEntries }, links] = await Promise.all([
+    const [module, { preparePptxPackage, openPptxPackage }, links] = await Promise.all([
       this.loadRenderer(),
-      import('./pptx-resource-guard.js'),
+      import('./pptx-package.js'),
       this.ensureViewerLinks(),
     ]);
     if (this.isLoadStale(token)) return;
@@ -1513,41 +1473,11 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       if (this.isLoadStale(token)) return;
       if (hasCfbfMagic(new Uint8Array(buffer))) return this.openBinaryPresentation(buffer, token);
     }
-    const source = buffer;
-    await assertPptxArchiveWithinLimits(source, { signal: token.signal });
-    if (this.isLoadStale(token)) return;
-    const metafiles = pptxMetafileEntries(source);
-    let shown = source;
-    if (metafiles) {
-      const { drawPptxMetafiles } = await import('./pptx-metafiles.js');
-      shown = await drawPptxMetafiles(
-        source, metafiles, this.ownerDocument, module.RECOMMENDED_ZIP_LIMITS, () => this.isLoadStale(token), token.signal,
-      );
-      if (this.isLoadStale(token)) return;
-    }
-    await this.mountPresentation(source, token, async (container, view) => {
-      const openedViewer = await module.PptxViewer.open(shown, container, {
-        externalMedia: 'block',
-        lazyMedia: true,
-        zipLimits: module.RECOMMENDED_ZIP_LIMITS,
-        listOptions: { windowed: true },
-        ...(view.fit === 'contain' ? {} : { fitMode: view.fit }),
-        ...(view.zoomPercent === 100 ? {} : { zoomPercent: view.zoomPercent }),
-      });
-      const destroyOpened = (): void => {
-        const destroy = (openedViewer as { destroy?: unknown } | null | undefined)?.destroy;
-        if (typeof destroy !== 'function') return;
-        try { destroy.call(openedViewer); } catch { /* Retiring a malformed or superseded peer must not mask the outcome. */ }
-      };
-      if (this.isLoadStale(token)) { destroyOpened(); return null; }
-      const viewer = adaptPptxViewer(openedViewer);
-      if (!viewer) {
-        destroyOpened();
-        throw new TypeError('The PPTX renderer did not expose the required viewer capabilities.');
-      }
-      links.documentLinks.guardPresentation(openedViewer, index => { void this.goToSlide(index); });
-      return viewer;
-    });
+    const isStale = (): boolean => this.isLoadStale(token);
+    const shown = await preparePptxPackage(buffer, this.ownerDocument, module.RECOMMENDED_ZIP_LIMITS, isStale, token.signal);
+    if (!shown) return;
+    await this.mountPresentation(buffer, token, (container, view) => openPptxPackage(module, shown, container, view, isStale,
+      opened => links.documentLinks.guardPresentation(opened, index => { void this.goToSlide(index); })));
   }
 
   /** Opens a PowerPoint 97 to 2003 file with the built-in reader, loaded for this format only. */

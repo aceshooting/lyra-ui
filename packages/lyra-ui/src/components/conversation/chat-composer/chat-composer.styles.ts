@@ -90,11 +90,14 @@ export const styles = css`
     cursor: pointer;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
   }
-  /* Out of the row but still laid out: its size is known before the first control folds. */
+  /* Out of the row but still laid out: its width is known before the first control folds. Without a
+     height it cannot make a row of lower controls scroll. */
   [part='toolbar-overflow-button'][data-idle] {
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
+    transform: scaleY(0);
+    transform-origin: top;
     visibility: hidden;
   }
   :where([part='toolbar-overflow-button']):hover:where(:not(:disabled)),

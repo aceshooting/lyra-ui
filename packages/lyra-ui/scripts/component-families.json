@@ -360,6 +360,7 @@
     "flame-graph": "data",
     "barcode": "media",
     "sheet": "overlays",
-    "masonry": "layout"
+    "masonry": "layout",
+    "transcript-minimap": "conversation"
   }
 }

@@ -85,6 +85,7 @@ import {
   formatTimeConstraintDisplay,
   nextSteppedSegmentValue,
   padTimeSegment as pad,
+  segmentAt,
   segmentBoundsFor,
   segmentNumericValueFor,
   timeNumberFormatter,
@@ -95,7 +96,7 @@ import { containsElement, hourFormatConverter, placementConverter } from './time
 import { styles } from './time-input.styles.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, viewAccessors } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_timeInputDayPeriod, LYRA_DEFAULT_timeInputEmptySegment, LYRA_DEFAULT_timeInputHour, LYRA_DEFAULT_timeInputInvalid, LYRA_DEFAULT_timeInputLabel, LYRA_DEFAULT_timeInputMaxMessage, LYRA_DEFAULT_timeInputMinMessage, LYRA_DEFAULT_timeInputMinute, LYRA_DEFAULT_timeInputNow, LYRA_DEFAULT_timeInputOpen, LYRA_DEFAULT_timeInputPopup, LYRA_DEFAULT_timeInputRangeMessage, LYRA_DEFAULT_timeInputSecond, LYRA_DEFAULT_timeInputStepMessage } from '../../../internal/default-strings/forms.generated.js';
@@ -370,6 +371,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     open: { type: Boolean, reflect: true, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
     step: { converter: timeStepConverter, reflect: true, noAccessor: true },
+    ...viewAccessors('valueAsDate', 'valueAsLocalDate', 'valueAsUTCDate', 'valueAsNumber'),
   };
 
   /** Visual treatment of the control row: `accent`, `filled`, `outlined`, `filled-outlined` or `plain`; unknown values use `outlined`. */
@@ -480,8 +482,6 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
    *  applies and reverts consistently regardless of `value`/`step` assignment order instead of
    *  depending on which was assigned first. */
   private genuineValue = '';
-  private digitBuffer = '';
-  private digitSegment?: SegmentName;
   private readonly typedDigits = new TypedDigitReader();
   private pendingSegmentFocus?: SegmentName;
   private restoringSegmentFocus = false;
@@ -636,10 +636,10 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const normalized = this.committedValue;
     // Drafts, the digit buffer and seconds visibility are not reactive, and the base setter skips
     // an unchanged value, so a write that only discards a partial draft still repaints.
-    const transient = this.partial || this.digitBuffer !== '' || this.digitSegment !== undefined;
+    const transient = this.partial || this.typedDigits.pending;
     const before = this.renderedDraftKey;
     this.partial = false;
-    this.resetDigitBuffer();
+    this.typedDigits.reset();
     this.syncDraft(normalized);
     super.value = normalized;
     if (transient || before !== this.renderedDraftKey) this.requestUpdate();
@@ -820,8 +820,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private segmentText(name: SegmentName): string {
-    if (this.digitSegment === name && this.digitBuffer) {
-      return this.formattedNumber(Number(this.digitBuffer), this.digitBuffer.length);
+    const typed = this.typedDigits.typedInto(name);
+    if (typed) {
+      return this.formattedNumber(Number(typed), typed.length);
     }
     if (name === 'dayPeriod') {
       return this.draft.dayPeriod ? this.periodLabels[this.draft.dayPeriod] : '--';
@@ -897,11 +898,6 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     }
   }
 
-  private resetDigitBuffer(): void {
-    this.digitBuffer = '';
-    this.digitSegment = undefined;
-  }
-
   private moveSegment(from: SegmentName, direction: -1 | 1): void {
     const order = this.segmentOrder;
     const current = Math.max(0, order.indexOf(from));
@@ -912,24 +908,11 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   private acceptDigit(name: SegmentName, digit: string): void {
     if (name === 'dayPeriod') return;
-    if (this.digitSegment !== name) {
-      this.digitSegment = name;
-      this.digitBuffer = '';
-    }
-    const bounds = this.segmentBounds(name);
-    let candidateText = `${this.digitBuffer}${digit}`.slice(-2);
-    let candidate = Number(candidateText);
-    if (candidate > bounds.max || (candidateText.length === 2 && candidate < bounds.min)) {
-      candidateText = digit;
-      candidate = Number(digit);
-    }
-    this.digitBuffer = candidateText;
-    if (candidate >= bounds.min && candidate <= bounds.max) this.setDraftSegment(name, candidate);
+    const { value, complete } = this.typedDigits.accept(name, digit, this.segmentBounds(name));
+    if (value !== undefined) this.setDraftSegment(name, value);
     else this.requestUpdate();
-
-    const cannotAcceptAnother = candidate * 10 > bounds.max;
-    if (candidateText.length === 2 || cannotAcceptAnother) {
-      this.resetDigitBuffer();
+    if (complete) {
+      this.typedDigits.reset();
       this.moveSegment(name, 1);
     }
   }
@@ -971,19 +954,19 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       const physical = event.key === 'ArrowRight' ? 1 : -1;
-      this.resetDigitBuffer();
+      this.typedDigits.reset();
       this.moveSegment(name, physical as -1 | 1);
       return;
     }
     if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !this.readonly) {
       event.preventDefault();
-      this.resetDigitBuffer();
+      this.typedDigits.reset();
       this.stepSegment(name, event.key === 'ArrowUp' ? 1 : -1);
       return;
     }
     if ((event.key === 'Home' || event.key === 'End') && !this.readonly) {
       event.preventDefault();
-      this.resetDigitBuffer();
+      this.typedDigits.reset();
       const bounds = this.segmentBounds(name);
       const next = event.key === 'Home' ? bounds.min : bounds.max;
       this.setDraftSegment(name, name === 'dayPeriod' ? (next === 0 ? 'am' : 'pm') : next);
@@ -991,7 +974,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     }
     if ((event.key === 'Backspace' || event.key === 'Delete') && !this.readonly) {
       event.preventDefault();
-      this.resetDigitBuffer();
+      this.typedDigits.reset();
       this.setDraftSegment(name, null);
       return;
     }
@@ -1002,11 +985,11 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   };
 
   private onSegmentPaste = (event: ClipboardEvent): void => {
-    if (isLiveDisabled(this) || this.readonly) return;
+    if (event.defaultPrevented || isLiveDisabled(this) || this.readonly) return;
     const pasted = normalizeTimeValue(event.clipboardData?.getData('text').trim() ?? '');
     if (!pasted) return;
     event.preventDefault();
-    this.resetDigitBuffer();
+    this.typedDigits.reset();
     this.commitUserValue(pasted, 'insertFromPaste', true);
   };
 
@@ -1033,7 +1016,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private onSegmentBlur = (event: FocusEvent): void => {
     event.stopPropagation();
     if (this.pendingSegmentFocus) {
-      this.resetDigitBuffer();
+      this.typedDigits.reset();
       return;
     }
     const related = event.relatedTarget;
@@ -1042,7 +1025,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     // browser force a blur here that is not a real user interaction; don't mark the field touched
     // for it.
     if (!isLiveDisabled(this)) this.touched = true;
-    this.resetDigitBuffer();
+    this.typedDigits.reset();
     relayNativeEvent(this, event);
   };
 
@@ -1059,6 +1042,12 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     if (activeSegment !== this.activeSegment) this.activeSegment = activeSegment;
     this.segmentElement(activeSegment)?.focus(options);
   }
+
+  private onRowPress = (event: MouseEvent): void => {
+    if (event.button !== 0 || isLiveDisabled(this) || !(event.target as Element).matches('[part~="time-input"], [part="input"], [part="segment-literal"]')) return;
+    event.preventDefault();
+    segmentAt(this.renderRoot, event.clientX)?.focus();
+  };
 
   override blur(): void {
     const active = shadowFocusTarget(this);
@@ -1290,7 +1279,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   private onColumnSelect(name: SegmentName, value: number | DayPeriod): void {
     if (this.readonly || isLiveDisabled(this)) return;
     const retainsFocus = captureFocusContinuity(this);
-    this.resetDigitBuffer();
+    this.typedDigits.reset();
     this.rovedOptions.delete(name);
     this.setDraftSegment(name, value);
     this.activeSegment = name;
@@ -1412,7 +1401,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.touched = false;
     super.formResetCallback();
     this.partial = false;
-    this.resetDigitBuffer();
+    this.typedDigits.reset();
   }
 
   /** Declared here (not only inherited) so the documented form-restore member stays on this element's
@@ -1502,8 +1491,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     }
     this.teardownPopup();
     this.syncOpenAttribute();
-    if (this.digitBuffer !== '' || this.digitSegment !== undefined) {
-      this.resetDigitBuffer();
+    if (this.typedDigits.pending) {
+      this.typedDigits.reset();
       this.requestUpdate();
     }
     this.pendingSegmentFocus = undefined;
@@ -1657,7 +1646,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
         <label id=${this.labelId} part="form-control-label label" ?hidden=${!hasLabel}>
           ${this.label}<slot name="label"></slot>
         </label>
-        <div part="base time-input input-wrapper form-control-input">
+        <div part="base time-input input-wrapper form-control-input" @mousedown=${this.onRowPress}>
           <span part="start" ?hidden=${!this.hasStartSlot} ?data-textless=${this.slotPresence.textless('start')}>
             <slot name="start"></slot>
           </span>

@@ -678,8 +678,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
         current = composedParentElement(current);
       }
     }
-    const options = observeStopChanges();
-    for (const root of roots) observer.observe(root, options);
+    observeStopChanges(observer, roots);
     this.stopObserver = observer;
   }
 

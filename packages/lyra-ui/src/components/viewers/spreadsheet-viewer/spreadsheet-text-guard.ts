@@ -94,7 +94,7 @@ export function isTextBehindMarkup(text: string): boolean {
  * UTF-16 text rewritten as marked UTF-8, so the admission count and SheetJS read the same bytes.
  * Any other input is returned as it is.
  */
-export function readableSpreadsheetSource(source: ArrayBuffer): ArrayBuffer {
+export function readableSpreadsheetText(source: ArrayBuffer): ArrayBuffer {
   const bytes = new Uint8Array(source);
   if (bytes[0] !== 0xff || bytes[1] !== 0xfe) return source;
   const text = new TextDecoder('utf-16le').decode(bytes).replace(/^[\n\r ]+(?=<)/, '');

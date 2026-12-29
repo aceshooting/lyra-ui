@@ -58,6 +58,36 @@ describe('radio selection request', () => {
     expect(log).to.deep.equal(['request:team', 'input', 'change', 'lr-change', 'lr-activate']);
   });
 
+  for (const action of ['click', 'arrow'] as const) {
+    it(`lets a same-value checked write resolve a group ${action} request`, async () => {
+      const group = await fixture<LyraRadioGroup>(html`<lr-radio-group label="Plan" value="free">
+        <lr-radio value="free">Free</lr-radio><lr-radio value="pro">Pro</lr-radio>
+      </lr-radio-group>`);
+      const [free, pro] = radiosOf(group);
+      const log: string[] = [];
+      const events = ['lr-change-request', 'input', 'lr-input', 'change', 'lr-change', 'lr-activate'];
+      for (const name of events) group.addEventListener(name, () => log.push(name));
+      group.addEventListener('lr-change-request', () => {
+        if (action === 'click') free!.checked = true;
+        else pro!.checked = false;
+      }, { once: true });
+
+      if (action === 'click') pro!.click();
+      else {
+        await focusByKeyboard(free!);
+        await sendKeys({ press: 'ArrowRight' });
+        expect(document.activeElement === free).to.equal(true);
+      }
+      expect([group.value, free!.checked, pro!.checked]).to.deep.equal(['free', true, false]);
+      expect(log).to.deep.equal(['lr-change-request']);
+
+      log.length = 0;
+      pro!.click();
+      expect(group.value).to.equal('pro');
+      expect(log).to.deep.equal(events);
+    });
+  }
+
   it('lets a standalone radio listener veto the check', async () => {
     const radio = await fixture<LyraRadio>(html`<lr-radio name="solo" value="yes">Yes</lr-radio>`);
     const log: string[] = [];

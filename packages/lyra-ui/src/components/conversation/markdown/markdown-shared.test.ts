@@ -20,7 +20,7 @@ import {
   markdownHasTableWrappers,
   MarkdownOwnedAnimationFrameController,
   markdownHighlightKey,
-  markdownAnchorFromTarget,
+  markdownLinkHref,
   markdownHighlightConfigChanged,
   markdownLanguageSetChanged,
   markdownNeedsReparse,
@@ -898,19 +898,24 @@ describe('markdownLanguageSetChanged', () => {
   });
 });
 
-describe('markdownAnchorFromTarget', () => {
-  it('returns a genuine anchor, including one from another document realm', () => {
-    const anchor = document.createElement('a');
-    anchor.href = 'https://example.test/x';
-    expect(markdownAnchorFromTarget(anchor) === anchor).to.equal(true);
+describe('markdownLinkHref', () => {
+  it('reads HTML, SVG and MathML links, including one from another document realm', () => {
+    const template = document.createElement('template');
+    template.innerHTML = '<a href="/x"></a><map><area href="/x"></map><svg><a href="/x"></a><a xlink:href="/x"></a></svg>'
+      + '<math><mtext href="/x"></mtext><mrow xlink:href="/x"></mrow></math>';
+    const links = [...template.content.querySelectorAll('a, area, mtext, mrow')];
+    expect(links.map(markdownLinkHref)).to.deep.equal(links.map(() => '/x'));
     const foreign = document.implementation.createHTMLDocument('').createElement('a');
-    expect(markdownAnchorFromTarget(foreign) === foreign).to.equal(true);
+    foreign.setAttribute('href', '/x');
+    expect(markdownLinkHref(foreign)).to.equal('/x');
   });
 
-  it('rejects primitives, null, plain lookalikes and non-anchor elements', () => {
+  it('rejects primitives, null, plain lookalikes and elements that are no link', () => {
     const lookalike = { getAttribute: () => 'x', href: 'https://example.test/', localName: 'a' };
-    for (const candidate of [undefined, null, 'a', 5, true, {}, lookalike, document.createElement('div'), document.createElementNS('http://www.w3.org/2000/svg', 'a')]) {
-      expect(markdownAnchorFromTarget(candidate) === undefined, String(candidate)).to.equal(true);
+    const named = document.createElement('div');
+    named.setAttribute('href', '/x');
+    for (const candidate of [undefined, null, 'a', 5, true, {}, lookalike, named, document.createElementNS('http://www.w3.org/2000/svg', 'a')]) {
+      expect(markdownLinkHref(candidate), String(candidate)).to.equal(null);
     }
   });
 });

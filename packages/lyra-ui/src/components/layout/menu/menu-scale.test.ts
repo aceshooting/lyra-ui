@@ -8,8 +8,8 @@ import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 it('folds a 1000-item typeahead corpus once while reading changed labels live', () => {
   const el = document.createElement('lr-menu') as LyraMenu;
   const items = Array.from({ length: 1000 }, (_, index) => ({ getTextLabel: () => `Entry ${index}` })) as unknown as LyraMenuItem[];
-  const probe = el as unknown as { items: LyraMenuItem[]; isNavigable(item: LyraMenuItem): boolean; setActiveItem(item: LyraMenuItem): void; typeAhead(key: string): void; typeBuffer: { clear(): void } };
-  probe.items = items; probe.isNavigable = () => true; probe.setActiveItem = () => {};
+  const probe = el as unknown as { items: LyraMenuItem[]; isNavigable(item: LyraMenuItem): boolean; canTakeStop(item: LyraMenuItem): boolean; setActiveItem(item: LyraMenuItem): void; typeAhead(key: string): void; typeBuffer: { clear(): void } };
+  probe.items = items; probe.isNavigable = probe.canTakeStop = () => true; probe.setActiveItem = () => {};
   probe.typeAhead('z'); probe.typeBuffer.clear();
   const originalLocaleLower = String.prototype.toLocaleLowerCase;
   const originalLower = String.prototype.toLowerCase;
@@ -23,8 +23,8 @@ it('refreshes folded labels after raw label or locale changes', () => {
   const el = document.createElement('lr-menu') as LyraMenu;
   let label = 'Alpha';
   const item = {getTextLabel:()=>label} as LyraMenuItem;
-  const probe = el as unknown as {items: LyraMenuItem[];isNavigable(item:LyraMenuItem):boolean;setActiveItem(item:LyraMenuItem):void;typeAhead(key:string):void;typeBuffer:{clear():void}};
-  probe.items=[item];probe.isNavigable=()=>true;
+  const probe = el as unknown as {items: LyraMenuItem[];isNavigable(item:LyraMenuItem):boolean;canTakeStop(item:LyraMenuItem):boolean;setActiveItem(item:LyraMenuItem):void;typeAhead(key:string):void;typeBuffer:{clear():void}};
+  probe.items=[item];probe.isNavigable=probe.canTakeStop=()=>true;
   let matches=0;probe.setActiveItem=()=>{matches++;};
   try {
     probe.typeAhead('a');expect(matches).to.equal(1);probe.typeBuffer.clear();

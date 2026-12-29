@@ -27,6 +27,7 @@ import {
   autocorrectConverter,
   spellcheckFromAttributeConverter,
   declaredDefaultConverter,
+  viewAccessors,
 } from '../../internal/converters.js';
 import {
   labelDisplayConverter,
@@ -86,6 +87,7 @@ export abstract class LyraCatalogPickerElement<
       useDefault: true,
       noAccessor: true,
     },
+    ...viewAccessors('selectionStart', 'selectionEnd', 'selectionDirection'),
   };
 
   /** Informational only (e.g. `'ollama'`, `'elevenlabs'`); rendered as a small leading badge. */

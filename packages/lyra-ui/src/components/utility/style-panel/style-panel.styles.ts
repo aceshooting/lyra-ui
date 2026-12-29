@@ -82,17 +82,28 @@ export const styles = css`
     justify-content: center;
   }
 
-  /* A hidden panel whose accent popover is open at an outside element shows that popover alone. */
-  :host([data-accent-only]) {
-    display: contents !important;
+  /* A hidden panel whose accent popover is open at an outside element shows that popover alone. An
+     undisplayed panel gets a box outside the flow, so its neighbours keep their place; an invisible
+     one keeps the room it takes. */
+  :host([data-accent-only='undisplayed']) {
+    display: block !important;
     visibility: visible !important;
+    position: fixed !important;
+    inline-size: 0 !important;
+    block-size: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
   }
-  :host([data-accent-only]) [part='base'] {
-    display: contents;
-  }
-  :host([data-accent-only]) [part='base'] > :not([data-anchored]),
-  :host([data-accent-only]) [data-anchored] > [slot='trigger'] {
+  :host([data-accent-only='undisplayed']) [part='base'] > :not([data-anchored]),
+  :host([data-accent-only='undisplayed']) [data-anchored] > [slot='trigger'] {
     display: none;
+  }
+  :host([data-accent-only='invisible']) [data-anchored] {
+    visibility: visible;
+  }
+  :host([data-accent-only='invisible']) [data-anchored] > [slot='trigger'] {
+    visibility: hidden;
   }
 
   .launcher-tooltip {

@@ -79,6 +79,7 @@ import type { LyraStreamingTextCoreEventMap } from '../components/conversation/s
 import type { LyraSuggestionChipsEventMap } from '../components/conversation/suggestion-chips/suggestion-chips.class.js';
 import type { LyraThreadListEventMap } from '../components/conversation/thread-list/thread-list.class.js';
 import type { LyraTranscriptFeedEventMap } from '../components/conversation/transcript-feed/transcript-feed.class.js';
+import type { LyraTranscriptMinimapEventMap } from '../components/conversation/transcript-minimap/transcript-minimap.class.js';
 import type { LyraVoicePickerEventMap } from '../components/conversation/voice-picker/voice-picker.class.js';
 import type { LyraWidgetRendererEventMap } from '../components/conversation/widget-renderer/widget-renderer.class.js';
 import type { LyraBarListEventMap } from '../components/data/bar-list/bar-list.class.js';
@@ -610,6 +611,7 @@ export interface LyraTagEventTypes {
   'lr-tour': LyraTourEventMap;
   'lr-trace-tree': LyraTraceTreeEventMap;
   'lr-transcript-feed': LyraTranscriptFeedEventMap;
+  'lr-transcript-minimap': LyraTranscriptMinimapEventMap;
   'lr-transfer-list': LyraTransferListEventMap;
   'lr-transfer-manager': LyraTransferManagerEventMap;
   'lr-tree': LyraTreeEventMap;
@@ -794,6 +796,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-tool-timeline': { 'lr-approval-decision-request': true },
   'lr-tooltip': { 'lr-hide': true, 'lr-show': true },
   'lr-tour': { 'lr-close-request': true, 'lr-show': true, 'lr-tour-step-change-request': true },
+  'lr-transcript-minimap': { 'lr-turn-select': true },
   'lr-transfer-list': { 'lr-invalid': true },
   'lr-tree-select': { 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-unit-picker': { 'lr-change-request': true, 'lr-invalid': true, 'lr-show': true },

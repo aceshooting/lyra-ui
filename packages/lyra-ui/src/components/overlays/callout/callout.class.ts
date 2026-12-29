@@ -161,6 +161,7 @@ const ANNOUNCEMENT_HOST_ATTRIBUTES = new Set(['aria-hidden', 'aria-label', 'clas
  * @cssprop [--lr-callout-gap=var(--lr-space-s)] - Space between the icon, the content, and the
  *   close action. Deliberately does not vary by `size`: it separates three adjacent boxes rather
  *   than setting the panel's density, and shrinking it at the small tiers only crowds them.
+ * @cssprop [--lr-callout-align=flex-start] - `align-items` of the row of icon, content and close action.
  * @cssprop [--lr-callout-actions-gap=var(--lr-space-s)] - Space between the actions, and between the
  *   message and the actions when they wrap below it.
  * @cssprop [--lr-callout-actions-message-min-size=14rem] - Width the message keeps beside the

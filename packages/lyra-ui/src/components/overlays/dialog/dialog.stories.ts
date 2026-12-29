@@ -455,7 +455,7 @@ export const SizingAndPanelTokens: Story = {
     docs: {
       description: {
         story:
-          '`fullscreen-narrow` fills a viewport narrower than 40rem. `--lr-dialog-max-height` and `--lr-dialog-viewport-inset` size the panel, `--lr-dialog-panel-bg` fills only the panel (the popover inside keeps the overlay surface), and `--lr-dialog-divider-color` colours the header and footer rules.',
+          '`fullscreen-narrow` fills a viewport narrower than 40rem. `--lr-dialog-max-height` and `--lr-dialog-viewport-inset` size the panel, `--lr-dialog-panel-bg` fills only the panel (the popover inside keeps the overlay surface), `--lr-dialog-divider-color` colours the header and footer rules, and `--lr-dialog-radius`, `--lr-dialog-close-size` and `--lr-dialog-close-radius` shape the panel and its close button.',
       },
     },
   },
@@ -470,7 +470,7 @@ export const SizingAndPanelTokens: Story = {
     <lr-dialog
       fullscreen-narrow
       label="Sizing and panel tokens"
-      style="--lr-dialog-max-height: 24rem; --lr-dialog-viewport-inset: var(--lr-space-s); --lr-dialog-panel-bg: var(--lr-color-surface-raised); --lr-dialog-divider-color: var(--lr-color-brand)"
+      style="--lr-dialog-max-height: 24rem; --lr-dialog-viewport-inset: var(--lr-space-s); --lr-dialog-panel-bg: var(--lr-color-surface-raised); --lr-dialog-divider-color: var(--lr-color-brand); --lr-dialog-radius: var(--lr-radius); --lr-dialog-close-size: 1.75rem; --lr-dialog-close-radius: var(--lr-radius-pill)"
     >
       <lr-popover><button slot="trigger">Popover keeps the overlay surface</button><p>Floating content.</p></lr-popover>
       <div style="min-block-size: 40rem"><p>Scroll the body inside the capped panel.</p></div>

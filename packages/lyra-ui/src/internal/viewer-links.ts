@@ -4,6 +4,7 @@ import { directive, type DirectiveResult } from 'lit/directive.js';
 import { ownRegistry } from './definition-registry.js';
 import { safeDocumentNavigationUrl } from './safe-url.js';
 import { isElementNode, isHtmlElement } from './dom-guards.js';
+import { MARKUP_LINK_SELECTOR, markupLinkHref } from './markup-links.js';
 
 /** Policy for hyperlinks embedded in a document preview. */
 export type LyraViewerLinks = 'off' | 'event' | 'native';
@@ -15,7 +16,6 @@ interface LinkHost extends HTMLElement {
 const destinations = new WeakMap<Element, string>();
 const shapes = new WeakSet<Element>();
 const rejected = new WeakSet<Element>();
-const linkSelector = 'a,area';
 const SURFACE_EVENTS = ['click', 'auxclick', 'keydown'] as const;
 
 /** The web page a document's hyperlink opens, or `undefined` for a link that stays passive: another
@@ -33,10 +33,16 @@ export function externalDocumentHref(raw: string | null, base?: string, URLCtor:
 const destination = (host: LinkHost, raw: string): string | undefined =>
   externalDocumentHref(raw, host.ownerDocument.baseURI, host.ownerDocument.defaultView?.URL);
 
+/** Whether `element` is a link, or was one before its address was taken away. */
+const isLink = (element: Element): boolean =>
+  destinations.has(element) || element.localName === 'a' || element.localName === 'area' || markupLinkHref(element) !== null;
+
+const linksIn = (root: ParentNode): Element[] => [...root.querySelectorAll(MARKUP_LINK_SELECTOR)].filter(isLink);
+
 /** Replace all browser navigation surfaces, including context-menu and drag targets. */
 function neutralize(element: Element, output: boolean): string {
   const live = output ? element.getAttribute('data-viewer-href')
-    : element.getAttribute('href') ?? element.getAttribute('xlink:href');
+    : markupLinkHref(element);
   const raw = live ?? destinations.get(element) ?? '';
   destinations.set(element, raw);
   for (const attr of ['href', 'xlink:href', 'target', 'rel', 'download', 'ping', 'title', 'accesskey',
@@ -58,7 +64,7 @@ function affordance(element: Element, enabled: boolean): void {
 /** The peer's public thumbnail is separate from the viewer shadow tree and always decorative. */
 export function disableThumbnailLinks(root: HTMLElement): void {
   root.inert = true;
-  for (const link of root.querySelectorAll(linkSelector)) {
+  for (const link of linksIn(root)) {
     neutralize(link, false);
     affordance(link, false);
   }
@@ -248,7 +254,7 @@ export class ViewerLinks {
 
     const refreshRoot = (root: ParentNode): void => {
       binding.wasConnected = element.isConnected;
-      for (const link of root.querySelectorAll(linkSelector)) {
+      for (const link of linksIn(root)) {
         const raw = neutralize(link, surface === 'output');
         const href = active() && destination(gate.host, raw);
         affordance(link, !!href);
@@ -278,7 +284,7 @@ export class ViewerLinks {
       if (key && (event as KeyboardEvent).key !== 'Enter' && (event as KeyboardEvent).key !== ' ') return;
       const path = event.composedPath();
       const target = path.slice(0, path.indexOf(element)).find((node): node is Element =>
-        isElementNode(node) && (node.matches(linkSelector) || shapes.has(node)));
+        isElementNode(node) && (isLink(node) || shapes.has(node)));
       if (target && !shapes.has(target)) {
         const raw = neutralize(target, surface === 'output');
         const accepted = !event.defaultPrevented && (key ? (event as KeyboardEvent).key === 'Enter' :

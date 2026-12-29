@@ -36,7 +36,7 @@ import {
   XLINK_NAMESPACE,
 } from './ebook-chapter-rules.js';
 import { getEpubJs } from './ebook-loader.js';
-import { assertEpubArchiveWithinLimits } from './epub-resource-guard.js';
+import { assertEpubArchiveWithinLimits, usePassiveEpubFiles } from './epub-resource-guard.js';
 import { guardEpubUnloadListener } from './epub-unload-guard.js';
 import { styles } from './ebook-viewer.styles.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
@@ -540,7 +540,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     }
     let candidateBook: SafeEpubBook | undefined;
     try {
-      const book = normalizeBook(factory(data));
+      const opened = factory(data);
+      usePassiveEpubFiles(opened);
+      const book = normalizeBook(opened);
       if (!book) throw new Error('EPUB peer returned an unusable book.');
       candidateBook = book;
       this.pendingBook = book;

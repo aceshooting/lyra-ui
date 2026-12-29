@@ -75,7 +75,8 @@ export const styles = css`
       var(--lr-icon-button-size),
       var(--lr-app-rail-item-min-block-size, var(--lr-icon-button-size))
     );
-    padding: var(--lr-app-rail-item-padding, var(--lr-space-s));
+    padding-inline-start: var(--lr-app-rail-item-padding-inline-start, revert-layer);
+    padding-inline-end: var(--lr-app-rail-item-padding-inline-end, revert-layer);
     border: 0;
     border-radius: var(--_lr-ari-radius);
     background: transparent;
@@ -89,6 +90,15 @@ export const styles = css`
     text-decoration: none;
     cursor: pointer;
     ${interactiveTransition}
+  }
+  /* Layered, so an unset per-edge padding above falls back to this shorthand. */
+  @layer app-rail-item-padding {
+    [part="base"] {
+      padding: var(--lr-app-rail-item-padding, var(--lr-space-s));
+    }
+    :host([stacked]:not([icon-only])) [part="base"] {
+      padding: var(--lr-app-rail-item-padding, var(--lr-space-2xs));
+    }
   }
   /* Keep larger row targets on devices with touch input or without a hovering fine pointer. */
   @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
@@ -379,7 +389,6 @@ export const styles = css`
       var(--lr-icon-button-size),
       var(--lr-app-rail-item-min-block-size, var(--lr-size-3rem))
     );
-    padding: var(--lr-app-rail-item-padding, var(--lr-space-2xs));
     font-size: var(--lr-app-rail-item-font-size, var(--lr-font-size-xs));
     text-align: center;
   }

@@ -356,7 +356,7 @@ export type {
   MenuItemChangeDetail, MenuItemStateChangeDetail, MenuItemType, MenuItemVariant, LyraMenuItemEventMap,
 } from './components/layout/menu/menu-item.class.js';
 export type {
-  MenuFocusTarget, MenuItemSelectDetail, LyraMenuEventMap,
+  LyraMenuSubmenuLayout, MenuFocusTarget, MenuItemSelectDetail, LyraMenuEventMap,
 } from './components/layout/menu/menu.class.js';
 export type { LyraMenubarItemEventMap } from './components/layout/menubar/menubar-item.class.js';
 export type { LyraMenubarEventMap } from './components/layout/menubar/menubar.class.js';

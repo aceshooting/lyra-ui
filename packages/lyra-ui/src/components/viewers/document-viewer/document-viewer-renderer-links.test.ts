@@ -8,12 +8,14 @@ import { wav } from '../../../../test/wav-fixture.js';
 import '../../../all.js';
 import type { LyraDocumentViewer } from '../../lr-document-viewer.js';
 import { __setEpubJsForTesting } from '../ebook-viewer/ebook-loader.js';
+import { MODEL_MIME_FORMATS } from '../model-viewer/model-viewer-source.js';
+import './document-viewer-kinds.js';
 import { createDocumentRendererRegistry, getDefaultDocumentRendererRegistry } from './registry.js';
 
 const URL_TEXT = 'https://links.example.test/target';
 const LINK = `<a href="${URL_TEXT}">Linked text</a>`;
-const LINKS = `<p>${LINK}</p><svg width="90" height="30"><a href="${URL_TEXT}"><text y="20">New form</text></a><a xlink:href="${URL_TEXT}"><text y="9">Old form</text></a></svg>
-  <map name="m"><area shape="rect" coords="0,0,9,9" href="${URL_TEXT}" alt="Area"></map><img usemap="#m" width="9" height="9" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">`;
+const LINKS = `<p>${LINK}</p><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="90" height="30"><a href="${URL_TEXT}"><text y="20">New form</text></a><a xlink:href="${URL_TEXT}"><text y="9">Old form</text></a></svg>
+  <map name="m"><area shape="rect" coords="0,0,9,9" href="${URL_TEXT}" alt="Area" /></map><img usemap="#m" width="9" height="9" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=" />`;
 const OFFICE = 'http://schemas.openxmlformats.org';
 const RELATIONS = `${OFFICE}/officeDocument/2006/relationships`;
 const relations = (...entries: [id: string, kind: string, target: string][]): string =>
@@ -44,7 +46,7 @@ const epub = (): Promise<ArrayBuffer> => buildZip({
   'META-INF/container.xml': '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
   'content.opf': '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">links</dc:identifier><dc:title>Links</dc:title><dc:language>en</dc:language></metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine><itemref idref="c"/></spine></package>',
   'nav.xhtml': '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="c.xhtml">Chapter</a></li></ol></nav></body></html>',
-  'c.xhtml': `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p>${LINK}</p></body></html>`,
+  'c.xhtml': `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body>${LINKS}</body></html>`,
 }, false);
 
 function pdf(): string {
@@ -78,7 +80,7 @@ const eml = ['From: a@example.test', 'To: b@example.test', 'Subject: Links', 'MI
   LINKS].join('\r\n');
 const notebook = JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells: [
   { cell_type: 'markdown', metadata: {}, source: `[Linked text](${URL_TEXT}) ${URL_TEXT}` },
-  { cell_type: 'code', metadata: {}, source: '', execution_count: 1, outputs: [{ output_type: 'display_data', metadata: {}, data: { 'text/html': LINK } }] },
+  { cell_type: 'code', metadata: {}, source: '', execution_count: 1, outputs: [{ output_type: 'display_data', metadata: {}, data: { 'text/html': LINKS } }] },
 ] });
 const geojson = JSON.stringify({ type: 'FeatureCollection', features: [
   { type: 'Feature', properties: { name: 'Linked text', website: URL_TEXT, html: LINK }, geometry: { type: 'Point', coordinates: [6, 49] } },
@@ -94,52 +96,60 @@ const glb = (): Uint8Array<ArrayBuffer> => {
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), char => char.charCodeAt(0));
 
 type Content = BlobPart | Promise<BlobPart>;
-interface Sample { readonly types: readonly string[]; readonly name: string; readonly content: () => Content; readonly text?: string; readonly link?: true }
+interface Sample {
+  readonly types: readonly string[];
+  readonly name: string;
+  readonly content: () => Content;
+  /** What the finished renderer shows, as a selector; without one, the words of the link. */
+  readonly ready?: string;
+  /** The link forms on the page: with "event" each one reports every activation, with "off" none does. */
+  readonly links?: { readonly event: readonly string[]; readonly off: readonly string[] };
+}
 const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const SLIDES = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
-/** One document with links for every MIME type that a built-in viewer registers. `text` is shown once it is ready. */
+/** One document with links for every MIME type that a built-in viewer registers. */
 const samples: readonly Sample[] = [
-  { types: ['text/html'], name: 'a.html', content: () => LINKS, text: 'Linked text', link: true },
-  { types: [WORD], name: 'a.docx', content: docx, text: 'Linked text', link: true },
-  { types: ['application/msword'], name: 'a.doc', content: () => buildDoc({ paragraphs: [{ text: `Linked text ${URL_TEXT}\r` }] }), text: 'Linked text' },
-  { types: [SLIDES], name: 'a.pptx', content: pptx, text: 'Linked text', link: true },
-  { types: ['application/vnd.ms-powerpoint'], name: 'a.ppt', text: 'Linked text',
+  { types: ['text/html'], name: 'a.html', content: () => LINKS, links: { event: ['a', 'svg a', 'svg a'], off: [] } },
+  { types: [WORD], name: 'a.docx', content: docx, links: { event: ['a'], off: [] } },
+  { types: ['application/msword'], name: 'a.doc', content: () => buildDoc({ paragraphs: [{ text: `Linked text ${URL_TEXT}\r` }] }) },
+  { types: [SLIDES], name: 'a.pptx', content: pptx, links: { event: ['a'], off: ['a inert'] } },
+  { types: ['application/vnd.ms-powerpoint'], name: 'a.ppt',
     content: () => buildPpt({ slides: [{ shapes: [pptShape([288, 173, 5472, 893], { text: { type: 0, text: `Linked text ${URL_TEXT}` } })] }] }) },
-  { types: ['application/pdf'], name: 'a.pdf', content: pdf, link: true },
-  { types: ['application/epub+zip'], name: 'a.epub', content: epub, text: 'Linked text', link: true },
-  { types: ['message/rfc822'], name: 'a.eml', content: () => eml, text: 'Linked text', link: true },
-  { types: ['application/vnd.ms-outlook'], name: 'a.msg', text: 'Linked text', link: true, content: () => buildCfbf([
+  { types: ['application/pdf'], name: 'a.pdf', content: pdf, links: { event: ['button'], off: [] } },
+  { types: ['application/epub+zip'], name: 'a.epub', content: epub, links: { event: ['a', 'svg a', 'svg a', 'area'], off: ['a inert', 'svg a inert', 'svg a inert', 'area inert'] } },
+  { types: ['message/rfc822'], name: 'a.eml', content: () => eml, links: { event: ['a', 'svg a', 'svg a'], off: [] } },
+  { types: ['application/vnd.ms-outlook'], name: 'a.msg', links: { event: ['a'], off: [] }, content: () => buildCfbf([
     { name: '__substg1.0_0037001F', type: 2, data: encodeUtf16Le('Links') }, { name: '__substg1.0_10130102', type: 2, data: new TextEncoder().encode(LINK) },
   ]) },
-  { types: ['application/x-ipynb+json'], name: 'a.ipynb', content: () => notebook, text: 'Linked text', link: true },
-  { types: ['text/calendar'], name: 'a.ics', text: 'Linked text',
+  { types: ['application/x-ipynb+json'], name: 'a.ipynb', content: () => notebook, links: { event: ['a', 'a', 'a', 'svg a', 'svg a'], off: ['a inert', 'a inert', 'a inert', 'svg a inert', 'svg a inert'] } },
+  { types: ['text/calendar'], name: 'a.ics',
     content: () => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20260101T100000Z\r\nSUMMARY:Linked text\r\nURL:${URL_TEXT}\r\nLOCATION:${URL_TEXT}\r\nDESCRIPTION:${LINK}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n` },
-  { types: ['text/vcard'], name: 'a.vcf', text: 'Linked text',
+  { types: ['text/vcard'], name: 'a.vcf',
     content: () => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Linked text\r\nURL:${URL_TEXT}\r\nEMAIL:a@example.test\r\nTEL:+3520000\r\nNOTE:${LINK}\r\nEND:VCARD\r\n` },
-  { types: ['text/csv'], name: 'a.csv', content: () => `Name,Url\nLinked text,${URL_TEXT}\n`, text: 'Linked text' },
-  { types: ['lyra:dataset', 'application/vnd.apache.parquet'], name: 'a.tsv', content: () => `Name\tUrl\nLinked text\t${URL_TEXT}\n`, text: 'Linked text' },
-  { types: ['application/xml', 'text/xml'], name: 'a.xml', text: 'Linked text',
+  { types: ['text/csv'], name: 'a.csv', content: () => `Name,Url\nLinked text,${URL_TEXT}\n` },
+  { types: ['lyra:dataset', 'application/vnd.apache.parquet'], name: 'a.tsv', content: () => `Name\tUrl\nLinked text\t${URL_TEXT}\n` },
+  { types: ['application/xml', 'text/xml'], name: 'a.xml',
     content: () => `<doc xmlns:xlink="http://www.w3.org/1999/xlink"><a href="${URL_TEXT}" xlink:href="${URL_TEXT}">Linked text</a></doc>` },
-  { types: ['application/zip', 'application/x-zip-compressed'], name: 'a.zip', content: () => buildZip({ 'Linked text.html': LINK }, false), text: 'Linked text' },
-  { types: ['application/geo+json'], name: 'a.geojson', content: () => geojson, text: 'Linked text' },
-  { types: ['image/svg+xml'], name: 'a.svg', content: () => svg, text: 'Linked text' },
-  { types: ['image/emf', 'image/x-emf', 'application/emf', 'application/x-emf'], name: 'a.emf', content: () => buildEmf([emfText('Linked text', 4, 32)]).slice(), text: 'Linked text' },
-  { types: ['image/wmf', 'image/x-wmf', 'application/x-msmetafile'], name: 'a.wmf', content: () => buildWmf([wmfRecord(0x0418, 80, 195, 20, 105)]).slice() },
-  { types: ['application/vnd.ms-visio.drawing', 'application/vnd.ms-visio.drawing.main+xml', 'application/vnd.ms-visio.drawing.macroenabled.main+xml'], name: 'a.vsdx', text: 'Linked text',
+  { types: ['application/zip', 'application/x-zip-compressed'], name: 'a.zip', content: () => buildZip({ 'Linked text.html': LINK }, false) },
+  { types: ['application/geo+json'], name: 'a.geojson', content: () => geojson },
+  { types: ['image/svg+xml'], name: 'a.svg', content: () => svg },
+  { types: ['image/emf', 'image/x-emf', 'application/emf', 'application/x-emf'], name: 'a.emf', content: () => buildEmf([emfText('Linked text', 4, 32)]).slice() },
+  { types: ['image/wmf', 'image/x-wmf', 'application/x-msmetafile'], name: 'a.wmf', ready: '[part="svg"] svg', content: () => buildWmf([wmfRecord(0x0418, 80, 195, 20, 105)]).slice() },
+  { types: ['application/vnd.ms-visio.drawing', 'application/vnd.ms-visio.drawing.main+xml', 'application/vnd.ms-visio.drawing.macroenabled.main+xml'], name: 'a.vsdx',
     content: () => buildVsdx({ pages: [{ shapes: `<Shape ID="1">${visioCells({ PinX: 1, PinY: 1, Width: 1, Height: 1 })}<Section N="Hyperlink"><Row N="Row_1"><Cell N="Address" V="${URL_TEXT}"/></Row></Section><Text>Linked text</Text></Shape>` }] }) },
-  { types: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'], name: 'a.png', content: () => PNG },
+  { types: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'], name: 'a.png', ready: '[part="image"]', content: () => PNG },
   { types: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/vnd.ms-excel.sheet.macroenabled.12',
-    'application/vnd.ms-excel.sheet.binary.macroenabled.12', 'application/vnd.oasis.opendocument.spreadsheet'], name: 'a.xlsx', content: () => workbook('xlsx'), text: 'Linked text' },
-  { types: ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/flac', 'audio/aac', 'video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'], name: 'a.wav', content: () => wav(0.1) },
-  { types: ['lyra:model', 'model/gltf-binary', 'model/gltf+json', 'model/obj', 'model/stl', 'application/sla', 'application/vnd.ms-pki.stl', 'model/ply', 'model/3mf', 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml'], name: 'a.glb', content: glb },
+    'application/vnd.ms-excel.sheet.binary.macroenabled.12', 'application/vnd.oasis.opendocument.spreadsheet'], name: 'a.xlsx', content: () => workbook('xlsx') },
+  { types: ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/flac', 'audio/aac', 'video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'], name: 'a.wav', ready: '[part="media"]', content: () => wav(0.1) },
+  { types: ['lyra:model', ...Object.keys(MODEL_MIME_FORMATS)], name: 'a.glb', ready: '[part="viewport"][aria-busy="false"]', content: glb },
 ];
 /** Types without a registered viewer, which the built-in preview shows. */
 const previews: readonly Sample[] = [
-  { types: ['text/markdown'], name: 'a.md', content: () => `[Linked text](${URL_TEXT}) ${LINK}`, text: 'Linked text' },
-  { types: ['text/plain'], name: 'a.txt', content: () => `Linked text ${URL_TEXT}`, text: 'Linked text' },
-  { types: ['application/json'], name: 'a.json', content: () => JSON.stringify({ title: 'Linked text', url: URL_TEXT }), text: 'Linked text' },
-  { types: ['application/x-unknown'], name: 'a.bin', content: () => URL_TEXT },
+  { types: ['text/markdown'], name: 'a.md', content: () => `[Linked text](${URL_TEXT}) ${LINK}` },
+  { types: ['text/plain'], name: 'a.txt', content: () => `Linked text ${URL_TEXT}` },
+  { types: ['application/json'], name: 'a.json', content: () => JSON.stringify({ title: 'Linked text', url: URL_TEXT }) },
+  { types: ['application/x-unknown'], name: 'a.bin', ready: 'lr-document-preview', content: () => URL_TEXT },
 ];
 
 /** Every element in the open shadow trees and frames below `root`. */
@@ -154,6 +164,11 @@ function* elementsIn(root: ParentNode): Generator<Element> {
 const EVENT = { bubbles: true, composed: true, cancelable: true };
 const isOffered = (element: Element): boolean => element.getAttribute('role') === 'link' || element.hasAttribute('data-href');
 const isLink = (element: Element): boolean => ['a', 'area'].includes(element.localName) || isOffered(element);
+/** The viewer's own download of the shown file, a `blob:` address, is no link of the document. */
+const isTarget = (element: Element): boolean => isLink(element) && !element.getAttribute('href')?.startsWith('blob:');
+const isPending = (element: Element): boolean => element.matches('[part="spinner"], [part="output-loading"], [aria-busy="true"]');
+const formOf = (element: Element): string =>
+  `${element.namespaceURI === 'http://www.w3.org/2000/svg' ? 'svg ' : ''}${element.localName}${isOffered(element) || element.hasAttribute('href') || element.hasAttribute('xlink:href') ? '' : ' inert'}`;
 const isLive = (element: Element): boolean =>
   isLink(element) && /^https?:/i.test(element.getAttribute('href') ?? element.getAttribute('xlink:href') ?? '');
 
@@ -163,23 +178,31 @@ const activations: Record<string, (link: Element) => Event> = {
   'click with Ctrl': () => new MouseEvent('click', { ...EVENT, ctrlKey: true }),
   'click with Meta': () => new MouseEvent('click', { ...EVENT, metaKey: true }),
   'click with Shift': () => new MouseEvent('click', { ...EVENT, shiftKey: true }),
+  'click with Alt': () => new MouseEvent('click', { ...EVENT, altKey: true }),
   'middle click': () => new MouseEvent('auxclick', { ...EVENT, button: 1 }),
   // The browser itself turns Enter on a button into a click.
   Enter: link => link.localName === 'button' ? new MouseEvent('click', EVENT) : new KeyboardEvent('keydown', { ...EVENT, key: 'Enter' }),
 };
 
 /** Follows `target` in each way; the names of those that the browser would still carry out itself. */
-function follow(target: Element): string[] {
-  return Object.entries(activations).filter(([, create]) => {
-    let left = false;
-    const view = target.ownerDocument.defaultView!;
-    const event = create(target);
-    const last = (): void => { left = !event.defaultPrevented; event.preventDefault(); };
-    view.addEventListener(event.type, last, { once: true });
-    target.dispatchEvent(event);
-    view.removeEventListener(event.type, last);
-    return left;
-  }).map(([way]) => way);
+function follow(target: Element, opened: unknown[]): string[] {
+  const view = target.ownerDocument.defaultView!;
+  const { open } = view;
+  view.open = ((href: unknown) => { opened.push(href); return null; }) as typeof view.open;
+  try {
+    return Object.entries(activations).filter(([, create]) => {
+      let prevented: boolean | undefined;
+      const event = create(target);
+      const last = (): void => { prevented = event.defaultPrevented; event.preventDefault(); };
+      view.addEventListener(event.type, last, { once: true });
+      target.dispatchEvent(event);
+      view.removeEventListener(event.type, last);
+      // A listener that stops the event keeps it from `last`, but not from the browser.
+      return !(prevented ?? event.defaultPrevented);
+    }).map(([way]) => way);
+  } finally {
+    view.open = open;
+  }
 }
 const WAYS = Object.keys(activations).length;
 
@@ -205,7 +228,7 @@ describe('links in every built-in renderer of lr-document-viewer', () => {
     expect([...getDefaultDocumentRendererRegistry().keys()].filter(type => !covered.has(type))).to.deep.equal([]);
   });
 
-  for (const { types, name, content, text, link } of [...samples, ...previews]) {
+  for (const { types, name, content, ready, links: forms = { event: [], off: [] } } of [...samples, ...previews]) {
     for (const type of types) {
       it(`${type} follows links="event" and links="off"`, async function () {
         this.timeout(20_000);
@@ -221,22 +244,23 @@ describe('links in every built-in renderer of lr-document-viewer', () => {
               @lr-link-activate=${(event: CustomEvent<{ href: string }>) => activated.push(event.detail.href)}></lr-document-viewer>`);
             const body = viewer.shadowRoot!.querySelector('[part="body"]')!;
             const shown = (): Element[] => [...elementsIn(body)];
+            const targets = (): Element[] => shown().filter(isTarget);
             await waitUntil(() => {
               const elements = shown();
-              return elements.length > 1 && (text === undefined || elements.some(element => element.childElementCount === 0 && element.textContent?.includes('Linked')))
-                && (!link || links === 'off' || elements.some(isOffered));
-            }, `${type} shown`, { timeout: 15_000 });
+              return !elements.some(isPending) && elements.some(element => ready
+                ? element.matches(ready) : element.childElementCount === 0 && element.textContent?.includes('Linked'));
+            }, `${type} shown`, { timeout: 8_000 });
             await viewer.updateComplete;
-            expect(shown().filter(isLive).map(element => `${element.localName}[part=${element.getAttribute('part')}]`), `live addresses with links="${links}"`).to.deep.equal([]);
-            for (const target of shown().filter(isOffered)) {
+            // Links of a PDF page follow the page; a wrong list is reported below.
+            await waitUntil(() => targets().map(formOf).join() === forms[links].join(), '', { timeout: 3_000 }).catch(() => undefined);
+            expect(targets().map(formOf), `forms with links="${links}"`).to.deep.equal(forms[links]);
+            expect(shown().filter(isLive).map(formOf), `live addresses with links="${links}"`).to.deep.equal([]);
+            for (const target of targets()) {
               activated.length = 0;
-              expect(follow(target), `${target.localName} left to the browser`).to.deep.equal([]);
-              expect(activated, `${target.localName} activations`).to.deep.equal(Array(WAYS).fill(URL_TEXT));
+              const left = follow(target, opened);
+              if (links === 'event') expect(left, `${formOf(target)} left to the browser`).to.deep.equal([]);
+              expect(activated, `reports of ${formOf(target)} with links="${links}"`).to.deep.equal(links === 'event' ? Array(WAYS).fill(URL_TEXT) : []);
             }
-            const passive = shown().filter(element => isLink(element) && !isOffered(element));
-            activated.length = 0;
-            for (const target of passive) (target as HTMLElement).dispatchEvent(new MouseEvent('click', EVENT));
-            expect(activated).to.deep.equal([]);
             viewer.remove();
           }
           expect(opened).to.deep.equal([]);
@@ -248,24 +272,29 @@ describe('links in every built-in renderer of lr-document-viewer', () => {
     }
   }
 
-  it('reports links that an own renderer draws in its shadow root, and leaves the download link alone', async () => {
-    const host = document.createElement('div');
-    host.attachShadow({ mode: 'open' }).innerHTML = LINKS;
-    const registry = createDocumentRendererRegistry([['text/x-own', { render: () => html`${host}` }]]);
-    const src = URL.createObjectURL(new Blob(['text']));
-    const activated: string[] = [];
-    try {
-      const viewer = await fixture<LyraDocumentViewer>(html`<lr-document-viewer inline links="event" name="a.own" mime-type="text/x-own" src=${src} .registry=${registry}
-        @lr-link-activate=${(event: CustomEvent<{ href: string }>) => activated.push(event.detail.href)}></lr-document-viewer>`);
-      await waitUntil(() => viewer.shadowRoot!.contains(host), 'shown');
-      const links = [...host.shadowRoot!.querySelectorAll('a, area')];
-      expect(links.length).to.equal(4);
-      expect(links.map(follow)).to.deep.equal([[], [], [], []]);
-      expect(activated).to.deep.equal(Array(4 * WAYS).fill(URL_TEXT));
-      expect(follow(viewer.shadowRoot!.querySelector('[part="download-link"]')!)).to.deep.equal(Object.keys(activations));
-      expect(activated.length).to.equal(4 * WAYS);
-    } finally {
-      URL.revokeObjectURL(src);
-    }
-  });
+  for (const [links, reports] of [['event', WAYS], ['off', 0]] as const) {
+    it(`links="${links}" covers links that an own renderer draws in its shadow root, but not the download link`, async () => {
+      const host = document.createElement('div');
+      host.attachShadow({ mode: 'open' }).innerHTML = LINKS;
+      const registry = createDocumentRendererRegistry([['text/x-own', { render: () => html`${host}` }]]);
+      const src = URL.createObjectURL(new Blob(['text']));
+      const activated: string[] = [];
+      const opened: unknown[] = [];
+      try {
+        const viewer = await fixture<LyraDocumentViewer>(html`<lr-document-viewer inline .links=${links} name="a.own" mime-type="text/x-own" src=${src} .registry=${registry}
+          @lr-link-activate=${(event: CustomEvent<{ href: string }>) => activated.push(event.detail.href)}></lr-document-viewer>`);
+        await waitUntil(() => viewer.shadowRoot!.contains(host), 'shown');
+        const found = [...host.shadowRoot!.querySelectorAll('a, area')].map(link => {
+          activated.length = 0;
+          return { form: formOf(link), left: follow(link, opened), reports: activated.filter(href => href === URL_TEXT).length };
+        });
+        expect(found).to.deep.equal(['a', 'svg a', 'svg a', 'area'].map(form => ({ form, left: [], reports })));
+        activated.length = 0;
+        expect(follow(viewer.shadowRoot!.querySelector('[part="download-link"]')!, opened)).to.deep.equal(Object.keys(activations));
+        expect([activated, opened]).to.deep.equal([[], []]);
+      } finally {
+        URL.revokeObjectURL(src);
+      }
+    });
+  }
 });

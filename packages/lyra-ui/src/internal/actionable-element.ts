@@ -1,5 +1,5 @@
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
-import { isHtmlElement, isSvgElement } from './dom-guards.js';
+import { isElementNode, isHtmlElement, isSvgElement } from './dom-guards.js';
 import { isNativeAction } from './focus-candidates.js';
 import { attributeOf, hasAttributeOf } from './safe-dom-read.js';
 
@@ -127,4 +127,13 @@ export function isSemanticActionElement(element: Element): element is HTMLElemen
 export function isActionableElement(element: Element): element is HTMLElement {
   return isSemanticActionElement(element) ||
     (isBrowserFocusElement(element) && hasAttributeOf(element, 'tabindex') && element.tabIndex >= 0);
+}
+
+/** A nested action handles its own activation. A clickable control row may also contain its own focus target. */
+export function hasNestedAction(event: Event, owner?: Element | null): boolean {
+  for (const target of event.composedPath()) {
+    if (target === event.currentTarget) break;
+    if (target !== owner && isElementNode(target) && isActionableElement(target)) return true;
+  }
+  return false;
 }

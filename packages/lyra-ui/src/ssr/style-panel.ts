@@ -8,7 +8,7 @@ import '../components/lr-slider.js';
 import './swatch-picker.js';
 import '../components/lr-color-picker.js';
 import '../components/lr-icon-button.js';
-import '../components/lr-locale-picker.js';
+import './locale-picker.js';
 import '../components/lr-popover.js';
 import '../components/lr-tooltip.js';
 

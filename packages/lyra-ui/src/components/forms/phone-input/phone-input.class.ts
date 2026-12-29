@@ -61,7 +61,9 @@ import {
 import {
   autocorrectConverter,
   trueDefaultSpellcheckConverter as spellcheckConverter,
-  declaredDefaultConverter } from '../../../internal/converters.js';
+  declaredDefaultConverter,
+  viewAccessors,
+} from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -270,6 +272,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   static override styles = [LyraElement.styles, sizes, styles];
   static override properties = {
     country: { noAccessor: true },
+    ...viewAccessors('inputmode', 'enterkeyhint'),
   };
 
   private static readonly flagRegistration = /* @__PURE__ */ createOptionalPeerLoader({

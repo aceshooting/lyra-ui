@@ -35,7 +35,8 @@ The default entry registers `lr-pagination`, `lr-skeleton`, `lr-empty`, and `lr-
 Locale changes recollate and filter the view without activating a row. Header and body have
 separate roving tab stops. After a controlled update, each restores its focused key or uses
 the nearest surviving index. Nested editors retain their own focus behavior. Moving focus
-outside the table takes precedence.
+outside the table takes precedence. A header or row hidden with CSS gets no tab stop, but one hidden
+by CSS alone after the table was drawn keeps its stop until the table updates again.
 
 **TypeScript:** In `LyraTable<T, K extends string | number = string | number>`, `K` types
 the `rowKey` return, selected and expanded key sets, and event-detail keys.

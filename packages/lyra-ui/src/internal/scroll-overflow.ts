@@ -112,12 +112,15 @@ export class ScrollOverflowController implements ReactiveController {
    *   a second one, which would double-count in anything stubbing `ResizeObserver` globally and
    *   need its own independent owner-realm rebind on adoption.
    * @param scheduleResize Defers the resize pass when its style changes can resize the track.
+   * @param hiddenBeforeStart Pixels of content before the start edge of a track that has nothing to
+   *   scroll. For a track whose alignment can push content there, where it cannot be scrolled to.
    */
   constructor(
     host: ReactiveControllerHost,
     private readonly resolve: () => Element | null | undefined,
     private readonly onResize?: () => void,
     private readonly scheduleResize?: (measure: () => void) => void,
+    private readonly hiddenBeforeStart?: (element: Element) => number,
   ) {
     host.addController(this);
   }
@@ -274,7 +277,8 @@ export class ScrollOverflowController implements ReactiveController {
       // An SVG extra has no offset size; NaN keeps its first delivery a plain baseline.
       this.#measuredTargets.set(target, [offsetWidth ?? NaN, offsetHeight ?? NaN]);
     }
-    const extent = Math.max(0, element.scrollWidth - element.clientWidth);
+    let extent = Math.max(0, element.scrollWidth - element.clientWidth);
+    if (extent <= TOLERANCE_PX) extent = Math.max(extent, this.hiddenBeforeStart?.(element) ?? 0);
     const overflows = extent > TOLERANCE_PX;
     let hasStart = false;
     let hasEnd = false;
@@ -368,12 +372,14 @@ export class ScrollOverflowController implements ReactiveController {
  *
  * @param onResize See `ScrollOverflowController`'s constructor param of the same name.
  * @param scheduleResize See `ScrollOverflowController`'s constructor param of the same name.
+ * @param hiddenBeforeStart See `ScrollOverflowController`'s constructor param of the same name.
  */
 export function observeScrollOverflow(
   host: ReactiveControllerHost,
   resolve: () => Element | null | undefined,
   onResize?: () => void,
   scheduleResize?: (measure: () => void) => void,
+  hiddenBeforeStart?: (element: Element) => number,
 ): ScrollOverflowController {
-  return new ScrollOverflowController(host, resolve, onResize, scheduleResize);
+  return new ScrollOverflowController(host, resolve, onResize, scheduleResize, hiddenBeforeStart);
 }

@@ -209,6 +209,10 @@ export interface LyraAppRailItemEventMap {
  *   minimum height. Hovering fine-pointer devices without touch input may shrink a labeled row to
  *   24 CSS px. Other devices and auto-sized icon-only tiles keep the shared icon-button floor.
  * @cssprop [--lr-app-rail-item-padding=var(--lr-space-s)] - `[part="base"]`'s padding.
+ * @cssprop --lr-app-rail-item-padding-inline-start - Inline-start padding of `[part="base"]`; unset, it follows
+ *   `--lr-app-rail-item-padding`. Icon-only items keep no inline padding.
+ * @cssprop --lr-app-rail-item-padding-inline-end - Inline-end padding of `[part="base"]`; unset, it follows
+ *   `--lr-app-rail-item-padding`. Icon-only items keep no inline padding.
  * @cssprop [--lr-app-rail-item-gap=var(--lr-space-s)] - Gap between `[part="icon"]` and
  *   `[part="label"]`, and between the item's own control and its `[part="meta"]`/`[part="end"]`
  *   adornments.

@@ -27,11 +27,12 @@ import { safeDownloadHref, safeLinkHref } from '../../../internal/safe-url.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraSize, LyraVariant } from '../../../internal/variants.js';
 import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
-import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalStringConverter, viewAccessors } from '../../../internal/converters.js';
 import {
   menuItemOwner,
   submenuPanelController,
   syncOwnedAriaLabel,
+  DRILLED,
   type OwnedAriaLabel,
   type MenuFocusTarget,
   type MenuItemOwner,
@@ -257,6 +258,7 @@ export interface LyraMenuItemEventMap {
  * @cssprop [--lr-menu-item-details-white-space=nowrap] - White-space wrapping of `[part="details"]` and its slotted content.
  * @cssprop [--lr-menu-item-details-color=var(--lr-color-text-quiet)] - Text color of `[part="details"]`.
  * @cssprop [--lr-menu-item-icon-size=inherit] - Size of `[part="icon"]` (font size plus fixed inline/block box dimensions when set), sizing a slotted `lr-icon` or any `1em` glyph and aligning leading icons to a consistent width. Unset, `font-size` inherits and dimensions remain `auto`.
+ * @cssprop [--lr-menu-item-icon-inline-size=var(--lr-menu-item-icon-size, auto)] - Inline size of the icon column, apart from the glyph size; the glyph is centred in it.
  * @method click - Activates the visual row, including checkbox and submenu behavior; no-op while
  * disabled or loading.
  * @method select - Activates a selectable item; no-op while disabled/loading and opens submenu parents.
@@ -272,6 +274,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  not observed. `<lr-dropdown-item>` inherits this and adds the `submenuopen` spelling to its
    *  own `observedAttributes`, where it genuinely is settable. */
   protected static readonly knownUnobservedAttributes: readonly string[] = ['submenu-open'];
+
+  static override properties = {
+    ...viewAccessors('submenuOpen'),
+  };
 
   // The shared ladder sits before this component's own sheet so the per-tier `--lr-form-control-*`
   // knobs are already declared by the time `[part='base']` reads them.
@@ -488,7 +494,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     this.announcedNativeState = this.nativeStateSignature();
     this.nativeStateObserver.observe(this, {
       attributes: true,
-      attributeFilter: ['hidden', 'inert', 'aria-hidden'],
+      attributeFilter: ['hidden', 'inert', 'aria-hidden', 'class', 'style'],
     });
     this.addEventListener('slotchange', this.onForwardedLabelSlotChange);
     const labelGeneration = ++this.labelObservationGeneration;
@@ -541,9 +547,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     this.labelTextObserver.adopted();
   }
 
-  /** Every flag a parent's navigability predicate reads, in one comparable string. */
+  /** Every flag a parent's navigability predicate reads, in one comparable string. The class and the
+   *  inline style can hide the row too. */
   private nativeStateSignature(): string {
-    return `${this.hidden}|${this.inert}|${this.getAttribute('aria-hidden')}`;
+    return ['aria-hidden', 'class', 'style'].map((name) => this.getAttribute(name)).concat(`${this.hidden}`, `${this.inert}`).join('|');
   }
 
   /** A `MutationObserver` re-fires for a write that changes nothing (`item.hidden = item.hidden`),
@@ -620,6 +627,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     this.applyPanelName();
     this.toggleAttribute('submenu-open', this.submenuExpanded);
     this.setAttribute('aria-disabled', String(this.interactionDisabled));
+    if (this.hasAttribute(DRILLED)) {
+      // Its own submenu covers this row and is the only level that assistive technology meets.
+      for (const name of ['role', 'aria-haspopup', 'aria-expanded', 'aria-disabled']) this.removeAttribute(name);
+    }
     if (this.interactionDisabled) {
       // Defense-in-depth mirroring connectedCallback's baseline above:
       // <lr-menu>'s roving-tabindex bookkeeping (activeIndex) only gets a
@@ -854,10 +865,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     if (this.linkActive && this.linkName !== this.renderedLinkName) this.requestUpdate();
   }
 
-  /** The row's accessible name as its submenu and link anchor repeat it: the text an author
+  /** @internal The row's accessible name as its submenu and link anchor repeat it: the text an author
    *  `aria-labelledby` references, then a non-empty host `aria-label` (authored or computed), then
    *  the visible label. An explicitly empty `aria-label` falls through to the visible label. */
-  private get rowName(): string {
+  get rowName(): string {
     if (this.hasAttribute('aria-labelledby')) {
       // Only referenced text: a dangling reference must not fall through into this row's own
       // rendered content, which includes an open submenu.

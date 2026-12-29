@@ -70,7 +70,7 @@ export const styles = css`
   [part='base'] {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: flex-start;
+    align-items: var(--lr-callout-align, flex-start);
     max-inline-size: 100%;
     row-gap: var(--_lr-callout-item-gap);
     padding: 0;

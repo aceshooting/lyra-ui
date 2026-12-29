@@ -1,5 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { glassChromaticForeground } from '../../../internal/glass-surface.styles.js';
 import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
@@ -146,7 +147,7 @@ export const styles = css`
     /* lr-icon and 1em glyphs size from the font size; when set, inline-size/block-size also fix
        the leading icon box width so glyphs align across rows. Unset, dimensions stay auto. */
     font-size: var(--lr-menu-item-icon-size, inherit);
-    inline-size: var(--lr-menu-item-icon-size, auto);
+    inline-size: var(--lr-menu-item-icon-inline-size, var(--lr-menu-item-icon-size, auto));
     block-size: var(--lr-menu-item-icon-size, auto);
     line-height: var(--lr-line-height-none);
   }
@@ -244,6 +245,16 @@ export const styles = css`
   }
   [part='submenu'] {
     display: contents;
+  }
+  /* Covered by its own submenu, which a menu with submenu-layout="drilldown" shows in its place.
+     The row still names that submenu and its back row, so its label stays rendered. */
+  :host([data-drilled]) {
+    position: relative;
+  }
+  :host([data-drilled]) [part='base'] {
+    ${visuallyHidden}
+    min-block-size: 0;
+    pointer-events: none;
   }
   @media (prefers-reduced-motion: reduce) {
     [part~='spinner'] {

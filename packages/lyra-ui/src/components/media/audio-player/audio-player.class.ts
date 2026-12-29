@@ -8,7 +8,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { reportFailedSource } from '../../../internal/failed-source.js';
-import { HeldPlayback } from '../../../internal/held-playback.js';
+import { commitFirstUpdate, HeldPlayback } from '../../../internal/held-playback.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import {
@@ -707,15 +707,8 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     return audio ? this.startNativePlay(audio) : Promise.resolve();
   }
 
-  /** Renders a player that was just connected in the caller's task, so that `play()` finds its audio
-   *  element. Returns a promise only while the first render has to wait, for a style sheet say. */
   private commitFirstUpdate(): Promise<unknown> | undefined {
-    if (
-      this.hasCompletedInitialUpdate || this.applyingUpdate || !this.isConnected || !this.isUpdatePending ||
-      this.hasAttribute('defer-hydration')
-    ) return undefined;
-    const held = this.scheduleUpdate();
-    return this.hasCompletedInitialUpdate || !held ? undefined : held;
+    return commitFirstUpdate(this, this.applyingUpdate, () => this.scheduleUpdate());
   }
 
   /** Plays, and reports a refused start with `lr-render-error` instead of rejecting. */

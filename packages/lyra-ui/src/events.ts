@@ -74,6 +74,7 @@ import type { LyraStreamingTextEventMap } from './components/conversation/stream
 import type { LyraSuggestionChipsEventMap } from './components/conversation/suggestion-chips/suggestion-chips.class.js';
 import type { LyraThreadListEventMap } from './components/conversation/thread-list/thread-list.class.js';
 import type { LyraTranscriptFeedEventMap } from './components/conversation/transcript-feed/transcript-feed.class.js';
+import type { LyraTranscriptMinimapEventMap } from './components/conversation/transcript-minimap/transcript-minimap.class.js';
 import type { LyraVoicePickerEventMap } from './components/conversation/voice-picker/voice-picker.class.js';
 import type { LyraWidgetRendererEventMap } from './components/conversation/widget-renderer/widget-renderer.class.js';
 import type { LyraBarListEventMap } from './components/data/bar-list/bar-list.class.js';
@@ -4564,6 +4565,12 @@ export type LyraTrimChangeEvent = LyraAudioWaveformEventMap['lr-trim-change'];
 export type LyraTrimInputEvent = LyraAudioWaveformEventMap['lr-trim-input'];
 
 /**
+ * `lr-turn-select` — dispatched by `<lr-transcript-minimap>`; detail
+ * `LyraTranscriptMinimapEventMap['lr-turn-select']`.
+ */
+export type LyraTurnSelectEvent = LyraTranscriptMinimapEventMap['lr-turn-select'];
+
+/**
  * `lr-validity-change` — dispatched by 5 components: `<lr-agent-question>`, `<lr-filter-bar>`,
  * `<lr-graph-query-builder>`, `<lr-rubric-form>`, `<lr-tool-param-form>`; detail union of 5, e.g.
  * `LyraAgentQuestionEventMap['lr-validity-change']`.
@@ -5293,6 +5300,7 @@ export interface LyraGlobalEventMap {
   'lr-transfer-retry': LyraTransferRetryEvent;
   'lr-trim-change': LyraTrimChangeEvent;
   'lr-trim-input': LyraTrimInputEvent;
+  'lr-turn-select': LyraTurnSelectEvent;
   'lr-validity-change': LyraValidityChangeEvent;
   'lr-version-change': LyraVersionChangeEvent;
   'lr-version-select': LyraVersionSelectEvent;

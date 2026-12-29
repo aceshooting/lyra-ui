@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Keluar dari layar penuh: {label}',
   widgetExpandToFullscreen: 'Perluas ke layar penuh',
   widgetExpandToFullscreenWithLabel: 'Perluas {label} ke layar penuh',
+  menuBack: 'Kembali: {label}',
   skipToContent: 'Lompat ke konten',
   dashboardGridLabel: 'Kisi dasbor',
   dashboardCellCollisionRejected: '{label} tidak dapat ditempatkan di sana karena bertumpang tindih dengan sel lain.',

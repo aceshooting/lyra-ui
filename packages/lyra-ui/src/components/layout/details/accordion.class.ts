@@ -12,7 +12,7 @@ import {
   composedParentElement,
 } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
+import { isRovingItemExposed, type RovingItemStates } from '../../../internal/accessibility-exposure.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import {
   LyraElement,
@@ -340,9 +340,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   /** The nearest still-bound navigable item after `removed` in `order`, else before it. */
   #survivingNeighbour(order: LyraAccordionItem[], removed: LyraAccordionItem): LyraAccordionItem | undefined {
     const index = order.indexOf(removed);
-    const excluded = new Map<Element, boolean>();
+    const states: RovingItemStates = new Map();
     const available = (item: LyraAccordionItem): boolean =>
-      this.panels.has(item) && this.#isNavigableItem(item, excluded);
+      this.panels.has(item) && this.#isNavigableItem(item, states);
     return order.slice(index + 1).find(available) ?? order.slice(0, Math.max(0, index)).reverse().find(available);
   }
 
@@ -384,33 +384,20 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     return true;
   }
 
-  /** `excluded` memoises composed ancestors for one pass, so items share their common ancestors' style reads.
-   *  The ancestor walk covers `hidden`, `inert` and `aria-hidden` as well as rendered exclusion, and
-   *  passes through this group: a removed item stays listed until `slotchange` but takes no focus. */
-  #isNavigableItem(item: LyraAccordionItem, excluded = new Map<Element, boolean>()): boolean {
+  /** `states` shares the style reads of one pass between the items. Ancestors of this group count
+   *  too. A removed item stays listed until `slotchange` but takes no focus. */
+  #isNavigableItem(item: LyraAccordionItem, states: RovingItemStates = new Map()): boolean {
     // Attributes as well as properties, so an item that has not upgraded yet is read from markup.
-    if (
-      item.disabled ||
-      item.hasAttribute('disabled') ||
-      isAriaTrue(item.getAttribute('aria-disabled'))
-    ) return false;
-    let member = false;
-    for (
-      let current: Element | null = item;
-      current;
-      current = composedParentElement(current)
-    ) {
-      if (current === this) member = true;
-      let hidden = excluded.get(current);
-      if (hidden === undefined) excluded.set(current, (hidden = isAccessibilitySubtreeExcluded(current)));
-      if (hidden) return false;
-    }
-    return member;
+    const enabled = (panel: LyraAccordionItem): boolean => !panel.disabled && !panel.hasAttribute('disabled') &&
+      !isAriaTrue(panel.getAttribute('aria-disabled')) && composedContains(this, panel);
+    return enabled(item) &&
+      isRovingItemExposed(item, this, states, { ariaDisabled: false, items: () => [...this.panels].filter(enabled) }) &&
+      isRovingItemExposed(this, null, states, { ariaDisabled: false });
   }
 
   #navigableItems(): LyraAccordionItem[] {
-    const excluded = new Map<Element, boolean>();
-    return [...this.panels].filter((panel) => this.#isNavigableItem(panel, excluded));
+    const states: RovingItemStates = new Map();
+    return [...this.panels].filter((panel) => this.#isNavigableItem(panel, states));
   }
 
   #syncRovingTabIndex(
@@ -434,8 +421,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     const items = [...this.panels];
     const index = items.indexOf(displaced);
     if (index < 0) return this.#navigableItems()[0];
-    const excluded = new Map<Element, boolean>();
-    const available = (item: LyraAccordionItem): boolean => this.#isNavigableItem(item, excluded);
+    const states: RovingItemStates = new Map();
+    const available = (item: LyraAccordionItem): boolean => this.#isNavigableItem(item, states);
     return items.slice(index + 1).find(available) ?? items.slice(0, index).reverse().find(available);
   }
 

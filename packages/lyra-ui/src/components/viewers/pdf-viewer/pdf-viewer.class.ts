@@ -126,6 +126,8 @@ const FIT_CONVERTER = literalSetConverter<LyraPdfViewerFit>(['none', 'width', 'p
 const TOOLBAR_CONVERTER = literalSetConverter<LyraPdfViewerToolbar>(['standard', 'compact'], 'standard');
 const ANNOTATION_TOOL_CONVERTER = literalSetConverter<LyraPdfAnnotationTool>(PDF_ANNOTATION_TOOLS, 'select');
 const ZOOM_STEP = 0.25;
+/** Above an A0 scan at 300 dpi (9,933 by 14,043). */
+const MAX_PDF_IMAGE_PIXELS = 160_000_000;
 
 export interface LyraPdfViewerEventMap extends LyraAnchorTargetEventMap {
   'lr-link-activate': CustomEvent<{ href: string }>;
@@ -988,6 +990,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       : null;
     const options: PdfDocumentOptions = {
       data,
+      maxImageSize: MAX_PDF_IMAGE_PIXELS,
       ...(safeCMapUrl ? { cMapUrl: safeCMapUrl, cMapPacked: true } : {}),
       ...(safeStandardFontDataUrl ? { standardFontDataUrl: safeStandardFontDataUrl } : {}),
     };

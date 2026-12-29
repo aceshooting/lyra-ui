@@ -11,6 +11,20 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import { setForcedColors } from '../../../../test/wtr-media.js';
 
 describe('lr-details interactions', () => {
+  it('lets slotted summary content cancel its click before the native toggle is handled', async () => {
+    const el = await fixture<LyraDetails>(html`<lr-details><span slot="summary">More</span>Body</lr-details>`);
+    const label = el.querySelector('span')!;
+    let requests = 0;
+    el.addEventListener('lr-show', () => { requests++; });
+    label.addEventListener('click', event => event.preventDefault(), { once: true });
+    label.click();
+    await el.updateComplete;
+    expect([el.open, requests]).to.deep.equal([false, 0]);
+    label.click();
+    await el.updateComplete;
+    expect([el.open, requests]).to.deep.equal([true, 1]);
+  });
+
   it('forwards host focus and blur to the native summary', async () => {
     const el = await fixture<LyraDetails>(html`<lr-details summary="Settings">Body</lr-details>`);
 

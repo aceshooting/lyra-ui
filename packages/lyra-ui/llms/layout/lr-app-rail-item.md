@@ -225,6 +225,8 @@ labeled rows more compact, set it to `2rem` and reduce block padding as needed. 
 24 CSS px on hovering fine-pointer devices without touch input. Other devices retain the
 shared icon-button floor. Other controls keep their own sizes.
 `--lr-app-rail-item-padding` (default `var(--lr-space-s)`),
+`--lr-app-rail-item-padding-inline-start` and `--lr-app-rail-item-padding-inline-end` (unset, each
+follows `--lr-app-rail-item-padding`; icon-only items keep no inline padding),
 `--lr-app-rail-item-gap` (default `var(--lr-space-s)`, the gap between `[part="icon"]` and
 `[part="label"]`, and also between the item's control and the `meta`/`end` adornments),
 `--lr-app-rail-item-meta-color` (default `var(--lr-color-text-quiet)`),

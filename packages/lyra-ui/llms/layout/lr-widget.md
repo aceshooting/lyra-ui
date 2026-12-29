@@ -160,7 +160,8 @@ primary label reads `--lr-widget-label-font-size` (default `inherit`),
 `--lr-widget-label-line-height` (default `inherit`), and
 `--lr-widget-label-white-space` (default `nowrap`). Set white space to `normal` to allow a long
 label to wrap (`overflow-wrap: anywhere` keeps unbroken strings inside the header). `--lr-widget-header-padding`, `--lr-widget-body-padding`
-and `--lr-widget-gap` override the size tier's padding and header gap. The selected view has a
+and `--lr-widget-gap` override the size tier's padding and header gap. `--lr-widget-body-gap`
+(default `normal`) spaces the elements of a `fill-body` body. The selected view has a
 visible outline in forced colors. Collapsing a body that held focus returns focus to its toggle.
 
 **Themeable custom properties:** `--lr-widget-overlay-color` (default `var(--lr-color-overlay)` —

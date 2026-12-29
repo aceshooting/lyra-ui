@@ -368,6 +368,37 @@ describe("lr-email-viewer", () => {
     });
   });});
 
+it('keeps the type of pictures and media on attachment content and reports the declared type of every file', async () => {
+  const types: [declared: string, content: string][] = [
+    ['image/png', 'image/png'],
+    ['audio/mpeg', 'audio/mpeg'],
+    ['text/html', 'application/octet-stream'],
+    ['image/svg+xml', 'application/octet-stream'],
+    ['application/pdf', 'application/octet-stream'],
+  ];
+  setEmailDeps({
+    PostalMime: { parse: () => Promise.resolve({
+      text: 'See attached.',
+      attachments: types.map(([mimeType], index) => ({ filename: `${index}.bin`, mimeType, content: new Uint8Array([index]) })),
+    } as unknown as PostalMessageApi) },
+    DOMPurify: undefined,
+  });
+  const restore = stubFetch(TEXT_EML);
+  try {
+    const el = await fixture<LyraEmailViewer>(html`<lr-email-viewer src="https://example.test/types.eml"></lr-email-viewer>`);
+    await untilRendered(el, '[part="attachment-button"]');
+    const seen: [string, string][] = [];
+    el.addEventListener('lr-attachment-open', (event) => {
+      const { mimeType, content } = event.detail.attachment;
+      seen.push([mimeType!, content!.type]);
+    });
+    for (const button of el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="attachment-button"]')) button.click();
+    expect(seen).to.deep.equal(types);
+  } finally {
+    restore();
+    setEmailDeps(undefined);
+  }
+});
 
 it('omits detached and unsupported peer attachment bytes while preserving usable siblings', async () => {
   const detachedView = new Uint8Array([1, 2]);

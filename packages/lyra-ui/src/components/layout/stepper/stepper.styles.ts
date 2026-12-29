@@ -25,6 +25,10 @@ export const styles = css`
     overflow-x: auto;
     overflow-y: hidden;
   }
+  /* Overflowing steps start at the start edge: any other alignment could put the first one out of reach. */
+  [part~="base"]:not([data-scroll-overflow]) {
+    justify-content: var(--lr-stepper-justify, normal);
+  }
   /* The track becomes focusable only while it is read-only AND genuinely overflowing, because a
      read-only strip has no tabbable step left inside it (stepper.class.ts's syncScrollTabStop()). A
      focusable box owes a visible focus indicator, so it gets the same ring [part="step"] carries.

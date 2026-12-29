@@ -42,9 +42,9 @@ export function stripTrailingNulls(value: string): string {
  * sectors, directory entries, tree depth and total extracted bytes are bounded, and every sector
  * chain and sibling tree is checked for cycles.
  */
-export function parseCfbf(buffer: ArrayBuffer, format: string): CfbfArchive {
+export function parseCfbf(buffer: ArrayBuffer, format: string, maxBytes = MAX_CFBF_BYTES): CfbfArchive {
   const malformed = (message = `The ${format} file is malformed.`): Error => new Error(message);
-  if (buffer.byteLength > MAX_CFBF_BYTES) {
+  if (buffer.byteLength > maxBytes) {
     throw new LyraResourceLimitError(`The ${format} file exceeds the size limit.`);
   }
   const bytes = new Uint8Array(buffer);
@@ -56,7 +56,8 @@ export function parseCfbf(buffer: ArrayBuffer, format: string): CfbfArchive {
   const byteOrder = view.getUint16(28, true);
   const sectorShift = view.getUint16(30, true);
   const miniSectorShift = view.getUint16(32, true);
-  if (byteOrder !== 0xfffe || miniSectorShift !== 6) throw malformed();
+  // Some writers leave the byte order mark at 0xffff.
+  if ((byteOrder !== 0xfffe && byteOrder !== 0xffff) || miniSectorShift !== 6) throw malformed();
   if ((majorVersion === 3 && sectorShift !== 9) || (majorVersion === 4 && sectorShift !== 12) || (majorVersion !== 3 && majorVersion !== 4)) {
     throw malformed();
   }
@@ -75,8 +76,9 @@ export function parseCfbf(buffer: ArrayBuffer, format: string): CfbfArchive {
 
   // Some writers leave the last sector short; only reads past its end fail.
   const totalFileSectors = Math.ceil((bytes.byteLength - sectorSize) / sectorSize);
-  if (totalFileSectors > MAX_CFBF_SECTORS || numFatSectors === 0 || numFatSectors > totalFileSectors) {
-    throw totalFileSectors > MAX_CFBF_SECTORS
+  const maxSectors = Math.max(MAX_CFBF_SECTORS, Math.ceil(maxBytes / 512));
+  if (totalFileSectors > maxSectors || numFatSectors === 0 || numFatSectors > totalFileSectors) {
+    throw totalFileSectors > maxSectors
       ? new LyraResourceLimitError(`The ${format} file contains too many sectors.`)
       : malformed();
   }
@@ -177,21 +179,21 @@ export function parseCfbf(buffer: ArrayBuffer, format: string): CfbfArchive {
   // Read Mini-FAT and Mini-Stream if present.
   let miniFat = new Uint32Array(0);
   if (numMiniFatSectors > 0 && firstMiniFatSector < MAX_REGULAR_SECTOR) {
-    const miniFatBytes = readFatChain(firstMiniFatSector, Math.min(numMiniFatSectors * sectorSize, MAX_CFBF_BYTES));
+    const miniFatBytes = readFatChain(firstMiniFatSector, Math.min(numMiniFatSectors * sectorSize, maxBytes));
     const count = miniFatBytes.byteLength >>> 2;
     miniFat = new Uint32Array(count);
     const mfView = new DataView(miniFatBytes.buffer, miniFatBytes.byteOffset, miniFatBytes.byteLength);
     for (let i = 0; i < count; i += 1) miniFat[i] = mfView.getUint32(i * 4, true);
   }
   const miniStream = root.size > 0 && root.startSector < MAX_REGULAR_SECTOR
-    ? readFatChain(root.startSector, Math.min(root.size, MAX_CFBF_BYTES))
+    ? readFatChain(root.startSector, Math.min(root.size, maxBytes))
     : new Uint8Array(0);
 
   let extractedBytes = 0;
   const readStream = (entry: CfbfDirectoryEntry): Uint8Array => {
     if (entry.objectType !== 2) throw malformed();
     if (entry.size === 0) return new Uint8Array(0);
-    if (entry.size > MAX_CFBF_BYTES || extractedBytes + entry.size > MAX_CFBF_EXTRACTED_BYTES) {
+    if (entry.size > maxBytes || extractedBytes + entry.size > Math.max(MAX_CFBF_EXTRACTED_BYTES, maxBytes)) {
       throw new LyraResourceLimitError(`The ${format} extracted payload exceeds size limits.`);
     }
     extractedBytes += entry.size;

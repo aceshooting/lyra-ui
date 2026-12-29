@@ -6,7 +6,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter, viewAccessors } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import {
@@ -312,6 +312,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     },
     readonly: { type: Boolean, reflect: true, noAccessor: true },
     parts: { attribute: false, noAccessor: true },
+    ...viewAccessors('valueAsDate', 'validationTarget'),
   };
 
   /** Control density, on the library's shared six-step ladder — `'m'` by default. Scales each

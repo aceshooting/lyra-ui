@@ -162,6 +162,7 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
             <button id="btn" type="button">Plain button</button>
             <map name="m"><area id="area" href="https://example.org/area-target" alt="Area" /></map>
             <svg width="20" height="20"><a id="svglink" xlink:href="https://example.org/svg-target"><rect width="20" height="20" /></a></svg>
+            <math><mtext id="formula" href="https://example.org/formula">x</mtext></math>
           </div>
         `,
       }],
@@ -212,6 +213,12 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
       cancelNext = false;
       expect(activated.at(-1)).to.equal('http://example.org/plain');
       expect(opened.length).to.equal(1);
+
+      const formula = viewer.shadowRoot!.querySelector('#formula')!;
+      cancelNext = true;
+      expect(formula.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))).to.equal(false);
+      cancelNext = false;
+      expect(activated.at(-1)).to.equal('https://example.org/formula');
 
       // 3. Re-entrant click during lr-link-activate does not double-activate; mutating links/inline/generation suppresses window.open.
       onActivateHook = () => {

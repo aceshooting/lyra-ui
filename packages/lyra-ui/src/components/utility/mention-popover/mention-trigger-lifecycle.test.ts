@@ -145,6 +145,27 @@ it('opens and completes in a native text field embedded in a closed application 
   } finally { dispose(); }
 });
 
+it('keeps one session when the field and the options are in different shadow roots', async () => {
+  const box = await fixture<HTMLElement>(html`<section><div></div><div></div></section>`);
+  const field = document.createElement('textarea');
+  const popover = document.createElement('lr-mention-popover');
+  box.firstElementChild!.attachShadow({ mode: 'open' }).append(field);
+  box.lastElementChild!.attachShadow({ mode: 'open' }).append(popover);
+  let asked = 0;
+  const dispose = attachMentionTrigger(field, popover, {
+    trigger: '@', requireMatches: true, items: () => { asked++; return items; },
+  });
+  try {
+    await focusByKeyboard(field);
+    notifyInput(field, '@A');
+    key(field, 'ArrowDown');
+    await waitUntil(() => !!popover.shadowRoot!.activeElement, 'an option takes focus');
+    key(popover.shadowRoot!.activeElement!, 'Enter');
+    expect(field.value).to.equal('@Alba');
+    expect(asked).to.equal(1);
+  } finally { dispose(); }
+});
+
 it('commits the mention even when refocusing a single-line input selects all text', async () => {
   const box = await fixture<HTMLElement>(html`<section><input><lr-mention-popover></lr-mention-popover></section>`);
   const field = box.querySelector('input')!;

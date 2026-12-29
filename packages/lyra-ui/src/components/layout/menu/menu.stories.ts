@@ -166,6 +166,29 @@ export const NestedSubmenus: Story = {
   `,
 };
 
+/** Submenus open in place of the rows; the first row leads back. Also works in a dropdown. */
+export const DrilldownSubmenus: Story = {
+  render: () => html`
+    <lr-menu label="Row actions" submenu-layout="drilldown" style="inline-size: 16rem">
+      <lr-menu-item value="rename">Rename</lr-menu-item>
+      <lr-menu-item value="share">
+        Share
+        <lr-menu slot="submenu" label="Share options">
+          <lr-menu-item value="share-email">Email</lr-menu-item>
+          <lr-menu-item value="share-more">
+            More
+            <lr-menu slot="submenu" label="More sharing options">
+              <lr-menu-item value="share-teams">Teams</lr-menu-item>
+              <lr-menu-item value="share-embed">Embed code</lr-menu-item>
+            </lr-menu>
+          </lr-menu-item>
+        </lr-menu>
+      </lr-menu-item>
+      <lr-menu-item value="delete" variant="danger">Delete</lr-menu-item>
+    </lr-menu>
+  `,
+};
+
 export const NarrowLongContent: Story = {
   name: 'Narrow long content LTR/RTL (320px)',
   parameters: {

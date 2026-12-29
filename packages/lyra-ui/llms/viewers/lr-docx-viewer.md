@@ -158,7 +158,9 @@ the tag it eventually registers.
 
 DOCX resources are capped at 16 MiB, and a remote body stops streaming at that ceiling. Exceeding
 the limit surfaces the localized
-`documentPreviewResourceTooLarge` message.
+`documentPreviewResourceTooLarge` message. So does a document that becomes too large when it is
+converted: a note, link address, style name or picture counts at every place that uses it, up to
+250,000 elements, 64 MiB of text at two bytes a character, and 64 MiB of pictures. A Mammoth style map embedded in the file is not applied.
 
 ```html
 <lr-docx-viewer

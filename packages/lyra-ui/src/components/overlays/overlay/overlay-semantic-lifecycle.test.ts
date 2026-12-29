@@ -77,7 +77,8 @@ describe('effective arrow layout', () => {
     expect(popup(withoutArrow).querySelectorAll('[part~="arrow"]').length).to.equal(0);
     expect(getComputedStyle(popup(withoutArrow)).overflowY).to.equal('clip');
     const triggerEl = withoutArrow.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
-    expect(getComputedStyle(triggerEl).display).to.equal('inline-flex');
+    // An inline-flex trigger, blockified as the item of its flex host.
+    expect(getComputedStyle(triggerEl).display).to.equal('flex');
     expect(getComputedStyle(triggerEl).alignItems).to.equal('center');
   });
 

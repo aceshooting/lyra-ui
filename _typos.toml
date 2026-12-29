@@ -53,6 +53,7 @@ extend-ignore-re = [
 ]
 
 [default.extend-identifiers]
+LOCA = "LOCA"                  # The TrueType "loca" table, the offsets of the glyphs.
 CT_FtnEdnRef = "CT_FtnEdnRef"  # ECMA-376 footnote and endnote reference element type.
 
 [default.extend-words]

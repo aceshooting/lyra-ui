@@ -30,6 +30,24 @@ function createPasteEvent(text: string): ClipboardEvent {
 }
 
 describe('<lr-key-value-input>', () => {
+  for (const type of ['paste', 'keydown'] as const) {
+    it(`keeps rows in place when the host cancels ${type}`, async () => {
+      const el = await fixture<LyraKeyValueInput>(html`
+        <lr-key-value-input reorderable .entries=${[{ key: '', value: '' }, { key: 'A', value: '1' }]}></lr-key-value-input>
+      `);
+      const events: string[] = [];
+      for (const name of ['lr-entry-add', 'lr-input', 'lr-change']) el.addEventListener(name, () => events.push(name));
+      el.addEventListener(type, event => event.preventDefault(), true);
+      const event = type === 'paste'
+        ? createPasteEvent('B=2\nC=3')
+        : new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, composed: true, cancelable: true });
+      el.shadowRoot!.querySelector('[part="key-input"]')!.dispatchEvent(event);
+      await el.updateComplete;
+      expect(el.entries.map(row => row.key)).to.deep.equal(['', 'A']);
+      expect(events).to.deep.equal([]);
+    });
+  }
+
   it('reserves supplied row ids across replacement, reveal, addition and paste', async () => {
     const el = await fixture<LyraKeyValueInput>(html`<lr-key-value-input allow-secret></lr-key-value-input>`);
     el.entries = [

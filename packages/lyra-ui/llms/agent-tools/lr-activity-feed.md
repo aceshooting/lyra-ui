@@ -83,7 +83,7 @@ button with a chevron that opens its body in place.
   A child can have its own `detail`. Ids must be unique across the feed, children included.
 - `expandedEntryIds: readonly string[] = []` (property only) — the open entries. A user toggle assigns
   a new list, then emits `lr-entry-toggle`; assign your own list to control it. A body is created when
-  its entry first opens and is kept while closed (a virtualized row that scrolls away is recreated).
+  its entry first opens and is kept while closed until `entries` changes (a virtualized row that scrolls away is recreated).
 - In a disclosure entry the `renderText` content sits inside a button, so keep it non-interactive and
   put links or controls in `renderDetail`.
 

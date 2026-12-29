@@ -5838,6 +5838,17 @@ export class LyraTrimInputEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEv
 }
 
 /**
+ * Class of every `lr-turn-select` event; `event instanceof LyraTurnSelectEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTurnSelectEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-turn-select']>> {
+  static override get eventName(): 'lr-turn-select' { return 'lr-turn-select'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-turn-select']>, options?: LyraEventOptions) {
+    super('lr-turn-select', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-validity-change` event; `event instanceof LyraValidityChangeEvent` is true
  * for the events components dispatch and narrows `detail`.
  */

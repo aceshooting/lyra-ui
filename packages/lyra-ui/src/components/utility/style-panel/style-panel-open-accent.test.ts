@@ -46,7 +46,7 @@ describe('<lr-style-panel> openAccentPicker()', () => {
       expect(pickerHasFocus()).to.equal(true);
       expect(getComputedStyle(popoverOf(panel).shadowRoot!.querySelector('[part~="popup"]')!).visibility).to.equal('visible');
       const mode = panel.shadowRoot!.querySelector<HTMLElement>('#mode-trigger')!;
-      expect(mode.getBoundingClientRect().width > 0).to.equal(name === 'visible');
+      expect(mode.getBoundingClientRect().width > 0 && getComputedStyle(mode).visibility === 'visible').to.equal(name === 'visible');
 
       await closeWithEscape(panel);
       await waitUntil(() => document.activeElement === anchor, 'focus returns to the anchor');
@@ -133,5 +133,111 @@ describe('<lr-style-panel> openAccentPicker()', () => {
     const popup = popoverOf(panel).getPopupRect()!;
     expect(popup.right).to.be.at.most(document.documentElement.clientWidth + 1);
     expect(popup.left).to.be.at.least(-1);
+  });
+
+  describe('leaves the bar around the panel alone', () => {
+    const bars = {
+      'flex row': 'display: flex; gap: 12px',
+      'flex row at the end': 'display: flex; gap: 12px; justify-content: flex-end',
+      'grid': 'display: grid; gap: 12px; grid-template-columns: auto auto auto 1fr',
+    };
+    const hidden = { undisplayed: 'display: none; margin: 5px', invisible: 'visibility: hidden' };
+    for (const [bar, barStyle] of Object.entries(bars)) {
+      for (const [how, panelStyle] of Object.entries(hidden)) {
+        for (const position of [0, 1, 2]) {
+          it(`${bar}, panel ${how}, at position ${position}`, async () => {
+            const header = await fixture<HTMLElement>(html`<header style=${barStyle}>
+              <button type="button">One</button><button type="button">Two</button>
+            </header>`);
+            const [anchor, second] = [...header.querySelectorAll('button')];
+            const panel = Object.assign(document.createElement('lr-style-panel') as LyraStylePanel, {
+              layout: 'launcher', axes: 'accent mode', withoutLanguage: true,
+            });
+            panel.style.cssText = panelStyle;
+            header.insertBefore(panel, [anchor!, second!, null][position]!);
+            await panel.updateComplete;
+            const boxes = (): number[] => [header, anchor!, second!].flatMap((element) => {
+              const { left, top, width, height } = element.getBoundingClientRect();
+              return [left, top, width, height];
+            });
+            const before = boxes();
+            expect(await panel.openAccentPicker(anchor)).to.equal(true);
+            expect(popoverOf(panel).getPopupRect()!.width).to.be.greaterThan(100);
+            expect(boxes()).to.deep.equal(before);
+            await closeWithEscape(panel);
+            await waitUntil(() => !panel.hasAttribute('data-accent-only'));
+            expect(boxes()).to.deep.equal(before);
+          });
+        }
+      }
+    }
+  });
+
+  it('opens nothing at an anchor that is not rendered', async () => {
+    const { panel, anchor } = await toolbar('display: none');
+    expect(await panel.openAccentPicker(document.createElement('button'))).to.equal(false);
+    anchor.style.display = 'none';
+    expect(await panel.openAccentPicker(anchor)).to.equal(false);
+    expect(await panel.openAccentPicker(), 'its own button is not displayed').to.equal(false);
+    panel.style.cssText = 'visibility: hidden';
+    expect(await panel.openAccentPicker(), 'its own button is invisible').to.equal(false);
+    expect(popoverOf(panel).open).to.equal(false);
+    expect(panel.hasAttribute('data-accent-only')).to.equal(false);
+  });
+
+  for (const style of ['', 'display: none']) {
+    it(`closes where it is when its anchor is removed, with panel style "${style}"`, async () => {
+      const { panel, anchor } = await toolbar(style);
+      await panel.openAccentPicker(anchor);
+      const popup = popoverOf(panel).shadowRoot!.querySelector('[part~="popup"]')!;
+      const { left, top } = popup.getBoundingClientRect();
+      const place = document.createElement('span');
+      place.style.cssText = `flex: none; inline-size: ${anchor.offsetWidth}px`;
+      anchor.replaceWith(place);
+      let moved = 0;
+      const sample = (): void => {
+        const box = popup.getBoundingClientRect();
+        if (box.width > 0) moved = Math.max(moved, Math.abs(box.left - left), Math.abs(box.top - top));
+      };
+      await waitUntil(() => {
+        sample();
+        return popoverOf(panel).anchor === null;
+      }, 'the panel lets the popover go', { interval: 5 });
+      expect(popoverOf(panel).open).to.equal(false);
+      expect(panel.hasAttribute('data-accent-only')).to.equal(false);
+      expect(moved, 'distance the closing popup moved').to.be.lessThan(20);
+    });
+  }
+
+  it('moves from an outside anchor to its own button', async () => {
+    const { panel, anchor } = await toolbar('');
+    await panel.openAccentPicker(anchor);
+    expect(await panel.openAccentPicker()).to.equal(true);
+    expect(popoverOf(panel).anchor === null).to.equal(true);
+    const own = panel.shadowRoot!.querySelector('#accent-trigger')!.getBoundingClientRect();
+    await waitUntil(() => {
+      const popup = popoverOf(panel).getPopupRect();
+      return popup !== null && Math.min(Math.abs(popup.right - own.right), Math.abs(popup.left - own.left)) < 20;
+    }, 'the popup is at the button of the panel');
+    expect(pickerHasFocus()).to.equal(true);
+    await closeWithEscape(panel);
+    await waitUntil(() => panel.shadowRoot!.activeElement?.id === 'accent-trigger');
+  });
+
+  it('closes when the panel leaves the document and stays closed when it comes back', async () => {
+    const { panel, anchor } = await toolbar('display: none');
+    await panel.openAccentPicker(anchor);
+    const bar = panel.parentElement!;
+    panel.remove();
+    expect(popoverOf(panel).open).to.equal(false);
+    expect(panel.hasAttribute('data-accent-only')).to.equal(false);
+    panel.style.display = '';
+    bar.append(panel);
+    await panel.updateComplete;
+    await popoverOf(panel).updateComplete;
+    expect(popoverOf(panel).open).to.equal(false);
+    expect(popoverOf(panel).anchor === null).to.equal(true);
+    expect(panel.shadowRoot!.querySelector('#mode-trigger')!.getBoundingClientRect().width).to.be.greaterThan(0);
+    expect(await panel.openAccentPicker(anchor)).to.equal(true);
   });
 });

@@ -234,7 +234,9 @@ remains the one exception that does not cross this way: use `--lr-theme-icon-but
 never reaches a composed child (see `llms/tokens.md`).
 
 **Themeable custom properties:** `--lr-reorder-item-gap` (default `var(--lr-space-xs)`) — gap
-between the move buttons and the row content. The move-button interaction paints are independent,
+between the move buttons and the row content; `--lr-reorder-item-align` (default `center`) sets
+their `align-items`, and `--lr-reorder-item-move-button-margin-block-start` (default `0`) lowers the
+buttons to the first line of content aligned to `flex-start`. The move-button interaction paints are independent,
 inherited inline fallbacks: `--lr-reorder-item-move-button-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-reorder-item-move-button-hover-color` (default
 `var(--lr-color-brand)`), `--lr-reorder-item-move-button-active-bg` (default `color-mix(in oklab,

@@ -1,5 +1,6 @@
 import { getOwnDataDescriptor, isObjectValue, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { exceedsSvgReferenceLimits } from '../../../internal/passive-markup.js';
 import { externalDocumentHref } from '../../../internal/viewer-links.js';
 import { inheritedDataValue, savedCallable, type SafeEpubBook } from './ebook-engine-records.js';
 import type { EpubArchiveManifestInfo } from './epub-resource-guard.js';
@@ -398,6 +399,8 @@ function silenceChapterElements(
       }
     }
   }
+  // Emptied, not removed: a drawing can be the root of its chapter.
+  if (exceedsSvgReferenceLimits(chapter)) for (const drawing of chapter.querySelectorAll('svg')) drawing.replaceChildren();
 }
 
 /** epub.js runs spine content hooks on every loaded chapter before rendering it. */

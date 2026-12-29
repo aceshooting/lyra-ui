@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'إنهاء ملء الشاشة: {label}',
   widgetExpandToFullscreen: 'توسيع إلى ملء الشاشة',
   widgetExpandToFullscreenWithLabel: 'توسيع {label} إلى ملء الشاشة',
+  menuBack: 'رجوع: {label}',
   skipToContent: 'تخطي إلى المحتوى',
   dashboardGridLabel: 'شبكة لوحة المعلومات',
   dashboardCellCollisionRejected: 'لا يمكن وضع {label} هناك لأنه يتداخل مع خلية أخرى.',

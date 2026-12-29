@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Išeiti iš viso ekrano režimo: {label}',
   widgetExpandToFullscreen: 'Išskleisti per visą ekraną',
   widgetExpandToFullscreenWithLabel: 'Išskleisti {label} per visą ekraną',
+  menuBack: 'Atgal: {label}',
   skipToContent: 'Pereiti prie turinio',
   dashboardGridLabel: 'Skydelio tinklelis',
   dashboardCellCollisionRejected: '{label} negalima ten padėti, nes persidengia su kitu langeliu.',

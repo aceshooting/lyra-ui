@@ -8,6 +8,7 @@ import { requiredSizeConverter, type LyraSize } from '../../../internal/variants
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './typing-indicator.styles.js';
+import { readAuthoredHostAttribute, writeHostAttribute } from '../../../internal/generated-host-attribute.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_thinking } from '../../../internal/default-strings/shared.generated.js';
@@ -155,11 +156,8 @@ export class LyraTypingIndicator extends LyraElement {
   private announcedLabel?: string;
   private pendingAnnouncementLabel?: string;
   private announcementGeneration = 0;
-  private serverRendered = false;
 
   override connectedCallback(): void {
-    // Only parsed server markup can supply a shadow root before the first update.
-    this.serverRendered ||= !this.hasUpdated && this.shadowRoot !== null;
     super.connectedCallback();
     if (this.hasUpdated) this.announce();
   }
@@ -212,18 +210,13 @@ export class LyraTypingIndicator extends LyraElement {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.getAttribute('role') !== 'status') this.setAttribute('role', 'status');
-    const currentAriaLabel = this.getAttribute('aria-label');
-    // A server-rendered name equal to the generated one is this component's own output.
-    if (!this.hasUpdated && this.serverRendered &&
-      currentAriaLabel === (normalizeLabel(this.label) ?? this.localize('thinking'))) {
-      this.appliedAriaLabel = currentAriaLabel;
+    if (!this.hasUpdated) this.explicitAriaLabel = readAuthoredHostAttribute(this, 'aria-label');
+    else {
+      const current = this.getAttribute('aria-label');
+      if (current !== this.appliedAriaLabel) this.explicitAriaLabel = current;
     }
-    if (currentAriaLabel !== this.appliedAriaLabel) {
-      this.explicitAriaLabel = currentAriaLabel;
-    }
-    const nextAriaLabel = this.accessibleLabel;
-    if (currentAriaLabel !== nextAriaLabel) this.setAttribute('aria-label', nextAriaLabel);
-    this.appliedAriaLabel = nextAriaLabel;
+    this.appliedAriaLabel = this.accessibleLabel;
+    writeHostAttribute(this, 'aria-label', this.appliedAriaLabel, this.explicitAriaLabel);
   }
 
   override render(): TemplateResult {

@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'پوري اسڪرين مان نڪرو: {label}',
   widgetExpandToFullscreen: 'پوري اسڪرين تائين وڌايو',
   widgetExpandToFullscreenWithLabel: '{label} کي پوري اسڪرين ڪريو',
+  menuBack: 'پوئتي: {label}',
   skipToContent: 'مواد ڏانهن وڃو',
   dashboardGridLabel: 'ڊيش بورڊ گرڊ',
   dashboardCellCollisionRejected: '{label} اتي رکي نٿو سگهجي، ڇاڪاڻ ته اهو ٻئي خاني مٿان اچي ٿو.',

@@ -40,9 +40,8 @@ import {
   type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
-import { hasAuthoredExclusion, isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
-import { isAriaTrue } from '../../../internal/aria-values.js';
-import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
+import { isRovingItemExposed, type RovingItemStates } from '../../../internal/accessibility-exposure.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
@@ -448,7 +447,7 @@ export class LyraRadioGroup extends FormAssociated(
     for (const radio of this.radioElements()) {
       if (typeof (radio as Partial<LyraRadio>).setGroupOwner !== 'function') this.undefinedRadios.add(radio);
     }
-    this.syncRadios(undefined, undefined, this.awaitsFirstSlotChange ? hasAuthoredExclusion : undefined);
+    this.syncRadios(undefined, undefined, this.awaitsFirstSlotChange);
     this.armMembershipObserver();
   }
 
@@ -589,21 +588,11 @@ export class LyraRadioGroup extends FormAssociated(
     ) as LyraRadio[];
   }
 
-  /** `blocked` memoizes the per-ancestor style reads shared by the radios of one pass. */
-  private isRadioAvailable(
-    radio: LyraRadio, blocked = new Map<Element, boolean>(), excludes = isAccessibilitySubtreeExcluded,
-  ): boolean {
-    if (radio.effectiveDisabled || radio.matches(':disabled')) return false;
-    for (let current: Element | null = radio; current; current = composedParentElement(current)) {
-      let excluded = blocked.get(current);
-      if (excluded === undefined) {
-        excluded = excludes(current) || isAriaTrue(current.getAttribute('aria-disabled'));
-        blocked.set(current, excluded);
-      }
-      if (excluded) return false;
-      if (current === this) break;
-    }
-    return true;
+  /** `states` shares the style reads of one pass between its radios. */
+  private isRadioAvailable(radio: LyraRadio, states?: RovingItemStates, authoredOnly = false): boolean {
+    const enabled = (candidate: LyraRadio): boolean => !candidate.effectiveDisabled && !candidate.matches(':disabled');
+    return enabled(radio) &&
+      isRovingItemExposed(radio, this, states, { authoredOnly, items: () => this.radios().filter(enabled) });
   }
 
   // User selections are proposed through the cancelable `lr-change-request` before anything
@@ -639,9 +628,9 @@ export class LyraRadioGroup extends FormAssociated(
     this.syncRadios(match, radios);
   }
 
-  /** `excludes` decides which radios the tab stop skips. */
+  /** `authoredOnly` lets only attributes, not rendered styles, decide which radios the tab stop skips. */
   private syncRadios(
-    preferred?: LyraRadio, known?: LyraRadio[], excludes = isAccessibilitySubtreeExcluded,
+    preferred?: LyraRadio, known?: LyraRadio[], authoredOnly = false,
   ): void {
     // The server cannot see the radios. They read `value` from here, so it must survive a sync that
     // would find none.
@@ -658,7 +647,7 @@ export class LyraRadioGroup extends FormAssociated(
       this.syncedSize = this.size;
       this.syncedOrientation = this.orientation;
       for (const radio of radios) radio.setGroupDisabled(this.effectiveDisabled);
-      const availability = new Map<Element, boolean>();
+      const availability: RovingItemStates = new Map();
       let checked = radios.filter((radio) => radio.checked);
       let checkedRadio: LyraRadio | undefined;
       if (this.pendingSelection !== undefined && radios.length > 0) {
@@ -676,9 +665,9 @@ export class LyraRadioGroup extends FormAssociated(
       for (const radio of checked) {
         if (radio !== checkedRadio) radio.checked = false;
       }
-      const tabbableRadio = checkedRadio && this.isRadioAvailable(checkedRadio, availability, excludes)
+      const tabbableRadio = checkedRadio && this.isRadioAvailable(checkedRadio, availability, authoredOnly)
         ? checkedRadio
-        : radios.find((radio) => this.isRadioAvailable(radio, availability, excludes));
+        : radios.find((radio) => this.isRadioAvailable(radio, availability, authoredOnly));
       for (const radio of radios) {
         radio.setGroupSize(this.size);
         radio.setGroupRequired(this.required && !this.effectiveDisabled);
@@ -711,8 +700,13 @@ export class LyraRadioGroup extends FormAssociated(
     // sync after the first render reads them once.
     const early = !radio.hasUpdated && !this.trackedFocus;
     if (early && !this.awaitsFirstSlotChange) this.scheduleMembershipSync();
-    this.syncRadios(radio.checked ? radio : undefined, undefined, early ? hasAuthoredExclusion : undefined);
+    this.syncRadios(radio.checked ? radio : undefined, undefined, early);
     return true;
+  }
+  /** @internal A fieldset tells the group and each radio one after the other, so the tab stop is
+   *  chosen again once all of them know. The sync after the first render covers earlier changes. */
+  radioDisabledChanged(): void {
+    if (!this.awaitsFirstSlotChange) this.scheduleMembershipSync();
   }
   /** @internal Releases one radio before a previous group's observer sees its removal. */
   releaseRadio(radio: LyraRadio): void {
@@ -725,14 +719,15 @@ export class LyraRadioGroup extends FormAssociated(
    *  selection, which decides on the server too. Restores that selection and returns `true`. */
   private keepsSelectionOver(radio: LyraRadio): boolean {
     if (this.syncingRadios || !this.selectionDecided || radio.hasUpdated ||
-        !radio.checkedByAttribute || !this.undefinedRadios.has(radio)) return false;
+        !radio.checkedByAttribute || (this.hasUpdated && !this.undefinedRadios.has(radio))) return false;
     if (radio.checked) this.selectValue(this.pendingSelection === undefined ? this._radioValue : this.pendingSelection);
     return true;
   }
   /** @internal Reconciles silent programmatic, reset, and restored checked-state changes. */
-  radioCheckedChanged(radio: LyraRadio): void {
-    if (this.syncingRadios || !this.ownsRadio(radio) || this.keepsSelectionOver(radio)) return;
+  radioCheckedChanged(radio: LyraRadio, changed = true): void {
+    if (this.syncingRadios || !this.ownsRadio(radio) || (changed && this.keepsSelectionOver(radio))) return;
     markVetoGuardWrite(this.selectGuard);
+    if (!changed) return;
     this._radioValueDirty = true;
     if (!radio.checkedByAttribute) this.selectionDecided = true;
     if (radio.checked) this.pendingSelection = undefined;
@@ -798,7 +793,7 @@ export class LyraRadioGroup extends FormAssociated(
 
   /** Hands focus lost with the tracked radio to the current tab stop. A move to any other target is
    *  the user's own and is never undone. */
-  private repairFocus(radios: readonly LyraRadio[], stop: LyraRadio | undefined, availability: Map<Element, boolean>): void {
+  private repairFocus(radios: readonly LyraRadio[], stop: LyraRadio | undefined, availability: RovingItemStates): void {
     const tracked = this.trackedFocus;
     if (!tracked) return;
     if (radios.includes(tracked.radio) && this.isRadioAvailable(tracked.radio, availability)) return;
@@ -845,7 +840,7 @@ export class LyraRadioGroup extends FormAssociated(
     const target = event.target as Partial<Node> | null;
     if (target?.nodeType !== 1 || !this.ownsRadio(target as Element)) return;
     const current = target as LyraRadio;
-    const availability = new Map<Element, boolean>();
+    const availability: RovingItemStates = new Map();
     if (!this.isRadioAvailable(current, availability)) return;
     const radios = this.radios().filter((radio) => this.isRadioAvailable(radio, availability));
     const index = radios.indexOf(current);
@@ -930,7 +925,7 @@ export class LyraRadioGroup extends FormAssociated(
 
   /** The selected available option, else the first available one. */
   private firstAvailableRadio(): LyraRadio | undefined {
-    const availability = new Map<Element, boolean>();
+    const availability: RovingItemStates = new Map();
     const enabled = this.radios().filter((radio) => this.isRadioAvailable(radio, availability));
     return enabled.find((radio) => radio.checked) ?? enabled[0];
   }

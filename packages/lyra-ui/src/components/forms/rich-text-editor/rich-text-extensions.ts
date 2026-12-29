@@ -356,6 +356,11 @@ export function handleTaskCheckboxMouseDown(
   for (let depth = $pos.depth; depth > 0; depth--) {
     const node = $pos.node(depth);
     if (node.type === nodes['task_item']) {
+      // Canceling mousedown skips native focus. Start the edit before toggling so blur commits it.
+      if (!view.hasFocus()) {
+        view.focus();
+        if (view.isDestroyed || !view.hasFocus() || !editable() || view.state.doc !== $pos.doc) return true;
+      }
       const pos = $pos.before(depth);
       view.dispatch(
         view.state.tr

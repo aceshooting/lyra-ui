@@ -374,6 +374,8 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * @cssstate stacked - The steps are laid out vertically, by `orientation="vertical"`, an
  *   `orientationBreakpoint` or an `auto` stepper too narrow for a row.
  * @cssprop [--lr-scroll-fade-size=2rem] - Width of each decorative horizontal overflow fade.
+ * @cssprop [--lr-stepper-justify=normal] - Alignment of the steps along the stepper while they fit: `start`,
+ *   `center`, `end` or a `space-*` keyword. Overflowing steps stay aligned to the start.
  * Pointer-state hooks use inline `var()` fallbacks rather than a `:host` declaration, so they
  * inherit from the stepper or any ancestor without retheming another state.
  * @cssprop [--lr-stepper-hover-bg=var(--lr-color-brand-quiet)] - Background of a hovered,
@@ -704,7 +706,14 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private scrollOverflow = observeScrollOverflow(
     this,
     () => this.scrollTrack,
-    () => this.syncScrollTabStop()
+    () => this.syncScrollTabStop(),
+    undefined,
+    // Steps aligned to the end overflow the start edge, which scrollWidth does not count.
+    (track) => {
+      const first = track.querySelector('[part="step"]')?.getBoundingClientRect();
+      const box = track.getBoundingClientRect();
+      return first ? Math.max(box.left - first.left, first.right - box.right) : 0;
+    }
   );
 
   /** The array-mode `[part="base"]` scroll track. Child mode's list is never clipped (its steps
@@ -1330,7 +1339,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   }
 
   private readonly onChildClick = (event: MouseEvent): void => {
-    if (!this.childMode || !this.clickable) return;
+    if (!this.childMode || !this.clickable || event.defaultPrevented) return;
     const step = this.ownStepOf(event);
     if (step) this.goTo(stepName(step));
   };
@@ -1514,7 +1523,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
                   aria-disabled=${step.disabled ? 'true' : 'false'}
                   tabindex=${index === rovingIndex ? '0' : '-1'}
                   title=${step.title ?? nothing}
-                  @click=${() => this.selectStep(step.stepId, index)}
+                  @click=${(event: MouseEvent) => {
+                    if (!event.defaultPrevented) this.selectStep(step.stepId, index);
+                  }}
                 >
                   ${stepGlyphs(step, index)}
                   <span part="step-label">${step.label}</span>

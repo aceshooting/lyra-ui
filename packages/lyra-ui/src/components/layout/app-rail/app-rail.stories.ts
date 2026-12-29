@@ -742,3 +742,17 @@ export const SearchableNavigation: Story = {
     <button type="button" data-lr-rail-keep-open>Show more</button>
   </lr-app-rail>`,
 };
+
+/** A capped footer scrolls on its own, and the items carry a deeper inline-start edge. */
+export const CappedFooter: Story = {
+  render: () => html`<div style="block-size: 20rem">
+    <lr-app-rail
+      label="Main"
+      force-mode="full"
+      style="--lr-app-rail-footer-max-block-size: 6rem; --lr-app-rail-footer-overflow: auto; --lr-app-rail-item-padding-inline-start: var(--lr-space-l)"
+    >
+      <lr-app-rail-item>Home</lr-app-rail-item><lr-app-rail-item>Reports</lr-app-rail-item>
+      <div slot="footer">${['Profile', 'Billing', 'Team', 'Help', 'Sign out'].map(label => html`<lr-app-rail-item>${label}</lr-app-rail-item>`)}</div>
+    </lr-app-rail>
+  </div>`,
+};

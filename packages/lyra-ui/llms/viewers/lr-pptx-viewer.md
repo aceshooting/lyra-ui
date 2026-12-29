@@ -25,6 +25,15 @@ that holds one, with the limits that `<lr-svg-viewer>` documents for metafiles. 
 drawn keeps the placeholder of the peer. The pictures of a presentation share 67,108,864 bitmap
 pixels, 64 MiB of output and five seconds; those past a limit are left out.
 
+SVG pictures of a `.pptx` file pass through the optional `dompurify` peer with the same rules as in
+`<lr-svg-viewer>`: scripts, links, style sheets and `style` attributes are left out, so colors must
+come from attributes such as `fill`. Without the peer, or when a picture cannot be read, the placeholder
+for a missing picture is shown. Names in charts are always shown as text.
+An embedded font that declares larger tables or outlines than it holds is not loaded; its text uses a
+replacement font. The same applies to a compressed font that unpacks to more than 2 MiB, and to the fonts
+after the first 64, after 16 MiB of font files, or after 16 MiB of unpacked compressed fonts in one
+presentation.
+
 `data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
 ArrayBuffer up to `maxBytes` (default 25 MiB, configurable up to 250 MiB via `max-bytes`). A
 supplied value takes precedence over `src` and uses the same validation and parsing as a URL source. Clear it with `null` to resume the current URL.

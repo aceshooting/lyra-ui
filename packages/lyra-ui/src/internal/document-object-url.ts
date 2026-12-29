@@ -9,6 +9,14 @@ const rasterMimeTypes = new Set([
 const mediaMimeType = /^(audio|video)\/[a-z0-9][a-z0-9.+-]*$/;
 const binaryMimeType = 'application/octet-stream';
 
+/** `data` under a type that only a picture or media player reads, or a neutral one, so that opening it
+ *  as a page never runs its markup. */
+export function passiveBlob(data: Blob): Blob {
+  const mime = data.type.split(';', 1)[0]!.trim();
+  const type = rasterMimeTypes.has(mime) || mediaMimeType.test(mime) ? mime : binaryMimeType;
+  return data.type === type ? data : data.slice(0, data.size, type);
+}
+
 /** One stable object URL per document source owner. Consumers clear it when the source or
  * connection ends. Native sinks see a passive MIME type so navigation cannot execute markup. */
 export class DocumentObjectUrl {
@@ -20,10 +28,7 @@ export class DocumentObjectUrl {
     this.clear();
     if (!URL || typeof URL.createObjectURL !== 'function' || typeof URL.revokeObjectURL !== 'function') return '';
 
-    const mime = data.type.split(';', 1)[0]!.trim();
-    const passiveMimeType =
-      rasterMimeTypes.has(mime) || mediaMimeType.test(mime) ? mime : binaryMimeType;
-    const url = URL.createObjectURL(data.type === passiveMimeType ? data : data.slice(0, data.size, passiveMimeType));
+    const url = URL.createObjectURL(passiveBlob(data));
     const entries = documents.get(URL) ?? new Map<string, Blob>();
     entries.set(url, data);
     documents.set(URL, entries);

@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Выйти из полноэкранного режима: {label}',
   widgetExpandToFullscreen: 'Развернуть на весь экран',
   widgetExpandToFullscreenWithLabel: 'Развернуть «{label}» на весь экран',
+  menuBack: 'Назад: {label}',
   skipToContent: 'Перейти к содержимому',
   dashboardGridLabel: 'Сетка дашборда',
   dashboardCellCollisionRejected: '{label} нельзя разместить здесь: перекрытие с другой ячейкой.',

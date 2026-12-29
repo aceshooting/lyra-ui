@@ -1419,7 +1419,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         deprecatedAliasAttributeHook?.(this, name, value, (this._lf & FLAG_IN_UPDATE) !== 0);
       }
     }
+    const beforeConnect = this.renderRoot === undefined;
     super.attributeChangedCallback(name, oldValue, value);
+    // A setter that writes to the host during the upgrade makes the browser run the rest of it, the
+    // connection included, before that setter returns. What it recorded then is still the markup,
+    // and a value set before the definition comes after the markup.
+    if (beforeConnect && this.renderRoot !== undefined) this._preKey = this._preWrites = undefined;
     if (!interested) return;
     if (
       changed

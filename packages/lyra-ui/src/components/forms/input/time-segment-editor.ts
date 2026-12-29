@@ -54,10 +54,43 @@ function buildLocaleDigitMap(locale: string): Map<string, string> {
   return digits;
 }
 
-/** Reads typed digits: decimal digits of any script and the single-key digit glyphs of the locale. */
+/** Reads typed digits, decimal digits of any script and the single-key digit glyphs of the locale,
+ *  and collects up to two of them for one segment. */
 export class TypedDigitReader {
   private locale?: string;
   private digits: ReadonlyMap<string, string> = new Map();
+  private segment?: TimeSegmentName;
+  private buffer = '';
+
+  /** Whether digits were typed that a further digit or a move could still change. */
+  get pending(): boolean {
+    return this.buffer !== '' || this.segment !== undefined;
+  }
+
+  /** The digits typed into this segment so far, or an empty text. */
+  typedInto(name: TimeSegmentName): string {
+    return this.segment === name ? this.buffer : '';
+  }
+
+  reset(): void {
+    this.buffer = '';
+    this.segment = undefined;
+  }
+
+  /** Adds a digit to a segment: `value` is set once it is within the bounds, and `complete` when no
+   *  further digit fits. A digit that does not fit after the one before starts again. */
+  accept(name: TimeSegmentName, digit: string, bounds: { min: number; max: number }): { value?: number; complete: boolean } {
+    let text = `${this.typedInto(name)}${digit}`.slice(-2);
+    let value = Number(text);
+    if (value > bounds.max || (text.length === 2 && value < bounds.min)) {
+      text = digit;
+      value = Number(digit);
+    }
+    this.segment = name;
+    this.buffer = text;
+    const complete = text.length === 2 || value * 10 > bounds.max;
+    return value >= bounds.min && value <= bounds.max ? { value, complete } : { complete };
+  }
 
   /** The ASCII digit that `key` types, if any. */
   read(key: string, locale: string): string | undefined {
@@ -185,4 +218,10 @@ export function dayPeriodForTypedKey(
   if (!amKey || !pmKey || amKey === pmKey) return undefined;
   if (typed === amKey) return 'am';
   return typed === pmKey ? 'pm' : undefined;
+}
+
+/** The last rendered segment that starts at or before this place, else the first one. */
+export function segmentAt(root: ParentNode, clientX: number): HTMLElement | undefined {
+  const [first, ...later] = root.querySelectorAll<HTMLElement>('[part="segment"]');
+  return later.reverse().find((segment) => segment.getBoundingClientRect().left <= clientX) ?? first;
 }

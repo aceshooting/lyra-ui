@@ -3,6 +3,7 @@ import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
+import type { RovingItemStates } from '../../../internal/accessibility-exposure.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
@@ -275,18 +276,19 @@ export class ThreadListInteractionController implements ReactiveController {
     return row.shadowRoot?.querySelector<HTMLElement>('[part="select-button"]') ?? null;
   }
 
-  private isNavigableRow(row: LyraConversationItem): boolean {
+  private isNavigableRow(row: LyraConversationItem, states?: RovingItemStates): boolean {
     const option = this.selectButtonEl(row);
     return (
       option !== null &&
       option.getAttribute('role') === 'button' &&
-      isRovingTargetAvailable(row) &&
-      isRovingTargetAvailable(option, row)
+      isRovingTargetAvailable(row, undefined, states) &&
+      isRovingTargetAvailable(option, row, states)
     );
   }
 
   private navigableRows(): LyraConversationItem[] {
-    return this.rowElements().filter((row) => this.isNavigableRow(row));
+    const states: RovingItemStates = new Map();
+    return this.rowElements().filter((row) => this.isNavigableRow(row, states));
   }
 
   private focusedRowIndex(rows: LyraConversationItem[]): number {

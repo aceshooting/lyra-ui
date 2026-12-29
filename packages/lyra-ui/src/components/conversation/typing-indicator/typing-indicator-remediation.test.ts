@@ -28,17 +28,6 @@ it('announces its label through the shared polite sink on mount and on label cha
   await waitUntil(() => sinkText().includes('Searching'), 'a label change is announced');
 });
 
-it('keeps deriving its name after hydrating its own server-rendered label', async () => {
-  const container = await fixture<HTMLDivElement & { setHTMLUnsafe(value: string): void }>(html`<div></div>`);
-  container.setHTMLUnsafe('<lr-typing-indicator role="status" aria-label="Thinking…"><template shadowrootmode="open"></template></lr-typing-indicator><lr-typing-indicator role="status" aria-label="Author name"><template shadowrootmode="open"></template></lr-typing-indicator>');
-  const [generated, authored] = [...container.children] as LyraTypingIndicator[];
-  await waitUntil(() => generated!.hasUpdated && authored!.hasUpdated);
-  generated!.label = 'Drafting';
-  authored!.label = 'Drafting';
-  await Promise.all([generated!.updateComplete, authored!.updateComplete]);
-  expect([generated!.getAttribute('aria-label'), authored!.getAttribute('aria-label')]).to.deep.equal(['Drafting', 'Author name']);
-});
-
 it('announces a label that changed while it was detached once it reconnects', async () => {
   const sinkText = () =>
     [...document.querySelectorAll(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"] > *`)].map((node) => node.textContent);

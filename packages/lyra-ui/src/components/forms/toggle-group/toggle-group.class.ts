@@ -17,9 +17,8 @@ import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
-import { isAriaTrue } from '../../../internal/aria-values.js';
-import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
+import { isRovingItemExposed, type RovingItemStates } from '../../../internal/accessibility-exposure.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
@@ -464,28 +463,19 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   }
 
   /**
-   * Whether `toggle` can take the tab stop and activation. A bulk pass hands in one `blocked` map so
+   * Whether `toggle` can take the tab stop and activation. A bulk pass hands in one `states` map so
    * the group host and every shared wrapper are read once per pass rather than once per toggle.
    */
-  private isAvailable(toggle: LyraToggle, blocked?: Map<Element, boolean>): boolean {
-    if (this.disabled || toggle.disabled) return false;
-    for (let current: Element | null = toggle; current; current = composedParentElement(current)) {
-      let excluded = blocked?.get(current);
-      if (excluded === undefined) {
-        excluded = isAccessibilitySubtreeExcluded(current) || isAriaTrue(current.getAttribute('aria-disabled'));
-        blocked?.set(current, excluded);
-      }
-      if (excluded) return false;
-      if (current === this) break;
-    }
-    return true;
+  private isAvailable(toggle: LyraToggle, states?: RovingItemStates): boolean {
+    return !this.disabled && !toggle.disabled && isRovingItemExposed(toggle, this, states,
+      { items: () => this.toggles().filter((other) => !other.disabled) });
   }
 
   /** The available toggles among `toggles`, in order, from one shared availability pass. */
   private availableToggles(toggles: readonly LyraToggle[]): LyraToggle[] {
     if (this.disabled) return [];
-    const blocked = new Map<Element, boolean>();
-    return toggles.filter((toggle) => this.isAvailable(toggle, blocked));
+    const states: RovingItemStates = new Map();
+    return toggles.filter((toggle) => this.isAvailable(toggle, states));
   }
 
   /**
@@ -847,6 +837,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   };
 
   private onClick = (event: MouseEvent): void => {
+    if (event.defaultPrevented) return;
     // WebKit does not focus a button on click, so a click also moves the roving anchor.
     const toggle = this.firstToggleInPath(event);
     if (!toggle || !this.isOwnedToggle(toggle) || this.lastFocused === toggle || !this.isAvailable(toggle)) return;

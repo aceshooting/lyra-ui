@@ -363,6 +363,11 @@ it('reconciles a reverted invalid date draft on blur so subsequent time edits co
   const time = el.shadowRoot!.querySelector('lr-time-input')!;
   await Promise.all([date.updateComplete, time.updateComplete]);
   await focusByKeyboard(date.input!);
+  const events: unknown[] = [];
+  el.addEventListener('input', () => events.push(['input', el.value]));
+  el.addEventListener('lr-input', event => events.push(['lr-input', event.detail]));
+  el.addEventListener('change', () => events.push('change'));
+  el.addEventListener('lr-change', () => events.push('lr-change'));
   date.input!.value = 'not-a-date';
   date.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
   expect(el.validity.badInput).to.equal(true);
@@ -372,12 +377,37 @@ it('reconciles a reverted invalid date draft on blur so subsequent time edits co
   await el.updateComplete;
   expect(el.validity.badInput, 'reverted draft clears badInput').to.equal(false);
   expect(el.value, 'reverted draft restores valid combined value').to.equal('2025-01-02T09:30');
+  expect(new FormData(form).get('at')).to.equal('2025-01-02T09:30');
+  expect(events).to.deep.equal([
+    ['input', ''],
+    ['lr-input', { value: '', previousValue: '2025-01-02T09:30' }],
+    ['input', '2025-01-02T09:30'],
+    ['lr-input', { value: '2025-01-02T09:30', previousValue: '' }],
+  ]);
   const hour = time.shadowRoot!.querySelector<HTMLElement>('[data-segment="hour"]')!;
   await focusByKeyboard(hour);
   await sendKeys({ press: 'ArrowUp' });
   await el.updateComplete;
   expect(el.value).to.equal('2025-01-02T10:30');
   expect(new FormData(form).get('at')).to.equal('2025-01-02T10:30');
+});
+
+it('preserves a controlled write during draft restoration and reports the original input pair', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="When" locale="en-GB" value="2025-01-02T09:30"></lr-date-time-input>`);
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await date.updateComplete;
+  await focusByKeyboard(date.input!);
+  date.input!.value = 'not-a-date';
+  date.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  const restored: string[] = [];
+  el.addEventListener('input', () => { el.value = '2025-01-03T11:00'; });
+  el.addEventListener('lr-input', event => restored.push(event.detail.value));
+  date.input!.blur();
+  await el.updateComplete;
+  expect(restored).to.deep.equal(['2025-01-02T09:30']);
+  expect(el.value).to.equal('2025-01-03T11:00');
+  expect(date.value).to.equal('2025-01-03');
 });
 
 it('contains internal focus and blur transfers between the date and time editors', async () => {

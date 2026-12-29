@@ -127,6 +127,19 @@ for (const name of ['lr-markdown', 'lr-markdown-core']) {
     await expectActivation(() => sendKeys({ press: 'Enter' }));
   });
 
+  it(`${name} routes internal links of drawings and formulas`, async () => {
+    const el = await fixture<LyraMarkdown>(`<${name} internal-link-prefix="/docs/"></${name}>`);
+    el.content = '<p><svg width="40" height="20"><a href="/docs/new"><rect width="20" height="20"/></a><a xlink:href="/docs/old"><circle r="9"/></a></svg>'
+      + '<math><mtext href="/docs/formula">x</mtext></math></p>';
+    await waitUntil(() => Boolean(el.shadowRoot!.querySelector('mtext')));
+    const links: unknown[] = [];
+    el.addEventListener('lr-link-activate', event => links.push(event.detail));
+    for (const target of el.shadowRoot!.querySelectorAll('rect, circle, mtext')) {
+      expect(target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true })), target.localName).to.equal(false);
+    }
+    expect(links).to.deep.equal(['/docs/new', '/docs/old', '/docs/formula'].map(href => ({ href })));
+  });
+
   it(`${name} decorates fences without randomUUID`, async () => {
     const original = Object.getOwnPropertyDescriptor(crypto, 'randomUUID');
     Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: undefined });

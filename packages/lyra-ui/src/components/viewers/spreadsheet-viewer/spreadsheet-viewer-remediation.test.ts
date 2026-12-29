@@ -12,7 +12,7 @@ function fetchLegacyXls(): () => void {
   const original = window.fetch;
   window.fetch = (() => Promise.resolve({
     ok: true, status: 200, statusText: 'OK',
-    arrayBuffer: () => Promise.resolve(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer),
+    arrayBuffer: () => Promise.resolve(new Uint8Array([0x09, 0x08, 0x10, 0x00]).buffer),
   } as Response)) as typeof window.fetch;
   return () => { window.fetch = original; };
 }

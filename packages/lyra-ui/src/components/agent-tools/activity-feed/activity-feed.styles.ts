@@ -208,6 +208,7 @@ export const styles: CSSResultGroup = [
     }
     :where([part='entry-header']):active,
     lr-virtual-list::part(entry-header):active {
+      --_lr-activity-entry-quiet: currentColor;
       background: var(
         --lr-activity-feed-header-active-bg,
         ${activeFill('var(--lr-activity-feed-header-hover-bg, var(--lr-color-brand-quiet))')}

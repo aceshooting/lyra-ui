@@ -78,8 +78,8 @@ export class TypeAheadBuffer {
       for (let step = 0; step < items.length; step++) {
         const index = ((current + startOffset + step) % items.length + items.length) % items.length;
         const item = items[index];
-        if (item === undefined || !isAvailable(item)) continue;
-        if (foldedLabel(item).startsWith(prefix)) return index;
+        // `isAvailable` may read styles, so only a match asks.
+        if (item !== undefined && foldedLabel(item).startsWith(prefix) && isAvailable(item)) return index;
       }
       return null;
     };
@@ -91,6 +91,14 @@ export class TypeAheadBuffer {
       return scan(firstKey, 1);
     }
     return null;
+  }
+
+  /** Preserve a pending lookup when labels can arrive after the next key's timeout. */
+  snapshot(): TypeAheadBuffer {
+    const copy = new TypeAheadBuffer(this.host, this.fold);
+    copy.text = this.text;
+    for (const key of this.#keys) copy.#keys.push(key);
+    return copy;
   }
 
   clear(): void {

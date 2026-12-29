@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'له ټولې پردې وتل: {label}',
   widgetExpandToFullscreen: 'ټولې پردې ته غځول',
   widgetExpandToFullscreenWithLabel: '{label} ټولې پردې ته غځول',
+  menuBack: 'شاته: {label}',
   skipToContent: 'منځپانګې ته ورټوپ کول',
   dashboardGridLabel: 'د ډشبورډ جال',
   dashboardCellCollisionRejected: '{label} هلته نه شي اېښودل کېدای، ځکه له بلې خانې سره ټکر لري.',

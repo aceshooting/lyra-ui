@@ -3,7 +3,10 @@ import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlAdornments } from '../../../internal/form-control/chrome.styles.js';
+import { formControlRowFill } from '../../../internal/form-control.styles.js';
 import { inputFrame } from './input-frame.styles.js';
+
+const rowFill = formControlRowFill(css`--lr-input-control-height`);
 
 export const styles = css`
   ${inputFrame}
@@ -53,12 +56,22 @@ export const styles = css`
     outline-color: var(--lr-input-time-picker-focus-ring, var(--lr-focus-ring-color));
   }
   ${formControlAdornments()}
-  /* The action keeps its full hit area across the control border in compact sizes. */
+  /* The action keeps its full hit area across the control border in compact sizes: the negative
+     margin keeps the button from adding to the row's height. Its ::before fills the row. */
   .clear-action {
+    position: relative;
     display: flex;
     align-items: center;
-    block-size: 0;
     flex: none;
+    ${rowFill}
+  }
+  .clear-action > [part='clear-button'] {
+    margin-block: -50vb;
+  }
+  .clear-action > [part='clear-button']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
   [part='clear-button'] {
     flex: 0 0 auto;

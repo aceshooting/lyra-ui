@@ -168,6 +168,55 @@ describe('attachMentionTrigger requireMatches', () => {
     } finally { dispose(); }
   });
 
+  for (const away of ['window', 'field']) {
+    it(`asks for fresh candidates after leaving the ${away} with a pending match`, async () => {
+      let asked = 0;
+      const { host, field, popover, dispose, type, press, state } = await setup({
+        ...VARIABLES, requireMatches: true, items: () => ++asked === 1 ? [] : [INPUT],
+      });
+      const view = field.ownerDocument.defaultView!;
+      try {
+        expect(type('{{in')).to.equal(false);
+        if (away === 'window') view.dispatchEvent(new Event('blur'));
+        else await focusByKeyboard(host.querySelector('button')!);
+        popover.items = [INPUT];
+        await popover.updateComplete;
+        expect(popover.open, 'late results while away').to.equal(false);
+        if (away === 'window') view.dispatchEvent(new Event('focus'));
+        else await focusByKeyboard(field);
+        expect(field.ownerDocument.activeElement === field, 'field has focus').to.equal(true);
+        expect(state(), 'caret still in the trigger').to.equal('{{in|');
+        expect(asked, 'fresh candidates on return').to.equal(2);
+        expect(type('{{inp')).to.equal(true);
+        expect(asked, 'same session').to.equal(2);
+        await press('Escape');
+        view.dispatchEvent(new Event('blur'));
+        view.dispatchEvent(new Event('focus'));
+        expect(asked, 'dismissed').to.equal(2);
+        expect(popover.open).to.equal(false);
+      } finally { dispose(); }
+    });
+  }
+
+  it('starts a new session even when focus leaves and returns in the same task', async () => {
+    let asked = 0;
+    const { host, field, dispose, type } = await setup({
+      ...VARIABLES, requireMatches: true, items: () => { asked++; return []; },
+    });
+    const dialog = host.appendChild(document.createElement('dialog'));
+    const other = dialog.appendChild(document.createElement('input'));
+    other.setAttribute('aria-label', 'Other field');
+    try {
+      type('{{in');
+      dialog.showModal();
+      expect(field.ownerDocument.activeElement === other).to.equal(true);
+      dialog.close();
+      expect(field.ownerDocument.activeElement === field).to.equal(true);
+      type('{{inp');
+      expect(asked).to.equal(2);
+    } finally { dispose(); }
+  });
+
   it('returns focus to the field when the last match goes while the list has focus', async () => {
     const { field, popover, dispose, type, press } = await setup({ ...VARIABLES, requireMatches: true });
     try {
@@ -181,14 +230,31 @@ describe('attachMentionTrigger requireMatches', () => {
     } finally { dispose(); }
   });
 
+  it('handles the first arrow on a single-line input before the new query renders', async () => {
+    const { field, popover, dispose, type } = await setup({
+      ...VARIABLES, requireMatches: true, items: [INPUT, { suggestionId: 'index', label: 'index' }],
+    }, true);
+    try {
+      expect(type('{{in')).to.equal(true);
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+      await popover.updateComplete;
+      expect(popover.activeDescendantId).to.equal(popover.listboxId + '-opt-1');
+    } finally { dispose(); }
+  });
+
   it('moves focus from a textarea into the list with the arrow keys and completes from there', async () => {
     const ITEMS = [INPUT, { suggestionId: 'invoice', label: 'invoice' }, { suggestionId: 'index', label: 'index' }];
     const { field, popover, dispose, type, state } = await setup({ ...VARIABLES, requireMatches: true, items: ITEMS });
     const focused = () => popover.shadowRoot!.activeElement?.textContent?.trim() ?? '';
     try {
       type('{{in');
+      // Both the key and an equivalent refresh arrive before the first list render.
+      const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true });
+      field.dispatchEvent(down);
+      expect(down.defaultPrevented).to.equal(true);
+      popover.items = ITEMS.map(item => ({ ...item }));
       await popover.updateComplete;
-      await sendKeys({ press: 'ArrowDown' });
+      expect(popover.activeDescendantId).to.equal(popover.listboxId + '-opt-1');
       await waitUntil(() => focused() === 'invoice', 'the second option has focus');
       await sendKeys({ press: 'ArrowDown' });
       await waitUntil(() => focused() === 'index', 'the third option has focus');
@@ -219,7 +285,10 @@ describe('attachMentionTrigger requireMatches', () => {
       caretRect: () => DOMRect.fromRect({ x: 10, y: 10, width: 0, height: 16 }),
       replaceBeforeCaret: (...edit: unknown[]) => edits.push(edit) > 0,
     });
-    const dispose = attachMentionTrigger(surface, popover, { ...VARIABLES, requireMatches: true, items: [] });
+    let asked = 0;
+    const dispose = attachMentionTrigger(surface, popover, {
+      ...VARIABLES, requireMatches: true, items: () => ++asked === 1 ? [] : [INPUT],
+    });
     try {
       await focusByKeyboard(surface);
       surface.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
@@ -227,8 +296,18 @@ describe('attachMentionTrigger requireMatches', () => {
       popover.items = [INPUT];
       await popover.updateComplete;
       expect(popover.open).to.equal(true);
+      window.dispatchEvent(new Event('blur'));
+      expect(popover.open).to.equal(false);
+      surface.dispatchEvent(new Event('lr-selection-change'));
+      window.dispatchEvent(new Event('focus'));
+      expect(asked).to.equal(2);
+      expect(popover.open).to.equal(true);
       surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
       expect(edits).to.deep.equal([[2, 'input}}', 0]]);
+      dispose();
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+      expect(asked).to.equal(2);
     } finally { dispose(); }
   });
 });

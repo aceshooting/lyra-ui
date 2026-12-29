@@ -93,6 +93,7 @@ export const styles = css`
     headingMarginBlockEnd: 'var(--lr-markdown-heading-margin-block-end, var(--lr-markdown-block-gap, var(--lr-space-s)))',
     headingLineHeight: 'var(--lr-line-height-compact)',
     headingFontWeight: 'var(--lr-markdown-heading-font-weight, var(--lr-font-weight-bold))',
+    headingLetterSpacing: 'var(--lr-markdown-heading-letter-spacing, inherit)',
     headingColor: 'var(--lr-markdown-heading-color, inherit)',
     headingFontSizes: [
       'var(--lr-markdown-heading-1-font-size, calc(var(--lr-size-1em) * 2))',
@@ -103,6 +104,7 @@ export const styles = css`
     codeFont: 'var(--lr-markdown-font-mono, var(--lr-font-mono))',
     codeFontSize: 'var(--lr-markdown-code-font-size, var(--lr-size-0-875em))',
     codeColor: 'var(--lr-markdown-code-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)))',
+    codeBorder: 'var(--lr-markdown-inline-code-border, 0)',
     codeRadius: 'var(--lr-markdown-code-radius, calc(var(--lr-radius) * 0.5))',
     codePadding: 'var(--lr-markdown-code-padding, var(--lr-size-0-125rem) var(--lr-size-0-3125rem))',
   }, {
@@ -169,12 +171,12 @@ export const styles = css`
     background: var(--lr-markdown-code-block-bg, var(--lr-markdown-code-bg, var(--lr-color-brand-quiet)));
     white-space: pre;
     overflow-wrap: normal;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overflow-inline: auto;
-    /* Paired with overflow-inline: pinning the block axis avoids a spurious vertical scrollbar
+    /* The block axis is pinned beside the inline one: that avoids a spurious vertical scrollbar
        from sub-pixel content/box mismatches on uncapped horizontally scrolling blocks. */
-    overflow-block: hidden;
+    overflow-x: var(--lr-markdown-code-block-overflow, auto);
+    overflow-y: var(--lr-markdown-code-block-overflow, hidden);
+    overflow-inline: var(--lr-markdown-code-block-overflow, auto);
+    overflow-block: var(--lr-markdown-code-block-overflow, hidden);
     /* Deliberately the *shared* --lr-code-block-* name, not a --lr-markdown- one: one tab width
        should reach every code surface in the library. A var() fallback rather than a :host
        declaration, so a page- or container-level value can reach it; lr-code-block repeats it for
@@ -201,6 +203,7 @@ export const styles = css`
   [part='content'] pre code,
   [part='code-block'] code {
     padding: 0;
+    border: 0;
     background: none;
     color: inherit;
     font-size: var(--lr-markdown-code-block-font-size, var(--lr-font-size-sm));

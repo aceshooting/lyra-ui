@@ -98,10 +98,24 @@ export function panoramaAtlas(base = '#ff0000'): string {
   ctx.fillStyle = '#ff00ff'; ctx.fillRect(0, 384, 1024, 128);
   return canvas.toDataURL('image/png');
 }
+/** Resolves when `video` presents the frame at `time`. `seeked` can come first, and until then a
+ *  canvas still receives the previous frame. The limit covers a frame that was presented already. */
+function framePresented(video: HTMLVideoElement, time: number): Promise<void> {
+  return new Promise((resolve) => {
+    const limit = setTimeout(resolve, 2000);
+    const next = (): number => video.requestVideoFrameCallback((_now, { mediaTime }) => {
+      // The fixture has 12 frames a second.
+      if (Math.abs(mediaTime - time) > 0.1) { next(); return; }
+      clearTimeout(limit); resolve();
+    });
+    next();
+  });
+}
 export async function seekNative(video: HTMLVideoElement, time: number): Promise<void> {
   expect(document.visibilityState, 'Native seeking requires a foreground test document').to.equal('visible');
   if (Math.abs(video.currentTime - time) >= 0.001) {
-    const sought = oneEvent(video, 'seeked'); video.currentTime = time; await sought;
+    const sought = oneEvent(video, 'seeked'); const presented = framePresented(video, time);
+    video.currentTime = time; await sought; await presented;
   }
   expect(video.readyState >= 2).to.equal(true); expect(Math.abs(video.currentTime - time) < 0.01).to.equal(true);
   // Let initial decoding and completed seeks reach native presentation before source sampling.

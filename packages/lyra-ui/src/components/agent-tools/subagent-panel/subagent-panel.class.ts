@@ -239,6 +239,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.onLabelLeave();
     this.suppressNextLimitAnnouncement = true;
   }
 
@@ -381,6 +382,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
   protected override updated(_changed: PropertyValues<this>): void {
     super.updated(_changed);
+    this.syncLabelTitle();
     if (this.focusedRunRowId !== undefined) {
       const row = this.runElement(this.focusedRunRowId);
       const fallback = row?.querySelector<HTMLElement>('[part="run-trigger"], [part="run-link"]') ??
@@ -545,11 +547,26 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       : nothing;
   }
 
-  private readonly titleCutLabel = (event: PointerEvent): void => {
-    const label = event.currentTarget as HTMLElement;
+  /** The label under the pointer; only this one can have a `title`. */
+  private hoveredLabel?: HTMLElement;
+
+  private readonly onLabelMove = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch') return;
+    this.hoveredLabel = event.currentTarget as HTMLElement;
+    this.syncLabelTitle();
+  };
+
+  private readonly onLabelLeave = (): void => {
+    this.hoveredLabel?.removeAttribute('title');
+    this.hoveredLabel = undefined;
+  };
+
+  private syncLabelTitle(): void {
+    const label = this.hoveredLabel;
+    if (!label) return;
     if (this.truncate && label.scrollWidth > label.clientWidth) label.title = label.textContent;
     else label.removeAttribute('title');
-  };
+  }
 
   private renderNavigationRows(runs: readonly SubagentNavigationRun[], hierarchy: OrderedRuns<SubagentNavigationRun>, depth: number) {
     return repeat(runs, (run) => run.id, (run): TemplateResult => {
@@ -574,8 +591,8 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
           <div part="run-row" class="navigation-row">
             ${href ? html`<a part="run-link" href=${href} target=${target || nothing}
               rel=${resolveGuardedRel(rel, target) ?? nothing}
-              aria-current=${selected ? 'page' : nothing}><span part="label" @pointerenter=${this.titleCutLabel}>${label}</span></a>`
-              : html`<span part="label" @pointerenter=${this.titleCutLabel}>${label}</span>`}
+              aria-current=${selected ? 'page' : nothing}><span part="label" @pointermove=${this.onLabelMove} @pointerleave=${this.onLabelLeave}>${label}</span></a>`
+              : html`<span part="label" @pointermove=${this.onLabelMove} @pointerleave=${this.onLabelLeave}>${label}</span>`}
             ${status ? this.renderStatus(status) : nothing}
             ${run.task ? html`<span part="task">${run.task}</span>` : nothing}
             ${run.model ? html`<span part="model">${run.model}</span>` : nothing}
@@ -616,7 +633,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
             tabindex=${buttonTabindex}
             @click=${(event: Event) => this.requestRunActivate(event.currentTarget as Node | null, run, runId)}
           >
-            <span part="label" @pointerenter=${this.titleCutLabel}>${run.label}</span>
+            <span part="label" @pointermove=${this.onLabelMove} @pointerleave=${this.onLabelLeave}>${run.label}</span>
             ${this.renderStatus(status)}
             ${run.task ? html`<span part="task">${run.task}</span>` : nothing}
             ${run.model ? html`<span part="model">${run.model}</span>` : nothing}

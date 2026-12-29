@@ -375,6 +375,7 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  * @cssprop [--lr-widget-label-white-space=nowrap] - Header label wrapping. Set to `normal` to allow multiple lines.
  * @cssprop [--lr-widget-header-padding=var(--lr-space-s) var(--lr-space-m)] - Header padding, defaulting to the size tier.
  * @cssprop [--lr-widget-body-padding=var(--lr-space-m)] - Body padding, defaulting to the size tier.
+ * @cssprop [--lr-widget-body-gap=normal] - Gap between the elements of the body under `fill-body`.
  * @cssprop [--lr-widget-overlay-color=var(--lr-color-overlay)] - The fullscreen scrim's color,
  *   applied to `[part="backdrop"]`.
  * @cssprop [--lr-widget-view-toggle-active-bg=var(--lr-color-brand-quiet)] - Background of the

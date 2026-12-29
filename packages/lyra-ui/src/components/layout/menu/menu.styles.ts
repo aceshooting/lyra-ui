@@ -169,6 +169,61 @@ export const styles: CSSResultGroup = [css`
     padding: var(--lr-menu-padding, var(--lr-space-xs));
     outline: none;
   }
+  /* submenu-layout="drilldown": the open level stands in its row, and everything beside that row is
+     hidden. !important, because an author's own display on a row would win over ::slotted(). */
+  :host([data-drilled]) :is([part='header'], [part='footer'], [part='back']),
+  :host([data-drilled]) ::slotted(:not([data-drilled])) {
+    display: none !important;
+  }
+  :host([data-drilled]) [part='list'] {
+    max-block-size: none;
+    /* The level slides in from outside. */
+    overflow: visible;
+    overflow-x: clip;
+    gap: 0;
+    padding: 0;
+  }
+  .submenu-surface.drill {
+    /* Wins over what an earlier placement wrote. */
+    position: static !important;
+    min-inline-size: 0;
+    max-inline-size: none;
+    max-block-size: none;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    translate: none;
+    transform: none;
+    transition: none;
+    animation: var(--_lr-motion-animation, lr-menu-drill var(--lr-transition-base));
+  }
+  .submenu-surface.drill:not(.open) {
+    display: none;
+  }
+  :host([data-returned]) [part='list'] {
+    --_lr-menu-drill-from: calc(-1 * var(--lr-size-1rem));
+    animation: var(--_lr-motion-animation, lr-menu-drill var(--lr-transition-base));
+  }
+  .submenu-surface.drill:dir(rtl) {
+    --_lr-menu-drill-from: calc(-1 * var(--lr-size-1rem));
+  }
+  :host([data-returned]) [part='list']:dir(rtl) {
+    --_lr-menu-drill-from: var(--lr-size-1rem);
+  }
+  @keyframes lr-menu-drill {
+    from {
+      opacity: 0;
+      transform: translateX(var(--_lr-menu-drill-from, var(--lr-size-1rem)));
+    }
+  }
+  [part='back'] > span {
+    display: inline-flex;
+    transform: scaleX(-1);
+  }
+  [part='back']:dir(rtl) > span {
+    transform: none;
+  }
   /* A plain <hr> divider between item groups: native <hr> already carries the implicit ARIA role
      "separator", exactly what role="menu" expects between groups of menuitem children, so no role
      attribute is needed. */
@@ -178,4 +233,4 @@ export const styles: CSSResultGroup = [css`
     margin: var(--lr-space-xs) var(--lr-space-xs);
   }
 
-`, glassIndependentRootStyles, ...glassSurfaceFor(':host(:not([data-contained]):not([data-submenu])), .submenu-surface')];
+`, glassIndependentRootStyles, ...glassSurfaceFor(':host(:not([data-contained]):not([data-submenu])), .submenu-surface:not(.drill)')];

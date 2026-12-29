@@ -19,7 +19,7 @@ import {
   resolveNamedEasing,
   type LyraMirrorAnimationName,
 } from './animation-catalog.js';
-import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, literalSetConverter, viewAccessors } from '../../../internal/converters.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 
 export {
@@ -339,6 +339,10 @@ function resolveTimingToken(
  * @since 4.0.0
  */
 export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
+  static override properties = {
+    ...viewAccessors('currentTime'),
+  };
+
   static override styles = [LyraElement.styles, styles];
 
   /** Built-in preset or consumer-registered `animation.<name>` key. */

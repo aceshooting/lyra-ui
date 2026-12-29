@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Ukončiť režim celej obrazovky: {label}',
   widgetExpandToFullscreen: 'Rozbaliť na celú obrazovku',
   widgetExpandToFullscreenWithLabel: 'Rozbaliť {label} na celú obrazovku',
+  menuBack: 'Späť: {label}',
   skipToContent: 'Preskočiť na obsah',
   dashboardGridLabel: 'Mriežka prehľadového panela',
   dashboardCellCollisionRejected: '{label} sa tam nedá umiestniť, pretože sa prekrýva s inou bunkou.',

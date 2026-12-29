@@ -24,6 +24,7 @@ import {
   blankNumberConverter,
   declaredDefaultConverter,
   optionalStringConverter,
+  viewAccessors,
 } from '../../../internal/converters.js';
 import { frameConverter } from '../../../internal/variants.js';
 import {
@@ -299,6 +300,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   /** Queue items may carry opaque host metadata. Keep each admitted source identity only while the
    *  canonical projection copies its closed row schema once, rather than deep-cloning unknown data. */
   protected static override readonly identityCollectionProperties = Object.freeze(['queue']);
+
+  static override properties = {
+    ...viewAccessors('selectionStart', 'selectionEnd', 'selectionDirection'),
+  };
 
   static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 

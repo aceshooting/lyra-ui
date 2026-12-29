@@ -33,6 +33,8 @@ it('keeps a mobile rail open for modified link navigation and closes it for ordi
     return item.shadowRoot!.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === link ||
       link.contains(item.shadowRoot!.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
   });
+  // A click aimed at a drawer that still slides in can land beside the link.
+  await Promise.all(rail.shadowRoot!.getAnimations().map(animation => animation.finished));
   await sendKeys({ down: 'Control' });
   try {
     await clickLink();

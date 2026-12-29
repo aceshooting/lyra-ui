@@ -48,8 +48,17 @@ menu's fallback name; a `label` or `aria-label` on the menu itself takes precede
   ordinary `z-index`. An enclosing menu's or `<lr-menubar>`'s `top-layer` applies too. The menu's
   own and an enclosing menu's apply live to an open submenu; the menubar's applies the next time a
   menu opens.
+
   A submenu surface stacks at its enclosing overlay's `--lr-overlay-stack-index`, falling back to
   `--lr-layer-dropdown`.
+- `submenuLayout: 'flyout' | 'drilldown' = 'flyout'` (attribute `submenu-layout`) — where submenus
+  open. `drilldown` shows a submenu in place of the rows, in the same panel, for narrow panels and
+  touch. A click, Enter, Space or the into key opens a parent row; nothing opens on hover. Focus
+  goes to the first row of the submenu. The row above it (part `back`, named after the parent row)
+  leads back, as do Escape and the out key; focus then returns to the parent row. The other rows,
+  the header and the footer of the levels above are hidden meanwhile, and closing the menu returns to
+  the first level. The outermost menu decides for all its submenus. In `<lr-dropdown>` and
+  `<lr-context-menu>`, put the rows into one `<lr-menu submenu-layout="drilldown">`.
 
 **Events:**
 
@@ -68,7 +77,7 @@ semantics or keyboard navigation. Put arbitrary content in `slot="header"` or `s
 forwards into its own menu is not covered: its default slot mirrors `sl-dropdown`'s free-form
 content.
 
-**CSS parts:** `header`, `list`, and `footer`. Root `trigger` and `popup` parts do not exist;
+**CSS parts:** `header`, `list`, `back` (the row that leads one level up in a drilldown), and `footer`. Root `trigger` and `popup` parts do not exist;
 style those on `<lr-dropdown>` when using the overlay composition.
 
 **Themeable custom properties:** the standalone menu surface and a submenu's own surface paint from
@@ -273,7 +282,9 @@ Row density hooks, also inline fallbacks: `--lr-menu-item-padding-block` (defaul
 `--lr-menu-item-details-color` (default `var(--lr-color-text-quiet)`) for `[part="details"]`, and
 `--lr-menu-item-icon-size` (default `inherit`), which sets both the font size and fixed inline/block
 box dimensions of `[part="icon"]` (remaining `auto` when unset) to size and align a slotted
-`lr-icon` or any `1em` glyph. `lr-dropdown-item`
+`lr-icon` or any `1em` glyph. `--lr-menu-item-icon-inline-size` (default
+`var(--lr-menu-item-icon-size, auto)`) sets the width of the icon column apart from the glyph, which
+stays centred in it. `lr-dropdown-item`
 reads the same row tokens.
 
 ```html

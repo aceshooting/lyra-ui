@@ -161,3 +161,16 @@ it('does not read or focus absent and disconnected sources', async () => {
   expect(await el.revealSourceCell(1, 1)).to.equal(false);
   expect(input.reads).to.deep.equal([]);
 });
+
+for (const authored of [false, true]) {
+  it(`drops the server role and label for a matrix source${authored ? ', but not an authored label' : ''}`, async () => {
+    const parent = await fixture<HTMLElement>(html`<div></div>`);
+    parent.innerHTML = `<lr-heatmap style="width:320px" role="group" data-generated-role="group" ${authored
+      ? 'aria-label="Load"' : 'aria-label="Heatmap, 0 cells" data-generated-aria-label="Heatmap, 0 cells"'}></lr-heatmap>`;
+    const el = parent.querySelector('lr-heatmap')!;
+    el.matrixSource = provider().source;
+    await ready(el);
+    expect(['role', 'aria-label', 'data-generated-role', 'data-generated-aria-label'].map(name => el.getAttribute(name)))
+      .to.deep.equal([null, authored ? 'Load' : null, null, null]);
+  });
+}

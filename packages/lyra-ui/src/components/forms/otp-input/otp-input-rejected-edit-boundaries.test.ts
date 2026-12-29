@@ -37,6 +37,16 @@ it('rejects a paste containing no accepted digits without clearing a partial cod
   expect(events).to.deep.equal([]);
 });
 
+it('preserves a partial code when the host cancels a complete paste', async () => {
+  const el = await fixture<LyraOtpInput>(html`<lr-otp-input length="4" value="12"></lr-otp-input>`);
+  const events: string[] = [];
+  for (const name of ['input', 'change', 'lr-input', 'lr-change', 'lr-complete']) el.addEventListener(name, () => events.push(name));
+  el.addEventListener('paste', event => event.preventDefault(), true);
+  paste(el.input!, '5678');
+  await el.updateComplete;
+  expect([el.value, el.input!.value, events]).to.deep.equal(['12', '12', []]);
+});
+
 it('leaves readonly paste native and preserves the submitted code', async () => {
   const form = await fixture<HTMLFormElement>(html`
     <form><lr-otp-input label="Security code" name="code" length="4" value="1234" readonly></lr-otp-input></form>

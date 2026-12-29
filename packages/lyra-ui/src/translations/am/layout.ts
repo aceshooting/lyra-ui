@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'ከሙሉ ማያ ገጽ ውጣ፦ {label}',
   widgetExpandToFullscreen: 'ወደ ሙሉ ማያ ገጽ አስፋ',
   widgetExpandToFullscreenWithLabel: '{label}ን ወደ ሙሉ ማያ ገጽ አስፋ',
+  menuBack: 'ተመለስ: {label}',
   skipToContent: 'ወደ ይዘት ዝለል',
   dashboardGridLabel: 'የዳሽቦርድ ፍርግርግ',
   dashboardCellCollisionRejected: '{label} ከሌላ ሕዋስ ጋር ስለሚደራረብ እዚያ ሊቀመጥ አይችልም።',

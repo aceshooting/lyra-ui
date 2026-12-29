@@ -227,6 +227,23 @@ export function formControlLabelTypography({
   `;
 }
 
+/**
+ * Lets a part fill its field row, so a press anywhere in the row reaches it. `height` names the
+ * token for an exact row height. While that is unset the part stretches. A length is no alignment,
+ * so once it is set the row's own centring applies and the percentage fills the row: a part that is
+ * taller than a low row then overflows it evenly.
+ */
+export const formControlRowFill = (height: CSSResult): CSSResult => css`
+  align-self: var(${height}, stretch);
+  min-block-size: 100%;
+`;
+
+/** {@link formControlRowFill} for an action, whose minimum height is its press target. */
+export const formControlRowActionFill = (height: CSSResult): CSSResult => css`
+  align-self: var(${height}, stretch);
+  block-size: calc(var(${height}) - 2 * var(--lr-border-width-thin));
+`;
+
 /** Allow form chrome to shrink and wrap within its allocated inline space. */
 export const formControlTextWrap = css`
   min-inline-size: 0;

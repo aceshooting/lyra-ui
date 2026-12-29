@@ -190,6 +190,8 @@ assistive technology.
 
 **Themeable custom properties:** `--lr-stepper-step-padding` (default `var(--lr-space-2xs)`), `--lr-stepper-step-radius` (default
 `var(--lr-radius)`) and `--lr-stepper-step-min-block-size` (default `auto`) size the step targets.
+`--lr-stepper-justify` (default `normal`) aligns the steps while they fit, for example `center` or `space-between`;
+overflowing steps stay aligned to the start.
 `--lr-stepper-step-color` (default `var(--lr-color-text-quiet)`) sets resting step text.
 
 `--lr-stepper-hover-bg` (default

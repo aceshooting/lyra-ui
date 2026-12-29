@@ -1,12 +1,13 @@
 import type { PropertyValues } from 'lit';
-import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { focusFirstAvailable, nextHostUpdateOpportunity } from '../../../internal/focus-navigation.js';
 import { closestOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { isElementNode, isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
 import { ownRegistry } from '../../../internal/definition-registry.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, isRovingTargetEnabled } from '../../../internal/list-navigation.js';
+import { FirstStopCheck } from '../../../internal/first-stop-check.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
   HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, normalizedEditTrigger, encodeKey, eventInteractiveTarget,
@@ -26,6 +27,8 @@ export function elementWithAttribute(
 }
 
 interface LoadingFocus { readonly snapshot: TableRovingFocusSnapshot; readonly holder: HTMLElement; used: boolean }
+
+const EXPANSION_PROPERTIES = ['expandedRowKeys', 'expandedContent', 'canExpand', 'expansionMode'];
 
 /** Roving tab stops and focus recovery for the header, row, and editable cell targets. */
 export class TableNavigation<T> {
@@ -124,12 +127,11 @@ export class TableNavigation<T> {
       return this.activeRowKey;
     }
     const selectedKey = this.actions.firstSelectedKey();
-    if (selectedKey !== undefined) {
-      const selected = encodeKey(selectedKey);
-      if (this.view.rowsByKey.has(selected)) return selected;
-    }
+    const selected = selectedKey === undefined ? undefined : encodeKey(selectedKey);
     const first = this.view.renderedEntries()[0];
-    return first ? encodeKey(first.key) : null;
+    const preferred = selected !== undefined && this.view.rowsByKey.has(selected) ? selected : first ? encodeKey(first.key) : null;
+    const shown = this.#shownRow;
+    return shown && shown.instead === preferred && this.view.rowsByKey.has(shown.key) ? shown.key : preferred;
   }
 
   /** Capture focus before keyed DOM moves. Nested controls and persistent editors own their focus
@@ -148,8 +150,11 @@ export class TableNavigation<T> {
       return;
     }
 
-    if (!this.view.rowsChanged(changed)) return;
-    this.#rovingFocusSnapshot = this.#snapshotRowFocus(active);
+    const rowsChanged = this.view.rowsChanged(changed);
+    if (!rowsChanged && !EXPANSION_PROPERTIES.some((name) => changed.has(name))) return;
+    const snapshot = this.#snapshotRowFocus(active);
+    // Expansion takes controls away, never a row or a data cell.
+    if (rowsChanged || snapshot?.kind === 'control') this.#rovingFocusSnapshot = snapshot;
   }
 
   #snapshotRowFocus(active: HTMLElement): TableRovingFocusSnapshot | null {
@@ -160,7 +165,7 @@ export class TableNavigation<T> {
     const index = this.#bodyRows().findIndex((candidate) => candidate.dataset['rowKey'] === key);
     if (index < 0) return null;
     if (active !== row && active !== cell) {
-      return { kind: 'control', key, index, targetKey: null, element: active, counterpart: this.#counterpartOf(active, row) };
+      return { kind: 'control', key, index, targetKey: null, element: active, counterpart: this.#counterpartOf(active, row), expanded: row.hasAttribute('data-expanded-row-key') };
     }
     const columnKey = cell?.dataset['colKey'];
     return cell && columnKey !== undefined
@@ -174,13 +179,16 @@ export class TableNavigation<T> {
 
   /** Finds the control of the same kind at the same place of the same column in another row. */
   #counterpartOf(control: HTMLElement, row: HTMLElement): (other: HTMLElement) => HTMLElement | undefined {
-    const position = [...row.children].findIndex((cell) => cell.contains(control));
-    const kind = (element: Element): string => `${element.getAttribute('part')} ${element.className}`;
-    const own = kind(control);
-    const alike = (cells: Element): HTMLElement[] =>
-      [...(cells.children[position]?.querySelectorAll<HTMLElement>(control.localName) ?? [])].filter((element) => kind(element) === own);
-    const ordinal = alike(row).indexOf(control);
-    return (other) => row.hasAttribute('data-row-key') ? alike(other)[ordinal] : undefined;
+    const own = ([...row.children] as HTMLElement[]).find((cell) => cell.contains(control))!;
+    const column = own.dataset['colKey'];
+    const cellOf = (other: HTMLElement): HTMLElement | undefined => ([...other.children] as HTMLElement[]).find((cell) =>
+      cell.dataset['colKey'] === column && (column !== undefined || cell.getAttribute('part') === own.getAttribute('part')));
+    const kind = (element: Element): string => `${element.getAttribute('part')} ${element.getAttribute('class')}`;
+    const wanted = kind(control);
+    const alike = (cell: HTMLElement | undefined): HTMLElement[] =>
+      [...(cell?.querySelectorAll<HTMLElement>(control.localName) ?? [])].filter((element) => kind(element) === wanted);
+    const ordinal = alike(own).indexOf(control);
+    return (other) => alike(cellOf(other))[ordinal];
   }
 
   /** Resolves the captured key against the new controlled collection before render, so the new
@@ -200,6 +208,7 @@ export class TableNavigation<T> {
   /** Restores only focus that the current render displaced. If another internal control or an
    * outside element owns focus now, the snapshot is discarded instead of stealing it back. */
   restoreFocus(): void {
+    this.#checkStops();
     const snapshot = this.#rovingFocusSnapshot;
     this.#rovingFocusSnapshot = null;
     if (snapshot === null) return;
@@ -228,19 +237,36 @@ export class TableNavigation<T> {
     this.focusRowNear(snapshot.targetKey, snapshot.index);
   }
 
-  /** After a render moved, replaced or removed a focused control: the same control in its row or,
-   *  without that row, in the nearest later and then earlier row. */
-  #restoreControlFocus({ element, key, index, counterpart, loaded }: TableRovingFocusSnapshot): void {
-    if (shadowFocusTarget(this.host) === element && closestOf(element, 'tbody')) return;
+  /** Counts the calls below; a later one replaces what an earlier one still waits for. */
+  #controlRestores = 0;
+
+  /** After a render moved, replaced, disabled or removed a focused control: the same control in its
+   *  row or, without that row, in the nearest later and then earlier row, else the nearest row. */
+  #restoreControlFocus({ element, key, index, counterpart, expanded, loaded }: TableRovingFocusSnapshot): void {
+    const turn = ++this.#controlRestores;
+    if (this.#holdsFocus(element)) return;
     const rows = this.#bodyRows();
     const own = rows.find((row) => row.dataset['rowKey'] === key);
-    for (const row of own ? [own] : [...rows.slice(index), ...rows.slice(0, index).reverse()]) {
-      if (!focusFirstAvailable([counterpart!(row)])) continue;
-      this.activeRowKey = row.dataset['rowKey']!;
+    const panel = expanded && own ? elementWithAttribute(this.host, 'tbody tr[data-expanded-row-key]', 'data-expanded-row-key', key) : null;
+    const places = expanded ? [panel] : own ? [own] : [...rows.slice(index), ...rows.slice(0, index).reverse()];
+    for (const place of places) {
+      if (!place || !focusFirstAvailable([counterpart!(place)])) continue;
+      this.activeRowKey = place.dataset['rowKey'] ?? key;
       return;
     }
-    // Whatever replaced the control in its row, such as a confirmation, places the focus itself.
-    if (!own || loaded) this.focusRowNear(key, index);
+    if (loaded || !(expanded ? panel : own)) {
+      this.focusRowNear(key, index);
+      return;
+    }
+    // What replaced the control in its row, such as a confirmation, may still place the focus itself.
+    const { ownerDocument } = this.host;
+    void nextHostUpdateOpportunity(ownerDocument).then(() => nextHostUpdateOpportunity(ownerDocument)).then(() => {
+      if (turn === this.#controlRestores && this.host.isConnected && !this.#holdsFocus(element) && mayRestoreHostFocus(this.host, element)) this.focusRowNear(key, index);
+    });
+  }
+
+  #holdsFocus(control: HTMLElement): boolean {
+    return shadowFocusTarget(this.host) === control && closestOf(control, 'tbody') !== null && !matchesOf(control, ':disabled');
   }
 
   #holdLoadingFocus(snapshot: TableRovingFocusSnapshot, holder: HTMLElement): void {
@@ -338,12 +364,11 @@ export class TableNavigation<T> {
     }
 
     const availableRows = this.#availableRows();
-    const lastRow = availableRows[availableRows.length - 1];
+    const lastRow = this.#reachable(availableRows, availableRows.length - 1, -1);
     if (lastRow && tryFocusElement(lastRow)) return;
 
     if (focusScrollRegion()) return;
-    const header = this.visibleHeaders()[0];
-    if (header) this.#focusHeader(header);
+    this.#focusHeader(this.#reachable(this.visibleHeaders(), 0, 1));
   }
 
   /** Rows emptied under focus remove the whole grid (the no-rows state has no header to take it):
@@ -389,7 +414,7 @@ export class TableNavigation<T> {
       this.#focusRow(row);
       return;
     }
-    const header = this.visibleHeaders()[0];
+    const header = this.#reachable(this.visibleHeaders(), 0, 1);
     if (header) {
       this.#focusHeader(header);
       return;
@@ -424,8 +449,60 @@ export class TableNavigation<T> {
   /** Exclude priority-hidden and inert headers from the roving tab stop. */
   visibleHeaders(): HTMLElement[] {
     return [...(this.host.renderRoot?.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR) ?? [])].filter(
-      (el) => el.offsetParent !== null && isRovingTargetAvailable(el)
+      (el) => el.offsetParent !== null && isRovingTargetEnabled(el)
     );
+  }
+
+  /** The nearest member from `index` on, in direction `step`, that can hold focus. The lists only
+   *  filter by attributes; computed styles are read for the member focus is about to land on. */
+  #reachable(items: readonly HTMLElement[], index: number, step: 1 | -1): HTMLElement | null {
+    let at = index;
+    while (items[at] && !isRovingTargetAvailable(items[at]!)) at += step;
+    return items[at] ?? null;
+  }
+
+  #nearest(items: readonly HTMLElement[], index: number): HTMLElement | null {
+    return this.#reachable(items, index, 1) ?? this.#reachable(items, index, -1);
+  }
+
+  /** The row that holds the tab stop for the preferred row `instead` of which it was chosen. */
+  #shownRow: { readonly instead: string; readonly key: string } | null = null;
+  #checkedStops = '';
+  /** The render chooses both tab stops without reading styles; a stop on a hidden header or row
+   *  moves to the nearest one that is shown. */
+  readonly #firstStops = new FirstStopCheck(() => {
+    const { host } = this;
+    if (!host.isConnected) return false;
+    const header = this.#stop<HTMLTableCellElement>(HEADER_CELL_SELECTOR);
+    if (header && !isRovingTargetAvailable(header)) {
+      const headers = [...host.renderRoot.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR)];
+      const next = this.#nearest(headers, headers.indexOf(header));
+      if (next) this.activeColKey = next.dataset['colKey']!;
+    }
+    const row = this.#stop<HTMLTableRowElement>('tbody tr[data-row-key]');
+    if (row && !isRovingTargetAvailable(row)) {
+      const rows = [...host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+      const key = this.#nearest(rows, rows.indexOf(row))?.dataset['rowKey'];
+      if (key !== undefined) {
+        if (this.activeRowKey === null) this.#shownRow = { instead: row.dataset['rowKey']!, key };
+        else this.#rowKey = key;
+        this.#patchRovingTabStop('tbody tr[data-row-key]', 'data-row-key', key);
+      }
+    }
+    return true;
+  });
+
+  #stop<E extends HTMLElement>(selector: string): E | null {
+    return this.host.renderRoot.querySelector<E>(`${selector}[tabindex="0"]`);
+  }
+
+  /** Checks again when a stop changes or moves, because a style can depend on the position. */
+  #checkStops(): void {
+    const header = this.#stop<HTMLTableCellElement>(HEADER_CELL_SELECTOR);
+    const row = this.#stop<HTMLTableRowElement>('tbody tr[data-row-key]');
+    const stops = JSON.stringify([header?.dataset['colKey'], header?.cellIndex, row?.dataset['rowKey'], row?.sectionRowIndex]);
+    this.#firstStops.request(this.host.ownerDocument, stops !== this.#checkedStops);
+    this.#checkedStops = stops;
   }
 
   #focusHeader(el: HTMLElement | null): void {
@@ -478,36 +555,35 @@ export class TableNavigation<T> {
     const index = headers.indexOf(th);
     if (index < 0) return;
     // Native tables mirror column order under RTL. Swap horizontal keys to follow visual order.
-    const rtl = isRtl(this.host);
+    const forwardKey = isRtl(this.host) ? 'ArrowLeft' : 'ArrowRight';
     switch (e.key) {
       case 'ArrowLeft':
+      case 'ArrowRight': {
         e.preventDefault();
-        this.#focusHeader(headers[rtl ? Math.min(headers.length - 1, index + 1) : Math.max(0, index - 1)]!);
+        const step = e.key === forwardKey ? 1 : -1;
+        this.#focusHeader(this.#reachable(headers, index + step, step) ?? th);
         return;
-      case 'ArrowRight':
-        e.preventDefault();
-        this.#focusHeader(headers[rtl ? Math.max(0, index - 1) : Math.min(headers.length - 1, index + 1)]!);
-        return;
+      }
       case 'Home':
         e.preventDefault();
-        this.#focusHeader(headers[0]!);
+        this.#focusHeader(this.#reachable(headers, 0, 1));
         return;
       case 'End':
         e.preventDefault();
-        this.#focusHeader(headers[headers.length - 1]!);
+        this.#focusHeader(this.#reachable(headers, headers.length - 1, -1));
         return;
       case 'PageUp':
       case 'PageDown': {
         const rows = this.#availableRows();
         e.preventDefault();
-        this.#focusRow(rows[e.key === 'PageUp' ? 0 : Math.min(rows.length - 1, this.view.pageSize() - 1)] ?? null);
+        this.#focusPagedRow(rows, e.key === 'PageUp' ? 0 : Math.min(rows.length - 1, this.view.pageSize() - 1), 1);
         return;
       }
       case 'ArrowDown': {
         e.preventDefault();
         const rows = this.#availableRows();
         const key = this.focusedRowKey();
-        this.#focusRow(rows.find((r) => r.dataset['rowKey'] === key) ?? rows[0] ?? null);
+        this.#focusRow(this.#nearest(rows, Math.max(0, rows.findIndex((r) => r.dataset['rowKey'] === key))));
         return;
       }
       default:
@@ -515,8 +591,13 @@ export class TableNavigation<T> {
     }
   }
 
+  /** Paging lands on `index`, past hidden rows in its direction, else on the last row before them. */
+  #focusPagedRow(rows: readonly HTMLElement[], index: number, step: 1 | -1): void {
+    this.#focusRow(this.#reachable(rows, index, step) ?? this.#reachable(rows, index, step === 1 ? -1 : 1));
+  }
+
   #availableRows(): HTMLElement[] {
-    return [...this.host.renderRoot.querySelectorAll<HTMLElement>('[data-row-key]')].filter((element) => isRovingTargetAvailable(element));
+    return [...this.host.renderRoot.querySelectorAll<HTMLElement>('[data-row-key]')].filter((element) => isRovingTargetEnabled(element));
   }
 
   /** Only a focusable double-click cell itself can own an edit key, never its descendants. */
@@ -532,7 +613,7 @@ export class TableNavigation<T> {
   /** Follow DOM order, skipping priority-hidden and inert cells. */
   #editableCellsInRow(tr: HTMLElement): HTMLElement[] {
     return [...tr.querySelectorAll<HTMLElement>(':is(td, th[scope="row"])[data-editable]')].filter(
-      (td) => td.offsetParent !== null && isRovingTargetAvailable(td)
+      (td) => td.offsetParent !== null && isRovingTargetEnabled(td)
     );
   }
 
@@ -561,32 +642,35 @@ export class TableNavigation<T> {
       case 'PageUp':
       case 'PageDown': {
         e.preventDefault();
-        const step = this.view.pageSize();
-        const next = finiteInteger(index + (e.key === 'PageDown' ? step : -step), index, 0, bodyRows.length - 1);
-        this.#focusRow(bodyRows[next]!);
+        const step = e.key === 'PageDown' ? 1 : -1;
+        const next = finiteInteger(index + step * this.view.pageSize(), index, 0, bodyRows.length - 1);
+        this.#focusPagedRow(bodyRows, next, step);
         return;
       }
       case 'ArrowDown':
         e.preventDefault();
-        this.#focusRow(bodyRows[Math.min(bodyRows.length - 1, index + 1)]!);
+        this.#focusRow(this.#reachable(bodyRows, index + 1, 1) ?? tr);
         return;
-      case 'ArrowUp':
+      case 'ArrowUp': {
         e.preventDefault();
-        if (index === 0) {
-          const headers = this.visibleHeaders();
-          const key = this.focusedColKey();
-          this.#focusHeader(headers.find((h) => h.dataset['colKey'] === key) ?? headers[0] ?? null);
-        } else {
-          this.#focusRow(bodyRows[index - 1]!);
+        const above = this.#reachable(bodyRows, index - 1, -1);
+        if (above) {
+          this.#focusRow(above);
+          return;
         }
+        const headers = this.visibleHeaders();
+        const key = this.focusedColKey();
+        const column = Math.max(0, headers.findIndex((h) => h.dataset['colKey'] === key));
+        this.#focusHeader(this.#nearest(headers, column));
         return;
+      }
       case 'Home':
         e.preventDefault();
-        this.#focusRow(bodyRows[0]!);
+        this.#focusRow(this.#reachable(bodyRows, 0, 1));
         return;
       case 'End':
         e.preventDefault();
-        this.#focusRow(bodyRows[bodyRows.length - 1]!);
+        this.#focusRow(this.#reachable(bodyRows, bodyRows.length - 1, -1));
         return;
       default:
         return;
@@ -605,17 +689,17 @@ export class TableNavigation<T> {
     e.preventDefault();
     const forward = e.key === (isRtl(this.host) ? 'ArrowLeft' : 'ArrowRight');
     if (cell === null) {
-      (forward ? cells[0] : cells[cells.length - 1])?.focus();
+      (forward ? this.#reachable(cells, 0, 1) : this.#reachable(cells, cells.length - 1, -1))?.focus();
       return;
     }
     const index = cells.indexOf(cell.element);
     if (forward) {
-      cells[index + 1]?.focus();
-    } else if (index <= 0) {
-      this.#focusRow(tr);
-    } else {
-      cells[index - 1]?.focus();
+      this.#reachable(cells, index + 1, 1)?.focus();
+      return;
     }
+    const previous = this.#reachable(cells, index - 1, -1);
+    if (previous) previous.focus();
+    else this.#focusRow(tr);
   }
 
   beforeUpdate(changed: PropertyValues): void {

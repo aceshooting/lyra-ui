@@ -959,7 +959,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   }
 
   private onKeyPaste(index: number, event: ClipboardEvent): void {
-    if (isLiveDisabled(this) || this.readonly) return;
+    if (event.defaultPrevented || isLiveDisabled(this) || this.readonly) return;
     const row = this._rows[index];
     if (!row || row.readonly || row.key.trim().length > 0) return;
     const pasted = event.clipboardData?.getData('text/plain') ?? '';
@@ -1060,7 +1060,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   }
 
   private onRowKeyDown(index: number, event: KeyboardEvent): void {
-    if (isLiveDisabled(this) || this.readonly || !this.reorderable) return;
+    if (event.defaultPrevented || isLiveDisabled(this) || this.readonly || !this.reorderable) return;
     if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
     if (event.key === 'ArrowUp') {
       if (index > 0) {

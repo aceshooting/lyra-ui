@@ -55,7 +55,7 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
   'lr-pdf-viewer': ['pdfjs-dist'],
   'lr-pie-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
   'lr-polar-area-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
-  'lr-pptx-viewer': ['@aiden0z/pptx-renderer'],
+  'lr-pptx-viewer': ['@aiden0z/pptx-renderer', 'dompurify'],
   'lr-qr-code': ['qrcode'],
   'lr-radar-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
   'lr-rag-answer': ['dompurify', 'katex', 'marked', 'shiki'],

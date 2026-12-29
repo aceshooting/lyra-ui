@@ -15,6 +15,7 @@ import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { OverlayAnchorIdentity } from '../../../internal/overlay-shared.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
@@ -513,6 +514,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   /** The popover that `openAccentPicker(anchor)` opened at an element outside this panel. */
   private anchoredPopover?: LyraPopover | undefined;
+  private readonly accentAnchor = new OverlayAnchorIdentity();
   private lightDomObserver?: MutationObserver;
   private lightDomObserverSubtree = false;
   private styleChangeView?: Window;
@@ -576,6 +578,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.lightDomObserver = undefined;
     this.lightDomObserverSubtree = false;
     this.unbindOwnerStyleListeners();
+    const popover = this.anchoredPopover;
+    this.releaseAnchoredPopover();
+    void popover?.hide({ focusTrigger: false });
     super.disconnectedCallback();
   }
 
@@ -1351,6 +1356,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private releaseAnchoredPopover(): void {
     const popover = this.anchoredPopover;
     this.anchoredPopover = undefined;
+    this.accentAnchor.stop();
     this.removeAttribute('data-accent-only');
     if (!popover) return;
     popover.removeAttribute('data-anchored');
@@ -1361,9 +1367,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    * Opens the accent popover of `layout="launcher"` and moves focus to the gemstones; with
    * `launcher-collapse="compact"` it opens the design dialog that holds them. With `anchor`, an
    * element such as the trigger of an overflow menu, the popover opens beside that element, also while
-   * the panel itself is hidden, and closing returns focus there. The anchor must stay rendered, and the
-   * panel must not sit in a hidden ancestor. Resolves to whether the popover opened: `false` while
-   * disabled, in the panel layout and without the `accent` axis.
+   * the panel itself is hidden, and closing returns focus there. The popover closes when the panel or
+   * the anchor leaves the document. The panel must not sit in a hidden ancestor. Resolves to whether the
+   * popover opened: `false` while disabled, in the panel layout, without the `accent` axis, and when the
+   * anchor, or without one the panel's own button, is not visible.
    */
   async openAccentPicker(anchor?: HTMLElement | null): Promise<boolean> {
     await this.updateComplete;
@@ -1371,18 +1378,27 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       this.launcherCollapse === 'compact' ? '.design-popover' : '.accent-popover',
     );
     if (!popover || this.disabled || !this.isConnected || !parseAxes(this.axes).includes('accent')) return false;
+    const target = anchor ?? popover.querySelector<HTMLElement>('[slot="trigger"]');
+    // An element without a box would put the popover in the corner of the window.
+    if (!target?.isConnected || !target.getClientRects().length ||
+        getComputedStyle(target).visibility !== 'visible') return false;
     if (anchor) {
       if (this.anchoredPopover !== popover) this.releaseAnchoredPopover();
       this.anchoredPopover = popover;
       popover.anchor = anchor;
       popover.toggleAttribute('data-anchored', true);
-      const { display, visibility } = getComputedStyle(this);
-      if (display === 'none' || visibility !== 'visible') this.toggleAttribute('data-accent-only', true);
-      await popover.updateComplete;
-    }
-    await popover.show({ returnFocusTo: anchor });
+      this.accentAnchor.observe(this, anchor, '', () => popover.anchor, (removed) => {
+        if (removed) void popover.hide();
+      });
+      if (!this.hasAttribute('data-accent-only')) {
+        const { display, visibility } = getComputedStyle(this);
+        if (display === 'none') this.setAttribute('data-accent-only', 'undisplayed');
+        else if (visibility !== 'visible') this.setAttribute('data-accent-only', 'invisible');
+      }
+    } else this.releaseAnchoredPopover();
+    await popover.show({ returnFocusTo: target });
     if (!popover.open) {
-      if (anchor) this.releaseAnchoredPopover();
+      if (this.anchoredPopover === popover) this.releaseAnchoredPopover();
       return false;
     }
     await this.updateComplete;

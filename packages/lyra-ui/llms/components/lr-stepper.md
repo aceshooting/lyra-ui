@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 10 parts, 34 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 10 parts, 35 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `step`: `--lr-stepper-current-font-weight`; `step-check`: `--lr-stepper-check-color`; `step-index`: `--lr-stepper-current-index-bg`, `--lr-stepper-index-bg`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -207,6 +207,8 @@ assistive technology.
 
 **Themeable custom properties:** `--lr-stepper-step-padding` (default `var(--lr-space-2xs)`), `--lr-stepper-step-radius` (default
 `var(--lr-radius)`) and `--lr-stepper-step-min-block-size` (default `auto`) size the step targets.
+`--lr-stepper-justify` (default `normal`) aligns the steps while they fit, for example `center` or `space-between`;
+overflowing steps stay aligned to the start.
 `--lr-stepper-step-color` (default `var(--lr-color-text-quiet)`) sets resting step text.
 
 `--lr-stepper-hover-bg` (default

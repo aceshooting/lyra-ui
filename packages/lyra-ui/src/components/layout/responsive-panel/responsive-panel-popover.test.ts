@@ -4,11 +4,13 @@ import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { pageOverflow } from '../../../../test/scroll-lock-state.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
 import '../../lr-responsive-panel.js';
 import type { LyraResponsivePanel } from '../../lr-responsive-panel.js';
 
 const view = { width: window.innerWidth, height: window.innerHeight };
 afterEach(async () => {
+  __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
   await resetMouse();
   if (window.innerWidth !== view.width) await setViewport(view);
 });
@@ -175,6 +177,94 @@ describe('<lr-responsive-panel shape="popover">', () => {
     await placed(panel);
     await waitUntil(() => Math.abs(part(panel, 'panel')!.getBoundingClientRect().top - other.getBoundingClientRect().bottom - 8) < 1.5);
     expect(other.hasAttribute('aria-expanded')).to.equal(false);
+  });
+
+  it('stays open and keeps the focus when the application refuses to close', async () => {
+    const { panel, toggle, input, other } = await setup();
+    const reasons: string[] = [];
+    panel.addEventListener('lr-close-request', (event) => { reasons.push(event.detail.reason); event.preventDefault(); });
+    panel.show();
+    await panel.updateComplete;
+    await placed(panel);
+    await focusByKeyboard(input);
+    await sendKeys({ press: 'Escape' });
+    expect([panel.open, document.activeElement === input]).to.deep.equal([true, true]);
+    other.style.cssText = 'position: fixed; top: 4px; left: 4px';
+    const { x, y, width, height } = other.getBoundingClientRect();
+    await sendMouse({ type: 'click', position: [Math.round(x + width / 2), Math.round(y + height / 2)] });
+    await panel.updateComplete;
+    expect([panel.open, toggle.getAttribute('aria-expanded'), part(panel, 'panel')!.matches(':popover-open')]).to.deep.equal([true, 'true', true]);
+    expect(reasons).to.deep.equal(['escape', 'backdrop']);
+  });
+
+  for (const open of [true, false]) {
+    it(`hands the relationship to a new \`for\` control beside an anchor while ${open ? 'open' : 'closed'}`, async () => {
+      const { box, panel, toggle, other } = await setup(open ? 'open' : '');
+      panel.anchor = other;
+      await panel.updateComplete;
+      if (open) await placed(panel);
+      const states = (...controls: Element[]): (string | null)[] => controls.map((control) => control.getAttribute('aria-expanded'));
+      expect(states(toggle, other)).to.deep.equal([String(open), null]);
+      const fresh = Object.assign(document.createElement('button'), { id: 'toggle', textContent: 'Fresh' });
+      toggle.replaceWith(fresh);
+      await waitUntil(() => fresh.getAttribute('aria-expanded') === String(open), 'a replaced control');
+      expect(states(toggle)).to.deep.equal([null]);
+      const sibling = Object.assign(document.createElement('button'), { textContent: 'Sibling' });
+      box.prepend(sibling);
+      fresh.id = '';
+      sibling.id = 'toggle';
+      await waitUntil(() => sibling.getAttribute('aria-expanded') === String(open), 'a moved id');
+      expect(['aria-haspopup', 'aria-expanded', 'aria-controls'].filter((name) => fresh.hasAttribute(name))).to.deep.equal([]);
+      expect(panel.open).to.equal(open);
+    });
+  }
+
+  it('gives the focus back to a control that is shown again after the close', async () => {
+    const { panel, toggle, input } = await setup();
+    await focusByKeyboard(toggle);
+    panel.show();
+    await panel.updateComplete;
+    await placed(panel);
+    await focusByKeyboard(input);
+    toggle.style.visibility = 'hidden';
+    panel.addEventListener('lr-close', () => requestAnimationFrame(() => { toggle.style.visibility = ''; }));
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => document.activeElement === toggle);
+  });
+
+  for (const [shape, change] of [
+    ['overlay popover', () => undefined],
+    ['overlay bottom-sheet', () => setViewport({ width: 320, height: 600 })],
+    ['inline', (panel: LyraResponsivePanel) => { panel.mode = 'inline'; }],
+  ] as const) {
+    it(`gives the focus to the control when nothing had it on opening (${shape})`, async () => {
+      const { panel, toggle, input } = await setup('narrow-shape="bottom-sheet"');
+      (document.activeElement as HTMLElement | null)?.blur();
+      panel.show();
+      await panel.updateComplete;
+      await placed(panel);
+      await focusByKeyboard(input);
+      await change(panel);
+      await waitUntil(() => part(panel, 'base')!.className === shape);
+      if (shape === 'inline') panel.close();
+      else await sendKeys({ press: 'Escape' });
+      await waitUntil(() => document.activeElement === toggle);
+      expect(panel.open).to.equal(false);
+    });
+  }
+
+  it('stays in sight when it cannot be placed and the application refuses to close', async () => {
+    __setAnchoredOverlayRuntimeLoaderForTesting(() => Promise.reject(new Error('offline')));
+    const { panel } = await setup();
+    let requests = 0;
+    panel.addEventListener('lr-close-request', (event) => { requests++; event.preventDefault(); });
+    panel.show();
+    await waitUntil(() => requests === 1);
+    await panel.updateComplete;
+    const surface = part(panel, 'panel')!, { top, left, width, height } = surface.getBoundingClientRect();
+    expect([panel.open, getComputedStyle(surface).visibility, getComputedStyle(surface).position]).to.deep.equal([true, 'visible', 'fixed']);
+    expect([top, left]).to.deep.equal([0, 0]);
+    expect(Math.min(width, height)).to.be.greaterThan(0);
   });
 
   it('returns to its place after a move and gives up the control on removal', async () => {

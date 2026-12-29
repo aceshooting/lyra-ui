@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'పూర్తి తెర నుంచి బయటకు రండి: {label}',
   widgetExpandToFullscreen: 'పూర్తి తెరకు విస్తరించండి',
   widgetExpandToFullscreenWithLabel: '{label}ను పూర్తి తెరకు విస్తరించండి',
+  menuBack: 'వెనక్కి: {label}',
   skipToContent: 'విషయానికి వెళ్లండి',
   dashboardGridLabel: 'డాష్‌బోర్డ్ గ్రిడ్',
   dashboardCellCollisionRejected: 'మరో సెల్‌తో అతివ్యాప్తి అవుతున్నందున {label}ను అక్కడ ఉంచలేరు.',

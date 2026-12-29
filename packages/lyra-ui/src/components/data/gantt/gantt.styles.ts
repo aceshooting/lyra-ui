@@ -73,12 +73,17 @@ export const styles = css`
   [part='body'] {
     position: relative;
     overflow: auto;
+    /* Resolve a percentage table width against the scrollport once. The sticky
+       splitter and every row share this track, even when it overflows. */
+    display: grid;
+    grid-template-columns: calc(var(--_table) + var(--_chart));
+    --_table-track: calc(100% - var(--_chart));
     max-block-size: var(--lr-gantt-body-max-block-size, var(--lr-size-36rem));
     overscroll-behavior: contain;
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius);
   }
-  [data-grid] { position: relative; inline-size: max-content; min-inline-size: 100%; }
+  [data-grid] { grid-area: 1 / 1; position: relative; min-inline-size: 0; }
   /* Room for the last row's progress handle, whose target ends below its row in a compact chart. */
   :host([editable]) [data-grid] {
     padding-block-end: max(var(--_row) * 0.2, var(--_lr-gantt-hit) + var(--lr-size-2px) - var(--_row) * 0.5);
@@ -91,7 +96,7 @@ export const styles = css`
   :is([part='table-header'], [part='table']) {
     position: sticky; inset-inline-start: 0; z-index: var(--lr-layer-content);
     flex: none; display: grid;
-    inline-size: var(--_table);
+    inline-size: var(--_table-track);
     grid-template-columns: var(--_lr-gantt-columns);
     background: var(--lr-color-surface);
     border-inline-end: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -119,7 +124,6 @@ export const styles = css`
     isolation: isolate;
     z-index: var(--lr-layer-base);
     block-size: calc(var(--_lr-gantt-count) * var(--_row));
-    inline-size: calc(var(--_table) + var(--_chart));
   }
   [part~='row'] {
     position: absolute; inset-inline-start: 0; display: flex; inline-size: 100%;
@@ -173,7 +177,8 @@ export const styles = css`
   [part='toggle']:active { background: var(--_lr-gantt-btn-active); }
   [part='toggle'][data-expanded='true'] { transform: rotate(90deg); }
   :host(:dir(rtl)) [part='toggle'][data-expanded='false'] { transform: scaleX(-1); }
-  [part='chart'] { position: relative; flex: none; inline-size: var(--_chart); }
+  /* The progress target extends below its row. Clip only along the time axis. */
+  [part='chart'] { position: relative; flex: none; inline-size: var(--_chart); overflow-x: clip; }
   /* no-pressed-state: the timeline cell is a passive track; a press lands on a bar, which has its own pressed state. */
   [part='chart']:hover { background: ${hoverFill('transparent')}; }
   [part='lane'] {
@@ -184,7 +189,7 @@ export const styles = css`
   [part='lane']:first-child { border-block-start: 0; }
   :is([part='non-working'], [part='today-marker']) {
     position: absolute; inset-block: 0; pointer-events: none;
-    inset-inline-start: calc(var(--_table) + var(--_lr-gantt-at) * var(--_unit));
+    inset-inline-start: calc(var(--_table-track) + var(--_lr-gantt-at) * var(--_unit));
   }
   [part='non-working'] { inline-size: calc(var(--_lr-gantt-length) * var(--_unit)); background: var(--lr-gantt-non-working-bg, var(--lr-color-surface-container-low)); }
   [part='today-marker'] { z-index: var(--lr-layer-content); border-inline-start: var(--lr-border-width-medium) solid var(--lr-gantt-today-color, var(--lr-color-danger)); }
@@ -226,6 +231,8 @@ export const styles = css`
   }
   :is([part~='bar'], [part~='milestone']):active { background-image: linear-gradient(${activeFill('transparent')}, ${activeFill('transparent')}); }
   :is([part~='bar'], [part~='milestone']):focus-visible { ${focusRingInwardOffset} z-index: calc(var(--lr-layer-content) + 2); }
+  [data-bar][data-outside] { ${visuallyHidden} pointer-events: none; }
+  [part='chart']:has([data-outside]:focus-visible) { ${focusRingInwardOffset} }
   [part~='bar-selected'] { outline: var(--lr-border-width-medium) solid var(--lr-color-text); outline-offset: var(--lr-border-width-thin); }
   [part~='bar-pending'] { opacity: var(--lr-opacity-muted); outline: var(--lr-border-width-medium) dashed currentColor; outline-offset: calc(var(--lr-border-width-medium) * -1); }
   [part='progress'] {
@@ -241,6 +248,10 @@ export const styles = css`
   }
   [part~='bar-summary'] [part='bar-label'], [part~='milestone'] [part='bar-label'] {
     position: absolute; inset-inline-start: 100%; color: var(--lr-color-text); overflow: visible;
+  }
+  /* At the last date there is no space for an external label. */
+  [part~='bar'][data-at-end] [part='bar-label'] {
+    position: relative; inset-inline-start: auto; color: inherit; overflow: hidden;
   }
   [part~='milestone'] [part='bar-label'] { transform: rotate(-45deg); transform-origin: 0 50%; }
   :host(:dir(rtl)) [part~='milestone'] [part='bar-label'] { transform-origin: 100% 50%; }
@@ -281,8 +292,8 @@ export const styles = css`
 
   :host(:dir(rtl)) [part='dependencies'] { transform: scaleX(-1); }
   [part='dependencies'] {
-    position: absolute; overflow: visible; pointer-events: none; z-index: var(--lr-layer-content);
-    inset-inline-start: var(--_table);
+    position: absolute; overflow: hidden; pointer-events: none; z-index: var(--lr-layer-content);
+    inset-inline-start: var(--_table-track);
     inset-block-start: calc(var(--_lr-gantt-row) * var(--_row));
     inline-size: var(--_chart);
     block-size: calc(var(--_lr-gantt-span) * var(--_row));
@@ -294,15 +305,22 @@ export const styles = css`
   .arrow path { fill: var(--lr-gantt-dependency-color, var(--lr-color-text-quiet)); }
   .arrow.conflict path { fill: var(--lr-gantt-dependency-conflict-color, var(--lr-color-danger)); }
 
+  .splitter-track {
+    grid-area: 1 / 1; display: flex; min-inline-size: 0; pointer-events: none; z-index: var(--lr-layer-sticky);
+  }
+  /* Match the sticky table's containing block in either scroll direction. */
+  .splitter-anchor {
+    position: sticky; inset-inline-start: 0; flex: none; inline-size: var(--_table-track);
+  }
   [part='splitter'] {
-    position: absolute; inset-block: 0; z-index: var(--lr-layer-sticky);
-    inset-inline-start: calc(var(--_table) - var(--lr-space-xs));
+    position: absolute; inset-block: 0; pointer-events: auto;
+    inset-inline-end: calc(var(--lr-space-s) / -2);
     inline-size: var(--lr-space-s); min-block-size: var(--lr-icon-button-size);
     cursor: col-resize; touch-action: none; ${interactiveTransition}
   }
   [part='splitter']::before {
     content: ''; position: absolute; inset-block: 0;
-    inset-inline-start: calc((var(--lr-space-s) - var(--lr-icon-button-size)) / 2); inline-size: var(--lr-icon-button-size);
+    inset-inline-end: 0; inline-size: var(--lr-icon-button-size);
   }
   [part='splitter']:hover { background: var(--lr-gantt-splitter-hover-bg, var(--lr-color-brand-quiet)); }
   [part='splitter']:active { background: ${activeFill('var(--lr-gantt-splitter-hover-bg, var(--lr-color-brand-quiet))')}; }

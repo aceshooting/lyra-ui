@@ -3,10 +3,12 @@ import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { disabledControl } from '../../../internal/interactive-control.styles.js';
 import {
   formControlFocusHalo, formControlFieldTransition,
-  formControlRequiredMarker, formControlTextWrap, formControlTouchFontFloor,
+  formControlRequiredMarker, formControlRowFill, formControlTextWrap, formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
 import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
+
+const rowFill = formControlRowFill(css`--lr-input-control-height`);
 
 export const inputFrame = css`
   :host {
@@ -57,8 +59,7 @@ export const inputFrame = css`
   [part='input'] {
     flex: 1 1 var(--lr-size-4ch);
     min-inline-size: 0;
-    /* Fills a row with an exact height, so a press anywhere in it reaches the field. */
-    min-block-size: 100%;
+    ${rowFill}
     padding-block: var(--lr-input-padding-block, var(--_lr-input-padding-block-default));
     border: none;
     outline: none;

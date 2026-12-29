@@ -23,6 +23,7 @@ import {
   isBarredFromValidation,
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
+import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import {
   describesUnexposedRequired,
   formControlSupportingState,
@@ -660,7 +661,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
 
   private readonly onPreviewKeyDown = (event: KeyboardEvent): void => {
     if (isLiveDisabled(this) || this.readonly) return;
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isHandledOrComposingKey(event)) return;
     if (event.key === 'Enter' || event.key === ' ' || event.key === 'F2') {
       event.preventDefault();
       this.beginEdit(true);
@@ -730,7 +731,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
       event.stopPropagation();
       return;
     }
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isHandledOrComposingKey(event)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

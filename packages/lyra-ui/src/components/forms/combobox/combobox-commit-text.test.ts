@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-combobox.js';
@@ -181,6 +181,52 @@ describe('lr-combobox commit="text"', () => {
     await el.updateComplete;
     expect(el.value).to.equal('Zzz');
     await submitted;
+  });
+
+  for (const write of ['none', 'value', 'inputValue'] as const) {
+    it(`retires refused text on blur without repeating the request (listener write: ${write})`, async () => {
+      const { form, el, after } = await mount();
+      el.value = 'Old';
+      await el.updateComplete;
+      const requests: unknown[] = [];
+      el.addEventListener('lr-change-request', event => {
+        requests.push(event.detail.value);
+        event.preventDefault();
+        if (write === 'value') el.value = 'Replacement';
+        if (write === 'inputValue') el.inputValue = 'Suggested';
+      });
+      await focusByKeyboard(inputOf(el));
+      const input = await typeText(el, 'New');
+      await focusByKeyboard(after);
+      await el.updateComplete;
+      const value = write === 'value' ? 'Replacement' : 'Old';
+      const displayed = input.value;
+      await focusByKeyboard(input);
+      await focusByKeyboard(after);
+      await el.updateComplete;
+      expect(requests).to.deep.equal(['New']);
+      expect(displayed).to.equal(write === 'inputValue' ? 'Suggested' : value);
+      expect([el.value, new FormData(form).get('description')]).to.deep.equal([value, value]);
+    });
+  }
+
+  it('does not submit the old value when Enter on a closed list is refused', async () => {
+    const { form, el } = await mount();
+    el.value = 'Old';
+    await el.updateComplete;
+    await focusByKeyboard(inputOf(el));
+    const input = await typeText(el, 'New');
+    key(input, 'Escape');
+    await el.updateComplete;
+    expect(el.open).to.be.false;
+    const events: string[] = [];
+    el.addEventListener('lr-change-request', event => { events.push(event.type); event.preventDefault(); });
+    form.addEventListener('submit', event => { events.push(event.type); event.preventDefault(); });
+    const enter = key(input, 'Enter');
+    await aTimeout(0); // Implicit submission is deferred until after keydown.
+    expect(events).to.deep.equal(['lr-change-request']);
+    expect(enter.defaultPrevented).to.be.true;
+    expect(el.value).to.equal('Old');
   });
 
   it('clears the value when the text is emptied and focus leaves', async () => {

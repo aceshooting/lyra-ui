@@ -155,6 +155,24 @@ for (const tag of TAGS) {
       for (const url of urls) expect(requested(url), url).to.equal(false);
     });
 
+    it('drops references of drawings to other files, keeping local ones and links', async () => {
+      const names = ['linearGradient', 'radialGradient', 'pattern', 'filter', 'textPath'];
+      const drawing = (attribute: string, target: string): string => `<svg width="9" height="9">${names
+        .map((name) => `<${name} ${attribute}="${target}"></${name}>`).join('')}<a ${attribute}="/page"><text>t</text></a></svg>`;
+      const left = async (attribute: string, target: string): Promise<(string | null)[]> => {
+        const el = mount(tag, (host) => {
+          host.withoutImages = true;
+          host.content = `<p>${drawing(attribute, target)} end</p>`;
+        });
+        const root = await rendered(el, 'end');
+        return [...root.querySelectorAll('svg > *')].map((element) => element.getAttribute(attribute));
+      };
+      for (const attribute of ['href', 'xlink:href']) {
+        expect(await left(attribute, `/file-${Date.now()}.svg#x`), attribute).to.deep.equal([...names.map(() => null), '/page']);
+        expect(await left(attribute, '#x'), attribute).to.deep.equal([...names.map(() => '#x'), '/page']);
+      }
+    });
+
     it('drops media sources and MathML glyph images', async () => {
       const urls = [beaconUrl(), beaconUrl(), beaconUrl(), beaconUrl()];
       const el = mount(tag, (host) => {

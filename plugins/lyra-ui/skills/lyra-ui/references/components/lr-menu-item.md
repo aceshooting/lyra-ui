@@ -9,6 +9,6 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 14 parts, 26 custom properties — see `lr-menu.md`
+- **Themeable via** 14 parts, 27 custom properties — see `lr-menu.md`
 - **Documented with** `lr-menu`: see [lr-menu.md](./lr-menu.md).
 - [Shared guides](../index.md#library-wide-topics)

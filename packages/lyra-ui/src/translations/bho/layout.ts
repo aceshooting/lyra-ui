@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'पूरा परदा से बाहर निकलीं: {label}',
   widgetExpandToFullscreen: 'पूरा परदा में फैलाईं',
   widgetExpandToFullscreenWithLabel: '{label} के पूरा परदा में फैलाईं',
+  menuBack: 'वापस: {label}',
   skipToContent: 'सीधा मजमून पर जाईं',
   dashboardGridLabel: 'डैशबोर्ड जाल',
   dashboardCellCollisionRejected: 'दूसर सेल पर चढ़त होखे से {label} उहाँ ना रखल जा सके।',

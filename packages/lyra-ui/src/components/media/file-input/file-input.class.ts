@@ -26,7 +26,7 @@ import { observeValidatorAttributes, runFormValidators } from '../../../internal
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { DropSessionController, fileRelativePath, isFileLike, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
-import { falseDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter, viewAccessors } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
@@ -357,6 +357,7 @@ export class LyraFileInput extends FormAssociated<
 
   static override properties = {
     files: { attribute: false, noAccessor: true },
+    ...viewAccessors('validationTarget'),
   };
 
   /** Lets the user pick or drop more than one file. Forwarded to the hidden file input's `multiple` attribute and reflects to the `multiple` attribute. */

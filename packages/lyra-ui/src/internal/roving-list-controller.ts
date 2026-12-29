@@ -1,5 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { isRovingTargetAvailable, isRovingTargetFocusable, resolveListMove } from './list-navigation.js';
+import type { RovingItemStates } from './accessibility-exposure.js';
+import { FirstStopCheck } from './first-stop-check.js';
+import { isRovingTargetAvailable, isRovingTargetEnabled, isRovingTargetFocusable, resolveListMove } from './list-navigation.js';
 
 /** What a host hands {@linkcode RovingListController}. */
 export interface RovingListOptions {
@@ -35,6 +37,7 @@ export class RovingListController implements ReactiveController {
 
   hostConnected(): void {
     this.host.addEventListener('focusin', this.onFocusIn);
+    if (this.current) this.firstStop.request(this.host.ownerDocument);
   }
 
   hostDisconnected(): void {
@@ -48,14 +51,27 @@ export class RovingListController implements ReactiveController {
   /** Re-reads the stops and writes `tabindex` so exactly the current stop is in the tab order. */
   sync(): void {
     const items = this.options.items();
+    const empty = !this.current;
     const index = this.current ? items.indexOf(this.current) : -1;
-    if (index >= 0 && this.isAvailable(items[index]!)) this.currentIndex = index;
-    else this.current = this.rehome(items);
+    if (index >= 0 && this.isEnabled(items[index]!)) this.currentIndex = index;
+    else if (this.current) this.current = this.rehome(items);
+    else this.current = this.rehome(items, (item) => this.isEnabled(item));
+    // A list filled again after it was empty starts anew.
+    if (this.current) this.firstStop.request(this.host.ownerDocument, empty);
     for (const item of items) {
       const value = item === this.current ? 0 : -1;
       if (item.tabIndex !== value || !item.hasAttribute('tabindex')) item.tabIndex = value;
     }
   }
+
+  private readonly firstStop = new FirstStopCheck(() => {
+    if (!this.current?.isConnected) return false;
+    if (!this.isAvailable(this.current)) {
+      this.current = this.rehome(this.options.items());
+      this.sync();
+    }
+    return true;
+  });
 
   /** Bind on the list (`@keydown=${roving.onKeyDown}`); keys from controls nested in a stop pass through. */
   readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -90,20 +106,28 @@ export class RovingListController implements ReactiveController {
     this.sync();
   };
 
-  private isAvailable(item: HTMLElement): boolean {
+  private isEnabled(item: HTMLElement): boolean {
     // Stop at the host: a hidden tab panel or a modal's temporary inert lease above it must not
     // strip every stop, since nothing re-syncs when that ancestor is revealed again.
-    return isRovingTargetAvailable(item, this.host) && (this.options.isAvailable?.(item) ?? true);
+    return isRovingTargetEnabled(item, this.host) && (this.options.isAvailable?.(item) ?? true);
+  }
+
+  /** Reads rendered styles, so only a moving stop asks. */
+  private isAvailable(item: HTMLElement, states?: RovingItemStates): boolean {
+    return this.isEnabled(item) && isRovingTargetAvailable(item, this.host, states,
+      () => this.options.items().filter((other) => this.isEnabled(other)));
   }
 
   /** Nearest available stop at or after the former position, then before it, then any focusable one. */
-  private rehome(items: readonly HTMLElement[]): HTMLElement | undefined {
+  private rehome(items: readonly HTMLElement[], accepts?: (item: HTMLElement) => boolean): HTMLElement | undefined {
+    const states: RovingItemStates = new Map();
+    accepts ??= (item) => this.isAvailable(item, states);
     const start = Math.min(this.currentIndex, items.length - 1);
     for (let index = Math.max(start, 0); index < items.length; index += 1) {
-      if (this.isAvailable(items[index]!)) return this.remember(items, index);
+      if (accepts(items[index]!)) return this.remember(items, index);
     }
     for (let index = start - 1; index >= 0; index -= 1) {
-      if (this.isAvailable(items[index]!)) return this.remember(items, index);
+      if (accepts(items[index]!)) return this.remember(items, index);
     }
     const fallback = items.findIndex(item => isRovingTargetFocusable(item, this.host));
     return fallback < 0 ? undefined : this.remember(items, fallback);

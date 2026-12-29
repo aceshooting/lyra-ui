@@ -61,6 +61,21 @@ describe('<lr-toggle-group>', () => {
     await resetMouse();
   });
 
+  it('keeps the previous tab stop for group activation when a toggle click is canceled', async () => {
+    const group = await mount(html`<lr-toggle-group label="Formatting">
+      <lr-toggle value="bold">Bold</lr-toggle>
+      <lr-toggle value="italic">Italic</lr-toggle>
+    </lr-toggle-group>`);
+    const toggles = owned(group);
+    toggles[1]!.addEventListener('click', event => event.preventDefault(), { capture: true, once: true });
+    toggles[1]!.click();
+    await settle();
+    expect(pressed(toggles)).to.deep.equal([]);
+    group.click();
+    await settle();
+    expect(pressed(toggles)).to.deep.equal(['bold']);
+  });
+
   it('renders a named role=group base, by host aria-label presence and then by label', async () => {
     const group = await mount(html`<lr-toggle-group aria-label="Formatting" label="Fallback">
       <lr-toggle value="bold">Bold</lr-toggle>

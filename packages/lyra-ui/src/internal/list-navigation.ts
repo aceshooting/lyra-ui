@@ -1,10 +1,11 @@
+import { isRovingItemExposed, type RovingItemStates } from './accessibility-exposure.js';
 import { composedParentElement } from './active-element.js';
 import { isAriaTrue } from './aria-values.js';
 import { positionIndex } from './keyed-index.js';
 import { isModifiedOrComposingKey } from './key-guards.js';
 import { finiteCount } from './numbers.js';
 import { MAX_RENDERED_OPTION_ROWS } from './option-selection.js';
-import { attributeOf, hasAttributeOf, localNameOf, matchesOf, parentElementOf } from './safe-dom-read.js';
+import { attributeOf, getRootNodeOf, hasAttributeOf, localNameOf, matchesOf, nodeTypeOf, parentElementOf } from './safe-dom-read.js';
 
 export interface ListMoveOptions {
   count: number;
@@ -86,14 +87,29 @@ export function isInertInComposedTree(element: Element): boolean {
   return false;
 }
 
-/** Common availability baseline; callers may add widget-specific guards. Hidden and inert
+/** Common baseline by attributes only, for checks on every update; callers may add widget-specific guards. Hidden and inert
  *  ancestors are checked across shadow boundaries. A widget that lives inside a container with
  *  its own transient hidden/inert phase (a popup still waiting to be positioned) passes itself as
  *  `boundary`: the walk stops after that element, so the widget can still settle its roving stop
  *  while the container is between states and the container focuses it once it is shown. */
-export function isRovingTargetAvailable(element: HTMLElement | SVGElement, boundary?: Element): boolean {
+export function isRovingTargetEnabled(element: HTMLElement | SVGElement, boundary?: Element): boolean {
   if (isAriaTrue(attributeOf(element, 'aria-disabled'))) return false;
   return isRovingTargetFocusable(element, boundary);
+}
+
+/** Whether a roving stop can move to `element`: {@link isRovingTargetEnabled}, and it is rendered
+ *  within `boundary`, by default the component whose shadow root holds it. Reads computed styles,
+ *  so ask for it when a stop moves, not on every update; `states` shares the reads of one pass and
+ *  `items` lists its enabled items (see {@link isRovingItemExposed}). */
+export function isRovingTargetAvailable(
+  element: HTMLElement | SVGElement, boundary?: Element, states?: RovingItemStates, items?: () => readonly Element[],
+): boolean {
+  if (!isRovingTargetEnabled(element, boundary)) return false;
+  const root = getRootNodeOf(element);
+  // A removed link is a root too, and its `host` is a string.
+  const host = nodeTypeOf(root) === 11 ? (root as Partial<ShadowRoot>).host : undefined;
+  const owner = boundary ?? host ?? composedParentElement(element);
+  return isRovingItemExposed(element, owner, states, { ariaDisabled: false, ...(items ? { items } : {}) });
 }
 
 /** Disabled by its own property, by its attribute before a custom element upgrades, or by an

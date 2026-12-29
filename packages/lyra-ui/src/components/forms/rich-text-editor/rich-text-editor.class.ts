@@ -1241,9 +1241,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private currentStop(stops: readonly RichTextToolbarStop[]): number {
-    const available = stops.map((stop) => isToolbarStopAvailable(stop));
-    if (available[this.activeTool]) return this.activeTool;
-    return available.indexOf(true);
+    if (isToolbarStopAvailable(stops[this.activeTool])) return this.activeTool;
+    return stops.findIndex((stop) => isToolbarStopAvailable(stop));
   }
 
   private releaseSlottedElement(element: HTMLElement): void {
@@ -1281,7 +1280,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     const roots = [...this.slottedRoots('toolbar-start'), ...this.slottedRoots('toolbar-end')];
     if (!Observer || !this.isConnected || roots.length === 0) return;
     const observer = new Observer((records) => this.scheduleToolbarStopSync(records.map((record) => record.target)));
-    for (const root of roots) observer.observe(root, observeStopChanges());
+    observeStopChanges(observer, roots);
     this.toolbarStopObserver = observer;
   }
 

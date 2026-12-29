@@ -236,6 +236,7 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  *   of an inline `code` span.
  * @cssprop [--lr-markdown-code-radius=calc(var(--lr-radius) * 0.5)] - Border radius of an inline
  *   `code` span.
+ * @cssprop [--lr-markdown-inline-code-border=0] - Border shorthand of an inline `code` span.
  * @cssprop [--lr-markdown-code-font-size=var(--lr-size-0-875em)] - Font size of an inline `code` span.
  * @cssprop [--lr-markdown-code-block-bg=var(--lr-markdown-code-bg, var(--lr-color-brand-quiet))] - Plain fenced code background.
  * @cssprop [--lr-markdown-code-block-color=var(--lr-markdown-color, var(--lr-color-brand-on-quiet))] - Text color of a plain fenced `code-block`.
@@ -243,6 +244,8 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  *   fenced `code-block` surface.
  * @cssprop [--lr-markdown-code-block-radius=var(--lr-radius)] - Border radius of the fenced
  *   `code-block` surface.
+ * @cssprop --lr-markdown-code-block-overflow - `overflow` keyword of a fenced `code-block`, for both axes.
+ *   Unset, a long line scrolls inline and the block axis is hidden.
  * @cssprop [--lr-markdown-code-block-font-size=var(--lr-font-size-sm)] - Font size of the code
  *   inside a fenced `code-block`.
  * @cssprop [--lr-markdown-code-block-line-height=var(--lr-line-height-normal)] - Line height of a
@@ -268,6 +271,7 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  * @cssprop [--lr-markdown-heading-font-weight=var(--lr-font-weight-bold)] - Weight of every heading.
  * @cssprop [--lr-markdown-heading-color=inherit] - Text colour of every heading; unset, headings
  *   take the content colour (`--lr-markdown-color`).
+ * @cssprop [--lr-markdown-heading-letter-spacing=inherit] - Letter spacing of every heading.
  * @cssprop [--lr-markdown-code-color=var(--lr-markdown-color, var(--lr-color-brand-on-quiet))] - Text colour of an inline `code` span; code inside a
  *   fenced block is unaffected.
  * @cssprop [--lr-markdown-code-block-border-color=var(--lr-color-border-subtle)] - Border colour of

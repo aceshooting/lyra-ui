@@ -413,6 +413,16 @@ describe('lr-time-input segmented field', () => {
     await rtl.hide();
   });
 
+  it('keeps the previous time when the host cancels a valid paste', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input value="09:30" hour-format="24"></lr-time-input>`);
+    const events: string[] = [];
+    for (const name of ['input', 'change', 'lr-input', 'lr-change']) el.addEventListener(name, () => events.push(name));
+    el.addEventListener('paste', event => event.preventDefault(), true);
+    paste(segment(el, 'hour'), '14:25');
+    await el.updateComplete;
+    expect([el.value, events]).to.deep.equal(['09:30', []]);
+  });
+
   it('pastes a canonical time as one native-style edit and ignores invalid text', async () => {
     const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24"></lr-time-input>`);
     let input: InputEvent | undefined;

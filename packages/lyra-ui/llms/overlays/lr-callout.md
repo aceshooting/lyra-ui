@@ -98,7 +98,7 @@ authoritative only for the panel.
 `--lr-callout-gap` (default `var(--lr-space-s)` — the space between the icon, the
 content and the close action. It deliberately does _not_ vary by `size`: it separates three adjacent
 boxes rather than setting the panel's density, and shrinking it at the small tiers only crowds
-them).
+them). `--lr-callout-align` (default `flex-start`) sets `align-items` for the same three boxes.
 
 Initial content and initially distributed slots are silent. After that first render/slot
 distribution settles, heading-property changes and direct or nested default/heading-slot additions,

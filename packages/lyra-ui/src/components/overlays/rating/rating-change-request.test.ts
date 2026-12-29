@@ -22,6 +22,20 @@ describe('lr-rating change request', () => {
     });
   }
 
+  it('keeps a required rating pristine when its first change is refused', async () => {
+    const el = await fixture<LyraRating>(html`<lr-rating required label="Score"></lr-rating>`);
+    const requests: number[] = [];
+    el.addEventListener('lr-change-request', event => {
+      requests.push(event.detail.value);
+      event.preventDefault();
+    });
+    await focusByKeyboard(el);
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    expect(requests).to.deep.equal([1]);
+    expect([el.value, el.matches(':state(user-invalid)'), el.getAttribute('aria-invalid')]).to.deep.equal([0, false, 'false']);
+  });
+
   it('lets a listener veto or resolve a rating before anything commits', async () => {
     const el = await fixture<LyraRating>(html`<lr-rating label="Score" value="2"></lr-rating>`);
     const log: string[] = [];

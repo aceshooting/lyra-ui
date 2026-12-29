@@ -1,7 +1,10 @@
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { formControlRowActionFill } from '../../../internal/form-control.styles.js';
 import { css } from 'lit';
+
+const rowActionFill = formControlRowActionFill(css`--lr-input-control-height`);
 
 /**
  * `<lr-number-input>`'s stepper pair, layered on the shared `input.styles.ts` sheet.
@@ -24,7 +27,7 @@ export const styles = css`
     color: var(--lr-input-action-color, var(--lr-color-text-quiet));
     padding: var(--lr-space-xs);
     ${iconHitTarget}
-    block-size: 100%;
+    ${rowActionFill}
     line-height: var(--lr-line-height-none);
     font-size: var(--lr-input-font-size, var(--_lr-input-font-size-default));
     /* Hover/active below repaint color, and active also fills a background, so both channels

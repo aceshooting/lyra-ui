@@ -124,9 +124,9 @@ it('takes over the role, name and text a server render wrote without treating th
   el.attachShadow({ mode: 'open' });
   for (const [name, value] of [
     ['role', 'img'], ['aria-label', 'Load: offline'],
-    ['data-lr-gauge-generated-role', 'img'], ['data-lr-gauge-generated-aria-label', 'Load: offline'],
-    ['data-lr-gauge-generated-aria-description', 'Uncertain'],
-    ['data-lr-gauge-generated-aria-description-author', 'Pump 3'], ['aria-description', 'Uncertain'],
+    ['data-lr-generated-role', 'img'], ['data-lr-generated-aria-label', 'Load: offline'],
+    ['data-lr-generated-aria-description', 'Uncertain'],
+    ['data-lr-generated-aria-description-author', 'Pump 3'], ['aria-description', 'Uncertain'],
   ] as const) el.setAttribute(name, value);
   el.label = 'Load';
   el.valueText = 'offline';
@@ -135,8 +135,8 @@ it('takes over the role, name and text a server render wrote without treating th
   try {
     await el.updateComplete;
     expect(el.getAttribute('aria-description')).to.equal('Pump 3');
-    expect(el.hasAttribute('data-lr-gauge-generated-aria-description')).to.equal(false);
-    expect(el.hasAttribute('data-lr-gauge-generated-aria-description-author')).to.equal(false);
+    expect(el.hasAttribute('data-lr-generated-aria-description')).to.equal(false);
+    expect(el.hasAttribute('data-lr-generated-aria-description-author')).to.equal(false);
     el.value = 40;
     el.label = 'Pressure';
     await el.updateComplete;

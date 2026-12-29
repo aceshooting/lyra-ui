@@ -72,6 +72,7 @@ export interface LyraPanZoomEventMap {
  * @csspart zoom-in - Zoom-in button.
  * @csspart reset - Reset-to-100-percent button.
  * @cssprop [--lr-pan-zoom-min-block-size=var(--lr-size-10rem)] - Minimum viewport block size for an intrinsically sized frame.
+ * @cssprop [--lr-pan-zoom-content-inline-size=max-content] - Inline size of the content box, never below the viewport. Set `100%` for content that wraps to the viewport. A fitted `src` image keeps its own size.
  * @cssprop [--lr-pan-zoom-zoom=1] - Read-only scale written from `zoom`; set the property instead.
  * @cssprop [--lr-icon-button-bg=var(--lr-color-surface)] - Control background in the resting state.
  * @cssprop [--lr-pan-zoom-control-hover-bg=var(--lr-color-brand-quiet)] - Zoom and reset control

@@ -109,6 +109,39 @@ describe("touch scrolling and scroll-snap", () => {
     expect(Math.round(firstRect.width)).to.equal(240);
   });
 
+  for (const [direction, orientation, hint] of [
+    ['ltr', 'horizontal', '120px'],
+    ['rtl', 'horizontal', '30%'],
+    ['ltr', 'vertical', '120px'],
+  ] as const) {
+    it(`leaves room for the final ${hint} hint in a ${direction} ${orientation} carousel`, async () => {
+      const el = await carousel(html`
+        <lr-carousel dir=${direction} orientation=${orientation} aria-label="Panels"
+          style="inline-size: 400px; block-size: 400px; --slide-gap: 16px; --scroll-hint: ${hint}">
+          <div>One</div><div>Two</div><div>Three</div>
+        </lr-carousel>
+      `);
+      const viewport = viewportOf(el);
+      const last = slidesOf(el)[2]!;
+      const vertical = orientation === 'vertical';
+      const offset = () => vertical
+        ? last.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+        : Math.abs(inlineDelta(el, last));
+      const extent = vertical ? last.getBoundingClientRect().height : last.getBoundingClientRect().width;
+      const span = vertical ? viewport.clientHeight : viewport.clientWidth;
+      expect(extent, 'one page between the hints').to.be.closeTo(span - 240, 1);
+      const travel = vertical ? viewport.scrollHeight - span : viewport.scrollWidth - span;
+      expect(travel, 'both slide steps fit').to.be.closeTo(2 * (extent + 16), 1);
+      el.goToSlide(2, 'instant');
+      await el.updateComplete;
+      await waitUntil(() => Math.abs(offset() - 120) <= 1, 'last slide reaches the snap position');
+      viewport.dispatchEvent(new Event('scrollend'));
+      await el.updateComplete;
+      expect(el.currentSlide).to.equal(2);
+      expect(offset()).to.be.closeTo(120, 1);
+    });
+  }
+
   it("adopts the slide the user scrolled to and announces it once", async () => {
     const el = await sized();
     const viewport = viewportOf(el);

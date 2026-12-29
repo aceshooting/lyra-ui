@@ -155,6 +155,29 @@ it('resets the active row to the top match whenever query changes', async () => 
   expect(el.activeDescendantId).to.equal(el.listboxId + '-opt-0');
 });
 
+it('keeps the active row across equivalent snapshots and resets it for every changed field', async () => {
+  const el = await openWithItems();
+  el.query = 'team';
+  el.filter = item => 'team' in item && item.team === 'authors';
+  const items = ITEMS.map(item => ({ ...item, team: 'authors' }));
+  const changes = {
+    suggestionId: 'other', label: 'New name', description: 'Support', icon: '☆',
+    insertText: 'new', replaceTrigger: true, disabled: true, team: 'reviewers',
+  };
+  for (const [field, value] of Object.entries(changes)) {
+    el.items = items;
+    await el.updateComplete;
+    el.handleKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    el.items = items.map(({ team, ...item }) => ({ team, ...item }));
+    await el.updateComplete;
+    expect(el.activeDescendantId, 'same data in fresh objects').to.equal(el.listboxId + '-opt-1');
+    // Change a different row so clamping alone cannot account for the reset.
+    el.items = items.map((item, index) => index === 2 ? { ...item, [field]: value } : item);
+    await el.updateComplete;
+    expect(el.activeDescendantId, field).to.equal(el.listboxId + '-opt-0');
+  }
+});
+
 it('leaves modified and composing keys to the browser', async () => {
   const el = await openWithItems();
   for (const init of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }, { isComposing: true }]) {

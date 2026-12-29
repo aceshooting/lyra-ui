@@ -114,3 +114,6 @@ export function syncOwnedAriaLabel(
     target.setAttribute('aria-label', computed);
   }
 }
+
+/** On a menu whose level is covered by a submenu that opened in place, and on the row of that submenu. */
+export const DRILLED = 'data-drilled';

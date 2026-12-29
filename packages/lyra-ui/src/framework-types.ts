@@ -90,6 +90,7 @@ import type { LyraStreamingText, LyraStreamingTextEventMap } from './components/
 import type { LyraSuggestionChips, LyraSuggestionChipsEventMap } from './components/conversation/suggestion-chips/suggestion-chips.class.js';
 import type { LyraThreadList, LyraThreadListEventMap } from './components/conversation/thread-list/thread-list.class.js';
 import type { LyraTranscriptFeed, LyraTranscriptFeedEventMap } from './components/conversation/transcript-feed/transcript-feed.class.js';
+import type { LyraTranscriptMinimap, LyraTranscriptMinimapEventMap } from './components/conversation/transcript-minimap/transcript-minimap.class.js';
 import type { LyraTypingIndicator } from './components/conversation/typing-indicator/typing-indicator.class.js';
 import type { LyraUsageBadge } from './components/conversation/usage-badge/usage-badge.class.js';
 import type { LyraVoicePicker, LyraVoicePickerEventMap } from './components/conversation/voice-picker/voice-picker.class.js';
@@ -1001,6 +1002,8 @@ export interface LyraComponentTypeMap {
       | '--lr-app-rail-collapse-toggle-size'
       | '--lr-app-rail-edge-border'
       | '--lr-app-rail-footer-border'
+      | '--lr-app-rail-footer-max-block-size'
+      | '--lr-app-rail-footer-overflow'
       | '--lr-app-rail-footer-padding'
       | '--lr-app-rail-frame-border'
       | '--lr-app-rail-frame-gap'
@@ -1161,6 +1164,8 @@ export interface LyraComponentTypeMap {
       | '--lr-app-rail-item-meta-font-size'
       | '--lr-app-rail-item-min-block-size'
       | '--lr-app-rail-item-padding'
+      | '--lr-app-rail-item-padding-inline-end'
+      | '--lr-app-rail-item-padding-inline-start'
       | '--lr-app-rail-item-radius'
       | '--lr-app-rail-item-toggle-size'
       | '--lr-overlay-border'
@@ -2674,6 +2679,7 @@ export interface LyraComponentTypeMap {
       | 'lr-close-request';
     cssNames:       | '--lr-callout-actions-gap'
       | '--lr-callout-actions-message-min-size'
+      | '--lr-callout-align'
       | '--lr-callout-bg'
       | '--lr-callout-border-color'
       | '--lr-callout-close-hover-bg'
@@ -4551,10 +4557,12 @@ export interface LyraComponentTypeMap {
       | '--lr-confirm-bar-bg'
       | '--lr-confirm-bar-border-color'
       | '--lr-confirm-bar-compact-gap'
+      | '--lr-confirm-bar-compact-inline-size'
       | '--lr-confirm-bar-compact-padding'
       | '--lr-confirm-bar-denied-color'
       | '--lr-confirm-bar-heading-font-size'
       | '--lr-confirm-bar-heading-font-weight'
+      | '--lr-confirm-bar-justify'
       | '--lr-confirm-bar-radius'
       | '--lr-decision-negative-color'
       | '--lr-decision-positive-color';
@@ -4718,15 +4726,19 @@ export interface LyraComponentTypeMap {
     eventNames:       | 'lr-segment-activate-request'
       | 'lr-segment-selection-change';
     cssNames:       | '--lr-context-meter-disabled-opacity'
+      | '--lr-context-meter-gap'
       | '--lr-context-meter-legend-color'
       | '--lr-context-meter-legend-font-size'
       | '--lr-context-meter-legend-gap'
+      | '--lr-context-meter-legend-item-gap'
       | '--lr-context-meter-legend-item-padding'
       | '--lr-context-meter-legend-item-radius'
       | '--lr-context-meter-legend-item-selected-bg'
       | '--lr-context-meter-legend-item-selected-color'
+      | '--lr-context-meter-legend-margin-block-start'
       | '--lr-context-meter-legend-swatch-radius'
       | '--lr-context-meter-legend-swatch-size'
+      | '--lr-context-meter-legend-value-color'
       | '--lr-context-meter-legend-value-font-weight'
       | '--lr-context-meter-segment-color'
       | '--lr-context-meter-segment-seam-color'
@@ -4759,7 +4771,8 @@ export interface LyraComponentTypeMap {
     >;
     events: {};
     eventNames: never;
-    cssNames:       | '--lr-control-group-gap';
+    cssNames:       | '--lr-control-group-gap'
+      | '--lr-control-group-justify';
     attributeAliases: {
       'aria-label'?: LyraControlGroup['accessibleLabel'];
     };
@@ -5805,6 +5818,9 @@ export interface LyraComponentTypeMap {
       | 'lr-show'
       | 'lr-toggle';
     cssNames:       | '--hide-duration'
+      | '--lr-details-content-display'
+      | '--lr-details-content-gap'
+      | '--lr-details-content-overflow'
       | '--lr-details-content-padding-block-end'
       | '--lr-details-content-padding-block-start'
       | '--lr-details-content-padding-inline'
@@ -5815,8 +5831,11 @@ export interface LyraComponentTypeMap {
       | '--lr-details-filled-outlined-border-color'
       | '--lr-details-font-size'
       | '--lr-details-gap'
+      | '--lr-details-header-actions-align'
       | '--lr-details-header-actions-flex'
+      | '--lr-details-header-actions-justify'
       | '--lr-details-header-actions-order'
+      | '--lr-details-header-actions-padding-inline'
       | '--lr-details-header-bg'
       | '--lr-details-header-border'
       | '--lr-details-header-border-block-end'
@@ -5939,6 +5958,8 @@ export interface LyraComponentTypeMap {
       | '--lr-dialog-close-color'
       | '--lr-dialog-close-hover-bg'
       | '--lr-dialog-close-hover-color'
+      | '--lr-dialog-close-radius'
+      | '--lr-dialog-close-size'
       | '--lr-dialog-color'
       | '--lr-dialog-divider-color'
       | '--lr-dialog-header-bg'
@@ -5956,6 +5977,7 @@ export interface LyraComponentTypeMap {
       | '--lr-dialog-overlay-color'
       | '--lr-dialog-panel-bg'
       | '--lr-dialog-panel-duration'
+      | '--lr-dialog-radius'
       | '--lr-dialog-spacing'
       | '--lr-dialog-spacing-block'
       | '--lr-dialog-viewport-inset'
@@ -6551,6 +6573,8 @@ export interface LyraComponentTypeMap {
       | '--lr-dialog-close-color'
       | '--lr-dialog-close-hover-bg'
       | '--lr-dialog-close-hover-color'
+      | '--lr-dialog-close-radius'
+      | '--lr-dialog-close-size'
       | '--lr-dialog-color'
       | '--lr-dialog-divider-color'
       | '--lr-dialog-header-bg'
@@ -6568,6 +6592,7 @@ export interface LyraComponentTypeMap {
       | '--lr-dialog-overlay-color'
       | '--lr-dialog-panel-bg'
       | '--lr-dialog-panel-duration'
+      | '--lr-dialog-radius'
       | '--lr-dialog-spacing'
       | '--lr-dialog-spacing-block'
       | '--lr-dialog-viewport-inset'
@@ -6841,6 +6866,7 @@ export interface LyraComponentTypeMap {
       | '--lr-menu-item-gap'
       | '--lr-menu-item-hover-bg'
       | '--lr-menu-item-icon-color'
+      | '--lr-menu-item-icon-inline-size'
       | '--lr-menu-item-icon-size'
       | '--lr-menu-item-letter-spacing'
       | '--lr-menu-item-min-height'
@@ -11290,6 +11316,7 @@ export interface LyraComponentTypeMap {
       | '--lr-markdown-code-block-color'
       | '--lr-markdown-code-block-font-size'
       | '--lr-markdown-code-block-line-height'
+      | '--lr-markdown-code-block-overflow'
       | '--lr-markdown-code-block-padding'
       | '--lr-markdown-code-block-radius'
       | '--lr-markdown-code-color'
@@ -11316,6 +11343,7 @@ export interface LyraComponentTypeMap {
       | '--lr-markdown-heading-4-font-size'
       | '--lr-markdown-heading-color'
       | '--lr-markdown-heading-font-weight'
+      | '--lr-markdown-heading-letter-spacing'
       | '--lr-markdown-heading-margin-block-end'
       | '--lr-markdown-heading-margin-block-start'
       | '--lr-markdown-highlight-accent-bg'
@@ -11325,6 +11353,7 @@ export interface LyraComponentTypeMap {
       | '--lr-markdown-highlight-neutral-bg'
       | '--lr-markdown-highlight-success-bg'
       | '--lr-markdown-highlight-warning-bg'
+      | '--lr-markdown-inline-code-border'
       | '--lr-markdown-line-height'
       | '--lr-markdown-link-color'
       | '--lr-markdown-link-hover-color'
@@ -11419,6 +11448,7 @@ export interface LyraComponentTypeMap {
       | '--lr-markdown-code-block-color'
       | '--lr-markdown-code-block-font-size'
       | '--lr-markdown-code-block-line-height'
+      | '--lr-markdown-code-block-overflow'
       | '--lr-markdown-code-block-padding'
       | '--lr-markdown-code-block-radius'
       | '--lr-markdown-code-color'
@@ -11445,6 +11475,7 @@ export interface LyraComponentTypeMap {
       | '--lr-markdown-heading-4-font-size'
       | '--lr-markdown-heading-color'
       | '--lr-markdown-heading-font-weight'
+      | '--lr-markdown-heading-letter-spacing'
       | '--lr-markdown-heading-margin-block-end'
       | '--lr-markdown-heading-margin-block-start'
       | '--lr-markdown-highlight-accent-bg'
@@ -11454,6 +11485,7 @@ export interface LyraComponentTypeMap {
       | '--lr-markdown-highlight-neutral-bg'
       | '--lr-markdown-highlight-success-bg'
       | '--lr-markdown-highlight-warning-bg'
+      | '--lr-markdown-inline-code-border'
       | '--lr-markdown-line-height'
       | '--lr-markdown-link-color'
       | '--lr-markdown-link-hover-color'
@@ -11764,6 +11796,7 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'locale'
       | 'strings'
+      | 'submenuLayout'
       | 'topLayer',
       {}
     >;
@@ -11783,6 +11816,7 @@ export interface LyraComponentTypeMap {
       | '--lr-theme-scrollbar-gutter'
       | '--lr-theme-scrollbar-width';
     attributeAliases: {
+      'submenu-layout'?: LyraMenu['submenuLayout'];
       'top-layer'?: LyraMenu['topLayer'];
     };
   };
@@ -11831,6 +11865,7 @@ export interface LyraComponentTypeMap {
       | '--lr-menu-item-gap'
       | '--lr-menu-item-hover-bg'
       | '--lr-menu-item-icon-color'
+      | '--lr-menu-item-icon-inline-size'
       | '--lr-menu-item-icon-size'
       | '--lr-menu-item-letter-spacing'
       | '--lr-menu-item-min-height'
@@ -13439,6 +13474,7 @@ export interface LyraComponentTypeMap {
       | '--lr-icon-button-hover-border'
       | '--lr-icon-button-hover-color'
       | '--lr-icon-button-radius'
+      | '--lr-pan-zoom-content-inline-size'
       | '--lr-pan-zoom-control-hover-bg'
       | '--lr-pan-zoom-min-block-size'
       | '--lr-pan-zoom-zoom';
@@ -15429,11 +15465,13 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraReorderItemEventMap;
     eventNames:       | 'lr-move-request';
-    cssNames:       | '--lr-reorder-item-gap'
+    cssNames:       | '--lr-reorder-item-align'
+      | '--lr-reorder-item-gap'
       | '--lr-reorder-item-move-button-active-bg'
       | '--lr-reorder-item-move-button-active-color'
       | '--lr-reorder-item-move-button-hover-bg'
-      | '--lr-reorder-item-move-button-hover-color';
+      | '--lr-reorder-item-move-button-hover-color'
+      | '--lr-reorder-item-move-button-margin-block-start';
     attributeAliases: {
       'aria-label'?: LyraAttributeValue<string | null>;
     };
@@ -17511,6 +17549,7 @@ export interface LyraComponentTypeMap {
       | '--lr-stepper-index-bg'
       | '--lr-stepper-index-border'
       | '--lr-stepper-index-color'
+      | '--lr-stepper-justify'
       | '--lr-stepper-marker-size'
       | '--lr-stepper-step-color'
       | '--lr-stepper-step-gap'
@@ -17958,7 +17997,9 @@ export interface LyraComponentTypeMap {
       | '--lr-scroll-fade-size'
       | '--lr-tab-group-active-bg'
       | '--lr-tab-group-active-color'
+      | '--lr-tab-group-block-size'
       | '--lr-tab-group-body-overflow'
+      | '--lr-tab-group-gap'
       | '--lr-tab-group-hover-color'
       | '--lr-tab-group-indicator-color'
       | '--lr-tab-group-nav-bg'
@@ -17989,6 +18030,7 @@ export interface LyraComponentTypeMap {
       | '--lr-tab-group-tab-radius'
       | '--lr-tab-group-tab-selected-bg'
       | '--lr-tab-group-tab-white-space'
+      | '--lr-tab-group-tablist-gap'
       | '--lr-tab-group-tablist-justify'
       | '--lr-tab-group-tablist-wrap'
       | '--lr-tab-group-track-width'
@@ -20063,6 +20105,33 @@ export interface LyraComponentTypeMap {
       'with-timestamps'?: LyraTranscriptFeed['withTimestamps'];
     };
   };
+  'lr-transcript-minimap': {
+    element: LyraTranscriptMinimap;
+    properties: LyraElementProperties<
+      LyraTranscriptMinimap,
+      | 'accessibleLabel'
+      | 'for'
+      | 'items'
+      | 'label'
+      | 'locale'
+      | 'placement'
+      | 'showOnTouch'
+      | 'strings'
+      | 'viewport',
+      {}
+    >;
+    events: LyraTranscriptMinimapEventMap;
+    eventNames:       | 'lr-turn-select';
+    cssNames:       | '--lr-transcript-minimap-hover-inline-size'
+      | '--lr-transcript-minimap-in-view-color'
+      | '--lr-transcript-minimap-inline-size'
+      | '--lr-transcript-minimap-mark-color'
+      | '--lr-transcript-minimap-mark-size';
+    attributeAliases: {
+      'aria-label'?: LyraTranscriptMinimap['accessibleLabel'];
+      'show-on-touch'?: LyraTranscriptMinimap['showOnTouch'];
+    };
+  };
   'lr-transfer-list': {
     element: LyraTransferList;
     properties: LyraElementProperties<
@@ -20943,6 +21012,7 @@ export interface LyraComponentTypeMap {
       | '--lr-scroll-fade-size'
       | '--lr-widget-backdrop-inset'
       | '--lr-widget-bg'
+      | '--lr-widget-body-gap'
       | '--lr-widget-body-padding'
       | '--lr-widget-border-color'
       | '--lr-widget-collapse-button-hover-bg'

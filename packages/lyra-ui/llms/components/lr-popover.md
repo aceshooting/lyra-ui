@@ -201,7 +201,7 @@ If the import fails, leave the native disclosure visible and usable.
 - `fullWidthTrigger: boolean = false` (attribute `full-width-trigger`, reflected) — lays the
   trigger out at full width: the host becomes `display: block` and the `trigger` part and the
   slotted trigger element stretch to the host's inline size (a trigger in a form column or
-  sidebar). Unset, the host and trigger stay `inline-block`. It does not size the popup; pair it
+  sidebar). Unset, the host and trigger keep the width of the trigger. It does not size the popup; pair it
   with `--lr-overlay-inline-size` (or `lr-dropdown`'s `sync`) for that.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — names the popup. An authored host
   attribute wins by presence, including `aria-label=""` (whitespace-only is ignored); otherwise the property

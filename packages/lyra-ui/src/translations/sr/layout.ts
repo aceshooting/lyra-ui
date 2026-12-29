@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Изађи из приказа преко целог екрана: {label}',
   widgetExpandToFullscreen: 'Прошири преко целог екрана',
   widgetExpandToFullscreenWithLabel: 'Прошири {label} на цео екран',
+  menuBack: 'Назад: {label}',
   skipToContent: 'Пређи на садржај',
   dashboardGridLabel: 'Мрежа контролне табле',
   dashboardCellCollisionRejected: '{label} не може да се постави ту јер се преклапа са другом ћелијом.',

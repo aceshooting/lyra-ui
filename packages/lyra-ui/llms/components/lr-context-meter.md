@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 21 parts, 23 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 21 parts, 27 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-swatch`: `--lr-context-meter-segment-color`; `segment`: `--lr-context-meter-segment-color`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -160,11 +160,14 @@ is set; a presentational meter carries the bare `segment` and `legend-item` part
 **Themeable custom properties:** `--lr-context-meter-segment-color` is set per segment when its
 `color` field is supplied, and is read by both `segment` and its matching `legend-swatch` so the
 two can never disagree. `--lr-context-meter-legend-gap` accepts a row/column gap shorthand
-(default `var(--lr-space-2xs) var(--lr-space-s)`). `--lr-context-meter-legend-font-size` (default
+(default `var(--lr-space-2xs) var(--lr-space-s)`), and `--lr-context-meter-legend-margin-block-start`
+(default `var(--lr-space-xs)`) separates the legend from the track.
+`--lr-context-meter-gap` (default `var(--lr-space-xs)`) spaces the stacked parts of the bar shape and
+`--lr-context-meter-legend-item-gap` (default `var(--lr-space-2xs)`) the swatch, label and count. `--lr-context-meter-legend-font-size` (default
 `var(--lr-font-size-xs)`) and `--lr-context-meter-legend-color` (default `var(--lr-color-text-quiet)`)
 style legend text. `--lr-context-meter-legend-swatch-radius` (default `var(--lr-radius-xs)`) rounds
-the swatches, and `--lr-context-meter-legend-value-font-weight` (default `inherit`) styles the
-absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
+the swatches, and `--lr-context-meter-legend-value-font-weight` and
+`--lr-context-meter-legend-value-color` (both default `inherit`) style the absolute counts. `--lr-context-meter-legend-swatch-size` (default `var(--lr-size-0-625rem)`)
 sizes a legend chip on both axes. Pill-style legend filters take `--lr-context-meter-legend-item-padding`
 (default `0`, `var(--lr-space-2xs)` interactive), `--lr-context-meter-legend-item-radius` (default `0`,
 `var(--lr-radius-xs)` interactive), and, for a selected interactive row,

@@ -430,6 +430,7 @@ export const composition = {
   widgetExpandToFullscreen: 'Expand to fullscreen',
   widgetExpandToFullscreenWithLabel: 'Expand {label} to fullscreen',
   menuLabel: 'Menu',
+  menuBack: 'Back: {label}',
   pause: 'Pause',
   kbdEscapeVisual: 'Esc',
   kbdEscapeWord: 'Escape',

@@ -13,6 +13,15 @@ export async function assertPublicSsrInputFixtures(elementRenderers) {
     return markup.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '');
   };
 
+  const displayName = Intl.DisplayNames.prototype.of;
+  Intl.DisplayNames.prototype.of = tag => tag;
+  try {
+    const picker = await renderFixture(html`<lr-locale-picker value="ga" without-flags></lr-locale-picker>`);
+    assert.match(picker, /part="trigger-label"[^>]*>\s*<bdi[^>]*>Gaeilge<\/bdi>/, 'the server supplies a missing native name');
+  } finally {
+    Intl.DisplayNames.prototype.of = displayName;
+  }
+
   const formatted = await renderFixture(html`<lr-format-number
     locale="de" scale="si" unit="Wh" unit-separator=" " value="1234500"
     maximum-fraction-digits="2"></lr-format-number>`);
@@ -53,7 +62,7 @@ export async function assertPublicSsrInputFixtures(elementRenderers) {
   assert.match(gaugeHost, /\baria-valuenow="65"/);
   assert.match(gaugeHost, /\baria-valuetext="65% measured[^"]+"/);
   assert.match(gaugeHost, /\baria-description="Estimated by the controller"/);
-  assert.match(gaugeHost, /data-lr-gauge-generated-aria-valuetext-author="65% measured"/);
+  assert.match(gaugeHost, /data-lr-generated-aria-valuetext-author="65% measured"/);
   assert.equal(gauge.match(/<line[^>]*\bpart="threshold"/g)?.length, 2);
 
   const command = await renderFixture(html`<lr-tool-call-block

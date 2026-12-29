@@ -54,7 +54,6 @@ import {
 import { styles } from './locale-picker.styles.js';
 import {
   LocalePickerCatalogCache,
-  localeNativeName,
   normalizeLocaleSearch,
   snapshotLocaleCatalog,
   type LyraLocaleCatalog,
@@ -609,6 +608,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     this.deactivatePopupOverlay(false);
     this.stopRegistrySubscription?.();
     this.stopRegistrySubscription = undefined;
+    this.typeAheadGeneration++;
     this.typeBuffer.clear();
     this.activeScrollGeneration += 1;
     // Reset open on disconnect so reconnect reinstalls positioning and outside-click handling.
@@ -632,6 +632,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     this.cleanup?.();
     this.cleanup = undefined;
     this.deactivatePopupOverlay(false);
+    this.typeAheadGeneration++;
     this.typeBuffer.clear();
     this.activeScrollGeneration += 1;
     this.open = false;
@@ -665,6 +666,8 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     if (this.open && (this.searchable || changed.has('locales') || changed.has('registryTick')) && this.activeIndex >= 0) {
       const retained = this.visibleEntries.findIndex(row => row.tag === this.activeTag);
       this.setActiveIndex(retained >= 0 ? retained : this.activeIndex);
+    } else if (this.namesResolved && this.open && this.searchable && this.searchQuery.trim() && this.visibleEntries.length) {
+      this.setActiveIndex(0);
     }
     if (this.open) this.listboxHidden = false;
   }
@@ -773,7 +776,19 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     this.requestUpdate();
   }
 
-  private readonly catalogCache = new LocalePickerCatalogCache();
+  private namesResolved = false;
+  private readonly catalogCache = new LocalePickerCatalogCache(() => {
+    this.namesResolved = true;
+    this.registryTick++;
+  });
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    const pending = this.catalogCache.pendingNames;
+    if (!pending) return complete;
+    await pending;
+    return super.getUpdateComplete();
+  }
 
   private get normalizedEntries(): NormalizedLocaleEntry[] {
     return this.catalogCache.normalizedEntries(this.locales, this.registryTick);
@@ -828,7 +843,15 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
    *  it would flag a correct value as stale, which is the same false alarm `<lr-combobox>`
    *  suppresses while an async `source` fetch is still in flight. */
   private labelFor(tag: string): string {
-    return this.entryFor(tag)?.label ?? localeNativeName(tag);
+    const label = this.entryFor(tag)?.label ?? this.catalogCache.nativeName(tag);
+    if (this.hydratingRender) {
+      const serverLabel = this.shadowRoot?.querySelector('[part="trigger-label"]')?.textContent;
+      if (serverLabel != null && serverLabel !== label) {
+        this.seedFirstRenderState(() => { this.registryTick++; });
+        return serverLabel;
+      }
+    }
+    return label;
   }
 
   private show(): void {
@@ -986,10 +1009,11 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     this.lastRenderedOpen = this.open && this.isConnected;
     this.lifecycleMounted = true;
     this.suppressedOpenGeneration = undefined;
-    if (this.open && this.searchable && changed.has('searchQuery') && this.searchQuery.trim() &&
-        this.visibleEntries.length === 0) {
+    if (this.open && this.searchable && (changed.has('searchQuery') || this.namesResolved) && this.searchQuery.trim() &&
+        this.visibleEntries.length === 0 && !this.catalogCache.pendingNames) {
       this.searchAnnouncements.announcePolite(this.localize('localePickerEmpty'));
     }
+    this.namesResolved = false;
     if (changed.has('searchable') && this.searchable && shadowFocusTarget(this) === this.triggerElement) {
       this.queueSearchFocus();
     }
@@ -1082,6 +1106,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     this.open ? this.hide() : this.show();
   };
   private onTriggerBlur = (event: FocusEvent): void => {
+    this.typeAheadGeneration++;
     if (this.isInternalFocusTransfer(event)) {
       event.stopPropagation();
       return;
@@ -1146,6 +1171,8 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     }
   };
 
+  private typeAheadGeneration = 0;
+
   /** Standard listbox type-ahead: moves to the next row whose label starts with the
    *  accumulated buffer, cycling from just after the "current" row (the active row while open,
    *  the preview tag while closed). While open this only moves `activeIndex` (a highlight,
@@ -1153,12 +1180,27 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
    *  identical closed-state type-ahead. */
   private typeAhead(char: string): void {
     this.typeBuffer.add(char, this.effectiveLocale);
+    this.matchTypeAhead();
+  }
 
+  private matchTypeAhead(buffer = this.typeBuffer): void {
     const rows = this.normalizedEntries;
     if (!rows.length) return;
     const currentTag = this.open ? rows[this.activeIndex]?.tag : this.previewTag;
     const currentIndex = rows.findIndex((r) => r.tag === currentTag);
-    const match = this.typeBuffer.match(rows, currentIndex, row => row.label, this.effectiveLocale);
+    const match = buffer.match(rows, currentIndex, row => row.label, this.effectiveLocale);
+    const pending = this.catalogCache.pendingNames;
+    if (pending) {
+      const prefix = buffer.snapshot();
+      const generation = this.typeAheadGeneration;
+      const { locales, open, valueWriteVersion } = this;
+      void pending.then(() => {
+        if (generation === this.typeAheadGeneration && this.isConnected &&
+            this.locales === locales && this.open === open && this.valueWriteVersion === valueWriteVersion &&
+            !isLiveDisabled(this)) this.matchTypeAhead(prefix);
+      });
+      return;
+    }
     if (match === null) return;
     if (this.open) this.setActiveIndex(match);
     else this.commit(rows[match]!.tag);
@@ -1191,6 +1233,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    this.typeAheadGeneration++;
     if (isLiveDisabled(this) || shouldIgnoreNavigationKey(e)) return;
     const rows = this.visibleEntries;
     const move = (): number | null => resolveListMove(e, {

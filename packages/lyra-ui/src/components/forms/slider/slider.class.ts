@@ -20,7 +20,7 @@ import {
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { falseDefaultBooleanConverter, literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, literalSetConverter, blankNumberConverter, declaredDefaultConverter, viewAccessors } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
   labelDisplayConverter,
@@ -382,6 +382,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     range: { type: Boolean, reflect: true, noAccessor: true },
     minValue: { converter: MIN_VALUE_CONVERTER, attribute: 'min-value', noAccessor: true },
     maxValue: { converter: MAX_VALUE_CONVERTER, attribute: 'max-value', noAccessor: true },
+    ...viewAccessors('valueAsNumber', 'valueAsString'),
   };
 
   /**

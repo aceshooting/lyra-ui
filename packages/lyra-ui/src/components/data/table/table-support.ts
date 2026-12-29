@@ -282,6 +282,8 @@ export interface TableRovingFocusSnapshot {
   columnKey?: string;
   /** The same control in another row, for `kind: 'control'`. */
   counterpart?: (row: HTMLElement) => HTMLElement | undefined;
+  /** The control sits in the expanded content of the row. */
+  expanded?: boolean;
   /** Focus had waited elsewhere for a load to end. */
   loaded?: boolean;
 }

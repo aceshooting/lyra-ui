@@ -303,13 +303,16 @@ These named interfaces and helper signatures are available to typed integrations
   }`
   Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
   `MammothApi {
+    readonly images?: MammothImages;
     convertToHtml(input: {
       arrayBuffer: ArrayBuffer;
-    }): Promise<{
+    }, options?: MammothOptions): Promise<{
       value: string;
       messages: unknown[];
     }>;
   }`
+  `MammothImages` is the `images` helper of Mammoth, used for its `imgElement()`. `MammothOptions` are
+  the converter options the viewer passes: `includeEmbeddedStyleMap`, `transformDocument` and `convertImage`.
 
 - **`components-viewers-docx-viewer-docx-viewer-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/viewers/docx-viewer/docx-viewer.class.js`.

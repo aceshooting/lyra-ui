@@ -39,6 +39,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Sair do ecrã inteiro: {label}',
   widgetExpandToFullscreen: 'Expandir para ecrã inteiro',
   widgetExpandToFullscreenWithLabel: 'Expandir {label} para ecrã inteiro',
+  menuBack: 'Voltar: {label}',
   skipToContent: 'Saltar para o conteúdo',
   dashboardGridLabel: 'Grelha do painel',
   dashboardCellCollisionRejected: 'Não é possível posicionar {label} aí porque sobrepõe outra célula.',

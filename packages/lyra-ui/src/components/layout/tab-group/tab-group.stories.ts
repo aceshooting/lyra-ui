@@ -715,3 +715,17 @@ export const StaticFallback: Story = {
     <lr-tab-panel id="prices" name="prices">Prices</lr-tab-panel><lr-tab-panel id="terms" name="terms">Terms</lr-tab-panel>
   </lr-tab-group>`,
 };
+
+/** The group keeps its natural height, and the box around it scrolls strip and panel together. */
+export const NaturalHeight: Story = {
+  render: () => html`<div style="block-size: 12rem; overflow: auto" tabindex="0" role="region" aria-label="Report">
+    <lr-tab-group
+      aria-label="Report"
+      style="--lr-tab-group-block-size: auto; --lr-tab-group-body-overflow: visible; --lr-tab-group-gap: 0px; --lr-tab-group-tablist-gap: var(--lr-space-2xs)"
+    >
+      <lr-tab panel="summary">Summary</lr-tab><lr-tab panel="detail">Detail</lr-tab>
+      <lr-tab-panel name="summary"><div style="block-size: 24rem">A long summary.</div></lr-tab-panel>
+      <lr-tab-panel name="detail">Detail</lr-tab-panel>
+    </lr-tab-group>
+  </div>`,
+};

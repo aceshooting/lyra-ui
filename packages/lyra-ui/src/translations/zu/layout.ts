@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Phuma esikrinini esigcwele: {label}',
   widgetExpandToFullscreen: 'Nweba kube isikrini esigcwele',
   widgetExpandToFullscreenWithLabel: 'Nweba u-{label} ube yisikrini esigcwele',
+  menuBack: 'Emuva: {label}',
   skipToContent: 'Yeqa uye kokuqukethwe',
   dashboardGridLabel: 'Igridi yedeshibhodi',
   dashboardCellCollisionRejected: 'U-{label} akanakubekwa lapho ngoba udlulela kwenye iseli.',

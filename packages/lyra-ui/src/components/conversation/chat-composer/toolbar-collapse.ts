@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { activeFocusFromHost, focusMovedFrom, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, focusMovedFrom } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { firstComposedFocusTarget } from '../../../internal/focus-navigation.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
@@ -24,7 +24,13 @@ interface Control {
   compact: boolean;
 }
 
-type ToolbarHost = ReactiveControllerHost & HTMLElement & { readonly renderRoot: ParentNode };
+/** The focused element, and the control it belongs to; without one it is the button. */
+interface Holder {
+  readonly target: HTMLElement;
+  readonly element: HTMLElement | undefined;
+}
+
+type ToolbarHost = ReactiveControllerHost & HTMLElement & { readonly renderRoot: ParentNode; readonly effectiveDisabled: boolean };
 
 /**
  * Keeps the composer toolbar on one row while `active()`. Its controls first turn compact
@@ -39,6 +45,7 @@ export class ToolbarCollapseController implements ReactiveController {
   private readonly compacted = new Set<Element>();
   private observed = new Set<Element>();
   private toolbar?: Element | undefined;
+  private holder?: Holder | undefined;
   private opening?: object | undefined;
   private session?: ReturnType<typeof mountNonmodalPopup> | undefined;
   private readonly frame: OwnedFrame;
@@ -61,6 +68,11 @@ export class ToolbarCollapseController implements ReactiveController {
     this.sizes.resume();
   }
 
+  /** The button of a disabled composer cannot close its popup, so none stays open. */
+  hostUpdate(): void {
+    if (this.host.effectiveDisabled) this.close(false);
+  }
+
   hostUpdated(): void {
     const toolbar = this.active() ? this.part('toolbar') : undefined;
     if (toolbar === this.toolbar) return;
@@ -74,6 +86,7 @@ export class ToolbarCollapseController implements ReactiveController {
 
   hostDisconnected(): void {
     this.sizes.disconnect();
+    this.holder = undefined;
     this.close(false);
   }
 
@@ -82,17 +95,52 @@ export class ToolbarCollapseController implements ReactiveController {
     else void this.open();
   };
 
-  /** Reads the slotted controls and the room they have, and folds or shows controls to match. */
+  /** Notes which control has the focus. One that is removed or hidden cannot tell afterwards. */
+  readonly onFocusIn = (): void => {
+    this.holder = this.findHolder();
+  };
+
+  readonly onFocusOut = (): void => {
+    const { holder } = this;
+    // Past a removal, which reports its lost focus while the control is still there.
+    queueMicrotask(() => {
+      if (this.holder === holder && holder?.target.isConnected && activeFocusFromHost(this.host) !== holder.target) {
+        this.holder = undefined;
+      }
+    });
+  };
+
+  /** Follows every change of the controls or of their room: what is folded, the button and the focus. */
   readonly update = (): void => {
-    const { toolbar } = this;
+    const { controls: before, hasFolded } = this;
+    const holder = this.holder ?? this.findHolder();
+    if (!this.toolbar) this.holder = undefined;
     this.track();
-    const { controls } = this;
+    this.fitRow();
+    if (!this.hasFolded) this.close(false);
+    if (hasFolded !== this.hasFolded) this.host.requestUpdate();
+    if (holder) void this.host.updateComplete.then(() => this.repairFocus(holder, before));
+  };
+
+  private findHolder(): Holder | undefined {
+    const target = activeFocusFromHost(this.host) as HTMLElement | null;
+    if (!target) return undefined;
+    const element = this.slotted().find(control => composedContains(control, target));
+    return element || target === this.part('toolbar-overflow-button') ? { target, element } : undefined;
+  }
+
+  private slotted(): HTMLElement[] {
+    return Array.from(this.host.children).filter((child): child is HTMLElement =>
+      isHtmlElement(child) && (child.slot === SHOWN || child.slot === FOLDED));
+  }
+
+  /** Reads the widths of the controls and the room they have, and folds or shows controls to match. */
+  private fitRow(): void {
+    const { toolbar, controls } = this;
     const more = this.part('toolbar-overflow-button');
     const view = this.host.ownerDocument.defaultView;
     if (!toolbar || !more || !view || !this.host.isConnected || !toolbar.clientWidth) return;
 
-    const focused = activeFocusFromHost(this.host);
-    const onMore = shadowFocusTarget(this.host) === more;
     const css = view.getComputedStyle(toolbar);
     const scale = layoutScale(toolbar).x;
     const gap = Number.parseFloat(css.columnGap) || 0;
@@ -102,7 +150,6 @@ export class ToolbarCollapseController implements ReactiveController {
       gap,
       more: more.getBoundingClientRect().width / scale,
     };
-    const before = this.hasFolded;
     // Shortened content does not show its own width.
     toolbar.removeAttribute('data-tight');
     // Each pass can show a control in a form that was never measured, so its real width is read next.
@@ -117,17 +164,11 @@ export class ToolbarCollapseController implements ReactiveController {
     const widths = shownControls(controls, this.fit.folded).map(({ full, small, compact }) => compact ? small : full);
     if (this.hasFolded) widths.push(row.more);
     toolbar.toggleAttribute('data-tight', rowWidth(widths, gap) > row.available);
-    if (!this.hasFolded) this.close(false);
-    if (before !== this.hasFolded) this.host.requestUpdate();
-    void this.host.updateComplete.then(() => this.repairFocus(focused, onMore));
-  };
+  }
 
   /** Follows added and removed controls. One that left the toolbar gets its own slot and form back. */
   private track(): void {
-    const elements = this.toolbar
-      ? Array.from(this.host.children).filter((child): child is HTMLElement =>
-          isHtmlElement(child) && (child.slot === SHOWN || child.slot === FOLDED))
-      : [];
+    const elements = this.toolbar ? this.slotted() : [];
     for (const { element } of this.controls) {
       if (!elements.includes(element) && element.slot === FOLDED) element.slot = SHOWN;
     }
@@ -136,7 +177,6 @@ export class ToolbarCollapseController implements ReactiveController {
     if (elements.length === 0) {
       this.fit = { compact: false, folded: 0 };
       this.compact([]);
-      this.close(false);
     }
     const observed = new Set(this.toolbar ? [this.toolbar, ...this.controls.flatMap(boxesOf)] : []);
     for (const element of this.observed) if (!observed.has(element)) this.sizes.unobserve(element);
@@ -178,19 +218,26 @@ export class ToolbarCollapseController implements ReactiveController {
     }
   }
 
-  /** Folding or showing a control must not drop the focus that was in it or on the button. */
-  private repairFocus(focused: Element | null, onMore: boolean): void {
-    if (!this.host.isConnected || focusMovedFrom(this.host, focused)) return;
-    if (onMore) {
-      if (this.hasFolded) return;
-      const last = this.controls.at(-1);
-      ((last && firstComposedFocusTarget(last.element)) ?? this.host).focus();
-      return;
+  /** Gives a focus that was lost with a change to the same control again, else to the next one, the
+   *  previous one, the button or the text field. `before` is the order the controls had. */
+  private repairFocus({ target, element }: Holder, before: readonly Control[]): void {
+    const { host } = this;
+    if (!host.isConnected || focusMovedFrom(host, target)) return;
+    const more = this.hasFolded ? this.part('toolbar-overflow-button') : undefined;
+    const there = (control: HTMLElement): boolean => control.parentNode === host &&
+      (control.slot === SHOWN || (control.slot === FOLDED && this.popupOpen));
+    const folded = element?.parentNode === host && element.slot === FOLDED && !this.popupOpen;
+    if (activeFocusFromHost(host) === target && (element ? !folded : more)) return;
+    this.holder = undefined;
+    if (element && there(element)) return target.focus();
+    if (more && (folded || !element)) return more.focus();
+    const index = before.findIndex(control => control.element === element);
+    const at = index < 0 ? before.length : index;
+    for (const { element: near } of [...before.slice(at), ...before.slice(0, at).reverse()]) {
+      const next = there(near) ? firstComposedFocusTarget(near) : null;
+      if (next) return next.focus();
     }
-    const control = this.controls.find(({ element }) => composedContains(element, focused));
-    if (!control) return;
-    if (control.element.slot === FOLDED && !this.popupOpen) this.part('toolbar-overflow-button')?.focus();
-    else if (activeFocusFromHost(this.host) !== focused) (focused as HTMLElement).focus();
+    (more ?? host).focus();
   }
 
   private async open(): Promise<void> {

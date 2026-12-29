@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Fita daga cika allo: {label}',
   widgetExpandToFullscreen: 'Faɗaɗa zuwa cika allo',
   widgetExpandToFullscreenWithLabel: 'Faɗaɗa {label} zuwa cika allo',
+  menuBack: 'Koma baya: {label}',
   skipToContent: 'Tsallake zuwa abun ciki',
   dashboardGridLabel: 'Grid ɗin allon bayanai',
   dashboardCellCollisionRejected: 'Ba za a iya sanya {label} a can ba saboda ya mamaye wani sel.',

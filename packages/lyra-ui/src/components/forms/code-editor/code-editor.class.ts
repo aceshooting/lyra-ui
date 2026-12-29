@@ -51,6 +51,7 @@ import {
   literalSetConverter,
   normalizeAutocorrect,
   declaredDefaultConverter,
+  viewAccessors,
 } from '../../../internal/converters.js';
 import {
   lengthLimitConverter,
@@ -326,6 +327,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  static override properties = {
+    ...viewAccessors('selectionStart', 'selectionEnd', 'selectionDirection'),
+  };
 
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
   /** Language identifier exposed as a reflected host styling hook; `null` or `undefined` means no language. */

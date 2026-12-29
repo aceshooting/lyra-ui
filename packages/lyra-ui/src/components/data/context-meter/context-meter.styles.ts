@@ -37,7 +37,7 @@ export const styles = css`
   [part='base'] {
     display: flex;
     flex-direction: column;
-    gap: var(--lr-space-xs);
+    gap: var(--lr-context-meter-gap, var(--lr-space-xs));
   }
   :host([shape='ring']) [part='base'] {
     inline-size: 100%;
@@ -121,14 +121,14 @@ export const styles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-context-meter-legend-gap, var(--lr-space-2xs) var(--lr-space-s));
-    margin-block-start: var(--lr-space-xs);
+    margin-block-start: var(--lr-context-meter-legend-margin-block-start, var(--lr-space-xs));
     font-size: var(--lr-context-meter-legend-font-size, var(--lr-font-size-xs));
     color: var(--lr-context-meter-legend-color, var(--lr-color-text-quiet));
   }
   [part~='legend-item'] {
     display: inline-flex;
     align-items: center;
-    gap: var(--lr-space-2xs);
+    gap: var(--lr-context-meter-legend-item-gap, var(--lr-space-2xs));
     min-inline-size: 0;
     padding: var(--lr-context-meter-legend-item-padding, 0);
     border-radius: var(--lr-context-meter-legend-item-radius, 0);
@@ -163,6 +163,7 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   [part='legend-value'] {
+    color: var(--lr-context-meter-legend-value-color, inherit);
     font-weight: var(--lr-context-meter-legend-value-font-weight, inherit);
   }
   /* --- interactive mode ------------------------------------------------- */
@@ -470,6 +471,9 @@ export const styles = css`
     button[part~='legend-item-selected']:where(:not(:disabled)):active:not(:focus-visible) {
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    button[part~='legend-item'] [part='legend-value'] {
+      color: inherit;
     }
     button[part~='legend-item-selected']:where(:not(:disabled)) [part='legend-swatch'] {
       background: HighlightText;

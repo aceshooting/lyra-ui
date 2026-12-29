@@ -14,8 +14,9 @@ remain available without DOMPurify. Header values, attachment filenames and plai
 `mimeType` never reaches the DOM) and their content is never rendered by this component. Each
 attachment row is a real `<button>` that emits `lr-attachment-open` with an immutable Blob snapshot
 of the decoded bytes; opening, downloading, or object-URL'ing them is the host's job (e.g.
-`URL.createObjectURL(content)` → `<lr-document-viewer>` → revoke on
-`lr-close`).
+`URL.createObjectURL(content)` → `<lr-document-viewer>` with the event's `mimeType` → revoke on
+`lr-close`). The Blob's own `type` is kept for raster images, audio and video; any other content is
+`application/octet-stream`, so read the declared type from `mimeType`.
 The attachment action’s accessible name includes the visible filename and formatted size.
 An attachment with no filename uses the localized `emailViewerUnnamedAttachment` fallback
 (`"Unnamed attachment"` in English) for its visible name, open-button accessible name, and

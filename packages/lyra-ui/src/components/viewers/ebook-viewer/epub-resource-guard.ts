@@ -1,6 +1,8 @@
+import { passiveBlob } from '../../../internal/document-object-url.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import { assertZipArchiveWithinLimits, createXmlComplexityInspectorFactory, type ZipEntryInspector } from '../../../internal/zip-resource-guard.js';
 import { zipEntryLookupNames } from '../../../internal/zip-resource-guard-parser.js';
+import { inheritedDataValue, savedCallable } from './ebook-engine-records.js';
 
 const DEFAULT_MAX_EPUB_ENTRIES = 10_000;
 const DEFAULT_MAX_EPUB_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
@@ -191,4 +193,21 @@ export async function assertEpubArchiveWithinLimits(
     });
   }
   return { manifestTargets: allManifestTargets, packageDirs: [...packageDirs] };
+}
+
+/**
+ * Gives the files of an opened book passive types. epub.js takes a type from the file name and shows
+ * the file from an object URL of this page. A style sheet needs its own type to apply. A drawing needs
+ * its own to show, so it gets a `data:` address, which belongs to no page.
+ */
+export function usePassiveEpubFiles(book: unknown): void {
+  const archive = inheritedDataValue(book, 'archive');
+  const getBlob = savedCallable(archive, 'getBlob');
+  const createUrl = savedCallable(archive, 'createUrl');
+  if (!getBlob || !createUrl) return;
+  Object.assign(archive as object, {
+    getBlob: (...args: unknown[]) => (getBlob(...args) as Promise<Blob> | undefined)
+      ?.then((file) => (file.type === 'text/css' ? file : passiveBlob(file))),
+    createUrl: (url: string, options?: object) => createUrl(url, /\.svgz?$/i.test(url) ? { ...options, base64: true } : options),
+  });
 }

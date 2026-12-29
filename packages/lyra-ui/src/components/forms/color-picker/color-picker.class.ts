@@ -55,13 +55,13 @@ import {
 import {
   EMPTY_COLOR_PICKER_SWATCHES,
   isSwatchUnavailable,
+  pickableSwatchIndex,
   projectColorPickerSwatches,
   renderColorPickerSwatches,
   resolveSwatchKeyTarget,
   sameSwatch,
   type LyraColorPickerSwatch,
   type ProjectedSwatch,
-  swatchMatches,
 } from './color-picker-swatches.js';
 import {
   ColorSurfaceDragController,
@@ -1012,7 +1012,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    * `value` is compared separately, so those moves reposition the handles without announcing an
    * edit that did not happen.
    */
-  private applyColor(next: LyraColorHsva): boolean {
+  private applyColor(next: LyraColorHsva, swatchIndex?: number): boolean {
+    if (swatchIndex !== undefined) this.pickedSwatch = swatchIndex;
     // A picked colour supersedes whatever the text field held, rejected or not.
     this.clearDraftInput();
     const unchanged =
@@ -1043,25 +1044,26 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    * `applyColor()` plus the commit pair a discrete interaction ends with, behind a cancelable
    * request whenever the serialized value would move.
    */
-  private commitColor(next: LyraColorHsva): boolean {
+  private commitColor(next: LyraColorHsva, swatchIndex?: number): void {
     const previousValue = this.value;
-    if (formatColor(next, this.activeFormat(), this.uppercase) === previousValue) return this.applyColor(next);
-    let changed = false;
     const expected = formatColor(next, this.activeFormat(), this.uppercase);
+    if (expected === previousValue) {
+      this.applyColor(next, swatchIndex);
+      return;
+    }
     requestThenCommit({
-      requestDetail: { value: formatColor(next, this.activeFormat(), this.uppercase), previousValue },
+      requestDetail: { value: expected, previousValue },
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-change-request', detail, init),
       guard: this.changeGuard,
       commit: () => {
         if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
-        changed = this.applyColor(next);
+        const changed = this.applyColor(next, swatchIndex);
         // An `input` listener that detached, disabled or overwrote the picker superseded the commit.
         if (!changed || !this.isConnected || isLiveDisabled(this) || this.readonly || this.value !== expected) return;
         this.emitCommit(previousValue);
       },
     });
-    return changed;
   }
 
   private swatchSource: unknown;
@@ -1310,8 +1312,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     if (!swatch || isLiveDisabled(this) || this.readonly || isSwatchUnavailable(swatch)) return;
     const parsed = swatch.parsed;
     if (!parsed) return;
-    this.pickedSwatch = index;
-    this.commitColor(this.opacity ? parsed : hsva(parsed.h, parsed.s, parsed.v, 1));
+    this.commitColor(this.opacity ? parsed : hsva(parsed.h, parsed.s, parsed.v, 1), index);
   }
 
   private onFormatClick = (): void => {
@@ -1428,9 +1429,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const written = !this.valueNeedsParse ? null
       : this.value === '' ? hsva(0, 0, 0, 1) : parseColor(this.value, this.ownerDocument);
     const current = written ?? this.color;
-    const focusIndex = swatchMatches(entries[target]!, current, this.opacity)
-      ? target
-      : entries.findIndex((entry) => swatchMatches(entry, current, this.opacity) && !isSwatchUnavailable(entry));
+    const focusIndex = pickableSwatchIndex(entries, current, this.opacity, this.pickedSwatch);
     if (focusIndex < 0 || focusIndex === originIndex) return;
     this.renderRoot.querySelectorAll<HTMLElement>('[part~="swatch"]')[focusIndex]?.focus();
   };

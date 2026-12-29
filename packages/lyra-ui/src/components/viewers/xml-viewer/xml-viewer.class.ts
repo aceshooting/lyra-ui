@@ -546,7 +546,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     row: '[part~="node"]',
     control: '[part~="toggle"], [part~="highlight-action"], [part~="copy-button"]',
     direction: () => this.effectiveDirection,
-  });
+  }, this);
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);

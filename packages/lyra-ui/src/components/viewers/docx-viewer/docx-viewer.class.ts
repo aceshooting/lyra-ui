@@ -499,8 +499,9 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.fetchState = { kind: 'loaded', content: this.stampHeadings(content) };
       return;
     }
-    const [{ assertDocxArchiveWithinLimits }, { sanitizePassiveMarkupFragment }, { ViewerLinks }] = await Promise.all([
+    const [{ assertDocxArchiveWithinLimits }, { boundedDocxConversion }, { sanitizePassiveMarkupFragment }, { ViewerLinks }] = await Promise.all([
       import('./docx-resource-guard.js'),
+      import('./docx-conversion-limits.js'),
       import('../../../internal/passive-markup.js'),
       import('../../../internal/viewer-links.js'),
       this.textRuntime.ensureLoaded(),
@@ -520,8 +521,10 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     }
 
     this.pendingTransport = undefined;
-    const rawConverted = await mammoth.convertToHtml({ arrayBuffer });
+    const conversion = boundedDocxConversion(mammoth.images);
+    const rawConverted = await mammoth.convertToHtml({ arrayBuffer }, conversion.options);
     if (isStale()) return;
+    conversion.assertWithinLimits();
     const converted = normalizeDocxConversion(rawConverted);
     if (!converted) {
       throw new LyraUserFacingError(this.localize('documentPreviewFailedToLoad'));

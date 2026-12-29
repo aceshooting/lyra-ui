@@ -288,7 +288,7 @@ function svgReferences(node: Element, context: InheritedContext | undefined): Sv
 /** Elements cloned or repainted by rendered SVG references within `root`, in O(N + references);
  *  returns `Infinity` for a reference cycle, a chain deeper than `MAX_USE_DEPTH`, or past
  *  `MAX_USE_CLONES`. Whatever the model cannot resolve exactly counts as the worst case. */
-function useClones(root: DocumentFragment): number {
+function useClones(root: ParentNode): number {
   // Every SVG element carrying an id: which one a reference reaches depends on what an embedder
   // keeps (lr-include renders one fragment), so every candidate is measured and the worst counts.
   const byId = new Map<string, Element[]>([[ANY_PAINT_SERVER, []], [ANY_MARKER, []]]);
@@ -491,13 +491,18 @@ export function __svgRenderCostForTesting(root: DocumentFragment): number {
   return useClones(root);
 }
 
+/** Whether the references inside `root` render more than a drawing may. */
+export function exceedsSvgReferenceLimits(root: ParentNode): boolean {
+  return useClones(root) > MAX_USE_CLONES;
+}
+
 /** Refuses `root` (and each nested `<template>`'s contents) when its rendered references expand too far. */
 function enforceSvgReferenceLimits(root: DocumentFragment): void {
   const fragments = [root];
   for (const element of elementsIncludingTemplateContents(root)) {
     if (element.localName === 'template' && 'content' in element) fragments.push((element as HTMLTemplateElement).content);
   }
-  if (fragments.some(fragment => useClones(fragment) > MAX_USE_CLONES)) {
+  if (fragments.some(exceedsSvgReferenceLimits)) {
     throw new LyraResourceLimitError('The SVG expands too many <use> references.');
   }
 }

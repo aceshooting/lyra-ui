@@ -27,7 +27,8 @@ import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
-import { composedParentElement, shadowFocusTarget } from '../../../internal/active-element.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { OuterVirtualWindow } from '../../../internal/outer-virtual-window.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -612,11 +613,12 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private previousStatusById = new Map<string, TaskStatus>();
   private pendingReorder?: PendingTaskReorder;
   private pendingFocusId: string | null = null;
-  @state() private virtualWindowStart = 0;
   private virtualItemHeight = 0;
-  private virtualViewportHeight = 600;
-  private virtualScrollTarget: HTMLElement | Window | null = null;
-  private virtualScrollFrame = 0;
+  private readonly virtualWindow = new OuterVirtualWindow(this, {
+    count: () => this.virtualCount,
+    rowHeight: () => this.estimatedTopItemHeight(),
+    overscan: 4,
+  });
 
   /** Focuses the disclosure button, waiting for the first render if connected.
    *  With `withoutCollapse`, uses native host focus. */
@@ -677,13 +679,13 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const wasMounting = this.isMounting || !this.isConnected;
     this.isMounting = !this.isConnected;
     if (this.treeSource !== undefined) {
-      this.detachVirtualScroll();
+      this.virtualWindow.detach();
       this.sourceHost.updateEffects();
       return;
     }
     const virtualized = this.isVirtualized();
     if (virtualized) {
-      this.attachVirtualScroll();
+      this.virtualWindow.attach();
       if (this.virtualItemHeight <= 0) {
         const first = this.renderRoot.querySelector<HTMLElement>('[part="item"][data-depth="0"]');
         if (first && first.offsetHeight > 0) {
@@ -692,9 +694,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
           void this.updateComplete.then(() => { this.requestUpdate(); });
         }
       }
-    } else if (this.virtualScrollTarget) {
-      this.detachVirtualScroll();
-    }
+    } else this.virtualWindow.detach();
     if (changed.has('items') || changed.has('treeSource')) {
       this.diffAndAnnounce(wasMounting || changed.has('treeSource'));
     }
@@ -711,7 +711,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   override disconnectedCallback(): void {
     this.renderRoot.removeEventListener('focus', this.onRenderRootFocus, true);
-    this.detachVirtualScroll();
+    this.virtualWindow.detach();
     this.virtualItemHeight = 0;
     this.sourceHost.invalidate({ clearAnnouncement: true });
     super.disconnectedCallback();
@@ -943,13 +943,12 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   /** Focuses a task, first moving the mounted window to it when it lies outside. */
   private moveFocusTo(id: string): void {
-    const projection = this.renderedProjection!;
     if (this.isVirtualized()) {
       const index = this.topItemIndex(id);
-      const { start, end } = this.virtualRange(projection.items, projection.totalNodes);
+      const { start, end } = this.virtualWindow.range();
       if (index < start || index >= end) {
         this.rovingItemId = id;
-        this.virtualWindowStart = Math.max(0, index - 4);
+        this.virtualWindow.start = Math.max(0, index - 4);
         void this.updateComplete.then(() => { if (this.rovingItemId === id) this.focusItem(id); });
         return;
       }
@@ -962,13 +961,6 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     if (id === undefined) return -1;
     const topId = this.taskModel().entryById.get(id)?.parentId ?? id;
     return this.renderedProjection!.items.findIndex((item) => item.id === topId);
-  }
-
-  private virtualRange(items: readonly TaskItem[], totalNodes: number): { start: number; end: number; itemHeight: number } {
-    const itemHeight = this.estimatedTopItemHeight(items, totalNodes);
-    const visibleCount = Math.max(1, Math.ceil(this.virtualViewportHeight / itemHeight));
-    const start = Math.max(0, Math.min(items.length - 1, this.virtualWindowStart));
-    return { start, end: Math.min(items.length, start + visibleCount + 8), itemHeight };
   }
 
   private focusItem(id: string): void {
@@ -995,87 +987,20 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     this.rovingItemId = target.dataset['id'];
   };
 
+  /** The top-level rows of a list long enough to mount only a part of them, otherwise 0. */
+  private get virtualCount(): number {
+    const projection = this.treeSource === undefined ? this.renderedProjection : undefined;
+    return projection && projection.totalNodes > 1_000 && projection.items.length > 1 ? projection.items.length : 0;
+  }
+
   private isVirtualized(): boolean {
-    if (this.treeSource !== undefined || this.collapsed) return false;
-    const projection = this.renderedProjection;
-    return Boolean(projection && projection.totalNodes > 1_000 && projection.items.length > 1);
+    return !this.collapsed && this.virtualCount > 0;
   }
 
-  private estimatedTopItemHeight(items: readonly TaskItem[], totalNodes: number): number {
+  private estimatedTopItemHeight(): number {
     if (this.virtualItemHeight > 0) return this.virtualItemHeight;
-    const avgNodes = totalNodes / items.length;
-    return Math.max(36, Math.round(avgNodes * 36));
-  }
-
-  private resolveVirtualScrollTarget(): HTMLElement | Window | null {
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow) return null;
-    for (let node: Element | null = this; node !== null; node = composedParentElement(node)) {
-      if (!isHtmlElement(node)) continue;
-      const overflowY = ownerWindow.getComputedStyle(node).overflowY;
-      if (overflowY === 'auto' || overflowY === 'scroll') return node;
-    }
-    return ownerWindow;
-  }
-
-  private syncVirtualScrollPosition(): void {
-    const target = this.virtualScrollTarget;
-    const projection = this.renderedProjection;
-    if (!target || !projection || !this.isVirtualized()) return;
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow) return;
-    let scrollTop = 0;
-    let viewportHeight = 600;
-    if (target === this) {
-      scrollTop = this.scrollTop;
-      viewportHeight = this.clientHeight || 600;
-    } else if (isHtmlElement(target)) {
-      const hostRect = this.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      scrollTop = Math.max(0, targetRect.top - hostRect.top);
-      viewportHeight = target.clientHeight || 600;
-    } else {
-      const hostRect = this.getBoundingClientRect();
-      scrollTop = Math.max(0, -hostRect.top);
-      viewportHeight = ownerWindow.innerHeight || 600;
-    }
-    this.virtualViewportHeight = viewportHeight;
-    const itemHeight = this.estimatedTopItemHeight(projection.items, projection.totalNodes);
-    const nextStart = Math.max(0, Math.min(projection.items.length - 1, Math.floor(scrollTop / itemHeight) - 4));
-    if (nextStart !== this.virtualWindowStart) {
-      this.virtualWindowStart = nextStart;
-    }
-  }
-
-  private readonly onVirtualScroll = (): void => {
-    if (this.virtualScrollFrame !== 0) return;
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (!ownerWindow?.requestAnimationFrame) return;
-    this.virtualScrollFrame = ownerWindow.requestAnimationFrame(() => {
-      this.virtualScrollFrame = 0;
-      if (!this.isConnected || this.treeSource !== undefined) return;
-      this.syncVirtualScrollPosition();
-    });
-  };
-
-  private attachVirtualScroll(): void {
-    const target = this.resolveVirtualScrollTarget();
-    if (target === this.virtualScrollTarget) return;
-    this.detachVirtualScroll();
-    if (!target) return;
-    this.virtualScrollTarget = target;
-    target.addEventListener('scroll', this.onVirtualScroll, { passive: true });
-  }
-
-  private detachVirtualScroll(): void {
-    if (this.virtualScrollFrame !== 0) {
-      this.ownerDocument.defaultView?.cancelAnimationFrame(this.virtualScrollFrame);
-      this.virtualScrollFrame = 0;
-    }
-    if (this.virtualScrollTarget) {
-      this.virtualScrollTarget.removeEventListener('scroll', this.onVirtualScroll);
-      this.virtualScrollTarget = null;
-    }
+    const { items, totalNodes } = this.renderedProjection!;
+    return Math.max(36, Math.round((totalNodes / items.length) * 36));
   }
 
   private renderItem(
@@ -1122,13 +1047,13 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     canReorder: boolean,
     statusLabels: Partial<Record<TaskStatus, string>>,
   ): TemplateResult {
-    const projection = this.renderedProjection;
-    if (!projection || projection.totalNodes <= 1_000 || renderedItems.length <= 1) {
+    if (this.virtualCount === 0) {
       return canReorder
         ? html`${repeat(renderedItems, (item) => item.id, (item) => this.renderItem(item, 0, canReorder, statusLabels))}`
         : html`${renderedItems.map((item) => this.renderItem(item, 0, canReorder, statusLabels))}`;
     }
-    const { start, end, itemHeight } = this.virtualRange(renderedItems, projection.totalNodes);
+    const { start, end } = this.virtualWindow.range();
+    const itemHeight = this.estimatedTopItemHeight();
     // The row that owns the tab stop stays mounted, at its own place, while it is scrolled away.
     const pinned = canReorder ? this.topItemIndex(this.rovingItemId) : -1;
     return renderWindowedRows({

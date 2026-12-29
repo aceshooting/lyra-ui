@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Tam ekrandan çık: {label}',
   widgetExpandToFullscreen: 'Tam ekrana genişlet',
   widgetExpandToFullscreenWithLabel: '{label} öğesini tam ekrana genişlet',
+  menuBack: 'Geri: {label}',
   skipToContent: 'İçeriğe atla',
   dashboardGridLabel: 'Kontrol paneli ızgarası',
   dashboardCellCollisionRejected: '{label}, başka bir hücreyle çakıştığı için buraya yerleştirilemez.',

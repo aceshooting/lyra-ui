@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: '全画面表示を終了：{label}',
   widgetExpandToFullscreen: '全画面表示にする',
   widgetExpandToFullscreenWithLabel: '{label} を全画面表示にする',
+  menuBack: '戻る：{label}',
   skipToContent: '本文へスキップ',
   dashboardGridLabel: 'ダッシュボードグリッド',
   dashboardCellCollisionRejected: '{label} は他のセルと重なるため、そこには配置できません。',

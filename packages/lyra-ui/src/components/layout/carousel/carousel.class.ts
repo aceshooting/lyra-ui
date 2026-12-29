@@ -1707,6 +1707,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
         ><span class="loop-clones" data-clone-set="before"></span
           ><slot @slotchange=${this.onSlotChange}></slot
           ><span class="loop-clones" data-clone-set="after"></span
+          ><span class="track-end" aria-hidden="true"></span
         ></div
       ></div
       >${hasRotationControl || hasNavigation || hasPagination

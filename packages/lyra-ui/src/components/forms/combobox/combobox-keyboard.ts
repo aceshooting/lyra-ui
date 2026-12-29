@@ -95,8 +95,7 @@ export function handleComboboxKeyDown(
       }
       if (bindings.commitsText && bindings.textEdited) {
         const wasOpen = bindings.open;
-        bindings.commitText(bindings.queryText);
-        if (wasOpen) {
+        if (!bindings.commitText(bindings.queryText) || wasOpen) {
           e.preventDefault();
           break;
         }

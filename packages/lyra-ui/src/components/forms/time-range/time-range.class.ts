@@ -31,7 +31,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { isBarredFromValidation, isLiveDisabled, type FormOwnerValue } from '../../../internal/form-associated.js';
 import { getFormOwner, setFormOwner } from '../../../internal/direct-form-associated.js';
-import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter, viewAccessors } from '../../../internal/converters.js';
 import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -240,6 +240,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     // interleaves with one.
     disabled: { type: Boolean, reflect: true, noAccessor: true },
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
+    ...viewAccessors('form'),
   };
 
   /** Lower bound of the selectable domain, in the caller's own numeric units. */

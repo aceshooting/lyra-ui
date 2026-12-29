@@ -128,6 +128,7 @@ export const styles: CSSResultGroup = [css`
     --_lr-dialog-panel-fill: var(--lr-dialog-panel-bg, var(--_lr-dialog-overlay-surface));
     --_lr-glass-surface-fill: var(--_lr-dialog-panel-fill, var(--_lr-dialog-overlay-surface));
     ${overlaySurface}
+    border-radius: var(--lr-dialog-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
     background: var(--_lr-dialog-panel-fill);
     color: var(--lr-dialog-color, var(--lr-overlay-color, inherit));
     /* Top step of the elevation scale: a centered dialog floats free on all four edges over a
@@ -208,7 +209,10 @@ export const styles: CSSResultGroup = [css`
   [part~="close-button"] {
     flex: 0 0 auto;
     margin-inline-start: auto;
-    --_lr-icon-button-radius-default: var(--_lr-dialog-close-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
+    /* The dialog's own size never shrinks the button below the minimum pointer target. */
+    min-inline-size: max(min(var(--lr-size-1-5rem), var(--lr-icon-button-size)), var(--lr-dialog-close-size, var(--lr-icon-button-size)));
+    min-block-size: max(min(var(--lr-size-1-5rem), var(--lr-icon-button-size)), var(--lr-dialog-close-size, var(--lr-icon-button-size)));
+    --_lr-icon-button-radius-default: var(--lr-dialog-close-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
   }
   /* Once header-actions has claimed the auto margin, a second one on the close button would push
      it away from the group it belongs beside. */

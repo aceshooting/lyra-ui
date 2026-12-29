@@ -1244,6 +1244,7 @@ export type LyraMessageKey =
   | 'widgetExpandToFullscreen'
   | 'widgetExpandToFullscreenWithLabel'
   | 'menuLabel'
+  | 'menuBack'
   | 'pause'
   | 'kbdEscapeVisual'
   | 'kbdEscapeWord'

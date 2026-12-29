@@ -1,5 +1,5 @@
-import { nothing } from 'lit';
-import { normalizeAutocorrect } from './converters.js';
+import { nothing, type LitElement } from 'lit';
+import { normalizeAutocorrect, viewAccessors } from './converters.js';
 
 /** Preserve the selected-range overload when callers omit either explicit endpoint. */
 export function setNativeRangeText(
@@ -99,6 +99,12 @@ function nativeSelectionAccessors<T extends object>(
   };
 }
 
+/** Declares accessors installed on `proto` to its class. */
+function declareViewAccessors(proto: object, ...names: string[]): void {
+  const component = proto.constructor as Partial<Pick<typeof LitElement, 'createProperty'>>;
+  for (const [name, options] of Object.entries(viewAccessors(...names))) component.createProperty?.(name, options);
+}
+
 /** Options for {@linkcode installNativeSelectionAccessors}. */
 export interface NativeSelectionInstallOptions {
   /**
@@ -116,6 +122,7 @@ export function installNativeSelectionAccessors<T extends object>(
   options: NativeSelectionInstallOptions = {},
 ): void {
   Object.defineProperties(proto, nativeSelectionAccessors<T>(getEl, options.methods !== false));
+  declareViewAccessors(proto, 'selectionStart', 'selectionEnd', 'selectionDirection');
 }
 
 /** Defines the lowercase `inputmode` / `enterkeyhint` IDL aliases over `inputMode` / `enterKeyHint`. */
@@ -134,6 +141,7 @@ export function installNativeInputModeAliases(
       set(this: { enterKeyHint: string }, next: string) { this.enterKeyHint = next ?? ''; },
     },
   });
+  declareViewAccessors(proto, 'inputmode', 'enterkeyhint');
 }
 
 /**

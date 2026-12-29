@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'خروج از تمام‌صفحه: {label}',
   widgetExpandToFullscreen: 'بازکردن در تمام‌صفحه',
   widgetExpandToFullscreenWithLabel: 'گسترش {label} به تمام‌صفحه',
+  menuBack: 'بازگشت: {label}',
   skipToContent: 'رفتن به محتوا',
   dashboardGridLabel: 'شبکهٔ داشبورد',
   dashboardCellCollisionRejected: '{label} در آنجا جا داده نمی‌شود، چون با خانهٔ دیگری هم‌پوشانی دارد.',

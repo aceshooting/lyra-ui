@@ -348,6 +348,7 @@ import './components/lr-tooltip.js';
 import './components/lr-tour.js';
 import './components/lr-trace-tree.js';
 import './components/lr-transcript-feed.js';
+import './components/lr-transcript-minimap.js';
 import './components/lr-transfer-list.js';
 import './components/lr-transfer-manager.js';
 import './components/lr-tree.js';

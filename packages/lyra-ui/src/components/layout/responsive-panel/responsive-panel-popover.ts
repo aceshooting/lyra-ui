@@ -9,8 +9,7 @@ import {
 } from '../../../internal/anchored-overlay-runtime.js';
 import { acquireAriaOwnership, type AriaOwnershipLease } from '../../../internal/aria-ownership.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
-import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
-import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import { activateOverlay, type OverlayActivationOptions, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import {
   OverlayAnchorIdentity,
   resolveOverlayAccessibleTrigger,
@@ -30,9 +29,9 @@ export interface ResponsivePanelPopoverHost extends HTMLElement {
 
 export interface ResponsivePanelPopoverHooks {
   panel(): HTMLElement | null;
-  /** The control that had the focus when the panel opened. */
-  opener(): HTMLElement | undefined;
-  /** The panel could not be placed, so nobody can see it. */
+  /** Where the focus goes when the panel closes. */
+  focusReturn(): Pick<OverlayActivationOptions, 'restoreFocusTo' | 'deferredReturn'>;
+  /** The panel could not be placed. It stays open only if the application refuses to close it. */
   unplaceable(): void;
 }
 
@@ -81,11 +80,11 @@ export class ResponsivePanelPopover {
     const { host, trigger } = this, { anchor, for: id } = host;
     if (this.watched?.anchor !== anchor || this.watched.id !== id) {
       this.watched = { anchor, id };
-      let shown = this.anchor;
+      let place = this.anchor, control = trigger;
       this.identity.observe(host, anchor ?? undefined, id, () => host.anchor, () => {
-        const next = this.anchor;
-        if (next === shown) return;
-        shown = next;
+        if (this.anchor === place && this.trigger === control) return;
+        place = this.anchor;
+        control = this.trigger;
         host.requestUpdate();
       });
     }
@@ -114,12 +113,14 @@ export class ResponsivePanelPopover {
     const { host, anchor, placed } = this, panel = this.hooks.panel();
     if (!anchor || !panel) return;
     if (!this.overlay?.isActive()) {
-      this.overlay = activateNonmodalOverlay({
+      this.overlay = activateOverlay({
         host,
+        modal: false,
+        trapFocus: false,
         panel: this.hooks.panel,
         onEscape: () => host.close('escape'),
         onBackdrop: () => host.close('backdrop'),
-        restoreFocusTo: () => this.returnTarget(),
+        ...this.hooks.focusReturn(),
       });
       this.press.bind();
     }
@@ -137,8 +138,14 @@ export class ResponsivePanelPopover {
     this.placed = { placement, distance, panel, anchor, handle };
     void handle.ready.then((ready) => {
       if (this.placed?.handle !== handle) return;
-      if (!ready) this.hooks.unplaceable();
-      else if (unmoved?.()) this.overlay?.focusAutofocus();
+      if (!ready) {
+        this.hooks.unplaceable();
+        if (!host.open || this.placed?.handle !== handle) return;
+        // Unplaced, but in sight.
+        handle();
+        clearPlacementStyles(panel);
+      }
+      if (unmoved?.()) this.overlay?.focusAutofocus();
     });
   }
 
@@ -155,14 +162,13 @@ export class ResponsivePanelPopover {
     overlay?.deactivate({ restoreFocus });
   }
 
-  /** The `for` control, else what opened the panel, else an anchor that can take the focus. */
-  private returnTarget(): HTMLElement | null {
+  /** The `for` control, what opened the panel, and the anchor, in this order. */
+  returnTargets(opener: HTMLElement | undefined): HTMLElement[] {
     const { trigger, anchor } = this;
-    const targets = [
+    return [
       trigger && resolveOverlayAccessibleTrigger(trigger),
-      this.hooks.opener(),
+      opener,
       anchor && resolveOverlayAccessibleTrigger(anchor as HTMLElement),
-    ];
-    return targets.find((target) => target && isComposedFocusAvailable(target)) ?? null;
+    ].filter((target) => target != null);
   }
 }

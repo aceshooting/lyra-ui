@@ -413,9 +413,20 @@ export class LyraInput extends LyraInputShared {
     if (this.shadowRoot?.activeElement?.getAttribute('part') !== 'load-retry') this.#retryStagedKeypad();
   };
 
+  /** A keypad that is switched on after only the formatting failed asks for the code itself. */
+  get #needsStagedKeypad(): boolean {
+    return !stagedKeypadModule &&
+      (this.#wantsKeypad ? this.#stagedKeypadFailed !== 'keypad' : this.#hasFormattingHook && !this.#stagedKeypadFailed);
+  }
+
+  /** Values set before registration arrive during the first render, so what they need loads for a second one. */
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    if (this.#needsStagedKeypad) queueMicrotask(() => this.requestUpdate());
+  }
+
   protected override scheduleUpdate(): void | Promise<unknown> {
-    // A keypad that is switched on after only the formatting failed asks for the code itself.
-    if (!stagedKeypadModule && (this.#wantsKeypad ? this.#stagedKeypadFailed !== 'keypad' : this.#hasFormattingHook && !this.#stagedKeypadFailed)) {
+    if (this.#needsStagedKeypad) {
       return this.loadStagedKeypad().then((mod) => {
         if (!mod) {
           this.#stagedKeypadFailed = this.#wantsKeypad ? 'keypad' : 'formatting';

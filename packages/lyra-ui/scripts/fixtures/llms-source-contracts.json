@@ -1030,7 +1030,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "fe798af2585cb132d6ef",
+      "fingerprint": "6fece699e06588d25b30",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1046,7 +1046,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "48552ceae4083bbffda9",
+      "fingerprint": "18f2ed8b6971f371e723",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1094,7 +1094,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "39b6e55c71227b3e59a8",
+      "fingerprint": "6057bf50fd37a5896e5a",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1110,7 +1110,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "9547a03f96a94083e6c5",
+      "fingerprint": "1f76f324bfc89267d883",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -10128,7 +10128,8 @@
         "src/components/lr-locale-picker.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
-        "src/ssr/family-forms.ts"
+        "src/ssr/family-forms.ts",
+        "src/ssr/locale-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -10150,7 +10151,8 @@
         "src/components/lr-locale-picker.ts",
         "src/lyra.ts",
         "src/ssr/all.ts",
-        "src/ssr/family-forms.ts"
+        "src/ssr/family-forms.ts",
+        "src/ssr/locale-picker.ts"
       ],
       "document": "llms/forms.md",
       "family": "forms",
@@ -19796,7 +19798,7 @@
       "module": "src/components/viewers/docx-viewer/docx-loader.ts",
       "exportName": "DocxDeps",
       "kind": "interface",
-      "fingerprint": "68dc672f205ce507f5e7",
+      "fingerprint": "a9e88c8e6342c6a21f07",
       "routes": [
         "src/all.ts",
         "src/components/lr-docx-viewer.ts",
@@ -19817,7 +19819,7 @@
       "module": "src/components/viewers/docx-viewer/docx-loader.ts",
       "exportName": "MammothApi",
       "kind": "interface",
-      "fingerprint": "b8946ba13c5061ce5593",
+      "fingerprint": "473785beaca4ebd587ab",
       "routes": [
         "src/all.ts",
         "src/components/lr-docx-viewer.ts",
@@ -20591,7 +20593,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "45d9a7d29d50a6fdc457",
+      "fingerprint": "34c1d3f761cd22a0d4d0",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -21346,7 +21348,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "b46ff477edfdd75df818",
+      "fingerprint": "5fe629aed8b410a138b4",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -24093,7 +24095,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "d14ace2edaee570775c5",
+      "fingerprint": "7d7bd9a30ba47659cb9f",
       "routes": [
         "src/localization.ts"
       ],
@@ -24109,7 +24111,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "2941443f26541137082c",
+      "fingerprint": "411e32ed063a68a92499",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -24166,7 +24168,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "ed1e388e7ba44f7d3023",
+      "fingerprint": "cb118b25b8f7905efd43",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -26148,7 +26150,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "e116bf2d45f7914f607f",
+      "fingerprint": "9992848d73911428e55b",
       "routes": [
         "src/localization.ts"
       ],
@@ -26184,7 +26186,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "d392ec0be2e874269ed9",
+      "fingerprint": "cae4b273b06fcaad382f",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -26558,7 +26560,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "fc961d9984189d5f618c",
+      "fingerprint": "4e12e39de809aec29eb4",
       "routes": [
         "src/svelte.ts"
       ],
@@ -26575,7 +26577,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "fca9c094cb09ad01762a",
+      "fingerprint": "6c1af266975b4b06a981",
       "routes": [
         "src/svelte.ts"
       ],
@@ -26592,7 +26594,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "cf38e71aafd45f9a56fc",
+      "fingerprint": "4262ad96fd2492e7bca8",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -27559,7 +27561,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "2722c0956a74ce2a185b",
+      "fingerprint": "be526c539de07111d3d3",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -29524,7 +29526,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "6f64b4561f83abbe4e37",
+      "fingerprint": "9e26145cc58405b3c70c",
       "routes": [
         "src/vue.ts"
       ],
@@ -30437,6 +30439,50 @@
         "kind": "utility",
         "name": "components-agent-tools-activity-feed-activity-feed-contracts",
         "declaration": "ActivityFeedEntryToggleDetail"
+      }
+    },
+    {
+      "module": "src/components/conversation/transcript-minimap/transcript-minimap.class.ts",
+      "exportName": "TranscriptMinimapItem",
+      "kind": "interface",
+      "fingerprint": "ff58ab3886bf3ebf8295",
+      "routes": [
+        "src/all.ts",
+        "src/components/conversation/index.ts",
+        "src/components/conversation/transcript-minimap/transcript-minimap.class.ts",
+        "src/components/lr-transcript-minimap.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts",
+        "src/ssr/family-conversation.ts"
+      ],
+      "document": "llms/conversation.md",
+      "family": "conversation",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-transcript-minimap",
+        "declaration": "TranscriptMinimapItem"
+      }
+    },
+    {
+      "module": "src/components/conversation/transcript-minimap/transcript-minimap.class.ts",
+      "exportName": "TranscriptMinimapSelectDetail",
+      "kind": "interface",
+      "fingerprint": "3d0e11fe0ed1e8493c16",
+      "routes": [
+        "src/all.ts",
+        "src/components/conversation/index.ts",
+        "src/components/conversation/transcript-minimap/transcript-minimap.class.ts",
+        "src/components/lr-transcript-minimap.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts",
+        "src/ssr/family-conversation.ts"
+      ],
+      "document": "llms/conversation.md",
+      "family": "conversation",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-transcript-minimap",
+        "declaration": "TranscriptMinimapSelectDetail"
       }
     }
   ],

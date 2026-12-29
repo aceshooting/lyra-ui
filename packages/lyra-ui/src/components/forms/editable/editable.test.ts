@@ -31,6 +31,23 @@ describe('<lr-editable>', () => {
     expect(LyraEditable.validators.length).to.equal(1);
   });
 
+  for (const [part, key] of [['preview', 'Enter'], ['input', 'Enter'], ['input', 'Escape']] as const) {
+    it(`keeps the ${part} active when the host cancels ${key}`, async () => {
+      const el = await fixture<LyraEditable>(html`<lr-editable value="Initial"></lr-editable>`);
+      const editing = part === 'input';
+      if (editing) el.edit();
+      await el.updateComplete;
+      const target = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+      if (editing) dispatchInput(target as HTMLInputElement, 'Draft');
+      const events: string[] = [];
+      for (const name of ['lr-edit-start', 'lr-submit', 'lr-cancel']) el.addEventListener(name, () => events.push(name));
+      el.addEventListener('keydown', event => event.preventDefault(), true);
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+      await el.updateComplete;
+      expect([el.editing, el.value, events]).to.deep.equal([editing, editing ? 'Draft' : 'Initial', []]);
+    });
+  }
+
   it('activates on click, selects text by default, edits live, and commits on Enter', async () => {
     const el = await fixture<LyraEditable>(html`
       <lr-editable label="Title" value="Initial"></lr-editable>

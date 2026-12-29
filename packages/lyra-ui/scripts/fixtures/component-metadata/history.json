@@ -48202,7 +48202,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "12fbfed19c15dd3dd92a80fd4747fecd21385476a99a3299cf11a0e874b2c3ff",
+      "manifestSha256": "45d52bb6c90b1dfe7e5fbb540413c5358a2b3f34778ac45c4341305a895f1592",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -48550,6 +48550,7 @@
         "lr-tour",
         "lr-trace-tree",
         "lr-transcript-feed",
+        "lr-transcript-minimap",
         "lr-transfer-list",
         "lr-transfer-manager",
         "lr-tree",

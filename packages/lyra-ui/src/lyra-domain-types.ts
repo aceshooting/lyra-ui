@@ -205,6 +205,9 @@ export type {
   ChatViewportLive, ChatViewportMessageTarget, ChatViewportScrollBlock, LyraChatViewportEventMap,
 } from './components/conversation/chat-viewport/chat-viewport.class.js';
 export type {
+  LyraTranscriptMinimapEventMap, TranscriptMinimapItem, TranscriptMinimapPlacement, TranscriptMinimapSelectDetail,
+} from './components/conversation/transcript-minimap/transcript-minimap.class.js';
+export type {
   CheckpointRestoreDetail, LyraCheckpointEventMap,
 } from './components/conversation/checkpoint/checkpoint.class.js';
 export type {

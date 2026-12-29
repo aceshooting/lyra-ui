@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import type { PropertyValues } from 'lit';
-import { html, isServer, nothing, svg, type TemplateResult } from 'lit';
+import { html, nothing, svg, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
@@ -22,6 +22,7 @@ import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.c
 import { styles } from './gauge.styles.js';
 import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
+import { readAuthoredHostAttribute, writeHostAttribute } from '../../../internal/generated-host-attribute.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_gaugeLabel, LYRA_DEFAULT_gaugeTarget, LYRA_DEFAULT_gaugeTargetCeiling, LYRA_DEFAULT_gaugeTargetFloor, LYRA_DEFAULT_gaugeThresholds, LYRA_DEFAULT_gaugeUncertain, LYRA_DEFAULT_gaugeValueLabel } from '../../../internal/default-strings/data.generated.js';
@@ -85,7 +86,6 @@ const RAISED_LABEL_Y = 59;
 // indistinguishable on the track and unbounded in the announcement, so they are dropped entirely
 // rather than half-drawn; the fill color still follows every inspected entry.
 const MAX_THRESHOLD_TICKS = 100;
-type GaugeAriaText = 'role' | 'aria-label' | 'aria-valuetext' | 'aria-description';
 /** A measured caption; `rest` is a label's second line. */
 type CaptionFit = { source: string; shape: GaugeShape; display: string; compact: boolean; rest?: string };
 
@@ -638,8 +638,8 @@ export class LyraGauge extends LyraElement {
       ? this.valueText || (this.#marksText ? this.#joinText([this.#displayText, this.#marksText]) : null)
       : null;
     if (!this.hasUpdated) {
-      this.#authorValueText = this.#readAuthoredAriaText('aria-valuetext');
-      this.#authorDescription = this.#readAuthoredAriaText('aria-description');
+      this.#authorValueText = readAuthoredHostAttribute(this, 'aria-valuetext');
+      this.#authorDescription = readAuthoredHostAttribute(this, 'aria-description');
     }
     // Describe reference marks separately when a caller supplies the reading.
     const description = (!finiteTrio || this.#authorValueText !== null || this.valueText)
@@ -655,34 +655,10 @@ export class LyraGauge extends LyraElement {
       : details;
     this.#syncingAriaText = true;
     try {
-      this.#writeAriaText('aria-valuetext', announcedValue, this.#authorValueText);
-      this.#writeAriaText('aria-description', announcedDescription, this.#authorDescription);
+      writeHostAttribute(this, 'aria-valuetext', announcedValue, this.#authorValueText);
+      writeHostAttribute(this, 'aria-description', announcedDescription, this.#authorDescription);
     } finally {
       this.#syncingAriaText = false;
-    }
-  }
-
-  // SSR records generated text so hydration can distinguish an override with identical wording.
-  #readAuthoredAriaText(name: GaugeAriaText): string | null {
-    const current = this.getAttribute(name);
-    const marker = `data-lr-gauge-generated-${name}`;
-    const authored = this.getAttribute(`${marker}-author`);
-    const generated = this.getAttribute(marker);
-    if (authored !== null) this.removeAttribute(`${marker}-author`);
-    if (generated !== null) this.removeAttribute(marker);
-    return current === generated ? authored : current;
-  }
-
-  #writeAriaText(name: GaugeAriaText, text: string | null, authored: string | null): void {
-    if (this.getAttribute(name) === text) return;
-    if (text === null) this.removeAttribute(name);
-    else {
-      this.setAttribute(name, text);
-      if (isServer) {
-        const marker = `data-lr-gauge-generated-${name}`;
-        this.setAttribute(marker, text);
-        if (authored !== null) this.setAttribute(`${marker}-author`, authored);
-      }
     }
   }
 
@@ -707,13 +683,13 @@ export class LyraGauge extends LyraElement {
     const finiteTrio =
       Number.isFinite(this.value) && Number.isFinite(lo) && Number.isFinite(hi) && lo !== hi;
     if (!this.hasUpdated) {
-      this.#authorRole = this.#readAuthoredAriaText('role');
-      this.#explicitAriaLabel = this.#readAuthoredAriaText('aria-label');
+      this.#authorRole = readAuthoredHostAttribute(this, 'role');
+      this.#explicitAriaLabel = readAuthoredHostAttribute(this, 'aria-label');
     }
     if (this.#authorRole === null) {
       this.#syncingGeneratedRole = true;
       try {
-        this.#writeAriaText('role', finiteTrio ? 'meter' : 'img', null);
+        writeHostAttribute(this, 'role', finiteTrio ? 'meter' : 'img');
       } finally {
         this.#syncingGeneratedRole = false;
       }
@@ -750,7 +726,7 @@ export class LyraGauge extends LyraElement {
     const nextAriaLabel = normalizeLabel(this.#explicitAriaLabel) ?? generatedName;
     this.#syncingGeneratedLabel = true;
     try {
-      this.#writeAriaText('aria-label', nextAriaLabel, this.#explicitAriaLabel);
+      writeHostAttribute(this, 'aria-label', nextAriaLabel, this.#explicitAriaLabel);
     } finally {
       this.#syncingGeneratedLabel = false;
     }

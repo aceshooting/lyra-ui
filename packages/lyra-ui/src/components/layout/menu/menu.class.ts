@@ -17,7 +17,8 @@ import {
 } from '../../../internal/anchored-overlay-runtime.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
-import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import { isRovingItemExposed, type RovingItemStates } from '../../../internal/accessibility-exposure.js';
+import { isRovingTargetEnabled, resolveListMove } from '../../../internal/list-navigation.js';
 import {
   isRepeatedActivationKey,
   shouldIgnoreNavigationKey,
@@ -35,6 +36,7 @@ import type { LyraSize } from '../../../internal/variants.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { styles } from './menu.styles.js';
+import { drillsDown, MenuDrilldown, RETURNED, type LyraMenuSubmenuLayout } from './menu-drilldown.js';
 import { assignedSubmenu } from './menu-submenu-assignment.js';
 import type { LyraMenuItem } from './menu-item.class.js';
 import {
@@ -50,14 +52,16 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import { activeFocusFromHost, captureFocusContinuity, composedParentElement, safeDeepActiveElement } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { optionalStringConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_menuBack } from '../../../internal/default-strings/layout.generated.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
 export type { MenuFocusTarget } from '../../../internal/menu-shared.js';
+export type { LyraMenuSubmenuLayout } from './menu-drilldown.js';
 
 /** WA-compatible selection detail. The complete item keeps `value`, checkbox state, and any
  * consumer metadata available without translating the activation into a lossy string. */
@@ -160,6 +164,10 @@ function registerMenuWidthScale(doc: Document): void {
  * branch, hover uses an intent delay, and at most one submenu per level stays open. This internal
  * shell does not add root-menu attributes, methods, parts, or lifecycle events.
  *
+ * With `submenu-layout="drilldown"` a submenu opens in place of the rows instead: activating a parent
+ * row shows its submenu in the same panel, below a row that leads back. Nothing opens on hover, and
+ * Escape and the arrow key against the reading direction go one level up.
+ *
  * Selection is always one cancelable `lr-select` carrying the complete item. A nested selection
  * bubbles through every ancestor without translation or re-emission; preventing it anywhere keeps
  * the current branch open. Item-to-menu activation uses private owner plumbing, so neither
@@ -185,6 +193,8 @@ function registerMenuWidthScale(doc: Document): void {
  * @csspart header - The wrapper around the `header` slot, above the list and
  * outside `role="menu"`. `display: none` while the slot is unfilled.
  * @csspart list - The `role="menu"` container wrapping the default slot.
+ * @csspart back - The row that leads one level up, first in a submenu with
+ *   `submenu-layout="drilldown"`. Its own parts are those of the parent row's element.
  * @csspart footer - The wrapper around the `footer` slot, below the list and
  * outside `role="menu"`. `display: none` while the slot is unfilled.
  * @cssprop [--lr-menu-max-inline-size=var(--lr-size-20rem)] - Width ceiling of the standalone menu
@@ -231,6 +241,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    menuBack: LYRA_DEFAULT_menuBack,
     menuLabel: LYRA_DEFAULT_menuLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -283,6 +294,20 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    * @default false
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
+
+  /**
+   * Where submenus open. `flyout` opens them beside their row. `drilldown` shows them in place of the
+   * rows, for narrow panels and touch: only the open level is shown, and closing the menu returns to
+   * the first one. The outermost menu decides for all its submenus; menus of an `<lr-menubar>` each
+   * decide for themselves. Changing it closes an open submenu.
+   * @default 'flyout'
+   */
+  @property({ attribute: 'submenu-layout', converter: literalSetConverter(['flyout', 'drilldown'], 'flyout') })
+  submenuLayout: LyraMenuSubmenuLayout = 'flyout';
+
+  /** @internal */
+  readonly drilldown = new MenuDrilldown(this);
+  private syncedBackRow: LyraMenuItem | null = null;
 
   /** @internal Supplies only the menu interaction engine inside another component's popup. */
   @property({ type: Boolean, attribute: false }) dropdownContained = false;
@@ -383,6 +408,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       detach(anchor): void {
         if (menu.submenuAnchor !== anchor) return;
         menu.closePresentation();
+        menu.drilldown.active = false;
         menu.submenuAnchor = null;
         menu.menubarAnchored = false;
         menu.submenuStateChange = null;
@@ -395,6 +421,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       async show(focus = 'first'): Promise<void> {
         if (!menu.submenuAnchor) return;
         const anchor = menu.submenuAnchor;
+        if (!menu.menubarAnchored) focus = menu.drilldown.enter(anchor as LyraMenuItem, focus);
         const unchanged = captureFocusContinuity(menu);
         // The enclosing menu may finish placing and focus this opener before its submenu settles.
         const retainsFocus = () => unchanged() || menu.focusedElement() === anchor;
@@ -442,7 +469,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     return !this.dropdownContained && !this.submenuAnchor;
   }
 
-  private get interactionOpen(): boolean {
+  /** @internal */
+  get interactionOpen(): boolean {
     return this.hasStandalonePresentation || this.presentationOpen;
   }
 
@@ -455,8 +483,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     if (standalone) {
       const active =
         this.activeIndex >= 0 ? this.items[this.activeIndex] : undefined;
-      if (!active || !this.isNavigable(active)) {
-        this.activeIndex = this.items.findIndex((item) => this.isNavigable(item));
+      if (!active || !this.canTakeStop(active)) {
+        this.activeIndex = this.firstStop();
       }
     } else if (!this.presentationOpen) {
       this.activeIndex = -1;
@@ -512,6 +540,11 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const back = this.drilldown.backRow;
+    if (back !== this.syncedBackRow) {
+      this.syncedBackRow = back;
+      this.syncItemsFromSlot(this.itemsSlot!);
+    }
     if (
       changed.has('presentationOpen') ||
       changed.has('dropdownOpen') ||
@@ -523,7 +556,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       if (this.presentationOpen) {
         if (this.submenuAnchor) {
           if (this.isConnected) {
-            this.docPointer.bind();
+            if (!this.drilldown.active) this.docPointer.bind();
             if (!this.menubarAnchored && !this.submenuOverlay?.isActive()) {
               this.submenuOverlay = activateNonmodalOverlay({
                 host: this,
@@ -556,6 +589,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         this.applyRovingTabIndex();
         this.clearSubmenuTimers();
         this.closeSubmenus();
+        this.removeAttribute(RETURNED);
         // No `else` branch: without a `submenuAnchor`, `willUpdate()` never clears
         // `presentationHidden` in the first place (see its comment), so it is already settled
         // `true` here.
@@ -566,6 +600,11 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       this.syncPresentationState();
     }
     if (changed.has('dropdownSize')) this.applyDropdownSize();
+    if (changed.has('submenuLayout') && changed.get('submenuLayout') !== undefined) {
+      const opened = this.openSubmenuItem();
+      if (opened && composedContains(opened, this.focusedElement())) opened.focus();
+      this.closeSubmenus();
+    }
     if (changed.has('topLayer') && changed.get('topLayer') !== undefined) {
       this.refreshSubmenuTopLayer();
       // An enclosing menu's `top-layer` applies to every open submenu inside it.
@@ -609,7 +648,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private reposition(): void {
     this.cleanup?.();
     this.cleanup = undefined;
-    this.presentationPositioned = false;
+    this.presentationPositioned = this.drilldown.active;
+    if (this.drilldown.active) return;
     const popup = this.renderRoot.querySelector(
       '.submenu-surface'
     ) as HTMLElement | null;
@@ -692,8 +732,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
 
   private async focusAfterPlacement(focus: MenuFocusTarget, retainsFocus: () => boolean): Promise<void> {
     if (!this.presentationOpen || !this.submenuAnchor) return;
-    const positioned = this.cleanup !== undefined &&
-      (this.presentationPositioned || await waitForDeferredPlacement(() => this.cleanup));
+    const positioned = this.presentationPositioned ||
+      (this.cleanup !== undefined && await waitForDeferredPlacement(() => this.cleanup));
     if (!this.presentationOpen || !this.submenuAnchor) return;
     if (this.openingFocus !== retainsFocus) return;
     if (!positioned) {
@@ -702,7 +742,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       return;
     }
     this.presentationPositioned = true;
-    if (retainsFocus()) this.focusRoving(focus);
+    this.focusRoving(retainsFocus() ? focus : 'none');
+    this.drilldown.settle();
   }
 
   override adoptedCallback(): void {
@@ -720,6 +761,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     this.resetTypeAhead();
     this.clearSubmenuTimers();
     this.docPointer.unbind();
+    this.drilldown.leave();
+    if (this.presentationOpen && this.drilldown.active && this.focusedItem) this.drilldown.recoverFocus();
     this.focusedItem = null;
     for (const item of this.items) this.releaseItemOwner(item);
     this._dropdownOpen = false;
@@ -761,8 +804,11 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       return;
     }
     if (!this.presentationOpen) return;
-    if (options?.focusTrigger && this.submenuAnchor) {
-      const active = this.focusedElement();
+    const active = this.focusedElement();
+    // A level that disappears in place always hands its focus back.
+    const handsBack = options?.focusTrigger !== false && this.drilldown.returnsToParent && composedContains(this, active);
+    this.drilldown.leave();
+    if ((options?.focusTrigger || handsBack) && this.submenuAnchor) {
       const lost =
         !active ||
         active === this.ownerDocument.body ||
@@ -789,9 +835,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
 
   private syncItemsFromSlot(slot: HTMLSlotElement, reconnect = false): void {
     if (!this.isConnected) return;
-    const assigned = slot
-      .assignedElements({ flatten: true })
-      .filter(isLyraMenuItemElement);
+    const assigned = this.assignedItems(slot);
     // Idempotent against being invoked twice for the very same slot assignment -- once from
     // `firstUpdated()`'s initial-slot-collection catch-up, and again from a real browser's own
     // initial `slotchange` for that same batch (see `collectInitialSlotAssignment`'s doc). Without
@@ -835,18 +879,20 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     this.activeIndex = previouslyActive
       ? this.items.indexOf(previouslyActive)
       : -1;
+    // The change may have hidden the active item, for example with `:first-child`.
+    if (this.activeIndex !== -1) this.onItemStateChange();
     this.syncPresentationState();
     this.syncRegionState();
     if (this.interactionOpen) {
       if (this.activeIndex === -1) {
         // Nothing left to preserve: the active item is gone, or nothing had
         // claimed the roving focus yet.
-        const successor = this.items.find((item) => this.isNavigable(item));
+        const successor = this.items[this.firstStop()];
         if (previouslyActive && successor) this.setActiveItem(successor, activeItemLostFocus);
         else if (!this.submenuAnchor || this.openingFocus?.()) this.focusRoving(this.pendingFocus);
         if (
           activeItemLostFocus &&
-          !this.items.some((item) => this.isNavigable(item))
+          !successor
         ) {
           this.rehomeZeroSurvivorFocus();
         }
@@ -860,6 +906,12 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         }
       }
     }
+  }
+
+  private assignedItems(slot = this.itemsSlot!): LyraMenuItem[] {
+    const rows = slot.assignedElements({ flatten: true }).filter(isLyraMenuItemElement);
+    const back = this.drilldown.backRow;
+    return back ? [back, ...rows] : rows;
   }
 
   private observeItems(): void {
@@ -901,7 +953,24 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  at this menu: an owning dropdown keeps its popup hidden/inert until it is positioned, and
    *  re-focuses the roving stop chosen here once the popup is shown. */
   private isNavigable(item: LyraMenuItem): boolean {
-    return !item.interactionDisabled && isRovingTargetAvailable(item, this);
+    return !item.interactionDisabled && isRovingTargetEnabled(item, this);
+  }
+
+  /** Whether the roving stop can move to `item`, or stay there after its state changed. Reads
+   *  rendered styles, so it is not asked on every update. */
+  private canTakeStop(item: LyraMenuItem, states?: RovingItemStates): boolean {
+    return this.isNavigable(item) &&
+      isRovingItemExposed(item, composedParentElement(item), states, {
+        ariaDisabled: false,
+        // A popup is hidden while it opens; only a menu in the page can be in a hidden section.
+        ...(this.hasStandalonePresentation ? { items: () => this.items.filter((other) => this.isNavigable(other)) } : {}),
+      });
+  }
+
+  /** The index of the first item that can take the stop, or -1; one pass reads each element once. */
+  private firstStop(): number {
+    const states: RovingItemStates = new Map();
+    return this.items.findIndex((item) => this.canTakeStop(item, states));
   }
 
   private applyDropdownSize(): void {
@@ -944,14 +1013,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     // A row that stops being navigable cannot keep its branch open, whether or not it is the
     // roving stop: the branch would stay operable beneath a parent announced as unavailable.
     const opened = this.openSubmenuItem();
-    if (opened && !this.isNavigable(opened)) void opened.closeSubmenu();
-    const navigable: { item: LyraMenuItem; index: number }[] = [];
-    this.items.forEach((item, index) => {
-      if (this.isNavigable(item)) navigable.push({ item, index });
-    });
+    if (opened && !this.canTakeStop(opened)) void opened.closeSubmenu();
     if (
       this.activeIndex >= 0 &&
-      !this.isNavigable(this.items[this.activeIndex]!)
+      !this.canTakeStop(this.items[this.activeIndex]!)
     ) {
       const current = this.activeIndex;
       const displaced = this.items[current]!;
@@ -961,8 +1026,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       );
       if (this.focusedItem === displaced) this.focusedItem = null;
       const next =
-        navigable.find(({ index }) => index > current)?.item ??
-        navigable.find(({ index }) => index < current)?.item;
+        this.items.slice(current + 1).find((item) => this.canTakeStop(item)) ??
+        this.items.slice(0, current).find((item) => this.canTakeStop(item));
       if (next) {
         this.setActiveItem(next, displacedHadFocus);
       } else {
@@ -973,7 +1038,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       return;
     }
     if (this.activeIndex === -1 && this.interactionOpen) {
-      this.activeIndex = navigable[0]?.index ?? -1;
+      this.activeIndex = this.firstStop();
     }
     this.applyRovingTabIndex();
   };
@@ -1005,6 +1070,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
 
   private onOwnedItemSelect(item: HTMLElement): void {
     if (!isLyraMenuItemElement(item) || !this.items.includes(item)) return;
+    if (item === this.drilldown.backRow) {
+      this.closePresentation({ focusTrigger: true });
+      return;
+    }
     const selectEvent = this.emit('lr-select', { item }, { cancelable: true });
     if (!selectEvent.defaultPrevented && !this.dropdownStayOpenOnSelect && !stayOpenSelections.has(selectEvent)) {
       this.dismissAfterSelection(this.shouldRestoreFocusAfterSelection());
@@ -1024,6 +1093,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  target) and every other item's to `-1` -- see `<lr-menu-item>`'s doc
    *  for why this is the sole authority over that property. */
   private applyRovingTabIndex(): void {
+    if (this.drilldown.covered) return;
     this.items.forEach((item, i) => {
       const next = i === this.activeIndex ? 0 : -1;
       if (item.tabIndex !== next || !item.hasAttribute('tabindex')) item.tabIndex = next;
@@ -1033,13 +1103,38 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   /** Moves the roving focus (and real DOM focus) to the first/last
    *  non-disabled item. A no-op when there are none. */
   private focusRoving(which: MenuFocusTarget): void {
-    if (which === 'none') return;
-    const navigable = this.items.filter((i) => this.isNavigable(i));
-    if (!navigable.length) return;
-    // navigable is non-empty (checked above), so both ends exist.
-    const item =
-      which === 'first' ? navigable[0]! : navigable[navigable.length - 1]!;
-    this.setActiveItem(item);
+    // Every level of a drilldown has a tab stop, also when it opens without focus.
+    if (which === 'none' && (!this.drilldown.active || this.activeIndex !== -1)) return;
+    const items = which === 'last' ? [...this.items].reverse() : this.items;
+    const back = this.drilldown.backRow;
+    // The back row is first in the list, but a level is entered for its own rows.
+    const item = items.find((candidate) => candidate !== back && this.canTakeStop(candidate)) ?? back;
+    if (item) this.setActiveItem(item, which !== 'none');
+  }
+
+  /** @internal The level of `row` is about to cover this one; every other submenu closes. */
+  coverLevel(row: LyraMenuItem): void {
+    this.setActiveItem(row, false);
+  }
+
+  /** @internal */
+  uncoverLevel(): void {
+    this.applyRovingTabIndex();
+  }
+
+  /** @internal Takes over the focus of a removed level: on its `row`, else on the nearest one, the next
+   *  one before the previous one. */
+  returnFocusNear(row: LyraMenuItem): void {
+    const index = Math.max(this.items.indexOf(row), 0);
+    const nearest = [...this.items.slice(index), ...this.items.slice(0, index).reverse()];
+    // The slot settles first: the row may only have moved.
+    queueMicrotask(() => {
+      const focused = this.focusedElement();
+      if (!this.interactionOpen || (focused && focused !== this.ownerDocument.body)) return;
+      const item = nearest.find((candidate) => this.items.includes(candidate) && this.canTakeStop(candidate));
+      if (item) this.setActiveItem(item);
+      else this.rehomeZeroSurvivorFocus();
+    });
   }
 
   private setActiveItem(item: LyraMenuItem, moveFocus = true): void {
@@ -1148,7 +1243,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   /** Whether the default slot's items differ from the last reconciled `items`. Read from a
    *  rendered list's focusout, so the slot exists. */
   private itemsAssignmentPending(): boolean {
-    const assigned = this.itemsSlot!.assignedElements({ flatten: true }).filter(isLyraMenuItemElement);
+    const assigned = this.assignedItems();
     return assigned.length !== this.items.length || assigned.some((item, index) => item !== this.items[index]);
   }
 
@@ -1165,7 +1260,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       return;
     }
     if (!isItemTarget) return;
-    const navigable = this.items.filter((i) => this.isNavigable(i));
+    const navigable = this.items.filter((item) => this.isNavigable(item));
     const current =
       this.activeIndex >= 0 ? this.items[this.activeIndex] : undefined;
     const currentNavIndex = current ? navigable.indexOf(current) : -1;
@@ -1202,6 +1297,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
           count: navigable.length,
           current: currentNavIndex,
           orientation: 'vertical',
+          isAvailable: (index) => this.canTakeStop(navigable[index]!),
         });
         if (nextIndex !== null) this.setActiveItem(navigable[nextIndex]!);
         break;
@@ -1249,7 +1345,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    */
   private onPopupPointerOver = (e: PointerEvent): void => {
     // A touch press is not hover intent: the tap that follows opens or selects the row itself.
-    if (!this.interactionOpen || e.pointerType === 'touch') return;
+    if (!this.interactionOpen || e.pointerType === 'touch' || drillsDown(this)) return;
     const hovered = this.ownItemFromEvent(e);
     this.submenuOpenTimer.cancel();
     const opened = this.openSubmenuItem();
@@ -1280,7 +1376,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  why it schedules rather than closes. */
   private onPopupPointerLeave = (): void => {
     this.submenuOpenTimer.cancel();
-    const opened = this.openSubmenuItem();
+    const opened = drillsDown(this) ? undefined : this.openSubmenuItem();
     if (opened) this.scheduleSubmenuClose(opened);
   };
 
@@ -1397,7 +1493,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private typeAhead(char: string): void {
     this.typeBuffer.add(char, this.effectiveLocale);
 
-    const navigable = this.items.filter((i) => this.isNavigable(i));
+    const navigable = this.items.filter((item) => this.isNavigable(item));
     if (!navigable.length) return;
     const current =
       this.activeIndex >= 0 ? this.items[this.activeIndex] : undefined;
@@ -1407,7 +1503,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       currentIndex,
       (item) => item.getTextLabel(),
       this.effectiveLocale,
-      undefined,
+      (item) => this.canTakeStop(item),
       this.typeAheadLabels,
     );
     if (match !== null) this.setActiveItem(navigable[match]!);
@@ -1440,8 +1536,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       ><div
         part="list"
         id=${this.listId}
-        role="menu"
-        aria-label=${this.effectiveLabel}
+        role=${this.drilldown.covered ? nothing : 'menu'}
+        aria-label=${this.drilldown.covered ? nothing : this.effectiveLabel}
         @keydown=${this.onListKeyDown}
         @focusin=${this.onListFocusIn}
         @pointerover=${bindPointerOver ? this.onPopupPointerOver : nothing}
@@ -1449,7 +1545,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         @focusout=${this.onListFocusOut}
         @lr-menu-item-state-change=${this.onItemStateChangeEvent}
         @lr-select=${this.onNestedSelect}
-        ><slot @slotchange=${this.onItemsSlotChange}></slot
+        >${this.drilldown.renderBack((label) => this.localize('menuBack', undefined, { label }), this.effectiveLabel)}<slot @slotchange=${this.onItemsSlotChange}></slot
       ></div
       ><div part="footer"
         ><slot name="footer" @slotchange=${this.onRegionSlotChange}></slot
@@ -1460,9 +1556,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     if (!this.submenuAnchor) return this.renderContents();
     return html`
       <div
-        class=${this.presentationOpen
-          ? 'submenu-surface open'
-          : 'submenu-surface'}
+        class=${`submenu-surface${this.drilldown.active ? ' drill' : ''}${this.presentationOpen ? ' open' : ''}`}
         ?hidden=${this.presentationHidden}
         @keydown=${this.onPopupKeyDown}
         @pointerover=${this.onPopupPointerOver}

@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Oħroġ mill-iskrin sħiħ: {label}',
   widgetExpandToFullscreen: 'Espandi għal skrin sħiħ',
   widgetExpandToFullscreenWithLabel: 'Espandi {label} għal skrin sħiħ',
+  menuBack: 'Lura: {label}',
   skipToContent: 'Aqbeż għall-kontenut',
   dashboardGridLabel: 'Grilja tad-dashboard',
   dashboardCellCollisionRejected: '{label} ma jistax jitqiegħed hemm għax jikkoinċidi ma’ ċellola oħra.',

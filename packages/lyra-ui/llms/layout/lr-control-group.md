@@ -31,7 +31,8 @@ toolbars that combine segmented controls, selects, buttons, and other interactiv
 that wrapper.
 
 **Themeable custom properties:** `--lr-control-group-gap` (default `var(--lr-space-xs)`) — gap
-between grouped controls; shared spacing and layout tokens apply as well.
+between grouped controls; `--lr-control-group-justify` (default `normal`) — `justify-content` in a
+group wider than its controls; shared spacing and layout tokens apply as well.
 
 ```html
 <lr-control-group label="Chart controls">

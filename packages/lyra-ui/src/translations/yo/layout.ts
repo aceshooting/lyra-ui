@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Jáde kúrò ní ojú ìbòjú kíkún: {label}',
   widgetExpandToFullscreen: 'Fẹ̀ sí ojú ìbòjú kíkún',
   widgetExpandToFullscreenWithLabel: 'Fẹ̀ {label} sí ojú ìbòjú kíkún',
+  menuBack: 'Padà: {label}',
   skipToContent: 'Fo sí àkóónú',
   dashboardGridLabel: 'Àkójọpọ̀ pátákó àfihàn',
   dashboardCellCollisionRejected: 'A kò lè gbé {label} síbẹ̀ nítorí ó bo sẹ́ẹ̀lì mìíràn.',

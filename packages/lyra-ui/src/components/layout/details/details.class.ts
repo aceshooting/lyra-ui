@@ -165,6 +165,11 @@ export interface LyraDetailsEventMap {
  * @cssprop [--lr-details-content-padding-inline=var(--lr-details-spacing)] - Panel content's inline
  *   padding, independently tunable from the summary's own padding. Same fallback chain as
  *   `--lr-details-summary-padding-block`.
+ * @cssprop [--lr-details-content-display=block] - `display` of `[part="content"]`. Set `flex` (a column) or
+ *   `grid` to space the content with `--lr-details-content-gap`.
+ * @cssprop [--lr-details-content-gap=normal] - Gap between the slotted content elements, once
+ *   `--lr-details-content-display` is `flex` or `grid`.
+ * @cssprop [--lr-details-content-overflow=auto] - `overflow` of `[part="content"]`, for example `hidden auto`.
  * @cssprop [--lr-details-header-bg=transparent] - Background of `[part="header"]`.
  * @cssprop [--lr-details-header-border=none] - Border shorthand of `[part="header"]`.
  * @cssprop [--lr-details-header-border-block-start=var(--lr-details-header-border, none)] - Logical block-start border of `[part="header"]`.
@@ -173,6 +178,9 @@ export interface LyraDetailsEventMap {
  * @cssprop [--lr-details-header-border-inline-end=var(--lr-details-header-border, none)] - Logical inline-end border of `[part="header"]`.
  * @cssprop [--lr-details-disabled-summary-display=flex] - `display` applied to `[part="summary"]` (and its internal wrapper, which defaults to `block`) while `disabled` is set; set `none` to hide the disabled summary and let `header-actions` span the header.
  * @cssprop [--lr-details-header-actions-flex=0 1 auto] - `flex` shorthand of `[part="header-actions"]`; set `1 1 auto` to grow header actions into remaining space.
+ * @cssprop [--lr-details-header-actions-align=center] - `align-items` of `[part="header-actions"]`.
+ * @cssprop [--lr-details-header-actions-justify=normal] - `justify-content` of `[part="header-actions"]`.
+ * @cssprop [--lr-details-header-actions-padding-inline=0] - Inline padding of `[part="header-actions"]`; two values set the start and the end.
  * @cssprop [--lr-details-summary-flex=1 1 auto] - `flex` shorthand of the summary's share of the header; set `0 1 auto` to size the summary to its content.
  * @cssprop [--lr-details-summary-margin-inline-start=0] - Space before the summary in the header; with a content-sized summary, set `auto` to align it to the inline end.
  * @cssprop [--lr-details-summary-margin-block-end=0] - Space below the summary inside the header, open or closed; `--lr-details-content-padding-block-start` adds space only while open.
@@ -707,6 +715,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   // to keep a vetoed lr-show from visually expanding the panel before the veto is known. State is
   // driven entirely from show()/hide() instead, and the native element follows the property.
   private onClick = (event: Event): void => {
+    if (event.defaultPrevented) return;
     // Links and controls inside the summary slot, native or ARIA, retain their own behavior.
     // Native <summary> already exempts such controls from disclosure activation, so leaving their
     // click alone is both the platform contract and the only way a slotted link can navigate.

@@ -40,6 +40,7 @@ const strings: LyraLocaleStrings = {
   widgetExitFullscreenWithLabel: 'Iziet no pilnekrāna režīma: {label}',
   widgetExpandToFullscreen: 'Izvērst pilnekrāna režīmā',
   widgetExpandToFullscreenWithLabel: 'Izvērst {label} pilnekrāna režīmā',
+  menuBack: 'Atpakaļ: {label}',
   skipToContent: 'Pāriet uz saturu',
   dashboardGridLabel: 'Informācijas paneļa režģis',
   dashboardCellCollisionRejected: '{label} nevar tur novietot, jo tas pārklājas ar citu šūnu.',

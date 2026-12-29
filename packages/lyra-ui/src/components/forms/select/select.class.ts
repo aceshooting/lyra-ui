@@ -32,7 +32,7 @@ import {
 } from '../../../internal/variants.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, viewAccessors } from '../../../internal/converters.js';
 import {
   FormAssociated,
   isLiveDisabled,
@@ -528,6 +528,7 @@ export class LyraSelect<
       noAccessor: true,
     },
     defaultValue: { attribute: 'default-value', reflect: false, noAccessor: true },
+    ...viewAccessors('selectedOptions'),
   };
 
   /** Text shown on the trigger while nothing is selected. It still names the trigger when neither

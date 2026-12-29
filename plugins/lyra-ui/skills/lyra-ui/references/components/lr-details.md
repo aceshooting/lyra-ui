@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 42 custom properties — see `@csspart`/`@cssprop` below
-- **Tokens by part** (prefer these over a `::part()` rule) `header`: `--lr-details-header-bg`, `--lr-details-header-border`, `--lr-details-header-border-block-end`, `--lr-details-header-border-block-start`, `--lr-details-header-border-inline-end`, `--lr-details-header-border-inline-start`; `header-actions`: `--lr-details-disabled-summary-display`, `--lr-details-header-actions-flex`, `--lr-details-header-actions-order`; `summary`: `--lr-details-disabled-summary-display`, `--lr-details-summary-bg`, `--lr-details-summary-font-family`
+- **Themeable via** 8 parts, 48 custom properties — see `@csspart`/`@cssprop` below
+- **Tokens by part** (prefer these over a `::part()` rule) `content`: `--lr-details-content-display`, `--lr-details-content-overflow`; `header`: `--lr-details-header-bg`, `--lr-details-header-border`, `--lr-details-header-border-block-end`, `--lr-details-header-border-block-start`, `--lr-details-header-border-inline-end`, `--lr-details-header-border-inline-start`; `header-actions`: `--lr-details-disabled-summary-display`, `--lr-details-header-actions-align`, `--lr-details-header-actions-flex`, `--lr-details-header-actions-justify`, `--lr-details-header-actions-order`, `--lr-details-header-actions-padding-inline`; `summary`: `--lr-details-disabled-summary-display`, `--lr-details-summary-bg`, `--lr-details-summary-font-family`
 - **Documented with** `lr-accordion`, `lr-accordion-item` (same section below)
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -362,6 +362,9 @@ independently of each other and of `--lr-details-spacing`: `--lr-details-summary
 and `--lr-details-content-padding-inline` control the panel content alone. The trailing and inline
 padding properties default to the same `--lr-details-spacing` resolution described above, mirroring
 how `--lr-details-gap`/`--lr-details-radius` (below) are already independent of the spacing knob.
+`--lr-details-content-overflow` (default `auto`) sets the content's `overflow`. To space the slotted
+content evenly, set `--lr-details-content-display` (default `block`) to `flex`, which lays it out as a
+column, or `grid`, and `--lr-details-content-gap` (default `normal`) to the gap.
 `--lr-details-header-bg` (default `transparent`) and `--lr-details-header-border` (default `none`)
 style `[part="header"]`, with per-side logical overrides `--lr-details-header-border-block-start`,
 `--lr-details-header-border-block-end`, `--lr-details-header-border-inline-start`, and
@@ -369,7 +372,9 @@ style `[part="header"]`, with per-side logical overrides `--lr-details-header-bo
 Set `--lr-details-disabled-summary-display: none` to hide `[part="summary"]` and reclaim its header
 space while `disabled` is set (defaults to `flex` on the summary and `block` on its internal
 wrapper); `--lr-details-header-actions-flex` (default `0 1 auto`) and
-`--lr-details-header-actions-order` (default `0`) grow or reorder `[part="header-actions"]`. `--spacing` aliases the Details rhythm and remains the highest-precedence
+`--lr-details-header-actions-order` (default `0`) grow or reorder `[part="header-actions"]`;
+`--lr-details-header-actions-align` (default `center`), `--lr-details-header-actions-justify` (default
+`normal`) and `--lr-details-header-actions-padding-inline` (default `0`) align and inset it. `--spacing` aliases the Details rhythm and remains the highest-precedence
 override, ahead of the spacing-derived padding hooks as well. `--show-duration` and
 `--hide-duration` (both default `var(--lr-duration-base)`) tune its icon transitions. Motion stops
 under `prefers-reduced-motion`, so the `lr-after-*` events still settle promptly in that branch.

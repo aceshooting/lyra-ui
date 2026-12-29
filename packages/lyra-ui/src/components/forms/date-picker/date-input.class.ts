@@ -63,6 +63,7 @@ import {
   spellcheckFromAttributeConverter as spellcheckConverter,
   blankNumberConverter,
   declaredDefaultConverter,
+  viewAccessors,
 } from '../../../internal/converters.js';
 import {
   DATE_INPUT_APPEARANCE as APPEARANCE,
@@ -408,6 +409,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       reflect: true,
       noAccessor: true,
     },
+    ...viewAccessors('valueAsDate', 'valueAsLocalDate', 'valueAsUTCDate', 'valueAsRange', 'validationTarget'),
   };
 
   /**

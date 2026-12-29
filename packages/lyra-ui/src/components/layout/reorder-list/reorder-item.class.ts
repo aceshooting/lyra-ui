@@ -67,6 +67,9 @@ function isReorderOwnerState(value: unknown): value is ReorderOwnerState {
  * @cssstate busy - Some move in the owning list is held for host resolution.
  * @cssstate invalid-identity - The required stable value is missing or duplicated in the list.
  * @cssprop [--lr-reorder-item-gap=var(--lr-space-xs)] - Gap between the move buttons and content.
+ * @cssprop [--lr-reorder-item-align=center] - `align-items` of the move buttons and the content.
+ * @cssprop [--lr-reorder-item-move-button-margin-block-start=0] - Space above the move buttons, to centre them
+ *   on the first line of content aligned to `flex-start`.
  * Move-button state properties are resolved as inline fallbacks, so setting one on an item or any
  * ancestor themes only the requested hover or pressed state without replacing shared brand tokens.
  * @cssprop [--lr-reorder-item-move-button-hover-bg=var(--lr-color-brand-quiet)] - Background of a

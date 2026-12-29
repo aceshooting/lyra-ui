@@ -81,7 +81,7 @@ Removing `content` omits tooltip fallback text, and the property reads `''`; lat
   trigger out at full width, as on `<lr-popover>`: the host becomes a block box and the `trigger`
   part and the slotted trigger stretch to the host's inline size, so a block trigger such as an
   actionable card in a grid cell fills its column (and a truncated title inside it can ellipsize).
-  Off by default, which keeps the `inline-block` trigger. Positioning is unaffected.
+  Off by default, which keeps the width of the trigger. Positioning is unaffected.
 - `fullHeightTrigger: boolean = false` (attribute `full-height-trigger`, reflected) — lays the
   trigger out at full height: the host, `[part='trigger']`, and the slotted trigger element stretch
   to `block-size: 100%`, for stretch-aligned grid tiles or full-height cells. Off by default.

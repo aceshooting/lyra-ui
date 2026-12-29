@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 20 parts, 11 custom properties — see `@csspart`/`@cssprop` below
-- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-confirm-bar-bg`, `--lr-confirm-bar-compact-padding`; `status`: `--lr-confirm-bar-approved-color`, `--lr-confirm-bar-denied-color`
+- **Themeable via** 20 parts, 13 custom properties — see `@csspart`/`@cssprop` below
+- **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-confirm-bar-bg`, `--lr-confirm-bar-compact-inline-size`, `--lr-confirm-bar-compact-padding`; `footer`: `--lr-confirm-bar-justify`; `status`: `--lr-confirm-bar-approved-color`, `--lr-confirm-bar-denied-color`
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -177,6 +177,9 @@ companion to the dense-tier levers below; `frame="plain"` still drops the fill e
 radius. The defaults are `var(--lr-color-border-subtle)` (or `var(--lr-color-danger)` in the danger
 variant) and `var(--lr-radius)`. Use `--lr-confirm-bar-heading-font-size` (default `inherit`) and
 `--lr-confirm-bar-heading-font-weight` (default `var(--lr-font-weight-semibold)`) to style the heading.
+`--lr-confirm-bar-justify` (default `flex-end` for the footer, `normal` for the dense row) places the
+buttons, and the whole row of a dense bar; in a narrow bar the buttons fill the footer instead.
+`--lr-confirm-bar-compact-inline-size` (default `auto`) set to `100%` lets a dense bar fill a wider host.
 The dense `size` tier is retunable through two further properties, both
 scoped to `[part="base"]` while `size` is `s` or smaller: `--lr-confirm-bar-compact-padding` (default
 `var(--lr-space-s)`, any padding shorthand — overridden entirely by `frame="plain"`) and

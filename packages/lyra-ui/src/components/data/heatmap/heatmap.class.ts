@@ -1006,12 +1006,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** Remove only generated plain-data semantics on entry to source mode. */
   private clearGeneratedSemantics(): void {
-    if (this.generatedAriaLabel === '') return;
+    if (isServer) return;
     this.syncingGeneratedSemantics = true;
     try {
       if (this.authorRole === null && this.getAttribute('role') === 'group') this.removeAttribute('role');
-      if (this.authorAriaLabel === null && this.getAttribute('aria-label') === this.generatedAriaLabel)
-        this.removeAttribute('aria-label');
+      if (this.authorAriaLabel === null) this.removeAttribute('aria-label');
+      this.removeAttribute('data-generated-role');
+      this.removeAttribute('data-generated-aria-label');
       this.generatedAriaLabel = '';
     } finally {
       this.syncingGeneratedSemantics = false;
