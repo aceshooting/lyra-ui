@@ -19,7 +19,8 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { assertCanonicalPalette, canonicalPaletteColor, readCanonicalPalette } from './palette-canonical.mjs';
-import { CVD_MIN_DISTANCE, NON_TEXT_CONTRAST, SERIES, contrast, solveCanonicalRamp as solve, worstSeparation } from './chart-palette-solver.mjs';
+import { CVD_MIN_DISTANCE, NON_TEXT_CONTRAST, SERIES, solveCanonicalRamp as solve, worstSeparation } from './chart-palette-solver.mjs';
+import { contrastRatio as contrast } from './palette-canonical.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

@@ -108,3 +108,7 @@ export function isSuppressed(rawLines, strippedLines, flaggedLine, ruleId) {
   }
   return false;
 }
+
+export function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

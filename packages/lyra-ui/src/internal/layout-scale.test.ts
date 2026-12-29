@@ -60,6 +60,13 @@ describe('layout scale', () => {
     const detached = document.createElement('div');
     expect(layoutAxisExtent(detached, 'width')).to.deep.equal({ size: 0, scale: 1 });
   });
+
+  it('uses the supplied visual box without measuring it a second time', async () => {
+    const box = await fixture<HTMLDivElement>(html`<div style="width: 200px; height: 100px"></div>`);
+    const bounds = new DOMRect(10, 20, 100, 150);
+    expect(layoutScale(box, bounds)).to.deep.equal({ x: 0.5, y: 1.5 });
+    expect(layoutAxisExtent(box, 'height', bounds)).to.deep.equal({ size: 100, scale: 1.5 });
+  });
 });
 
 it('reports the visual size of an element without an offset size', async () => {

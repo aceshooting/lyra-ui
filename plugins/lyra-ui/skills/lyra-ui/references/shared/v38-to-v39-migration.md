@@ -334,7 +334,7 @@ on the server too if your own markup uses it.
 ### Entries that load more or less
 
 - `all.js` now also registers the charts, `lr-map`, `lr-graph`, `lr-knowledge-graph-explorer` and
-  `lr-geojson-viewer`. With the other additions it first loads about 350 KB (gzip) more, 2.78 MB in place of 2.42 MB. Delete
+  `lr-geojson-viewer`. It therefore loads more at first. Delete
   the separate imports of these elements, or import single components to stay small. If you define one of these tags yourself, stop importing `all.js`.
 - If your bundler stops at a missing optional package, install or mark these eleven additional peers as external for `all.js`:
   `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom`,

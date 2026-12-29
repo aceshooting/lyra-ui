@@ -72,6 +72,7 @@ describe('embedded fonts of a presentation', () => {
       ['large table', eot(pack(fontBlock({ size: 17 * 1024 * 1024 })))],
       ['many tables', eot(pack(fontBlock({ tables: 65 })))],
       ['table listed twice', eot(pack(fontBlock({ twice: true })))],
+      ['outline index without outlines', eot(pack(fontBlock({ outlines: 'loca' })))],
       ['many points', eot(pack(fontBlock({ data: [...u16(3), 253, 255, 255, 253, 255, 255, 253, 255, 255] })))],
       ['malformed outline', eot(pack(fontBlock({ data: [...u16(0x7fff, 0xffff, 0, 0, 9, 9), ...TRIANGLE] })))],
       ['more outlines than data', eot(pack(fontBlock({ glyphs: 9 })))],

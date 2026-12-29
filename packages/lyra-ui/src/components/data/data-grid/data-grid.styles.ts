@@ -287,6 +287,8 @@ export const styles = css`
        otherwise adjusts the same offset again and can oscillate at row boundaries. */
     overflow-anchor: none;
     overscroll-behavior: contain;
+    /* One layer for the scrolled content, so inline scrolling moves it instead of repainting it. */
+    will-change: scroll-position;
   }
 
   /* Keep the full column extent while keyed rows leave and enter the window. Without a
@@ -348,17 +350,17 @@ export const styles = css`
     min-block-size: var(--_lr-dg-virtual-row-h);
   }
 
-  /* Fixed-height virtualized rows without expanded detail isolate size as well so single-cell or
-     scroll updates cannot invalidate sibling rows. */
   [part~="row"][data-fixed-height] {
     inline-size: max(100%, var(--data-grid-min-inline-size));
     block-size: var(--_lr-dg-virtual-row-h);
-    contain: strict;
   }
 
-  /* Absolute cell layout bypasses per-row CSS Grid track resolution on fixed-width fast-pool rows. */
+  /* Absolute cell layout bypasses per-row CSS Grid track resolution on fixed-width fast-pool rows.
+     These rows isolate size as well, so single-cell or scroll updates cannot invalidate sibling rows.
+     Rows with pinned cells do not: in Firefox a press would reach the cell scrolled under the pin. */
   [part~="row"][data-pool-abs] {
     display: block;
+    contain: strict;
   }
 
   [part~="row"][data-pool-abs] > [part~="cell"] {
@@ -374,6 +376,11 @@ export const styles = css`
 
   [part~="row"][data-pool-abs] > [part~="cell"][data-selection-cell] {
     inline-size: var(--lr-icon-button-size);
+  }
+
+  /* Recycled cells are out of column order; automatic placement would wrap them into a second, clipped line. */
+  [part~="row"][data-pool-fast] > [part~="cell"] {
+    grid-row: 1;
   }
 
   /* Horizontally recycled fast-pool cells preserve the true trailing column divider regardless of DOM order. */
@@ -597,6 +604,12 @@ export const styles = css`
   [part="header"] > :not([data-pin]),
   [part="footer-row"] > :not([data-pin]) {
     translate: var(--data-grid-scroll-translation, 0) 0;
+  }
+
+  /* Start pins follow the selection control, the one track before them that scrolls away: like the
+     body's sticky cells they move until it is gone. */
+  :is([part="header"], [part="footer-row"]) > :not([data-column-id]) ~ [data-pin="left"] {
+    translate: clamp(-1 * var(--lr-icon-button-size), var(--data-grid-scroll-translation, 0px), var(--lr-icon-button-size)) 0;
   }
 
   [part="pin-indicator"] {

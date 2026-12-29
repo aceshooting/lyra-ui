@@ -204,7 +204,7 @@ export interface LyraCodeBlockEventMap extends LyraCodeBlockBaseEventMap {}
  * @cssprop [--lr-code-block-gutter-bg=transparent] - Line button background at rest.
  * @cssprop [--lr-code-block-gutter-hover-bg=var(--lr-color-brand-quiet)] - Line button hover background.
  * @cssprop --lr-code-block-gutter-active-bg - Line button pressed background.
- * @cssprop [--lr-code-block-gutter-hover-color=inherit] - Line button text color while hovered;
+ * @cssprop [--lr-code-block-gutter-hover-color=var(--lr-code-block-line-number-color)] - Line button text color while hovered;
  *   unset, it keeps the line-number color.
  * @cssprop [--lr-code-block-line-number-color=var(--lr-color-text-quiet)] - Line number color.
  * @cssprop [--lr-code-block-max-height=none] - Scroll cap applied to `body`. The `max-height`

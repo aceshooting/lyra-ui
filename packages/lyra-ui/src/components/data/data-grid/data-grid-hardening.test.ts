@@ -141,6 +141,25 @@ describe('data-grid resize request ownership', () => {
     expect(element.getState().widths?.['name']).to.equal(222);
   });
 
+  for (const own of [155, undefined]) {
+    it(`${own ? 'keeps the width that a listener set' : 'returns to the width before the drag'} when the drag is refused`, async () => {
+      const element = await dataGrid(html`<lr-data-grid label="People" resizable .columns=${sized} .data=${rows}></lr-data-grid>`);
+      const handle = header(element, 'name').querySelector<HTMLElement>('[part="resize-handle"]')!;
+      handle.dispatchEvent(pointer('pointerdown', 9, 100));
+      handle.dispatchEvent(pointer('pointermove', 9, 160));
+      element.addEventListener('lr-column-resize-request', (event) => {
+        event.preventDefault();
+        if (own) element.setState({ widths: { name: own } });
+      });
+      const reported: number[] = [];
+      element.addEventListener('lr-column-resize', (event) => reported.push((event as CustomEvent<{ width: number }>).detail.width));
+      handle.dispatchEvent(pointer('pointerup', 9, 160));
+      await element.updateComplete;
+      expect(element.getState().widths?.['name']).to.equal(own);
+      expect(reported).to.deep.equal(own ? [] : [200]);
+    });
+  }
+
   it('commits nothing once a request listener disconnects the grid mid-drag', async () => {
     const element = await dataGrid(html`<lr-data-grid label="People" resizable .columns=${sized} .data=${rows}></lr-data-grid>`);
     element.addEventListener('lr-column-resize-request', () => element.remove());

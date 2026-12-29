@@ -691,9 +691,10 @@ silent), `lr-filter-change`
 filter/pagination surfaces, `lr-cell-input` (non-cancelable, `detail: { row, columnKey, rawValue,
 value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`) for live editor input and
 rejected constrained numeric commits (including non-finite overflow), `lr-cell-edit` (`detail: {
-row, columnKey, value }`) for editable columns, and `lr-column-resize` (`detail: { columnKey, width }`, `width` in CSS pixels) on every pointer or
+row, rowKey, columnKey, columnId, value }`) for editable columns, and `lr-column-resize` (`detail: { columnKey,
+columnId, width, finished }`, `width` in CSS pixels, `finished: false` during a pointer drag) on every pointer or
 keyboard resize step. These notifications are non-cancelable. A final pointer width or keyboard step
-first proposes `lr-column-resize-request` with the same detail. Preventing the request preserves the
+first proposes `lr-column-resize-request` (`detail: { columnKey, columnId, width }`). Preventing the request preserves the
 previous accepted width; a pointer drag's live preview is discarded. A request listener that applies
 its own width keeps that value. Existing code that prevented `lr-column-resize` must move its veto
 handler to `lr-column-resize-request`.

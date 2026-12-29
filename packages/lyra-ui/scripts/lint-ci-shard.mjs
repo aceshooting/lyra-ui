@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readCosts } from './ci-costs.mjs';
+import { positiveInteger, readCosts, sameArray } from './ci-costs.mjs';
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -83,10 +83,6 @@ function validatePolicyCommand(command, scripts) {
   if (validatePnpmCommand(command, scripts, label)) return;
   if (validateNodeCommand(command, label)) return;
   throw new Error(`${label} does not match a supported fail-closed command shape.`);
-}
-
-function sameArray(left, right) {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 /** Builds the complete CI lint inventory from the package's authoritative scripts. */
@@ -173,17 +169,6 @@ export function partitionLintInventory(inventory, shardTotal = LINT_SHARD_TOTAL)
     }
   }
   return lanes;
-}
-
-function positiveInteger(value, label) {
-  if (!/^[1-9]\d*$/u.test(String(value ?? ''))) {
-    throw new Error(`${label} must be a positive integer; received ${JSON.stringify(value)}.`);
-  }
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed)) {
-    throw new Error(`${label} must be a safe positive integer; received ${JSON.stringify(value)}.`);
-  }
-  return parsed;
 }
 
 /** Accepts only `--shard N/3`, keeping workflow coordinates coupled to the source partition. */

@@ -260,10 +260,13 @@ export function typeNodeText(module, node) {
   return normalizeType(canonicalNodeText(module, unwrapTypeAnnotation(node)) || 'unknown');
 }
 
+const unresolvedImport = (imported) =>
+  imported && `import(${JSON.stringify(imported.source)}).${imported.imported}`;
+
 /** Canonicalize imported identifiers only where the TypeScript AST says they are type/entity
  * references. A textual replacement also rewrites string literal types and property keys that
  * merely happen to share an import alias, creating false breaking changes. */
-export function canonicalNodeText(module, node, includeUnresolvedImportAuthority = true) {
+export function canonicalNodeText(module, node) {
   if (!node) return '';
   const replacements = new Map();
   for (const [key, value] of module.binderNames) {
@@ -278,14 +281,7 @@ export function canonicalNodeText(module, node, includeUnresolvedImportAuthority
     if (entity.type === 'Identifier') {
       const canonical = module.binderNames.get(nodePositionKey(entity))
         ?? module.resolveImportedTypeName?.(entity.name, entity.start)
-        ?? (includeUnresolvedImportAuthority
-          ? (() => {
-            const imported = module.imports.get(entity.name);
-            return imported
-              ? `import(${JSON.stringify(imported.source)}).${imported.imported}`
-              : undefined;
-          })()
-          : undefined)
+        ?? unresolvedImport(module.imports.get(entity.name))
         ?? module.canonicalTypeNames.get(entity.name);
       if (canonical && canonical !== entity.name) {
         replacements.set(nodePositionKey(entity), {

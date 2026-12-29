@@ -31,6 +31,9 @@ describe('column separator interaction math', () => {
         const pointer = columnResizePointerWidth(width, x, x + travel, rtl, minimum, maximum);
         expect(columnResizeKeyboardWidth(event, width, minimum, maximum, rtl)).to.equal(pointer);
         expect(columnResizePointerWidth(width, x, x - travel, !rtl, minimum, maximum)).to.equal(pointer);
+        for (const scale of [0.5, 1.5, 2]) {
+          expect(columnResizePointerWidth(width, x, x + travel * scale, rtl, minimum, maximum, scale)).to.equal(pointer);
+        }
       },
     ), propertyRuns());
   });
@@ -42,6 +45,7 @@ describe('column separator interaction math', () => {
     for (const lost of [Number.NaN, Infinity, -Infinity]) {
       expect(columnResizePointerWidth(120, 10, lost, false, 40, 300)).to.equal(120);
       expect(columnResizePointerWidth(120, lost, 10, true, 40, 300)).to.equal(120);
+      expect(columnResizePointerWidth(120, 10, 30, true, 40, 300, lost)).to.equal(120);
     }
   });
 

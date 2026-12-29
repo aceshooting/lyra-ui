@@ -78,11 +78,11 @@ export function eot(block: readonly number[], { flags = 4, version = 0x20002 } =
 export const TRIANGLE = [...u16(1), 2, 1, 90, 121, 5, 6, 7, 8, 9, 10, 0, 0];
 export const COMPOSITE = [...u16(0xffff, 0, 0, 9, 9), ...u16(0x21, 0, 1, 1), ...u16(0x108, 0), 1, 1, ...u16(0x4000), 0, 0];
 
-interface Outline { glyphs?: number; data?: number[]; size?: number; tables?: number; twice?: boolean }
-/** The first block of a font: its table directory, then `head`, `maxp`, `test` and the outlines. */
-export function fontBlock({ glyphs = 1, data = TRIANGLE, size = 40, tables = 4, twice = false }: Outline = {}): number[] {
+interface Outline { glyphs?: number; data?: number[]; size?: number; tables?: number; twice?: boolean; outlines?: string }
+/** The first block of a font: its table directory, then `head`, `maxp`, `test` and the outlines, under another tag with `outlines`. */
+export function fontBlock({ glyphs = 1, data = TRIANGLE, size = 40, tables = 4, twice = false, outlines = 'glyf' }: Outline = {}): number[] {
   const parts: [tag: string, bytes: number[], size?: number][] = [
-    ['head', Array<number>(54).fill(0)], ['maxp', [...u32(0x5000), ...u16(glyphs)]], [twice ? 'head' : 'test', Array<number>(40).fill(7), size], ['glyf', data],
+    ['head', Array<number>(54).fill(0)], ['maxp', [...u32(0x5000), ...u16(glyphs)]], [twice ? 'head' : 'test', Array<number>(40).fill(7), size], [outlines, data],
   ];
   let offset = 12 + 16 * parts.length;
   const directory = parts.flatMap(([tag, bytes, declared]) => {

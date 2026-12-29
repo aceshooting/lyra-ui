@@ -321,7 +321,9 @@ export class EditorCells {
     const { name } = currentSheets.value[sheet];
     this.host.announce(this.host.text('xlsxEditorSheetShown', { sheet: name }));
     this.host.sheetChanged({ sheet, name });
-    if (this.element.isConnected && this.host.session === session && this.element.activeSheet === sheet) void this.show(focus);
+    if (!this.element.isConnected || this.host.session !== session || this.element.activeSheet !== sheet) return;
+    this.selectionMoved();
+    void this.show(focus);
   }
 
   selectRange(range: XlsxRange): XlsxResult<void> {
@@ -453,9 +455,9 @@ export class EditorCells {
     view: SheetView,
     revision: XlsxRevision,
     entries: readonly BatchEntry[],
-  ): void {
-    if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }
-    if (entries.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
+  ): boolean {
+    if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return false; }
+    if (entries.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return false; }
     const sheet = view.sheet.index;
     const accepted: XlsxCellChange[] = [], rejected: XlsxRefusalCode[] = [];
     for (const entry of entries) {
@@ -489,22 +491,28 @@ export class EditorCells {
       : null;
     if (!accepted.length) {
       if (refusalMessage) this.refuse(refusalMessage);
-      return;
+      return false;
     }
     const ok = this.commitChanges(source, session, view, revision, accepted);
     if (refusalMessage && this.element.isConnected && this.host.session === session && this.view === view && (ok || !this.editError)) {
       this.refuse(refusalMessage);
     }
+    return ok;
   }
 
-  private clearPositions(source: 'cut' | 'clear', session: XlsxSession, view: SheetView, revision: XlsxRevision, rows: readonly number[], columns: readonly number[]): void {
-    if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
+  private clearPositions(source: 'cut' | 'clear', session: XlsxSession, view: SheetView, revision: XlsxRevision, rows: readonly number[], columns: readonly number[]): boolean {
+    if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return false; }
     const entries: (GridPosition & { readonly value: null })[] = [];
     for (const row of rows) for (const column of columns) entries.push({ row, column, value: null });
-    this.applyBatch(source, session, view, revision, entries);
+    return this.applyBatch(source, session, view, revision, entries);
   }
 
-  private buildCopyData(view: SheetView, rows: readonly number[], columns: readonly number[], cut: boolean): CopiedCells {
+  /** Clears the copied cells. Until that is accepted they count as copied, so their formulas follow a paste. */
+  private cutCopied(copied: CopiedCells, session: XlsxSession, view: SheetView, revision: XlsxRevision): void {
+    if (this.clearPositions('cut', session, view, revision, copied.rows, copied.columns) && this.clipboard === copied) this.clipboard = { ...copied, cut: true };
+  }
+
+  private buildCopyData(view: SheetView, rows: readonly number[], columns: readonly number[]): CopiedCells {
     const texts: string[][] = [], values: (XlsxCellValue | undefined)[][] = [];
     for (const row of rows) {
       const textRow: string[] = [], valueRow: (XlsxCellValue | undefined)[] = [];
@@ -516,7 +524,7 @@ export class EditorCells {
       texts.push(textRow);
       values.push(valueRow);
     }
-    return { tsv: serializeTsv(texts), values, texts, rows, columns, cut };
+    return { tsv: serializeTsv(texts), values, texts, rows, columns, cut: false };
   }
 
   private pasteEntries(
@@ -541,16 +549,13 @@ export class EditorCells {
       for (const row of rows) for (const column of columns) entries.push(makeEntry(row, column, 0, 0));
       return entries;
     }
-    const startRowPos = view.rowPosition(selection.startRow), startColPos = view.columnPosition(selection.startColumn);
-    if (startRowPos < 0 || startColPos < 0) return [];
+    const { startRow, startColumn } = selection;
+    if (!view.shows(startRow, startColumn)) return [];
     if (textRows.reduce((sum, line) => sum + line.length, 0) > XLSX_LIMITS.edits) return 'resource-limit';
-    // The grid ends a little after the cells in use. It grows to the pasted area; past the last row or column a sheet can have, nothing is pasted.
-    if (!view.reach(startRowPos + textRows.length, startColPos + textRows.reduce((most, line) => Math.max(most, line.length), 0))) return 'invalid-option';
-    this.element.requestUpdate();
-    textRows.forEach((line, r) => {
-      const row = view.rowAt(startRowPos + r)!;
-      line.forEach((_, c) => { entries.push(makeEntry(row, view.columnAt(startColPos + c)!, r, c)); });
-    });
+    // The pasted area can end after the grid, which grows once the edit is accepted. Past the last row or column a sheet can have, nothing is pasted.
+    const area = view.visibleFrom(startRow, startColumn, textRows.length, textRows.reduce((most, line) => Math.max(most, line.length), 0));
+    if (!area) return 'invalid-option';
+    textRows.forEach((line, r) => { line.forEach((_, c) => { entries.push(makeEntry(area.rows[r]!, area.columns[c]!, r, c)); }); });
     return entries;
   }
 
@@ -621,11 +626,11 @@ export class EditorCells {
       this.refuse(this.host.refusalText('resource-limit'));
       return;
     }
-    const copied = this.clipboard = this.buildCopyData(view, rows, columns, cut);
+    const copied = this.clipboard = this.buildCopyData(view, rows, columns);
     event.clipboardData.setData('text/plain', copied.tsv);
     event.clipboardData.setData('text/html', serializeHtmlTable(copied.texts));
     event.preventDefault();
-    if (cut) this.clearPositions('cut', session, view, revision, rows, columns);
+    if (cut) this.cutCopied(copied, session, view, revision);
     else this.announceCopy(true);
   };
 
@@ -652,7 +657,7 @@ export class EditorCells {
         const { rows, columns } = view.selectedPositions(this.selection);
         if (!rows.length || !columns.length) return;
         if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
-        const previous = this.clipboard, copied = this.clipboard = this.buildCopyData(view, rows, columns, cut);
+        const previous = this.clipboard, copied = this.clipboard = this.buildCopyData(view, rows, columns);
         const cutToken = ++this.cutToken, { ownerDocument } = this.element;
         // A resize or another locale builds a new view of the same sheet.
         const isCurrent = (): boolean => this.clipboard === copied && this.element.isConnected &&
@@ -664,7 +669,7 @@ export class EditorCells {
           if (!current) return;
           if (!ok || !cut) { this.announceCopy(ok); return; }
           if (cutToken !== this.cutToken || session.snapshot().revision !== revision || this.grid?.editingCell) return;
-          this.clearPositions('cut', session, this.view!, revision, rows, columns);
+          this.cutCopied(copied, session, this.view!, revision);
         });
         return;
       }

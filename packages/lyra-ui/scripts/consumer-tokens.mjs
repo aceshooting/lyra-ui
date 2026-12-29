@@ -144,7 +144,8 @@ function distance(left, right) {
   return previous[right.length];
 }
 
-function nearest(name, names) {
+/** The candidate with the fewest edits; with `close`, only when it is near enough to be a typing slip. */
+export function nearest(name, names, { close = false } = {}) {
   let best;
   let score = Infinity;
   for (const candidate of names) {
@@ -155,7 +156,7 @@ function nearest(name, names) {
       score = edits;
     }
   }
-  return best;
+  return close && score > Math.max(3, Math.ceil(name.length / 2)) ? undefined : best;
 }
 
 /** Blanks each complete CSS or HTML comment in `text`; an unclosed one stays. Linear: a missing end is looked up once per kind. */

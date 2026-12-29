@@ -119,3 +119,18 @@ if (isMainModule(import.meta.url)) {
     console.log(`Wrote ${Object.keys(table).length} ${kind} costs.`);
   }
 }
+
+export function positiveInteger(value, label) {
+  if (!/^[1-9]\d*$/u.test(String(value ?? ''))) {
+    throw new Error(`${label} must be a positive integer; received ${JSON.stringify(value)}.`);
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new Error(`${label} must be a safe positive integer; received ${JSON.stringify(value)}.`);
+  }
+  return parsed;
+}
+
+export function sameArray(left, right) {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}

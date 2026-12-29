@@ -6,7 +6,7 @@ import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, focusRingInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 
 /**
- * Filter-bar styles for `<lr-table>`, adopted on demand only when `filterable` is enabled.
+ * Filter-bar styles for `<lr-table>`. Part of the first display: a late sheet would render every cell again.
  */
 export const tableFilterStyles = css`
   :where([part='filter']) {

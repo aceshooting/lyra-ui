@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
-import { lineAtOffset, parseProgram, visitAst } from './lib/ast.mjs';
+import { collectModuleTypeTables, lineAtOffset, parseProgram, visitAst } from './lib/ast.mjs';
 import { parseCheckerCliOptions, requireScannedFiles, resolvePackageSourceRoots } from './lib/checker-cli.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
@@ -53,36 +53,7 @@ export function createTypeResolver() {
     const program = parseProgram(resolved, source);
     const typeAliases = new Map();
     const imports = new Map();
-
-    for (const statement of program.body) {
-      if (statement.type === 'ImportDeclaration') {
-        const sourceValue = statement.source?.value;
-        for (const specifier of statement.specifiers ?? []) {
-          if (specifier.type === 'ImportSpecifier') {
-            imports.set(specifier.local.name, {
-              source: sourceValue,
-              imported: specifier.imported?.name ?? specifier.imported?.value,
-            });
-          }
-        }
-        continue;
-      }
-      const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-      if (declaration?.type === 'TSTypeAliasDeclaration' && declaration.id?.name) {
-        typeAliases.set(declaration.id.name, declaration.typeAnnotation);
-      }
-      // Handle `export type { Foo } from './bar.js'`
-      if (statement.type === 'ExportNamedDeclaration' && statement.source?.value) {
-        for (const specifier of statement.specifiers ?? []) {
-          if (specifier.type === 'ExportSpecifier') {
-            imports.set(specifier.exported?.name ?? specifier.local.name, {
-              source: statement.source.value,
-              imported: specifier.local.name,
-            });
-          }
-        }
-      }
-    }
+    collectModuleTypeTables(program, typeAliases, imports);
 
     const info = { file: resolved, source, program, typeAliases, imports };
     programCache.set(resolved, info);

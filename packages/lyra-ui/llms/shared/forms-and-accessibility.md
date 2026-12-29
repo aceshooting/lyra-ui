@@ -366,17 +366,19 @@ Three things follow from `content` being a consumer-supplied string:
   `--lr-form-control-required-offset` defaults to `0`. A replacement string that omits the space
   should set an offset rather than baking one in, so the spacing stays a length.
 - **Suppressing the marker is a styling change, not a semantic one.** `required` still reflects,
-  still reaches the accessibility tree through the control's own `aria-required`, still publishes
+  still reaches the accessibility tree (through `aria-required`, or a description where the role does
+  not allow it, as on `lr-file-input` and `lr-checkbox-group`), still publishes
   `:state(required)`, and still fails `valueMissing`. If the marker is the only way a form
   communicates requiredness, replace it with visible copy rather than removing it.
 
 ## Presenting hint text as a compact disclosure
 
 Every form control's `hint` chrome (props + matching named slot + `hint` CSS part, the same shape
-`<lr-select>` documents) renders as permanent text under the control. **There is no
-`hint-display`/`hint-placement` attribute anywhere in the library, on any control, and none is
-planned** — a compact icon-triggered presentation is a composition you build from existing pieces,
-not a built-in render mode. Permanent text is also the reason a hint reads reliably across a form in
+`<lr-select>` documents) renders as permanent text under the control. `lr-input`, `lr-number-input`,
+`lr-native-time-input`, `lr-recurrence-input` and `lr-textarea` accept `hint-display="hidden"`, which
+hides the hint visually and keeps it as the control's description. No attribute turns a hint into a
+popup: a compact icon-triggered presentation is a composition you build from existing pieces.
+Permanent text is also the reason a hint reads reliably across a form in
 the first place: a control that silently switched between "text under the control" and "icon that
 opens a popup" from one attribute would desync sibling field heights at exactly the moment it
 removed the visual cue that anything had changed.
@@ -385,7 +387,8 @@ The recipe: compose an icon-only `<lr-icon-button>` inside an `<lr-tooltip>` —
 an inline expand/collapse instead of a hover/focus popup — and slot the pair into the control's
 `label` slot, beside its regular label text. This works on every control shipping that label/hint
 slot pair (`lr-input`, `lr-textarea`, `lr-select`, `lr-combobox`, `lr-number-input`, `lr-date-input`,
-and siblings). Keep the same copy in the control's own `hint` slot as well, wrapped in the
+and siblings). Keep the same copy in the control's own `hint` slot as well, hidden with
+`hint-display="hidden"` where the control has it, otherwise wrapped in the
 `lr-visually-hidden` utility class (opt into it with `@import "@aceshooting/lyra-ui/utilities.css";`
 — see "Optional native styles and CSS utilities" below): that keeps the text wired into the
 control's `aria-describedby`, which is the entire reason the built-in `hint` chrome exists, while
@@ -621,9 +624,10 @@ documented accessibility scope and how to report an accessibility issue, see
 Use the host `aria-label` attribute or native `ariaLabel` property to name a component. Where the
 component owns an internal role, it forwards that host name to the semantic element. An explicitly
 present host name, including `aria-label=""`, is honored as given.
-A component that mirrors the `aria-label` attribute as an `accessibleLabel` property types it `string | null`
+Most components that mirror the `aria-label` attribute as an `accessibleLabel` property type it `string | null`
 with a `null` default: `null` falls back to `label` and then the localized name, and an explicit empty
-string suppresses the name.
+string suppresses the name. Where the default is `''` (for example `lr-tooltip` and `lr-checkbox-group`), an
+empty property means unset. `lr-calendar` and `lr-scheduler` default to `undefined`.
 This applies to `lr-table`'s grid and `lr-sequence-strip`'s list as well.
 
 Name components with the host `aria-label` / `ariaLabel`.

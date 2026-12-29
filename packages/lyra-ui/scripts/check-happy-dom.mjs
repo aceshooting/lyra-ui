@@ -2,20 +2,14 @@
 // Consumer smoke gate: the public setup helper must support marked application shadow scopes.
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
+import { exposeDomGlobals } from './lib/dom-globals.mjs';
 
 const { installHappyDomShims, installHappyDomResponseBytesShim } = await import('../dist/testing/index.js');
 installHappyDomShims();
 assert.equal(typeof globalThis.ShadowRoot, 'undefined', 'plain Node gains no DOM globals');
 
 const window = new Window({ url: 'http://localhost/' });
-const replaced = new Set(['window', 'self', 'document', 'navigator', 'location', 'Event', 'EventTarget', 'CustomEvent', 'MessageEvent', 'DOMException', 'AbortController', 'AbortSignal']);
-for (const key of Object.getOwnPropertyNames(window)) {
-  if (key in globalThis && !replaced.has(key)) continue;
-  Object.defineProperty(globalThis, key, { configurable: true, enumerable: false, get: () => window[key] });
-}
-const errors = [];
-window.addEventListener('error', (event) => errors.push(event.error ?? event.message));
-process.on('unhandledRejection', (error) => errors.push(error));
+const errors = exposeDomGlobals(window);
 
 try {
   const authorDirection = document.createElement('style');

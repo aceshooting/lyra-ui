@@ -6332,7 +6332,7 @@
           "evidence": [
             {
               "file": "src/components/data/bar-list/bar-list.class.ts",
-              "line": 336,
+              "line": 351,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6368,6 +6368,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/bar-list/bar-list-coverage-hints.test.ts",
+          "src/components/data/bar-list/bar-list-focus-repair.test.ts",
           "src/components/data/bar-list/bar-list-hint-removal.test.ts",
           "src/components/data/bar-list/bar-list-interaction.test.ts",
           "src/components/data/bar-list/bar-list-label-wrap.test.ts",
@@ -12249,7 +12250,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1344,
+              "line": 1350,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12299,6 +12300,7 @@
           "src/components/conversation/chat-viewport/chat-viewport-scroll-to.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-settled-announcements.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-transforms.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-unread-count.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-virtual-mode.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-visible-range.test.ts",
@@ -19793,7 +19795,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid-cells.ts",
-              "line": 270,
+              "line": 307,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19836,6 +19838,8 @@
           "src/components/data/data-grid/data-grid-collection-assignment-order.test.ts",
           "src/components/data/data-grid/data-grid-collection-contracts.test.ts",
           "src/components/data/data-grid/data-grid-column-alignment.test.ts",
+          "src/components/data/data-grid/data-grid-column-focus.test.ts",
+          "src/components/data/data-grid/data-grid-column-gestures.test.ts",
           "src/components/data/data-grid/data-grid-columns.test.ts",
           "src/components/data/data-grid/data-grid-control-fallback.test.ts",
           "src/components/data/data-grid/data-grid-coverage-cell-range-input.test.ts",
@@ -19889,6 +19893,7 @@
           "src/components/data/data-grid/data-grid-review.test.ts",
           "src/components/data/data-grid/data-grid-row-identity-edges.test.ts",
           "src/components/data/data-grid/data-grid-scale.test.ts",
+          "src/components/data/data-grid/data-grid-screen.test.ts",
           "src/components/data/data-grid/data-grid-selection.test.ts",
           "src/components/data/data-grid/data-grid-server.test.ts",
           "src/components/data/data-grid/data-grid-stale-interaction.test.ts",
@@ -28148,7 +28153,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 1063,
+              "line": 1065,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31417,7 +31422,7 @@
           "evidence": [
             {
               "file": "src/components/data/gantt/gantt-interaction-edges.test.ts",
-              "line": 381,
+              "line": 386,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -37359,7 +37364,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 827,
+              "line": 834,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40804,7 +40809,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1239,
+              "line": 1248,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44909,7 +44914,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 969,
+              "line": 970,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52193,7 +52198,7 @@
           "evidence": [
             {
               "file": "src/components/data/pivot-table/pivot-table.class.ts",
-              "line": 674,
+              "line": 676,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69345,6 +69350,7 @@
           "src/components/data/table/table-sticky-overlay.test.ts",
           "src/components/data/table/table-structure.test.ts",
           "src/components/data/table/table-theme-tokens.test.ts",
+          "src/components/data/table/table-transform.test.ts",
           "src/components/data/table/table-unfocusable-more-target.test.ts",
           "src/components/data/table/table-w13-tokens.test.ts",
           "src/components/data/table/table-w13b-tokens.test.ts",
@@ -70115,7 +70121,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/test-results/test-results.class.ts",
-              "line": 546,
+              "line": 552,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

@@ -141,3 +141,35 @@ export function statementsUnconditionallyReach(statements, predicate) {
   }
   return false;
 }
+
+/** Record a module's type aliases, and its named imports and re-exports, in the two maps. */
+export function collectModuleTypeTables(program, aliases, imports) {
+  for (const statement of program.body) {
+    if (statement.type === 'ImportDeclaration') {
+      const sourceValue = statement.source?.value;
+      for (const specifier of statement.specifiers ?? []) {
+        if (specifier.type === 'ImportSpecifier') {
+          imports.set(specifier.local.name, {
+            source: sourceValue,
+            imported: specifier.imported?.name ?? specifier.imported?.value,
+          });
+        }
+      }
+      continue;
+    }
+    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    if (declaration?.type === 'TSTypeAliasDeclaration' && declaration.id?.name) {
+      aliases.set(declaration.id.name, declaration.typeAnnotation);
+    }
+    if (statement.type === 'ExportNamedDeclaration' && statement.source?.value) {
+      for (const specifier of statement.specifiers ?? []) {
+        if (specifier.type === 'ExportSpecifier') {
+          imports.set(specifier.exported?.name ?? specifier.local.name, {
+            source: statement.source.value,
+            imported: specifier.local.name,
+          });
+        }
+      }
+    }
+  }
+}

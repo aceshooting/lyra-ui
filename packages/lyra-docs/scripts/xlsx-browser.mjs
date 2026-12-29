@@ -18,13 +18,15 @@ const only = process.env.XLSX_ONLY?.split(',').map(name => name.trim()).filter(B
 const id = 'sheet', requests = ['lr-cell-edit-request', 'lr-before-open', 'lr-open-request'];
 
 /** Mounts a fresh editor, records its events and announcements, and opens a fixture. */
-async function mount(page, { fixture = 'editor', attributes = {}, dir = 'ltr', width = null, before = '' } = {}) {
-  await page.evaluate(async ({ id, fixture, attributes, dir, width, before, requests }) => {
+async function mount(page, { fixture = 'editor', attributes = {}, dir = 'ltr', width = null, before = '', scale = 1 } = {}) {
+  await page.evaluate(async ({ id, fixture, attributes, dir, width, before, scale, requests }) => {
     window.__off?.();
     const host = document.querySelector('#fixture'), editor = document.createElement('lr-xlsx-editor');
     host.replaceChildren();
     document.documentElement.dir = dir;
     host.style.inlineSize = width ?? '';
+    host.style.transformOrigin = 'top left';
+    host.style.transform = scale === 1 ? '' : `scale(${scale})`;
     host.insertAdjacentHTML('beforeend', before);
     editor.id = id;
     for (const [name, value] of Object.entries(attributes)) editor.setAttribute(name, value);
@@ -55,7 +57,7 @@ async function mount(page, { fixture = 'editor', attributes = {}, dir = 'ltr', w
       if (!result.ok) throw new Error(`open refused: ${result.code}`);
       await editor.updateComplete;
     }
-  }, { id, fixture, attributes, dir, width, before, requests });
+  }, { id, fixture, attributes, dir, width, before, scale, requests });
   if (fixture) await page.locator(`#${id} [role="gridcell"]`).first().waitFor();
   await paints(page);
 }
@@ -786,6 +788,44 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
       const box = await part(page, 'grid').boundingBox(), inner = await far.boundingBox();
       assert.ok(inner.x >= box.x && inner.x + inner.width <= box.x + box.width + 1 && inner.y >= box.y && inner.y + inner.height <= box.y + box.height + 1, 'the cell is inside the visible area');
     });
+  },
+
+  async scaledScrolling(page, check) {
+    for (const dir of ['ltr', 'rtl']) for (const scale of [1, 0.5, 1.5]) {
+      await check(`active cells stay visible at scale ${scale} in ${dir}`, async () => {
+        await mount(page, { dir, scale, width: '600px' });
+        const grid = part(page, 'grid');
+        const go = row => editor(page).evaluate((element, row) => element.selectRange({ sheet: 0, startRow: row, endRow: row, startColumn: 0, endColumn: 0 }).ok, row);
+        assert.equal(await go(4), true);
+        await paints(page);
+        const { row, visible, scrollTop } = await grid.evaluate((element, scale) => {
+          const body = element.shadowRoot.querySelector('[part~="body"]');
+          const bottom = body.getBoundingClientRect().top + (body.clientTop + body.clientHeight) * scale;
+          const cells = [...body.querySelectorAll('[role="gridcell"][aria-colindex="2"]')];
+          const rowOf = cell => cell ? element.data[Number(cell.dataset.rowPosition)].row : null;
+          return {
+            row: rowOf(cells.find(node => node.getBoundingClientRect().bottom > bottom + 2)),
+            visible: rowOf(cells.findLast(node => node.getBoundingClientRect().bottom <= bottom)),
+            scrollTop: body.scrollTop,
+          };
+        }, scale);
+        assert.equal(scrollTop, 0, 'choosing a visible cell keeps the scroll position');
+        assert.notEqual(visible, null, 'the grid has a last fully visible cell');
+        assert.equal(await go(visible), true);
+        await paints(page);
+        assert.equal(await grid.evaluate(element => element.shadowRoot.querySelector('[part~="body"]').scrollTop),
+          0, 'choosing the last fully visible cell keeps the scroll position');
+        assert.notEqual(row, null, 'the grid renders cells below the visible area');
+        assert.equal(await go(row), true);
+        const address = `A${row + 1}`;
+        await until(page, () => cell(page, address).evaluate((node, scale) => {
+          const body = node.getRootNode().querySelector('[part~="body"]');
+          const top = body.getBoundingClientRect().top + body.clientTop * scale;
+          const box = node.getBoundingClientRect();
+          return box.top >= top - 2 && box.bottom <= top + body.clientHeight * scale + 2;
+        }, scale), `${address} is inside the scrollport`);
+      });
+    }
   },
 
   async layout(page, check) {

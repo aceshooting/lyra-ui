@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { walk } from './lib/fs-walk.mjs';
 import { stripJsComments } from './lib/source-text.mjs';
+import { splitTopLevel, stripOuterParens } from './public-api-diff-types.mjs';
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const STRING_LITERAL = /^(?:'[^']*'|"[^"]*")$/;
@@ -47,7 +48,7 @@ function readConstLiteralTuples(source) {
     if (!/^\s*as\s+const\b/u.test(source.slice(bodyEnd + 1))) continue;
     const inside = source.slice(bodyStart, bodyEnd).trim().replace(/,\s*$/u, '');
     if (!inside) continue;
-    const elements = splitTopLevel(inside, ',');
+    const elements = splitParts(inside, ',');
     if (!elements || !elements.every((item) => STRING_LITERAL.test(item) || NUMBER_LITERAL.test(item))) continue;
     const union = elements.join(' | ');
     local.set(name, union);
@@ -244,50 +245,9 @@ export function readTypeAliases(...roots) {
   };
 }
 
-function stripOuterParens(value) {
-  let result = value.trim();
-  while (result.startsWith('(') && result.endsWith(')')) {
-    let depth = 0;
-    let closesAtEnd = false;
-    for (let index = 0; index < result.length; index += 1) {
-      if (result[index] === '(') depth += 1;
-      if (result[index] === ')') depth -= 1;
-      if (depth === 0) {
-        closesAtEnd = index === result.length - 1;
-        break;
-      }
-    }
-    if (!closesAtEnd) break;
-    result = result.slice(1, -1).trim();
-  }
-  return result;
-}
-
-function splitTopLevel(value, delimiter = '|') {
-  const parts = [];
-  let start = 0;
-  let quote = '';
-  const stack = [];
-  const openers = new Map([['(', ')'], ['[', ']'], ['{', '}'], ['<', '>']]);
-  for (let index = 0; index < value.length; index += 1) {
-    const char = value[index];
-    if (quote) {
-      if (char === '\\') index += 1;
-      else if (char === quote) quote = '';
-      continue;
-    }
-    if (char === "'" || char === '"' || char === '`') {
-      quote = char;
-      continue;
-    }
-    if (openers.has(char)) stack.push(openers.get(char));
-    else if (stack.at(-1) === char && !isArrowHead(value, index)) stack.pop();
-    else if (char === delimiter && stack.length === 0) {
-      parts.push(value.slice(start, index).trim());
-      start = index + 1;
-    }
-  }
-  parts.push(value.slice(start).trim());
+/** The trimmed top-level parts, or undefined when one is empty. */
+function splitParts(value, delimiter = '|') {
+  const parts = splitTopLevel(value, delimiter).map((part) => part.trim());
   return parts.every(Boolean) ? parts : undefined;
 }
 
@@ -299,7 +259,7 @@ function literalComparisonKey(value) {
 
 function resolveExpression(typeText, registry, resolving) {
   const expression = stripOuterParens(typeText);
-  const union = splitTopLevel(expression);
+  const union = splitParts(expression);
   if (!union) return undefined;
   if (union.length > 1) {
     const values = [];
@@ -325,7 +285,7 @@ function resolveExpression(typeText, registry, resolving) {
 
   const utility = /^(Extract|Exclude)\s*<([\s\S]+)>$/.exec(expression);
   if (utility) {
-    const parameters = splitTopLevel(utility[2], ',');
+    const parameters = splitParts(utility[2], ',');
     if (!parameters || parameters.length !== 2) return undefined;
     const source = resolveExpression(parameters[0], registry, resolving);
     const filter = resolveExpression(parameters[1], registry, resolving);

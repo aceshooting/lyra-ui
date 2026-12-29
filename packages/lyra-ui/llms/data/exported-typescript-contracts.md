@@ -760,12 +760,18 @@ These named interfaces and helper signatures are available to typed integrations
   `TableColumn<T> {
     key: string;
     label: string;
+    ariaLabel?: string;
     headerCell?: (column: TableColumn<T>) => unknown;
     width?: string;
     minWidth?: string;
     maxWidth?: string;
     resizable?: boolean;
     sortable?: boolean;
+    rowHeader?: boolean;
+    wrap?: TableColumnWrap;
+    truncate?: boolean;
+    stackSpan?: 'full' | 'inline';
+    stackLabel?: boolean;
     sortValue?: (row: T) => string | number | null | undefined;
     defaultSortDir?: TableSortDirection;
     align?: TableEdgeAlign;
@@ -784,8 +790,13 @@ These named interfaces and helper signatures are available to typed integrations
     editValue?: (row: T) => string | number;
     editLabel?: (row: T) => string;
     editType?: 'text' | 'number' | 'select';
+    editMin?: number;
+    editMax?: number;
+    editStep?: number | 'any';
+    editInvalid?: (row: T) => string | null | undefined;
     editOptions?: TableColumnEditOption[];
-    cell: (row: T) => unknown;
+    reserveEditWidth?: boolean;
+    cell: (row: T) => unknown; // optional with editTrigger: 'always'
   }`
   Import: `@aceshooting/lyra-ui/components/data/table/table.class.js`.
   `TableColumnEditOption {

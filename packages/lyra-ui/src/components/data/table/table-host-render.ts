@@ -76,7 +76,6 @@ export interface TableHostRenderDeps<T, K extends string | number> {
   readonly formatLocaleNumber: (value: number) => string;
   readonly loadingText: () => string;
   readonly loadingMoreText: () => string;
-  readonly filterReady: boolean;
   readonly controlsReady: boolean;
 }
 
@@ -237,7 +236,6 @@ export function renderTableHost<T, K extends string | number>(
     onPaginationChange: deps.actions.onPaginationChange,
     onPageSizeRequest: deps.actions.onPageSizeRequest,
     onPageSizeChange: deps.actions.onPageSizeChange,
-    filterReady: deps.filterReady,
     controlsReady: deps.controlsReady,
   });
 }

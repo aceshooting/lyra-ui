@@ -4,13 +4,13 @@ import { decodeText, yieldViewerTask } from '../../../internal/resource-loader.j
 import { parseXml, ZipPartReader } from '../../../internal/zip-part-reader.js';
 import { assertZipArchiveMetadataWithinLimits } from '../../../internal/zip-resource-guard.js';
 import { zipEntryLookupNames } from '../../../internal/zip-resource-guard-parser.js';
-import { replaceParts, type NewPart } from './pptx-archive-writer.js';
+import { claimPartName, replaceParts, type NewPart } from './pptx-archive-writer.js';
 import { EmbeddedFontAdmission } from './pptx-embedded-fonts.js';
 import type { PptxRendererModule } from './pptx-loader.js';
 import { PPTX_ARCHIVE_ENTRY_LIMIT, PPTX_ARCHIVE_EXPANSION_LIMIT } from './pptx-resource-guard.js';
 
 const CHART_PART = /^ppt\/charts\/[^/]+\.xml$/i;
-const DRAWING_PART = /^ppt\/media\/.+\.svg$/i;
+const DRAWING_PART = /^ppt\/media\/[^]*\.svg$/i;
 const FONT_PART = /^ppt\/fonts\/[^/]+\.fntdata$/i;
 
 /** Decodes `%2E` and the like as the renderer does: a segment that cannot be decoded stays as it is. */
@@ -22,7 +22,8 @@ function decodeSegments(path: string): string {
 
 /** Whether the renderer can find an entry under a name that matches. */
 function isPart(name: string, pattern: RegExp): boolean {
-  return zipEntryLookupNames(name).some((lookup) => pattern.test(lookup) || pattern.test(decodeSegments(lookup)));
+  return zipEntryLookupNames(name).map((lookup) => lookup.replace(/\\/g, '/'))
+    .some((lookup) => pattern.test(lookup) || pattern.test(decodeSegments(lookup)));
 }
 
 /**
@@ -74,7 +75,12 @@ export async function preparePptxContent(
   }).read(wanted);
   const replacements = new Map<string, NewPart>();
   const fontAdmission = new EmbeddedFontAdmission();
-  const leaveOut = (name: string): void => { replacements.set(name, { name: `left-out/${name}`, bytes: new Uint8Array() }); };
+  const taken = new Set(names.flatMap(zipEntryLookupNames).map((name) => name.toLowerCase()));
+  let copy = 0;
+  const leaveOut = (name: string): void => {
+    while (!claimPartName(taken, `left-out/${copy}`)) copy++;
+    replacements.set(name, { name: `left-out/${copy}`, bytes: new Uint8Array() });
+  };
   for (const [name, bytes] of parts) {
     if (fonts.has(name)) {
       if (!fontAdmission.admits(bytes)) leaveOut(name);

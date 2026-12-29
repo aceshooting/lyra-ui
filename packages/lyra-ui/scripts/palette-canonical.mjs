@@ -4,6 +4,19 @@ import { join } from 'node:path';
 export const srgbToLinear = (value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 export const linearToSrgb = (value) => value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
 
+/** WCAG relative luminance of a six-digit hex color. */
+export function relativeLuminance(hex) {
+  const value = hex.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((index) => srgbToLinear(parseInt(value.slice(index, index + 2), 16) / 255));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(a, b) {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
 /** Shared OKLCH conversion used by the semantic, chart, and terminal palette solvers. */
 function oklchToRgb({ L, C, H }) {
   const h = ((H ?? 0) * Math.PI) / 180;

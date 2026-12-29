@@ -32,7 +32,8 @@ with the `JSON.parse()` of the window that runs lyra-gen. Host overrides
 are clamped to hard ceilings, and a NaN, infinite or non-positive override keeps the default rather
 than disabling a bound: the data export caps (`maxTables` at most 4096, `maxCells` 2,000,000, CSV
 `maxLength` 50,000,000, printable `maxBytes` 50,000,000) and the dashboard tool input bounds
-(`maxLength` at most 1,000,000, `maxIsolated` 32) included. Keep transport, request-rate and accumulated-session limits in the
+(`maxLength` at most 1,000,000, `maxIsolated` 32) included. For those two input bounds `0` is a real
+limit: it rejects every board, or isolates no component. Keep transport, request-rate and accumulated-session limits in the
 host as well: a bounded document does not bound a sequence of requests or an external data source.
 
 ## Field collection policy

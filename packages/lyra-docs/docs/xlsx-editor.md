@@ -114,7 +114,8 @@ clipboard; a cut sends `lr-cell-edit` with the source `cut` after the write, and
 the announcement "Copied!".
 
 The references of a copied formula follow it to the cell where it is pasted, except the parts with `$`. A cell whose
-reference would leave the sheet is refused. A cut formula keeps its text. A date typed or pasted with dots, such as
+reference would leave the sheet is refused. A cut formula keeps its text; when the
+application refuses the cut, the cells count as copied. A date typed or pasted with dots, such as
 `25.12.2026`, is read as a date only where the locale writes dates with dots; `2026-12-25` works everywhere.
 
 Text with a line break is edited in the formula bar, because the field in a cell has one line.

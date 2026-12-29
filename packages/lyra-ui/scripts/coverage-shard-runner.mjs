@@ -32,7 +32,7 @@ import libReport from 'istanbul-lib-report';
 import reports from 'istanbul-reports';
 import { mergeCoverageMaps } from './coverage-map.mjs';
 import { collectSsrCoverage, readSsrCoverage } from './ssr-coverage.mjs';
-import { coverageSessions } from './ci-costs.mjs';
+import { coverageSessions, positiveInteger, sameArray } from './ci-costs.mjs';
 import {
   discoverTestFiles,
   runNativeScrollbarVerification,
@@ -46,18 +46,6 @@ export const COVERAGE_SHARD_TOTAL = 10;
 
 function shardIndices() {
   return Array.from({ length: COVERAGE_SHARD_TOTAL }, (_unused, index) => index + 1);
-}
-
-function positiveInteger(value, label) {
-  const normalized = String(value ?? '');
-  if (!/^[1-9]\d*$/u.test(normalized)) {
-    throw new Error(`${label} must be a positive integer; received ${JSON.stringify(value)}.`);
-  }
-  const parsed = Number(normalized);
-  if (!Number.isSafeInteger(parsed)) {
-    throw new Error(`${label} must be a safe positive integer; received ${JSON.stringify(value)}.`);
-  }
-  return parsed;
 }
 
 export function parseCoverageArguments(argv) {
@@ -283,10 +271,6 @@ function readShardManifest(coverageDirectory, shardIndex) {
     );
   }
   return manifest;
-}
-
-function sameArray(left, right) {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 export function validateCoverageShardManifests(

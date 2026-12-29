@@ -286,7 +286,7 @@ transcript takes the free space and the composer stays at the bottom.
 
 Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provider, model, `ms`,
 `components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard` (`title`, `view`,
-`provisional`), `lr-live-tool` (`{ name, input, result }` of each finished tool step; no `result`
+`provisional`; each dashboard shown by a turn, a `toolResultView`, a scripted step or an opened conversation), `lr-live-tool` (`{ name, input, result }` of each finished tool step; no `result`
 for a tool a server ran in a turn), `lr-live-export` (`format`; cancel it to export yourself),
 `lr-live-save` (`title`, `view`; cancel it to store the dashboard yourself, otherwise it downloads
 as lyra-gen's saved-dashboard JSON, a `lyra-dashboard` version 1 `DashboardDefinition`; the view is

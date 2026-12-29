@@ -1,5 +1,8 @@
 import { expect, fixture, html, waitUntil, oneEvent } from '@open-wc/testing';
 import { acquireOpenOverlayAncestors, OPEN_OVERLAY_ANCESTOR_SELECTOR } from './open-overlay-ancestors.js';
+import { adoptStyles } from './adopted-styles.js';
+import { raiseWhileOverlayOpen } from './open-overlay-raise.styles.js';
+import { tag } from './prefix.js';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import '../components/lr-table.js';
 import '../components/lr-virtual-list.js';
@@ -9,6 +12,37 @@ import type { LyraTable, TableColumn } from '../components/lr-table.js';
 import type { LyraVirtualList } from '../components/lr-virtual-list.js';
 import type { LyraColorPicker } from '../components/lr-color-picker.js';
 import type { LyraTooltip } from '../components/lr-tooltip.js';
+
+describe('raising only the box with an open overlay', () => {
+  for (const [name, attribute, value] of [
+    ...['dropdown', 'popover', 'select', 'combobox'].map(name => [tag(name), 'open', ''] as const),
+    ['span', 'data-lr-open-overlay-descendant', 'open'] as const,
+  ]) {
+    it(`tracks ${name}[${attribute}] independently of focus and other overlays`, async () => {
+      // Keep the tags unregistered so opening a component cannot set a second marker or move focus.
+      const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Overlay markup"></iframe>`);
+      const doc = frame.contentDocument!;
+      const root = doc.body.attachShadow({ mode: 'open' });
+      adoptStyles(root, raiseWhileOverlayOpen('.layer', '9', '3').cssText);
+      const box = doc.createElement('div');
+      box.className = 'layer';
+      box.style.position = 'relative';
+      const other = box.cloneNode() as HTMLElement;
+      root.append(box, other);
+      const overlay = box.appendChild(doc.createElement('div')).appendChild(doc.createElement(name));
+      const details = other.appendChild(doc.createElement('details'));
+      details.open = true;
+      details.setAttribute('data-lr-open-overlay-descendant', 'author');
+      const layer = (element: HTMLElement) => doc.defaultView!.getComputedStyle(element).zIndex;
+      expect(layer(box), 'closed').to.equal('auto');
+      overlay.setAttribute(attribute, value);
+      expect(layer(box), 'open').to.equal('9');
+      expect(layer(other), 'unrelated open details').to.equal('auto');
+      overlay.removeAttribute(attribute);
+      expect(layer(box), 'closed again').to.equal('auto');
+    });
+  }
+});
 
 describe('open overlay shadow ancestry', () => {
   it('marks the overlay host itself and restores or removes its attribute on release', async () => {

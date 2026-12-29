@@ -1,4 +1,5 @@
 import { EVENT_NAME_RE } from './event-contract-graph.mjs';
+import { stripOuterParens } from './public-api-diff-types.mjs';
 
 export const sorted = (values) => [...values].sort((a, b) => a.localeCompare(b));
 const setDifference = (left, right) => sorted(left).filter((value) => !right.has(value));
@@ -313,33 +314,8 @@ const isBareCustomEventType = (value) => canonicalTypeText(value) === 'CustomEve
 export const isImplicitAnyEventType = (value) =>
   typeContainsAny(value) || isBareCustomEventType(value);
 
-function stripBalancedOuterParentheses(type) {
-  let text = String(type ?? '').trim();
-  while (text.startsWith('(') && text.endsWith(')')) {
-    let depth = 0;
-    let quote;
-    let closesAtEnd = false;
-    for (let index = 0; index < text.length; index += 1) {
-      const character = text[index];
-      if (quote) {
-        if (character === quote && text[index - 1] !== '\\') quote = undefined;
-        continue;
-      }
-      if (character === "'" || character === '"' || character === '`') quote = character;
-      else if (character === '(') depth += 1;
-      else if (character === ')' && --depth === 0) {
-        closesAtEnd = index === text.length - 1;
-        break;
-      }
-    }
-    if (!closesAtEnd) break;
-    text = text.slice(1, -1).trim();
-  }
-  return text;
-}
-
 function splitTopLevelTypeUnion(type) {
-  const text = stripBalancedOuterParentheses(type);
+  const text = stripOuterParens(String(type ?? ''));
   const members = [];
   let start = 0;
   let depth = 0;
@@ -363,7 +339,7 @@ function splitTopLevelTypeUnion(type) {
 }
 
 function customEventDetailType(type) {
-  const text = stripBalancedOuterParentheses(type);
+  const text = stripOuterParens(String(type ?? ''));
   const opening = /^CustomEvent\s*</u.exec(text);
   if (!opening) return undefined;
   const start = opening[0].lastIndexOf('<');
@@ -387,7 +363,7 @@ function customEventDetailType(type) {
 }
 
 export function isUnknownEventType(type) {
-  const text = stripBalancedOuterParentheses(type);
+  const text = stripOuterParens(String(type ?? ''));
   if (splitTopLevelTypeUnion(text).includes('unknown')) return true;
   const detail = customEventDetailType(text);
   return detail !== undefined && splitTopLevelTypeUnion(detail).includes('unknown');

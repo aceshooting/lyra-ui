@@ -6,7 +6,7 @@
 // all three dichromacies. The search is deterministic, so generated files stay fresh.
 
 import { checkAdjacentLightChartSeries } from './chart-palette-contract.mjs';
-import { srgbToLinear, linearToSrgb, toSrgbHex } from './palette-canonical.mjs';
+import { contrastRatio as contrast, relativeLuminance as luminance, srgbToLinear, linearToSrgb, toSrgbHex } from './palette-canonical.mjs';
 
 export const SERIES = 8;
 export const NON_TEXT_CONTRAST = 3;
@@ -19,15 +19,6 @@ const CONTRAST_TARGET = 3.35;
 const CVD_TARGET = 0.115;
 
 const channels = (hex) => [0, 2, 4].map((i) => srgbToLinear(parseInt(hex.slice(1 + i, 3 + i), 16) / 255));
-const luminance = (hex) => {
-  const [r, g, b] = channels(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-export const contrast = (a, b) => {
-  const la = luminance(a);
-  const lb = luminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-};
 
 const CVD = {
   protanopia: [0.170556992, 0.829443014, 0, 0.170556991, 0.829443008, 0, -0.004517144, 0.004517144, 1],

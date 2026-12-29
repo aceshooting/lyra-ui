@@ -259,6 +259,7 @@ export interface TableResizeState {
   pointerId: number;
   startX: number;
   startWidth: number;
+  scale: number;
   minWidth: number;
   maxWidth: number;
   handle: HTMLElement;

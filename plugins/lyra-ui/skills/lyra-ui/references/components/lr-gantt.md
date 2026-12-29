@@ -104,7 +104,7 @@ ancestors), `expandAll()`, `collapseAll()`. Smooth scrolling stops under reduced
 **Events:**
 
 - `lr-task-select` — `{ task }`, the caller's record.
-- `lr-task-toggle` — `{ task, expanded }`: a parent row was expanded or collapsed.
+- `lr-task-toggle` — `{ task, expanded }`: a parent row was expanded or collapsed. `*` sends one for each row it expands.
 - `lr-task-move-request` — cancelable, `LyraGanttMoveDetail`; in the resource view a vertical move also carries
   `resourceId` and `previousResourceId`.
 - `lr-task-resize-request` — cancelable, `LyraGanttResizeDetail`.

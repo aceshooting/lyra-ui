@@ -20,8 +20,10 @@ the `detail.reason` string that `lr-close` carries.
 | --------------- | ------------------------------------------------- | ----------------------------------------------------- |
 | `lr-show`       | cancelable, before it opens                       | cancelable, before it opens                           |
 | `lr-after-show` | once the enter animation has finished             | once the enter animation has finished                 |
-| `lr-hide`       | cancelable, before it closes on every dismissal path | not cancelable, right after an accepted close      |
+| `lr-hide`       | cancelable unless `disabled`, before it closes    | not cancelable, right after an accepted close         |
 | `lr-after-hide` | once the exit animation has finished              | once the exit animation has finished                  |
+
+An anchored overlay that closes because it lost its anchor emits only `lr-after-hide`.
 
 **`lr-close-request` is the one close veto of `lr-dialog` and `lr-drawer`.** It fires before the
 state changes, for Escape, the backdrop, the close button, `hide()`, `close(reason)` and

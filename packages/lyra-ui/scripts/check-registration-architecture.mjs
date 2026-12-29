@@ -5,8 +5,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'oxc-parser';
-import { visitAst } from './lib/ast.mjs';
+import { parseProgram, visitAst } from './lib/ast.mjs';
 import { ssrRegistrationSpecifier } from './lib/ssr-component-registration.mjs';
 
 const components = fileURLToPath(new URL('../src/components/', import.meta.url));
@@ -114,7 +113,7 @@ export function inventoryAllRegistrationSpecifiers(inventory) {
 }
 
 export function rootRegistrationSpecifiers(source, serverWrappers = []) {
-  const program = parseProgram(source);
+  const program = parseProgram('registration-audit.ts', source);
   return program.body
     .filter(
       (statement) =>
@@ -135,17 +134,6 @@ async function findFiles(directory) {
     else if (entry.name.endsWith('.class.ts')) files.push(path);
   }
   return files;
-}
-
-function parseProgram(source) {
-  const result = parseSync('registration-audit.ts', source);
-  if (result.errors.length > 0) {
-    const details = result.errors
-      .map((error) => error.message ?? String(error))
-      .join('\n');
-    throw new SyntaxError(`registration architecture parser rejected source:\n${details}`);
-  }
-  return result.program;
 }
 
 const TRANSPARENT_EXPRESSION_TYPES = new Set([
@@ -742,7 +730,7 @@ function programRegistersElement(program, options = {}) {
 function moduleSpecifiers(source) {
   const eager = [];
   const dynamic = [];
-  const program = parseProgram(source);
+  const program = parseProgram('registration-audit.ts', source);
 
   for (const statement of program.body) {
     if (statement.type === 'ImportDeclaration') {
@@ -801,7 +789,7 @@ export function findTransitiveRegistrationPaths(classFiles, modules, options = {
   const graph = new Map();
   const registering = new Set();
   for (const [file, source] of modules) {
-    const program = parseProgram(source);
+    const program = parseProgram('registration-audit.ts', source);
     if (programRegistersElement(program, options)) registering.add(file);
     const analysis = moduleSpecifiers(source);
     const specifiers = analysis.eager;

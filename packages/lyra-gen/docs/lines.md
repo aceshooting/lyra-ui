@@ -98,7 +98,8 @@ string length and entry counts are bounded and duplicate object keys are rejecte
 
 A failure returns exactly one error diagnostic whose message starts with
 `Lyra Lines line <n>, column <c>:`, whose `source` holds UTF-16 offsets into the whole input, and
-whose `path` is the JSON Pointer of the node being read (for example `/root/children/2`). Codes:
+whose `path` is the JSON Pointer of the node being read (for example `/root/children/2`). Only `lines.context` and `parseLines()`'s
+`lines.input` for a non-string argument have neither the prefix nor `source`. Codes:
 `lines.header`, `lines.catalog-mismatch`, `lines.indent`, `lines.multiple-roots`, `lines.type`,
 `lines.unknown-type`, `lines.id`, `lines.id-required`, `lines.duplicate-id`, `lines.positional-count`,
 `lines.positional-order`, `lines.duplicate`, `lines.unknown-member`, `lines.unsafe-key`,

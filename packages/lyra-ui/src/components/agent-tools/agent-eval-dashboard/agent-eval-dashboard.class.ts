@@ -4,6 +4,7 @@ import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
@@ -147,6 +148,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
 
   constructor() {
     super();
+    repairControlFocusOnUpdate(this, () => [this.renderRoot.querySelector<HTMLElement>('[part="run"][tabindex="0"]'), this.renderRoot.querySelector<HTMLElement>('[part="metric"]'), this.renderRoot.querySelector<HTMLElement>('[part="base"]')], { nearest: true });
     new InputLimitAnnouncement(this, {
       limited: () => this.projectedRunsTruncated,
       announce: () => this.limitAnnouncements.announcePolite(this.localize('ragEvalDashboardRunsLimit', undefined, {

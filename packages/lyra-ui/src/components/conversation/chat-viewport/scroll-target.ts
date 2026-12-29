@@ -1,4 +1,5 @@
 import { finiteCount } from '../../../internal/numbers.js';
+import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import type {
   LyraVirtualList,
   LyraVirtualListIndexedSource,
@@ -73,10 +74,14 @@ export function findVirtualRow(list: LyraVirtualList, target: ChatViewportMessag
 }
 
 /** The scroll offset that puts `message` at the start or end edge of `scroller`. */
-export function offsetOfMessage(scroller: HTMLElement, message: DOMRect, block: ChatViewportScrollBlock): number {
+export function offsetOfMessage(
+  scroller: HTMLElement, content: HTMLElement, message: DOMRect, block: ChatViewportScrollBlock,
+): number {
   const top = scroller.scrollTop;
-  const start = message.top - scroller.getBoundingClientRect().top - scroller.clientTop + top;
-  const end = start + message.height - scroller.clientHeight;
+  const view = scroller.getBoundingClientRect();
+  const { scale } = layoutAxisExtent(content, 'height');
+  const start = (message.top - view.top) / scale - scroller.clientTop + top;
+  const end = start + message.height / scale - scroller.clientHeight;
   if (block !== 'nearest') return block === 'end' ? end : start;
   // A message taller than the view is shown from its start.
   return top > start || end > start ? start : Math.max(top, end);

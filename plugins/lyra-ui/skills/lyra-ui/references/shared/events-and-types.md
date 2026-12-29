@@ -130,9 +130,9 @@ inside the synchronous handler.
   aliases, events, refs and CSS custom properties. On `lr-multi-split` this includes the
   launcher ID (`for`) and element reference (`trigger`).
   Each adapter uses declaration merging, emits empty JavaScript and registers no tags.
-  The four maps below cover every tag in `keyof LyraComponentTypeMap`, including registration
-  aliases. Each example defines a local alias for the imported interface and a generic lookup.
-  Use the lookup to keep a wrapper's tag and props in sync.
+  Their maps cover every tag in `keyof LyraComponentTypeMap`, including registration aliases. See
+  [runtime-and-component-contracts.md](./runtime-and-component-contracts.md) for each map and a generic
+  lookup that keeps a wrapper's tag and props in sync.
 - **Delegated listeners.** Import `@aceshooting/lyra-ui/events` once in your entry point or an
   included declaration file. It extends `GlobalEventHandlersEventMap` with `LyraGlobalEventMap`,
   so listeners on ancestors, `document` and `window` infer the event type.

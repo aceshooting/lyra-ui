@@ -69,9 +69,14 @@ describe('<lr-gantt> keyboard edges', () => {
       { id: 'b', title: 'b', parent: 'top', collapsed: true }, leaf('b1', 'b'),
       { id: 'other', title: 'other', collapsed: true }, leaf('o1', 'other'),
     ] }));
+    const toggled: unknown[] = [];
+    el.addEventListener('lr-task-toggle', ({ detail }) => { toggled.push([detail.task.id, detail.expanded]); });
     await focusByKeyboard(cell(el, 1));
     await key(el, '*');
     expect(rowIds(el)).to.deep.equal(['top', 'a', 'a1', 'b', 'b1', 'other']);
+    expect(toggled).to.deep.equal([['a', true], ['b', true]]);
+    await key(el, '*');
+    expect(toggled, 'nothing left to expand').to.have.length(2);
   });
 
   it('leaves repeated Enter, Space outside an editable bar and unknown keys alone', async () => {

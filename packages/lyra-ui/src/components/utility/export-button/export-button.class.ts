@@ -949,6 +949,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     } else if (this.openVetoed) {
       // A vetoed close remains a live menu and keeps its existing overlay handle/return target.
       this.restoreFocusOnMenuClose = false;
+      this.pendingMenuFocusIndex = 0;
     } else if (changed.has('topLayer') && this.open && this.cleanup) {
       // Re-place the already open menu in or out of the top layer without moving focus.
       this.cleanup();
@@ -1049,8 +1050,9 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   #finishMenuChoice(): void {
     const active = activeFocusFromHost(this);
     const unmoved = !active || active === this.ownerDocument.body || this.renderRoot.contains(active);
-    this.#closeMenu();
-    if (unmoved) this.triggerEl?.focus();
+    // A refused `lr-hide` keeps the menu and the focus in it, so the focus returns once the menu has closed.
+    if (this.open) this.#closeMenu(unmoved);
+    else if (unmoved) this.triggerEl?.focus();
   }
 
   private doExport(formatOption: LyraExportFormatOption): void {

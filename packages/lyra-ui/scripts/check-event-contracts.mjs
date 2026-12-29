@@ -38,6 +38,7 @@ import {
 import { effectiveClassRuntimeEventAnalysis } from './event-contract-runtime.mjs';
 import { isMainModule } from './is-main-module.mjs';
 import { hasFamilyDocs, readAuthoredDoc } from './lib/family-docs.mjs';
+import { escapeRegExp } from './lib/source-text.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 
 export {
@@ -148,11 +149,15 @@ export function proseBubbledEventsFromJsDocBlock(block) {
   return proseBubbledEventsFromProse(proseParagraphs.join('\n\n'));
 }
 
+/** The JSDoc block that names `tag` in `@customElement`. */
+function componentJsDocBlock(source, tag) {
+  const customElement = new RegExp(`@customElement\\s+${escapeRegExp(tag)}(?:\\s|\\*|$)`);
+  return jsDocBlocks(source).find(({ text }) => customElement.test(text));
+}
+
 /** Returns prose-only bubbled `lr-*` event names from one custom element's class JSDoc block. */
 export function proseBubbledEventsFromComponentJsDoc(source, tag) {
-  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const customElement = new RegExp(`@customElement\\s+${escaped}(?:\\s|\\*|$)`);
-  const block = jsDocBlocks(source).find(({ text }) => customElement.test(text));
+  const block = componentJsDocBlock(source, tag);
   return block ? proseBubbledEventsFromJsDocBlock(block.text) : new Set();
 }
 
@@ -181,17 +186,13 @@ function eventCancelabilityFromJsDocBlock(block) {
  * Returns the @event names on the JSDoc block for one custom element tag.
  */
 export function eventNamesFromComponentJsDoc(source, tag) {
-  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const customElement = new RegExp(`@customElement\\s+${escaped}(?:\\s|\\*|$)`);
-  const block = jsDocBlocks(source).find(({ text }) => customElement.test(text));
+  const block = componentJsDocBlock(source, tag);
   return block ? eventNamesFromJsDocBlock(block.text) : new Set();
 }
 
 /** Returns normalized cancelability from one component's authored @event descriptions. */
 export function eventCancelabilityFromComponentJsDoc(source, tag) {
-  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const customElement = new RegExp(`@customElement\\s+${escaped}(?:\\s|\\*|$)`);
-  const block = jsDocBlocks(source).find(({ text }) => customElement.test(text));
+  const block = componentJsDocBlock(source, tag);
   return block ? eventCancelabilityFromJsDocBlock(block.text) : new Map();
 }
 

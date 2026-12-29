@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { isRtl } from '../../../internal/rtl.js';
+import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -92,13 +93,17 @@ export class TableResize<T> {
     return explicit === undefined ? Number.POSITIVE_INFINITY : Math.max(minWidth, explicit);
   }
 
+  #headerWidth(handle: HTMLElement, scale = layoutAxisExtent(this.host, 'width').scale): number {
+    return (handle.closest(HEADER_CELL_SELECTOR)?.getBoundingClientRect().width ?? 0) / scale;
+  }
+
   /** Clamp the separator value even when an authored width exceeds the column bounds. */
   #currentResizeWidth(column: TableColumn<T>, handle?: HTMLElement): number {
     const minWidth = this.minimumResizeWidth(column);
     const maxWidth = this.#maximumResizeWidth(column, minWidth);
     const resized = this.widths.get(column.key);
     const explicit = resized ?? this.#parsePixelLength(column.width);
-    const rendered = explicit ?? handle?.closest(HEADER_CELL_SELECTOR)?.getBoundingClientRect().width;
+    const rendered = explicit ?? (handle && this.#headerWidth(handle));
     const width = rendered !== undefined && rendered > 0 ? rendered : minWidth;
     return Math.min(maxWidth, Math.max(minWidth, width));
   }
@@ -140,11 +145,13 @@ export class TableResize<T> {
     const replacedStartWidth = this.resizeState?.key === key ? this.resizeState.startWidth : undefined;
     this.cancel();
     const minWidth = this.minimumResizeWidth(column);
+    const scale = layoutAxisExtent(this.host, 'width').scale;
     this.resizeState = {
       key,
       pointerId: event.pointerId,
       startX: event.clientX,
-      startWidth: replacedStartWidth ?? header.getBoundingClientRect().width,
+      startWidth: replacedStartWidth ?? header.getBoundingClientRect().width / scale,
+      scale,
       minWidth,
       maxWidth: this.#maximumResizeWidth(column, minWidth),
       handle,
@@ -168,7 +175,9 @@ export class TableResize<T> {
       this.cancel();
       return;
     }
-    const width = columnResizePointerWidth(state.startWidth, state.startX, event.clientX, state.rtl, state.minWidth, state.maxWidth);
+    const width = columnResizePointerWidth(
+      state.startWidth, state.startX, event.clientX, state.rtl, state.minWidth, state.maxWidth, state.scale,
+    );
     if (this.widths.get(state.key) === width) return;
     this.widths = new Map(this.widths).set(state.key, width);
     markVetoGuardWrite(this.#resizeWriteGuard);
@@ -225,6 +234,7 @@ export class TableResize<T> {
 
   syncResizeHandleValues(writes: (() => void)[]): void {
     const measurements: { handle: HTMLElement; width: number }[] = [];
+    let scale: number | undefined;
     for (const handle of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="resize-handle"]')) {
       const key = handle.dataset['colKey'];
       if (!key) continue;
@@ -232,8 +242,9 @@ export class TableResize<T> {
       if (!column || this.widths.has(key) || this.#parsePixelLength(column.width) !== undefined) {
         continue;
       }
-      const rendered = handle.closest(HEADER_CELL_SELECTOR)?.getBoundingClientRect().width;
-      if (rendered && rendered > 0) {
+      scale ??= layoutAxisExtent(this.host, 'width').scale;
+      const rendered = this.#headerWidth(handle, scale);
+      if (rendered > 0) {
         const minWidth = this.minimumResizeWidth(column);
         const width = Math.round(columnResizeWidth(rendered, minWidth, this.#maximumResizeWidth(column, minWidth)));
         measurements.push({ handle, width });

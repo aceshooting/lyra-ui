@@ -355,7 +355,7 @@ catalog's language when the message comes from another one (see the lookup order
 their real tags in `getRegisteredLyraLocales()`. `de-CH`, `en-GB`, `es-419`, `fr-CA` and `zh-HK` are difference catalogs:
 they register only the messages that differ and resolve every other message through their parent
 (`de`, the built-in English, `es`, `fr`, `zh-TW`), and importing one also imports its parent catalog (`en-GB` has none: English is built in).
-The four regional additions are AI-assisted translations; no human or native-speaker review is claimed.
+These five are AI-assisted translations; no human or native-speaker review is claimed.
 
 Serbian ships in both scripts as two complete catalogs: `sr` (Cyrillic, the CLDR default for bare
 `sr`) and `sr-Latn` (Latin). Script decides, not region: `sr-Latn-*` tags and script-less tags whose

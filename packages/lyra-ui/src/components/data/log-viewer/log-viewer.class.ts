@@ -24,6 +24,7 @@ import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { clamp, finiteInteger } from '../../../internal/numbers.js';
@@ -259,6 +260,14 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, (control) => [
+      control.hasAttribute('data-row-index') ? null : this.renderRoot.querySelector<HTMLElement>('[part="search-input"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="viewport"]'),
+    ], { nearest: true });
+  }
 
   static {
     installServerControlSupport();

@@ -128,20 +128,18 @@ export class SheetView {
       this.addColumns(Math.min(this.limits.columns, Math.max(leastColumns, sheet.columnCount + spareColumns)));
     }
   }
-  /** Add rows and columns until the grid shows this many of each. False when the limits of the session do not allow it. */
-  reach(rowTotal: number, columnTotal: number): boolean {
-    let rowEnd = this.rowEnd, columnEnd = this.columnEnd;
-    for (let missing = rowTotal - this.rows.length; missing > 0; rowEnd++) {
-      if (rowEnd >= this.limits.rows) return false;
-      if (!this.hiddenRows.has(rowEnd)) missing--;
+  /** This many visible rows and columns from a cell on, also past the end of the grid, which stays as it is. Null when the limits of the session do not allow them. */
+  visibleFrom(row: number, column: number, rowTotal: number, columnTotal: number): { readonly rows: readonly number[]; readonly columns: readonly number[] } | null {
+    const rows: number[] = [], columns: number[] = [];
+    for (; rows.length < rowTotal; row++) {
+      if (row >= this.limits.rows) return null;
+      if (!this.hiddenRows.has(row)) rows.push(row);
     }
-    for (let missing = columnTotal - this.visibleColumns.length; missing > 0; columnEnd++) {
-      if (columnEnd >= this.limits.columns) return false;
-      if (!this.layout.get(columnEnd)?.hidden) missing--;
+    for (; columns.length < columnTotal; column++) {
+      if (column >= this.limits.columns) return null;
+      if (!this.layout.get(column)?.hidden) columns.push(column);
     }
-    if (rowEnd > this.rowEnd) this.addRows(rowEnd);
-    if (columnEnd > this.columnEnd) this.addColumns(columnEnd);
-    return true;
+    return { rows, columns };
   }
   /** Show at least the cells up to this one, within the limits of the session. */
   growTo({ row, column }: GridPosition): void {
@@ -195,8 +193,6 @@ export class SheetView {
     return -1;
   }
   columnPosition(column: number): number { return this.visibleColumns.indexOf(column); }
-  rowAt(position: number): number | undefined { return this.rows[position]?.row; }
-  columnAt(position: number): number | undefined { return this.visibleColumns[position]; }
   get firstCell(): GridPosition { return { row: this.rows[0]?.row ?? 0, column: this.visibleColumns[0] ?? 0 }; }
 
   /** Visible rows and columns within `range`, in ascending sheet order. */
@@ -275,8 +271,11 @@ export class SheetView {
     return null;
   }
   private inHeight(cell: HTMLElement, body: HTMLElement): boolean {
-    const { top, bottom } = cell.getBoundingClientRect(), start = body.getBoundingClientRect().top + body.clientTop;
-    return top >= start - 1 && bottom <= start + body.clientHeight + 1;
+    // Virtual rows are translated, so compare painted bounds with the scaled scrollport.
+    const bodyRect = body.getBoundingClientRect(), layoutHeight = body.offsetHeight;
+    const scale = layoutHeight > 0 ? bodyRect.height / layoutHeight : 1;
+    const { top, bottom } = cell.getBoundingClientRect(), start = bodyRect.top + body.clientTop * scale;
+    return top >= start - scale && bottom <= start + (body.clientHeight + 1) * scale;
   }
   private scrollAcross(body: HTMLElement, columnPosition: number, rtl: boolean): void {
     const pinned = this.pinned ? this.visibleColumns.filter(column => column < this.sheet.frozenColumns).length : 0;

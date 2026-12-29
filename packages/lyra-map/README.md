@@ -374,7 +374,7 @@ work and reports `unavailable` with `context-lost`; restoration remounts. States
 `context-lost`, or a layer-reported `terrain`/`resource` code. Once a layer reports its own state,
 that report stands until the layer reports `ready`. A failed installation is reported once and is
 retried only by the next style, context restoration or explicit call, never on every frame. An
-invalid `setInteraction()` value leaves the last accepted hover and selection in place; a blank or
+invalid `setInteraction()` value leaves the last accepted hover and focus in place; a blank or
 omitted id clears it. A collapsed canvas skips frames without retiring
 the instance. `pick(point)` asks the current instance and resolves `null` while hidden or for a
 stale view, epoch or native removal. `dispose()` is idempotent and removes the

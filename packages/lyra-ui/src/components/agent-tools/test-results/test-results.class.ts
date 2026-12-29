@@ -6,6 +6,7 @@ import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from
 
 import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { collectionSupport, publicCollectionTruncation, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -242,6 +243,11 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     testResultsUnnamedTest: LYRA_DEFAULT_testResultsUnnamedTest,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [this.renderRoot.querySelector<HTMLElement>('[part="filter-toggle"]'), this.renderRoot.querySelector<HTMLElement>('[part="base"]')], { nearest: true });
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['suites']);

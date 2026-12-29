@@ -276,6 +276,21 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     return `${Math.min(1, value / scale) * 100}%`;
   }
 
+  private focusRepairRequested = false;
+
+  private importFocusRepair(): Promise<typeof import('../../../internal/control-focus-repair.js')> {
+    return import('../../../internal/control-focus-repair.js');
+  }
+
+  /** Loads the focus repair with the first focus on a row control; after a failure the next focus asks again. */
+  private onFocusIn(): void {
+    if (this.focusRepairRequested || !this.shadowRoot!.activeElement) return;
+    this.focusRepairRequested = true;
+    this.importFocusRepair().then(({ repairControlFocusOnUpdate }) => {
+      repairControlFocusOnUpdate(this, undefined, { nearest: true });
+    }, () => { this.focusRepairRequested = false; });
+  }
+
   private activateRow(key: string): void {
     this.selectedKey = this.selectedKey === key ? '' : key;
     this.emit('lr-row-activate', { key });
@@ -442,7 +457,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     }
     const scale = this.scaleMax(rows);
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
-    return html`<div part="base">
+    return html`<div part="base" @focusin=${this.onFocusIn}>
       <ul part="list" role="list" aria-label=${name}>
         ${repeat(rows, row => row.key ? 'key:' + row.key : 'row:' + row.index + ':' + row.label,
           row => this.renderRow(row, scale))}

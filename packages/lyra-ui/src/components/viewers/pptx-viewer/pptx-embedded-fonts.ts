@@ -172,13 +172,16 @@ function assertTablesWithinLimits(block: Uint8Array): void {
     const size = u32();
     if (tables.has(tag)) throw new RangeError('The font has a table twice.');
     tables.set(tag, offset);
-    // The renderer builds the first two anew and leaves the other two out.
+    // The renderer builds the first two anew when there are outlines, and leaves the other two out.
     if (tag !== GLYF && tag !== LOCA && tag !== HDMX && tag !== VDMX) total += size;
   }
   if (total > EXPANDED_LIMIT) throw new RangeError('The font tables are too large.');
 
   const outlines = tables.get(GLYF);
-  if (outlines === undefined) return;
+  if (outlines === undefined) {
+    if (tables.has(LOCA)) throw new RangeError('The font has an outline index without outlines.');
+    return;
+  }
   let glyphs = tables.has(MAXP) ? view.getUint16(tables.get(MAXP)! + 4) : 0;
   at = outlines;
   while (glyphs-- > 0) {

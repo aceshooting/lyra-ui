@@ -27,6 +27,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { componentRuntimeModules } from './lib/component-runtime-modules.mjs';
 import { inkBox } from './lib/svg-ink-box.mjs';
+import { escapeRegExp } from './lib/source-text.mjs';
 import {
   SVG_GEOMETRY_TAGS,
   extractBalanced,
@@ -162,10 +163,6 @@ export function rendersOnlyAGlyph(content) {
     rest = rest.replace(/<span\b(?:[^>"'$]|"[^"]*"|'[^']*'|\$\{[^{}]*\})*>\s*<\/span\s*>/g, ' ');
   }
   return rest.trim() === '';
-}
-
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

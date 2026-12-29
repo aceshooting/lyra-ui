@@ -5,6 +5,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { analyzeComponentDependencies, collectSources } from './check-component-dependencies.mjs';
+import { mapLimit } from './local-parallelism.mjs';
 
 const COMPONENT_INTEGRATION_SCHEMA_VERSION = 1;
 
@@ -86,19 +87,6 @@ export function canonicalizeGzipEvidence(measured, previous) {
     return { ...measured, bytes: previous.bytes, kib: previous.kib };
   }
   return measured;
-}
-
-async function mapLimit(items, limit, mapper) {
-  const results = new Array(items.length);
-  let cursor = 0;
-  async function worker() {
-    while (cursor < items.length) {
-      const index = cursor++;
-      results[index] = await mapper(items[index], index);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
-  return results;
 }
 
 export function componentDependencyGraph({ packageDir, inventory }) {

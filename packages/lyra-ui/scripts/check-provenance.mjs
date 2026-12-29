@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { escapeRegExp } from './lib/source-text.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryDir = path.resolve(packageDir, '..', '..');
@@ -49,7 +50,6 @@ const forbidden = [
 // Agent-tooling directories are internal, except the project skill directories `lyra-ui init-agents`
 // installs into (documented in public docs and named in the CLI). They are derived from
 // scripts/agent-registry.mjs, so adding a registry agent is the only way to widen this.
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 function toolingRoot(root) {
   const allowed = skillInstallDirectories()
     .filter((directory) => directory.startsWith(`${root}/`))

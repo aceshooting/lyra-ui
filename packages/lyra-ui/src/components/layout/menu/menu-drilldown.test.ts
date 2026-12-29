@@ -191,6 +191,78 @@ describe('lr-menu submenu-layout="drilldown"', () => {
     await waitUntil(() => focused() === 'share', `focus is on "${focused()}"`);
   });
 
+  for (const place of ['the way back', 'the header', 'the footer', 'nowhere']) {
+    it(`returns focus to the row when a level is removed with focus on ${place}`, async () => {
+      const root = await mount(MENU(DRILL).replace('label="Share options">', '$&<input slot="header" id="find"><button slot="footer" id="all">All</button>'));
+      const level = one<LyraMenu>(root, 'level1');
+      await focusByKeyboard(one(root, 'share'));
+      await press('Enter', 'email');
+      if (place === 'the way back') await press('ArrowUp', 'back level1');
+      else if (place === 'nowhere') one(root, 'email').blur();
+      else await focusByKeyboard(one(root, place === 'the header' ? 'find' : 'all'));
+      await level.updateComplete;
+      level.remove();
+      await waitUntil(() => one(root, 'share').getAttribute('role') === 'menuitem', 'the first level is shown');
+      const expected = place === 'nowhere' ? 'body' : 'share';
+      await waitUntil(() => focused() === expected, `focus is on "${focused()}"`);
+    });
+  }
+
+  it('leaves focus alone when a level is removed by the element that has just taken it', async () => {
+    const root = await mount(`${MENU(DRILL)}<button id="remove">Remove</button>`);
+    const remove = one(root, 'remove');
+    await focusByKeyboard(one(root, 'share'));
+    await press('Enter', 'email');
+    remove.addEventListener('focus', () => {
+      remove.remove();
+      one(root, 'level1').remove();
+    });
+    remove.focus();
+    await waitUntil(() => one(root, 'share').getAttribute('role') === 'menuitem', 'the first level is shown');
+    await one<LyraMenu>(root, 'root').updateComplete;
+    expect(focused()).to.equal('body');
+  });
+
+  for (const how of ['is taken out of its slot', 'is replaced in it']) {
+    it(`returns focus to the row when a level ${how}`, async () => {
+      const root = await mount(MENU(DRILL).replace('label="Share options">', '$&<input slot="header" id="find">'));
+      await focusByKeyboard(one(root, 'share'));
+      await press('Enter', 'email');
+      await focusByKeyboard(one(root, 'find'));
+      const level = one<LyraMenu>(root, 'level1');
+      if (how === 'is replaced in it') level.insertAdjacentHTML('beforebegin', '<lr-menu slot="submenu"><lr-menu-item>New</lr-menu-item></lr-menu>');
+      level.removeAttribute('slot');
+      await waitUntil(() => focused() === 'share', `focus is on "${focused()}"`);
+    });
+  }
+
+  it('returns focus to the row when its last direct submenu item is removed', async () => {
+    const root = await fixture<HTMLElement>(`<div><lr-menu ${DRILL}><lr-menu-item>Rename</lr-menu-item>
+      <lr-menu-item id="share">Share<lr-menu-item id="email" slot="submenu">Email</lr-menu-item></lr-menu-item></lr-menu></div>`);
+    await waitUntil(() => one(root, 'share').hasSubmenu, 'the submenu is known');
+    await focusByKeyboard(one(root, 'share'));
+    await press('Enter', 'email');
+    one(root, 'email').remove();
+    await waitUntil(() => focused() === 'share', `focus is on "${focused()}"`);
+  });
+
+  for (const id of ['email', 'find', 'all']) for (const first of ['element', 'slot', 'element, but not from another one']) {
+    it(`returns focus to the row when a level loses its focused #${id} and its slot, first the ${first}`, async () => {
+      const root = await mount(`${MENU(DRILL).replace('label="Share options">', '$&<input slot="header" id="find"><button slot="footer" id="all">All</button>')}<button id="outside">Outside</button>`);
+      await focusByKeyboard(one(root, 'share'));
+      await press('Enter', 'email');
+      if (id !== 'email') await focusByKeyboard(one(root, id));
+      const level = one<LyraMenu>(root, 'level1');
+      await level.updateComplete;
+      const steps = [() => one(root, id).remove(), () => level.removeAttribute('slot')];
+      for (const step of first === 'slot' ? steps.reverse() : steps) step();
+      const taken = first === 'element, but not from another one';
+      if (taken) one(root, 'outside').focus();
+      await waitUntil(() => one(root, 'share').getAttribute('role') === 'menuitem', 'the first level is shown');
+      await waitUntil(() => focused() === (taken ? 'outside' : 'share'), `focus is on "${focused()}"`);
+    });
+  }
+
   it('closes its dropdown when the only row is removed', async () => {
     const root = await fixture<HTMLElement>(`<div><lr-dropdown><button slot="trigger" id="trigger">Open</button><lr-menu ${DRILL}>
       <lr-menu-item id="share">Share<lr-menu slot="submenu"><lr-menu-item id="email">Email</lr-menu-item></lr-menu></lr-menu-item>

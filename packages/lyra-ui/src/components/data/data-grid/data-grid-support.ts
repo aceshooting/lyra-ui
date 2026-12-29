@@ -397,6 +397,7 @@ export interface ResizeSession {
   columnId: string;
   startClientX: number;
   startWidth: number;
+  scale: number;
   initialStateWidth: number | undefined;
   pointerId: number;
   moved: boolean;

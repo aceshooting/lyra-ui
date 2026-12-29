@@ -1304,6 +1304,28 @@ it('skips inert, detached and non-focusable targets before settling on a usable 
   expect(root.ownerDocument.activeElement?.id).to.equal('landing');
 });
 
+for (const [name, repair] of [
+  ['repairUnavailableControlFocus', (held, targets) => { held.disabled = true; return repairUnavailableControlFocus(held, targets); }],
+  ['focusFirstAvailable', (_held, targets) => focusFirstAvailable(targets)],
+  ['applyComposedFocusRepair', (held, targets) => {
+    const snapshot = captureComposedFocusRepair(held, targets[0])!;
+    held.remove();
+    return applyComposedFocusRepair(snapshot, targets);
+  }],
+] as [string, (held: HTMLButtonElement, targets: HTMLElement[]) => boolean][]) {
+  it(`${name} leaves the focus where a handler of a target put it`, async () => {
+    const root = await fixture<HTMLDivElement>(html`
+      <div><button>Held</button><button>First</button><button>Second</button><input aria-label="Outside"></div>
+    `);
+    const [held, first, second] = root.querySelectorAll('button');
+    const outside = root.querySelector('input')!;
+    held!.focus();
+    first!.addEventListener('focusin', () => outside.focus(), { once: true });
+    expect(repair(held!, [first!, second!])).to.equal(true);
+    expect(document.activeElement === outside).to.equal(true);
+  });
+}
+
 it('is a safe no-op for an empty, all-nullish or nullish target list', async () => {
   const root = await fixture<HTMLDivElement>(html`<div><button id="held">Held</button></div>`);
   const held = root.querySelector<HTMLButtonElement>('#held')!;

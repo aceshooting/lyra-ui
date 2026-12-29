@@ -376,6 +376,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  repair below runs; only this record tells that loss apart from a page where no row of this
    *  menu was focused at all, so a background change never pulls focus into an untouched menu. */
   private focusedItem: LyraMenuItem | null = null;
+  /** Whether focus is anywhere in this submenu. A removed level can no longer ask the document. */
+  private holdsFocus = false;
   private readonly listId = nextId('menu-list');
   private readonly owningMenu: MenuItemOwner = {
     // Items register only once the rendered default slot assigns them.
@@ -407,7 +409,11 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       },
       detach(anchor): void {
         if (menu.submenuAnchor !== anchor) return;
-        menu.closePresentation();
+        // The focused element may have left first, with focus on nothing now. A row that was removed
+        // itself takes none; its menu finds the nearest one.
+        const handsBack = anchor.isConnected && menu.holdsFocus && menu.drilldown.returnsToParent;
+        if (handsBack) menu.holdsFocus = false;
+        menu.closePresentation(handsBack ? { focusTrigger: true } : undefined);
         menu.drilldown.active = false;
         menu.submenuAnchor = null;
         menu.menubarAnchored = false;
@@ -762,7 +768,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     this.clearSubmenuTimers();
     this.docPointer.unbind();
     this.drilldown.leave();
-    if (this.presentationOpen && this.drilldown.active && this.focusedItem) this.drilldown.recoverFocus();
+    if (this.presentationOpen && this.drilldown.active && this.holdsFocus) this.drilldown.recoverFocus();
+    this.holdsFocus = false;
     this.focusedItem = null;
     for (const item of this.items) this.releaseItemOwner(item);
     this._dropdownOpen = false;
@@ -1240,6 +1247,24 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     });
   };
 
+  private onSurfaceFocusIn = (): void => {
+    this.holdsFocus = true;
+  };
+
+  /** Focus that moves to another element settles it at once. Focus that drops to nothing is decided a
+   *  microtask later: some engines also report the removal of the focused element that way, which
+   *  leaves the focus to this submenu. */
+  private onSurfaceFocusOut = (e: FocusEvent): void => {
+    if (e.relatedTarget) {
+      this.holdsFocus = composedContains(this, e.relatedTarget as Element);
+      return;
+    }
+    const left = e.target as Node;
+    queueMicrotask(() => {
+      if (this.isConnected && left.isConnected) this.holdsFocus = composedContains(this, this.focusedElement());
+    });
+  };
+
   /** Whether the default slot's items differ from the last reconciled `items`. Read from a
    *  rendered list's focusout, so the slot exists. */
   private itemsAssignmentPending(): boolean {
@@ -1559,6 +1584,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         class=${`submenu-surface${this.drilldown.active ? ' drill' : ''}${this.presentationOpen ? ' open' : ''}`}
         ?hidden=${this.presentationHidden}
         @keydown=${this.onPopupKeyDown}
+        @focusin=${this.onSurfaceFocusIn}
+        @focusout=${this.onSurfaceFocusOut}
         @pointerover=${this.onPopupPointerOver}
         @pointerleave=${this.onPopupPointerLeave}
       >

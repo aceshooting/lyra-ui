@@ -444,6 +444,25 @@ it("repairs focus after a focused slotted action is removed or becomes unavailab
   expect(survivor.getAttribute('tabindex')).to.equal(null);
 });
 
+it("leaves the focus where a handler put it while a removed action hands it on", async () => {
+  const wrapper = await fixture(html`
+    <div><lr-message-actions><button>Removed</button><button>Survivor</button></lr-message-actions><input aria-label="Outside"></div>
+  `);
+  const el = wrapper.querySelector("lr-message-actions")!;
+  const outside = wrapper.querySelector("input")!;
+  const removed = el.querySelector("button")!;
+  await waitUntil(() => removed.tabIndex === 0);
+  removed.focus();
+  let handled = 0;
+  el.addEventListener("focusin", () => { handled += 1; outside.focus(); });
+  removed.remove();
+  await waitUntil(() => el.ownerDocument.activeElement === outside);
+  await aTimeout(0);
+  await aTimeout(0);
+  expect(handled).to.equal(1);
+  expect(el.ownerDocument.activeElement === outside).to.equal(true);
+});
+
 it("does not steal newer external focus while live action availability reconciles", async () => {
   const wrapper = await fixture(html`
     <div>

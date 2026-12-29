@@ -256,7 +256,10 @@ export class DataGridViewport<Row> {
       return false;
     }
     // Only a reset of real measurements needs an anchor; capturing one re-indexes every offset.
-    const anchor = this.lastMeasurementAnchor ?? this.#captureAnchor();
+    // A place that the app has just written has no scroll event yet and is newer than the last anchor.
+    const body = this.scroll.body;
+    const written = body && Math.abs(body.scrollTop - this.scroll.top) > 0.5 && !this.#anchorHolds();
+    const anchor = (written ? undefined : this.lastMeasurementAnchor) ?? this.#captureAnchor();
     if (anchor) this.pendingMeasurementAnchor = anchor;
     this.measuredItemHeights.clear();
     this.measuredItemOffsetsDirty = true;
@@ -450,7 +453,7 @@ export class DataGridViewport<Row> {
       if (!this.host.isConnected || this.scroll.body !== body) return;
       const next = finiteRange(body.scrollTop, this.scroll.top, 0);
       if (this.scroll.top !== next) this.scroll.top = next;
-      this.lastMeasurementAnchor = this.#captureAnchor();
+      if (!this.#anchorHolds()) this.lastMeasurementAnchor = this.#captureAnchor();
     });
   }
 
@@ -757,6 +760,16 @@ export class DataGridViewport<Row> {
 
   private pendingMeasurementAnchor?: DataGridViewportAnchor;
 
+  /** Whether the body is still where the last correction put it. Until every row above the anchor is
+   *  measured, that place can lie in another row, which would make a wrong anchor. */
+  #anchorHolds(): boolean {
+    const expected = this.#expectedBodyScroll;
+    const anchor = this.lastMeasurementAnchor;
+    return expected !== undefined && anchor !== undefined && expected.body === this.scroll.body &&
+      Math.abs(expected.body.scrollTop - expected.top) <= 0.5 &&
+      this.#resolveAnchorIndex(anchor, this.model.displayCount) >= 0;
+  }
+
   private correctMeasurementAnchor(): boolean {
     const anchor = this.pendingMeasurementAnchor;
     const body = this.scroll.body;
@@ -773,8 +786,8 @@ export class DataGridViewport<Row> {
     const viewport = Math.max(this.#uniformEstimate(), this.scroll.height || body.clientHeight || this.#uniformEstimate() * 10);
     const next = this.logicalToVisualScrollTop(logicalNext, totalHeight, viewport);
     this.lastMeasurementAnchor = anchor;
-    if (Math.abs(body.scrollTop - next) <= 0.5) return false;
     this.#expectedBodyScroll = Object.freeze({ body, top: next });
+    if (Math.abs(body.scrollTop - next) <= 0.5) return false;
     body.scrollTop = next;
     this.#queueMeasuredScrollTop(body);
     return true;
@@ -812,7 +825,7 @@ export class DataGridViewport<Row> {
       if (rowHeightChanged) this.queueRemeasure();
       return;
     }
-    const anchor = this.#captureAnchor();
+    const anchor = this.#anchorHolds() ? this.lastMeasurementAnchor : this.#captureAnchor();
     const anchorIndex = anchor ? this.#resolveAnchorIndex(anchor, this.model.displayCount) : -1;
     let changed = false;
     let shiftedAboveAnchor = false;
@@ -1238,6 +1251,9 @@ export class DataGridViewport<Row> {
       (hasItems && this.scroll.height === 0);
     if (needsSync) this.#queueScrollSync();
     this.syncRowMeasurementObserver();
+    // Discarded heights are measured again first: from estimates the anchor would move the body, and
+    // rows that kept their size report no change that could correct it later.
+    if (this.#heightsInvalidated && this.pendingMeasurementAnchor && hasItems) this.measureRenderedItems(true);
     const adjustedAnchor = this.correctMeasurementAnchor();
     const hadFontRendered = this.#fontRendered;
     if (!hadFontRendered && hasItems) {

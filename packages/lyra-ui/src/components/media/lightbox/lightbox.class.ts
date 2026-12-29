@@ -214,7 +214,8 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * @event lr-after-hide - Fired after a successful `hide()`/`close()` has rendered closed and its
  *   exit animation has finished (immediately under reduced motion or a zero duration).
  * @event lr-index-change - Fired for `next()`/`previous()`/`goTo()` navigation, including the
- *   built-in button, swipe, thumbnail and keyboard paths, and when a shrinking `images` moves the
+ *   built-in button, swipe, thumbnail and keyboard paths, when a click on a slotted
+ *   item opens the viewer at another item than before, and when a shrinking `images` moves the
  *   shown image. Not fired when a consumer sets `index` directly (as `<lr-carousel>` does not fire
  *   `lr-slide-change` for a direct `currentSlide` write); call `goTo()` to change the item and be
  *   notified. Source mode uses the complete logical count
@@ -587,8 +588,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const position = this.itemRecords.findIndex((record) => record.element === item);
     if (position < 0) return;
     event.preventDefault();
-    this.index = position;
+    // A listener of `lr-show` can read which item was picked; a refused opening puts the index back.
+    const previous = this.index;
+    this.changeTo(position);
+    const intent = this.navigationIntent;
     void this.show();
+    if (!this._open && this.navigationIntent === intent) this.index = previous;
   };
 
   /** Zooms the current image in by one step. A no-op for video, or with `without-zoom`. */

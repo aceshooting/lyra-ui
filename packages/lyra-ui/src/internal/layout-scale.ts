@@ -8,15 +8,16 @@ function positive(value: number): number {
  * The accumulated ancestor transform scale (`transform: scale()`, CSS `zoom`) of an element:
  * its visual (`getBoundingClientRect`) size over its layout (`offset*`) size. Returns 1 for
  * unscaled, unlaid-out, non-HTML or disconnected elements, and for an axis without extent: a host
- * that has a width but no content yet still reports its horizontal scale.
+ * that has a width but no content yet still reports its horizontal scale. A caller measuring
+ * positions against the same box can pass that rectangle to avoid a second layout read.
  */
-export function layoutScale(el: Element): { x: number; y: number } {
+export function layoutScale(el: Element, bounds?: DOMRectReadOnly): { x: number; y: number } {
   try {
     const layout = el as Partial<HTMLElement>;
     const width = layout.offsetWidth ?? 0;
     const height = layout.offsetHeight ?? 0;
     if (!el.isConnected || (width <= 0 && height <= 0)) return { ...IDENTITY };
-    const rect = el.getBoundingClientRect();
+    const rect = bounds ?? el.getBoundingClientRect();
     return {
       x: width > 0 ? positive(rect.width / width) : 1,
       y: height > 0 ? positive(rect.height / height) : 1,
@@ -40,9 +41,10 @@ export function toLayoutRect(el: Element, r: DOMRect): DOMRect {
  * lengths measured in the same subtree (pointer deltas, child rects) back to layout pixels; it is
  * 1 whenever the two sizes agree or either is unusable (unrendered, detached, non-HTML).
  */
-export function layoutAxisExtent(el: Element, axis: 'width' | 'height'): { size: number; scale: number } {
-  const rect = el.getBoundingClientRect();
-  const visual = axis === 'width' ? rect.width : rect.height;
+export function layoutAxisExtent(
+  el: Element, axis: 'width' | 'height', rect: DOMRectReadOnly = el.getBoundingClientRect(),
+): { size: number; scale: number } {
+  const visual = rect[axis];
   const safeVisual = Number.isFinite(visual) && visual > 0 ? visual : 0;
   const layoutElement = el as Partial<HTMLElement>;
   const layout = (axis === 'width' ? layoutElement.offsetWidth : layoutElement.offsetHeight) ?? 0;

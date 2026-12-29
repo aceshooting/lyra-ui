@@ -196,12 +196,12 @@ export function runDataGridUpdated<Row>(
   if (host.paginate || host.error) ensureLazyChildren(host, 'data-grid', true);
   ensureDataGridLazyChunks(deps);
   deps.cells.recordRender();
-  deps.editing.afterUpdate();
   deps.headerView.syncManagedOverlay();
   deps.serverLoader.afterUpdate(changed);
   deps.viewport.syncBodyWidthAfterUpdate(changed);
-  deps.bodyView.syncFastPool();
+  deps.bodyView.syncFastPool(deps.cells.rowToKeep);
   deps.cells.restoreFocus();
+  deps.editing.afterUpdate();
   deps.tracks.syncWidths();
   deps.tracks.syncResizeHandleValues(changed, deps.isMounting());
   deps.viewport.finishRender();

@@ -18,6 +18,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { JSDOM } from 'jsdom';
+import { exposeDomGlobals } from './lib/dom-globals.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dist = (relative) => pathToFileURL(path.join(packageDir, 'dist', relative)).href;
@@ -34,9 +35,6 @@ installJsdomShims({ browserApis: true })();
 installJsdomBrowserApiShims()();
 assert.equal(typeof globalThis.Document, 'undefined', 'the shim adds nothing outside jsdom');
 
-// The globals a jsdom test environment exposes. Node's own Event, EventTarget, AbortSignal and
-// navigator are replaced too: jsdom rejects foreign events and signals, and the shim detects jsdom
-// from its navigator.
 const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
 const { window } = dom;
 const { adoptStyles } = await import('@aceshooting/lyra-ui/utilities/adopted-styles.js');
@@ -44,14 +42,7 @@ assert.equal(typeof globalThis.Node, 'undefined');
 const detachedDocument = window.document.implementation.createHTMLDocument();
 assert.equal(adoptStyles(detachedDocument, 'body { color: inherit }'), false);
 assert.equal(adoptStyles(detachedDocument.body.attachShadow({ mode: 'open' }), ':host { display: block }'), false);
-const replaced = new Set(['window', 'self', 'document', 'navigator', 'location', 'Event', 'EventTarget', 'CustomEvent', 'MessageEvent', 'DOMException', 'AbortController', 'AbortSignal']);
-for (const key of Object.getOwnPropertyNames(window)) {
-  if (key in globalThis && !replaced.has(key)) continue;
-  Object.defineProperty(globalThis, key, { configurable: true, enumerable: false, get: () => window[key] });
-}
-const errors = [];
-window.addEventListener('error', (event) => errors.push(event.error ?? event.message));
-process.on('unhandledRejection', (reason) => errors.push(reason));
+const errors = exposeDomGlobals(window);
 
 const hadAdoption = 'adoptedStyleSheets' in window.Document.prototype;
 const mediaBefore = window.matchMedia;

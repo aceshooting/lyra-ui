@@ -530,7 +530,7 @@ describe('data-grid recycled pool, containment, in-place cell patching and lazy 
     expect(bareDrag.defaultPrevented).to.equal(true);
   });
 
-  it('positions unpinned fast-pool cells via absolute translate3d in LTR and RTL and recycles cells in place on horizontal scroll', async () => {
+  it('positions unpinned fast-pool cells via absolute translate in LTR and RTL and recycles cells in place on horizontal scroll', async () => {
     interface WideRow {
       id: number;
       [key: string]: string | number;
@@ -572,6 +572,10 @@ describe('data-grid recycled pool, containment, in-place cell patching and lazy 
         const firstDataCell = row0.querySelector<HTMLElement>('[data-column-id="c0"]')!;
         expect(getComputedStyle(firstDataCell).position).to.equal('absolute');
         expect(getComputedStyle(firstDataCell).contain).to.equal('strict');
+        // One compositor layer per row and one for the scrolled content; a layer per cell slows every scroll step.
+        expect(row0.style.transform).to.contain('translate3d(');
+        expect(firstDataCell.style.transform).to.match(/^translate\(/);
+        expect(getComputedStyle(body).willChange).to.equal('scroll-position');
 
         // Header and body cells align pixel-for-pixel in both LTR and RTL (with and without selection).
         for (const id of ['c0', 'c1', 'c2']) {

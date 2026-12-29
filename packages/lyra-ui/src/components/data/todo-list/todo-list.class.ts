@@ -3,7 +3,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { preventHeldPress } from '../../../internal/key-guards.js';
@@ -198,6 +198,11 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [this.renderRoot.querySelector<HTMLElement>('summary'), this.renderRoot.querySelector<HTMLElement>('[part="base"]')], { nearest: true });
+  }
+
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['items']);
   static override styles = [LyraElement.styles, styles];
@@ -280,17 +285,6 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
-  }
-
-  /** Moving a row drops the focus of its action. Only a keyboard user is scrolled along with it. */
-  protected override update(changed: PropertyValues): void {
-    const focused = shadowFocusTarget(this) as HTMLElement | null;
-    const byKeyboard = focused?.matches(':focus-visible') === true;
-    const retainsFocus = captureFocusContinuity(this);
-    super.update(changed);
-    if (focused?.isConnected && shadowFocusTarget(this) !== focused && retainsFocus()) {
-      focused.focus({ preventScroll: !byKeyboard });
-    }
   }
 
   protected override updated(changed: PropertyValues): void {

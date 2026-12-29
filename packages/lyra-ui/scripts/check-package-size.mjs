@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REQUIRED_GEN_FILES } from '../../../scripts/packed-gen-consumer.mjs';
-import { packedManifestFindings, publishedManifest, serializeManifest } from './packed-manifest.mjs';
+import { packedManifestFindings, publishedManifest, readArchiveManifest, serializeManifest } from './packed-manifest.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const budgetsPath = join(packageDir, 'scripts', 'package-budgets.json');
@@ -426,12 +426,6 @@ export async function readTarballMetrics(
     files: archive.files,
     sha256: archive.sha256,
   };
-}
-
-function readArchiveManifest(tarball) {
-  const extracted = spawnSync('tar', ['-xOf', resolve(tarball), 'package/package.json'], { encoding: 'utf8', maxBuffer: 1024 * 1024 });
-  if (extracted.status !== 0) throw new Error(`Could not read package/package.json from ${tarball}: ${extracted.stderr}`);
-  return JSON.parse(extracted.stdout);
 }
 
 function reportMeasurement({ name, version }, { measurement, packedBytes, unpackedBytes, fileCount, sha256 }) {

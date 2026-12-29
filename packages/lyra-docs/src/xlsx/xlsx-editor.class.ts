@@ -64,7 +64,7 @@ const isComposing = (event: KeyboardEvent): boolean => event.isComposing || even
  * @event lr-cell-edit-request - Cancelable. The user is about to change cells. A canceled request changes nothing. Undo, redo and `setCells()` do not send it.
  * @event lr-cell-edit - The user changed cells.
  * @event lr-sheet-change - The user moved to another sheet.
- * @event lr-selection-change - The user selected another cell or range.
+ * @event lr-selection-change - The user selected another cell or range, also by showing another sheet.
  * @event lr-ready - A workbook finished opening.
  * @event lr-change - Session state or revision changed; the detail has no cell contents.
  * @event lr-error - A workbook could not be opened or saved; the detail has only a code.

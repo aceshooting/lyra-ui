@@ -32,7 +32,7 @@ export function raiseWhileOverlayOpen(selector: string, openLayer: string, focus
     ${box}:where(:focus-within) {
       z-index: ${unsafeCSS(focusLayer)};
     }
-    ${box}:where(:has(${open})) {
+    ${box}:where(:has(:is(${open}))) {
       z-index: ${unsafeCSS(openLayer)};
     }
   `;

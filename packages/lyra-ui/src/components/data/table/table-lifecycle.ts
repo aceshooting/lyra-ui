@@ -21,14 +21,13 @@ import {
 } from './table-support.js';
 import type { TableView } from './table-view.js';
 
-type TableFeatureStyleKey = 'editing' | 'filter' | 'controls';
+type TableFeatureStyleKey = 'editing' | 'controls';
 
 /** @internal Sheets of the optional table parts; tables share each and load it once per page, on first need. */
 export const TABLE_FEATURE_SHEETS: Readonly<
   Record<TableFeatureStyleKey, { css?: string; readonly load: () => Promise<string> }>
 > = {
   editing: { load: () => import('./table-editing.styles.js').then((mod) => mod.tableEditingStyles.cssText) },
-  filter: { load: () => import('./table-filter.styles.js').then((mod) => mod.tableFilterStyles.cssText) },
   controls: { load: () => import('./table-controls.styles.js').then((mod) => mod.tableControlsStyles.cssText) },
 };
 const TABLE_FEATURE_LOADS = new Map<TableFeatureStyleKey, Promise<void>>();
@@ -98,7 +97,7 @@ export class TableLifecycle<T, K extends string | number> {
   private persistReady = false;
   private layoutFrame: OwnedAnimationFrame | null = null;
   private readonly activeFeatureStyles = new Set<TableFeatureStyleKey>();
-  private readonly shownFeatures = new Set<TableFeatureStyleKey>();
+  private controlsShown = false;
   private readonly settledFeatures = new Set<TableFeatureStyleKey>();
   private readonly pendingFeatureStyleLoads = new Set<Promise<void>>();
 
@@ -183,19 +182,19 @@ export class TableLifecycle<T, K extends string | number> {
   }
 
   /**
-   * Whether the parts styled by `key` may render. They wait for their sheet before they first
-   * appear, except where the server already rendered them (the hydrating update must match that
-   * markup), and appear unstyled when the import failed. Rendered parts never vanish again.
+   * Whether the parts styled by the `controls` sheet may render. They wait for that sheet before
+   * they first appear, except where the server already rendered them (the hydrating update must match
+   * that markup), and appear unstyled when the import failed. Rendered parts never vanish again.
    */
-  featureReady(key: 'filter' | 'controls'): boolean {
+  controlsReady(): boolean {
     if (
       isServer ||
-      TABLE_FEATURE_SHEETS[key].css !== undefined ||
+      TABLE_FEATURE_SHEETS.controls.css !== undefined ||
       (this.host.hydratingServerShadow === true && !this.host.hasUpdated)
     ) {
-      this.shownFeatures.add(key);
+      this.controlsShown = true;
     }
-    return this.shownFeatures.has(key);
+    return this.controlsShown;
   }
 
   get hasPendingFeatureLoads(): boolean {
@@ -233,8 +232,8 @@ export class TableLifecycle<T, K extends string | number> {
           this.syncLayoutGeometry();
         }
         // Only the first result renders: after a failure every later update tries the import again.
-        if (key !== 'editing' && !this.shownFeatures.has(key)) {
-          this.shownFeatures.add(key);
+        if (key === 'controls' && !this.controlsShown) {
+          this.controlsShown = true;
           this.host.requestUpdate();
         }
       })
@@ -245,7 +244,6 @@ export class TableLifecycle<T, K extends string | number> {
   }
 
   private ensureActiveFeatureStyles(): void {
-    if (this.host.filterable) this.ensureFeatureStyle('filter');
     if (
       this.hooks.hasEditingCell() ||
       this.host.columns.some((col) => normalizedEditTrigger(col.editTrigger) !== undefined)

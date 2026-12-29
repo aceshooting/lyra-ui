@@ -15,6 +15,7 @@ import {
   isTextBehindMarkup,
   readableSpreadsheetText,
 } from './spreadsheet-text-guard.js';
+import { BINARY_PACKAGE_PART, partKey, readAttributes, readTags } from './xlsx-sheet-guard.js';
 
 const DEFAULT_MAX_XLSX_ENTRIES = 10_000;
 const DEFAULT_MAX_XLSX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
@@ -29,8 +30,6 @@ const ODS_MIMETYPE = 'application/vnd.oasis.opendocument.spreadsheet';
 const MAX_ODS_MIMETYPE_BYTES = 256;
 /** Parts that make SheetJS read the archive as Numbers or a nested workbook, or read a part under another name. */
 const FOREIGN_PACKAGE_PART = /^(?:root entry\/.*|objectdata\.xml|index\/document\.iwa|(?:.*\/)?index\.zip)$/;
-/** Power Pivot models (UTF-16 inside) and printer settings, which Excel writes beside the XML parts. */
-const BINARY_PACKAGE_PART = /^\/?xl[\\/](?:model|printersettings)[\\/][^\\/]+$/i;
 
 const XML_TAG_OPEN = 0x3c;
 const XML_TAG_CLOSE = 0x3e;
@@ -152,7 +151,7 @@ function createOdsComplexityInspector(
   let sawOds = !countMarkupTables;
   let strayTagOpen = false;
   let attrLocalName = '';
-  let captureKind: 'none' | 'row-repeat' | 'col-repeat' | 'html-colspan' | 'html-rowspan' = 'none';
+  let captureKind: 'none' | 'row-repeat' | 'col-repeat' = 'none';
   let quoteByte = 0;
   let attrValue = '';
   let attrOverflow = false;
@@ -255,9 +254,8 @@ function createOdsComplexityInspector(
       rows += 1;
       currentRowRepeat = 1;
     } else if (activeTag === 'html-cell') {
-      const expanded = tagRowRepeat * tagColRepeat;
-      checkBudgets(0, expanded);
-      cells += expanded;
+      checkBudgets(0, 1);
+      cells += 1;
     } else if (activeTag === 'xml-cell') {
       checkBudgets(0, 1);
       cells += 1;
@@ -330,12 +328,6 @@ function createOdsComplexityInspector(
     } else if (captureKind === 'col-repeat') {
       tagColRepeat = Math.max(tagColRepeat, repeat);
       if (repeat === Number.POSITIVE_INFINITY) checkBudgets(0, repeat);
-    } else if (captureKind === 'html-colspan') {
-      tagColRepeat = Math.max(tagColRepeat, repeat);
-      checkBudgets(0, tagRowRepeat * tagColRepeat);
-    } else if (captureKind === 'html-rowspan') {
-      tagRowRepeat = Math.max(tagRowRepeat, repeat);
-      checkBudgets(0, tagRowRepeat * tagColRepeat);
     }
     captureKind = 'none';
     attrValue = '';
@@ -459,10 +451,6 @@ function createOdsComplexityInspector(
               captureKind = 'row-repeat';
             } else if (activeTag === 'ods-cell' && attrLocalName === ODS_NUMBER_COLUMNS_REPEATED) {
               captureKind = 'col-repeat';
-            } else if (activeTag === 'html-cell' && attrLocalName === 'colspan') {
-              captureKind = 'html-colspan';
-            } else if (activeTag === 'html-cell' && attrLocalName === 'rowspan') {
-              captureKind = 'html-rowspan';
             } else {
               captureKind = 'none';
             }
@@ -525,10 +513,10 @@ function createOdsComplexityInspector(
           continue;
         }
         if (captureKind !== 'none' && !attrOverflow) {
-          if (byte === XML_AMPERSAND) {
-            // Character/entity references inside numeric repeat counts fail closed.
+          if (byte === XML_AMPERSAND || byte >= 0x80) {
+            // References and wider characters, which SheetJS may read as white space, fail closed.
             attrOverflow = true;
-          } else if (!(attrValue.length === 0 && (isXmlWhitespace(byte) || byte === 0x30))) {
+          } else if (attrValue.length > 0 || !isXmlWhitespace(byte)) {
             if (attrValue.length < MAX_REPEAT_VALUE_CHARS) {
               attrValue += String.fromCharCode(byte);
             } else if (!isXmlWhitespace(byte)) {
@@ -600,6 +588,79 @@ export interface XlsxResourceGuardOptions {
   maxXmlNodes?: number;
   maxRows?: number;
   maxCells?: number;
+}
+
+/**
+ * The cells that the spans of an HTML file cover beside their own. SheetJS finds the tables first and
+ * then takes the comments out of each. A cell begins behind a row tag or the end of another cell, and
+ * its spans are read from all that comes before its first `>`, whatever tag that is.
+ */
+function countSpannedCells(text: string, maxCells: number): number {
+  const tables: string[] = [];
+  const open = /<table\b[^<>]*>/gi;
+  const close = /<\/table>/gi;
+  while (open.test(text)) {
+    const start = close.lastIndex = open.lastIndex;
+    if (!close.test(text)) break;
+    tables.push(text.slice(start, close.lastIndex));
+    open.lastIndex = close.lastIndex;
+  }
+  let cells = 0;
+  for (const table of tables.length > 0 ? tables : [text]) {
+    let rest = '';
+    let at = 0;
+    for (let start = 0; at >= 0 && (start = table.indexOf('<!--', at)) >= 0;) {
+      rest += table.slice(at, start);
+      at = table.indexOf('-->', start + 4);
+      if (at >= 0) at += 3;
+    }
+    if (at >= 0) rest += table.slice(at);
+    let beginsCell = false;
+    for (const tag of rest.split('>')) {
+      const read = beginsCell && /(?:col|row)span/i.test(tag);
+      beginsCell = /<(?:\/t[dh]|tr[^<]*)$/i.test(tag);
+      if (!read) continue;
+      let area = 1;
+      for (const [name, value] of readAttributes(`${tag}"`)) {
+        if (!/^(?:col|row)span$/i.test(name)) continue;
+        area *= parsePositiveRepeat(value, value.length > MAX_REPEAT_VALUE_CHARS || /&|[^\0-\x7f]/.test(value));
+      }
+      cells += area - 1;
+      if (cells > maxCells) throw new LyraResourceLimitError('The spreadsheet archive contains too many cells.');
+    }
+  }
+  return cells;
+}
+
+/** Passes a part on and hands over all of it at its end. */
+function inspectWhole(inspector: ZipEntryInspector, inspect: (content: Uint8Array) => void): ZipEntryInspector {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  return {
+    write(chunk) {
+      inspector.write(chunk);
+      size += chunk.byteLength;
+      chunks.push(chunk.slice());
+    },
+    close() {
+      inspector.close();
+      const content = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        content.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      inspect(content);
+    },
+  };
+}
+
+/** SheetJS reads a linked workbook again for every time that the content types list it. */
+function refuseRepeatedLinks(contentTypes: Uint8Array): void {
+  const links = readTags(contentTypes, /^<(?:\w*:)?Override[ \r\n]/)
+    .filter((override) => /externallink/i.test(override.get('ContentType') ?? ''))
+    .map((override) => partKey(override.get('PartName') ?? '').replace(/^\//, ''));
+  if (new Set(links).size < links.length) throw new Error('The spreadsheet lists a linked workbook more than once.');
 }
 
 /**
@@ -678,28 +739,11 @@ export async function assertXlsxArchiveWithinLimits(
       const inspector = BINARY_PACKAGE_PART.test(name) ? countUtf16Markup(counter) : counter;
       if (name === 'mimetype') {
         if (entry.uncompressedBytes > MAX_ODS_MIMETYPE_BYTES) return inspector;
-        const chunks: Uint8Array[] = [];
-        let seen = 0;
-        return {
-          write(chunk) {
-            inspector.write(chunk);
-            seen += chunk.byteLength;
-            chunks.push(chunk.slice());
-          },
-          close() {
-            inspector.close();
-            const combined = new Uint8Array(seen);
-            let offset = 0;
-            for (const part of chunks) {
-              combined.set(part, offset);
-              offset += part.byteLength;
-            }
-            if (new TextDecoder().decode(combined).trim() === ODS_MIMETYPE) {
-              hasOdsMimetype = true;
-            }
-          },
-        };
+        return inspectWhole(inspector, (content) => {
+          if (new TextDecoder().decode(content).trim() === ODS_MIMETYPE) hasOdsMimetype = true;
+        });
       }
+      if (name === '[content_types].xml') return inspectWhole(inspector, refuseRepeatedLinks);
       if (name === 'content.xml') {
         const odsInspector = createOdsComplexityInspector(maxRows, maxCells);
         return {
@@ -747,7 +791,7 @@ export async function assertXlsxArchiveWithinLimits(
       compressedBytes: bytes.byteLength,
       uncompressedBytes: bytes.byteLength,
     })!;
-    const markupInspector = createOdsComplexityInspector(maxRows, maxCells, true);
+    const markupInspector = createOdsComplexityInspector(maxRows, maxCells - countSpannedCells(markup.text, maxCells), true);
     for (let offset = 0; offset < markup.bytes.byteLength; offset += NON_ZIP_SLICE_BYTES) {
       if (options.signal?.aborted) {
         throw new DOMException('The operation was aborted.', 'AbortError');

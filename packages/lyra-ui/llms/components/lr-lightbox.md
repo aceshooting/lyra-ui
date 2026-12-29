@@ -130,7 +130,7 @@ top-layer stacking and scroll lock until the exit animation finishes; removal du
 ends it without `lr-after-hide`. Removal while open cannot be vetoed and reports reason
 `unmount`; moving an open lightbox re-presents it, including inside a newly opened native modal. `lr-index-change` (`detail: { index }`, fired
 for internally-driven navigation — a button, a thumbnail, a swipe, a keyboard shortcut, or
-`next()`/`previous()`/`goTo()` — and when a shrinking active collection normalizes the index; **not** when a consumer sets
+`next()`/`previous()`/`goTo()` — when a click on a slotted item opens the viewer at another item than before, and when a shrinking active collection normalizes the index; **not** when a consumer sets
 `index` directly); `lr-item-change` (`detail: { index, previousIndex, item, previousItem }`, the
 items `null` in data mode) fires alongside `lr-index-change` for the same navigations and, like it,
 not when `index` is written directly, open or closed (the same rule as `lr-carousel`'s

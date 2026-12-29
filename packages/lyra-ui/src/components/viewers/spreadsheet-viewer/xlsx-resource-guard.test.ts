@@ -304,9 +304,9 @@ describe('xlsx resource guard', () => {
       + '<td colspan=2/><td colspan="2"<td colspan=1>D</td>'
       + '</tr></table>',
     );
-    // Cells: 2*3 (6) + 2*2 (4) + 3*2 (6) + 2 + 2 + 1 = 21.
-    await assertXlsxArchiveWithinLimits(richHtml.buffer, 10, 100_000, { maxRows: 1, maxCells: 21 });
-    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(richHtml.buffer, 10, 100_000, { maxRows: 1, maxCells: 20 }));
+    // Cells: 2*3 (6) + 2*2 (4) + 3*2 (6) + 2 + 2 = 20; SheetJS takes the last span before a `>`.
+    await assertXlsxArchiveWithinLimits(richHtml.buffer, 10, 100_000, { maxRows: 1, maxCells: 20 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(richHtml.buffer, 10, 100_000, { maxRows: 1, maxCells: 19 }));
 
     // HTML colspan*rowspan bomb, >64-char repeat value (both trailing whitespace and overflow), and EOF inside attr-val.
     const spanBomb = enc.encode('<table><tr><td colspan="50" rowspan="50">boom</td></tr></table>');
@@ -396,6 +396,26 @@ describe('xlsx resource guard', () => {
       await assertXlsxArchiveWithinLimits(await buildOds(`<!-- </table:table-row> -->${data}${row('<table:table-cell/>', '1048573')}`));
     });
 
+    it('counts a repeat or span as SheetJS reads it, or refuses it', async () => {
+      const limits = { maxRows: 10, maxCells: 100 };
+      const sheet = async (rows: string, columns: string): Promise<unknown> => assertXlsxArchiveWithinLimits(
+        await buildOds(row(`<table:table-cell table:number-columns-repeated="${columns}">${text}</table:table-cell>`, rows)), undefined, undefined, limits);
+      const page = async (columns: string, rows: string): Promise<unknown> => assertXlsxArchiveWithinLimits(
+        new TextEncoder().encode(`<table><tr><td colspan="${columns}" rowspan="${rows}">A</td></tr></table>`).slice().buffer, undefined, undefined, limits);
+      for (const value of ['\u00a050', '\ufeff50', '\u300050', '5\u00a0', '0x32', '0b110010', '+50', '50.5']) {
+        await expectResourceLimit(() => sheet(value, '1'));
+        await expectResourceLimit(() => sheet('3', value));
+        await expectResourceLimit(() => page(value, '3'));
+        await expectResourceLimit(() => page('3', value));
+      }
+      // SheetJS reads each of these as one, or as the number in front.
+      for (const value of [' ', 'abc', '0', '1', '-5', '1.5', '+5', '5 rows', '0005', ' 5 ']) {
+        await sheet(value, '2');
+        await sheet('2', value);
+        await page(value, value);
+      }
+    });
+
     it('expands SheetJS input exactly where it counts a repeat', async () => {
       const { read } = await import('xlsx');
       const stored = async (rows: string): Promise<number> =>
@@ -460,6 +480,43 @@ describe('xlsx resource guard', () => {
         await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxRows: 1 }));
         await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxXmlNodes: 5 }));
       }
+    }
+  });
+
+  it('counts the spans of an HTML table wherever SheetJS reads them', async () => {
+    const page = (table: string): ArrayBuffer => new TextEncoder().encode(table).slice().buffer;
+    const { read, utils } = await import('xlsx');
+    /** Whether SheetJS moves a later cell far to the right, or merges rows. */
+    const isRead = (table: string): boolean => {
+      const sheet = Object.values(read(page(table), { type: 'array' }).Sheets).at(-1)!;
+      return utils.decode_range(sheet['!ref']!).e.c >= 200 || (sheet['!merges'] ?? []).some(({ s, e }) => e.r > s.r);
+    };
+    const row = (cell: string): string => `<table><tr>${cell}<td>B</td></tr></table>`;
+    const spaces = ['', ' ', '\t', '\n', '\f', '\v', '\u00a0', '\u3000', '\ufeff', '\u2028'];
+    const tables = ['colspan', 'rowspan'].flatMap(name => [
+      ...spaces.flatMap(space => [`<td ${name}${space}="200">A</td>`, `<td ${name}=${space}200>A</td>`, `<td class="a"${space || ' '}${name}="200">A</td>`]),
+      `<td ${name.toUpperCase()}="200">A</td>`, `<td x:${name}="200">A</td>`, `<td ${name}_2="200">A</td>`, `<td ${name}='200'>A</td>`,
+      `<td ${name.slice(0, 3)}<!-- > -->${name.slice(3)}="200">A</td>`, `<td title="a<b" ${name}="200">A</td>`, `<td\u00a0${name}="200" >A</td>`, `<td a="1"\u3000${name}="200" b="1">A</td>`,
+    ]).map(row).concat('<table><tr><td>0</td><b colspan="200"><td>A</td><td>B</td></tr></table>',
+      '<table><tr><td>0</td> x colspan="200" <td>A</td><td>B</td></tr></table>', '<!-- <table> --><tr><td colspan="200">A</td><td>B</td></tr></table>',
+      '<!-- <table></table> --><table><tr><td colspan="200">A</td><td>B</td></tr></table>',
+      '<!-- <table><tr><td col<!-- -->span="200">A</td><td>B</td></tr></table>', '<table><tr><td title=">A</td><td colspan="200">A</td><td class="">B</td></tr></table>');
+    for (const table of tables) {
+      expect(isRead(table), `${JSON.stringify(table)} is read`).to.equal(true);
+      await expectResourceLimit(() => assertXlsxArchiveWithinLimits(page(table), undefined, undefined, { maxCells: 100 }));
+    }
+    for (const table of [row('<td colspan="2" rowspan="3">A</td>'), row('<td title="colspan = 200 > 100">A</td>'), row('<!-- <td colspan="200"> --><td>A</td>'),
+      row('<td>Set colspan=2000000 to span wide</td>'), row('<td><code>colspan="5000" rowspan="5000"</code></td>'), row('<td>a > b colspan=500000</td>'), row('<td>a < b colspan=500000</td>'),
+      row('<td title="\u540d\u524d\u3000colspan" class=\u5e33\u7968>\u58f2\u4e0a\u3000\u5408\u8a08</td><td>\u0627\u0644\u0645\u062c\u0645\u0648\u0639\u00a0</td>'), `<p colspan="200">Text</p>${row('<td>A</td>')}`]) {
+      await assertXlsxArchiveWithinLimits(page(table), undefined, undefined, { maxCells: 100 });
+    }
+  });
+
+  it('leaves tables without a plain end to SheetJS, which reads none of them', async () => {
+    const { read } = await import('xlsx');
+    const rows = '<tr><td colspan="200">A</td><td>B</td></tr>';
+    for (const table of [`<!-- <table></table> --><table>${rows}`, `<!-- <table></table> --><table>${rows}</table >`, `<table></table><table>${rows}`, `<table>${rows}</table >`]) {
+      expect(() => read(new TextEncoder().encode(table), { type: 'array' }), table).to.throw('could not find <table>');
     }
   });
 

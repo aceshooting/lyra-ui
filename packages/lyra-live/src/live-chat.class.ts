@@ -116,7 +116,7 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  *
  * @summary Chat that builds Lyra UI dashboards with a scripted, bring-your-own-key or hosted model.
  * @event {CustomEvent<LiveTurnDetail>} lr-live-turn - Turn finished with usage, model, duration, and dashboard size.
- * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - Dashboard shown; `provisional` while revising.
+ * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - Dashboard shown by a turn, a tool, a scripted step or an opened conversation; `provisional` while revising.
  * @event {CustomEvent<LiveToolStep>} lr-live-tool - Tool step finished (`{ name, input, result }`; no `result` for server-side tools).
  * @event {CustomEvent<{ format: LiveExportFormat }>} lr-live-export - Export requested; cancel to handle directly.
  * @event {CustomEvent<{ title: string; view: LyraGenView }>} lr-live-save - Save requested, with the complete view to store; cancel to store directly instead of downloading JSON.
@@ -378,13 +378,14 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   /** Show `view` on the canvas as a live (not replayed) dashboard, and return it as numbered; undefined empties the canvas. */
   private showView(view: LyraGenView | undefined, title: string, provisional = false): LyraGenView | undefined {
-    this.view = view && this.numbered(view);
+    const shown = this.view = view && this.numbered(view);
     this.viewTitle = title;
     this.replay = false;
     this.provisional = provisional;
     this.renderStarted = view && performance.now();
-    if (!view) this.renderMs = undefined;
-    return this.view;
+    if (shown) this.emit('lr-live-dashboard', { title, view: shown, provisional });
+    else this.renderMs = undefined;
+    return shown;
   }
 
   /**
@@ -1035,7 +1036,6 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (event.type === 'dashboard') {
       if (!isRecord(event.view) || !isRecord(event.view['root'])) return undefined;
       const view = this.showView(event.view as unknown as LyraGenView, event.title, event.provisional === true)!;
-      this.emit('lr-live-dashboard', { title: event.title, view, provisional: this.provisional });
       return countNodes(view);
     }
     if (event.type === 'tool' && event.state === 'done') {
@@ -1228,10 +1228,11 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.nextTurnId += restored.turns.length;
     this.turns = restored.turns;
     this.messages = restored.messages;
-    this.view = restored.view && this.numbered(restored.view);
+    const view = this.view = restored.view && this.numbered(restored.view);
     this.viewTitle = restored.title;
     this.replay = true;
     if (isConversationId(conversationId)) this.conversationId = conversationId;
+    if (view) this.emit('lr-live-dashboard', { title: restored.title, view, provisional: false });
   }
 
   private clearApprovals(): void {

@@ -210,11 +210,10 @@ function modeAliasSelector(id, mode) {
 // The focus-ring composite (--lr-focus-ring*) is a document-layer output since 28.0.0: every
 // boundary that resolves inputs here is also a theme scope that re-derives it, so the resolver no
 // longer declares it and no output name has two Lyra owners.
-export function modeResolverDeclarations(model, { includeAllFollow = false, includeFallbackOwned = false } = {}) {
-  const followNames = includeAllFollow ? model.follow : model.builtInFollow;
+export function modeResolverDeclarations(model) {
   return model.paired
-    .filter(name => includeFallbackOwned || !FALLBACK_OWNED_THEME_INPUT.test(name))
-    .map(name => [name, resolvedInput(model, name, followNames)]);
+    .filter(name => !FALLBACK_OWNED_THEME_INPUT.test(name))
+    .map(name => [name, resolvedInput(model, name, model.builtInFollow)]);
 }
 export function renderLook(model, look, { modeAliases = false } = {}) {
   const selector = `[data-lr-look='${look.id}']`;

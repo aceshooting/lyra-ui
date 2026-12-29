@@ -198,7 +198,7 @@ The entry points, then:
   page, and shows its localized fallback when they are missing. Vite, esbuild and
   webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing
   package needs the peers installed or marked as external. It is the one import that defeats
-  tree-shaking and loads about 2.6 MB of JavaScript (gzip) at once, so prefer tag imports.
+  tree-shaking and registers all component tags up front, so prefer tag imports.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and
@@ -708,9 +708,9 @@ inside the synchronous handler.
   aliases, events, refs and CSS custom properties. On `lr-multi-split` this includes the
   launcher ID (`for`) and element reference (`trigger`).
   Each adapter uses declaration merging, emits empty JavaScript and registers no tags.
-  The four maps below cover every tag in `keyof LyraComponentTypeMap`, including registration
-  aliases. Each example defines a local alias for the imported interface and a generic lookup.
-  Use the lookup to keep a wrapper's tag and props in sync.
+  Their maps cover every tag in `keyof LyraComponentTypeMap`, including registration aliases. See
+  [runtime-and-component-contracts.md](./llms/shared/runtime-and-component-contracts.md) for each map and a generic
+  lookup that keeps a wrapper's tag and props in sync.
 - **Delegated listeners.** Import `@aceshooting/lyra-ui/events` once in your entry point or an
   included declaration file. It extends `GlobalEventHandlersEventMap` with `LyraGlobalEventMap`,
   so listeners on ancestors, `document` and `window` infer the event type.
@@ -1306,17 +1306,19 @@ Three things follow from `content` being a consumer-supplied string:
   `--lr-form-control-required-offset` defaults to `0`. A replacement string that omits the space
   should set an offset rather than baking one in, so the spacing stays a length.
 - **Suppressing the marker is a styling change, not a semantic one.** `required` still reflects,
-  still reaches the accessibility tree through the control's own `aria-required`, still publishes
+  still reaches the accessibility tree (through `aria-required`, or a description where the role does
+  not allow it, as on `lr-file-input` and `lr-checkbox-group`), still publishes
   `:state(required)`, and still fails `valueMissing`. If the marker is the only way a form
   communicates requiredness, replace it with visible copy rather than removing it.
 
 ## Presenting hint text as a compact disclosure
 
 Every form control's `hint` chrome (props + matching named slot + `hint` CSS part, the same shape
-`<lr-select>` documents) renders as permanent text under the control. **There is no
-`hint-display`/`hint-placement` attribute anywhere in the library, on any control, and none is
-planned** — a compact icon-triggered presentation is a composition you build from existing pieces,
-not a built-in render mode. Permanent text is also the reason a hint reads reliably across a form in
+`<lr-select>` documents) renders as permanent text under the control. `lr-input`, `lr-number-input`,
+`lr-native-time-input`, `lr-recurrence-input` and `lr-textarea` accept `hint-display="hidden"`, which
+hides the hint visually and keeps it as the control's description. No attribute turns a hint into a
+popup: a compact icon-triggered presentation is a composition you build from existing pieces.
+Permanent text is also the reason a hint reads reliably across a form in
 the first place: a control that silently switched between "text under the control" and "icon that
 opens a popup" from one attribute would desync sibling field heights at exactly the moment it
 removed the visual cue that anything had changed.
@@ -1325,7 +1327,8 @@ The recipe: compose an icon-only `<lr-icon-button>` inside an `<lr-tooltip>` —
 an inline expand/collapse instead of a hover/focus popup — and slot the pair into the control's
 `label` slot, beside its regular label text. This works on every control shipping that label/hint
 slot pair (`lr-input`, `lr-textarea`, `lr-select`, `lr-combobox`, `lr-number-input`, `lr-date-input`,
-and siblings). Keep the same copy in the control's own `hint` slot as well, wrapped in the
+and siblings). Keep the same copy in the control's own `hint` slot as well, hidden with
+`hint-display="hidden"` where the control has it, otherwise wrapped in the
 `lr-visually-hidden` utility class (opt into it with `@import "@aceshooting/lyra-ui/utilities.css";`
 — see "Optional native styles and CSS utilities" below): that keeps the text wired into the
 control's `aria-describedby`, which is the entire reason the built-in `hint` chrome exists, while
@@ -2098,8 +2101,7 @@ page you are on — that is what keeps two overlapping surfaces reading in the c
 
 An application with one fixed style can import `theme-core.css` in place of `theme.css`. It has the
 same inputs, mode rules and document token layer, without the built-in Shadcn look, Glass surface and
-Emerald accent: about 83 KB against 104 KB raw, and 10.8 KB against 13.6 KB gzipped. Import one of the
-two, not both.
+Emerald accent, so it is smaller. Import one of the two, not both.
 
 The two entries differ when no style attribute is set. `theme.css` without `data-lr-look`,
 `data-lr-surface` or `data-lr-accent` renders the built-in profile: the Shadcn look, Glass surface,
@@ -4132,7 +4134,7 @@ catalog's language when the message comes from another one (see the lookup order
 their real tags in `getRegisteredLyraLocales()`. `de-CH`, `en-GB`, `es-419`, `fr-CA` and `zh-HK` are difference catalogs:
 they register only the messages that differ and resolve every other message through their parent
 (`de`, the built-in English, `es`, `fr`, `zh-TW`), and importing one also imports its parent catalog (`en-GB` has none: English is built in).
-The four regional additions are AI-assisted translations; no human or native-speaker review is claimed.
+These five are AI-assisted translations; no human or native-speaker review is claimed.
 
 Serbian ships in both scripts as two complete catalogs: `sr` (Cyrillic, the CLDR default for bare
 `sr`) and `sr-Latn` (Latin). Script decides, not region: `sr-Latn-*` tags and script-less tags whose
@@ -8115,9 +8117,10 @@ Keyboard focus continues to use the focus-ring tokens.
 Use the host `aria-label` attribute or native `ariaLabel` property to name a component. Where the
 component owns an internal role, it forwards that host name to the semantic element. An explicitly
 present host name, including `aria-label=""`, is honored as given.
-A component that mirrors the `aria-label` attribute as an `accessibleLabel` property types it `string | null`
+Most components that mirror the `aria-label` attribute as an `accessibleLabel` property type it `string | null`
 with a `null` default: `null` falls back to `label` and then the localized name, and an explicit empty
-string suppresses the name.
+string suppresses the name. Where the default is `''` (for example `lr-tooltip` and `lr-checkbox-group`), an
+empty property means unset. `lr-calendar` and `lr-scheduler` default to `undefined`.
 This applies to `lr-table`'s grid and `lr-sequence-strip`'s list as well.
 
 Name components with the host `aria-label` / `ariaLabel`.
@@ -21473,9 +21476,10 @@ silent), `lr-filter-change`
 filter/pagination surfaces, `lr-cell-input` (non-cancelable, `detail: { row, columnKey, rawValue,
 value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`) for live editor input and
 rejected constrained numeric commits (including non-finite overflow), `lr-cell-edit` (`detail: {
-row, columnKey, value }`) for editable columns, and `lr-column-resize` (`detail: { columnKey, width }`, `width` in CSS pixels) on every pointer or
+row, rowKey, columnKey, columnId, value }`) for editable columns, and `lr-column-resize` (`detail: { columnKey,
+columnId, width, finished }`, `width` in CSS pixels, `finished: false` during a pointer drag) on every pointer or
 keyboard resize step. These notifications are non-cancelable. A final pointer width or keyboard step
-first proposes `lr-column-resize-request` with the same detail. Preventing the request preserves the
+first proposes `lr-column-resize-request` (`detail: { columnKey, columnId, width }`). Preventing the request preserves the
 previous accepted width; a pointer drag's live preview is discarded. A request listener that applies
 its own width keeps that value. Existing code that prevented `lr-column-resize` must move its veto
 handler to `lr-column-resize-request`.
@@ -27509,12 +27513,18 @@ These named interfaces and helper signatures are available to typed integrations
   `TableColumn<T> {
     key: string;
     label: string;
+    ariaLabel?: string;
     headerCell?: (column: TableColumn<T>) => unknown;
     width?: string;
     minWidth?: string;
     maxWidth?: string;
     resizable?: boolean;
     sortable?: boolean;
+    rowHeader?: boolean;
+    wrap?: TableColumnWrap;
+    truncate?: boolean;
+    stackSpan?: 'full' | 'inline';
+    stackLabel?: boolean;
     sortValue?: (row: T) => string | number | null | undefined;
     defaultSortDir?: TableSortDirection;
     align?: TableEdgeAlign;
@@ -27533,8 +27543,13 @@ These named interfaces and helper signatures are available to typed integrations
     editValue?: (row: T) => string | number;
     editLabel?: (row: T) => string;
     editType?: 'text' | 'number' | 'select';
+    editMin?: number;
+    editMax?: number;
+    editStep?: number | 'any';
+    editInvalid?: (row: T) => string | null | undefined;
     editOptions?: TableColumnEditOption[];
-    cell: (row: T) => unknown;
+    reserveEditWidth?: boolean;
+    cell: (row: T) => unknown; // optional with editTrigger: 'always'
   }`
   Import: `@aceshooting/lyra-ui/components/data/table/table.class.js`.
   `TableColumnEditOption {
@@ -29264,7 +29279,7 @@ ancestors), `expandAll()`, `collapseAll()`. Smooth scrolling stops under reduced
 **Events:**
 
 - `lr-task-select` — `{ task }`, the caller's record.
-- `lr-task-toggle` — `{ task, expanded }`: a parent row was expanded or collapsed.
+- `lr-task-toggle` — `{ task, expanded }`: a parent row was expanded or collapsed. `*` sends one for each row it expands.
 - `lr-task-move-request` — cancelable, `LyraGanttMoveDetail`; in the resource view a vertical move also carries
   `resourceId` and `previousResourceId`.
 - `lr-task-resize-request` — cancelable, `LyraGanttResizeDetail`.
@@ -37574,8 +37589,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly defaultValue?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
-  `LyraFilterBarInputDetail {
-    readonly value: LyraFilterBarValue;
+  `LyraFilterBarInputDetail<Defs extends readonly LyraFilterBarFilterDefinition[] = readonly LyraFilterBarFilterDefinition[]> {
+    readonly value: LyraFilterBarValueFor<Defs>;
     readonly filterId?: string;
     readonly appliedPreset?: LyraDateRangePreset;
   }`
@@ -37588,8 +37603,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly disabled?: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
-  `LyraFilterBarResetDetail {
-    readonly value: LyraFilterBarValue;
+  `LyraFilterBarResetDetail<Defs extends readonly LyraFilterBarFilterDefinition[] = readonly LyraFilterBarFilterDefinition[]> {
+    readonly value: LyraFilterBarValueFor<Defs>;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarSelectDefinition extends LyraFilterBarClearableDefinitionBase {
@@ -38349,8 +38364,10 @@ the `detail.reason` string that `lr-close` carries.
 | --------------- | ------------------------------------------------- | ----------------------------------------------------- |
 | `lr-show`       | cancelable, before it opens                       | cancelable, before it opens                           |
 | `lr-after-show` | once the enter animation has finished             | once the enter animation has finished                 |
-| `lr-hide`       | cancelable, before it closes on every dismissal path | not cancelable, right after an accepted close      |
+| `lr-hide`       | cancelable unless `disabled`, before it closes    | not cancelable, right after an accepted close         |
 | `lr-after-hide` | once the exit animation has finished              | once the exit animation has finished                  |
+
+An anchored overlay that closes because it lost its anchor emits only `lr-after-hide`.
 
 **`lr-close-request` is the one close veto of `lr-dialog` and `lr-drawer`.** It fires before the
 state changes, for Escape, the backdrop, the close button, `hide()`, `close(reason)` and
@@ -52191,7 +52208,7 @@ top-layer stacking and scroll lock until the exit animation finishes; removal du
 ends it without `lr-after-hide`. Removal while open cannot be vetoed and reports reason
 `unmount`; moving an open lightbox re-presents it, including inside a newly opened native modal. `lr-index-change` (`detail: { index }`, fired
 for internally-driven navigation — a button, a thumbnail, a swipe, a keyboard shortcut, or
-`next()`/`previous()`/`goTo()` — and when a shrinking active collection normalizes the index; **not** when a consumer sets
+`next()`/`previous()`/`goTo()` — when a click on a slotted item opens the viewer at another item than before, and when a shrinking active collection normalizes the index; **not** when a consumer sets
 `index` directly); `lr-item-change` (`detail: { index, previousIndex, item, previousItem }`, the
 items `null` in data mode) fires alongside `lr-index-change` for the same navigations and, like it,
 not when `index` is written directly, open or closed (the same rule as `lr-carousel`'s
@@ -53873,6 +53890,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly color: string;
     readonly label: string;
     readonly pattern?: LyraMapLegendPattern;
+    readonly value?: string;
     readonly icon?: LyraMapPointIcon | Omit<LyraMapPointIcon, 'value'>;
     readonly group?: string;
   }`
@@ -54606,7 +54624,7 @@ import type { LyraMapVectorDataLayer } from '@aceshooting/lyra-ui/components/med
 const roads: LyraMapVectorDataLayer = {
   kind: 'vector', sourceId: 'roads', source: { url: tileJsonUrl }, sourceLayer: 'roads', render: 'line',
   paint: {
-    'line-color': ['match', ['get', 'class'], 'primary', 'var(--lr-color-brand-600)', '#667788'],
+    'line-color': ['match', ['get', 'class'], 'primary', 'var(--lr-color-brand)', '#667788'],
     'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 14, 8],
   },
   layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -56278,7 +56296,7 @@ consumer drawing its own canvas overlay beside a chart can match the grid, tick,
 chrome exactly rather than re-deriving it.
 
 Import the standalone form from `components/charts/chart/chart-colors.js`, not from
-`components/lr-chart.js`: the latter is `<lr-chart>`'s registration entry, so it defines the element (and pulls in `<lr-skeleton>`)
+`components/lr-chart.js`: the latter is `<lr-chart>`'s registration entry, so it defines the element
 as a side effect. `chart-colors.js` is side-effect-free and carries nothing but the palette helpers,
 so a KPI tile that only needs eight color strings stays a ~1KB import.
 
@@ -58862,7 +58880,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
   `LyraLiteChartTimeComparison {
     readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean; readonly legend?: boolean; readonly legendGroup?: string }>>;
-    readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
+    readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number; readonly legend?: boolean }[];
     readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
   }`
   `LyraLiteChartTimeReading {
@@ -58896,10 +58914,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly r?: number;
     readonly color?: string;
   }`
+  `LyraLiteChartNumericData = readonly (number | null)[] | Float64Array | Float32Array`
   `LyraLiteChartSeries {
     readonly nullStyle?: LyraLiteChartNullStyle;
     readonly label: string;
-    readonly data: readonly (number | null)[];
+    readonly data: LyraLiteChartNumericData;
     readonly points?: readonly LyraLiteChartPoint[];
     readonly color?: string;
     readonly colors?: readonly string[];
@@ -66529,8 +66548,8 @@ style the disclosure. `--lr-code-block-gutter-bg`, `--lr-code-block-gutter-hover
 `--lr-code-block-toggle-color` (default `var(--lr-color-text-quiet)`), `--lr-code-block-toggle-hover-color`
 (default `var(--lr-color-brand)`) and `--lr-code-block-toggle-active-color` (default
 `var(--lr-code-block-toggle-hover-color)`) set the disclosure glyph color at rest, hovered and
-pressed; `--lr-code-block-gutter-hover-color` (default `inherit`, so it keeps the line-number color)
-sets the hovered line button's text color.
+pressed; `--lr-code-block-gutter-hover-color` sets the hovered line button's text
+color; unset, it keeps the line-number color.
 `--lr-code-block-max-height` (default `none` — an independently
 settable scroll cap; a `max-height` attribute writes the same property inline on `body` and wins),
 `--lr-code-block-font` (default
@@ -66827,7 +66846,7 @@ const view = html`<lr-code-block-core
 
 ---
 
-**State tokens:** `--lr-code-block-toggle-hover-bg` and `--lr-code-block-toggle-active-bg` set the disclosure control's hovered and pressed backgrounds; `--lr-code-block-gutter-hover-bg` and `--lr-code-block-gutter-active-bg` do the same for the line buttons. `--lr-code-block-toggle-color` (default `var(--lr-color-text-quiet)`), `--lr-code-block-toggle-hover-color` (default `var(--lr-color-brand)`) and `--lr-code-block-toggle-active-color` set the disclosure glyph color per state, and `--lr-code-block-gutter-hover-color` (default `inherit`) the hovered line button's text.
+**State tokens:** `--lr-code-block-toggle-hover-bg` and `--lr-code-block-toggle-active-bg` set the disclosure control's hovered and pressed backgrounds; `--lr-code-block-gutter-hover-bg` and `--lr-code-block-gutter-active-bg` do the same for the line buttons. `--lr-code-block-toggle-color` (default `var(--lr-color-text-quiet)`), `--lr-code-block-toggle-hover-color` (default `var(--lr-color-brand)`) and `--lr-code-block-toggle-active-color` set the disclosure glyph color per state, and `--lr-code-block-gutter-hover-color` the hovered line button's text (unset, it keeps the line-number color).
 
 ## `lr-model-settings-panel`
 
@@ -69055,7 +69074,7 @@ RetrievalChunk[] }`) — forwarded from the built-in retrieval results.
 - `lr-citation-select` (`detail: CitationSelectEventDetail` = `{ citation: Citation }`, from
   `@aceshooting/lyra-ui/ai`) — forwarded from the built-in grounding summary.
 - `lr-approval-decision-request` (`detail: ToolTimelineApprovalDetail` = `ToolApprovalEventDetail &
-{ args?: unknown }` = `{ invocationId: string; approved: boolean; args?: unknown }`) — forwarded
+{ waitUntil?: ApprovalWaitUntil; args?: unknown; sourceKey?: string }`) — forwarded
   from the built-in tool timeline; `args` is present only on approval and may differ from what the
   entry originally proposed (the dialog's inline edit step). Call `preventDefault()` synchronously
   to hold the built-in dialog while persisting the decision.

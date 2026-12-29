@@ -352,8 +352,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly defaultValue?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
-  `LyraFilterBarInputDetail {
-    readonly value: LyraFilterBarValue;
+  `LyraFilterBarInputDetail<Defs extends readonly LyraFilterBarFilterDefinition[] = readonly LyraFilterBarFilterDefinition[]> {
+    readonly value: LyraFilterBarValueFor<Defs>;
     readonly filterId?: string;
     readonly appliedPreset?: LyraDateRangePreset;
   }`
@@ -366,8 +366,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly disabled?: boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
-  `LyraFilterBarResetDetail {
-    readonly value: LyraFilterBarValue;
+  `LyraFilterBarResetDetail<Defs extends readonly LyraFilterBarFilterDefinition[] = readonly LyraFilterBarFilterDefinition[]> {
+    readonly value: LyraFilterBarValueFor<Defs>;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarSelectDefinition extends LyraFilterBarClearableDefinitionBase {

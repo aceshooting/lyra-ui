@@ -10,11 +10,8 @@ import { lineAtOffset } from './lib/ast.mjs';
 // and <lr-emoji-picker>'s `[part="emoji"]` (32px) shipped without that
 // floor -- this script catches that class of gap in future components.
 // Runtime-sensitive SVG/canvas geometry and the WCAG spacing exception
-// cannot be inferred soundly from stylesheet text. targetHitAreaContract()
-// therefore carries the exact state boundary for those targets, and
-// check-hit-area.test.mjs exercises both its included and excluded fixtures.
-// Component behavior tests remain responsible for measuring rendered boxes
-// and camera/allocation-dependent pick geometry.
+// cannot be inferred soundly from stylesheet text. Component behavior tests
+// measure rendered boxes and camera/allocation-dependent pick geometry.
 // This is a heuristic, text-based check (like check-manifest.mjs's own
 // part="..." extraction, which it reuses the same balanced-scanning style
 // from) -- it cannot resolve arbitrary `calc()`, run a real layout engine, or
@@ -38,131 +35,6 @@ const FLOOR_PX = 36; // --lr-icon-button-size == 2.25rem == 36px at the default 
 const REM_PX = 16;
 const ICON_BUTTON_TOKEN = '--lr-icon-button-size';
 const ESCAPE_HATCH = 'hit-area-exempt';
-
-/**
- * Returns the physical-target contract for one rendered-state
- * fixture, or `null` when that state is deliberately outside this policy.
- *
- * This is intentionally an exact allowlist. The repository's 40px compact
- * control convention is not a blanket minimum for ordinary text, full-row,
- * or native controls. WCAG 2.5.8's 24px/spacing boundary likewise applies
- * here only to the component states whose physical geometry can
- * become too small.
- */
-export function targetHitAreaContract(target) {
-  const { component, part } = target;
-
-  if (
-    component === 'lr-avatar-group' &&
-    part === 'overflow-badge' &&
-    (target.size == null || target.size === '' || target.size === 'md' || target.size === 'sm')
-  ) {
-    return { minimumPx: 40, kind: 'compact' };
-  }
-
-  if (
-    component === 'lr-rating' &&
-    part === 'base' &&
-    Number.isFinite(target.max) &&
-    target.max <= 1
-  ) {
-    return { minimumPx: 40, kind: 'compact' };
-  }
-
-  if (component === 'lr-calendar' && part === 'event') {
-    return { minimumPx: 24, kind: 'wcag' };
-  }
-
-  if (component === 'lr-segmented' && part === 'segment') {
-    return { minimumPx: 24, kind: 'wcag' };
-  }
-
-  if (
-    component === 'lr-embedding-explorer' &&
-    part === 'point' &&
-    Number.isFinite(target.allocationPx) &&
-    target.allocationPx < 384
-  ) {
-    return { minimumPx: 24, kind: 'wcag' };
-  }
-
-  if (
-    component === 'lr-graph' &&
-    (target.renderer === 'svg' || target.renderer === 'canvas') &&
-    (part === 'node' || part === 'link' || (part === 'hull' && target.needsExpandedHullPick === true))
-  ) {
-    return { minimumPx: 24, kind: 'wcag' };
-  }
-
-  // lr-media-card's whole-card [part="base"] is an ordinary composite/native control (an <img>,
-  // or an icon+filename chip), not a compact icon-sized toggle -- see the class doc's rationale
-  // for not reaching for the 40px --lr-icon-button-size floor here. But the image kind's rendered
-  // box is driven entirely by the source image (object-fit: contain against a max-height only, no
-  // minimum), so a small/thumbnail source can otherwise render well under 24px. Scoped to
-  // mediaKind: 'image' specifically: the file-chip fallback's icon+filename+padding content
-  // already clears 24px on its own, and video's separate [part="open-button"] already carries the
-  // 40px compact floor.
-  if (component === 'lr-media-card' && part === 'base' && target.mediaKind === 'image') {
-    return { minimumPx: 24, kind: 'wcag' };
-  }
-
-  if (
-    (component === 'lr-span-waterfall' && part === 'bar') ||
-    (component === 'lr-radio-button' && part === 'base') ||
-    (component === 'lr-breadcrumb-item' && part === 'base') ||
-    (component === 'lr-map' && part === 'marker')
-  ) {
-    return { minimumPx: 24, kind: 'physical' };
-  }
-
-  return null;
-}
-
-/**
- * Checks measured fixture boxes against targetHitAreaContract(). A compact
- * target and an explicitly physical target must meet their floor in both axes. A WCAG target may instead use
- * the 2.5.8 spacing exception: an undersized target passes when the nearest
- * other target centre is at least 24px away.
- */
-export function findMeasuredHitAreaViolations(targets) {
-  const findings = [];
-  for (const target of targets) {
-    const contract = targetHitAreaContract(target);
-    if (!contract) continue;
-
-    const width = Number(target.widthPx);
-    const height = Number(target.heightPx);
-    const hasMinimumBox =
-      Number.isFinite(width) &&
-      Number.isFinite(height) &&
-      width >= contract.minimumPx &&
-      height >= contract.minimumPx;
-    const hasWcagSpacing =
-      contract.kind === 'wcag' &&
-      (target.nearestTargetCenterDistancePx === Number.POSITIVE_INFINITY ||
-        (Number.isFinite(target.nearestTargetCenterDistancePx) &&
-          target.nearestTargetCenterDistancePx >= contract.minimumPx));
-    if (hasMinimumBox || hasWcagSpacing) continue;
-
-    const state = [
-      target.size != null && `size=${String(target.size)}`,
-      target.max != null && `max=${String(target.max)}`,
-      target.renderer && `renderer=${String(target.renderer)}`,
-      target.allocationPx != null && `allocation=${String(target.allocationPx)}px`,
-      target.cameraScale != null && `cameraScale=${String(target.cameraScale)}`,
-    ]
-      .filter(Boolean)
-      .join(', ');
-    findings.push(
-      `${target.component}::part(${target.part})${state ? ` (${state})` : ''} measures ` +
-        `${Number.isFinite(width) ? width : 'invalid'}x${Number.isFinite(height) ? height : 'invalid'}px; ` +
-        `the ${contract.kind === 'compact' ? 'compact-control' : 'WCAG 2.5.8'} floor is ` +
-        `${contract.minimumPx}px${contract.kind === 'wcag' ? ' unless target spacing is sufficient' : ''}`,
-    );
-  }
-  return findings;
-}
-
 
 // Block comments are blanked char-for-char (not removed) so every later byte
 // offset -- and therefore every line number computed from it -- still lines

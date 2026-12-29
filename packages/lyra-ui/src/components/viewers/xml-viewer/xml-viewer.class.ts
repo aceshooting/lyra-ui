@@ -9,6 +9,7 @@ import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
@@ -225,6 +226,12 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     xmlViewerTooManyNodes: LYRA_DEFAULT_xmlViewerTooManyNodes,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => ['[part~="toggle"][tabindex="0"]', '[part~="highlight-action"][tabindex="0"]', '[part="base"]']
+      .map((stop) => this.renderRoot.querySelector<HTMLElement>(stop)), { nearest: true });
+  }
 
   static override styles = [LyraElement.styles, hierarchySourceStyles, chartTokens, styles, viewerLoadingStyles, srOnly];
 

@@ -568,7 +568,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     const maxUncompressedBytes = Math.max(100 * 1024 * 1024, this.limits.bytes);
     const maxXmlNodes = this.limits.rows > 10_000
       ? Math.min(4_000_000, this.limits.rows * 40)
-      : undefined;
+      : 1_000_000;
     const { assertXlsxArchiveWithinLimits, readableSpreadsheetSource, requiresSheetJsZipReader } =
       await import('./xlsx-resource-guard.js');
     if (this.transport.isStale(token)) return;
@@ -599,9 +599,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     });
     const { rows: maxRows, columns: maxColumns } = this.limits;
     if (isPackage) {
-      const { assertDistinctWorksheets } = await import('./xlsx-sheet-guard.js');
+      const { assertSheetPartsWithinLimits } = await import('./xlsx-sheet-guard.js');
       if (this.transport.isStale(token)) return;
-      assertDistinctWorksheets(library.read(source, { type: 'array', sheets: [], bookFiles: true }), MAX_SPREADSHEET_SHEETS);
+      assertSheetPartsWithinLimits(library.read(source, { type: 'array', sheets: [], bookFiles: true }), {
+        sheets: MAX_SPREADSHEET_SHEETS, nodes: maxXmlNodes, bytes: maxUncompressedBytes,
+      });
     }
     const workbook = read(maxRows + 1);
     if (this.transport.isStale(token)) return;

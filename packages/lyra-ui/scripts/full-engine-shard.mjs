@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readCosts } from './ci-costs.mjs';
+import { positiveInteger, readCosts } from './ci-costs.mjs';
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NATIVE_SCROLLBAR_TEST_SUFFIX = '.native-scrollbar.test.ts';
@@ -94,18 +94,6 @@ export async function discoverTestFiles(root = packageDirectory) {
   const files = [];
   await collectTestFiles(resolve(root, 'src'), root, files);
   return files.sort(comparePaths);
-}
-
-function positiveInteger(value, name) {
-  const normalized = String(value ?? '');
-  if (!/^[1-9]\d*$/.test(normalized)) {
-    throw new Error(`${name} must be a positive integer; received ${JSON.stringify(value)}.`);
-  }
-  const integer = Number(normalized);
-  if (!Number.isSafeInteger(integer)) {
-    throw new Error(`${name} must be a safe positive integer; received ${JSON.stringify(value)}.`);
-  }
-  return integer;
 }
 
 export function readShardConfiguration(environment = process.env) {

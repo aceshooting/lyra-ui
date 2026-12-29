@@ -4,7 +4,7 @@ import { MAX_METAFILE_BYTES, type StoredPicture } from '../../../internal/office
 import { directoryOf, parseXml, resolveTarget, ZipPartReader } from '../../../internal/zip-part-reader.js';
 import { zipEntryLookupNames } from '../../../internal/zip-resource-guard-parser.js';
 import type { ZipArchiveMetadata } from '../../../internal/zip-resource-guard.js';
-import { replaceParts, type NewPart } from './pptx-archive-writer.js';
+import { claimPartName, replaceParts, type NewPart } from './pptx-archive-writer.js';
 import type { PptxRendererModule } from './pptx-loader.js';
 import { PPTX_ARCHIVE_ENTRY_LIMIT, PPTX_ARCHIVE_EXPANSION_LIMIT, PPTX_METAFILE_PART } from './pptx-resource-guard.js';
 
@@ -59,9 +59,7 @@ export async function drawPptxMetafiles(
   for (const [name, { bytes, drawn }] of pictures) {
     if (!drawn || drawn.bytes.length > limits.maxEntryUncompressedBytes) continue;
     const svgName = `${name}.svg`;
-    const svgLookups = zipEntryLookupNames(svgName).map((lookup) => lookup.toLowerCase());
-    if (svgLookups.some((lookup) => takenTargets.has(lookup))) continue;
-    for (const lookup of svgLookups) takenTargets.add(lookup);
+    if (!claimPartName(takenTargets, svgName)) continue;
     replacements.set(name, { name: svgName, bytes: drawn.bytes });
     growth += Math.max(0, drawn.bytes.length - bytes.length);
   }

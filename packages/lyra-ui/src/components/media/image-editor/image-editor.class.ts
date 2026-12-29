@@ -13,6 +13,7 @@ import { booleanProperty, liveBooleanProperty } from '../../../internal/native-b
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isDenseSize, requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
@@ -208,6 +209,15 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     signaturePadDrawingLimit: LYRA_DEFAULT_signaturePadDrawingLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [
+      this.renderRoot.querySelector<HTMLElement>('[part="comparison-slider"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="controls"] :is(button, select):enabled'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ], { nearest: true });
+  }
 
   static {
     installServerControlSupport();
@@ -967,9 +977,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         aria-pressed=${this.activeTool === tool ? 'true' : 'false'} aria-describedby=${`markup-${tool}`} ?disabled=${locked}
         @click=${() => this.selectTool(tool)}>${this.localize(toolLabelKeys[tool])}</button>`)}
       <button type="button" data-history="undo" tabindex=${tabIndex(items.length - 2)} ?disabled=${!canUndo}
-        @click=${(event: Event) => this.historyFrom(event, 'undo')}>${this.localize('imageEditorUndo')}</button>
+        @click=${() => this.undo()}>${this.localize('imageEditorUndo')}</button>
       <button type="button" data-history="redo" tabindex=${tabIndex(items.length - 1)} ?disabled=${!canRedo}
-        @click=${(event: Event) => this.historyFrom(event, 'redo')}>${this.localize('imageEditorRedo')}</button>
+        @click=${() => this.redo()}>${this.localize('imageEditorRedo')}</button>
       ${this.tools.map(tool => html`<span id=${`markup-${tool}`} hidden>${this.localize(toolDescriptionKeys[tool])}</span>`)}
     </div>${limit ? html`<span>${limit}</span>` : nothing}`;
   }
@@ -994,7 +1004,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const history = editorHistoryShortcut(event);
     if (history) {
       event.preventDefault();
-      this.historyFrom(event, history);
+      this[history]();
       return;
     }
     const buttons = this.toolbarButtons();
@@ -1007,19 +1017,6 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     this.toolbarStop = next;
     buttons[next]!.focus();
   };
-
-  /** Steps markup history from a toolbar click or shortcut. A focused history button that just ran
-   *  out of steps disables itself, so focus moves to the toolbar's current stop after the update. */
-  private historyFrom(event: Event, action: 'undo' | 'redo'): void {
-    const button = this.toolbarButtons().find(item => item === event.target);
-    if (action === 'undo') this.undo(); else this.redo();
-    void this.updateComplete.then(() => {
-      if (!button?.disabled || !this.isConnected) return;
-      const root = this.renderRoot as ShadowRoot;
-      if (root.activeElement && root.activeElement !== button) return;
-      this.toolbarButtons().find(item => item.tabIndex === 0 && !item.disabled)?.focus();
-    });
-  }
 
   override render(): TemplateResult {
     const url = safeMediaSrcFor(this, this.src);

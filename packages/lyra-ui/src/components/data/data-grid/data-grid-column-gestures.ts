@@ -5,6 +5,7 @@ import {
   columnResizeKeyboardWidth,
   columnResizePointerWidth,
 } from '../../../internal/column-resize.js';
+import { layoutAxisExtent, layoutScale } from '../../../internal/layout-scale.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { DataGridColumn } from './data-grid-types.js';
 import type { DataGridProjection, GridColumnState, GridHost, GridServices } from './data-grid-projection.js';
@@ -80,10 +81,11 @@ export class DataGridColumnGestures<Row> {
     const box = ghost?.parentElement;
     if (!ghost || !box) return;
     const bounds = box.getBoundingClientRect();
+    const scale = layoutScale(box, bounds);
     const maxX = Math.max(0, box.clientWidth - ghost.offsetWidth);
     const maxY = Math.max(0, box.clientHeight - ghost.offsetHeight);
-    const x = this.utils.finiteRange(clientX - bounds.left - box.clientLeft, 0, 0, maxX);
-    const y = this.utils.finiteRange(clientY - bounds.top - box.clientTop, 0, 0, maxY);
+    const x = this.utils.finiteRange((clientX - bounds.left) / scale.x - box.clientLeft, 0, 0, maxX);
+    const y = this.utils.finiteRange((clientY - bounds.top) / scale.y - box.clientTop, 0, 0, maxY);
     ghost.style.translate = `${x}px ${y}px`;
   }
 
@@ -126,13 +128,12 @@ export class DataGridColumnGestures<Row> {
     if (!entry || !this.tracks.canResize(id)) return;
     this.#resizePointer.stop();
     if (this.resizeSession?.moved) this.#restoreResizeSession(this.resizeSession, true);
-    const header = this.tracks.renderedColumnElements(id, 'columnheader')[0];
+    const { width, scale } = this.#columnExtent(id, entry.column);
     this.resizeSession = {
       columnId: id,
       startClientX: event.clientX,
-      startWidth:
-        header?.getBoundingClientRect().width ??
-        this.tracks.estimatedColumnWidth(entry.column, id),
+      startWidth: width,
+      scale,
       initialStateWidth: this.settings.widths.get(id),
       pointerId: event.pointerId,
       moved: false,
@@ -164,6 +165,7 @@ export class DataGridColumnGestures<Row> {
         session.direction === 'rtl',
         minimum,
         maximum,
+        session.scale,
       ),
       true,
       false,
@@ -206,18 +208,14 @@ export class DataGridColumnGestures<Row> {
     }
     const width = this.settings.widths.get(session.columnId) ?? session.startWidth;
     const before = this.settings.widths;
-    let outcome: 'vetoed' | 'committed' | 'superseded' = 'vetoed';
+    let committed = false;
     requestThenCommit({
       requestDetail: Object.freeze({ columnId: session.columnId, columnKey: session.columnId, width }),
       emitRequest: (detail, init: { cancelable: true }) =>
         this.services.emit('lr-column-resize-request', detail, init),
       commit: () => {
-        if (this.settings.widths !== before) {
-          outcome = 'superseded';
-          return;
-        }
-        if (!this.host.isConnected || !this.tracks.canResize(session.columnId)) return;
-        outcome = 'committed';
+        if (this.settings.widths !== before || !this.host.isConnected || !this.tracks.canResize(session.columnId)) return;
+        committed = true;
         this.services.emit(
           'lr-column-resize',
           Object.freeze({
@@ -229,7 +227,8 @@ export class DataGridColumnGestures<Row> {
         );
       },
     });
-    if (outcome === 'vetoed') this.#restoreResizeSession(session, this.host.isConnected);
+    // Widths that a listener set stay, also when it refused the request.
+    if (!committed && this.settings.widths === before) this.#restoreResizeSession(session, this.host.isConnected);
   }
 
   #onResizeCancel(event: PointerEvent): void {
@@ -255,10 +254,7 @@ export class DataGridColumnGestures<Row> {
     if (!arrow && !jump) return;
     event.preventDefault();
     const { minimum, maximum } = this.tracks.boundsFor(entry.column);
-    const current =
-      this.settings.widths.get(id) ??
-      this.#renderedColumnWidth(id) ??
-      this.tracks.estimatedColumnWidth(entry.column, id);
+    const current = this.settings.widths.get(id) ?? this.#columnExtent(id, entry.column).width;
     const width = columnResizeKeyboardWidth(
       event,
       current,
@@ -280,9 +276,12 @@ export class DataGridColumnGestures<Row> {
     });
   }
 
-  #renderedColumnWidth(id: string): number | undefined {
-    const width = this.tracks.renderedColumnElements(id, 'columnheader')[0]?.getBoundingClientRect().width;
-    return width !== undefined && Number.isFinite(width) && width > 0 ? width : undefined;
+  #columnExtent(id: string, column: DataGridColumn<Row>): { width: number; scale: number } {
+    // Measure scale on the grid so fractional header widths survive the conversion.
+    const { scale } = layoutAxisExtent(this.host, 'width');
+    const header = this.tracks.renderedColumnElements(id, 'columnheader')[0];
+    const width = header ? header.getBoundingClientRect().width / scale : 0;
+    return { width: width > 0 && Number.isFinite(width) ? width : this.tracks.estimatedColumnWidth(column, id), scale };
   }
 
   syncResizeHandleValues(): void {
@@ -293,9 +292,8 @@ export class DataGridColumnGestures<Row> {
       if (!header || !id || this.settings.widths.has(id)) continue;
       const entry = this.model.columnIndex.get(id);
       if (!entry || entry.column.width !== undefined) continue;
-      const rendered = header.getBoundingClientRect().width;
-      if (!Number.isFinite(rendered) || rendered <= 0) continue;
-      updates.push([handle, Math.round(rendered)]);
+      const rendered = header.offsetWidth;
+      if (rendered > 0) updates.push([handle, rendered]);
     }
     for (const [handle, width] of updates) {
       if (handle.getAttribute('aria-valuenow') === String(width)) continue;

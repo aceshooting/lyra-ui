@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   contentRanges, filledSlots, hasOpaqueContent, ownEventNames, readRemovedNames, svelteShorthands, templateBinding,
 } from './check-usage-members.mjs';
-import { collectConsumerSourceFiles, CONSUMER_SCRIPT_EXTENSIONS } from './consumer-tokens.mjs';
+import { collectConsumerSourceFiles, CONSUMER_SCRIPT_EXTENSIONS, nearest } from './consumer-tokens.mjs';
 import { printDiagnostics } from './lib/diagnostic-locations.mjs';
 import { OPTIONAL_PEER_ENHANCEMENTS } from './optional-peer-enhancements.mjs';
 
@@ -89,37 +89,6 @@ const JSX_BUILTIN_ATTRIBUTES = new Set([
   'suppresshydrationwarning',
   'tabindex',
 ]);
-
-function distance(left, right) {
-  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
-  let current = new Array(right.length + 1);
-  for (let i = 0; i < left.length; i++) {
-    current[0] = i + 1;
-    for (let j = 0; j < right.length; j++) {
-      current[j + 1] = Math.min(
-        previous[j + 1] + 1,
-        current[j] + 1,
-        previous[j] + Number(left[i] !== right[j]),
-      );
-    }
-    [current, previous] = [previous, current];
-  }
-  return previous[right.length];
-}
-
-function nearest(name, candidates) {
-  let best;
-  let score = Infinity;
-  for (const candidate of candidates) {
-    if (Math.abs(name.length - candidate.length) >= score) continue;
-    const edits = distance(name, candidate);
-    if (edits < score) {
-      best = candidate;
-      score = edits;
-    }
-  }
-  return score <= Math.max(3, Math.ceil(name.length / 2)) ? best : undefined;
-}
 
 function resolveLyraPackageRoot() {
   try {
@@ -1221,7 +1190,7 @@ export function checkUsage(targets, options = {}) {
     for (const occurrence of occurrences) {
       const element = catalog.elements.get(occurrence.tag);
       if (!element) {
-        const suggestion = nearest(occurrence.tag, catalog.tagNames);
+        const suggestion = nearest(occurrence.tag, catalog.tagNames, { close: true });
         candidates.push({
           rule: 'unknown-tag',
           severity: 'error',
@@ -1264,7 +1233,7 @@ export function checkUsage(targets, options = {}) {
       const removedAs = (kind, name, current) =>
         catalog.removedNames.describe(occurrence.tag, kind, name, (candidate) => current.has(candidate));
       const unknownMessage = (kind, name, replacement, known) => {
-        const suggestion = replacement ? undefined : nearest(kind === 'property' ? name : name.toLowerCase(), [...known].sort());
+        const suggestion = replacement ? undefined : nearest(kind === 'property' ? name : name.toLowerCase(), [...known].sort(), { close: true });
         return `Unknown ${kind} "${name}" on <${occurrence.tag}>.${replacement ? ` ${replacement}` : suggestion ? ` Did you mean "${suggestion}"?` : ''}`;
       };
       const range = ranges.get(occurrence.start);

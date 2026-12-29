@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkAdjacentLightChartSeries } from './chart-palette-contract.mjs';
-import { CVD_MIN_DISTANCE, NON_TEXT_CONTRAST, contrast, worstSeparation } from './chart-palette-solver.mjs';
+import { CVD_MIN_DISTANCE, NON_TEXT_CONTRAST, worstSeparation } from './chart-palette-solver.mjs';
+import { contrastRatio as contrast } from './palette-canonical.mjs';
 import { contrastSurfaces, readStyleModel } from './style-axes-model.mjs';
 
 const packageDir = fileURLToPath(new URL('..', import.meta.url));

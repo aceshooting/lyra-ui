@@ -33,6 +33,33 @@ describe('lr-export-button focus and lifecycle', () => {
     expect(el.shadowRoot!.activeElement?.getAttribute('part') ?? '').to.not.equal('menu-item');
   });
 
+  it('keeps the focus in a menu whose closing after a choice is refused', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', { formatId: 'pdf', label: 'PDF' }]}></lr-export-button>`);
+    const focused = (): string | undefined => el.shadowRoot!.activeElement?.textContent?.trim();
+    await focusByKeyboard(trigger(el));
+    await sendKeys({ press: 'ArrowUp' });
+    await waitUntil(() => focused() === 'PDF', 'last menu entry focused');
+    el.addEventListener('lr-hide', (event) => { event.preventDefault(); }, { once: true });
+    for (const open of [true, false]) {
+      await sendKeys({ press: 'Enter' });
+      await el.updateComplete;
+      expect(el.open).to.equal(open);
+      expect(focused()).to.equal(open ? 'PDF' : trigger(el).textContent!.trim());
+    }
+  });
+
+  it('starts at the first entry after an opening at the last one was refused', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`);
+    el.addEventListener('lr-show', (event) => { event.preventDefault(); }, { once: true });
+    await focusByKeyboard(trigger(el));
+    await sendKeys({ press: 'ArrowUp' });
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    el.open = true;
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'menu-item', 'menu entry focused');
+    expect(el.shadowRoot!.activeElement!.textContent!.trim()).to.equal('CSV');
+  });
+
   it('closes on disconnect without offering a lifecycle veto', async () => {
     const el = await fixture<LyraExportButton>(html`<lr-export-button open .formats=${['csv', 'json']}></lr-export-button>`);
     await el.updateComplete;

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseProgram, visitAst } from './lib/ast.mjs';
 import { classesOf, memberName, optionValue, reactiveProperties, unwrapExpression } from './lib/class-members.mjs';
 import { walk } from './lib/fs-walk.mjs';
+import { escapeRegExp } from './lib/source-text.mjs';
 
 const packageDir = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const componentsRoot = path.join(packageDir, 'src', 'components');
@@ -30,10 +31,6 @@ const walkSources = (directory) =>
     const name = path.basename(file);
     return name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.endsWith('.stories.ts') && !name.endsWith('.d.ts');
   });
-
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 /** Builds a fast index->0-based-line-number lookup for a single source string. */
 function makeLineLookup(source) {

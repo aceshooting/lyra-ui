@@ -517,7 +517,6 @@ export interface TableShellState {
   readonly onPaginationChange: (e: Event) => void;
   readonly onPageSizeRequest: (e: CustomEvent<{ page: number; pageSize: number }>) => void;
   readonly onPageSizeChange: (e: CustomEvent<{ page: number; pageSize: number }>) => void;
-  readonly filterReady: boolean;
   readonly controlsReady: boolean;
 }
 
@@ -528,7 +527,7 @@ export function renderTableShell(host: TableShellHost, state: TableShellState): 
       data-stack-header=${state.stacked && host.stackHeader !== 'visible' ? host.stackHeader : nothing} aria-busy=${state.skeletonLoading || state.refreshing ? 'true' : 'false'}
       >${state.skeletonLoading
         ? html`<div part="loading" class="sr-only" aria-hidden="true">${state.loadingText()}</div>`
-        : nothing}${host.filterable && state.filterReady
+        : nothing}${host.filterable
         ? renderTableFilterBar({
             filterLabel: state.filterLabel(),
             filterPlaceholder: state.filterPlaceholder(),

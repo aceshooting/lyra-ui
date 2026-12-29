@@ -212,7 +212,7 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement === bars[5]).to.equal(true);
 
-    // Replace steps without 'net'; focus recovers and stale hoveredId clears cleanly.
+    // Replace steps without 'net'; focus goes to the nearest bar left and stale hoveredId clears cleanly.
     el.steps = STEPS.slice(0, 3);
     await el.updateComplete;
     await Promise.resolve();
@@ -220,12 +220,16 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
 
     const remaining = el.shadowRoot!.querySelectorAll<SVGGElement>('g[part~="bar"]');
     expect(remaining.length).to.equal(3);
-    expect(remaining[0]?.getAttribute('tabindex')).to.equal('0');
-    expect(el.shadowRoot!.activeElement === remaining[0]).to.equal(true);
+    expect(remaining[2]?.getAttribute('tabindex')).to.equal('0');
+    expect(el.shadowRoot!.activeElement === remaining[2]).to.equal(true);
+    el.steps = STEPS.slice(0, 2);
+    await el.updateComplete;
+    await nextFrame();
+    expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelectorAll('g[part~="bar"]')[1], 'after the last bar').to.equal(true);
 
     // Removing a remembered focusedId when focus is outside the chart does not steal focus.
-    remaining[2]!.focus();
-    remaining[2]!.blur();
+    remaining[1]!.focus();
+    remaining[1]!.blur();
     el.steps = STEPS.slice(0, 1);
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement === null).to.equal(true);

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { escapeRegExp } from './lib/source-text.mjs';
 
 export const QUALIFICATION_DIMENSIONS = Object.freeze([
   'accessibility',
@@ -22,10 +23,6 @@ export const AXE_ASSERTION = /\baxe\b|toBeAccessible|isAccessible|(?<!\bnot\.)be
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TEST_CALL = /\b(?:it|test)(?:\.(?:only|skip))?\s*\(/g;
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
-
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function isIsoDate(value) {
   if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;

@@ -24,6 +24,20 @@ export function localWorkerCount({
   return Math.max(1, Math.min(byCores, byMemory));
 }
 
+/** Map `items` in order with at most `limit` calls of `mapper` at a time. */
+export async function mapLimit(items, limit, mapper) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await mapper(items[index], index);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return results;
+}
+
 function parseArguments(argv) {
   const options = {};
   for (let index = 0; index < argv.length; index += 2) {

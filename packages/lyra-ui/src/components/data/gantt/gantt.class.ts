@@ -1151,8 +1151,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       case 'expand-siblings': {
         const siblings = action.parent === undefined ? this.model.roots : this.model.nodes.get(action.parent)!.children;
         const next = new Set(this.collapsedIds);
-        siblings.forEach(id => next.delete(id));
+        const expanded = siblings.map(id => this.model.nodes.get(id)!).filter(({ id, children }) => next.delete(id) && children.length);
         this.collapsedIds = next;
+        expanded.forEach(({ source }) => this.emit('lr-task-toggle', { task: source, expanded: true }));
         break;
       }
       case 'zoom': this.zoom(action.direction, this.keyboardAnchor()); break;

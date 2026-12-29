@@ -43,3 +43,54 @@ it('leaves out a value that the list refuses to describe', async () => {
   const gap = await fixture<LyraSparkline>(html`<lr-sparkline .values=${[1, Number.NaN, 3]}></lr-sparkline>`);
   expect(label(el)).to.equal(label(gap));
 });
+
+it('keeps already-read samples when a short array has a gap and refuses repeated reads', async () => {
+  const seen = new Set<PropertyKey>();
+  const values = [1, 2, 3];
+  let getterCalls = 0;
+  Object.defineProperty(values, 1, { get() { getterCalls++; return 2; } });
+  const once = new Proxy(values, {
+    getOwnPropertyDescriptor(target, key) {
+      if (seen.has(key)) throw new Error('Already read');
+      seen.add(key);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline .values=${once}></lr-sparkline>`);
+  expect(getterCalls).to.equal(0);
+  expect(label(el)).to.equal('Trend of 2 values, last 3');
+  const reference = await fixture<LyraSparkline>(html`<lr-sparkline data="1 3"></lr-sparkline>`);
+  const path = (host: LyraSparkline) => host.shadowRoot!.querySelector('[part="line"]')?.getAttribute('d');
+  expect(path(el)).to.equal(path(reference));
+});
+
+it('checks every sample descriptor once on each moving window without invoking getters', async () => {
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline></lr-sparkline>`);
+  const expected = await fixture<LyraSparkline>(html`<lr-sparkline></lr-sparkline>`);
+  let getterCalls = 0;
+  for (const [tick, length] of [96, 96, 96, 96, 600].entries()) {
+    const readings = Array.from({ length }, (_, i) => (i + tick) % 17);
+    const samples = readings.slice();
+    if (tick === 2) {
+      Object.defineProperty(samples, '57', { get() { getterCalls++; return 200; } });
+      readings.splice(57, 1);
+    }
+    const seen: string[] = [];
+    const mark = tick % 2 ? 'bar' : 'line';
+    el.mark = mark;
+    expected.mark = mark;
+    el.values = new Proxy(samples, {
+      getOwnPropertyDescriptor(target, key) {
+        if (typeof key === 'string' && /^\d+$/u.test(key)) seen.push(key);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    expected.values = readings;
+    await Promise.all([el.updateComplete, expected.updateComplete]);
+    expect(seen).to.deep.equal(Array.from({ length }, (_, i) => String(i)));
+    expect(getterCalls).to.equal(0);
+    const paths = (chart: LyraSparkline) =>
+      Array.from(chart.shadowRoot!.querySelectorAll('path'), path => path.getAttribute('d'));
+    expect(paths(el)).to.deep.equal(paths(expected));
+  }
+});

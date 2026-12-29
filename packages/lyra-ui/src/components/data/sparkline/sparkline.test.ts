@@ -1,4 +1,4 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import '../../lr-sparkline.js';
 import type { LyraSparkline } from '../../lr-sparkline.js';
@@ -160,6 +160,81 @@ it('mirrors chronological point placement in RTL', async () => {
   const rtlPath = rtl.shadowRoot!.querySelector('[part~="line"]')!.getAttribute('d')!;
   expect(ltrPath.startsWith('M0,')).to.equal(true);
   expect(rtlPath.startsWith('M100,')).to.equal(true);
+});
+
+it('reads inherited directions before mounting sibling plots together', async () => {
+  const group = await fixture<HTMLElement>(html`<div style="direction: rtl"></div>`);
+  const charts = Array.from({ length: 6 }, (_, index) => {
+    const chart = document.createElement('lr-sparkline') as LyraSparkline;
+    chart.values = [1, 3, 2];
+    if (index % 2) chart.style.direction = 'ltr';
+    return chart;
+  });
+  const pending = new Set<Element>(charts);
+  const original = window.getComputedStyle;
+  let lateReads = 0;
+  try {
+    window.getComputedStyle = (element, pseudo) => {
+      if (pending.delete(element) && charts.some(chart => chart.shadowRoot?.querySelector('svg'))) lateReads++;
+      return original.call(window, element, pseudo);
+    };
+    group.append(...charts);
+    await Promise.all(charts.map(chart => chart.updateComplete));
+  } finally { window.getComputedStyle = original; }
+  for (const [index, chart] of charts.entries()) {
+    const path = chart.shadowRoot!.querySelector('[part~="line"]')!.getAttribute('d')!;
+    expect(path.startsWith(index % 2 ? 'M0,' : 'M100,')).to.equal(true);
+  }
+  expect(pending.size).to.equal(0);
+  expect(lateReads, 'first direction reads after another chart drew').to.equal(0);
+
+  const startsAt = (chart: LyraSparkline, x: number) =>
+    chart.shadowRoot!.querySelector('[part~="line"]')!.getAttribute('d')!.startsWith(`M${x},`);
+  group.style.direction = 'ltr';
+  await waitUntil(() => startsAt(charts[0]!, 0), 'the first chart follows the new direction');
+  group.style.direction = 'rtl';
+  await waitUntil(() => startsAt(charts[0]!, 100), 'the first chart follows the restored direction');
+  expect(startsAt(charts[1]!, 0), 'a local override survives inherited changes').to.equal(true);
+  const target = await fixture<HTMLElement>(html`<div dir="ltr"></div>`);
+  target.append(charts[0]!);
+  await charts[0]!.updateComplete;
+  expect(startsAt(charts[0]!, 0), 'the moved chart uses its new parent').to.equal(true);
+});
+
+it('accounts for a sibling reflecting an attribute that changes inherited direction', async () => {
+  const group = await fixture<HTMLElement>(html`<div class="sparkline-pair" dir="ltr"></div>`);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync('.sparkline-pair > [trend="negative"] + lr-sparkline { direction: rtl; }');
+  const previous = document.adoptedStyleSheets;
+  document.adoptedStyleSheets = [...previous, sheet];
+  try {
+    const first = document.createElement('lr-sparkline') as LyraSparkline;
+    first.trend = 'negative';
+    first.values = [1, 0];
+    const second = document.createElement('lr-sparkline') as LyraSparkline;
+    second.values = [3, 5];
+    group.append(first, second);
+    await Promise.all([first.updateComplete, second.updateComplete]);
+    expect(getComputedStyle(second).direction).to.equal('rtl');
+    const path = second.shadowRoot!.querySelector('[part~="line"]')!.getAttribute('d')!;
+    expect(path.startsWith('M100,')).to.equal(true);
+  } finally { document.adoptedStyleSheets = previous; }
+});
+
+it('draws the same line and fill for arrays and text across length and direction changes', async () => {
+  const series = await fixture<LyraSparkline>(html`<lr-sparkline></lr-sparkline>`);
+  const reference = await fixture<LyraSparkline>(html`<lr-sparkline></lr-sparkline>`);
+  const paths = (el: LyraSparkline) => Array.from(el.shadowRoot!.querySelectorAll('path'), path => path.getAttribute('d'));
+  for (const dir of ['ltr', 'rtl']) {
+    series.dir = dir;
+    reference.dir = dir;
+    for (const values of [[2, 1, 4, 3], [3, 5, 1, 4], [1, 2, 3], [0, 4, 1, 2]]) {
+      series.values = values;
+      reference.data = values.join(' ');
+      await Promise.all([series.updateComplete, reference.updateComplete]);
+      expect(paths(series)).to.have.length(2).and.deep.equal(paths(reference));
+    }
+  }
 });
 
 it('uses the documented inline one-em by four-em default allocation', async () => {
@@ -420,6 +495,16 @@ it('formats announced values with the effective locale', async () => {
   );
 });
 
+it('formats the full count and a small final value again after switching locale', async () => {
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline locale="de-DE"
+    .strings=${{ trendOf: '{count} / {value}' }} .values=${Array.from({ length: 1_234 }, () => 0.005)}></lr-sparkline>`);
+  const name = () => el.shadowRoot!.querySelector('svg')!.getAttribute('aria-label');
+  expect(name()).to.equal('1.234 / 0,005');
+  el.locale = 'en';
+  await el.updateComplete;
+  expect(name()).to.equal('1,234 / 0.005');
+});
+
 it('uses per-instance strings for the generated accessible name', async () => {
   const el = (await fixture(`<lr-sparkline></lr-sparkline>`)) as LyraSparkline;
   el.strings = { trendOf: '{count} Punkte; zuletzt {value}' };
@@ -564,6 +649,87 @@ it('scales against the full pre-decimation value range, not just whatever the sa
   const first = barPath.getAttribute('d')!.match(/M(-?[\d.]+),(-?[\d.]+)h([\d.]+)/u)!;
   const y = Number(first[2]);
   expect(y).to.be.closeTo(100, 1); // VIEW = 100; a 0 value against a real [0, 1000] range sits at the bottom
+});
+
+it('preserves exact dense bar coordinates across lengths, directions and sampled positions', async () => {
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline mark="bar"></lr-sparkline>`);
+  const path = () => el.shadowRoot!.querySelector('path[part="bar"]')?.getAttribute('d');
+  for (const dir of ['ltr', 'rtl']) {
+    el.dir = dir;
+    for (const length of [250, 250, 65, 65, 250]) {
+      el.values = Array.from({ length }, (_, i) => i % 2);
+      await el.updateComplete;
+      const width = Math.max(1, (100 / length) * 0.7);
+      expect(path()).to.equal(el.values.map((value, i) => {
+        const x = (i / (length - 1)) * 100;
+        return `M${(dir === 'rtl' ? 100 - x : x) - width / 2},${value ? 0 : 100}h${width}V100h-${width}Z`;
+      }).join(''));
+    }
+    // A flat series retains the first point in each of 249 buckets and the final point.
+    el.values = new Array<number>(1001).fill(1);
+    await el.updateComplete;
+    expect(path()?.match(/M/gu)).to.have.length(250);
+    expect(path()?.split('Z')[1]).to.equal(dir === 'rtl' ? 'M99,50h1V100h-1' : 'M0,50h1V100h-1');
+  }
+});
+
+it('keeps a snapshot when a caller shifts its array past a repeated first value', async () => {
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline min="0" max="10"></lr-sparkline>`);
+  const line = () => el.shadowRoot!.querySelector('[part="line"]')!.getAttribute('d');
+  const samples = [2, 1, 2, 3, 7];
+  el.values = samples;
+  await el.updateComplete;
+  expect(line()).to.equal('M0,80 L25,90 L50,80 L75,70 L100,30');
+  samples.splice(0, 2);
+  samples.push(4, 9);
+  const next = samples.slice();
+  el.values = next;
+  await el.updateComplete;
+  expect(line()).to.equal('M0,80 L25,70 L50,30 L75,60 L100,10');
+  next[2] = 5;
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(line()).to.equal('M0,80 L25,70 L50,50 L75,60 L100,10');
+});
+
+it('preserves moving-window paths through corrections, scale changes and mark changes', async () => {
+  const live = await fixture<LyraSparkline>(html`<lr-sparkline min="0" max="10"></lr-sparkline>`);
+  const text = await fixture<LyraSparkline>(html`<lr-sparkline min="0" max="10"></lr-sparkline>`);
+  const paths = (chart: LyraSparkline) =>
+    Array.from(chart.shadowRoot!.querySelectorAll('path'), path => path.getAttribute('d'));
+  const compare = async () => {
+    await Promise.all([live.updateComplete, text.updateComplete]);
+    expect(paths(live)).to.deep.equal(paths(text));
+  };
+  for (const [tick, length] of [67, 67, 67, 65, 64, 65].entries()) {
+    const values = Array.from({ length }, (_, i) => (i + tick) % 13 - 1);
+    if (tick === 1) values[24] = 4.875;
+    if (tick === 2) {
+      for (const chart of [live, text]) {
+        chart.dir = 'rtl';
+        chart.max = 6;
+      }
+    }
+    live.values = values;
+    text.data = values.join(' ');
+    for (const mark of ['line', 'bar', 'line'] as const) {
+      live.mark = mark;
+      text.mark = mark;
+      await compare();
+      if (mark === 'bar' && length === 64) {
+        expect(live.shadowRoot!.querySelectorAll('rect[part="bar"]')).to.have.length(64);
+      } else {
+        expect(paths(live)).to.have.length(mark === 'bar' ? 1 : 2);
+      }
+    }
+  }
+  const mutable = new Float64Array(80).fill(1);
+  live.values = mutable as unknown as readonly number[];
+  await live.updateComplete;
+  mutable.fill(5);
+  live.values = Array.from(mutable);
+  text.data = mutable.join(' ');
+  await compare();
 });
 
 it('merges dense bar series (>64 samples) into one SVG path and accepts TypedArray inputs', async () => {

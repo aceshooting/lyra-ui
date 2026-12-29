@@ -21,6 +21,7 @@ import { ref } from 'lit/directives/ref.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -500,6 +501,12 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => ['[part~="toggle"][tabindex="0"]', '[part~="highlight-action"][tabindex="0"]', '[part="base"]']
+      .map((stop) => this.renderRoot.querySelector<HTMLElement>(stop)), { nearest: true });
+  }
 
   static override styles = [LyraElement.styles, hierarchySourceStyles, styles, srOnly];
   private _treeSource?: JsonViewerTreeSource;

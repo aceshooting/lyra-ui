@@ -23,6 +23,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { definePersistedProperty } from '../../../internal/persisted-restore.js';
 import { styles } from './table.styles.js';
+import { tableFilterStyles } from './table-filter.styles.js';
 import { pageSizeChoices } from '../../../internal/page-size.js';
 import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { optionalSizeConverter, type LyraLabelDisplay, type LyraSize } from '../../../internal/variants.js';
@@ -304,7 +305,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     installServerControlSupport();
   }
 
-  static override styles = [LyraElement.styles, missingNoticeStyles, styles, srOnly];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles, tableFilterStyles, srOnly];
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
@@ -1109,8 +1110,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       formatLocaleNumber: (value) => this.formatLocaleNumber(value),
       loadingText: () => this.loadingText(),
       loadingMoreText: () => this.loadingMoreText(),
-      filterReady: this.#lifecycle.featureReady('filter'),
-      controlsReady: this.#lifecycle.featureReady('controls'),
+      controlsReady: this.#lifecycle.controlsReady(),
     })}`;
   }
 }

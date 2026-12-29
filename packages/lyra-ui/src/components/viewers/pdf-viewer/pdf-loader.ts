@@ -78,6 +78,8 @@ export interface PdfDocumentOptions {
   standardFontDataUrl?: string;
   /** Pixels of the largest image that is decoded; a larger one is left out of its page. */
   maxImageSize?: number;
+  /** Bytes of the largest decoded picture that is kept, at 4 for each pixel; a larger one is scaled down. */
+  canvasMaxAreaInBytes?: number;
 }
 
 export interface PdfJsApi {

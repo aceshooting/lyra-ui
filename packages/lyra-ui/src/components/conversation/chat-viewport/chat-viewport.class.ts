@@ -14,6 +14,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
+import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -85,7 +86,7 @@ interface ReadingAnchor {
   /** Rows shown above the message that are no messages. Their own growth, such as an expanded tool
    *  call, moves the message; rows inserted between them and the message do not. */
   readonly above: { readonly row: HTMLElement; height: number }[];
-  /** Distance from the scroll container's top edge to the message's top edge. */
+  /** Distance from the scroll container's top edge to the message's top edge, in layout pixels. */
   offset: number;
   scrollTop: number;
   contentHeight: number;
@@ -644,8 +645,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (!message) return false;
     this.releaseFollow();
     const rect = boundingRectOf(message);
-    if (this.scrollEl && rect.height > 0) {
-      this.released.scrollTo(this.scrollEl, offsetOfMessage(this.scrollEl, rect, block), behavior);
+    const scroll = this.scrollEl;
+    const content = this.contentEl;
+    if (scroll && content && rect.height > 0) {
+      this.released.scrollTo(scroll, offsetOfMessage(scroll, content, rect, block), behavior);
     } else {
       this.released.waitFor(message, block);
     }
@@ -752,22 +755,22 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (!this.readingAnchor && this.messageElements.length === 0) return;
     const { scrollTop } = el;
     const contentHeight = content.offsetHeight;
-    const view = el.getBoundingClientRect();
     const anchor = this.readingAnchor;
-    if (anchor) {
-      const moved = scrollTop - anchor.scrollTop;
-      if (Math.abs(moved) < 1) return;
-      if (anchor.owned && contentHeight !== anchor.contentHeight && this.followUncorrectedScroll(anchor, moved, view)) {
-        // Scrolled after a change that is not corrected yet.
-        anchor.scrollTop = scrollTop;
-        return;
-      }
+    const moved = anchor ? scrollTop - anchor.scrollTop : 0;
+    if (anchor && Math.abs(moved) < 1) return;
+    const view = el.getBoundingClientRect();
+    // Measure the full transcript. Rounding the viewport's offsetHeight can compound over many screens.
+    const { scale } = layoutAxisExtent(content, 'height');
+    if (anchor?.owned && contentHeight !== anchor.contentHeight && this.followUncorrectedScroll(anchor, moved, view, scale)) {
+      // Scrolled after a change that is not corrected yet.
+      anchor.scrollTop = scrollTop;
+      return;
     }
     const reading = findReadingRow(this.messageElements, view);
     this.setReadingAnchor(reading && {
       message: reading.element,
-      above: reading.above.map(row => ({ row, height: boundingRectOf(row).height })),
-      offset: boundingRectOf(reading.element).top - view.top,
+      above: reading.above.map(row => ({ row, height: boundingRectOf(row).height / scale })),
+      offset: (boundingRectOf(reading.element).top - view.top) / scale,
       scrollTop,
       contentHeight,
       owned: scrollTop < 1 || this.nativeAnchoringInert,
@@ -780,13 +783,14 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
    * moves the message's place. The application's own scroll is absolute: one that brought the message
    * back near its old place already is the correction, and one that went elsewhere sets a new place.
    */
-  private followUncorrectedScroll(anchor: ReadingAnchor, moved: number, view: DOMRect): boolean {
-    const left = Math.abs(boundingRectOf(anchor.message).top - view.top - anchor.offset);
+  private followUncorrectedScroll(anchor: ReadingAnchor, moved: number, view: DOMRect, scale: number): boolean {
+    const left = Math.abs((boundingRectOf(anchor.message).top - view.top) / scale - anchor.offset);
     const length = Math.abs(moved);
-    const restored = left < length - 1 && left < view.height;
+    const height = view.height / scale;
+    const restored = left < length - 1 && left < height;
     const byReader = this.pendingUserIntent || this.keyboardScrollIntent !== undefined || this.scrollbarDragActive;
     // The momentum of a touch scroll goes on without a gesture, in steps shorter than half the view.
-    if (byReader || (!restored && length <= view.height / 2)) {
+    if (byReader || (!restored && length <= height / 2)) {
       anchor.offset -= moved;
       return true;
     }
@@ -796,29 +800,31 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   /** Runs after layout and before paint: puts the remembered message back where the reader had it. */
   private keepReadingPosition(): void {
     const el = this.scrollEl;
-    const contentHeight = this.contentEl?.offsetHeight;
-    if (!el || !contentHeight) return;
+    const content = this.contentEl;
+    const contentHeight = content?.offsetHeight;
+    if (!el || !content || !contentHeight) return;
     const anchor = this.readingAnchor;
     const rect = anchor && boundingRectOf(anchor.message);
     const view = el.getBoundingClientRect();
+    const { scale } = layoutAxisExtent(content, 'height');
     const before = el.scrollTop;
     const moved = anchor ? before - anchor.scrollTop : 0;
     if (
       !anchor || !rect?.height || !isInTranscript(this.messageElements, anchor.message) ||
       // Native anchoring already corrected this change, or the reader or the application scrolled. The
       // event of such a scroll may still be to come.
-      (Math.abs(moved) >= 1 && !(anchor.owned && this.followUncorrectedScroll(anchor, moved, view)))
+      (Math.abs(moved) >= 1 && !(anchor.owned && this.followUncorrectedScroll(anchor, moved, view, scale)))
     ) {
       this.setReadingAnchor(undefined);
       this.trackReadingAnchor();
       return;
     }
     for (const above of anchor.above) {
-      const height = isConnectedOf(above.row) ? boundingRectOf(above.row).height : 0;
+      const height = isConnectedOf(above.row) ? boundingRectOf(above.row).height / scale : 0;
       if (height > 0) anchor.offset += height - above.height;
       above.height = height;
     }
-    const delta = rect.top - view.top - anchor.offset;
+    const delta = (rect.top - view.top) / scale - anchor.offset;
     if (Math.abs(delta) >= 1) {
       if (!anchor.owned) {
         // Native anchoring may hold a row above the message instead, and is then not to blame.
@@ -920,12 +926,12 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const targetTop = boundingRectOf(target).top;
     const previous = children[unreadStartIndex - 1];
     const previousBottom = previous && boundingRectOf(previous).bottom;
-    const contentTop = content.getBoundingClientRect().top;
+    const bounds = content.getBoundingClientRect();
     const boundaryTop =
       previousBottom !== undefined && previousBottom < targetTop
         ? finiteMidpoint(previousBottom, targetTop)
         : targetTop;
-    const nextTop = boundaryTop - contentTop;
+    const nextTop = (boundaryTop - bounds.top) / layoutAxisExtent(content, 'height', bounds).scale;
     if (this.unreadDividerTop !== nextTop) this.unreadDividerTop = nextTop;
     this.syncSemanticUnreadBoundary(target);
   }

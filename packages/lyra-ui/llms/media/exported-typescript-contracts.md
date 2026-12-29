@@ -516,6 +516,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly color: string;
     readonly label: string;
     readonly pattern?: LyraMapLegendPattern;
+    readonly value?: string;
     readonly icon?: LyraMapPointIcon | Omit<LyraMapPointIcon, 'value'>;
     readonly group?: string;
   }`
@@ -1250,7 +1251,7 @@ import type { LyraMapVectorDataLayer } from '@aceshooting/lyra-ui/components/med
 const roads: LyraMapVectorDataLayer = {
   kind: 'vector', sourceId: 'roads', source: { url: tileJsonUrl }, sourceLayer: 'roads', render: 'line',
   paint: {
-    'line-color': ['match', ['get', 'class'], 'primary', 'var(--lr-color-brand-600)', '#667788'],
+    'line-color': ['match', ['get', 'class'], 'primary', 'var(--lr-color-brand)', '#667788'],
     'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1, 14, 8],
   },
   layout: { 'line-cap': 'round', 'line-join': 'round' },

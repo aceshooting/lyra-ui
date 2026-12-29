@@ -38,6 +38,7 @@ import { requestThenCommit } from '../../../internal/request-commit.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { statePart } from '../../../internal/state-part.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
   ancestorAt,
@@ -466,6 +467,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
 
   constructor() {
     super();
+    repairControlFocusOnUpdate(this, () => [this.renderRoot.querySelector<HTMLElement>('[part~="toggle"][tabindex="0"]'), this.renderRoot.querySelector<HTMLElement>('[part="base"]')], { nearest: true });
     const table = this;
     const noop = (): void => {};
     this.scrollRegions = trackScrollRegions(

@@ -158,6 +158,40 @@ describe('lr-data-grid window changes', () => {
     expect(Math.abs(Number(first()) - Number(anchor))).to.be.at.most(1);
   });
 
+  it('keeps the scroll place of rows taller than the ordinary height when their look, the columns or the width change', async () => {
+    const changes: readonly [string, (grid: LyraDataGrid<Item>) => void, number?][] = [
+      ['row class', (grid) => (grid.rowClass = () => 'marked')],
+      ['selection column', (grid) => (grid.selectable = 'multiple')],
+      ['texts', (grid) => (grid.strings = { noData: 'Nothing' })],
+      ['columns', (grid) => (grid.columns = tall(60))],
+      ['width', (grid) => (grid.style.inlineSize = '300px')],
+      ['row class, and the app scrolls', (grid) => {
+        body(grid).scrollTop = 500;
+        grid.rowClass = () => 'marked';
+      }, 250],
+    ];
+    for (const count of [20, 300]) for (const [name, change, scrolled = 0] of changes) {
+      const grid = await dataGrid<Item>(html`<lr-data-grid label="Parts" row-key="id" style="--row-height:40px;--max-height:240px"
+        .columns=${tall(60)} .data=${many.slice(0, count)}></lr-data-grid>`);
+      await waitUntil(() => measurementAccess(grid).measuredItemHeights.size > 0, 'no tall row was measured');
+      body(grid).scrollTop = 250;
+      await nextFrame();
+      await grid.updateComplete;
+      await nextFrame();
+      const place = () => {
+        const row = root(grid).querySelector('[part~="row"][data-visible-index="5"]')!;
+        return Math.round(row.getBoundingClientRect().top - body(grid).getBoundingClientRect().top);
+      };
+      const before = place() - scrolled;
+      change(grid);
+      // The rows can be measured and drawn again several times, but all before the next picture.
+      await new Promise(requestAnimationFrame);
+      expect(Math.abs(place() - before), `${name}, ${count} rows, in the first picture`).to.be.at.most(1);
+      for (let index = 0; index < 4; index += 1) await nextFrame();
+      expect(Math.abs(place() - before), `${name}, ${count} rows, later`).to.be.at.most(1);
+    }
+  });
+
   it('keeps focus on a cell whose column and row both scrolled out of view', async () => {
     const wide = Array.from({ length: 30 }, (_, index) => ({ id: `c${index}`, field: 'name', label: `Column ${index}`, width: 120 })) as DataGridColumn<Item>[];
     const grid = await dataGrid<Item>(html`<lr-data-grid label="Wide" row-key="id" style="inline-size:400px;--row-height:30px;--max-height:150px"

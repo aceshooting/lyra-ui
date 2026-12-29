@@ -16,10 +16,12 @@ export function columnResizePointerWidth(
   rtl: boolean,
   minimum: number,
   maximum: number,
+  scale = 1,
 ): number {
-  // Travel that cannot be measured leaves the width where the drag started.
-  const travel = Number.isFinite(clientX - startX) ? clientX - startX : 0;
-  return columnResizeWidth(startWidth + travel * (rtl ? -1 : 1), minimum, maximum);
+  // Pointer positions are visual pixels. Widths and limits are in layout pixels.
+  const travel = scale > 0 ? (clientX - startX) / scale : 0;
+  const delta = Number.isFinite(travel) ? travel * (rtl ? -1 : 1) : 0;
+  return columnResizeWidth(startWidth + delta, minimum, maximum);
 }
 
 /** Return undefined for keys that belong to navigation rather than the separator. */

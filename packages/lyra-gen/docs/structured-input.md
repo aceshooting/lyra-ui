@@ -175,7 +175,7 @@ shown, provisional }`:
 
 `provisional` is `true` for a board shown while the model is still asked to fix it. `renderTool`
 (default `render_dashboard`) and `docsTool` (default `read_element_docs`, `false` to leave out the
-pointer) name the tools as in `buildDashboardAgentPrompt()`; an invalid name throws `RangeError`.
+pointer) name the tools as in `buildDashboardAgentPrompt()`, but are not validated here.
 
 `lookupCatalogDocs(catalog, { element, query? })` answers a model's documentation request:
 `element: 'overview'` lists every role with its aliases, or with a `query` of up to 80 characters at

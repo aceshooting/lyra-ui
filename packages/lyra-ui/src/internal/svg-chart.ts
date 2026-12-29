@@ -1,4 +1,3 @@
-import { captureFocusContinuity, shadowFocusTarget } from './active-element.js';
 import { html, nothing, svg, type ReactiveController, type ReactiveControllerHost, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { guard } from 'lit/directives/guard.js';
@@ -6,6 +5,7 @@ import { styleMap } from './style-map.js';
 import type { ForcedColorEncodingName } from './forced-color-chart.js';
 import { bdi } from './bidi.js';
 import { chartDataTableVisible, renderChartDataTableToggle } from './chart-data-table.js';
+import { repairControlFocusOnUpdate, type ControlFocusRepairController } from './control-focus-repair.js';
 import { ENGINE_CHART_PALETTE } from './engine-style.js';
 import { isKeyboardFocusEvent, trackInputModality } from './focus-modality.js';
 import { shouldIgnoreNavigationKey } from './key-guards.js';
@@ -97,6 +97,7 @@ export class SvgChartInteraction implements ReactiveController {
   private keyboardId?: string;
   /** Set when a rendered chart let go of its options on disconnect; a reconnect renders them again. */
   private released = false;
+  private readonly focusRepair: ControlFocusRepairController;
   private overlay?: OverlayHandle;
   private expanded: boolean | null = null;
   private options?: SvgChartOptions;
@@ -105,7 +106,6 @@ export class SvgChartInteraction implements ReactiveController {
   private projection?: SvgChartOptions;
   private indexedMarks?: readonly SvgChartMark[];
   private marksById = new Map<string, SvgChartMark>();
-  private restoreMarkFocus?: () => boolean;
   private errorText = '';
   private size: SvgChartPlotSize;
   private observedPlot?: Element;
@@ -113,6 +113,7 @@ export class SvgChartInteraction implements ReactiveController {
 
   constructor(private readonly host: ChartHost, private readonly config: SvgChartConfig) {
     host.addController(this);
+    this.focusRepair = repairControlFocusOnUpdate(host, undefined, { nearest: true });
     this.size = config.measure;
     // Lit records no key for a bare requestUpdate() (a plot resize, a label remeasure, a locale
     // catalog change, or a caller refreshing in-place data), so an update that also carries the
@@ -173,16 +174,6 @@ export class SvgChartInteraction implements ReactiveController {
       this.overlay.deactivate({ restoreFocus: false });
       this.overlay = undefined;
     }
-    const retainsFocus = this.restoreMarkFocus;
-    if (retainsFocus) {
-      this.restoreMarkFocus = undefined;
-      const stop = this.host.shadowRoot?.querySelector<SVGElement>('g[tabindex="0"]');
-      // Removing a focused mark commits the new tab stop first. Focus events from the
-      // replacement then update its detail outside the host's current render cycle.
-      queueMicrotask(() => {
-        if (stop?.isConnected && !shadowFocusTarget(this.host) && retainsFocus()) stop.focus();
-      });
-    }
   }
 
   hostDisconnected(): void {
@@ -195,7 +186,6 @@ export class SvgChartInteraction implements ReactiveController {
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;
     this.hoverId = this.keyboardId = undefined;
-    this.restoreMarkFocus = undefined;
   }
 
   /** Keep immutable geometry and formatted data only for controller-owned UI updates. */
@@ -252,12 +242,12 @@ export class SvgChartInteraction implements ReactiveController {
     return svg`<g part=${mark.part} role="button" aria-label=${mark.label} data-index=${index}
       tabindex=${mark.id === this.focusedId ? 0 : -1} ?data-muted=${muted} ?data-highlighted=${highlighted}
       @focus=${(event: FocusEvent) => this.focusMark(mark.id, event)}
-      @blur=${() => {
+      @blur=${() => this.focusRepair.afterRender(() => {
         if (this.keyboardId === mark.id) {
           this.keyboardId = undefined;
           this.requestInteractionUpdate();
         }
-      }}
+      })}
       @pointerenter=${(event: PointerEvent) => {
         if (event.pointerType !== 'touch' && this.hoverId !== mark.id) {
           this.hoverId = mark.id;
@@ -296,8 +286,6 @@ export class SvgChartInteraction implements ReactiveController {
       this.marksById = new Map(marks.map(mark => [mark.id, mark]));
     }
     if (!this.focusedId || !this.marksById.has(this.focusedId)) {
-      this.restoreMarkFocus = shadowFocusTarget(this.host)?.matches('g[data-index]')
-        ? captureFocusContinuity(this.host) : undefined;
       this.focusedId = options.initialId && this.marksById.has(options.initialId)
         ? options.initialId : marks[0]?.id;
     }

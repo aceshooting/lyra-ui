@@ -241,14 +241,14 @@ export class DataGridBody<Row> {
   }
 
   /** Synchronizes the imperative fast row pool after Lit commits a render. */
-  syncFastPool(): void {
+  syncFastPool(focusRow: number): void {
     if (!this.#usingFastPool) {
       this.#fastPool?.detach();
       return;
     }
     const layer = this.scroll.body?.querySelector<HTMLElement>('.virtual-pool-layer');
     if (!layer) return;
-    this.#getFastPool().sync(layer, this.viewport.virtualRange(), (index) => this.viewport.displayOffset(index), false);
+    this.#getFastPool().sync(layer, this.viewport.virtualRange(), (index) => this.viewport.displayOffset(index), false, focusRow);
   }
 
   /** Synchronizes the imperative fast row pool directly during native scroll without a Lit re-render. */

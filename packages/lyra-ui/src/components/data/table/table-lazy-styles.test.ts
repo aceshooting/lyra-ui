@@ -35,24 +35,17 @@ const EDITABLE_COLUMNS: readonly TableColumn<Row>[] = [
 ];
 
 describe('lr-table lazy feature stylesheets', () => {
-  it('omits optional editing, filter, and control stylesheets on a read-only table and adopts them on activation', async () => {
+  it('omits optional editing and control stylesheets on a read-only table and adopts them on activation', async () => {
     const el = await fixture<LyraTable<Row>>(html`
       <lr-table aria-label="Items" .columns=${STATIC_COLUMNS} .rows=${ROWS}></lr-table>
     `);
     await el.updateComplete;
     const baseSheetCount = el.shadowRoot!.adoptedStyleSheets.length;
 
-    // Enabling filterable adopts the filter stylesheet and styles the filter controls.
-    el.filterable = true;
-    await el.updateComplete;
-    expect(el.shadowRoot!.adoptedStyleSheets.length).to.equal(baseSheetCount + 1);
-    const filterLabel = el.shadowRoot!.querySelector<HTMLElement>('[part="filter-label"]')!;
-    expect(getComputedStyle(filterLabel).display).to.equal('flex');
-
     // Enabling inline editing adopts the editing stylesheet and styles cell editors.
     el.columns = EDITABLE_COLUMNS;
     await el.updateComplete;
-    expect(el.shadowRoot!.adoptedStyleSheets.length).to.equal(baseSheetCount + 2);
+    expect(el.shadowRoot!.adoptedStyleSheets.length).to.equal(baseSheetCount + 1);
     const selectEditor = el.shadowRoot!.querySelector<HTMLSelectElement>('select[part="cell-editor"]')!;
     expect(getComputedStyle(selectEditor).appearance).to.equal('none');
     expect(getComputedStyle(selectEditor).cursor).to.equal('pointer');
@@ -60,10 +53,20 @@ describe('lr-table lazy feature stylesheets', () => {
     // Enabling hasMore adopts the optional controls stylesheet and styles [part="more-button"].
     el.hasMore = true;
     await el.updateComplete;
-    expect(el.shadowRoot!.adoptedStyleSheets.length).to.equal(baseSheetCount + 3);
+    expect(el.shadowRoot!.adoptedStyleSheets.length).to.equal(baseSheetCount + 2);
     const moreButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="more-button"]')!;
     expect(getComputedStyle(moreButton).display).to.equal('block');
     expect(getComputedStyle(moreButton).cursor).to.equal('pointer');
+  });
+
+  it('shows the styled filter with the first render, without rendering the rows again', async () => {
+    let cells = 0;
+    const el = await fixture<LyraTable<Row>>(html`<lr-table aria-label="Items" filterable
+      .columns=${[{ key: 'name', label: 'Name', cell: (row: Row) => { cells += 1; return row.name; } }]} .rows=${ROWS}></lr-table>`);
+    await el.updateComplete;
+    const filterLabel = el.shadowRoot!.querySelector<HTMLElement>('[part="filter-label"]')!;
+    expect(getComputedStyle(filterLabel).display).to.equal('flex');
+    expect(cells).to.equal(ROWS.length);
   });
 
   it('retains adopted filter and editing styles across cross-document adoptedCallback()', async () => {

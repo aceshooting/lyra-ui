@@ -138,7 +138,7 @@ The entry points, then:
   page, and shows its localized fallback when they are missing. Vite, esbuild and
   webpack build it without the peers, webpack with a warning for each; a bundler that stops at a missing
   package needs the peers installed or marked as external. It is the one import that defeats
-  tree-shaking and loads about 2.6 MB of JavaScript (gzip) at once, so prefer tag imports.
+  tree-shaking and registers all component tags up front, so prefer tag imports.
 - **Document anchor/highlight types.** The granular document-viewer entry owns and exports
   `LyraAnchor`, `LyraAnchorKind`, `LyraHighlight`, `LyraHighlightTone`,
   `AnchorTargetCapabilities`, `HighlightActivateDetail`, `TextSelectDetail`, and

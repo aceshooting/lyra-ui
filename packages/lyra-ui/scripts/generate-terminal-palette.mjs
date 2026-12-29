@@ -32,7 +32,7 @@
 // Run: node scripts/generate-terminal-palette.mjs
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { assertCanonicalPalette, canonicalPaletteColor, readCanonicalPalette, srgbToLinear, toSrgbHex as toHex } from './palette-canonical.mjs';
+import { assertCanonicalPalette, canonicalPaletteColor, contrastRatio as contrast, readCanonicalPalette, relativeLuminance as luminance, toSrgbHex as toHex } from './palette-canonical.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -64,16 +64,6 @@ const ANSI = [
   ['bright-cyan', 205, 0.14, null],
   ['bright-white', null, 0, 3],
 ];
-
-const luminance = (hex) => {
-  const [r, g, b] = [0, 2, 4].map((i) => srgbToLinear(parseInt(hex.slice(1 + i, 3 + i), 16) / 255));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a, b) => {
-  const la = luminance(a);
-  const lb = luminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-};
 
 /**
  * The lightest (on a light reference) / darkest (on a dark reference) lightness that still clears

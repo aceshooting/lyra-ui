@@ -59,6 +59,25 @@ describe('lr-lightbox slotted items', () => {
     await waitUntil(() => !el.hasAttribute('data-closing'));
   });
 
+  for (const refused of [false, true]) {
+    it(`${refused ? 'keeps' : 'reports'} the current item when the opening by a click on another one is ${refused ? 'refused' : 'accepted'}`, async () => {
+      const el = await gallery();
+      const log: unknown[] = [];
+      el.addEventListener('lr-show', (event) => {
+        log.push(['lr-show', el.index]);
+        if (refused) event.preventDefault();
+      });
+      el.addEventListener('lr-index-change', (event) => { log.push(['lr-index-change', event.detail.index]); });
+      el.addEventListener('lr-item-change', ({ detail }) => { log.push(['lr-item-change', detail.previousIndex, detail.index]); });
+      const third = el.items[2] as LyraLightboxItem;
+      await third.updateComplete;
+      third.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.click();
+      await el.updateComplete;
+      expect([el.open, el.index, el.getAttribute('index')]).to.deep.equal(refused ? [false, 0, '0'] : [true, 2, '2']);
+      expect(log).to.deep.equal([['lr-show', 2], ...(refused ? [] : [['lr-index-change', 2], ['lr-item-change', 0, 2]])]);
+    });
+  }
+
   it('renders a real link per item that works without the lightbox, and a button for unsafe or missing URLs', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div>
       <lr-lightbox-item id="a" src="photos/a.jpg"><img src=${svg('red')} alt="A" /></lr-lightbox-item>

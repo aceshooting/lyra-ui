@@ -226,6 +226,16 @@ describe('lr-live-chat failures', () => {
   });
 });
 
+/** The dashboards the page hears of from now on. */
+function dashboardsOf(element: LyraLiveChatElement): string[] {
+  const titles: string[] = [];
+  element.addEventListener('lr-live-dashboard', event => {
+    const { title, view: shown, provisional } = (event as CustomEvent<{ title: string; view: { root: { text: string } }; provisional: boolean }>).detail;
+    titles.push(`${title}: ${shown.root.text}${provisional ? ' (provisional)' : ''}`);
+  });
+  return titles;
+}
+
 /** A scripted transport whose Back and Start over answer what the test says. */
 function steps(navigate: { back?: () => Promise<unknown>; restart?: () => Promise<unknown> }): LiveTransport {
   return { ...fakeTransport({ mode: 'scripted', turns: [answer] }), choices: () => [{ id: 'a', label: 'A' }], canGoBack: () => true, ...navigate } as LiveTransport;
@@ -253,6 +263,19 @@ describe('lr-live-chat scripted navigation', () => {
     expect(shadow(element, '[data-action="restart"]') === null, 'no Start over without a restart').to.equal(true);
   });
 
+  it('reports the dashboard of the step that Back shows, and none for a step without one', async () => {
+    const views = [view('Start'), null];
+    const element = await mount(steps({ back: async () => ({ ok: true, reply: '', title: 'Step', view: views.shift() }) }));
+    await sendAndWait(element, 'Q');
+    const heard = dashboardsOf(element);
+    for (let step = 0; step < 2; step++) {
+      goBack(element);
+      await settle(2);
+      await elementUpdated(element);
+      expect(heard).to.deep.equal(['Step: Start']);
+    }
+  });
+
   it('drops a step that arrives after a new conversation, and Back pressed as the transport changes', async () => {
     const step = gate();
     let calls = 0;
@@ -267,6 +290,31 @@ describe('lr-live-chat scripted navigation', () => {
     goBack(element);
     await elementUpdated(element);
     expect(calls).to.equal(1);
+  });
+});
+
+describe('lr-live-chat dashboards from tools and history', () => {
+  before(loadDeferredParts);
+
+  it('reports the dashboard a tool shows', async () => {
+    const lookup = defineTool({ name: 'lookup', description: 'Lookup', inputSchema: { type: 'object', properties: {} }, run: async () => 'Byblos' });
+    const element = await server([answer], { tools: [lookup], toolResultView: step => view(String(step.result)) as never });
+    const heard = dashboardsOf(element);
+    await element.runTool('lookup', {});
+    expect(heard).to.deep.equal(['lookup: Byblos']);
+  });
+
+  it('reports the dashboard of a conversation opened from the history', async () => {
+    const summary: HistorySummary = { conversationId: 'stored-1', createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:05:00Z', mode: 'hosted', provider: 'fake', model: 'model-a', firstPrompt: 'Stored', turns: 1 };
+    const record = { ...summary, prompt: 'Stored', reply: 'Answer', dashboards: [{ title: 'Costs', view: view('Stored board') }], toolCalls: [], usage: { input: 1, output: 1 }, usageSource: 'provider' } as unknown as HistoryRecord;
+    const element = await server([answer], { history: memoryStore([summary], [record]) });
+    const heard = dashboardsOf(element);
+    await waitFor(element, '[data-action="history"]');
+    shadow(element, '[data-action="history"]')?.click();
+    await waitFor(element, '[part~="history-open"]');
+    shadow(element, '[part~="history-open"]')?.click();
+    await waitUntil(() => transcript(element).includes('Answer'), 'the conversation opens');
+    expect(heard).to.deep.equal(['Costs: Stored board']);
   });
 });
 

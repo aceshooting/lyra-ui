@@ -14,6 +14,7 @@ import {
   opensUrlToken,
   parseCssModule,
 } from './lib/css-template-lexer.mjs';
+import { mapLimit } from './local-parallelism.mjs';
 
 const requireFromWorkspace = createRequire(new URL('../../../package.json', import.meta.url));
 const requireFromVite = createRequire(requireFromWorkspace.resolve('vite'));
@@ -512,20 +513,6 @@ async function filesWithExtension(directory, extension) {
     return entry.isFile() && entry.name.endsWith(extension) ? [fullPath] : [];
   }));
   return nested.flat();
-}
-
-async function mapLimit(items, limit, worker) {
-  const results = new Array(items.length);
-  let next = 0;
-  const run = async () => {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      results[index] = await worker(items[index]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
-  return results;
 }
 
 const COMPACT_CONCURRENCY = 16;

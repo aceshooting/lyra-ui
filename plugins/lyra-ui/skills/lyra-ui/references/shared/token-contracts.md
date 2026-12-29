@@ -208,8 +208,7 @@ page you are on — that is what keeps two overlapping surfaces reading in the c
 
 An application with one fixed style can import `theme-core.css` in place of `theme.css`. It has the
 same inputs, mode rules and document token layer, without the built-in Shadcn look, Glass surface and
-Emerald accent: about 83 KB against 104 KB raw, and 10.8 KB against 13.6 KB gzipped. Import one of the
-two, not both.
+Emerald accent, so it is smaller. Import one of the two, not both.
 
 The two entries differ when no style attribute is set. `theme.css` without `data-lr-look`,
 `data-lr-surface` or `data-lr-accent` renders the built-in profile: the Shadcn look, Glass surface,

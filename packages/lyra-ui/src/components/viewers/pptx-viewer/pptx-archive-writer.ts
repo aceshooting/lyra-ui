@@ -6,6 +6,7 @@ import {
   ZIP_EOCD_BYTES,
   ZIP_FLAG_UTF8,
   ZIP_LOCAL_FILE_SIGNATURE,
+  zipEntryLookupNames,
 } from '../../../internal/zip-resource-guard-parser.js';
 import { PPTX_ARCHIVE_ENTRY_LIMIT, PPTX_ARCHIVE_EXPANSION_LIMIT } from './pptx-resource-guard.js';
 
@@ -14,6 +15,14 @@ const MAX_ZIP32_OFFSET = 0xffffffff;
 export interface NewPart {
   readonly name: string;
   readonly bytes: Uint8Array;
+}
+
+/** Adds a name to the taken ones (in lower case), unless a peer could confuse it with one of them. */
+export function claimPartName(taken: Set<string>, name: string): boolean {
+  const lookups = zipEntryLookupNames(name).map((lookup) => lookup.toLowerCase());
+  if (lookups.some((lookup) => taken.has(lookup))) return false;
+  for (const lookup of lookups) taken.add(lookup);
+  return true;
 }
 
 function record(length: number, name: Uint8Array, write: (view: DataView) => void): Uint8Array {

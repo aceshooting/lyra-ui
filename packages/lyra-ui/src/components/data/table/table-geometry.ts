@@ -1,3 +1,4 @@
+import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { TABLE_SCROLL_OVERFLOW_TOLERANCE_PX, HEADER_CELL_SELECTOR, stickyDirection, type TableScrollMode } from './table-support.js';
 import type { TableSurface } from './table-view.js';
 import type { TableNavigation } from './table-navigation.js';
@@ -106,6 +107,10 @@ export class TableGeometry<T> {
     }
 
     const genuineOverflow = base.scrollWidth - base.clientWidth > TABLE_SCROLL_OVERFLOW_TOLERANCE_PX;
+    // Keep fractional column widths until the sum is in the same units as scrollWidth.
+    const { size, scale } = genuineOverflow ? layoutAxisExtent(base, 'width') : { size: base.offsetWidth, scale: 1 };
+    const layoutWidth = (headers: HTMLElement[]) =>
+      headers.reduce((sum, header) => sum + header.getBoundingClientRect().width, 0) / scale;
 
     const lowHeaders = hasLowColumn ? this.#priorityTierHeaders('low') : [];
     const mediumHeaders = hasMediumColumn ? this.#priorityTierHeaders('medium') : [];
@@ -113,7 +118,7 @@ export class TableGeometry<T> {
       if (headers.length === 0) return false;
       const currentlyHidden = headers.every((header) => header.offsetParent === null);
       if (!currentlyHidden && genuineOverflow) {
-        const width = headers.reduce((sum, header) => sum + header.getBoundingClientRect().width, 0);
+        const width = layoutWidth(headers);
         if (width > 0) this.#tierWidths.set(tier, width);
       }
       return currentlyHidden;
@@ -129,7 +134,7 @@ export class TableGeometry<T> {
         : this.host.renderRoot.querySelectorAll<HTMLElement>('[part="head"] > tr > th'))].filter(
         (header) => !header.hasAttribute('data-priority')
       );
-      const alwaysWidth = alwaysHeaders.reduce((sum, header) => sum + header.getBoundingClientRect().width, 0);
+      const alwaysWidth = layoutWidth(alwaysHeaders);
       if (alwaysWidth > 0) this.#alwaysVisibleWidth = alwaysWidth;
     }
 
@@ -146,7 +151,7 @@ export class TableGeometry<T> {
     const measuredMedium = hasMediumColumn && overflowAfterLow > TABLE_SCROLL_OVERFLOW_TOLERANCE_PX;
 
     // Resolve medium first because holding it hidden must keep low hidden too.
-    const allocation = base.offsetWidth;
+    const allocation = Math.round(size);
     const needsMedium = this.#settlePriorityTier(base, 'medium', measuredMedium, mediumActuallyHidden, allocation, writes);
     const needsLow = this.#settlePriorityTier(
       base,

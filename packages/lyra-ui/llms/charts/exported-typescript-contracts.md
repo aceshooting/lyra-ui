@@ -350,7 +350,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/charts/chart/lite-chart.class.js`.
   `LyraLiteChartTimeComparison {
     readonly series?: Readonly<Record<string, { readonly dash?: boolean | readonly number[]; readonly tolerance?: number; readonly boundOnly?: boolean; readonly legend?: boolean; readonly legendGroup?: string }>>;
-    readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number }[];
+    readonly bands?: readonly { readonly lower: string; readonly upper: string; readonly label: string; readonly opacity?: number; readonly legend?: boolean }[];
     readonly format?: (time: number, rows: readonly LyraLiteChartTimeReading[]) => string;
   }`
   `LyraLiteChartTimeReading {
@@ -384,10 +384,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly r?: number;
     readonly color?: string;
   }`
+  `LyraLiteChartNumericData = readonly (number | null)[] | Float64Array | Float32Array`
   `LyraLiteChartSeries {
     readonly nullStyle?: LyraLiteChartNullStyle;
     readonly label: string;
-    readonly data: readonly (number | null)[];
+    readonly data: LyraLiteChartNumericData;
     readonly points?: readonly LyraLiteChartPoint[];
     readonly color?: string;
     readonly colors?: readonly string[];

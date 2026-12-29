@@ -165,7 +165,7 @@ RetrievalChunk[] }`) — forwarded from the built-in retrieval results.
 - `lr-citation-select` (`detail: CitationSelectEventDetail` = `{ citation: Citation }`, from
   `@aceshooting/lyra-ui/ai`) — forwarded from the built-in grounding summary.
 - `lr-approval-decision-request` (`detail: ToolTimelineApprovalDetail` = `ToolApprovalEventDetail &
-{ args?: unknown }` = `{ invocationId: string; approved: boolean; args?: unknown }`) — forwarded
+{ waitUntil?: ApprovalWaitUntil; args?: unknown; sourceKey?: string }`) — forwarded
   from the built-in tool timeline; `args` is present only on approval and may differ from what the
   entry originally proposed (the dialog's inline edit step). Call `preventDefault()` synchronously
   to hold the built-in dialog while persisting the decision.

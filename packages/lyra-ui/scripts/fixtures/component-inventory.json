@@ -38025,7 +38025,7 @@
             "name": "--lr-code-block-gutter-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "inherit"
+            "default": "var(--lr-code-block-line-number-color)"
           },
           {
             "name": "--lr-code-block-header-bg",
@@ -38885,7 +38885,7 @@
             "name": "--lr-code-block-gutter-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "inherit"
+            "default": "var(--lr-code-block-line-number-color)"
           },
           {
             "name": "--lr-code-block-header-bg",

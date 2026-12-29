@@ -1392,7 +1392,7 @@ export class LyraTokenInput extends FormAssociated(
           : token?.querySelector<HTMLElement>('[part~="token-label"]')) ??
         token?.querySelector<HTMLElement>('[part~="remove"]') ??
         this.inputEl!;
-      if (applyComposedFocusRepair(pending.repair, target)) {
+      if (applyComposedFocusRepair(pending.repair, target) && shadowFocusTarget(this) === target) {
         target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     }

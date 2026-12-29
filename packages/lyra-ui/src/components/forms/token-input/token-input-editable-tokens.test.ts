@@ -421,6 +421,24 @@ describe("editable tokens", () => {
     expect(tokenLabel(el, 1).textContent).to.equal('beta');
   });
 
+  for (const passedOn of [false, true]) {
+    it(`${passedOn ? 'does not scroll' : 'scrolls'} to the nearest token when a focus handler ${passedOn ? 'passed' : 'did not pass'} the focus on`, async () => {
+      const root = await fixture(html`<div><lr-token-input editable .value=${['alpha', 'beta', 'gamma']}></lr-token-input><input aria-label="Outside"></div>`);
+      const el = root.querySelector('lr-token-input')!;
+      const outside = root.querySelector('input')!;
+      await el.updateComplete;
+      tokenLabel(el, 2).focus();
+      const next = tokenLabel(el, 1);
+      let scrolled = 0;
+      next.scrollIntoView = () => { scrolled += 1; };
+      if (passedOn) next.addEventListener('focusin', () => outside.focus(), { once: true });
+      el.value = ['alpha', 'beta'];
+      await el.updateComplete;
+      expect(document.activeElement === (passedOn ? outside : el)).to.equal(true);
+      expect(scrolled).to.equal(passedOn ? 0 : 1);
+    });
+  }
+
   it('moves real focus to the nearest remove action when a pristine default shrinks', async () => {
     const el = (await fixture(html`
       <lr-token-input

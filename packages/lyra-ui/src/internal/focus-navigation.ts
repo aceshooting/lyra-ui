@@ -1,4 +1,4 @@
-import { activeFocusFromHost, composedParentElement } from './active-element.js';
+import { activeFocusFromHost, composedParentElement, isFocusLost } from './active-element.js';
 import { assignedSlotOf } from './composed-tree.js';
 import {
   cachedImageMapImageFor,
@@ -500,32 +500,51 @@ export function applyComposedFocusRepair(
   );
 }
 
-/** Repairs focus after updating native pager controls with a short, known fallback list. */
+/** `order` as it was before a change, nearest to `index` first: that place and what follows it, then
+ *  what came before it, last one first. Take the first that is left and can have the focus. */
+export function nearestFirst<T>(order: readonly T[], index: number): T[] {
+  const place = Math.max(index, 0);
+  return [...order.slice(place), ...order.slice(0, place).reverse()];
+}
+
+/** Whether nothing around `candidate` keeps it from taking focus. */
+function mayTakeFocus(candidate: BrowserFocusElement): boolean {
+  let branch: Element | null = candidate;
+  for (let depth = 0; branch && depth <= DEFAULT_FOCUS_MAX_DEPTH; depth++) {
+    if (hasFocusExcludingAttributes(branch)) return false;
+    branch = composedParentElement(branch);
+  }
+  // Content a `content-visibility: auto` ancestor currently skips (off-screen, or not yet laid out
+  // under load) still takes focus, so it stays a candidate; `focus()` confirms it.
+  return !branch && rendersAsFocusTarget(candidate, candidate.ownerDocument.defaultView?.getComputedStyle(candidate).visibility, false);
+}
+
+/** Whether focus is on something other than `origin`, so a repair must not take it from there. */
+export function focusIsElsewhere(active: Element | null, origin: Element | null, doc: Document): boolean {
+  return active !== origin && !isFocusLost(active, doc);
+}
+
+/** Repairs focus after updating native pager controls with a short, known fallback list. With
+ *  `hidden`, a focused control that is no longer shown counts as lost too: browsers drop its focus
+ *  only with the next frame. */
 export function repairUnavailableControlFocus(
-  control: HTMLElement,
-  fallbacks: readonly (BrowserFocusElement | null | undefined)[],
+  control: BrowserFocusElement,
+  fallbacks: Iterable<BrowserFocusElement | null | undefined>,
+  { hidden = false, ...options }: FocusOptions & { readonly hidden?: boolean } = {},
 ): boolean {
   const ownerDocument = control.ownerDocument;
   const current = activeFocusFromHost(control);
-  if (current === control && !matchesOf(control, ':disabled')) return false;
-  if (current && current !== control && current !== ownerDocument.body &&
-    current !== ownerDocument.documentElement) return false;
+  if (current === control && !matchesOf(control, ':disabled') && !(hidden && !mayTakeFocus(control))) return false;
+  if (focusIsElsewhere(current, control, ownerDocument)) return false;
 
   for (const candidate of fallbacks) {
     if (!candidate || !isConnectedOf(candidate) || ownerDocumentOf(candidate) !== ownerDocument ||
-      matchesOf(candidate, ':disabled')) continue;
-    let branch: Element | null = candidate;
-    for (let depth = 0; branch && depth <= DEFAULT_FOCUS_MAX_DEPTH; depth++) {
-      if (hasFocusExcludingAttributes(branch)) break;
-      branch = composedParentElement(branch);
-    }
-    // Content a `content-visibility: auto` ancestor currently skips (off-screen, or not yet laid out
-    // under load) still takes focus, so it stays a candidate; `focus()` below confirms it.
-    if (branch || !rendersAsFocusTarget(candidate, ownerDocument.defaultView?.getComputedStyle(candidate).visibility, false)) continue;
+      matchesOf(candidate, ':disabled') || !mayTakeFocus(candidate)) continue;
     // The browser also enforces CSS visibility and closed native disclosure boundaries.
-    candidate.focus();
+    candidate.focus(options);
     const focused = activeFocusFromHost(candidate);
-    if (focused === candidate || composedContains(candidate, focused)) return true;
+    // A focus handler may have passed the focus on.
+    if (composedContains(candidate, focused) || focusIsElsewhere(focused, control, ownerDocument)) return true;
   }
   return false;
 }
@@ -547,7 +566,8 @@ export function repairUnavailableControlFocus(
  * `a ?? b)?.focus()` chain strands the user on `<body>` at exactly the moment something important
  * was announced. Availability alone is not sufficient either: a plain `<div>` with no `tabindex` is
  * "available" and still refuses focus, so each attempt is verified by reading focus back before the
- * next candidate is tried.
+ * next candidate is tried. When a focus handler of a candidate passes the focus on, that place keeps
+ * it: no further candidate is tried, and the result is true.
  *
  * An empty, all-nullish or nullish list is a safe no-op returning false, so a caller never has to
  * pre-check its own fallback list.
@@ -558,10 +578,11 @@ export function focusFirstAvailable(
 ): boolean {
   for (const candidate of resolveComposedFocusRepairTargets(targets)) {
     if (!isComposedFocusAvailable(candidate)) continue;
+    const before = activeFocusFromHost(candidate);
     if (options) candidate.focus(options);
     else candidate.focus();
     const focused = activeFocusFromHost(candidate);
-    if (focused === candidate || composedContains(candidate, focused)) return true;
+    if (composedContains(candidate, focused) || focusIsElsewhere(focused, before, candidate.ownerDocument)) return true;
   }
   return false;
 }
@@ -587,7 +608,7 @@ export function focusFirstAvailable(
  * yet, use `captureComposedFocusRepair()` now and `applyComposedFocusRepair()` once the render has
  * settled instead; this helper resolves both halves immediately.
  *
- * @returns true only when focus actually moved to one of the fallback targets.
+ * @returns true only when focus moved to one of the fallback targets, or on from there.
  */
 export function repairComposedFocus(
   owner: Element,

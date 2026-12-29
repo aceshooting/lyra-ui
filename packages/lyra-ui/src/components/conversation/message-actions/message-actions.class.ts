@@ -32,6 +32,7 @@ import { styles } from './message-actions.styles.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
+  focusIsElsewhere,
   isComposedFocusAvailable,
   isComposedSubtreeAvailable,
   isComposedSubtreeExcluded,
@@ -39,7 +40,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { composedParentElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { isEditableKeyEventTarget, keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { RovingToolbarController, leaseTabIndex, observeStopChanges } from '../../../internal/roving-toolbar.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
@@ -995,7 +996,9 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     // correct resting place when no survivor exists at all.
     if (focused && retainedIndex < 0) {
       const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-      if (base && applyComposedFocusRepair(focused.repair, base)) {
+      // A focus handler may have passed the focus on from the toolbar.
+      if (base && applyComposedFocusRepair(focused.repair, base) &&
+        !focusIsElsewhere(activeFocusFromHost(base), base, this.ownerDocument)) {
         stops[targetIndex]?.action.focus();
       }
       if (this.focusedStop === focused) this.focusedStop = undefined;

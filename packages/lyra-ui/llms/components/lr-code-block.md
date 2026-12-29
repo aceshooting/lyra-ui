@@ -229,8 +229,8 @@ style the disclosure. `--lr-code-block-gutter-bg`, `--lr-code-block-gutter-hover
 `--lr-code-block-toggle-color` (default `var(--lr-color-text-quiet)`), `--lr-code-block-toggle-hover-color`
 (default `var(--lr-color-brand)`) and `--lr-code-block-toggle-active-color` (default
 `var(--lr-code-block-toggle-hover-color)`) set the disclosure glyph color at rest, hovered and
-pressed; `--lr-code-block-gutter-hover-color` (default `inherit`, so it keeps the line-number color)
-sets the hovered line button's text color.
+pressed; `--lr-code-block-gutter-hover-color` sets the hovered line button's text
+color; unset, it keeps the line-number color.
 `--lr-code-block-max-height` (default `none` — an independently
 settable scroll cap; a `max-height` attribute writes the same property inline on `body` and wins),
 `--lr-code-block-font` (default

@@ -1,4 +1,4 @@
-import { splitTopLevel } from '../public-api-diff-types.mjs';
+import { splitTopLevel, stripOuterParens } from '../public-api-diff-types.mjs';
 import { eventConstructor } from './manifest-normalization.mjs';
 import { UNSPECIFIED_PUBLIC_DOCUMENTATION, mappedEventName, normalizationKey } from './schema.mjs';
 
@@ -302,37 +302,6 @@ function canonicalEventType(type) {
   return canonical.replace(/\bvoid\b/gu, 'undefined').replace(/;\}/gu, '}');
 }
 
-function stripBalancedOuterParentheses(type) {
-  let text = type.trim();
-  while (text.startsWith('(') && text.endsWith(')')) {
-    let depth = 0;
-    let quote = null;
-    let closesAtEnd = false;
-    for (let index = 0; index < text.length; index += 1) {
-      const character = text[index];
-      if (quote) {
-        if (character === quote && text[index - 1] !== '\\') quote = null;
-        continue;
-      }
-      if (character === "'" || character === '"' || character === '`') {
-        quote = character;
-        continue;
-      }
-      if (character === '(') depth += 1;
-      else if (character === ')') {
-        depth -= 1;
-        if (depth === 0) {
-          closesAtEnd = index === text.length - 1;
-          break;
-        }
-      }
-    }
-    if (!closesAtEnd) break;
-    text = text.slice(1, -1).trim();
-  }
-  return text;
-}
-
 function customEventDetailType(type) {
   const text = type.trim();
   const opening = /^CustomEvent\s*</u.exec(text);
@@ -364,12 +333,12 @@ function customEventDetailType(type) {
 }
 
 function hasTopLevelUnknown(type) {
-  return splitTopLevelUnion(stripBalancedOuterParentheses(type)).includes('unknown');
+  return splitTopLevelUnion(stripOuterParens(type)).includes('unknown');
 }
 
 function isUnknownEventType(type) {
   if (typeof type !== 'string') return false;
-  const trimmed = stripBalancedOuterParentheses(type);
+  const trimmed = stripOuterParens(type);
   if (hasTopLevelUnknown(trimmed)) return true;
   const detail = customEventDetailType(trimmed);
   return detail !== undefined && hasTopLevelUnknown(detail);

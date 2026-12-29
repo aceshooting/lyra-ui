@@ -17,7 +17,7 @@
 // and commit the result. `scripts/check-contrast.mjs` then asserts the guarantees the grid claims.
 
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { assertCanonicalPalette, readCanonicalPalette, srgbToLinear, toSrgbHex } from './palette-canonical.mjs';
+import { assertCanonicalPalette, contrastRatio, readCanonicalPalette, srgbToLinear, toSrgbHex } from './palette-canonical.mjs';
 import { readStyleModel, defaultStyleInputs, replaceStyleFallbacks } from './style-axes-model.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,19 +83,6 @@ function ramp({ anchor, chroma }) {
     const envelope = 1 - (Math.abs(L - 0.5) / 0.5) ** 1.6 * 0.66;
     return { step, hex: toSrgbHex({ L, C: peak * envelope, H: base.H }) };
   });
-}
-
-// --- WCAG contrast, used to choose the `on-*` colours -------------------------------------------
-
-function relativeLuminance(hex) {
-  const [r, g, b] = hexToRgb(hex).map(srgbToLinear);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-export function contrastRatio(a, b) {
-  const la = relativeLuminance(a);
-  const lb = relativeLuminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
 // --- the 45-slot semantic grid ------------------------------------------------------------------

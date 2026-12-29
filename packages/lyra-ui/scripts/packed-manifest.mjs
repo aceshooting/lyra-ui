@@ -197,7 +197,7 @@ function guard(pid, packageDir) {
   }, GUARD_POLL_MS);
 }
 
-function readArchiveManifest(tarball) {
+export function readArchiveManifest(tarball) {
   return JSON.parse(execFileSync('tar', ['-xOzf', tarball, 'package/package.json'], {
     encoding: 'utf8',
     maxBuffer: 1024 * 1024,

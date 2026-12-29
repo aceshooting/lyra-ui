@@ -100,9 +100,28 @@ describe('content of a presentation', () => {
 
   it('leaves out SVG pictures under any stored name while the sanitizer is not installed', async () => {
     const parts = unzipSync(new Uint8Array(await preparePptxContent(
-      deck([], { 'a.svg': DRAWING, 'b%2Esvg': DRAWING, '100%/d%2Esvg': DRAWING, 'c.png': TINY_PNG }), document, LIMITS, undefined, undefined, () => Promise.resolve(null),
+      deck([], { 'a.svg': DRAWING, 'b%2Esvg': DRAWING, '100%/d%2Esvg': DRAWING, '.svg': DRAWING, 'e\n.svg': DRAWING, 'c.png': TINY_PNG }), document, LIMITS, undefined, undefined, () => Promise.resolve(null),
     )));
     expect(Object.entries(parts).filter(([name, bytes]) => name.includes('media/') && bytes.length > 0).map(([name]) => name)).to.deep.equal(['ppt/media/c.png']);
+    const nested = zipSync({ 'ppt\\media\\..\\f.svg': strToU8(DRAWING) }).slice().buffer;
+    const prepared = unzipSync(new Uint8Array(await preparePptxContent(nested, document, LIMITS, undefined, undefined, () => Promise.resolve(null))));
+    expect(Object.values(prepared).some(bytes => bytes.length > 0), 'a path with backslashes').to.equal(false);
+  });
+
+  it('leaves out a picture beside an entry that already has the name for it', async function () {
+    this.timeout(30_000);
+    const parts = unzipSync(new Uint8Array(deck([], { 'a.svg': 'no drawing' })));
+    const own = Object.fromEntries(['left-out/ppt/media/a.svg', 'left-out/0', 'Left-Out/1'].map(name => [name, strToU8('own')]));
+    const el = await show(zipSync({ ...parts, ...own }).slice().buffer);
+    await waitUntil(() => el.shadowRoot!.textContent?.includes('Image not found'), 'placeholder shown', { timeout: 10_000 });
+  });
+
+  it('finds a free name whatever the left-out parts are called', async function () {
+    this.timeout(5_000);
+    const names = ['ppt/media/../../../../f.svg', 'ppt/media/../g.svg', `ppt/media/${'a'.repeat(65_520)}.svg`];
+    const archive = zipSync(Object.fromEntries([...names, 'left-out/1'].map(name => [name, strToU8('no drawing')])));
+    const prepared = unzipSync(new Uint8Array(await preparePptxContent(archive.slice().buffer, document, LIMITS)));
+    expect(Object.keys(prepared).sort()).to.deep.equal(['left-out/0', 'left-out/1', 'left-out/2', 'left-out/3']);
   });
 
   it('changes only names that could be read as HTML', async () => {

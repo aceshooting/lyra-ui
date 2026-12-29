@@ -3,7 +3,6 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi, isolateText } from '../../../internal/bidi.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -18,6 +17,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { layoutWaterfall, type WaterfallBarLayout, type WaterfallLayout } from './waterfall-chart-layout.js';
 import {
@@ -223,8 +223,9 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   private pendingWidth?: number;
   private lastEmittedHoverId: string | null = null;
   private pendingHoverSync = false;
-  private restoreBarFocus?: () => boolean;
   private modelMemo?: { steps: unknown; model: WaterfallModel };
+
+  private readonly focusRepair = repairControlFocusOnUpdate(this, undefined, { nearest: true });
 
   constructor() {
     super();
@@ -261,7 +262,6 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     this.inspectedId = undefined;
     this.lastEmittedHoverId = null;
     this.pendingHoverSync = false;
-    this.restoreBarFocus = undefined;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -269,12 +269,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     if (!changed.has('steps')) return;
     const model = this.resolveModel();
     const idSet = new Set(model.steps.map((step) => step.id));
-    if (this.focusedId && !idSet.has(this.focusedId)) {
-      this.restoreBarFocus = shadowFocusTarget(this)?.matches('g[data-step-index]')
-        ? captureFocusContinuity(this)
-        : undefined;
-      this.focusedId = undefined;
-    }
+    if (this.focusedId && !idSet.has(this.focusedId)) this.focusedId = undefined;
     let hoverAffected = this.lastEmittedHoverId !== null && !idSet.has(this.lastEmittedHoverId);
     if (this.hoveredId && !idSet.has(this.hoveredId)) {
       this.hoveredId = undefined;
@@ -294,14 +289,6 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     if (this.pendingHoverSync) {
       this.pendingHoverSync = false;
       this.publishHover(this.resolveModel(), this.hoveredId ?? this.inspectedId);
-    }
-    const retainsFocus = this.restoreBarFocus;
-    if (retainsFocus) {
-      this.restoreBarFocus = undefined;
-      const target = this.shadowRoot?.querySelector<SVGElement>('g[data-step-index][tabindex="0"]');
-      queueMicrotask(() => {
-        if (target?.isConnected && !shadowFocusTarget(this) && retainsFocus()) target.focus();
-      });
     }
   }
 
@@ -539,12 +526,12 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
         this.inspectedId = resolved.id;
         this.publishHover(model, this.hoveredId ?? resolved.id);
       }}
-      @blur=${() => {
+      @blur=${() => this.focusRepair.afterRender(() => {
         if (this.inspectedId === resolved.id) {
           this.inspectedId = undefined;
           this.publishHover(model, this.hoveredId);
         }
-      }}
+      })}
       @keydown=${(event: KeyboardEvent) => this.handleBarKeyDown(event, resolved, model)}
       @click=${() => this.selectStep(resolved)}
     >

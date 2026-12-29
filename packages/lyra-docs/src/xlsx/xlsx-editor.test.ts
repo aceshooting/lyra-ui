@@ -717,12 +717,12 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   assert.deepEqual(hiddenCopy.values, [[undefined]]);
   h.cells.showSheet(0, false);
 
-  // pasteEntries: the view grows for rows past its end, a paste past the last possible row is refused as a whole, and so is one over XLSX_LIMITS.edits.
+  // pasteEntries: the area can end past the end of the view, which stays as it is, a paste past the last possible row is refused as a whole, and so is one over XLSX_LIMITS.edits.
   const rowCount = h.cells.view!.rows.length;
   h.cells.active = { row: rowCount - 1, column: 0 };
   assert.deepEqual(priv.pasteEntries(h.cells.view!, [['a'], ['b'], ['c']]), ['a', 'b', 'c'].map((text, index) => ({ row: rowCount - 1 + index, column: 0, text })));
-  assert.equal(h.cells.view!.rows.length, rowCount + 2);
-  assert.equal(h.cells.view!.reach(XLSX_LIMITS.rows, 1), true);
+  assert.equal(h.cells.view!.rows.length, rowCount);
+  h.cells.view!.growTo({ row: XLSX_LIMITS.rows - 1, column: 0 });
   h.cells.active = { row: XLSX_LIMITS.rows - 1, column: 0 };
   assert.equal(priv.pasteEntries(h.cells.view!, [['a'], ['b']]), 'invalid-option');
   h.cells.active = { row: 0, column: 0 };
@@ -935,13 +935,12 @@ test('the view grows past hidden rows and columns, and only within the limits', 
   assert.ok(sheets.ok);
   const sheet = sheets.value[0]!, view = new SheetView(session, sheet, { ...XLSX_LIMITS, rows: 104, columns: 30 }, { rowLabel: () => 'Row', refusal: String, rem: () => 16 }, true);
   assert.deepEqual([view.rows.length, view.columns.length], [100, 27], 'the smallest grid, with the column of row numbers');
+  assert.deepEqual(view.visibleFrom(99, 25, 2, 2), { rows: [99, 101], columns: [25, 28] }, 'hidden rows and columns are left out');
+  assert.deepEqual([view.visibleFrom(99, 0, 5, 1), view.visibleFrom(0, 25, 1, 4)], [null, null], 'past the limits of the session');
   const [first] = view.rows, [, column] = view.columns;
-  assert.equal(view.reach(101, 27), true);
-  assert.deepEqual([view.rowAt(100), view.columnAt(26)], [101, 28]);
+  view.growTo({ row: 101, column: 28 });
   assert.deepEqual([view.rows[0] === first, view.columns[1] === column], [true, true]);
-  assert.equal(view.reach(104, 1), false);
-  assert.equal(view.reach(1, 29), false);
-  assert.deepEqual([view.rows.length, view.columns.length], [101, 28], 'a refused size changes nothing');
+  assert.deepEqual([view.rows.length, view.columns.length], [101, 28]);
 });
 
 test('a sheet offers the same cells for a selection as after a rebuild', async () => {
@@ -1008,4 +1007,51 @@ test('a copy refused late reaches the clipboard only while its workbook, sheet a
     if (key === 'c' || !current) assert.deepEqual(h.announced, current ? [{ message: 'copied', urgent: false }] : [], `${key}, ${name}`);
     assert.equal(session.snapshot().dirty, current && key === 'x', `${key}, ${name}`);
   }
+});
+
+test('a cut or a paste that the application refuses changes neither how the cells paste nor the size of the grid', async () => {
+  for (const cutKey of [false, true]) {
+    const session = await openSession(workbook({ sheets: [row(1, formula('A1', 'B1+1', 1))] }));
+    const h = makeCellsHarness(session, { requestEdit: ({ source }) => source !== 'cut' });
+    const { onClipboardEvent, onGridActivate } = h.cells as unknown as { onClipboardEvent(event: ClipboardEvent): void; onGridActivate(event: KeyboardEvent): void };
+    const at = (rowIndex: number) => ({ sheet: 0, startRow: rowIndex, startColumn: 0, endRow: rowIndex, endColumn: 0 });
+    const cell = { getAttribute: (name: string) => ({ role: 'gridcell', 'aria-colindex': '2' })[name] ?? null, closest: () => ({ getAttribute: () => '2' }) };
+    h.cells.selectRange(at(0));
+    if (cutKey) onGridActivate({ type: 'keydown', key: 'x', ctrlKey: true, preventDefault() {}, stopPropagation() {}, composedPath: () => [cell, h.grid] } as unknown as KeyboardEvent);
+    else onClipboardEvent(clipboardEvent('cut', {}, [h.grid]));
+    await flush();
+    h.cells.selectRange(at(1));
+    onClipboardEvent(clipboardEvent('paste', { 'text/plain': '=B1+1' }, [h.grid]));
+    const read = session.readCells({ ...at(0), endRow: 1 });
+    assert.ok(read.ok);
+    assert.deepEqual(read.value.cells.map(({ value }) => value), [{ formula: 'B1+1' }, { formula: 'B2+1' }], `cut by ${cutKey ? 'key' : 'event'}`);
+  }
+
+  let accept = false;
+  const session = await openSession(workbook({ sheets: [row(1, number('A1', 1))] })), h = makeCellsHarness(session, { requestEdit: () => accept });
+  const { onClipboardEvent } = h.cells as unknown as { onClipboardEvent(event: ClipboardEvent): void };
+  const size = () => { const { rows, columns } = h.cells.view!; return [rows.length, columns.length]; };
+  const before = size(), last = h.cells.view!.end;
+  for (accept of [false, true]) {
+    h.cells.selectRange({ sheet: 0, startRow: last.row, startColumn: last.column, endRow: last.row, endColumn: last.column });
+    onClipboardEvent(clipboardEvent('paste', { 'text/plain': '1\t2\n3\t4' }, [h.grid]));
+    h.cells.syncView();
+    assert.equal(h.cells.view!.shows(last.row + 1, last.column + 1), accept);
+    if (!accept) assert.deepEqual(size(), before);
+  }
+});
+
+test('showing another sheet reports its selection once', async () => {
+  const session = await openSession(workbook({ sheets: [row(1, number('A1', 1)), row(1, number('A1', 2))] })), h = makeCellsHarness(session);
+  const reported: string[] = [];
+  Object.assign(h.host, {
+    sheetChanged: ({ sheet }: { sheet: number }) => { reported.push(`sheet ${sheet}`); },
+    selectionChanged: ({ sheet, range }: { sheet: number; range: { endRow: number } }) => { reported.push(`selection ${sheet}:${range.endRow}`); },
+  });
+  h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 2, endColumn: 2 });
+  h.cells.showSheet(1, false);
+  h.cells.showSheet(1, false);
+  h.cells.showSheet(0, true);
+  await flush();
+  assert.deepEqual(reported, ['sheet 1', 'selection 1:0', 'sheet 0', 'selection 0:0']);
 });

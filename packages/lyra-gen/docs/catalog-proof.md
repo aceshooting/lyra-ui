@@ -5,13 +5,16 @@ compares the reviewed catalog with the current component manifest and TypeScript
 public properties, required members, literal defaults, enum values, slots, events and granular
 loaders. Authored examples pass the same view validator used by the renderer.
 
-Three properties require a more specific contract than the uninstantiated component class:
+Eight properties require a more specific contract than the uninstantiated component class:
 
 | Property | Checked contract |
 | --- | --- |
 | `select.value` | `LyraSelect<false>['value']`, with the actual single-selection default verified and neither a `multiple` overlay property nor a mode-changing adapter admitted. |
 | `table.rows` | `LyraTable<Row>['rows']`, where `Row` permits the sixteen canonical keys and only string, number, boolean or null cells. |
 | `table.columns` | Serialized column fields checked against the concrete table column type with `cell` excluded. The adapter's prepared column shape, including its callback, must be assignable to the complete component column type. |
+| `data-grid.data`, `data-grid.columns` | `LyraDataGrid<Row>`, with the same `Row`; the adapter's prepared columns, including `formatter`, must be assignable to its column type. |
+| `filter-bar.value` | `LyraFilterBar['value']`. |
+| `pivot-table.data`, `data-view.rows` | Records with only string, number, boolean or null values, assignable to the component property. |
 
 The real table adapter is also exercised with all sixteen keys, ten scalar/missing-row cases,
 nine formatting configurations (including currency with a per-row currency field, percent, unit
