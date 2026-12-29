@@ -1,4 +1,5 @@
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { leaseInlineStyleProperty, type InlineStylePropertyLease } from '../../../internal/style-property-lease.js';
 
 const property = '--lr-bottom-nav-block-footprint';
@@ -20,11 +21,16 @@ const tallest = (scope: Scope): string => `${Math.max(...scope.sizes.values())}p
 export class BottomNavFootprint {
   private root?: HTMLElement | undefined;
   private readonly observer: OwnedResizeObserver;
+  private readonly publishFrame: OwnedFrame;
 
   constructor(private readonly host: HTMLElement) {
+    this.publishFrame = new OwnedFrame(host);
     this.observer = new OwnedResizeObserver(host, (entries) => {
       const entry = entries.at(-1);
-      if (entry) this.publish(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+      if (!entry) return;
+      const size = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      // The property resizes elements that are observed too, which this delivery could no longer report.
+      this.publishFrame.schedule(() => this.publish(size));
     });
   }
 
@@ -41,6 +47,7 @@ export class BottomNavFootprint {
     const root = this.root;
     if (!root) return;
     this.root = undefined;
+    this.publishFrame.cancel();
     this.observer.clear();
     const scope = scopes.get(root);
     if (!scope?.sizes.delete(this.host)) return;

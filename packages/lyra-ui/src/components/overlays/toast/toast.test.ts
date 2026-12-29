@@ -931,6 +931,23 @@ it('keeps long visible toasts inside a scrollable safe-area stack and reveals fo
   expect(closeRect.bottom).to.be.at.most(stackRect.bottom + 1);
 });
 
+for (const [change, grow] of [
+  ['a second toast', (region: LyraToast) => region.create('Second', { duration: 0 })],
+  ['a longer message', (region: LyraToast) => {
+    region.querySelector('lr-toast-item')!.textContent = 'Progress details '.repeat(120);
+  }],
+] as const) it(`keeps ${change} in reach after the region shrank to exactly the first toast`, async () => {
+  const region = await fixture<LyraToast>(html`<lr-toast placement="bottom-end"></lr-toast>`);
+  await region.create('First', { duration: 0 });
+  const stack = region.stack!;
+  await waitUntil(() => getComputedStyle(stack).overflowY === 'visible');
+  region.style.setProperty('--lr-bottom-nav-block-footprint', `${region.clientHeight - stack.clientHeight}px`);
+  expect(region.clientHeight).to.equal(stack.clientHeight);
+  await grow(region);
+  await waitUntil(() => getComputedStyle(stack).overflowY === 'auto');
+  expect(stack.scrollHeight).to.be.greaterThan(stack.clientHeight);
+});
+
 it('recreates its child observer in the adopted owner realm', async () => {
   const iframe = document.createElement('iframe');
   document.body.append(iframe);
