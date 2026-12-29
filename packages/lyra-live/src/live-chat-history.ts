@@ -3,10 +3,10 @@
  * mode), opening one back into the transcript and canvas, and deleting one after confirmation.
  * Escape and focus return come from `lr-dialog`, which (like the confirmation) loads on first use.
  */
-import { html, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { html as staticHtml } from 'lit/static-html.js';
-import { formatDate } from '@aceshooting/lyra-ui/utilities/format.js';
+import { formatDate, formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { ConversationStore, HistoryRecord, HistorySummary } from './history.js';
 import { ownString, valueOf, withFallbackStrings } from './live-chat-controls.js';
@@ -16,6 +16,8 @@ import type { LiveMessage } from './types.js';
 
 const HISTORY_DIALOG_STRINGS = new WeakMap<object, { key: string; value: LiveStrings }>();
 let confirmScopeSeq = 0;
+/** How many conversations the panel lists. */
+const MAX_ITEMS = 50;
 
 /** The history panel's mode filter; `''` lists every conversation. */
 type LiveHistoryFilter = '' | 'byok' | 'hosted';
@@ -27,6 +29,8 @@ interface HistoryPanelOptions {
   open: boolean;
   loading: boolean;
   items: readonly HistorySummary[];
+  /** Shown under the list when the store has more conversations. */
+  limit: string | undefined;
   filter: LiveHistoryFilter;
   formatDate(iso: string): string;
   onClose(): void;
@@ -65,7 +69,8 @@ function renderHistoryPanel(o: HistoryPanelOptions): TemplateResult {
     ${o.loading
       ? staticHtml`<${typingIndicatorTag} class="working" label=${o.t('liveWorking')} .strings=${o.strings}></${typingIndicatorTag}>`
       : o.items.length
-        ? html`<ul class="history-list">${repeat(o.items, item => item.conversationId, (item, i) => renderItem(item, i, o))}</ul>`
+        ? html`<ul class="history-list">${repeat(o.items, item => item.conversationId, (item, i) => renderItem(item, i, o))}</ul>
+          ${o.limit === undefined ? nothing : html`<p class="history-empty" data-notice="limit">${o.limit}</p>`}`
         : html`<p class="history-empty">${o.t('liveHistoryEmpty')}</p>`}
   </${dialogTag}>`;
 }
@@ -85,7 +90,7 @@ export function restoreConversation(records: readonly HistoryRecord[], firstId: 
   let view: LyraGenView | undefined;
   let title = '';
   records.forEach((record, i) => {
-    turns.push({ id: firstId + i, prompt: record.prompt, reply: record.reply, steps: [], status: 'done', usage: record.usage, usageSource: record.usageSource });
+    turns.push({ id: firstId + i, prompt: record.prompt, reply: record.reply, steps: [], status: 'done', usage: record.usage, usageSource: record.usageSource, ...(record.truncated ? { truncated: true } : {}) });
     if (record.outcome && record.outcome !== 'ok') return;
     messages.push({ role: 'user', parts: [{ type: 'text', text: record.prompt }] });
     if (record.reply) messages.push({ role: 'assistant', parts: [{ type: 'text', text: record.reply }] });
@@ -121,6 +126,7 @@ export class LiveHistoryController implements ReactiveController {
   private shown = false;
   private loading = false;
   private items: HistorySummary[] = [];
+  private more = false;
   private filter: LiveHistoryFilter = '';
   /** Number the list and read requests, so an answer that a later request overtook is ignored. */
   private lists = 0;
@@ -185,12 +191,13 @@ export class LiveHistoryController implements ReactiveController {
     if (!quiet) this.set({ loading: true });
     let items: HistorySummary[] | undefined;
     try {
-      items = await store.list({ limit: 50, offset: 0, ...(this.filter ? { mode: this.filter } : {}) });
+      items = await store.list({ limit: MAX_ITEMS + 1, offset: 0, ...(this.filter ? { mode: this.filter } : {}) });
     } catch {
       items = undefined;
     }
     if (request !== this.lists || this.o.store() !== store) return;
-    this.items = items ?? [];
+    this.more = (items?.length ?? 0) > MAX_ITEMS;
+    this.items = items?.slice(0, MAX_ITEMS) ?? [];
     if (!items) this.o.onError('failed');
     this.set({ loading: false });
   }
@@ -302,6 +309,7 @@ export class LiveHistoryController implements ReactiveController {
       open: this.open,
       loading: this.loading,
       items: this.items,
+      limit: this.more ? this.o.t('treeLimit', { count: formatNumber(this.items.length, this.o.locale()) }) : undefined,
       filter: this.filter,
       formatDate: iso => this.formatDate(iso),
       onClose: () => {

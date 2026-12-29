@@ -379,9 +379,8 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     this.positionPopup();
   }
 
-  /** Focus the interaction owner -- the slotted trigger, else a connected `forElement`, else the
-   *  `for` target -- at its focusable control, so a wrapper around a button focuses the button. */
-  focusOnTrigger(options?: FocusOptions): void {
+  /** @internal The slotted trigger, else a connected `forElement`, else the `for` target. */
+  interactionTrigger(): HTMLElement | null | undefined {
     const slotted = this.renderRoot
       ?.querySelector<HTMLSlotElement>('slot[name="trigger"]')
       ?.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
@@ -389,7 +388,13 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     const external = forElement && isConnectedOf(forElement) && ownerDocumentOf(forElement) === this.ownerDocument
       ? forElement
       : undefined;
-    const trigger = resolveOverlayInteractionTrigger(this, undefined, slotted ?? external, this.for);
+    return resolveOverlayInteractionTrigger(this, undefined, slotted ?? external, this.for);
+  }
+
+  /** Focus the interaction owner -- the slotted trigger, else a connected `forElement`, else the
+   *  `for` target -- at its focusable control, so a wrapper around a button focuses the button. */
+  focusOnTrigger(options?: FocusOptions): void {
+    const trigger = this.interactionTrigger();
     if (trigger) resolveOverlayAccessibleTrigger(trigger).focus(options);
   }
 

@@ -68,6 +68,60 @@ describe('lr-gen-devtools', () => {
     expect(row.tabIndex).to.equal(0);
   });
 
+  it('keeps focus in the panel when the focused control goes away', async () => {
+    const { inspector, target } = await setup();
+    const active = () => shadow(inspector).activeElement as HTMLElement | null;
+    const item = (id: string) => shadow(inspector).querySelector<HTMLElement>(`[data-node-id="${id}"]`);
+    inspector.selectedNodeId = 'name';
+    await waitUntil(() => item('name'));
+    const clear = [...shadow(inspector).querySelectorAll<HTMLElement>('[part="panel"] [part="action"]')].at(-1)!;
+    await focusByKeyboard(clear);
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => active()?.getAttribute('role') === 'treeitem', 'after clearing the selection');
+
+    item('name')!.focus();
+    target.document = view(1, { ...root, children: [root.children![0]!, secretNode] });
+    await waitUntil(() => !item('name'));
+    await inspector.updateComplete;
+    expect(active()?.dataset['nodeId']).to.equal('token');
+
+    inspector.target = undefined;
+    await inspector.updateComplete;
+    expect(active()?.getAttribute('part')).to.equal('panel');
+  });
+
+  it('goes to the next node that is left when several are removed at once', async () => {
+    const { inspector, target } = await setup();
+    const item = (id: string) => shadow(inspector).querySelector<HTMLElement>(`[data-node-id="${id}"]`);
+    const texts = (...ids: string[]): LyraGenNode => ({ ...root, children: ids.map((id) => ({ id, type: 'text', text: id })) });
+    inspector.selectedNodeId = 'name';
+    await waitUntil(() => item('name'));
+    target.document = view(1, texts('a', 'b', 'c', 'd', 'e'));
+    await waitUntil(() => item('e'));
+    item('c')!.focus();
+    target.document = view(2, texts('b', 'd', 'e'));
+    await waitUntil(() => !item('c'));
+    await inspector.updateComplete;
+    expect((shadow(inspector).activeElement as HTMLElement | null)?.dataset['nodeId']).to.equal('d');
+  });
+
+  it('leaves the focus outside the shadow root around the inspector', async () => {
+    const { inspector, target, wrapper } = await setup();
+    const outer = document.createElement('div');
+    const outside = document.createElement('input');
+    wrapper.append(outer, outside);
+    outer.attachShadow({ mode: 'open' }).append(inspector);
+    const item = (id: string) => shadow(inspector).querySelector<HTMLElement>(`[data-node-id="${id}"]`);
+    inspector.selectedNodeId = 'name';
+    await waitUntil(() => item('name'));
+    item('name')!.focus();
+    inspector.addController({ hostUpdated: () => { if (!item('name')) outside.focus(); } });
+    target.document = view(1, { ...root, children: [root.children![0]!, secretNode] });
+    await waitUntil(() => !item('name'));
+    await inspector.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
   it('formats event times in English under an undetermined or private-use language', async () => {
     const { inspector, target } = await setup();
     const Native = Intl.DateTimeFormat;

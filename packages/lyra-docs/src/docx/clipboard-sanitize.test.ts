@@ -166,6 +166,23 @@ test('sanitizeClipboardHtmlSync strips SVG, WebP, BMP, TIFF, malformed rasters a
   }
 });
 
+test('reports pasted pictures and oversized HTML that do not reach the document', async () => {
+  const png = `<img src="data:image/png;base64,${toBase64(pngFile())}">`;
+  const admitted = `<svg></svg><p data-docx-fragment="${toBase64(minimalValidDocx())}">Text</p>`;
+  for (const [name, html, expected] of [
+    ['text, links and an accepted picture', `<p>Text</p><a href="tel:1">Call</a>${png}`, 0],
+    ['a remote picture', '<p>Text</p><img src="https://example.test/a.png">', 1],
+    ['a vector drawing alone', '<svg></svg>', 1],
+    ['more HTML than the limit', 'x'.repeat(64 * 1024 * 1024 + 1), 1],
+    ['a document fragment that brings its own pictures', admitted, 0],
+    ['a refused document fragment', '<svg></svg><p data-docx-fragment="AAAA">Text</p>', 1],
+  ] as const) {
+    let reports = 0;
+    await sanitizeClipboardHtml(html, undefined, parser, () => { reports++; });
+    assert.equal(reports, expected, name);
+  }
+});
+
 test('sanitizeClipboardHtml admits valid data-docx-fragment ZIPs and strips hostile or malformed fragments', async () => {
   const validHtml = `<div data-docx-fragment="${toBase64(minimalValidDocx())}" data-docx-fragment-end="open">Safe fragment</div>`;
   assert.equal(hasDocxFragmentAttribute(validHtml), true);

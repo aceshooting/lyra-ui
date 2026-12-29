@@ -962,7 +962,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     // Expanding (by any route, including a direct `expanded` write) or a refreshed `item` renders
     // new child rows that start without hierarchy context. The owning tree supplies it.
     const { childRows, syncOwner } = this.ownerContext;
-    if (!childRows && (changed.has('expanded') || changed.has('item'))) syncOwner?.();
+    if (!childRows && (changed.has('expanded') || changed.has('item'))) syncOwner?.(changed.has('expanded') && !this.expanded ? this : undefined);
   }
 
   private syncDataExpansion(changed: PropertyValues): void {

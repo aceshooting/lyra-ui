@@ -30,12 +30,14 @@ it('reconciles reordered menu ownership with linear identity matching', async ()
   expect(comparisons).to.be.at.most(items.length * 4);
 });
 
-it('repairs a disabled final menu item with linear matching and chooses the first earlier survivor', async () => {
+it('repairs a disabled final menu item with linear matching and chooses the nearest survivor', async () => {
   const { model, items } = await mount();
   model.activeIndex = items.length - 1;
   items.at(-1)!.disabled = true;
   const comparisons = measureElementArrayLookups(items, () => model.onItemStateChange());
-  expect(model.activeIndex).to.equal(0);
-  expect(items.map(item => item.tabIndex)).to.deep.equal(items.map((_, index) => index === 0 ? 0 : -1));
+  expect(model.activeIndex).to.equal(items.length - 2);
+  expect(items.map(item => item.tabIndex)).to.deep.equal(items.map((_, index) => index === items.length - 2 ? 0 : -1));
   expect(comparisons).to.be.at.most(items.length * 4);
+  items.at(-2)!.remove();
+  await waitUntil(() => items.at(-3)!.tabIndex === 0, 'the item before a removed one takes over');
 });

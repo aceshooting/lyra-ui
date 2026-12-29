@@ -5,6 +5,7 @@ import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
 import { exportCanvas } from '@aceshooting/lyra-live/live-chat-export.js';
+import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import { tableFromResult } from '@aceshooting/lyra-live/live-chat-turns.js';
 import { doneEvent, fakeTransport, loadDeferredParts, sendAndWait, serverConfig, settle, waitFor } from './fake-transport.js';
 
@@ -69,6 +70,67 @@ describe('lr-live-chat export', () => {
     const files = await downloads(async () => {
       const refused = await exportCanvas('json', null, sparse, 'en', document).then(() => false, () => true);
       expect(refused).to.equal(true);
+    });
+    expect(files.length).to.equal(0);
+  });
+
+  it('refuses the whole file when the dashboard is too large or unreadable, also beside a data table', async () => {
+    const rows = Array.from({ length: 200_001 }, () => ({ a: 1 }));
+    const files = await downloads(async () => {
+      for (const displayed of [{ root: { id: 'big', type: 'table', props: { columns: [{ key: 'a', header: 'A' }], rows } } }, {}]) {
+        const view = { exportDisplayedView: () => displayed, acceptedView: {} };
+        expect(await exportCanvas('csv', view as never, table, 'en', document).then(() => false, () => true)).to.equal(true);
+      }
+    });
+    expect(files.length).to.equal(0);
+  });
+
+  it('writes the data table beside a dashboard that shows nothing, and says so when there is nothing else', async () => {
+    const view = { acceptedView: {}, exportDisplayedView: () => undefined } as never;
+    const files = await downloads(async () => {
+      expect([
+        await exportCanvas('csv', view, table, 'en', document), await exportCanvas('json', view, table, 'en', document),
+        await exportCanvas('csv', view, undefined, 'en', document),
+      ]).to.deep.equal([true, true, false]);
+    });
+    expect(files.length).to.equal(2);
+    for (const { text } of files) expect(text).to.include('Mon');
+  });
+
+  it('takes the error of an export back after one that worked, and when the canvas changes', async () => {
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[board, doneEvent('Q', 'A')]] });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${liveDashboardCatalog} .transport=${transport} .exportFormats=${['png', 'csv']}></lr-live-chat>`);
+    await elementUpdated(element);
+    await sendAndWait(element, 'Q');
+    await waitFor(element, '[data-live-view]');
+    await waitUntil(() => (element.liveView as unknown as { acceptedView?: unknown } | null)?.acceptedView != null, 'view accepted', { timeout: 5000 });
+    await (element.liveView as unknown as { whenSettled(): Promise<unknown> }).whenSettled();
+    const error = () => element.shadowRoot!.querySelector('[part~="error"][data-code="failed"]');
+    const ask = (format: string) => element.shadowRoot!.querySelector('lr-export-button')!.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format }, bubbles: true, composed: true, cancelable: true }));
+    const files = await downloads(async () => {
+      ask('png');
+      await waitUntil(error, 'the failed export');
+      ask('csv');
+      await waitUntil(() => !error(), 'the export that worked');
+    });
+    expect(files.length).to.equal(1);
+    ask('png');
+    await waitUntil(error, 'the second failed export');
+    element.endpoint = '';
+    element.tools = [defineTool({ name: 'days', description: 'Days', inputSchema: { type: 'object', properties: {} }, run: async () => ({ columns: table.columns, rows: table.rows }) })];
+    expect((await element.runTool('days', {})).isError).to.not.equal(true);
+    await waitUntil(() => !error(), 'the changed canvas');
+  });
+
+  it('reports a requested file that cannot be written', async () => {
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[board, doneEvent('Q', 'A')]] });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .catalog=${liveDashboardCatalog} .transport=${transport} .exportFormats=${['png']}></lr-live-chat>`);
+    await elementUpdated(element);
+    await sendAndWait(element, 'Q');
+    await waitFor(element, '[data-live-view]');
+    const files = await downloads(async () => {
+      element.shadowRoot!.querySelector('lr-export-button')!.dispatchEvent(new CustomEvent('lr-export-request', { detail: { format: 'png' }, bubbles: true, composed: true, cancelable: true }));
+      await waitFor(element, '[part~="error"][data-code="failed"]');
     });
     expect(files.length).to.equal(0);
   });

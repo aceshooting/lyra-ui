@@ -262,6 +262,24 @@ test('syncSession clears openInProgress, openingFile and applies pending filenam
   ]);
 });
 
+test('the notice about left-out content goes away with the next change of the document', () => {
+  const at = (value: number, version: number, status = 'ready') => ({
+    status, activity: null, revision: { documentId: 'doc', value }, dirty: true, readOnly: false, composing: false,
+    formatting: { paragraphStyleId: null, alignment: null, fontFamily: null, fontSizePoints: null, color: null, bulletList: false, numberedList: false },
+    table: null, image: null, selection: { kind: 'caret', version }, commands: {}, error: null,
+  });
+  for (const [error, next, expected] of [
+    ['content-left-out', at(2, 0), null],
+    ['content-left-out', at(1, 1), 'content-left-out'],
+    ['read-only', at(2, 0), 'read-only'],
+  ] as const) {
+    const { i, stub } = editor({ session: session({ snapshot: () => next }), currentSnapshot: at(1, 0), editError: error } as never);
+    stub('emit', () => ({ defaultPrevented: false }));
+    (i['syncSession'] as () => void)();
+    assert.equal(i.editError, expected);
+  }
+});
+
 test('disconnectedCallback releases sinks before emitting lr-change so synchronous reconnect keeps fresh sinks', () => {
   const released: string[] = [];
   const freshPolite = { announce() {}, release() { released.push('fresh-polite'); } };

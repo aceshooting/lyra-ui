@@ -66,7 +66,7 @@ export const styles = css`
     font-size: var(--lr-gen-text-font-size, var(--lr-font-size-m));
     margin: var(--lr-gen-text-margin, 0);
   }
-  [part='loading'], [part='error'], [part='empty'] {
+  [part='loading'], [part='error'], [part='empty'], [part='limit'] {
     padding: var(--lr-space-m);
     margin: 0;
     color: var(--lr-color-text-quiet);

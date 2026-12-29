@@ -113,6 +113,7 @@ describe('generated view repeat', () => {
   const listDocument: LyraGenView = { version: '1', catalog: { id: 'queries', version: '1' }, surfaceId: 'list', revision: 0, root: { id: 'root', type: 'stack', children: [
     { id: 'list', type: 'stack', repeat: { items: '/hosts', key: '/name' }, children: [{ id: 'host', type: 'total', props: { value: 0 }, itemReads: { value: '/load' } }] },
   ] } };
+  const limitText = (element: LyraGenViewElement): string | undefined => element.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
   const ids = (element: LyraGenViewElement): string[] => [...element.shadowRoot!.querySelectorAll<HTMLElement>('[data-gen-id^="host@"]')].map(node => node.dataset['genId']!);
 
   it('renders one keyed item per live array entry and keeps element identity across reorder and updates', async () => {
@@ -165,6 +166,7 @@ describe('generated view repeat', () => {
     await waitUntil(() => element.status === 'ready');
     // Ten components: the page, the list and eight of its thirty rows.
     expect(ids(element).length).to.equal(8);
+    await waitUntil(() => limitText(element) === 'Only the first 8 items are shown.', 'the notice');
     element.liveData = hosts(2);
     await waitUntil(() => (element.elementForNode('host@sh7') as Total).value === 2);
     expect(warnings).to.deep.equal([[0, ['limit.components', '/root/children/0/repeat', 'warning']]]);
@@ -176,6 +178,75 @@ describe('generated view repeat', () => {
     expect(warnings).to.deep.equal([[0, ['limit.components', '/root/children/0/repeat', 'warning']]]);
     element.limits = undefined;
     await waitUntil(() => ids(element).length === 30);
+    await waitUntil(() => limitText(element) === undefined, 'nothing is left out any more');
+  });
+
+  it('says when a list has more items than a repeat shows, unless the author asked for fewer', async () => {
+    const hosts = (count: number) => ({ hosts: Array.from({ length: count }, (_, index) => ({ name: `h${index}`, load: 1 })) });
+    const limited = { ...listDocument, root: { ...listDocument.root, children: [{ ...listDocument.root.children![0]!, repeat: { ...listDocument.root.children![0]!.repeat!, max: 5 } }] } };
+    for (const [view, count, shown, text, maxComponents] of [
+      [listDocument, 201, 200, 'Only the first 200 items are shown.'],
+      [listDocument, 200, 200, undefined],
+      [limited, 201, 5, undefined],
+      [limited, 201, 5, undefined, 7],
+      [limited, 201, 4, 'Only the first 4 items are shown.', 6],
+    ] as const) {
+      const warnings: string[] = [];
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .liveData=${hosts(count)} .document=${view} .limits=${maxComponents ? { maxComponents } : undefined}
+        @lr-gen-warning=${(event: CustomEvent<LyraGenWarningDetail>) => warnings.push(...event.detail.diagnostics.map(item => item.path))}></lr-gen-view>`);
+      await waitUntil(() => element.status === 'ready' && limitText(element) === text);
+      expect(ids(element).length).to.equal(shown);
+      expect(warnings).to.deep.equal(text ? ['/root/children/0/repeat'] : []);
+    }
+  });
+
+  it('says nothing about a list that is not shown, and gives its room to the lists that are', async () => {
+    const data = (open: boolean) => ({ open, hosts: Array.from({ length: 30 }, (_, index) => ({ name: `h${index}`, load: 1 })) });
+    const repeated = (id: string, extra: Partial<LyraGenNode> = {}): LyraGenNode => ({ id, type: 'stack', repeat: { items: '/hosts', key: '/name' }, children: [{ id: `${id}-host`, type: 'total', props: { value: 0 } }], ...extra });
+    const open = { source: 'live', pointer: '/open', op: 'equals', value: true } as const;
+    const rows = (element: LyraGenViewElement, id: string): Element[] => [...element.shadowRoot!.querySelectorAll(`[data-gen-id^="${id}-host@"]`)];
+    for (const [name, first] of [
+      ['a hidden list', repeated('first', { visible: open })],
+      ['a list in a hidden part', { id: 'part', type: 'stack', visible: open, children: [repeated('first')] }],
+    ] as const) {
+      const warnings: string[] = [];
+      const view = { ...listDocument, root: { ...listDocument.root, children: [first, repeated('second')] } };
+      // One row of each list is counted already; the limit leaves room for 34 more.
+      const maxComponents = (first.id === 'part' ? 6 : 5) + 34;
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .liveData=${data(false)} .document=${view} .limits=${{ maxComponents }}
+        @lr-gen-warning=${(event: CustomEvent<LyraGenWarningDetail>) => warnings.push(...event.detail.diagnostics.map(item => item.path))}></lr-gen-view>`);
+      await waitUntil(() => element.status === 'ready');
+      expect([rows(element, 'first').length, rows(element, 'second').length], name).to.deep.equal([6, 30]);
+      expect([limitText(element), warnings.length], name).to.deep.equal([undefined, 0]);
+      const kept = rows(element, 'first')[0];
+      element.liveData = data(true);
+      await waitUntil(() => limitText(element) === 'Only the first 6 items are shown.', name);
+      expect([rows(element, 'first').length, rows(element, 'second').length], name).to.deep.equal([30, 6]);
+      expect(rows(element, 'first')[0] === kept, name).to.equal(true);
+      element.liveData = data(false);
+      await waitUntil(() => limitText(element) === undefined, name);
+    }
+  });
+
+  it('says nothing about a list whose component still loads or failed to load', async () => {
+    let finish!: (error?: Error) => void;
+    const hosts = { hosts: Array.from({ length: 201 }, (_, index) => ({ name: `h${index}`, load: 1 })) };
+    for (const error of [undefined, new Error('offline')]) {
+      const slow = createCatalog({ id: 'queries', version: '1', components: {
+        ...catalog.components,
+        slow: { tag: 'section', properties: {}, children: true, load: () => new Promise<void>((resolve, reject) => { finish = failure => { if (failure) reject(failure); else resolve(); }; }) },
+      } });
+      const view = { ...listDocument, root: { ...listDocument.root, children: [{ ...listDocument.root.children![0]!, type: 'slow' }] } };
+      const element = await fixture<LyraGenViewElement>(html`<lr-gen-view recovery="isolate" .catalog=${slow} .liveData=${hosts} .document=${view}></lr-gen-view>`);
+      const placeholder = (part: string): boolean => element.shadowRoot!.querySelector(`[data-gen-id="list"][part="${part}"]`) !== null;
+      await waitUntil(() => placeholder('loading'));
+      expect(limitText(element), 'loading').to.equal(undefined);
+      finish(error);
+      if (error) {
+        await waitUntil(() => placeholder('error'));
+        expect(limitText(element), 'failed').to.equal(undefined);
+      } else await waitUntil(() => limitText(element) === 'Only the first 200 items are shown.', 'loaded');
+    }
   });
 
   const list = listDocument.root.children![0]!;

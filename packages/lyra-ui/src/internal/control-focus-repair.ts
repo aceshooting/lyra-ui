@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { shadowFocusTarget } from './active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from './active-element.js';
+import { composedContains } from './composed-tree.js';
 import { isHtmlElement, isSvgElement } from './dom-guards.js';
 import { nearestFirst, repairUnavailableControlFocus } from './focus-navigation.js';
 
@@ -14,7 +15,7 @@ export interface ControlFocusRepairOptions {
   readonly siblings?: boolean;
   /**
    * For lists and views whose rows come and go: follows every focused shadow element, not only a
-   * button, and also repairs one that is hidden. Focus goes to the element itself when the render
+   * button, and a focused control in one of the host's slots, and also repairs one that is hidden. Focus goes to the element itself when the render
    * only moved it, then to the nearest survivor with the same first `part` name (its own container
    * first, then what is left of its row, then other rows), then to `extra(control)`, by default the
    * `base` part, which needs no `tabindex` of its own. Runs after `updated()`, so a target the host
@@ -27,13 +28,17 @@ export interface ControlFocusRepairOptions {
 export function holdFocus(container: HTMLElement): HTMLElement {
   if (!container.hasAttribute('tabindex')) {
     container.tabIndex = -1;
-    container.addEventListener('blur', () => container.removeAttribute('tabindex'), { once: true });
+    container.addEventListener('blur', () => {
+      // The component may have made it a lasting tab stop meanwhile.
+      if (container.getAttribute('tabindex') === '-1') container.removeAttribute('tabindex');
+    }, { once: true });
   }
   return container;
 }
 
 /** The elements with the focused one's `part`, in the order before the render. */
 interface Peers {
+  readonly document: Document;
   readonly selector: string | undefined;
   readonly before: readonly HTMLElement[];
   readonly index: number;
@@ -73,15 +78,22 @@ export class ControlFocusRepairController implements ReactiveController {
 
   hostUpdate(): void {
     this.rendering = true;
-    const active = shadowFocusTarget(this.host);
-    // Rows of a paged source follow their key through the source's own controller.
-    const followed = this.options.nearest && !active?.closest('[data-source-key]');
+    const rendered = shadowFocusTarget(this.host);
+    const active = rendered ?? (this.options.nearest ? this.slottedFocus() : null);
+    // Rows of a paged tree follow their key through the source's own controller.
+    const followed = this.options.nearest && !active?.closest('[role="treeitem"][data-source-key]');
     this.focused = isHtmlElement(active)
       ? followed || (!this.options.nearest && active.localName === 'button') ? active : undefined
       : followed && active && isSvgElement(active) ? active : undefined;
     // `parentNode`, not `parentElement`: a top-level shadow child's parent is the shadow root.
-    this.focusedParent = this.focused?.parentNode;
-    this.peers = this.options.nearest && this.focused ? this.readPeers(this.focused) : undefined;
+    this.focusedParent = rendered && this.focused?.parentNode;
+    this.peers = this.options.nearest && this.focused ? this.readPeers(this.focused, rendered !== null) : undefined;
+  }
+
+  /** The focused element of the page inside the host's slotted content. */
+  private slottedFocus(): Element | null {
+    const active = activeFocusFromHost(this.host);
+    return active !== this.host && composedContains(this.host, active) ? active : null;
   }
 
   hostUpdated(): void {
@@ -94,9 +106,12 @@ export class ControlFocusRepairController implements ReactiveController {
     if (this.peers) {
       const targets = this.nearestTargets(control, parent, this.peers);
       const options = { hidden: true, preventScroll: !this.peers.byKeyboard || !control.isConnected };
+      const { document } = this.peers;
       this.peers = undefined;
       // Focus handlers of the target may request an update, which must not start inside this one.
-      queueMicrotask(() => { repairUnavailableControlFocus(control, targets, options); });
+      queueMicrotask(() => {
+        if (this.host.isConnected && this.host.ownerDocument === document) repairUnavailableControlFocus(control, targets, options);
+      });
       return;
     }
     const siblings = parent && this.options.siblings !== false
@@ -108,11 +123,11 @@ export class ControlFocusRepairController implements ReactiveController {
     repairUnavailableControlFocus(control, [control, samePart.length === 1 ? samePart[0] : null, ...siblings, ...(this.extra?.(control as HTMLElement) ?? [])]);
   }
 
-  private readPeers(control: Element): Peers {
-    const part = control.getAttribute('part')?.trim().split(/\s+/)[0];
+  private readPeers(control: Element, rendered: boolean): Peers {
+    const part = rendered && control.getAttribute('part')?.trim().split(/\s+/)[0];
     const selector = part ? `[part~="${part}"]` : undefined;
     const before = selector ? [...this.host.shadowRoot!.querySelectorAll<HTMLElement>(selector)] : [];
-    return { selector, before, index: before.indexOf(control as HTMLElement), byKeyboard: control.matches(':focus-visible') };
+    return { document: this.host.ownerDocument, selector, before, index: before.indexOf(control as HTMLElement), byKeyboard: control.matches(':focus-visible') };
   }
 
   /** Lazy: nothing beyond the first step is looked up while the control keeps its focus. */

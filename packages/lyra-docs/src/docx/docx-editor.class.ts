@@ -6,7 +6,7 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '@aceshooti
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { nextId } from '@aceshooting/lyra-ui/utilities/a11y.js';
 import { loadDocumentControls } from './editor-controls.js';
-import { internalDocxLeaseActive, internalDocxParagraphIndexes, internalDocxPendingInput, setInternalDocxZoom } from './session-bridge.js';
+import { internalDocxLeaseActive, internalDocxParagraphIndexes, internalDocxPendingInput, onInternalDocxContentLeftOut, setInternalDocxZoom } from './session-bridge.js';
 import { DOCX_LIMITS } from './docx-limits.js';
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
 import type { DocxEditPreviewResult } from './edit-preview.js';
@@ -18,7 +18,7 @@ import type {
   DocxSelectionLease, DocxSession, DocxSnapshot, DocxSource, DocxImageDescription, DocxImageDirection, DocxImageSource,
   DocxInsertImageOptions, DocxCommandAvailability, DocxPaintDetail, DocxBatchStep, DocxBatchOptions, DocxBatchResult,
 } from './types.js';
-import { DOCX_EDITOR_STRINGS } from './strings.js';
+import { DOCX_EDITOR_SHARED_STRINGS, DOCX_EDITOR_STRINGS } from './strings.js';
 import { styles } from './docx-editor.styles.js';
 import { docxPaperTokens } from './docx-paper-tokens.styles.js';
 import { EditorTools, type ToolDocument, settleCommand, refused } from './editor-tools.js';
@@ -315,7 +315,7 @@ const emptyCommandRows: readonly never[] = Object.freeze([]);
  * @csspart keep-button - Cancels replacement of unsaved content.
  * @csspart document - Scrollable engine surface.
  * @csspart error - Localized load or save failure, naming size, external-content or unsupported-content refusals.
- * @csspart edit-error - Localized editing refusal.
+ * @csspart edit-error - Localized editing refusal, or notice that pasted content was left out.
  * @csspart status - Filename and current document state.
  * @csspart filename - The local file name or untitled fallback.
  * @csspart state - Current load, dirty or save state.
@@ -327,7 +327,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   static override styles = [LyraElement.styles, docxPaperTokens, styles];
 
   /** The editor's English defaults, after `strings` overrides and registered locales, resolved in one lookup. */
-  protected static readonly defaultStrings = DOCX_EDITOR_STRINGS;
+  protected static readonly defaultStrings = { ...DOCX_EDITOR_STRINGS, ...DOCX_EDITOR_SHARED_STRINGS };
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = { readOnly: 'readonly' };
@@ -364,7 +364,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   @state() private wasDisconnected = false;
   @state() private pendingAction: 'new' | 'open' | null = null;
   private dispatchingFileRequest = false;
-  @state() private editError: DocxRefusalCode | null = null;
+  @state() private editError: DocxRefusalCode | 'content-left-out' | null = null;
 
   private mount: HTMLDivElement | null = null;
   private hint: HTMLSpanElement | null = null;
@@ -616,6 +616,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         previous?.revision?.value !== next.revision?.value) {
       this.controllers.search?.invalidateResults();
       this.controllers.panels?.invalidateReports();
+      // A paste changes the document before it reports what it left out.
+      if (this.editError === 'content-left-out') this.editError = null;
     }
     this.emit('lr-change', { snapshot: next });
     // A listener that changed the state again has had the rest told for the newer state.
@@ -793,6 +795,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const session = created.value;
     this.session = session;
     this.unsubscribeSession = session.subscribe(() => this.syncSession());
+    onInternalDocxContentLeftOut(session, () => { this.editError = 'content-left-out'; this.announceEditError(); });
     this.syncSession();
     let result: DocxResult<DocxRevision>;
     try { result = await session.open(source, { signal }); }
@@ -1091,7 +1094,15 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     // A lost session reported `destroyed` once already; an edit it refuses afterwards is not a second loss.
     if (code === 'destroyed' && this.snapshot()?.status === 'destroyed') return;
     this.emit('lr-error', { code });
-    if (this.announcementsArmed) this.assertiveSink?.announce(this.localize('docxEditorEditUnavailable'));
+    this.announceEditError();
+  }
+
+  private editErrorMessage(): string {
+    return this.localize(this.editError === 'content-left-out' ? 'richTextEditorContentFiltered' : 'docxEditorEditUnavailable');
+  }
+
+  private announceEditError(): void {
+    if (this.announcementsArmed) this.assertiveSink?.announce(this.editErrorMessage());
   }
 
   /** Settles true only when the edit applied and the same editor, session and source still own it. */
@@ -1404,7 +1415,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         ${panels?.render() ?? nothing}
         <div part="document"><slot name="document"></slot>${overlays?.renderCharts() ?? nothing}${overlays?.renderImageHandles() ?? nothing}</div>
         ${hasError ? html`<p part="error">${this.errorMessage()}</p>` : nothing}
-        ${this.editError ? html`<p part="edit-error">${localize('docxEditorEditUnavailable')}</p>` : nothing}
+        ${this.editError ? html`<p part="edit-error">${this.editErrorMessage()}</p>` : nothing}
         <div part="status">
           <span part="filename">${this.filename ? html`<bdi>${this.filename}</bdi>` : localize('docxEditorUntitled')}</span>
           <span part="state">${status}</span>

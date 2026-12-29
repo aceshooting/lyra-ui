@@ -27,7 +27,8 @@ import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { OuterVirtualWindow } from '../../../internal/outer-virtual-window.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
@@ -363,6 +364,11 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     treeSourceSummary: LYRA_DEFAULT_treeSourceSummary,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this, () => [this.headerButton, this.renderRoot.querySelector<HTMLElement>('[part="item"][tabindex="0"]'), this.renderRoot.querySelector<HTMLElement>('[part="base"]')], { nearest: true });
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['items']);
@@ -613,6 +619,8 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private previousStatusById = new Map<string, TaskStatus>();
   private pendingReorder?: PendingTaskReorder;
   private pendingFocusId: string | null = null;
+  /** The task whose row the next render mounts for the focus, unless the focus goes elsewhere first. */
+  private focusAfterRender?: { readonly id: string; readonly mayFocus: () => boolean };
   private virtualItemHeight = 0;
   private readonly virtualWindow = new OuterVirtualWindow(this, {
     count: () => this.virtualCount,
@@ -652,7 +660,9 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.get('collapsed') === false && this.collapsed) {
+    // Without reordering, a row can no longer have the focus; what is inside it still can.
+    const rowLetsGo = changed.get('reorderable') === true && !this.reorderable && shadowFocusTarget(this)?.matches('[part="item"]');
+    if ((changed.get('collapsed') === false && this.collapsed) || rowLetsGo) {
       const body = this.renderRoot.querySelector('[part="body"]');
       if (body) repairComposedFocus(body, () => this.headerButton);
     }
@@ -683,6 +693,9 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       this.sourceHost.updateEffects();
       return;
     }
+    const target = this.focusAfterRender;
+    this.focusAfterRender = undefined;
+    if (target && this.rovingItemId === target.id && target.mayFocus()) this.focusItem(target.id);
     const virtualized = this.isVirtualized();
     if (virtualized) {
       this.virtualWindow.attach();
@@ -949,7 +962,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       if (index < start || index >= end) {
         this.rovingItemId = id;
         this.virtualWindow.start = Math.max(0, index - 4);
-        void this.updateComplete.then(() => { if (this.rovingItemId === id) this.focusItem(id); });
+        this.focusAfterRender = { id, mayFocus: captureFocusContinuity(this) };
         return;
       }
     }

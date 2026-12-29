@@ -13,12 +13,14 @@ const MAX_CSV = 50_000_000;
 type Table = Pick<DataExportTable, 'title' | 'columns' | 'rows'>;
 type Chart = Element & { snapshotPng(): Promise<string> };
 
-/** The tables to export. Throws for a result too large to be written in full. */
+/** The tables to export. Throws for a dashboard or a result that cannot be written in full. */
 function tables(view: LiveViewElement | null, table: LiveDataTable | undefined): Table[] {
   const out: Table[] = [];
   if (view?.acceptedView) {
     const exported = exportViewData(view);
     if (exported.ok) out.push(...exported.value.map(({ title, columns, rows }) => ({ title, columns, rows })));
+    // A dashboard that shows nothing has no tables; any other one must not be missing without a word.
+    else if (exported.diagnostics.some(({ code }) => code !== 'export.state')) throw new Error('dashboard cannot be exported');
   }
   if (table) {
     // The canvas shows the start of a large result; the file holds all of it.

@@ -20,7 +20,7 @@ export type { KnowledgeSource } from '../knowledge-base/knowledge-base.class.js'
 import type { IngestionQueueSource, IngestionQueueItem, LyraIngestionQueue } from '../ingestion-queue/ingestion-queue.class.js';
 export type { IngestionQueueItem } from '../ingestion-queue/ingestion-queue.class.js';
 import { styles } from './knowledge-base-admin.styles.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -220,7 +220,8 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
 
   private readonly idPrefix = nextId('knowledge-base-admin');
   private readonly slotPresence = new SlotPresenceController(this);
-  private focusSourcesAfterUpdate = false;
+  /** Whether the active tab may still take the focus of what this update unmounts. */
+  private focusTabAfterUpdate?: () => boolean;
 
   private tabId(tab: KnowledgeBaseAdminTab): string {
     return `${this.idPrefix}-${tab}-tab`;
@@ -249,16 +250,13 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     this.pendingInvalidTabCorrection = false;
     const unavailableIngestion =
       this.withoutIngestion && this.activeTab === 'ingestion';
-    // Hiding ingestion unmounts its tab and panel: focus on either moves to the Sources tab.
-    if (this.withoutIngestion && changed.has('withoutIngestion')) {
-      const active = shadowFocusTarget(this);
-      if (active && (active.id === this.tabId('ingestion') ||
-          this.shadowRoot?.getElementById(this.panelId('ingestion'))?.contains(active)))
-        this.focusSourcesAfterUpdate = true;
-    }
+    const focused = shadowFocusTarget(this);
+    const focusedPanel = focused?.closest('[role="tabpanel"]');
+    // Hiding ingestion also unmounts its tab, and another tab unmounts the shown panel.
+    if ((this.withoutIngestion && focused?.id === this.tabId('ingestion')) ||
+      (focusedPanel && focusedPanel.id !== this.panelId(this.activeView)) ||
+      ((invalidTab || unavailableIngestion) && focused?.matches('[role="tab"]'))) this.focusTabAfterUpdate = captureFocusContinuity(this);
     if (!invalidTab && !unavailableIngestion) return;
-    this.focusSourcesAfterUpdate ||=
-      shadowFocusTarget(this)?.matches('[role="tab"]') ?? false;
     this.activeTab = 'sources';
     this.scheduleAfterUpdate(() => {
       if (this.activeTab === 'sources') this.emit('lr-tab-change', { value: 'sources', activeTab: 'sources' });
@@ -309,10 +307,11 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.inputAnnouncements.announcePolite(notice);
     this.lastInputNotice = notice;
     this.inputNoticeMounted = true;
-    if (!this.focusSourcesAfterUpdate) return;
-    this.focusSourcesAfterUpdate = false;
+    const mayFocus = this.focusTabAfterUpdate;
+    this.focusTabAfterUpdate = undefined;
+    if (!mayFocus?.()) return;
     this.shadowRoot
-      ?.querySelector<HTMLButtonElement>(`#${this.tabId('sources')}`)
+      ?.querySelector<HTMLButtonElement>(`#${this.tabId(this.activeView)}`)
       ?.focus();
   }
 

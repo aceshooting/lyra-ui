@@ -9,7 +9,7 @@
 - **Release history** `@aceshooting/lyra-gen` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 7 custom properties — see `packages/lyra-gen/custom-elements.json`
+- **Themeable via** 19 parts, 7 custom properties — see `packages/lyra-gen/custom-elements.json`
 - [Shared guides](../index.md#library-wide-topics)
 
 ---

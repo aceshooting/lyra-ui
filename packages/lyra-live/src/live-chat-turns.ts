@@ -40,6 +40,8 @@ export interface LiveTurnView {
   turnsLeft?: number;
   /** The reply stopped at the output limit. */
   cut?: boolean;
+  /** The history kept only a part of this turn. */
+  truncated?: boolean;
 }
 
 /** A tabular tool result shown in the live dashboard. */
@@ -53,8 +55,14 @@ export interface LiveDataTable {
   limited?: { rows: number; columns: number; result: JsonValue };
 }
 
-/** Localize a key of `LYRA_LIVE_STRINGS`, filling `{placeholders}` from `values`. */
-export type LiveTranslate = (key: LyraLiveStringKey, values?: Record<string, string | number>) => string;
+/** Messages that Lyra UI already has, with its translations. */
+export const LIVE_SHARED_STRINGS = Object.freeze({
+  terminalOutputTruncated: 'Some output was omitted because it exceeded the size limit.',
+  treeLimit: 'Only the first {count} items are shown.',
+});
+
+/** Localize a key of `LYRA_LIVE_STRINGS` or `LIVE_SHARED_STRINGS`, filling `{placeholders}` from `values`. */
+export type LiveTranslate = (key: LyraLiveStringKey | keyof typeof LIVE_SHARED_STRINGS, values?: Record<string, string | number>) => string;
 
 const MAX_STEPS = 32;
 const MAX_TABLE_ROWS = 200;
@@ -169,7 +177,7 @@ export interface TranscriptOptions {
 }
 
 /** The strings of a turn; a turn renders again when one of them changes, as when a language loads late. */
-const TURN_KEYS: readonly LyraLiveStringKey[] = [...Object.values(STEP_KEYS), 'liveToolSteps', 'liveToolStatus', 'liveUsage', 'liveUsageBrowser', 'liveTurnsLeft', 'liveWorking', 'liveReplyCut'];
+const TURN_KEYS: readonly Parameters<LiveTranslate>[0][] = [...Object.values(STEP_KEYS), 'liveToolSteps', 'liveToolStatus', 'liveUsage', 'liveUsageBrowser', 'liveTurnsLeft', 'liveWorking', 'liveReplyCut', 'terminalOutputTruncated'];
 
 const LIST_FORMATS = new Map<string, Intl.ListFormat>();
 
@@ -220,11 +228,12 @@ function renderTurn(turn: LiveTurnView, o: TranscriptOptions): TemplateResult {
   const waiting = running && !turn.reply;
   return staticHtml`
     <${chatMessageTag} class="message" message-role="user" actions-placement="outside" data-turn=${turn.id} .strings=${o.strings}><span class="text" dir="auto">${turn.prompt}</span>${renderCopy(turn.prompt, o.strings)}</${chatMessageTag}>
-    ${turn.reply || turn.steps.length || running
+    ${turn.reply || turn.steps.length || running || turn.truncated
       ? staticHtml`<${chatMessageTag} class="message" message-role="assistant" actions-placement="outside" without-announcements status=${running ? 'streaming' : 'sent'} data-turn=${turn.id} .strings=${o.strings}>
           ${renderSteps(turn, o)}
           ${turn.reply ? html`<span class="text" dir="auto">${turn.reply}</span>` : nothing}
           ${turn.cut ? html`<p class="status" data-cut>${o.t('liveReplyCut')}</p>` : nothing}
+          ${turn.truncated ? html`<p class="status" data-truncated>${o.t('terminalOutputTruncated')}</p>` : nothing}
           ${running && turn.tool ? html`<p class="status">${o.t('liveToolStatus', { tool: o.label(turn.tool) })}</p>` : nothing}
           ${waiting ? staticHtml`<${typingIndicatorTag} class="working" label=${o.t('liveWorking')} .strings=${o.strings}></${typingIndicatorTag}>` : nothing}
           ${renderUsage(turn, o)}

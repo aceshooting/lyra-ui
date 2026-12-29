@@ -297,6 +297,14 @@ describe('lr-ebook-viewer hardening', () => {
       '<circle r="1"><animate attributeName="r" values="1;9"></animate><set attributeName="opacity" to="0"></set></circle>',
       '<path style="fill:url(#g);stroke:none;marker-end:url(#m);filter:url(#f)" d="M0 0L9 9"></path>',
     ]) expect(shown(shape).innerHTML, shape).to.equal(shape);
+    const beside = (depth: number, style: string): Element => shown(`${chain(depth, (level) => `<rect mask="url(#s${level})"/>`).replace(/<\/defs>.*/, '</defs>')}</svg><p style="${style}">Text</p><svg xmlns="http://www.w3.org/2000/svg">`).ownerDocument.body;
+    expect([3, 18].map((depth) => beside(depth, `mask: url(#s${depth})`).querySelectorAll('mask').length), 'text beside a drawing').to.deep.equal([3, 0]);
+    for (const [style, left] of [
+      ['mask: url(other.svg#m); color: red', 'color: red;'], ["filter: url(' #s0'); color: red", 'color: red;'], ['clip-path: url(about:srcdoc#s0); color: red', 'color: red;'], ['marker: url(other.svg#k); marker-end: none', 'marker-end: none;'],
+      ['mask-image: url(&quot;star.png&quot;);', 'mask-image: url("star.png");'], ...['filter: blur(1px);', 'color: var(--ink);', 'mask: url("star.png") center / contain no-repeat;', 'cursor: url("hand.png") 2 2, auto;', 'mask-image: image-set("a.png" 1x, "b.png" 2x);',
+        'mask-image: image-set(url("a.png") 1x, url("b.png") 2x);', 'mask-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'/%3E"), linear-gradient(#000, transparent);',
+        'clip-path: path("M 0 0 L 10 10 Z");', 'clip-path: shape(from 0px 0px, line to 10px 0px, close);'].map((kept) => [kept.replaceAll('"', '&quot;'), kept] as const),
+    ] as const) expect(beside(1, style).querySelector('p')!.getAttribute('style'), style).to.equal(left);
   });
 
   it('drops a link destination that the author of a chapter recorded, whatever its spelling', async () => {

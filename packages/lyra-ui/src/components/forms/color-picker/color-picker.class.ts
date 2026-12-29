@@ -12,6 +12,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { live } from 'lit/directives/live.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import type { Placement } from '@floating-ui/dom';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -669,6 +670,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   private overlayHandle?: OverlayHandle;
   private restoreFocusOnClose = true;
   private hadFocusInPanel = false;
+  /** Whether this update turned an inline picker into a popup, which hides an editor that had focus. */
+  private leftInline = false;
   private escapeClosing = false;
   private readonly lightDismiss = new DocumentPointerListener(this, (event) => this.onDocumentPointerDown(event));
   private eyeDropperAbort?: AbortController;
@@ -681,6 +684,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   constructor() {
     super();
+    repairControlFocusOnUpdate(this, () => [this.renderRoot.querySelector<HTMLElement>('[part="input"]'), this.leftInline ? this.triggerEl() : null], { nearest: true });
     new GlassScrollLayer(this, '[part~="panel"]', () => !this.inline && this.open);
     // Removing the focused editor can dispatch focusout while Lit is committing the close.
     this.addEventListener('focusout', () => queueMicrotask(() => this.requestUpdate()));
@@ -844,6 +848,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   protected override updated(changed: PropertyValues): void {
     // Let the mixin revalidate readonly changes to avoid spurious invalid events.
     super.updated(changed);
+    this.leftInline = changed.has('inline') && !this.inline;
     this.syncExternalDescription();
     if (changed.has('open')) {
       const suppressClose = !this.open && this.suppressDisconnectedClose;

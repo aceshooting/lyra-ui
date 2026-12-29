@@ -2913,7 +2913,7 @@
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsElement": {
-      "hash": "f0999cb1a4c3ac1e52d7511e24c425675c4ace7cd58da9d8c761dc363fb86e32",
+      "hash": "6c307e9fb8528d039ee99e10e9c8e15c1a09a08e7fe62ef7df1119dfdae91303",
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsTab": {
@@ -3193,7 +3193,7 @@
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewElement": {
-      "hash": "0abe473fc60ef7c45183a1dc86d7a974ae7b67fd576bd7fe5a0ba41a5f9ad102",
+      "hash": "32c4d37982f589e2b6701e71cf78bd4b928321b424865d1d5f96d6f0930ead41",
       "profile": "supported"
     },
     "gen-view.class.d.ts#LyraGenViewEventMap": {

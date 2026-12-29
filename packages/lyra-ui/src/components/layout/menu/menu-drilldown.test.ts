@@ -146,6 +146,14 @@ describe('lr-menu submenu-layout="drilldown"', () => {
     await waitUntil(() => focused() === 'move', `focus is on "${focused()}"`);
   });
 
+  it('goes to a new item when every item is replaced under an open level', async () => {
+    const root = await mount();
+    await focusByKeyboard(one(root, 'share'));
+    await press('Enter', 'email');
+    one(root, 'root').replaceChildren(...['new-a', 'new-b'].map((id) => Object.assign(document.createElement('lr-menu-item'), { id, textContent: id })));
+    await waitUntil(() => focused() === 'new-b', `focus is on "${focused()}"`);
+  });
+
   it('leaves focus outside alone, and Tab enters the open level', async () => {
     const root = await mount(`<button id="before">Before</button>${MENU(DRILL)}<button id="after">After</button>`);
     await focusByKeyboard(one(root, 'before'));

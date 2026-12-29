@@ -14,6 +14,7 @@ import {
   requestFrame,
   staticDefinitionsIn,
   type ComputationEntry,
+  type CutRepeat,
   type LoadState,
   type PreparedNode,
   type RenderInputs,
@@ -90,6 +91,8 @@ function reusePrepared(
   return { record: previous, next: previous, loading, fresh: false, children: [], canAssemble: false };
 }
 
+const MAX_REPEAT_ITEMS = 200;
+
 /**
  * Instantiate a repeat template once per keyed item, `room` items at most (`cut` when there are
  * more); ids are `<template id>@<encoded key>`, which no declared id can equal.
@@ -99,7 +102,7 @@ function expandRepeat(
   node: LyraGenNode,
   template: LyraGenNode,
   room: number,
-): { readonly nodes: readonly LyraGenNode[]; readonly cut: boolean } {
+): { readonly nodes: readonly LyraGenNode[]; readonly cut?: CutRepeat['by'] } {
   const repeat = node.repeat!;
   const items = ctx.live.acceptItems(
     node.id,
@@ -109,11 +112,9 @@ function expandRepeat(
         ? readPointer(ctx.queries.get(node.id)?.value ?? {}, repeat.items)
         : ctx.live.read(ctx.liveData, repeat.items),
   );
-  const limit = Math.min(200, repeat.max ?? 200);
   const seen = new Set<string>();
   const expanded: LyraGenNode[] = [];
   for (const item of items) {
-    if (expanded.length >= limit) break;
     const key = readPointer(item, repeat.key);
     if (!key.ok) continue;
     const value = key.value;
@@ -123,7 +124,10 @@ function expandRepeat(
         ? `s${[...value].map(char => /[A-Za-z0-9.-]/u.test(char) ? char : `_${char.codePointAt(0)!.toString(16).padStart(6, '0')}`).join('')}`
         : undefined;
     if (encoded === undefined || seen.has(encoded)) continue;
-    if (expanded.length >= room) return { nodes: expanded, cut: true };
+    // An authored `max` is a choice, not a loss.
+    if (expanded.length === repeat.max) return { nodes: expanded };
+    if (expanded.length >= room) return { nodes: expanded, cut: 'components' };
+    if (expanded.length >= MAX_REPEAT_ITEMS) return { nodes: expanded, cut: 'items' };
     seen.add(encoded);
     const clone = (child: LyraGenNode): LyraGenNode => {
       const id = `${child.id}@${encoded}`;
@@ -132,7 +136,7 @@ function expandRepeat(
     };
     expanded.push(clone(template));
   }
-  return { nodes: expanded, cut: false };
+  return { nodes: expanded };
 }
 
 export function applyPreparedNode(ctx: GenViewPrepareContext, prepared: PreparedNode): void {
@@ -369,12 +373,28 @@ export function* prepareTree(ctx: GenViewPrepareContext, root: LyraGenNode, chan
   ctx.setItemValues(items);
   // Every module the view needs starts loading now, not only once the component around it has rendered.
   if (!changes) for (const definition of definitionsIn(root, node => ctx.definitionOf(node))) ctx.load(definition);
-  const pending: { nodes: readonly LyraGenNode[]; index: number; parent?: PreparedNode }[] = [{ nodes: [root], index: 0 }];
+  const pending: { nodes: readonly LyraGenNode[]; index: number; shown: boolean; parent?: PreparedNode }[] = [{ nodes: [root], index: 0, shown: true }];
+  // Hidden repeats come last: they get the room that the shown ones leave, and are not reported.
+  const hiddenRepeats: PreparedNode[] = [];
   // Validation counted every declared node, each repeat template once. Further items use what is left.
   let spare: number | undefined;
-  let cut: LyraGenNode | undefined;
-  while (pending.length) {
-    const entry = pending[pending.length - 1]!;
+  let cut: CutRepeat | undefined;
+  const pushChildren = (parent: PreparedNode, shown: boolean): void => {
+    const { node } = parent.next;
+    let nodes = node.children!;
+    if (node.repeat) {
+      const size = countNodes(nodes[0]!);
+      spare ??= ctx.resolvedLimits.maxComponents - countNodes(root);
+      const expanded = expandRepeat(ctx, node, nodes[0]!, 1 + Math.floor(spare / size));
+      spare -= (expanded.nodes.length - 1) * size;
+      if (expanded.cut && shown) cut ??= { node, count: expanded.nodes.length, by: expanded.cut };
+      nodes = expanded.nodes;
+    }
+    pending.push({ nodes, index: 0, shown, parent });
+  };
+  while (pending.length || hiddenRepeats.length) {
+    const entry = pending[pending.length - 1];
+    if (!entry) { pushChildren(hiddenRepeats.shift()!, false); continue; }
     if (entry.index === entry.nodes.length) { pending.pop(); continue; }
     const node = entry.nodes[entry.index++]!;
     const prepared = (changes && reusePrepared(ctx, node, changes, entry.parent)) ?? prepareNode(ctx, node, entry.parent);
@@ -382,16 +402,11 @@ export function* prepareTree(ctx: GenViewPrepareContext, root: LyraGenNode, chan
     entry.parent?.children.push(prepared);
     ordered.push(prepared);
     records.set(node.id, prepared.record);
-    let children = node.children;
-    if (node.repeat && children?.[0]) {
-      const size = countNodes(children[0]);
-      spare ??= ctx.resolvedLimits.maxComponents - countNodes(root);
-      const expanded = expandRepeat(ctx, node, children[0], 1 + Math.floor(spare / size));
-      spare -= (expanded.nodes.length - 1) * size;
-      if (expanded.cut) cut ??= node;
-      children = expanded.nodes;
+    if (prepared.next.ready && node.children?.length) {
+      const shown = entry.shown && !prepared.next.hidden;
+      if (node.repeat && !shown) hiddenRepeats.push(prepared);
+      else pushChildren(prepared, shown);
     }
-    if (prepared.next.ready && children?.length) pending.push({ nodes: children, index: 0, parent: prepared });
     yield;
   }
   const commits: PreparedNode[] = [];

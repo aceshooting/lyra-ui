@@ -543,9 +543,13 @@ test('paste and drop handlers sanitize HTML synchronously and asynchronously whi
 
     // Ordinary HTML paste without docx fragment is cleaned at once and inserted before the next task.
     const htmlPaste = makeClipboardEvent('paste', { 'text/plain': 'hi', 'text/html': '<svg></svg><p>hi</p>' });
+    const events: string[] = [];
+    const stop = port.subscribe(event => { events.push(event); });
     h.child.dispatchEvent(htmlPaste);
     assert.equal(htmlPaste.defaultPrevented, true);
     await inserted();
+    assert.deepEqual(events.filter(event => event === 'content-left-out'), ['content-left-out'], 'the drawing was not inserted');
+    stop();
     assert.equal(pasted.length, 1);
     assert.equal(pasted[0]!.kind, 'prepared');
     assert.equal(pasted[0]!.html?.includes('<svg'), false);

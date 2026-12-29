@@ -396,7 +396,8 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   }
 
   protected override isDisabledByOwner(): boolean {
-    return Boolean(this.currentGroup()) && this._groupDisabled;
+    // The flag first: it is almost always unset, and every validity pass asks several times.
+    return this._groupDisabled && Boolean(this.currentGroup());
   }
 
   protected override reportsRequired(): boolean {
@@ -436,7 +437,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
 
   /** Whether the radio counts as required: its own `required`, or the `required` state projected by its owning group. */
   get effectiveRequired(): boolean {
-    return this.required || (this.currentGroup() ? this._groupRequired : false);
+    return this.required || (this._groupRequired && Boolean(this.currentGroup()));
   }
   /** Name used by the owning aggregate group without rewriting this option's authored `name`. */
   get effectiveName(): string {
@@ -486,7 +487,6 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       this.requestUpdate();
     });
     this.addEventListener('slotchange', this.onAdornmentSlotChange);
-    this.updateValidity();
     this.group();
     this.syncStandaloneRadios();
   }

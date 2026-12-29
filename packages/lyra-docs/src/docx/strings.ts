@@ -279,3 +279,9 @@ export const DOCX_EDITOR_STRINGS = Object.freeze({
   docxEditorReplaced: 'Match replaced',
   docxEditorEditUnavailable: 'This edit is unavailable for the current selection or document.',
 });
+
+/** Messages that Lyra UI already has, with its translations. */
+export const DOCX_EDITOR_SHARED_STRINGS = Object.freeze({
+  richTextEditorContentFiltered: 'Some content was removed because the editor does not support it.',
+  treeLimit: 'Only the first {count} items are shown.',
+});

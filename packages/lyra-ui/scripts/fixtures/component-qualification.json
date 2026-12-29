@@ -15178,7 +15178,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1246,
+              "line": 1251,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25050,6 +25050,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-drilldown.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
+          "src/components/layout/menu/menu-focus-after-removal.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
@@ -42561,7 +42562,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 705,
+              "line": 712,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43865,6 +43866,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-drilldown.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
+          "src/components/layout/menu/menu-focus-after-removal.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
@@ -44086,6 +44088,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-drilldown.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
+          "src/components/layout/menu/menu-focus-after-removal.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
@@ -44305,6 +44308,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-drilldown.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
+          "src/components/layout/menu/menu-focus-after-removal.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
@@ -56085,6 +56089,7 @@
           "src/components/forms/radio/radio-remediation.test.ts",
           "src/components/forms/radio/radio-rendering-a11y.test.ts",
           "src/components/forms/radio/radio-select-request.test.ts",
+          "src/components/forms/radio/radio-settle.test.ts",
           "src/components/forms/radio/radio-touch-and-forced-colors.test.ts",
           "src/components/forms/radio/radio.test.ts"
         ],
@@ -56284,6 +56289,7 @@
           "src/components/forms/radio/radio-remediation.test.ts",
           "src/components/forms/radio/radio-rendering-a11y.test.ts",
           "src/components/forms/radio/radio-select-request.test.ts",
+          "src/components/forms/radio/radio-settle.test.ts",
           "src/components/forms/radio/radio-touch-and-forced-colors.test.ts",
           "src/components/forms/radio/radio.test.ts"
         ],
@@ -56483,6 +56489,7 @@
           "src/components/forms/radio/radio-remediation.test.ts",
           "src/components/forms/radio/radio-rendering-a11y.test.ts",
           "src/components/forms/radio/radio-select-request.test.ts",
+          "src/components/forms/radio/radio-settle.test.ts",
           "src/components/forms/radio/radio-touch-and-forced-colors.test.ts",
           "src/components/forms/radio/radio.test.ts"
         ],
@@ -60226,7 +60233,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor.class.ts",
-              "line": 172,
+              "line": 173,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

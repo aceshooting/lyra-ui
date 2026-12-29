@@ -123,4 +123,21 @@ describe('lr-task-list virtual rows that can be reordered', () => {
     }
     expect(stops(el)).to.deep.equal(['t40']);
   });
+
+  it('leaves the focus elsewhere when it moved on while the last row waits for its render', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
+      <lr-task-list reorderable .maxNodes=${5_000} .items=${items(1_500)}></lr-task-list><input aria-label="Other"></div>`);
+    const el = scroller.querySelector('lr-task-list')!;
+    const other = scroller.querySelector('input')!;
+    await el.updateComplete;
+    const first = item(el, 't0') as HTMLElement;
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, composed: true, cancelable: true }));
+    other.focus({ preventScroll: true });
+    expect(item(el, 't1499') === null).to.equal(true);
+    await el.updateComplete;
+    expect(item(el, 't1499') !== null).to.equal(true);
+    await twoFrames();
+    expect(document.activeElement === other).to.equal(true);
+  });
 });

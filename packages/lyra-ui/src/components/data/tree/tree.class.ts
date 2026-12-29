@@ -34,7 +34,8 @@ import type { LyraTreeItem } from './tree-item.class.js';
 
 // Keep the public exports here. Shared types live in tree-types to avoid a cycle with tree-item.
 import type { TreeBadge, LyraTreeNodeData, LyraTreePointerReorderDetail, TreeSelection } from './tree-types.js';
-import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement, isFocusLost } from '../../../internal/active-element.js';
+import { rendersAsFocusTarget } from '../../../internal/focus-candidates.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   EMPTY_TREE_DATA,
@@ -128,7 +129,7 @@ export interface LyraTreeEventMap {
 const TREE_SELECTIONS = new Set<TreeSelection>(['single', 'multiple', 'leaf', 'leaf-multiple']);
 
 /** Attributes that remove an item (and its subtree) from navigation; see `isExcludedWithin()`. */
-const EXCLUSION_ATTRIBUTES: ReadonlySet<string> = new Set(['inert', 'hidden', 'aria-hidden']);
+const EXCLUSION_ATTRIBUTES: ReadonlySet<string> = new Set(['inert', 'hidden', 'aria-hidden', 'disabled']);
 
 /**
  * `<lr-tree>` — an expand/collapse hierarchy for graph/document navigation.
@@ -503,6 +504,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   /** Set when the child observer reports an `inert`, `hidden` or `aria-hidden` mutation, consumed by
    *  `resolveActiveFromDom()`'s focus repair below. */
   private exclusionMutationPending = false;
+  /** Where the active row was before it was removed or excluded, to go on beside that place. */
+  private vacated?: { readonly next: Node | null; readonly scope: Node };
   /** Set on reconnection: the roving target is re-derived from the DOM without any focus repair. */
   private rovingResolvePending = false;
   /** Root-level `<lr-tree-item>` ancestors whose subtree had a `selected`/`disabled`/`inert`/
@@ -790,6 +793,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       get activeNode() { return host.activeNode; },
       set activeNode(value) { host.activeNode = value; },
       get lastFocusedNodeId() { return host.lastFocusedNodeId; },
+      get vacated() { return host.vacated; },
+      set vacated(value) { host.vacated = value; },
       get pendingFocusId() { return host.pendingFocusId; },
       set pendingFocusId(value) { host.pendingFocusId = value; },
       get exclusionMutationPending() { return host.exclusionMutationPending; },
@@ -879,6 +884,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   }
 
   private onTreeFocusIn = (e: FocusEvent): void => {
+    // Whatever takes the focus meanwhile keeps it, also a row of a tree inside this one.
+    this.pendingFocusId = null;
     if (!this.ownsEvent(e)) return;
     const path = e.composedPath();
     if (this.window && path[0] === e.currentTarget) {
@@ -955,7 +962,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }
     if (changed.has('data') || this.dataSyncPending) {
       this.dataSyncPending = false;
-      const focusedId = focused?.nodeId ?? null;
+      // The last authored row took its focus with it before the data came back.
+      const focusedId = focused?.nodeId ?? (this.exclusionMutationPending && this.activeId === this.lastFocusedNodeId &&
+        isFocusLost(activeFocusFromHost(this), this.ownerDocument) ? this.activeId : null);
       if (this.window) this.syncWindow(this.window);
       else this.syncNodes();
       const activeItem = this.activeId ? this.findItem(this.data, this.activeId) : undefined;
@@ -970,11 +979,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       // Both removal and reordering drop DOM focus, including moves by nested repeat() calls.
       // Restore the original row if it survived, otherwise use the new active row.
       this.pendingFocusId =
-        focused == null
-          ? null
-          : focusedId != null && this.findItem(this.data, focusedId)
-            ? focusedId
-            : this.activeId;
+        focusedId == null || this.findItem(this.data, focusedId)
+          ? focusedId
+          : this.activeId ?? focusedId;
       // Follow automatic focus repair only if the refresh displaced the reveal's own starting row.
       const reveal = this.bulkHostView?.latestReveal;
       if (reveal?.originId === focusedId) reveal.originId = this.pendingFocusId;
@@ -1076,7 +1083,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     if (closedBy) {
       const node = closedBy as LyraTreeItem;
       if (this.activeId !== node.nodeId && this.isNavigable(node) && this.subtreeHasId(node, this.activeId)) {
-        this.setActiveNode(node);
+        this.retreatTo(node);
       }
     }
     if (this.window) {
@@ -1191,7 +1198,19 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     })
       .filter((record) => !this.window || this.window.relevant(record) || this.isOwnIcon(record.target));
     if (records.length === 0) return;
-    if (records.some((record) => EXCLUSION_ATTRIBUTES.has(record.attributeName!))) this.exclusionMutationPending = true;
+    for (const record of records) {
+      const excluded = EXCLUSION_ATTRIBUTES.has(record.attributeName!);
+      const gone = excluded ? [record.target] : [...record.removedNodes];
+      const taken = this.activeNode && gone.some((node) => node.contains(this.activeNode!));
+      const place = this.vacated;
+      if (excluded) {
+        if (taken) this.vacated = { next: record.target, scope: this };
+      } else if (taken || (place && gone.some((node) => node.contains(place.next) || node.contains(place.scope)))) {
+        // The rows beside the active one can go with it.
+        this.vacated = { next: record.nextSibling, scope: record.target };
+      }
+      if (excluded || taken) this.exclusionMutationPending = true;
+    }
     if (records.every((record) => record.type === 'attributes')) {
       const itemTag = tag('tree-item');
       for (const record of records) {
@@ -1301,14 +1320,41 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       (this.focusIsWithin(node) ||
         (!expanded && this.activeId !== node.nodeId && this.subtreeHasId(node, this.activeId)))
     ) {
-      this.setActiveNode(node);
+      if (expanded) this.setActiveNode(node);
+      else this.retreatTo(node);
     }
+  };
+
+  /** Makes a row that closed over the active one the tab stop, and hands it the focus it hid. */
+  private retreatTo(node: LyraTreeItem): void {
+    const active = activeFocusFromHost(this);
+    // The browser drops the focus of a hidden row only with its next frame.
+    const focused = active?.closest(tag('tree-item'));
+    if (focused ? focused !== node && this.focusIsWithin(node)
+      : this.activeId !== node.nodeId && this.lastFocusedNodeId === this.activeId && isFocusLost(active, this.ownerDocument)) {
+      this.pendingFocusId = node.nodeId;
+      this.requestUpdate();
+    }
+    this.setActiveNode(node);
+  }
+
+  /** A row still shown that lost its focus gave it away, so a later change must not take it back. */
+  private onTreeFocusOut = (event: FocusEvent): void => {
+    const node = this.eventNode(event);
+    // A removal or a closing branch is only complete after this event.
+    if (node) queueMicrotask(() => {
+      if (this.lastFocusedNodeId === node.nodeId && this.isConnected && node.isConnected && this.isNavigable(node) &&
+        rendersAsFocusTarget(node, undefined, false) && !this.focusIsWithin(node)) this.lastFocusedNodeId = null;
+    });
   };
 
   /** Whether an item below `root` carries `id` -- the walk is bounded by that subtree. */
   private subtreeHasId(root: LyraTreeItem, id: string | null): boolean {
     const row = this.window?.rowOf(root);
-    return row ? this.window!.contains(row, id) : subtreeContainsTreeId(root, id, this.nodeWalkLimit);
+    if (row) return this.window!.contains(row, id);
+    // A closed row of a data tree no longer has the rows below it.
+    if (root.item) return id !== null && findTreeDataItem(root.item.children ?? [], id) !== undefined;
+    return subtreeContainsTreeId(root, id, this.nodeWalkLimit);
   }
 
   /** Whether real focus is on `node` or inside it (a focusable element in its label). */
@@ -1545,6 +1591,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       localize: (key) => this.localize(key),
       onPointerDown: this.pointerOrder.start,
       onFocusIn: this.onTreeFocusIn,
+      onFocusOut: this.onTreeFocusOut,
       onKeyDown: this.onTreeKeyDown,
       onNodeToggle: this.onNodeActivate,
       onNodeSelect: this.onNodeSelect,

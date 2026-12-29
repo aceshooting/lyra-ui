@@ -670,6 +670,8 @@ export function FormAssociated<
     // however invalid it already is — a required-and-empty field is not a user error until the
     // user has had a turn. Mirrors native `:user-invalid`.
     private _hasInteracted = false;
+    /** Counts the passes that published the validity states, so that none runs twice in a row. */
+    #statePasses = 0;
 
     constructor(...args: any[]) {
       super(...args);
@@ -808,12 +810,12 @@ export function FormAssociated<
     /** Clears consumer-supplied validity and restores the current intrinsic constraints. */
     resetValidity(): void {
       this.commitCustomValidity('');
-      this.updateValidity();
-      this.syncValidityStates();
+      this.#settleValidity();
     }
 
     /** Publishes the six validity states shared by value-adapted and direct FACE controls. */
     protected syncValidityStates(): void {
+      this.#statePasses += 1;
       syncValidityStates(this.internals, {
         required: this.reportsRequired(),
         hasInteracted: this._hasInteracted,
@@ -821,6 +823,13 @@ export function FormAssociated<
       });
       setCustomState(this.internals, 'disabled', this.effectiveDisabled);
       this.publishCustomStates();
+    }
+
+    /** Recomputes validity. The states follow with it, unless `updateValidity()` found nothing to set. */
+    #settleValidity(): void {
+      const passes = this.#statePasses;
+      this.updateValidity();
+      if (this.#statePasses === passes) this.syncValidityStates();
     }
 
     /** Hook: whether the `required`/`optional` states report required (a group can require it). */
@@ -1032,8 +1041,7 @@ export function FormAssociated<
       // Disabling bars constraint validation, so the intrinsic violation and the `invalid`/
       // `user-invalid` states have to go with it — synchronously, for the same reason the
       // attribute does.
-      this.updateValidity();
-      this.syncValidityStates();
+      this.#settleValidity();
       this.requestUpdate('disabled', old, { reflect: false });
     }
 
@@ -1052,10 +1060,9 @@ export function FormAssociated<
       } finally {
         this.reflectingRequired = false;
       }
-      this.updateValidity();
-      // Also synced from `[SET_ANCHORED_VALIDITY]`, but `required`/`optional` must flip even for a
-      // subclass whose `updateValidity()` override short-circuits without touching validity.
-      this.syncValidityStates();
+      // `required`/`optional` must flip even for a subclass whose `updateValidity()` override
+      // short-circuits without touching validity.
+      this.#settleValidity();
       this.requestUpdate('required', old, { reflect: false });
     }
 
@@ -1137,8 +1144,7 @@ export function FormAssociated<
       // While the update hydrated server markup, a native control kept what the visitor entered.
       // Only now does it hold this element's value, which its validity is read from.
       if (!hydrating || !this.hasUpdated) return;
-      this.updateValidity();
-      this.syncValidityStates();
+      this.#settleValidity();
     }
 
     protected get validityFollowsRender(): boolean {
@@ -1176,8 +1182,7 @@ export function FormAssociated<
           }
           this.syncConstraintsToNative();
         }
-        this.updateValidity();
-        this.syncValidityStates();
+        this.#settleValidity();
       } finally {
         this.applyingConstraint = false;
       }
@@ -1260,8 +1265,7 @@ export function FormAssociated<
       if (this.effectiveDisabled === before) return;
       // Cascaded disablement bars constraint validation exactly like the control's own `disabled`,
       // so validity has to be recomputed here rather than merely re-rendered.
-      this.updateValidity();
-      this.syncValidityStates();
+      this.#settleValidity();
       // A control that bridges its validity from a rendered native field (`lr-input`'s inner
       // `<input>`) reads that field while it still carries the previous render's `disabled`, which
       // bars it from validation: re-enabling would report no `valueMissing` until the next edit.
@@ -1281,8 +1285,7 @@ export function FormAssociated<
       const revalidate = this.revalidateAfterRender;
       this.revalidateAfterRender = false;
       if (!revalidate && !changed.has('readonly') && !changed.has('disabled')) return;
-      this.updateValidity();
-      this.syncValidityStates();
+      this.#settleValidity();
     }
 
     override connectedCallback(): void {
@@ -1291,16 +1294,14 @@ export function FormAssociated<
       // runs; reflect validity from the start, not only after the first
       // `value` write.
       if (this.constraintsStale && this.getForm()) this.syncConstraintsToNative();
-      this.updateValidity();
-      this.syncValidityStates();
+      this.#settleValidity();
     }
 
     /** The form that now owns this control reads its validity without asking, so it has to be current. */
     formAssociatedCallback(): void {
       if (!this.constraintsStale || !this.getForm()) return;
       this.syncConstraintsToNative();
-      this.updateValidity();
-      this.syncValidityStates();
+      this.#settleValidity();
     }
   }
 
@@ -1519,7 +1520,6 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
 
     protected override publishCustomStates(): void {
       setCustomState(this.internals, 'checked', Boolean(this._checked));
-      setCustomState(this.internals, 'disabled', this.effectiveDisabled);
     }
 
     protected override commitFormValue(value: string): void {

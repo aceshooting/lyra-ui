@@ -26,6 +26,7 @@ import { parseFormatActions } from '../../../internal/format-actions.js';
 import type { FormatShortcutWords } from '../../../internal/format-toolbar.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { lengthLimitConverter, lengthValidityFlags, lengthValidityMessage } from '../../../internal/length-constraints.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
@@ -499,6 +500,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   constructor() {
     super();
+    repairControlFocusOnUpdate(this, () => [this.contentEl], { nearest: true });
     installInteractionOnInvalid(this, () => { this.touched = true; });
     this.readyPromise = this.freshReadyPromise();
   }

@@ -228,7 +228,9 @@ the whole view on overflow. Diagnostics use `limit.components` or
 Validation counts a repeat's template once, because its items arrive later. `lr-gen-view` applies the
 same `maxComponents` while rendering: each repeat shows its first item and then as many more as the
 limit leaves room for. The rest are left out, and one `lr-gen-warning` with a
-`limit.components` diagnostic names the repeat.
+`limit.components` diagnostic names the repeat. A repeat without its own `max` shows 200 items at most
+and reports the rest the same way. In both cases the view says how many items it shows, in its `limit` part.
+A repeat in a part that `visible` hides gets only the room that the shown repeats leave, and is not reported.
 
 Markup, fenced Markup islands and Lines accept the same two syntax limits.
 When validating a parsed view for rendering, pass the component budget to

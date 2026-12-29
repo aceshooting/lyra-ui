@@ -378,6 +378,23 @@ describe('lr-live-chat history failures', () => {
     expect([reads, codes]).to.deep.equal([1, ['failed', 'failed']]);
   });
 
+  it('says when the list leaves conversations out, and when the history kept only a part of a turn', async () => {
+    const items = Array.from({ length: 51 }, (_, index): HistorySummary => ({ ...item, conversationId: `stored-${index}` }));
+    const record: HistoryRecord = { ...item, id: 'r', prompt: 'Long question', reply: '', dashboards: [], toolCalls: [], usage: { input: 1, output: 1 }, usageSource: 'provider', truncated: true };
+    const store = memoryStore(items, [record, { ...record, id: 's', reply: 'All of it', truncated: false }]);
+    store.list = async query => items.slice(0, query.limit);
+    const { element } = await open(store);
+    await waitFor(element, '[data-notice="limit"]');
+    expect(shadow(element, '[data-notice="limit"]')?.textContent).to.equal('Only the first 50 items are shown.');
+    expect(element.shadowRoot?.querySelectorAll('[part~="history-open"]').length).to.equal(50);
+    shadow(element, '[part~="history-open"]')?.click();
+    await waitFor(element, '[data-truncated]');
+    expect([...element.shadowRoot!.querySelectorAll('[data-truncated]')].map(note => note.textContent)).to.deep.equal(['Some output was omitted because it exceeded the size limit.']);
+    items.pop();
+    shadow(element, '[data-action="history"]')?.click();
+    await waitUntil(() => shadow(element, '[data-notice="limit"]') === null, 'the list is complete');
+  });
+
   it('lists every conversation again after a filter', async () => {
     const asked: unknown[] = [];
     const store = memoryStore([item]);

@@ -20,7 +20,7 @@ import { HeaderSize, renderHeader } from './live-chat-header.js';
 import { listKeeper, readTurn } from './live-chat-stream.js';
 import { buttonTag, chatViewportTag, splitPanelTag } from './live-chat-tags.js';
 import { boundedContext, detached, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
-import { applyTurnEvent, isConversationId, isRecord, newConversationId, renderTranscript, spokenReply, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
+import { applyTurnEvent, LIVE_SHARED_STRINGS, isConversationId, isRecord, newConversationId, renderTranscript, spokenReply, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
 import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './localization.js';
 import type { LivePresetId } from './providers.js';
@@ -67,11 +67,11 @@ export interface LyraLiveChatEventMap {
 type Phase = 'idle' | 'loading' | 'unauthorized' | 'error';
 type Composer = HTMLElement & { value: string };
 
-/** The error on screen; one from a tool or the configuration goes away once that works again. */
+/** The error on screen; one from a tool, an export or the configuration goes away once that works again. */
 interface ShownError {
   code: string;
   /** What failed, when it matters: `reply` tells a cut reply's `too-long` from an over-long question's. */
-  source?: 'tool' | 'config' | 'reply' | 'parts' | 'history';
+  source?: 'tool' | 'config' | 'reply' | 'parts' | 'history' | 'export';
 }
 
 /** A question that did not go through. */
@@ -167,7 +167,7 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
 export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   static override styles = [LyraElement.styles, styles];
   /** @internal Scoped English defaults for this companion. */
-  protected static readonly defaultStrings = LYRA_LIVE_STRINGS;
+  protected static readonly defaultStrings = { ...LYRA_LIVE_STRINGS, ...LIVE_SHARED_STRINGS };
 
   private modeValue: LiveChatMode = 'scripted';
 
@@ -378,6 +378,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   /** Show `view` on the canvas as a live (not replayed) dashboard, and return it as numbered; undefined empties the canvas. */
   private showView(view: LyraGenView | undefined, title: string, provisional = false): LyraGenView | undefined {
+    this.clearError('export');
     const shown = this.view = view && this.numbered(view);
     this.viewTitle = title;
     this.replay = false;
@@ -547,7 +548,10 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const title = this.label(step.name);
     const shown = toolCanvas(step, this.toolResultView, title);
     if (shown && 'view' in shown) this.showView(shown.view, title);
-    else if (shown) this.data = shown.data;
+    else if (shown) {
+      this.clearError('export');
+      this.data = shown.data;
+    }
   }
 
   private label(name: string): string {
@@ -871,7 +875,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   /** Remove the error on screen if it came from `source`. */
-  private clearError(source: 'tool' | 'config' | 'parts' | 'history'): void {
+  private clearError(source: 'tool' | 'config' | 'parts' | 'history' | 'export'): void {
     if (this.error?.source === source) this.error = undefined;
   }
 
@@ -1137,11 +1141,14 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const table = this.data && !isTemplate(this.data) ? this.data : undefined;
     void import('./live-chat-export.js')
       .then(({ exportCanvas }) => {
-        if (!isCurrent()) return;
+        if (!isCurrent()) return true;
         return exportCanvas(format, this.liveView, table, this.effectiveLocale, this.ownerDocument, isCurrent);
       })
-      .catch(() => {
-        if (isCurrent()) this.showError('failed');
+      .catch(() => false)
+      .then(exported => {
+        if (!isCurrent()) return;
+        if (exported) this.clearError('export');
+        else this.showError('failed', 'export');
       });
   }
 

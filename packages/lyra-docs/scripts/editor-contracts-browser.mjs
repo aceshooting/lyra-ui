@@ -265,6 +265,26 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
     await remove(id);
   });
 
+  await check('the notice about left-out content stays until the document changes again', async () => {
+    const id = 'contracts-left-out';
+    await createEditor(page, id);
+    const notice = host(id).locator('[part="edit-error"]');
+    for (const [index, change] of [
+      () => transfer(id, 'paste', '<p>clean</p>', 'clean'),
+      () => type(id, 'Typed'),
+      () => page.keyboard.press('ControlOrMeta+z'),
+    ].entries()) {
+      await host(id).locator('.docx-pages').click();
+      await transfer(id, 'paste', `<p>partial${index}</p>${svg}`, `partial${index}`);
+      await notice.waitFor();
+      await paints(page);
+      assert.equal(await notice.count(), 1, `The notice did not stay (${index})`);
+      await change();
+      await notice.waitFor({ state: 'detached' });
+    }
+    await remove(id);
+  });
+
   await check('a refused fragment written as escaped or unquoted text is not inserted either', async () => {
     const bytes = await page.evaluate(async () => [...await window.__docxTest.fixture('external')]);
     const forged = Buffer.from(bytes).toString('base64');

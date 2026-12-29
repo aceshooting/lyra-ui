@@ -11,6 +11,7 @@ export interface InternalDocxSessionBridge {
   paragraphIndexes(): ReadonlyMap<string, number> | null;
   leaseActive(lease: DocxSelectionLease | null): boolean;
   pendingInput(): boolean;
+  onContentLeftOut(listener: () => void): void;
 }
 
 const bridges = new WeakMap<DocxSession, InternalDocxSessionBridge>();
@@ -47,6 +48,11 @@ export function internalDocxParagraphIndexes(session: DocxSession): ReadonlyMap<
 /** Component-only: whether a paste or drop was accepted that is not in the document, and so not in its snapshot, yet. */
 export function internalDocxPendingInput(session: DocxSession | null): boolean {
   return session ? bridges.get(session)?.pendingInput() ?? false : false;
+}
+
+/** Component-only: calls `listener` after a paste or drop from which something did not reach the document. */
+export function onInternalDocxContentLeftOut(session: DocxSession, listener: () => void): void {
+  bridges.get(session)?.onContentLeftOut(listener);
 }
 
 /** Component-only bridge checking whether a retained selection lease is still active in the session. */

@@ -519,15 +519,20 @@ it('leaves composing, additional modifiers and claimed reorder shortcuts alone',
   expect(requests).to.equal(0);
 });
 
-it('restores the first row tab stop when the focused task is removed', async () => {
+it('moves the tab stop to the nearest row when the focused task is removed', async () => {
   const el = await fixture<LyraTaskList>(html`<lr-task-list reorderable .items=${clone()}></lr-task-list>`);
   await focusByKeyboard(itemRow(el, 'write'));
   await el.updateComplete;
   expect(itemRow(el, 'write').tabIndex).to.equal(0);
   el.items = clone().filter(item => item.id !== 'write');
-  await el.updateComplete;
-  expect(itemRow(el, 'prepare').tabIndex).to.equal(0);
+  await waitUntil(() => itemRow(el, 'review').tabIndex === 0);
+  expect(focusedItemId(el)).to.equal('review');
   expect(el.shadowRoot!.querySelectorAll('[part="item"][tabindex="0"]').length).to.equal(1);
+
+  // Nothing follows the last row, so the one before it at the same level takes over.
+  el.items = clone().slice(0, 1);
+  await waitUntil(() => itemRow(el, 'prepare').tabIndex === 0);
+  expect(focusedItemId(el)).to.equal('prepare');
 });
 
 it('proposes no move for a task that was removed in the same turn', async () => {

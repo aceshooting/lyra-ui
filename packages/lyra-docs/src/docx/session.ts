@@ -158,6 +158,7 @@ class InternalDocxSession implements DocxSession {
   private imageOperation: ImageOperationState | null = null;
   private lease: RetainedSelection | null = null;
   private receipt: DocxSaveReceipt | null = null;
+  private contentLeftOut: (() => void) | null = null;
   private readonly destroyedEngines = new WeakSet<DocxEnginePort>();
   private readonly listeners = new Set<() => void>();
   private cached!: Readonly<DocxSnapshot>;
@@ -175,6 +176,7 @@ class InternalDocxSession implements DocxSession {
       paragraphIndexes: () => this.paragraphIndexes(),
       leaseActive: lease => this.leaseActive(lease),
       pendingInput: () => Boolean(this.engine?.pendingInput?.()),
+      onContentLeftOut: listener => { this.contentLeftOut = listener; },
     });
     this.publish();
   }
@@ -525,6 +527,7 @@ class InternalDocxSession implements DocxSession {
   }
   private engineEvent(emitter: DocxEnginePort, event: DocxEngineEvent) {
     if (this.status !== 'ready' || this.engine !== emitter) return;
+    if (event === 'content-left-out') { this.contentLeftOut?.(); return; }
     if (this.batch?.armed) {
       // An armed batch publishes once, after it commits or reverts; a mid-batch snapshot would pair
       // mutated content with the previous revision, dirty flag and save receipt.

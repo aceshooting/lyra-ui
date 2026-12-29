@@ -1,4 +1,5 @@
-import { activeFocusFromHost } from '../../../internal/active-element.js';
+import { activeFocusFromHost, isFocusLost } from '../../../internal/active-element.js';
+import { holdFocus } from '../../../internal/control-focus-repair.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { createElementFor, isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
@@ -35,6 +36,7 @@ export interface TreeSyncHost {
   readonly activeId: string | null;
   activeNode?: LyraTreeItem;
   readonly lastFocusedNodeId: string | null;
+  vacated?: { readonly next: Node | null; readonly scope: Node };
   pendingFocusId: string | null;
   exclusionMutationPending: boolean;
   rovingResolvePending: boolean;
@@ -209,6 +211,24 @@ export function syncTreeWindowMode(host: TreeSyncHost): void {
   host.activeNode = undefined;
 }
 
+/** The closed row that hides the active one, before that row has told the tree. */
+function closedOver(host: TreeSyncHost, visible: readonly TreeNode[]): TreeNode | undefined {
+  const hidden = host.activeNode;
+  return hidden && visible.find((row) => !(row instanceof TreeWindowRow) && !row.expanded && row !== hidden && composedContains(row, hidden));
+}
+
+/** The first visible row after a vacated place, else the last one before it. */
+function nodeBeside(visible: readonly TreeNode[], place: TreeSyncHost['vacated']): TreeNode | undefined {
+  if (!place?.scope.isConnected) return undefined;
+  const { next, scope } = place;
+  const rows = visible.filter((node): node is LyraTreeItem => !(node instanceof TreeWindowRow));
+  // Without a sibling the place was the last one in its branch, and goes on after it.
+  const after = (row: Node): boolean => next?.isConnected
+    ? row === next || Boolean(next.compareDocumentPosition(row) & 4)
+    : !scope.contains(row) && Boolean(scope.compareDocumentPosition(row) & 4);
+  return rows.find(after) ?? rows.at(-1);
+}
+
 /** Re-derives the roving target from the live DOM and queues focus repair for platform exclusions. */
 export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
   const exclusionMutation = host.exclusionMutationPending;
@@ -220,7 +240,9 @@ export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
     ? host.window.getNavigable(host.activeId)
     : visible.find((node) => node.nodeId === host.activeId);
   const displaced = current ? null : host.activeId;
-  host.setActive(current ?? visible[0]);
+  const closed = current ? undefined : closedOver(host, visible);
+  host.setActive(current ?? closed ?? nodeBeside(visible, host.vacated) ?? visible[0]);
+  host.vacated = undefined;
   // Detachment drops the remembered roving element, so a reconnect clears any stale stop itself.
   if (reconnected && !host.window) {
     for (const node of host.allNodeElements()) {
@@ -228,7 +250,7 @@ export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
     }
   }
   if (current) return;
-  if (!exclusionMutation || host.activeId == null) return;
+  if (!exclusionMutation && !closed) return;
   if (displaced == null || displaced !== host.lastFocusedNodeId) return;
   const ownerDocument = host.element.ownerDocument;
   const active = activeFocusFromHost(host.element);
@@ -238,7 +260,7 @@ export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
     (active as LyraTreeItem).nodeId === displaced &&
     composedContains(host.element, active);
   if (active !== null && active !== ownerDocument.body && !strandedOnDisplaced) return;
-  host.pendingFocusId = host.activeId;
+  host.pendingFocusId = host.activeId ?? displaced;
 }
 
 /** Replaces an unreachable data-tree roving target with the first navigable row. */
@@ -255,11 +277,18 @@ export function repairTreeExcludedActiveNode(host: TreeSyncHost): void {
   host.setActiveNode(visible[0]);
 }
 
-/** Restores DOM focus displaced by data refresh, exclusion mutation, or bulk collapse. */
+/** Restores DOM focus displaced by data refresh, exclusion mutation, or bulk collapse. The tree itself
+ *  holds it while no row can. */
 export function restoreTreePendingFocus(host: TreeSyncHost): void {
   if (host.pendingFocusId == null) return;
   const id = host.pendingFocusId;
   host.pendingFocusId = null;
+  const active = activeFocusFromHost(host.element);
+  if (!isFocusLost(active, host.element.ownerDocument) && !composedContains(host.element, active)) return;
+  if (host.activeId == null) {
+    holdFocus(host.element.shadowRoot!.querySelector<HTMLElement>('[role="tree"]')!).focus();
+    return;
+  }
   if (host.window) {
     const target = host.window.getNavigable(id) ?? host.window.getNavigable(host.activeId);
     if (target instanceof TreeWindowRow) void host.window.focus(target);

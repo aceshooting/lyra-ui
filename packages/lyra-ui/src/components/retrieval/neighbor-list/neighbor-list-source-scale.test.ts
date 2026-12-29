@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-neighbor-list.js';
 import { sendKeys } from '@web/test-runner-commands';
@@ -306,7 +306,7 @@ it('preserves an empty source label and ignores movement from a retired result',
 
 it('retires a pending source-row focus move when the list switches back to local rows', async () => {
   const list = await fixture<List>(html`<lr-neighbor-list
-    .rows=${[{ node: { id: 'local' }, direction: 'in', relation: 'owns' }]}
+    .rows=${['first', 'second', 'third', 'fourth'].map(id => ({ node: { id }, direction: 'in', relation: 'owns' }))}
     .graphSource=${provider().source} .centerKey=${'node:center'}></lr-neighbor-list>`);
   await ready(list);
   const first = button(list, 'node:2')!;
@@ -316,8 +316,10 @@ it('retires a pending source-row focus move when the list switches back to local
   expect(event.defaultPrevented).to.equal(true);
   list.graphSource = undefined;
   await list.updateComplete;
-  expect(list.shadowRoot!.querySelector('[part="node-label"]')?.textContent).to.include('local');
-  expect(list.shadowRoot!.activeElement === null).to.equal(true);
+  expect(list.shadowRoot!.querySelector('[part="node-label"]')?.textContent).to.include('first');
+  await nextFrame();
+  // The focus stays in the place of the row that went away; the move would have gone to the first.
+  expect(list.shadowRoot!.activeElement?.textContent).to.include('third');
 });
 
 it('accepts local row keys only while the local rows own navigation', async () => {

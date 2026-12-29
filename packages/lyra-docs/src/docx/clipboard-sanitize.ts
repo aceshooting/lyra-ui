@@ -94,14 +94,17 @@ function isAdmittedClipboardImageSrc(src: string): boolean {
  * passing `inspectDocxImage()`, strips unsafe `<a href>` / `<area href>` values failing
  * `isSafeDocxHyperlink()`, and optionally strips all `data-docx-fragment*` / `data-docx-cut`
  * attributes. Rewritten HTML keeps a fragment only when it is `admittedFragment`, the one payload that
- * passed admission. Returns `null` when nothing safe remains or HTML parsing is unavailable.
+ * passed admission. Returns `null` when nothing safe remains or HTML parsing is unavailable. `leftOut` runs when a
+ * picture, or HTML beyond the size limit, does not reach the document.
  */
 export function sanitizeClipboardHtmlSync(
   html: string,
   stripFragments = false,
   parseHtml?: ClipboardHtmlParser,
   admittedFragment: string | null = null,
+  leftOut?: () => void,
 ): string | null {
+  if (html.length > MAX_CLIPBOARD_HTML_CHARS) leftOut?.();
   if (!html || html.length > MAX_CLIPBOARD_HTML_CHARS) return null;
   const doc = parseHtml ? parseHtml(html) : defaultParseHtml(html);
   if (!doc?.body) return null;
@@ -118,18 +121,21 @@ export function sanitizeClipboardHtmlSync(
     }
   }
 
+  let pictures = false;
   for (const svg of [...doc.querySelectorAll('svg')]) {
     svg.remove();
-    mutated = true;
+    mutated = pictures = true;
   }
 
   for (const img of [...doc.querySelectorAll('img')]) {
     const src = img.getAttribute('src');
     if (src !== null && !isAdmittedClipboardImageSrc(src)) {
       img.remove();
-      mutated = true;
+      mutated = pictures = true;
     }
   }
+  // An admitted payload brings its own pictures.
+  if (pictures && admittedFragment === null) leftOut?.();
 
   for (const link of doc.querySelectorAll('a[href], area[href]')) {
     const href = link.getAttribute('href') ?? '';
@@ -168,9 +174,10 @@ export async function sanitizeClipboardHtml(
   html: string,
   signal?: AbortSignal,
   parseHtml?: ClipboardHtmlParser,
+  leftOut?: () => void,
 ): Promise<string | null> {
-  if (!html || html.length > MAX_CLIPBOARD_HTML_CHARS) return null;
-  if (!hasDocxFragmentAttribute(html)) return sanitizeClipboardHtmlSync(html, false, parseHtml);
+  if (html.length > MAX_CLIPBOARD_HTML_CHARS || !hasDocxFragmentAttribute(html))
+    return sanitizeClipboardHtmlSync(html, false, parseHtml, null, leftOut);
   const encoded = extractSingleFragmentPayload(html);
   let admittedFragment: string | null = null;
   if (encoded !== null) {
@@ -180,5 +187,5 @@ export async function sanitizeClipboardHtml(
       if (admitted.ok) admittedFragment = encoded;
     }
   }
-  return sanitizeClipboardHtmlSync(html, admittedFragment === null, parseHtml, admittedFragment);
+  return sanitizeClipboardHtmlSync(html, admittedFragment === null, parseHtml, admittedFragment, leftOut);
 }

@@ -17,6 +17,7 @@ import { live } from 'lit/directives/live.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -410,6 +411,12 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
 
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
   private readonly nativeText = new NativeTextSync();
+
+  private readonly focusRepair = repairControlFocusOnUpdate(this, (control) => {
+    const views = [this.textareaEl, this.renderRoot.querySelector<HTMLElement>('[part="preview"]')];
+    const stop = this.renderRoot.querySelector<HTMLElement>('[data-tool][tabindex="0"]');
+    return control.hasAttribute('data-tool') ? [stop, ...views] : [...views, stop];
+  }, { nearest: true });
 
   constructor() {
     super();
@@ -819,7 +826,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   };
 
   private onBlur = (event: FocusEvent): void => {
-    if (!isLiveDisabled(this)) this.touched = true;
+    this.focusRepair.afterRender(() => { if (!isLiveDisabled(this)) this.touched = true; });
     relayNativeEvent(this, event);
   };
 

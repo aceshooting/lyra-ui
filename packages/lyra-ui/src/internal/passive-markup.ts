@@ -105,7 +105,7 @@ const PLAIN_VALUE_TOKEN = new RegExp(String.raw`url\([ \t\n\r\f]*(?:"#([^"\\]*)"
   + String.raw`|[\w#%.+-]+(?![\w#%.+(-])|[,)* \t\n\r\f]|\/(?!\*)`
   + '|(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color(?:-mix)?|light-dark|icc-color|device-cmyk|calc|min|max|clamp|var'
   + '|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia'
-  + String.raw`|polygon|circle|ellipse|inset|rect|xywh|(?:repeating-)?(?:linear|radial|conic)-gradient)\(`, 'giy');
+  + String.raw`|polygon|circle|ellipse|inset|rect|xywh|shape|(?:-webkit-)?(?:image-set|cross-fade)|(?:repeating-)?(?:linear|radial|conic)-gradient)\(`, 'giy');
 /** What an SVG animation may change: nothing here can name a reference, or add places for a marker. */
 const PLAIN_ANIMATIONS = new Set(('x y x1 y1 x2 y2 cx cy r rx ry fx fy dx dy width height offset startOffset rotate viewBox '
   + 'transform gradientTransform patternTransform opacity fill-opacity stroke-opacity stop-opacity flood-opacity '
@@ -166,9 +166,15 @@ type InheritedReference = typeof INHERITED_REFERENCES[number];
 /** The ids in effect for each inherited reference. Usually one; a value the model cannot resolve
  *  exactly keeps the inherited ids and adds the worst case. */
 type InheritedContext = ReadonlyMap<InheritedReference, readonly string[]>;
-/** Pseudo-ids standing for "any paint server" and "any marker", resolved to every candidate. */
+/** Pseudo-ids standing for any paint server, marker or effect, resolved to every candidate. */
 const ANY_PAINT_SERVER = '\u0000paint';
 const ANY_MARKER = '\u0000marker';
+const ANY_EFFECT = '\u0000effect';
+const EFFECT_ELEMENTS = new Set(['clippath', 'filter', 'mask']);
+/** Style properties that can refer to a part of a drawing. */
+const REFERENCE_STYLES: readonly string[] = [...SVG_URL_PRESENTATION_ATTRIBUTES, 'backdrop-filter'];
+/** Finds one of them in a style attribute, where an escape can spell any name. */
+const REFERENCE_STYLE = new RegExp(String.raw`\\|${REFERENCE_STYLES.join('|')}`, 'i');
 const PAINT_SERVER_ELEMENTS = new Set(['lineargradient', 'pattern', 'radialgradient']);
 
 /** CSS named colours: a paint that provably ends an inherited reference. */
@@ -209,11 +215,30 @@ export function svgReferenceIds(property: string, value: string): readonly strin
   return /^;[ \t\n\r\f]*$/.test(value.slice(end)) ? [] : null;
 }
 
-/** What the style attribute of an element says about `property`. */
-export function inlineSvgValue(element: Element, property: string): string {
-  if (!element.hasAttribute('style')) return '';
+/** The properties in the style attribute of `element` that can refer to a part of a drawing. Reads the
+ *  text first: pages have thousands of styles, and hardly any names one of these. */
+export function referenceStyles(element: Element): readonly string[] {
+  const text = element.getAttribute('style');
+  if (!text || !REFERENCE_STYLE.test(text) || !(element as Partial<SVGElement>).style) return [];
+  const names = text.toLowerCase();
+  // A shorthand sets its parts without naming them, as `marker` does for `marker-end`.
+  return names.includes('\\') ? REFERENCE_STYLES : REFERENCE_STYLES.filter(name => names.includes(name.split('-')[0]!));
+}
+
+/** What the style attribute of an element says about `property`, one of its `referenceStyles()`. */
+function inlineValue(element: Element, property: string): string {
   const { style } = element as SVGElement;
-  return style.getPropertyValue(property) || (property === 'mask' ? style.getPropertyValue('mask-image') : '');
+  const longhand = property === 'mask' ? 'mask-image' : property;
+  // A property that is set and has no text waits for a variable.
+  return style.getPropertyValue(property) || style.getPropertyValue(longhand) || ([...style].includes(longhand) ? 'var(' : '');
+}
+
+/** The ids that `property`, one of the `referenceStyles()` of any element, refers to, `null` when they are unknown. */
+export function styleReferenceIds(element: Element, property: string): readonly string[] | null {
+  const value = inlineValue(element, property);
+  // Pages mask their own elements with pictures, and an address without `#` reaches no part of a drawing.
+  return svgReferenceIds(property, isSvgElement(element) ? value
+    : value.replace(/(?:url|type)\("(?:[^"#\\]|\\.)*"\)|(?<=image-set\(|, )"(?:[^"#\\]|\\.)*"/gi, 'none'));
 }
 
 /** Whether an SVG animation could give an element a reference after it was checked. */
@@ -284,27 +309,34 @@ function localId(address: string | null): string | null | undefined {
 }
 
 /** The inherited references in effect on `node`. */
-function inheritedContext(node: Element, parent: InheritedContext | undefined): InheritedContext | undefined {
+function inheritedContext(node: Element, styles: readonly string[], parent: InheritedContext | undefined): InheritedContext | undefined {
   let context = parent;
   for (const property of INHERITED_REFERENCES) {
-    const raw = inlineSvgValue(node, property) || node.getAttribute(property);
-    if (raw === null) continue;
-    const meaning = presentationValue(property, raw);
-    if (meaning === 'keep') continue;
+    // A style can hand over to the attribute, so both count.
+    const meanings = [styles.includes(property) ? inlineValue(node, property) : null, isSvgElement(node) ? node.getAttribute(property) : null]
+      .flatMap(raw => raw ? [presentationValue(property, raw)] : []);
+    if (meanings.every(meaning => meaning === 'keep')) continue;
     const inherited = context?.get(property) ?? [];
     const worst = property === 'fill' || property === 'stroke' ? ANY_PAINT_SERVER : ANY_MARKER;
-    const ids = meaning !== 'unknown' ? meaning : inherited.includes(worst) ? inherited : [...inherited, worst];
     const next = new Map(context ?? []);
-    next.set(property, ids);
+    next.set(property, [...new Set(meanings.flatMap(meaning =>
+      meaning === 'keep' ? inherited : meaning === 'unknown' ? [...inherited, worst] : meaning))]);
     context = next;
   }
   return context;
 }
 
-/** The references an SVG element renders through, with inherited paint and markers in effect on it.
+/** The references an element renders through, with inherited paint and markers in effect on it.
  *  Repeats are kept; `null` when it is unknown which id one of them reaches. */
-function svgReferences(node: Element, context: InheritedContext | undefined): SvgReference[] | null {
+function svgReferences(node: Element, styles: readonly string[], context: InheritedContext | undefined): SvgReference[] | null {
   const references: SvgReference[] = [];
+  if (!isSvgElement(node)) {
+    for (const name of styles) {
+      if ((INHERITED_REFERENCES as readonly string[]).includes(name)) continue;
+      for (const id of styleReferenceIds(node, name) ?? [ANY_EFFECT]) references.push({ id, clone: false, times: 1 });
+    }
+    return references;
+  }
   const localName = asciiLower(node.localName);
   const use = localName === 'use';
   if (animatesSvgReference(node)) return null;
@@ -316,11 +348,12 @@ function svgReferences(node: Element, context: InheritedContext | undefined): Sv
     for (const id of ids) if (id) references.push({ id, clone: use, times: 1 });
   }
   // Clips, masks and filters apply once to the element that names them; they do not inherit.
-  for (const name of SVG_URL_PRESENTATION_ATTRIBUTES) {
+  for (const name of REFERENCE_STYLES) {
     if ((INHERITED_REFERENCES as readonly string[]).includes(name)) continue;
-    const ids = svgReferenceIds(name, inlineSvgValue(node, name) || (node.getAttribute(name) ?? ''));
-    if (ids === null) return null;
-    for (const id of ids) references.push({ id, clone: false, times: 1 });
+    const styled = styles.includes(name) ? styleReferenceIds(node, name) : [];
+    const own = svgReferenceIds(name, node.getAttribute(name) ?? '');
+    if (styled === null || own === null) return null;
+    for (const id of new Set([...styled, ...own])) references.push({ id, clone: false, times: 1 });
   }
   const painted = PAINTED_ELEMENTS.has(localName);
   const vertices = MARKED_ELEMENTS.has(localName) ? markerVertices(node) : 0;
@@ -337,9 +370,13 @@ function svgReferences(node: Element, context: InheritedContext | undefined): Sv
  *  returns `Infinity` for a reference cycle, a chain deeper than `MAX_USE_DEPTH`, or past
  *  `MAX_USE_CLONES`. Whatever the model cannot resolve exactly counts as the worst case. */
 function useClones(root: ParentNode): number {
+  const drawn = [...root.querySelectorAll('*')].filter(isSvgElement);
+  if (drawn.length === 0) return 0;
+  // The styles of a page matter once a drawing has a part to refer to.
+  const named = drawn.some(node => node.hasAttribute('id'));
   // Every SVG element carrying an id: which one a reference reaches depends on what an embedder
   // keeps (lr-include renders one fragment), so every candidate is measured and the worst counts.
-  const byId = new Map<string, Element[]>([[ANY_PAINT_SERVER, []], [ANY_MARKER, []]]);
+  const byId = new Map<string, Element[]>([[ANY_PAINT_SERVER, []], [ANY_MARKER, []], [ANY_EFFECT, []]]);
   const references = new Map<Element, readonly SvgReference[]>();
   const passed = new Map<Element, readonly PassedReference[]>();
   const renderedNodes: Element[] = [];
@@ -359,20 +396,22 @@ function useClones(root: ParentNode): number {
     }
     if (svg && PAINT_SERVER_ELEMENTS.has(localName)) byId.get(ANY_PAINT_SERVER)!.push(node);
     if (svg && localName === 'marker') byId.get(ANY_MARKER)!.push(node);
+    if (svg && EFFECT_ELEMENTS.has(localName)) byId.get(ANY_EFFECT)!.push(node);
     // Paint servers and markers render their content with what they inherit where they are
     // defined; a `<use>` passes its own context into its clone, charged below.
-    const context = svg ? inheritedContext(node, parentContext) : parentContext;
-    if (svg) {
-      const outgoing = svgReferences(node, context);
-      if (!outgoing) return Infinity;
-      const forwarded = localName === 'use'
-        ? [...(context ?? [])].flatMap(([property, ids]) => ids.map(target => ({ id: target, property })))
-        : [];
-      if (outgoing.length > 0) references.set(node, outgoing);
-      if (forwarded.length > 0) passed.set(node, forwarded);
-      // Definitions render only when referenced, so a reference inside `<defs>`/`<symbol>` counts only when reached.
-      if (!inDefs && (outgoing.length > 0 || forwarded.length > 0)) renderedNodes.push(node);
-    }
+    const styles = svg || named ? referenceStyles(node) : [];
+    // Most elements of a page name nothing.
+    const refers = svg || styles.length > 0;
+    const context = refers ? inheritedContext(node, styles, parentContext) : parentContext;
+    const outgoing = refers ? svgReferences(node, styles, context) : [];
+    if (!outgoing) return Infinity;
+    const forwarded = svg && localName === 'use'
+      ? [...(context ?? [])].flatMap(([property, ids]) => ids.map(target => ({ id: target, property })))
+      : [];
+    if (outgoing.length > 0) references.set(node, outgoing);
+    if (forwarded.length > 0) passed.set(node, forwarded);
+    // Definitions render only when referenced, so a reference inside `<defs>`/`<symbol>` counts only when reached.
+    if (!inDefs && (outgoing.length > 0 || forwarded.length > 0)) renderedNodes.push(node);
     const childInDefs = inDefs || (svg && (localName === 'defs' || localName === 'symbol'));
     for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
       walkStack.push({ node: child, inDefs: childInDefs, context });

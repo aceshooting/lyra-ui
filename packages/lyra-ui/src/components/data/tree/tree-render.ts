@@ -27,6 +27,7 @@ export interface TreeRenderState {
   readonly localize: (key: 'loading' | 'treeSourceError' | 'noData' | 'retry' | 'expand' | 'collapse') => string;
   readonly onPointerDown: (event: PointerEvent) => void;
   readonly onFocusIn: (event: FocusEvent) => void;
+  readonly onFocusOut: (event: FocusEvent) => void;
   readonly onKeyDown: (event: KeyboardEvent) => void;
   readonly onNodeToggle: (event: Event) => void;
   readonly onNodeSelect: (event: Event) => void;
@@ -93,6 +94,7 @@ export function renderTreeTemplate(state: TreeRenderState): TemplateResult {
       aria-multiselectable=${String(state.selection === 'multiple' || state.selection === 'leaf-multiple')}
       @pointerdown=${state.onPointerDown}
       @focusin=${state.onFocusIn}
+      @focusout=${state.onFocusOut}
       @keydown=${state.onKeyDown}
       @lr-node-toggle=${state.onNodeToggle}
       @lr-node-select=${state.onNodeSelect}

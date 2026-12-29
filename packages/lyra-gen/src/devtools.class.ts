@@ -43,6 +43,12 @@ interface Highlight { readonly top: number; readonly left: number; readonly widt
 /** The state paths an unverified list names; anything else in it is left out. */
 const pointerList = (value: unknown): readonly string[] => (Array.isArray(value) ? value.filter((pointer): pointer is string => typeof pointer === 'string') : []);
 
+/** The focused element in the nearest tree around `element` that has one. */
+function activeAround(element: Element): Element | null {
+  const root = element.getRootNode() as Document | ShadowRoot;
+  return root.activeElement ?? ('host' in root ? activeAround(root.host) : null);
+}
+
 /**
  * A read-only developer inspector for one `lr-gen-view`: its view tree, current and last ready
  * revision, binding state with dirty pointers, live data, a bounded event log and the catalog
@@ -187,6 +193,28 @@ export class LyraGenDevtoolsElement extends LyraElement {
       if (!this.expandedFor) this.expanded = new Set(branchIds(root));
       this.expandedFor = root;
     }
+  }
+
+  /** An update can move, remove or disable the focused control. Focus then stays on its row, else goes
+   *  to the nearest row left, the next one first, else to the panel, unless something else already has it. */
+  protected override update(changed: PropertyValues<this>): void {
+    const root = this.renderRoot as ShadowRoot;
+    const focused = root.activeElement as HTMLElement | null;
+    const rows = () => [...root.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+    const before = focused ? rows() : [];
+    const index = focused ? before.indexOf(focused) : -1;
+    super.update(changed);
+    if (!focused) return;
+    // The rows' focus handler requests an update, which must not start inside this one.
+    queueMicrotask(() => {
+      const outside = activeAround(this);
+      if (!this.isConnected || (outside && outside !== this && outside !== this.ownerDocument.body)) return;
+      if (root.activeElement && !root.activeElement.matches(':disabled')) return;
+      const nearest = index < 0 ? [] : [...before.slice(index), ...before.slice(0, index).reverse()];
+      const target = [focused, ...nearest, root.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]'),
+        root.querySelector<HTMLElement>('[part="panel"]')].find(item => item?.isConnected && !item.matches(':disabled'));
+      target?.focus();
+    });
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -420,7 +448,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
           <h2 part="title">${this.text('genDevtoolsLabel')}</h2>
           <button part="action" type="button" ?disabled=${!target} @click=${() => this.refresh()}>${this.text('genDevtoolsRefresh')}</button>
         </div>
-        ${target ? this.renderTabs() : html`<p part="panel" class="quiet">${this.text('genDevtoolsNoTarget')}</p>`}
+        ${target ? this.renderTabs() : html`<p part="panel" class="quiet" tabindex="-1">${this.text('genDevtoolsNoTarget')}</p>`}
       </div>
       ${this.highlight ? html`<div part="highlight" aria-hidden="true" style=${styleMap({ top: `${this.highlight.top}px`, left: `${this.highlight.left}px`, width: `${this.highlight.width}px`, height: `${this.highlight.height}px` })}></div>` : nothing}
     `;

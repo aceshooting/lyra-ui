@@ -46,6 +46,9 @@ export class EditorFormatting {
 
   @toolState private paragraphStyleItems: readonly { id: string; label: string }[] = [];
   @toolState private fontFamilyItems: readonly string[] = [];
+  /** The pickers whose list leaves entries of the document out. */
+  @toolState private stylesCut = false;
+  @toolState private fontsCut = false;
   @toolState private linkHref = '';
   @toolState private linkText = '';
   /** Word-style split color tools remember the last applied value; the engine cannot report the current one. */
@@ -68,6 +71,7 @@ export class EditorFormatting {
     this.pickerFocusReturn = false;
     this.paragraphStyleItems = [];
     this.fontFamilyItems = [];
+    this.stylesCut = this.fontsCut = false;
     this.linkHref = '';
     this.linkText = '';
   }
@@ -77,7 +81,7 @@ export class EditorFormatting {
     this.pickerFocusReturn = false;
     this.actions.retainToolbarSelection();
     const result = this.host.paragraphStyles();
-    if (result.ok) this.paragraphStyleItems = result.value.items;
+    if (result.ok) { this.paragraphStyleItems = result.value.items; this.stylesCut = result.value.truncated; }
     else this.doc.reportEditRefusal(result.code);
   }
 
@@ -86,7 +90,7 @@ export class EditorFormatting {
     this.pickerFocusReturn = false;
     this.actions.retainToolbarSelection();
     const result = this.host.fontFamilies();
-    if (result.ok) this.fontFamilyItems = result.value.items;
+    if (result.ok) { this.fontFamilyItems = result.value.items; this.fontsCut = result.value.truncated; }
     else this.doc.reportEditRefusal(result.code);
   }
 
@@ -265,6 +269,11 @@ export class EditorFormatting {
       @click=${() => this.actions.runEdit(edit)}>${renderToolIcon(`list-${kind}`)}</${buttonTag}>`;
   }
 
+  private renderLimit(shown: number): TemplateResult {
+    const text = this.doc.localize('treeLimit', undefined, { count: formatNumber(shown, this.doc.effectiveLocale) });
+    return staticHtml`<${optionTag} value=${text} disabled>${text}</${optionTag}>`;
+  }
+
   renderEditingTools(): TemplateResult {
     const { localize } = this.doc;
     const ready = this.doc.snapshot?.status === 'ready';
@@ -285,6 +294,7 @@ export class EditorFormatting {
         ${formatting?.paragraphStyleId && !this.paragraphStyleItems.some(item => item.id === formatting.paragraphStyleId) ?
           staticHtml`<${optionTag} value=${formatting.paragraphStyleId}>${formatting.paragraphStyleId}</${optionTag}>` : nothing}
         ${this.paragraphStyleItems.map(item => staticHtml`<${optionTag} value=${item.id}>${item.label}</${optionTag}>`)}
+        ${this.stylesCut ? this.renderLimit(this.paragraphStyleItems.length) : nothing}
       </${selectTag}>
       <${comboboxTag} .strings=${this.host.strings} part="font-family" data-edit="font-family" size="s" top-layer allow-custom-value
         aria-label=${localize('docxEditorFontFamily')}
@@ -297,6 +307,7 @@ export class EditorFormatting {
         ${formatting?.fontFamily && !this.fontFamilyItems.includes(formatting.fontFamily) ?
           staticHtml`<${optionTag} value=${formatting.fontFamily}>${formatting.fontFamily}</${optionTag}>` : nothing}
         ${this.fontFamilyItems.map(family => staticHtml`<${optionTag} value=${family}>${family}</${optionTag}>`)}
+        ${this.fontsCut ? this.renderLimit(this.fontFamilyItems.length) : nothing}
       </${comboboxTag}>
       <${numberInputTag} .strings=${this.host.strings} part="font-size" data-edit="font-size" size="s"
         aria-label=${localize('docxEditorFontSize')}

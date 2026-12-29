@@ -34,7 +34,7 @@ import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-mana
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { collectFocusableElements } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements, nearestFirst } from '../../../internal/focus-navigation.js';
 import { styles } from './menu.styles.js';
 import { drillsDown, MenuDrilldown, RETURNED, type LyraMenuSubmenuLayout } from './menu-drilldown.js';
 import { assignedSubmenu } from './menu-submenu-assignment.js';
@@ -50,7 +50,7 @@ import {
 } from '../../../internal/menu-shared.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
-import { activeFocusFromHost, captureFocusContinuity, composedParentElement, safeDeepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, composedParentElement, isFocusLost, safeDeepActiveElement } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -872,6 +872,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     // identity instead.
     const previouslyActive =
       this.activeIndex >= 0 ? this.items[this.activeIndex] : undefined;
+    const previousIndex = this.activeIndex;
     const focusedBefore = this.focusedElement();
     const activeItemLostFocus =
       previouslyActive !== undefined &&
@@ -888,15 +889,20 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       : -1;
     // The change may have hidden the active item, for example with `:first-child`.
     if (this.activeIndex !== -1) this.onItemStateChange();
+    // Rows that were there before come first; a new list goes on at the same place.
+    const successor = this.activeIndex >= 0 ? undefined
+      : (previouslyActive && this.nearestNavigable(previousItems, previousIndex)) ?? this.nearestNavigable(assigned, previousIndex);
+    // An inline menu always has a tab stop, which goes on beside a removed one.
+    if (successor && this.hasStandalonePresentation) this.activeIndex = this.items.indexOf(successor);
     this.syncPresentationState();
     this.syncRegionState();
     if (this.interactionOpen) {
       if (this.activeIndex === -1) {
         // Nothing left to preserve: the active item is gone, or nothing had
         // claimed the roving focus yet.
-        const successor = this.items[this.firstStop()];
         if (previouslyActive && successor) this.setActiveItem(successor, activeItemLostFocus);
-        else if (!this.submenuAnchor || this.openingFocus?.()) this.focusRoving(this.pendingFocus);
+        else if (this.submenuAnchor ? this.openingFocus?.() : this.awaitsFirstFocus(focusedBefore)) this.focusRoving(this.pendingFocus);
+        else if (successor) this.setActiveItem(successor, false);
         if (
           activeItemLostFocus &&
           !successor
@@ -980,6 +986,23 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     return this.items.findIndex((item) => this.canTakeStop(item, states));
   }
 
+  /** The item of this menu that can take the stop nearest to `index` in `order`. */
+  private nearestNavigable(order: readonly LyraMenuItem[], index: number): LyraMenuItem | undefined {
+    const states: RovingItemStates = new Map();
+    const present = new Set(this.items);
+    const available = (item: LyraMenuItem): boolean => present.has(item) && this.canTakeStop(item, states);
+    return nearestFirst(order, index).find(available);
+  }
+
+  /** Whether an open dropdown still waits for its first item: focus is on its trigger, its empty list
+   *  or nothing, and not in a header field or elsewhere on the page. */
+  private awaitsFirstFocus(focused: Element | null): boolean {
+    if (isFocusLost(focused, this.ownerDocument)) return true;
+    if (composedContains(this, focused)) return this.renderRoot.querySelector('[part~="list"]') === focused;
+    const trigger = this.dropdownOwner?.interactionTrigger();
+    return Boolean(trigger && composedContains(trigger, focused));
+  }
+
   private applyDropdownSize(): void {
     if (!this.dropdownSize) return;
     for (const item of this.items) item.size = this.dropdownSize;
@@ -1032,9 +1055,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         this.focusedElement()
       );
       if (this.focusedItem === displaced) this.focusedItem = null;
-      const next =
-        this.items.slice(current + 1).find((item) => this.canTakeStop(item)) ??
-        this.items.slice(0, current).find((item) => this.canTakeStop(item));
+      const next = this.nearestNavigable(this.items, current);
       if (next) {
         this.setActiveItem(next, displacedHadFocus);
       } else {
@@ -1132,13 +1153,13 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   /** @internal Takes over the focus of a removed level: on its `row`, else on the nearest one, the next
    *  one before the previous one. */
   returnFocusNear(row: LyraMenuItem): void {
-    const index = Math.max(this.items.indexOf(row), 0);
-    const nearest = [...this.items.slice(index), ...this.items.slice(0, index).reverse()];
+    const order = this.items;
+    const index = order.indexOf(row);
     // The slot settles first: the row may only have moved.
     queueMicrotask(() => {
       const focused = this.focusedElement();
       if (!this.interactionOpen || (focused && focused !== this.ownerDocument.body)) return;
-      const item = nearest.find((candidate) => this.items.includes(candidate) && this.canTakeStop(candidate));
+      const item = this.nearestNavigable(order, index) ?? this.nearestNavigable(this.items, index);
       if (item) this.setActiveItem(item);
       else this.rehomeZeroSurvivorFocus();
     });

@@ -4,6 +4,7 @@ import { editor, flush, refusal, session } from '../../test/docx-editor-harness.
 import { pngFile } from '../../test/png-fixtures.js';
 import { opened } from '../../test/session-fixture.js';
 import { DOCX_EDITOR_STRINGS } from './strings.js';
+import { onInternalDocxContentLeftOut } from './session-bridge.js';
 import { loadDocumentControls, provideDocumentControls } from './editor-controls.js';
 import { fileActionsConverter, zoomConverter } from './editor-chrome.js';
 import { isSignalAborted, listenAbortSignal } from '../shared/realm-brands.js';
@@ -148,6 +149,30 @@ test('EditorFormatting binds live() on style, font-family and font-size without 
   assert.equal(liveValue(firstBound[1]), '', 'font-family uses live(\'\') instead of allocating []');
   assert.equal(liveValue(firstBound[2]), '12', 'font-size uses live()');
   assert.equal(liveValue(secondBound[1]), liveValue(firstBound[1]), 'null fontFamily keeps identical primitive across renders');
+});
+
+test('the editor says when pasted content was left out and when a picker does not list everything', async () => {
+  const { f, session: live } = await opened();
+  let reports = 0;
+  onInternalDocxContentLeftOut(live, () => { reports++; });
+  f.emit('content-left-out');
+  assert.equal(reports, 1);
+
+  const { i, stub } = editor({ editError: 'content-left-out' });
+  stub('localize', (key: string, _fallback?: string, values?: Record<string, string | number>) => `[${key} ${values?.['count'] ?? ''}]`);
+  stub('can', () => ({ enabled: true }));
+  assert.equal(JSON.stringify((i.render() as Template).values).includes('[richTextEditorContentFiltered ]'), true);
+
+  const formatting = i.formatting as unknown as { loadParagraphStyles(): void; loadFontFamilies(): void; renderEditingTools(): Template };
+  const notes = (truncated: boolean): number => {
+    stub('paragraphStyles', () => ({ ok: true, value: { items: [{ id: 'a', label: 'A' }], truncated } }));
+    stub('fontFamilies', () => ({ ok: true, value: { items: ['Serif', 'Mono'], truncated } }));
+    formatting.loadParagraphStyles();
+    formatting.loadFontFamilies();
+    const text = JSON.stringify(formatting.renderEditingTools().values);
+    return ['[treeLimit 1]', '[treeLimit 2]'].filter(note => text.includes(note)).length;
+  };
+  assert.deepEqual([notes(true), notes(false)], [2, 0]);
 });
 
 test('EditorFormatting does not leak pickerFocusReturn across closed popovers or steal moved focus', async () => {

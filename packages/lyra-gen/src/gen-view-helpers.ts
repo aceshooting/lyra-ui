@@ -207,13 +207,20 @@ export interface PreparedNode {
   canAssemble: boolean;
 }
 
+/** A repeat that left out items, how many it shows, and which limit it met. */
+export interface CutRepeat {
+  readonly node: LyraGenNode;
+  readonly count: number;
+  readonly by: 'items' | 'components';
+}
+
 export interface RenderPlan {
   readonly root: PreparedNode;
   readonly records: Map<string, RenderedNode>;
   readonly commits: PreparedNode[];
   readonly items: ReadonlyMap<string, JsonValue>;
-  /** The first repeat that had more items than the component limit leaves room for. */
-  readonly cut: LyraGenNode | undefined;
+  /** The first repeat that left out items. */
+  readonly cut: CutRepeat | undefined;
 }
 
 /** The inputs one preparation read; a later preparation re-prepares only the nodes whose sources differ. */

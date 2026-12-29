@@ -559,6 +559,33 @@ describe('passive markup reference and profile ceilings', () => {
     expect(exceedsSvgReferenceLimits(drawing('<g id="a"><a href="#%61"><rect/></a><a href="#%ff"/></g>')), 'a link draws nothing').to.equal(false);
   });
 
+  it('counts the references of a style and of its attribute, on every element of a page', () => {
+    const page = (depth: number, body: string): Document => new DOMParser().parseFromString(`<svg><defs><g id="s0"><rect/></g>${Array.from({ length: depth }, (_, level) =>
+      `<g id="s${level + 1}"><use href="#s${level}"/><use href="#s${level}"/></g>`).join('')}<mask id="m"><use href="#s${depth}"/></mask><clipPath id="c"><use href="#s${depth}"/></clipPath>
+      <filter id="f"><feImage href="#s${depth}"/></filter><pattern id="p"><use href="#s${depth}"/></pattern><marker id="k"><use href="#s${depth}"/></marker></defs></svg>${body}`, 'text/html');
+    const drawing = (shape: string): string => `<svg>${shape}</svg>`;
+    for (const body of [
+      ...['revert-layer', 'revert', 'inherit', 'unset', 'none'].flatMap(word => [
+        drawing(`<rect mask="url(#m)" style="mask: ${word}"/>`), drawing(`<rect mask="url(#m)" style="mask: url(#none); mask-image: ${word}"/>`), drawing(`<rect clip-path="url(#c)" style="clip-path: ${word}"/>`),
+        drawing(`<rect filter="url(#f)" style="filter: ${word}"/>`), drawing(`<rect fill="url(#p)" style="fill: ${word}"/>`), drawing(`<path marker-end="url(#k)" d="M0 0L9 9" style="marker-end: ${word}"/>`),
+      ]),
+      drawing('<rect mask="url(#m)" style="all: revert-layer"/>'),
+      ...['start', 'mid', 'end'].flatMap(part => ['url(#k)', 'var(--k)'].map(value => drawing(`<path d="M5 5L20 20L35 5" style="marker: ${value}; marker-${part}: none"/>`))),
+      '<div style="mask: url(#m)"></div>', '<div style="mask-image: url(#m)"></div>', '<p style="clip-path: url(#c)">Text</p>', '<div style="filter: url(#f)"></div>', '<div style="filter: blur(1px) url(\'#f\')"></div>',
+      '<div style="mask: url(\' #m\')"></div>', '<div style="mask: url(about:srcdoc#m)"></div>', '<div style="m\\61 sk: url(#m)"></div>', '<div style="CLIP-PATH: url(#c)"></div>', '<div style="mask: var(--m)"></div>', '<div style="mask: var(--m); mask-size: auto"></div>',
+      drawing('<foreignObject><div style="mask: url(#m)"></div></foreignObject>'), `<div style="fill: url(#p)">${drawing('<rect/>')}</div>`,
+    ]) expect([2, 18].map(depth => exceedsSvgReferenceLimits(page(depth, body))), body).to.deep.equal([false, true]);
+    expect(exceedsSvgReferenceLimits(page(2, drawing('<rect style="mask: var(--m); mask-size: auto"/>'))), 'a drawing with an unknown mask').to.equal(true);
+    for (const body of [
+      '<div style="mask: url(star.png) center / contain no-repeat"></div>', '<div style="mask-image: linear-gradient(#000, transparent)"></div>', '<div style="background: url(#m)"></div>',
+      '<div style="filter: drop-shadow(0 0 2px #0008); clip-path: circle(50%); cursor: url(hand.png), auto"></div>', '<p style="color: var(--ink); font-family: serif">Text</p>',
+    ]) expect(exceedsSvgReferenceLimits(page(18, body)), body).to.equal(false);
+    expect(exceedsSvgReferenceLimits(new DOMParser().parseFromString('<div style="mask: var(--m); filter: url(x.svg#f)"></div>'.repeat(50), 'text/html')), 'a page without drawings').to.equal(false);
+    // Only HTML, SVG and MathML elements have a style.
+    const other = new DOMParser().parseFromString('<a xmlns="urn:other" style="mask: url(#m)"><svg xmlns="http://www.w3.org/2000/svg"><rect/></svg></a>', 'application/xml');
+    expect(exceedsSvgReferenceLimits(other), 'an element of another language').to.equal(false);
+  });
+
   it('accepts what drawing programs write', () => {
     const drawing = (body: string): Document => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
       <defs><linearGradient id="g"><stop offset="0" style="stop-color:#fff;stop-opacity:1"/></linearGradient><linearGradient id="h" xlink:href="#g"/><pattern id="p"><path d="M0 0"/></pattern>

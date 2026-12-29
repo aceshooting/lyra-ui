@@ -324,8 +324,11 @@ export async function openEigenpalDocument(
     return queued;
   };
   const dispatchSanitizedHtml = (plain: string, html: string): void => {
-    insertions.add(plain, hasDocxFragmentAttribute(html) ? sanitizeClipboardHtml(html, operation.signal)
-      : Promise.resolve(html ? sanitizeClipboardHtmlSync(html) : null));
+    let incomplete = false;
+    const leftOut = (): void => { incomplete = true; };
+    insertions.add(plain, hasDocxFragmentAttribute(html) ? sanitizeClipboardHtml(html, operation.signal, undefined, leftOut)
+      : Promise.resolve(html ? sanitizeClipboardHtmlSync(html, false, undefined, null, leftOut) : null));
+    void insertions.pending()?.then(() => { if (incomplete) emit('content-left-out'); });
   };
   listen('paste', event => {
     if (event.defaultPrevented || destroyed || fault || operation.readOnly || saving || executingGuarded || listeners.size === 0) return;

@@ -504,6 +504,8 @@ export class TreeWindow {
       const tabIndex = row === active && row.navigable ? 0 : -1;
       if (row.element && row.element.tabIndex !== tabIndex) row.element.tabIndex = tabIndex;
     }
+    // Without a row that can take the focus, the tree may hold it itself.
+    if (!active && this.host.shadowRoot!.activeElement === base) return;
     if (!active || (active.element?.parentNode === this.host && active.index >= 0)) base.removeAttribute('tabindex');
     else base.setAttribute('tabindex', '0');
   }

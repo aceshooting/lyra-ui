@@ -26,7 +26,7 @@
     "dist/utilities/lyra-element.js": 22.625,
     "dist/utilities/scoped-registry-loader.js": 14.875,
     "kit/button": 40.3125,
-    "kit/small-form": 106.25
+    "kit/small-form": 106.3125
   },
   "$marginalGzipKb": {
     "dist/components/lr-tool-call-chip.js": 10.875,
@@ -34,14 +34,14 @@
     "dist/components/lr-model-select.js": 37.75,
     "dist/components/lr-usage-badge.js": 5.6875,
     "dist/components/lr-voice-picker.js": 40.125,
-    "dist/components/lr-color-picker.js": 38.375,
+    "dist/components/lr-color-picker.js": 39.1875,
     "dist/components/lr-combobox.js": 60.5,
     "dist/components/lr-date-input.js": 55.8125,
     "dist/components/lr-time-input.js": 38.6875,
     "dist/components/lr-locale-picker.js": 41.75,
     "dist/components/lr-select.js": 49.875,
     "dist/components/lr-app-rail-item.js": 13.625,
-    "dist/components/lr-menu.js": 24.4375,
+    "dist/components/lr-menu.js": 24.5625,
     "dist/components/lr-popover.js": 27.4375,
     "dist/components/lr-tooltip.js": 22.75,
     "dist/components/lr-popup.js": 5.9375,

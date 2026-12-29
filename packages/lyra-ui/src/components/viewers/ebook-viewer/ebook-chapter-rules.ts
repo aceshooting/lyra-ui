@@ -1,6 +1,6 @@
 import { getOwnDataDescriptor, isObjectValue, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { animatesSvgReference, exceedsSvgReferenceLimits, inlineSvgValue, svgReferenceIds } from '../../../internal/passive-markup.js';
+import { animatesSvgReference, exceedsSvgReferenceLimits, referenceStyles, styleReferenceIds, svgReferenceIds } from '../../../internal/passive-markup.js';
 import { SVG_URL_PRESENTATION_ATTRIBUTES } from '../../../internal/safe-svg.js';
 import { trimUrl } from '../../../internal/safe-url.js';
 import { externalDocumentHref } from '../../../internal/viewer-links.js';
@@ -102,9 +102,7 @@ function dropHiddenStyleReferences(element: Element): void {
   const { style } = element as Partial<SVGElement>;
   if (!style || !element.hasAttribute('style')) return;
   const hidden = [...style].filter((name) => name.startsWith('--') && /\\|url\(/i.test(style.getPropertyValue(name)));
-  if (element.namespaceURI === SVG_NAMESPACE) {
-    for (const name of SVG_URL_PRESENTATION_ATTRIBUTES) if (svgReferenceIds(name, inlineSvgValue(element, name)) === null) hidden.push(name);
-  }
+  for (const name of referenceStyles(element)) if (styleReferenceIds(element, name) === null) hidden.push(name);
   for (const name of hidden) style.removeProperty(name);
 }
 

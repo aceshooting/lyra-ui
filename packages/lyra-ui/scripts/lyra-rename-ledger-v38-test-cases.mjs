@@ -410,8 +410,8 @@ test('a handler that keeps an element open in lr-hide is told that preventDefaul
   });
   const forward = "_onHide(e) { const asked = new CustomEvent('request-close', { cancelable: true }); this.dispatchEvent(asked); if (asked.defaultPrevented) e.preventDefault(); }";
   for (const tag of ['lr-alert', 'lr-dialog', 'lr-drawer', 'lr-lightbox', 'lr-sheet', 'lr-toast-item']) {
-    for (const [handler, member] of [['this._onHide', forward], ['this._onHide', '_onHide = (e) => { if (this.busy) e.preventDefault(); };'], ['(e) => e.preventDefault()', '']]) {
-      const source = `class AppDialog extends LitElement {\n  render() {\n    return html\`<${tag} @lr-hide=\${${handler}}><slot></slot></${tag}>\`;\n  }\n  ${member}\n}\n`;
+    for (const [binding, member] of [['${this._onHide}', forward], ['${this._onHide}', '_onHide = (e) => { if (this.busy) e.preventDefault(); };'], ['${(e) => e.preventDefault()}', '']]) {
+      const source = `class AppDialog extends LitElement {\n  render() {\n    return html\`<${tag} @lr-hide=${binding}><slot></slot></${tag}>\`;\n  }\n  ${member}\n}\n`;
       const [site, ...others] = migrateText(source, contract, { file: 'app-dialog.ts', origin: ORIGIN }).warnings.filter((entry) => entry.upstreamMember === 'lr-hide');
       assert.deepEqual([site.line, site.upstreamTag, others.length], [3, tag, 0], source);
       assert.match(site.message, /move preventDefault\(\) to lr-close-request.* Update this handler if it calls preventDefault\(\), which no longer has an effect/);

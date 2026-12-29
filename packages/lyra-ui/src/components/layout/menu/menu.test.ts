@@ -978,6 +978,7 @@ it('always closes when Shift+Tab moves backward out of the first header stop', a
 it('drives a contained dropdown owner through focus, escape, and selection dismissal', async () => {
   const events: string[] = [];
   const owner: ContainedMenuOwner = {
+    interactionTrigger: () => null,
     open: false,
     show(): void {
       events.push('show');
@@ -1016,6 +1017,7 @@ it('drives a contained dropdown owner through focus, escape, and selection dismi
 it('leaves a contained dropdown open on select when dropdownStayOpenOnSelect is set', async () => {
   const events: string[] = [];
   const owner: ContainedMenuOwner = {
+    interactionTrigger: () => null,
     open: true,
     show(): void {
       events.push('show');
@@ -1042,6 +1044,7 @@ it('leaves a contained dropdown open on select when dropdownStayOpenOnSelect is 
 it('rehomes zero-survivor focus through a contained dropdown owner', async () => {
   const events: string[] = [];
   const owner: ContainedMenuOwner = {
+    interactionTrigger: () => null,
     open: true,
     show(): void {
       events.push('show');
@@ -1591,6 +1594,7 @@ it('dismisses only a hover-opened submenu on Escape in standalone, dropdown, dia
   // 2. Contained dropdown menu: Escape closes only the hovered submenu, keeping the dropdown open.
   let dropdownHideCalls = 0;
   const owner = {
+    interactionTrigger: () => null,
     get open() {
       return true;
     },

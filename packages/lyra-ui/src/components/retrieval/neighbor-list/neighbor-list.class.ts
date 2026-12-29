@@ -6,6 +6,7 @@ import type { LyraGraphSourceQuery, LyraGraphSourceSummary, LyraSourceRecord } f
 import { SourcePageController } from '../../../internal/source-page-controller.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { findSourceRow } from '../../../internal/source-row.js';
@@ -180,6 +181,16 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     retry: LYRA_DEFAULT_retry,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+
+  constructor() {
+    super();
+    // The rows of a long list are in the virtual list, which has rendered them again by then.
+    repairControlFocusOnUpdate(this, () => [
+      this.renderRoot.querySelector(tag('virtual-list'))?.shadowRoot?.querySelector<HTMLElement>('[data-row][tabindex="0"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="source-retry"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ], { nearest: true });
+  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze([

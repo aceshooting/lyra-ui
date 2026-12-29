@@ -807,7 +807,11 @@ export class LyraRadioGroup extends FormAssociated(
     }
     this.trackedFocus = undefined;
     const target = stop?.[VALIDITY_ANCHOR]();
-    if (target) applyComposedFocusRepair(tracked.snapshot, [target]);
+    if (!target) return;
+    applyComposedFocusRepair(tracked.snapshot, [target]);
+    // A focus listener can change the selection, which the running pass does not take up, and even
+    // send the focus elsewhere.
+    this.scheduleMembershipSync();
   }
 
   private onFocusOut = (event: FocusEvent): void => {
@@ -863,8 +867,9 @@ export class LyraRadioGroup extends FormAssociated(
     if (next.activateFromGroup()) next.focus();
   };
   private onRadioSlotChange = (): void => {
+    // This pass reads whatever an already queued one was asked for. Requests made during it still count.
+    this.membershipSyncQueued = false;
     this.syncRadios();
-    this.scheduleMembershipSync();
   };
 
   /** Whether one observed mutation can change which radios this group owns or their availability.
@@ -898,7 +903,7 @@ export class LyraRadioGroup extends FormAssociated(
     this.membershipSyncQueued = true;
     ownerWindow.queueMicrotask(() => {
       // A retired generation's flag was already reset; a newer one may have queued its own sync.
-      if (this.membershipObserverGeneration !== generation) return;
+      if (this.membershipObserverGeneration !== generation || !this.membershipSyncQueued) return;
       this.membershipSyncQueued = false;
       if (this.isConnected && this.ownerDocument === ownerDocument) this.syncRadios();
     });

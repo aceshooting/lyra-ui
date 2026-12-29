@@ -31,7 +31,7 @@ export interface DocxMountOwnership {
   /** Release observer and exclusive mount claim, idempotently. */
   release(): void;
 }
-export type DocxEngineEvent = 'change' | 'user-selection' | 'focus-selection' | 'composition' | 'state';
+export type DocxEngineEvent = 'change' | 'user-selection' | 'focus-selection' | 'composition' | 'state' | 'content-left-out';
 interface DocxEngineState {
   readonly selection: DocxSelection['kind'];
   readonly composing: boolean;

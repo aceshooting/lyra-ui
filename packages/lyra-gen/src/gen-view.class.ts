@@ -56,6 +56,7 @@ import {
   RevisionSettlement,
   staticDefinitionsIn,
   viewIdentity,
+  type CutRepeat,
   type LoadState,
   type LyraGenEditStringKey,
   type PreparedNode,
@@ -149,7 +150,11 @@ export interface LyraGenWarningDetail {
 }
 
 const ADMISSION_INPUTS = ['catalog', 'bindingState', 'limits', 'recovery', 'legacy', 'controlled'] as const;
-const DEFAULT_VIEW_STRINGS = Object.freeze({ ...LYRA_GEN_STRINGS, ...LYRA_GEN_EDIT_STRINGS });
+const DEFAULT_VIEW_STRINGS = Object.freeze({
+  ...LYRA_GEN_STRINGS, ...LYRA_GEN_EDIT_STRINGS,
+  // Shared with the base package, whose translations cover it.
+  treeLimit: 'Only the first {count} items are shown.',
+});
 
 /**
  * Render a validated, bounded generated view using a host-owned component catalog.
@@ -186,6 +191,7 @@ const DEFAULT_VIEW_STRINGS = Object.freeze({ ...LYRA_GEN_STRINGS, ...LYRA_GEN_ED
  * @csspart loading - A pending component's localized placeholder.
  * @csspart error - A localized failure message.
  * @csspart empty - Empty-document message.
+ * @csspart limit - Localized notice that a repeated list shows only its first items because of a limit.
  * @csspart partial - A generated component whose subtree is still streaming in a `partial` preview.
  * @csspart query-pending - A generated component whose data query is running; it keeps its last result.
  * @csspart query-failed - A generated component whose latest data query failed; it keeps its last result.
@@ -206,6 +212,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   static override styles = [LyraElement.styles, styles];
   /** @internal Scoped English defaults for this companion. */
   protected static readonly defaultStrings = DEFAULT_VIEW_STRINGS;
+
+  /** The notice below the surface while a limit leaves out items of a repeated list. */
+  #limitNote?: HTMLElement | undefined;
 
   /** Host-owned constructed sheets adopted after the view styles. Replace the array to update it.
    * Each sheet must belong to this element's document. Generated content supplies no CSS. */
@@ -655,7 +664,23 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return html`<div part="surface"></div>`;
   }
 
+  #showLimit(surface: HTMLElement, count: number | undefined): void {
+    if (count === undefined) {
+      this.#limitNote?.remove();
+      this.#limitNote = undefined;
+      return;
+    }
+    if (!this.#limitNote) {
+      this.#limitNote = this.ownerDocument.createElement('p');
+      this.#limitNote.setAttribute('part', 'limit');
+      this.#limitNote.setAttribute('role', 'note');
+      surface.after(this.#limitNote);
+    }
+    this.#limitNote.textContent = this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(count) });
+  }
+
   #renderEmptyOrErrorSurface(surface: HTMLElement): void {
+    this.#showLimit(surface, undefined);
     const message = this.ownerDocument.createElement('p');
     message.setAttribute('part', this.#host.invalid ? 'error' : 'empty');
     message.textContent = this.#message(this.#host.invalid ? 'genViewInvalid' : 'genViewEmpty');
@@ -828,6 +853,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
                 if (!current()) return;
               }
               this.#commitRender(surface, step.value);
+              this.#showLimit(surface, step.value.cut?.count);
               if (!current()) return;
               if (this.#host.readinessErrorGeneration === generation) this.#host.readinessErrorGeneration = undefined;
               this.#committedSource = source;
@@ -966,15 +992,16 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     if (refused.length) this.#emitWarning(refused);
   }
 
-  #reportCutRepeat(view: LyraGenView, node: LyraGenNode): void {
+  #reportCutRepeat(view: LyraGenView, { node, count, by }: CutRepeat): void {
     if (this.#reportedCut?.surfaceId === view.surfaceId && this.#reportedCut.revision === view.revision) return;
     this.#reportedCut = { surfaceId: view.surfaceId, revision: view.revision };
     this.#emitWarning([{
       code: 'limit.components',
       path: `${nodePathIn(this.#host.accepted?.root, node.id)}/repeat`,
-      message: 'The view exceeds the component count limit.',
+      message: by === 'items' ? 'A repeated list exceeds the item limit.' : 'The view exceeds the component count limit.',
       severity: 'warning',
-      hint: 'The remaining items are not shown. Repeat a smaller template, or raise limits.maxComponents.',
+      hint: by === 'items' ? `Only the first ${count} items are shown. Set repeat.max, or filter the list.`
+        : 'The remaining items are not shown. Repeat a smaller template, or raise limits.maxComponents.',
     }]);
   }
 

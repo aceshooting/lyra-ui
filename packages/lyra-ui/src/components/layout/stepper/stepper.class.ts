@@ -15,6 +15,7 @@ import { SnapshotProperty } from '../../../internal/collection-source-tracker.js
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { holdFocus } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -38,7 +39,7 @@ import { styles } from './stepper.styles.js';
 import { getPlainListFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { collectComposedFocusTargets, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -839,10 +840,10 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       !this.hasUpdated
     ) {
       const visible = this.visibleChildSteps;
-      const stop = this.applyChildState(visible);
+      this.applyChildState(visible);
       // Enabling `linear` (or moving `active`) can lock the focused step, whose button then
       // disables underneath focus.
-      if (this.hasUpdated) this.repairChildFocus(visible, stop);
+      if (this.hasUpdated) this.repairChildFocus(visible);
     }
     if (changed.has('steps')) {
       const focusedStep = shadowFocusTarget(this) as HTMLElement | null;
@@ -949,12 +950,16 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
         (enabledIdentityMatches.length === 1
           ? enabledIdentityMatches[0]
           : undefined);
-      (
+      const target =
         retainedStep ??
         this.renderRoot.querySelector<HTMLElement>(
           '[part="step"][tabindex="0"]'
-        )
-      )?.focus();
+        );
+      if (mayRestoreHostFocus(this)) {
+        if (target) target.focus();
+        else if (this.childMode) void this.focusStop();
+        else if (!shadowFocusTarget(this)) holdFocus(this.baseEl!).focus();
+      }
     }
     // Re-armed on every update: switching between the array and child templates replaces
     // [part="base"], and `orientation="auto"` needs the observer without any breakpoint.
@@ -993,7 +998,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       base.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
     if (this.readonly && scrollable) {
       if (base.getAttribute('tabindex') !== '0') base.setAttribute('tabindex', '0');
-    } else if (this.readonly && (this.readonlyFocusLost || shadowFocusTarget(this) === base)) {
+    } else if (this.readonlyFocusLost || shadowFocusTarget(this) === base) {
       if (base.getAttribute('tabindex') !== '-1') base.setAttribute('tabindex', '-1');
     } else if (base.hasAttribute('tabindex')) {
       base.removeAttribute('tabindex');
@@ -1109,14 +1114,14 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     if (hadChildren !== (steps.length > 0)) this.requestUpdate();
     const displaced = this.displacedStepChange(visible);
     if (displaced) this.active = displaced.name;
-    const stop = this.applyChildState(visible);
+    this.applyChildState(visible);
     if (displaced) {
       void this.updateComplete.then(() => {
         if (this.isConnected && this.childMode && displaced.step === this.currentChildStep)
           this.emit('lr-step-change', displaced);
       });
     }
-    this.repairChildFocus(visible, stop);
+    this.repairChildFocus(visible);
     this.syncCustomStates();
     // The step count feeds `orientation="auto"`, so a changed count re-derives the axis too.
     if (countChanged && this.orientation === 'auto')
@@ -1124,20 +1129,29 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   }
 
   /** A focused step that was removed, hidden, disabled, made inert or locked has lost (or is about
-   *  to lose) focus; move it to the tab stop once both that step and the tab stop have rendered,
-   *  since the focused step's button only disables during its own update. */
-  private repairChildFocus(visible: readonly LyraStep[], stop: LyraStep | undefined): void {
+   *  to lose) focus. */
+  private repairChildFocus(visible: readonly LyraStep[]): void {
     const focused = this.focusedChildStep;
     if (!focused || this.isFocusableChild(focused, visible)) return;
     this.focusedChildStep = undefined;
-    if (!stop) return;
+    void this.focusStop(focused);
+  }
+
+  /** Moves lost focus to the tab stop once it and the step `gone` have rendered, since a step's button
+   *  only disables during its own update. Without a step to press, the rendered container takes it. */
+  private async focusStop(gone?: LyraStep): Promise<void> {
     const owner = this.ownerDocument;
-    // Resolved through Promise.resolve: a step that has not upgraded yet has no updateComplete.
-    void Promise.all([Promise.resolve(stop.updateComplete), Promise.resolve(focused.updateComplete)]).then(() => {
-      if (!this.isConnected || this.ownerDocument !== owner || !this.childMode || !this.clickable) return;
-      const preferred = collectComposedFocusTargets(stop, { includeRoot: false, mode: 'programmatic' }).elements[0];
-      restoreComposedFocus(this, true, preferred);
-    });
+    // A step that has not upgraded yet has no updateComplete.
+    await Promise.all([this.updateComplete, gone?.updateComplete]);
+    // Read late: an `lr-step-change` listener can remove the step that became the stop.
+    const stop = this.applyChildState();
+    await stop?.updateComplete;
+    if (!this.isConnected || this.ownerDocument !== owner) return;
+    const preferred = (stop && this.childMode && this.clickable
+      ? collectComposedFocusTargets(stop, { includeRoot: false, mode: 'programmatic' }).elements[0]
+      : this.renderRoot.querySelector<HTMLElement>('[part="step"][tabindex="0"]')) ??
+      holdFocus(this.renderRoot.querySelector<HTMLElement>('[part="stepper"], [part="base"]')!);
+    restoreComposedFocus(this, true, preferred);
   }
 
   /** The visible direct `<lr-step>` children as they are now, not as the child observer last saw
@@ -1335,7 +1349,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   /** Whether `step` is still a visible child that can keep focus. */
   private isFocusableChild(step: LyraStep, visible: readonly LyraStep[]): boolean {
-    return step.parentNode === this && visible.includes(step) && this.isFocusable(step, visible);
+    return this.childMode && this.clickable && step.parentNode === this && visible.includes(step) && this.isFocusable(step, visible);
   }
 
   private readonly onChildClick = (event: MouseEvent): void => {

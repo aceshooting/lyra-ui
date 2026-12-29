@@ -71,6 +71,8 @@ export interface ContainedMenuOwner {
   open: boolean;
   show(): void | Promise<void>;
   hide(options?: { focusTrigger?: boolean }): void | Promise<void>;
+  /** The element that opens the menu, wherever it is in the page. */
+  interactionTrigger(): HTMLElement | null | undefined;
 }
 
 /** @internal The anchor is a menubar item: drop below it and leave the inline exit key
