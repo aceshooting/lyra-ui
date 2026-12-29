@@ -73,16 +73,10 @@ export function resolveBoundedCanvasAllocation(
     } else if (pixelHeight === 1) {
       pixelWidth = Math.max(1, Math.min(maxDimension, Math.floor(maxPixels)));
     } else {
+      // Only rounding brings two sides of at least 2 past the limit; this takes a pixel off each.
       const shrink = Math.sqrt(maxPixels / (pixelWidth * pixelHeight));
       pixelWidth = Math.max(1, Math.min(pixelWidth, Math.floor(pixelWidth * shrink)));
       pixelHeight = Math.max(1, Math.min(pixelHeight, Math.floor(pixelHeight * shrink)));
-      if (pixelWidth * pixelHeight > maxPixels) {
-        if (pixelWidth >= pixelHeight) {
-          pixelWidth = Math.max(1, Math.floor(maxPixels / pixelHeight));
-        } else {
-          pixelHeight = Math.max(1, Math.floor(maxPixels / pixelWidth));
-        }
-      }
     }
   }
 

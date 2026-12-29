@@ -13,7 +13,7 @@ const INFLATE_SLICE_BYTES = 16 * 1024;
 /** Upper bound for initial output buffer allocation before growing geometrically. */
 const MAX_INITIAL_INFLATE_BYTES = 1024 * 1024;
 
-/** Inflates zlib data to its declared length; fewer bytes are malformed, more are never read. Returns `null` if cancelled by `stale`. */
+/** Inflates zlib data to its declared length, at least 1; fewer bytes are malformed, more are never read. Returns `null` if cancelled by `stale`. */
 async function inflate(
   bytes: Uint8Array,
   size: number,
@@ -45,7 +45,7 @@ async function inflate(
       if (done) throw new TypeError('A document picture is truncated.');
       const part = value.subarray(0, size - filled);
       if (filled + part.length > output.length) {
-        let next = output.length || 4_096;
+        let next = output.length;
         while (next < filled + part.length) next *= 2;
         const grown = new Uint8Array(Math.min(size, next));
         grown.set(output.subarray(0, filled));
@@ -59,7 +59,7 @@ async function inflate(
     void reader.cancel().catch(() => {});
     void writer.abort().catch(() => {});
   }
-  return output.length === filled ? output : output.subarray(0, filled);
+  return output;
 }
 
 /** The drawing as a stand-alone SVG file, stretched to whatever box shows it, as documents do. */

@@ -106,7 +106,7 @@ export class TableRowSlots {
   #next = 0;
   readonly #kept = new Set<string>();
 
-  constructor(private readonly host?: Element & { readonly renderRoot: ParentNode }) {}
+  constructor(private readonly host: Element & { readonly renderRoot: ParentNode }) {}
 
   /** Stops the DOM of the row with this `data-row-key` token from being handed over. */
   keep(token: string): void {
@@ -123,33 +123,19 @@ export class TableRowSlots {
   }
 
   #tbody(): Element | null {
-    return this.host?.renderRoot.querySelector('[part="table"] > tbody') ?? null;
+    return this.host.renderRoot.querySelector('[part="table"] > tbody');
   }
 
   #focusedToken(): string | undefined {
-    return this.host && rowTokenInBody(activeFocusFromHost(this.host), this.#tbody());
+    return rowTokenInBody(activeFocusFromHost(this.host), this.#tbody());
   }
 
   /** Capture listener for `ROW_INTERACTIONS` on the table's root. */
   handleEvent(event: Event): void {
     const tbody = this.#tbody();
     // Without rows (loading, empty, error) the event comes from slotted content.
-    if (this.host && !tbody) return;
-    const token = tbody
-      ? rowTokenInBody(event.target as Node | null, tbody)
-      : (() => {
-          let row = event.target as HTMLElement | null;
-          while (row && !(row.parentNode as Element | null)?.matches?.('[part="table"] > tbody')) {
-            row = row.parentNode as HTMLElement | null;
-          }
-          const part = row?.getAttribute('part');
-          const owner = (
-            part === 'group-row' ? row!.nextElementSibling :
-            part === 'group-footer' ? row!.previousElementSibling :
-            row
-          ) as HTMLElement | null;
-          return owner?.dataset['rowKey'] ?? owner?.dataset['expandedRowKey'];
-        })();
+    if (!tbody) return;
+    const token = rowTokenInBody(event.target as Node | null, tbody);
     if (token !== undefined) this.keep(token);
   }
 

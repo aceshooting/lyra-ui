@@ -125,11 +125,6 @@ export class ViewerSearchWorkBudget {
       return undefined;
     }
     const folded = chunks.join('').toLocaleLowerCase(resolveIntlLocale(locale));
-    if (folded.length > this.remaining) {
-      this.remaining = 0;
-      this.complete = false;
-      return undefined;
-    }
     this.remaining -= folded.length;
     return folded;
   }
