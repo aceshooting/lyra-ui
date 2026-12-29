@@ -189,6 +189,63 @@ describe('slider terminal events', () => {
     }
   });
 
+  for (const change of ['orientation', 'size', 'direction', 'inherited direction', 'immediate release', 'immediate move'] as const) {
+    it(`retires a drag when the ${change} changes and accepts the next pointer`, async () => {
+      const parent = await fixture<HTMLDivElement>(html`<div dir="ltr">
+        <lr-slider value="20" style="inline-size: 300px"></lr-slider>
+      </div>`);
+      const slider = parent.querySelector('lr-slider')!;
+      await slider.updateComplete;
+      stubCapture(slider);
+      const events = recordEvents(slider);
+      pointer(slider, 'pointerdown', 0.7);
+      const live = slider.value;
+      expect(live).to.be.greaterThan(60);
+      expect(slider.matches(':state(dragging)')).to.equal(true);
+      if (change === 'orientation') slider.orientation = 'vertical';
+      else if (change === 'size') slider.size = 'l';
+      else if (change === 'direction') slider.dir = 'rtl';
+      else parent.dir = 'rtl';
+      if (change === 'immediate move' || change === 'immediate release') {
+        if (change === 'immediate move') pointer(slider, 'pointermove', 0.1, { buttons: 1 });
+        pointer(slider, 'pointerup', 0.1);
+      } else if (change === 'inherited direction') {
+        await waitUntil(() => !slider.matches(':state(dragging)'), 'ancestor direction change');
+      } else {
+        await slider.updateComplete;
+      }
+      pointer(slider, 'pointermove', 0.1, { buttons: 0 });
+      pointer(slider, 'pointerup', 0.1);
+      expect(slider.value).to.equal(live);
+      expect(events).to.deep.equal(['input', 'lr-input']);
+      expect(slider.matches(':state(dragging)')).to.equal(false);
+
+      events.length = 0;
+      stubCapture(slider);
+      pointer(slider, 'pointerdown', 0.15);
+      pointer(slider, 'pointerup', 0.15);
+      expect(slider.value).not.to.equal(live);
+      expect(events).to.deep.equal(['input', 'lr-input', 'change', 'lr-change']);
+    });
+  }
+
+  it('keeps a drag through unchanged geometry and a live value update', async () => {
+    const slider = await fixture<LyraSlider>(html`<lr-slider value="20" style="inline-size: 300px"></lr-slider>`);
+    stubCapture(slider);
+    const events = recordEvents(slider);
+    pointer(slider, 'pointerdown', 0.4);
+    slider.orientation = 'horizontal';
+    slider.size = 'm';
+    slider.dir = 'ltr';
+    slider.value = 25;
+    await slider.updateComplete;
+    expect(slider.matches(':state(dragging)')).to.equal(true);
+    pointer(slider, 'pointermove', 0.8, { buttons: 1 });
+    pointer(slider, 'pointerup', 0.8);
+    expect(slider.value).to.be.greaterThan(70);
+    expect(events).to.deep.equal(['input', 'lr-input', 'input', 'lr-input', 'change', 'lr-change']);
+  });
+
   for (const channel of ['disabled', 'readonly'] as const) {
     it(`does not revive a pointer after ${channel} toggles back before release`, async () => {
       const slider = await fixture<LyraSlider>(html`<lr-slider value="20" style="inline-size: 300px"></lr-slider>`);

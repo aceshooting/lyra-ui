@@ -4,6 +4,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { RangeDragController, rangePointerRatio, nearestRangeEnd, rangeKeyAction } from '../../../internal/range-drag.js';
 import type { RangeDragState } from '../../../internal/range-drag.js';
+import { isRtl } from '../../../internal/rtl.js';
+import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
@@ -23,6 +25,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import {
   labelDisplayConverter,
   labelPlacementConverter,
+  normalizeSize,
   requiredSizeConverter,
   type LyraLabelDisplay,
   type LyraLabelPlacement,
@@ -706,6 +709,16 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
       this.abortActiveDrags();
     }
     super.requestUpdate(...args);
+    if (!this.dragController?.active.size) return;
+    // A drag measures the track once. Retire that measurement before another move or
+    // release can apply it to a different axis, handle or direction.
+    const [name, old] = args;
+    if ((name === 'orientation' && old !== this.orientation) ||
+        (name === 'range' && old !== this.range) ||
+        (name === 'size' && normalizeSize(old as LyraSize) !== normalizeSize(this.size)) ||
+        (name === LYRA_CONTEXT_UPDATE && this.drags.values().next().value?.rtl !== isRtl(this))) {
+      this.abortActiveDrags();
+    }
   }
 
   /** Whether to draw a tick mark at every `step` position along the track. */
@@ -1368,6 +1381,8 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     rect: DOMRect | null,
     rtl: boolean,
   ): SliderDragState | undefined {
+    // Observe ancestor changes, but use live direction for events before observer delivery.
+    void this.effectiveDirection;
     const drag = this.dragController.begin(event, { handle, changed: false, captureTarget, rect, rtl });
     if (drag) {
       this.syncInteractionStates();
@@ -1383,7 +1398,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
 
   private onPointerDown = (handle: SliderHandle, e: PointerEvent): void => {
     if (!this.interactive || e.button !== 0) return;
-    this.beginDrag(e, handle, e.target as HTMLElement, this.trackRect(), this.effectiveDirection === 'rtl');
+    this.beginDrag(e, handle, e.target as HTMLElement, this.trackRect(), isRtl(this));
   };
 
   /** A pointerdown anywhere on `[part="base"]` other than a thumb itself (the
@@ -1399,7 +1414,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     const thumbs = Array.from(this.renderRoot.querySelectorAll('[part~="thumb"]')) as HTMLElement[];
     if (thumbs.length === 0 || thumbs.includes(e.target as HTMLElement)) return;
     const rect = this.trackRect();
-    const rtl = this.effectiveDirection === 'rtl';
+    const rtl = isRtl(this);
     const { lo, hi } = this.domain();
     const target = finiteInterpolate(lo, hi, this.ratioFromPointer(e, rect, rtl));
     const handle: SliderHandle = this.range ? this.nearestHandle(target) : 'value';
@@ -1416,9 +1431,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   private onPointerMove = (e: PointerEvent): void => {
     // The controller only reports pointers whose drag is active.
     const drag = this.drags.get(e.pointerId)!;
-    if (!this.interactive) {
-      // Captured window-level pointer events continue after disablement.
-      // Abort to prevent further value mutations and input events.
+    if (!this.interactive || drag.rtl !== isRtl(this)) {
       this.endDrag(e.pointerId, false);
       return;
     }
@@ -1435,7 +1448,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   /** Stop the drag owned by `pointerId`, optionally committing a final lr-change. */
   private endDrag(pointerId: number, commit: boolean): void {
     const drag = this.dragController.end(pointerId)!;
-    if (commit && drag.changed) this.emitChange(drag.handle);
+    if (commit && drag.changed && drag.rtl === isRtl(this)) this.emitChange(drag.handle);
     this.syncInteractionStates();
     this.requestUpdate();
   }

@@ -559,11 +559,184 @@ describe('lr-lite-chart x zoom', () => {
   });
 });
 
-describe('lr-lite-chart zoom with too little data', () => {
+describe('lr-lite-chart zoom gesture lifetime', () => {
   const pointer = (type: string, target: Element, clientX: number, init: PointerEventInit = {}): void => {
     target.dispatchEvent(new PointerEvent(type, { pointerId: 71, isPrimary: true, bubbles: true, composed: true, cancelable: true,
       button: type === 'pointermove' ? -1 : 0, buttons: 1, clientX, clientY: target.getBoundingClientRect().top + 20, ...init }));
   };
+
+  for (const change of ['loading', 'invalid data', 'reversed categories', 'lost capture', 'new window'] as const) {
+    it(`discards a brush on ${change} and accepts another across compatible data updates`, async () => {
+      const chart = await lineChart();
+      const svg = () => root(chart).querySelector('svg')!;
+      const band = () => root(chart).querySelector('[part="zoom-selection"]') !== null;
+      const events: string[] = [];
+      chart.addEventListener('lr-zoom-request', event => events.push(event.type));
+      chart.addEventListener('lr-zoom', event => events.push(event.type));
+      const brush = () => {
+        const [from, clientY] = centerOfIndex(chart, 2);
+        pointer('pointerdown', svg(), from, { clientY });
+        pointer('pointermove', svg(), centerOfIndex(chart, 6)[0], { clientY });
+      };
+      let captured: number | undefined;
+      const original = svg();
+      original.setPointerCapture = id => { captured = id; };
+      original.releasePointerCapture = id => { if (captured === id) captured = undefined; };
+      brush();
+      expect(captured).to.equal(71);
+      // Change ownership before the brush preview has even rendered.
+      if (change === 'loading') chart.loading = true;
+      if (change === 'invalid data') chart.preparedData = {} as never;
+      if (change === 'reversed categories') chart.reverseCategories = true;
+      if (change === 'new window') chart.xRange = { startIndex: 1, endIndex: 8 };
+      if (change === 'lost capture') {
+        captured = undefined;
+        pointer('lostpointercapture', original, 0);
+      }
+      await chart.updateComplete;
+      expect(captured).to.equal(undefined);
+      chart.loading = false;
+      chart.preparedData = null;
+      await chart.updateComplete;
+      await waitUntil(() => pointIndexes(chart).includes(6));
+      pointer('pointermove', svg(), centerOfIndex(chart, 5)[0], { buttons: 0 });
+      await chart.updateComplete;
+      expect(band()).to.equal(false);
+      pointer('pointerup', svg(), centerOfIndex(chart, 5)[0], { buttons: 0 });
+      expect(events).to.deep.equal([]);
+      expect(chart.xRange).to.deep.equal(change === 'new window' ? { startIndex: 1, endIndex: 8 } : null);
+
+      brush();
+      await chart.updateComplete;
+      chart.labels = [...labels];
+      chart.datasets = [{ label: 'Updated', data: [6, 4, 3, 9, 30, 7, 5, 6, 4, 2] }, datasets[1]!];
+      await chart.updateComplete;
+      expect(band()).to.equal(true);
+      pointer('pointerup', svg(), centerOfIndex(chart, 6)[0], { buttons: 0 });
+      expect(chart.xRange).to.deep.equal({ startIndex: 2, endIndex: 6 });
+      expect(events).to.deep.equal(['lr-zoom-request', 'lr-zoom']);
+    });
+  }
+
+  for (const timing of ['before release', 'during the request'] as const) {
+    it(`rejects a brush if prepared data becomes invalid ${timing}`, async () => {
+      const chart = await lineChart();
+      const svg = root(chart).querySelector('svg')!;
+      const [from, clientY] = centerOfIndex(chart, 2);
+      const [to] = centerOfIndex(chart, 6);
+      const events: string[] = [];
+      chart.addEventListener('lr-zoom-request', event => {
+        events.push(event.type);
+        if (timing === 'during the request') chart.preparedData = {} as never;
+      });
+      chart.addEventListener('lr-zoom', event => events.push(event.type));
+      pointer('pointerdown', svg, from, { clientY });
+      pointer('pointermove', svg, to, { clientY });
+      if (timing === 'before release') chart.preparedData = {} as never;
+      pointer('pointerup', svg, to, { clientY, buttons: 0 });
+      expect(chart.xRange).to.equal(null);
+      expect(events).to.deep.equal(timing === 'before release' ? [] : ['lr-zoom-request']);
+      await chart.updateComplete;
+      expect(root(chart).querySelector('[part~="error"]') !== null).to.equal(true);
+    });
+  }
+
+  for (const control of ['pan', 'overview'] as const) {
+    it(`keeps the ${control} drag across a delayed echo of its first window`, async () => {
+      const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:600px" height="16rem"
+        .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 6 }}></lr-lite-chart>`);
+      await waitUntil(() => pointIndexes(chart).length === 5);
+      const overview = control === 'overview';
+      const surface = root(chart).querySelector(overview ? '[part="overview"]' : 'svg')!;
+      const pressed = overview ? surface.querySelector('[part~="overview-window"]')! : surface;
+      const [x, clientY] = centerOfIndex(chart, 5);
+      const step = overview ? surface.getBoundingClientRect().width / labels.length : centerOfIndex(chart, 4)[0] - x;
+      const move = (offset: number) => pointer('pointermove', surface, x + offset * step, { clientY });
+      const starts: number[] = [];
+      chart.addEventListener('lr-zoom', () => starts.push(chart.xRange!.startIndex));
+      pointer('pointerdown', pressed, x, { clientY, shiftKey: !overview });
+      move(1);
+      await chart.updateComplete;
+      const first = chart.xRange;
+      move(2);
+      await chart.updateComplete;
+      expect(chart.xRange).to.deep.equal({ startIndex: 4, endIndex: 8 });
+      chart.xRange = first;
+      await chart.updateComplete;
+      move(3);
+      pointer('pointerup', surface, x + 3 * step, { buttons: 0 });
+      expect(starts).to.deep.equal([3, 4, 5]);
+      expect(chart.xRange).to.deep.equal({ startIndex: 5, endIndex: 9 });
+    });
+  }
+
+  it('keeps the original overview scale as a handle narrows the scrolling plot', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart with-overview type="line" layout="scroll"
+      .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 6 }}></lr-lite-chart>`);
+    const strip = () => root(chart).querySelector<HTMLElement>('[part="overview"]')!;
+    await waitUntil(() => Boolean(strip()?.clientWidth));
+    const width = strip().getBoundingClientRect().width;
+    const step = width / labels.length;
+    const handle = strip().querySelector('[part~="overview-handle-start"]')!;
+    const start = handle.getBoundingClientRect().left;
+    pointer('pointerdown', handle, start);
+    pointer('pointermove', strip(), start + step);
+    await chart.updateComplete;
+    expect(chart.xRange).to.deep.equal({ startIndex: 3, endIndex: 6 });
+    expect(strip().getBoundingClientRect().width).to.be.lessThan(width);
+    pointer('pointermove', strip(), start + 2 * step);
+    pointer('pointerup', strip(), start + 2 * step, { buttons: 0 });
+    expect(chart.xRange).to.deep.equal({ startIndex: 4, endIndex: 6 });
+  });
+
+  for (const change of ['loading', 'reversed categories', 'lost capture', 'hidden overview'] as const) {
+    it(`ends the overview gesture on ${change} without losing the last accepted window`, async () => {
+      const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart with-overview type="line" style="width:600px" height="16rem"
+        .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 6 }}></lr-lite-chart>`);
+      const strip = () => root(chart).querySelector<HTMLElement>('[part="overview"]')!;
+      const windowPart = () => strip().querySelector('[part~="overview-window"]')!;
+      await waitUntil(() => Boolean(strip()?.clientWidth));
+      const events: string[] = [];
+      chart.addEventListener('lr-zoom-request', event => events.push(event.type));
+      chart.addEventListener('lr-zoom', event => events.push(event.type));
+      const original = strip();
+      let captured: number | undefined;
+      original.setPointerCapture = id => { captured = id; };
+      original.releasePointerCapture = id => { if (captured === id) captured = undefined; };
+      pointer('pointerdown', windowPart(), 200);
+      expect(captured).to.equal(71);
+      pointer('pointermove', strip(), 200 + original.clientWidth / 10);
+      await chart.updateComplete;
+      expect(chart.xRange).to.deep.equal({ startIndex: 3, endIndex: 7 });
+      if (change === 'loading') chart.loading = true;
+      if (change === 'reversed categories') chart.reverseCategories = true;
+      if (change === 'hidden overview') chart.withOverview = false;
+      if (change === 'lost capture') {
+        captured = undefined;
+        pointer('lostpointercapture', original, 0);
+      }
+      await chart.updateComplete;
+      expect(captured).to.equal(undefined);
+      chart.loading = false;
+      chart.withOverview = true;
+      await chart.updateComplete;
+      await waitUntil(() => Boolean(strip()?.clientWidth));
+      pointer('pointermove', strip(), 200 + strip().clientWidth / 4, { buttons: 0 });
+      pointer('pointerup', strip(), 200, { buttons: 0 });
+      expect(chart.xRange).to.deep.equal({ startIndex: 3, endIndex: 7 });
+      expect(events).to.deep.equal(['lr-zoom-request', 'lr-zoom']);
+
+      pointer('pointerdown', windowPart(), 200);
+      chart.datasets = datasets.map(series => ({ ...series, data: [...series.data] }));
+      await chart.updateComplete;
+      const step = (chart.reverseCategories ? -1 : 1) * strip().clientWidth / 10;
+      pointer('pointermove', strip(), 200 + step);
+      await chart.updateComplete;
+      pointer('pointermove', strip(), 200 + step * 2);
+      pointer('pointerup', strip(), 200 + step * 2, { buttons: 0 });
+      expect(chart.xRange).to.deep.equal({ startIndex: 5, endIndex: 9 });
+    });
+  }
 
   it('ignores a pan and an overview drag once one category is left', async () => {
     const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:600px" height="16rem"

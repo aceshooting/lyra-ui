@@ -137,7 +137,7 @@ export type BrowserWindow = Window & typeof globalThis;
 
 /** Public inputs read by the graph's controllers. The navigator also owns global page changes. */
 export interface GraphHost extends HTMLElement, Pick<LyraElement,
-  'addController' | 'removeController' | 'renderRoot' | 'requestUpdate' | 'updateComplete' | 'hasUpdated' | 'strings'> {
+  'addController' | 'removeController' | 'renderRoot' | 'requestUpdate' | 'updateComplete' | 'isUpdatePending' | 'hasUpdated' | 'strings'> {
   readonly graphSource?: GraphSource;
   readonly graphColumns?: LyraGraphColumns;
   sourcePageNumber: number;

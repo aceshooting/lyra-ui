@@ -191,10 +191,7 @@ export class LiteChartPlot {
     bounds: { x: number; y: number; width: number; height: number },
   ): void {
     this.plotBounds = bounds;
-    const zoom = this.controls.zoom();
-    if (!zoom) return;
-    zoom.hitRows = hitRows;
-    zoom.bounds = bounds;
+    this.controls.zoom()?.setGeometry(hitRows, bounds);
   }
 
   /** Whether the last attempt to fetch `part` failed. */

@@ -3,7 +3,7 @@ import '../../lr-chart.js';
 import type { LyraChart } from './chart.class.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 
-interface Internals { chart?: object; buildConfig(): unknown }
+interface Internals { samplingWidth: number; buildConfig(): unknown }
 
 describe('draws of one mounted chart', () => {
   const cases: ReadonlyArray<[string, Partial<LyraChart>]> = [
@@ -30,8 +30,21 @@ describe('draws of one mounted chart', () => {
       for (let i = 0; i < 6; i++) { await nextFrame(); if (el.chart) instances.add(el.chart); }
       expect(builds, 'configurations').to.equal(1);
       expect(instances.size, 'instances').to.equal(1);
+      const chart = el.chart!;
+      const canvas = el.shadowRoot!.querySelector('canvas')!;
+      const width = canvas.width;
+      const plotWidth = el.chartArea!.width;
       el.style.width = '620px';
-      await waitUntil(() => builds > 1, 'a new width redraws');
+      await waitUntil(() => internals.samplingWidth === 620 && canvas.width > width &&
+        (el.chartArea?.width ?? 0) > plotWidth, 'the canvas and plot grow');
+      await el.updateComplete;
+      if (name === 'plain') {
+        // Chart.js resizes the same two bars without asking for another configuration.
+        expect(el.chart === chart, 'same instance').to.equal(true);
+        expect(builds, 'same sample').to.equal(1);
+      } else {
+        await waitUntil(() => builds > 1, 'width-dependent configuration');
+      }
     });
   }
 

@@ -391,6 +391,11 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   #createZoom(ZoomCtor: typeof LiteChartZoom): LiteChartZoom {
     const instance = new ZoomCtor(this, this.model, {
       svg: () => this.svgEl,
+      available: () => {
+        if (!this.isConnected || this.loading) return false;
+        this.prepared.refreshModel();
+        return !this.prepared.invalid && this.model.zoomSupported;
+      },
       selection: () => this.pendingZoom,
       select: selection => { this.pendingZoom = selection; },
       refocus: () => { this.interaction.refocusMarkAfterUpdate = true; },
@@ -398,7 +403,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       propose: detail => this.emit('lr-zoom-request', detail, { cancelable: true }),
       notify: detail => { this.emit('lr-zoom', detail); },
     });
-    instance.recordCount = this.#zoomRecordCount;
     instance.bounds = this.plot.plotBounds;
     return instance;
   }
@@ -742,8 +746,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       );
       if (this.xRange !== null) this.model.followZoomData(priorCount, retained, dropped);
       this.#zoomRecordCount = retained;
-      if (this.zoom) this.zoom.recordCount = retained;
       if (usedStream && this.canvasCtrl.canDirectStream()) {
+        this.zoom?.reconcileGesture();
         this.canvasCtrl.scheduleDirectStream();
         return;
       }
@@ -905,6 +909,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.zoom?.cancelGesture();
     this.#snapshotDisconnectGeneration += 1;
     this.#snapshots?.disconnect();
     this.#detached.schedule();
@@ -916,8 +921,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.plot.comparisonBounds) this.prepared.showTimeReading();
     if (this.zoom) {
       this.zoom.clearClickGuard();
-      this.zoom.drag = undefined;
-      this.zoom.overviewDrag = undefined;
       this.zoom.focusTarget = undefined;
       this.zoom.refocusAfterReset = false;
     }
@@ -1010,12 +1013,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       this.model.followZoomData(this.#zoomRecordCount, recordCount, 0);
     }
     this.#zoomRecordCount = recordCount;
-    if (this.zoom) this.zoom.recordCount = recordCount;
-    if ((marksChanged || changed.has('zoomable')) && !changed.has('pendingZoom') && this.pendingZoom) this.pendingZoom = null;
-    if (this.zoom) {
-      if (!this.zoomable || !model.zoomSupported || (marksChanged && !changed.has('xRange'))) this.zoom.drag = undefined;
-      if (!this.withOverview || !model.zoomSupported || (marksChanged && !changed.has('xRange'))) this.zoom.overviewDrag = undefined;
-    }
+    this.zoom?.reconcileGesture();
+    if (this.pendingZoom && !this.zoom?.drag && (changed.has('reverseCategories') ||
+      ((marksChanged || changed.has('zoomable')) && !changed.has('pendingZoom')))) this.pendingZoom = null;
     if (marksChanged) this.interaction.reconcileFocusWillUpdate();
   }
 

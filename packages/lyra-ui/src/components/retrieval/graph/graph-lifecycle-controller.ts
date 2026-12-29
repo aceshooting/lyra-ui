@@ -544,6 +544,12 @@ export class GraphLifecycleController {
           needsForce ||
           (this.host.layout === 'layered' && !this.bridge.layeredEngine)),
     );
+    // Release capture while the canvas and its force simulation are still current.
+    if (this.canvasSurface.canvasDragNode && (
+      this.hooks.loading() || this.hooks.loadFailed() ||
+      this.hooks.graphColumnsBlocked() || this.catalog.navigatorOnly || this.catalog.sourceDiagramBlocked ||
+      (changed.has('graphSource') && (changed.get('graphSource') !== undefined) !== this.catalog.sourceMode)
+    )) this.canvasSurface.cancelGestures();
     this.#announceBlockedColumns();
     if (changed.has('height') || changed.has('width')) this.viewport.syncRequestedHeightVar();
     if (changed.has('fitTo') && this.host.fitTo !== 'container') this.hooks.setContainerSize(null);

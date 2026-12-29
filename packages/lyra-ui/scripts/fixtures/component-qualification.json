@@ -49126,8 +49126,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/org-chart/org-chart.test.ts",
-              "test": "implements full RTL-aware WAI-ARIA tree keyboard navigation in vertical and horizontal modes",
+              "file": "src/components/data/org-chart/org-chart-view.test.ts",
+              "line": 171,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -63014,8 +63014,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/sheet/sheet.test.ts",
-              "test": "supports keyboard handle navigation including ArrowUp/Down/Left/Right (RTL-aware), Home, End, and Space/Enter cycling",
+              "file": "src/components/overlays/sheet/sheet-move-and-drag.test.ts",
+              "test": "keeps dragging through equivalent detents and unrelated updates",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -63100,7 +63100,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/sheet/sheet.class.ts",
-              "line": 465,
+              "line": 471,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63702,7 +63702,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 890,
+              "line": 903,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

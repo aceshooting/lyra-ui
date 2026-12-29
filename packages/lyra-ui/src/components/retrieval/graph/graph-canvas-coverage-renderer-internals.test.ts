@@ -376,6 +376,75 @@ describe('coverage: canvas renderer internals', () => {
     expect(released).to.deep.equal([41]);
   });
 
+  for (const change of ['empty', 'hidden', 'preset', 'columns']) {
+    it(`abandons a canvas drag when the graph becomes ${change} and accepts another drag`, async () => {
+      const a = { id: 'a', type: 'first' };
+      const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" seed="9" width="400"
+        height="300" style="width:400px;height:300px" .nodes=${[a]}></lr-graph>`);
+      await waitUntil(() => !!el.getNodeScreenPosition('a'), 'canvas ready', { timeout: NODE_COUNT_TIMEOUT });
+      const { canvasSurface, scene } = graphSupport.graphWork(el);
+      const canvas = () => el.shadowRoot!.querySelector('canvas')!;
+      const first = canvas();
+      const capture = stubPointerCapture(first);
+      first.hasPointerCapture = id => capture.captured.has(id);
+      const point = () => {
+        const { x, y } = el.getNodeScreenPosition('a')!;
+        const { left, top } = el.getBoundingClientRect();
+        return { clientX: left + x, clientY: top + y };
+      };
+      const pointer = (type: string, pointerId: number, offset = 0) => {
+        const { clientX, clientY } = point();
+        canvas().dispatchEvent(new PointerEvent(type, { pointerId, clientX: clientX + offset, clientY }));
+      };
+      try {
+        const start = el.getNodePosition('a')!;
+        pointer('pointerdown', 41);
+        pointer('pointermove', 41, 30);
+        canvasSurface.flushCanvasDrag();
+        // Rebuilding with the same node keeps its pin and applies the preview.
+        el.nodes = [{ ...a }, { id: 'b' }];
+        await el.updateComplete;
+        scene.simulation?.stop();
+        expect(capture.captured.has(41)).to.equal(true);
+        expect(el.getNodePosition('a')!.x).to.be.greaterThan(start.x + 20);
+        const dragged = scene.simNodeById.get('a')!;
+        pointer('pointermove', 41, 50);
+        if (change === 'empty') el.nodes = [];
+        if (change === 'hidden') {
+          el.hiddenTypes = ['first'];
+          pointer('pointerup', 41);
+        }
+        if (change === 'preset') el.layout = 'preset';
+        if (change === 'columns') el.graphColumns = { ids: ['a'], source: new Uint32Array(), target: new Uint32Array() };
+        await el.updateComplete;
+        expect(capture.captured.has(41)).to.equal(false);
+        expect(dragged.fx).to.equal(null);
+        expect(canvasSurface.canvasPointerDownAt).to.equal(undefined);
+        if (change === 'hidden' || change === 'columns') expect(scene.lastPositionById.get('a')).to.deep.equal(start);
+
+        el.nodes = [a];
+        el.hiddenTypes = [];
+        el.layout = 'force';
+        el.graphColumns = undefined;
+        await el.updateComplete;
+        const restored = el.getNodePosition('a')!;
+        pointer('pointermove', 41, 60);
+        canvasSurface.flushCanvasDrag();
+        pointer('pointerup', 41, 60);
+        expect(el.getNodePosition('a')).to.deep.equal(restored);
+        const before = point();
+        pointer('pointerdown', 42);
+        pointer('pointermove', 42, 30);
+        el.nodes = [{ ...a }, { id: 'b' }];
+        pointer('pointerup', 42, 30);
+        await el.updateComplete;
+        expect(point().clientX).to.be.greaterThan(before.clientX + 20);
+      } finally {
+        capture.restore();
+      }
+    });
+  }
+
   it('cleans up a live canvas node drag when disconnected', async () => {
     const el = (await fixture(
       html`<lr-graph

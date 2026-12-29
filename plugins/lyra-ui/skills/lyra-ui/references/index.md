@@ -219,7 +219,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-help` · lr-help.js · `experimental` since `32.0.0` · ~110 KiB gzip — a compact "?" explanation disclosure: an `<lr-icon-button>` trigger that opens an `<lr-popover>` holding the slotted explanation.
 - `lr-notification-list` · lr-notification-list.js · `experimental` since `35.0.0` · ~96 KiB gzip — Displays an inbox of controlled notification records in their supplied order.
 - `lr-action-bar` · lr-action-bar.js · `experimental` since `38.3.0` · ~67 KiB gzip — a floating or sticky contextual bulk-action toolbar for multi-selection workflows (`"N selected"`, primary slotted actions, optional...
-- `lr-sheet` · lr-sheet.js · `experimental` since `38.3.0` · ~70 KiB gzip — An interactive bottom sheet with multiple snap positions (detents) that can attach to any logical viewport edge.
+- `lr-sheet` · lr-sheet.js · `experimental` since `38.3.0` · ~71 KiB gzip — An interactive bottom sheet with multiple snap positions (detents) that can attach to any logical viewport edge.
 
 ## Utilities, formatting & observers — `components/utility/` (26)
 
@@ -286,16 +286,16 @@ and optional peers are excluded, so a second component usually costs much less t
 
 - `lr-chart` · lr-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — Core Chart.js wrapper supporting simplified `datasets`/`labels`/`type` inputs, prepared and spatial summaries, and a raw `config`...
 - `lr-lite-chart` · lr-lite-chart.js · `stable` since `4.0.0` · ~150 KiB gzip — Peer-free SVG chart rendering grouped or stacked bars, multi-series lines, scatter plots, and single-series pie or doughnut charts with...
-- `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
+- `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~141 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
 - `lr-bar-chart` · lr-bar-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-chart>` with a `"bar"` default.
-- `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.
-- `lr-doughnut-chart` · lr-doughnut-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-chart>` with a `"doughnut"` default and the mirrored writable type.
-- `lr-radar-chart` · lr-radar-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-chart>` with a `"radar"` default and the mirrored writable type.
-- `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
-- `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~140 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
+- `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~141 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.
+- `lr-doughnut-chart` · lr-doughnut-chart.js · `stable` since `4.0.0` · ~141 KiB gzip — `<lr-chart>` with a `"doughnut"` default and the mirrored writable type.
+- `lr-radar-chart` · lr-radar-chart.js · `stable` since `4.0.0` · ~141 KiB gzip — `<lr-chart>` with a `"radar"` default and the mirrored writable type.
+- `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~141 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
+- `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~141 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
 - `lr-scatter-chart` · lr-scatter-chart.js · `stable` since `4.0.0` · ~144 KiB gzip — `<lr-chart>` with a `"scatter"` default and the mirrored writable type.
-- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~222 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
-- `lr-histogram-core` · lr-histogram-core.js · `experimental` since `35.1.0` · ~161 KiB gzip — `<lr-histogram-core>` is the builtin-only variant of `<lr-histogram>`.
+- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~223 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
+- `lr-histogram-core` · lr-histogram-core.js · `experimental` since `35.1.0` · ~162 KiB gzip — `<lr-histogram-core>` is the builtin-only variant of `<lr-histogram>`.
 - `lr-box-plot` · lr-box-plot.js · `stable` since `4.0.0` · ~77 KiB gzip — a box-and-whisker chart from precomputed five-number summaries (no raw sample data is shipped to the browser).
 - `lr-chart-3d` · lr-chart-3d.js · `stable` since `30.0.0` · ~57 KiB gzip — a bounded three-dimensional scatter, bubble or source-order line chart over immutable typed columns, with an always-available accessible...
 
@@ -437,7 +437,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-grounding-summary` · lr-grounding-summary.js · `stable` since `4.1.0` · ~100 KiB gzip — the claim-level scorecard for one generated answer: supported/ unsupported claim counts, citation coverage, an optional confidence score...
 - `lr-ingestion-queue` · lr-ingestion-queue.js · `stable` since `4.1.0` · ~145 KiB gzip — a controlled list of documents moving through an ingestion pipeline (upload → text extraction → chunking → embedding → indexing), each...
 - `lr-knowledge-base` · lr-knowledge-base.js · `stable` since `4.1.0` · ~230 KiB gzip — a source list for a retrieval knowledge base: sync status, indexing health, permissions, and per-row create/sync/pause/delete affordances.
-- `lr-knowledge-graph-explorer` · lr-knowledge-graph-explorer.js · `stable` since `4.1.0` · ~315 KiB gzip — an orchestration-level surface for exploring a knowledge graph: the `lr-graph` canvas plus entity search, type filters, neighborhood...
+- `lr-knowledge-graph-explorer` · lr-knowledge-graph-explorer.js · `stable` since `4.1.0` · ~316 KiB gzip — an orchestration-level surface for exploring a knowledge graph: the `lr-graph` canvas plus entity search, type filters, neighborhood...
 - `lr-memory-panel` · lr-memory-panel.js · `stable` since `4.1.0` · ~196 KiB gzip — an agent's working memory surface: short-term context and long-term memories, each item's confidence and (optional) grounding provenance...
 - `lr-retrieval-results` · lr-retrieval-results.js · `stable` since `4.1.0` · ~158 KiB gzip — the orchestration-level ranked-chunk-list surface: takes raw `RetrievalChunk[]` (the shared retrieval-and-grounding type from...
 - `lr-retrieval-search` · lr-retrieval-search.js · `stable` since `4.1.0` · ~119 KiB gzip — the query bar for a retrieval/RAG surface: query text, an active- filter/scope chip row, a vector/keyword/hybrid mode selector, and...
@@ -447,7 +447,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-knowledge-base-admin` · lr-knowledge-base-admin.js · `stable` since `6.2.0` · ~264 KiB gzip — a responsive operations shell composing the existing controlled source inventory and ingestion queue into one tabbed knowledge-base view.
 - `lr-claim-evidence` · lr-claim-evidence.js · `stable` since `7.0.0` · ~86 KiB gzip — a controlled claim-by-claim grounding audit.
 - `lr-retrieval-compare` · lr-retrieval-compare.js · `stable` since `7.0.0` · ~63 KiB gzip — a side-by-side retrieval/reranking workbench that makes rank, overlap, and dense/sparse/rerank/final score changes inspectable.
-- `lr-rag-eval-dashboard` · lr-rag-eval-dashboard.js · `stable` since `7.0.0` · ~176 KiB gzip — a controlled RAG quality overview with current metric cards, per-metric trends, evaluation slices, and run history.
+- `lr-rag-eval-dashboard` · lr-rag-eval-dashboard.js · `stable` since `7.0.0` · ~177 KiB gzip — a controlled RAG quality overview with current metric cards, per-metric trends, evaluation slices, and run history.
 - `lr-research-progress` · lr-research-progress.js · `stable` since `22.0.0` · ~57 KiB gzip — an ordered, read-only view of host-owned research steps with a completion summary.
 
 ## Deprecated package exports

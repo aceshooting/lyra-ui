@@ -1,7 +1,7 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { isRtl } from '../../../internal/rtl.js';
-import { layoutScale } from '../../../internal/layout-scale.js';
+import { layoutAxisExtent, layoutScale } from '../../../internal/layout-scale.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
@@ -27,7 +27,7 @@ import { DebounceController } from '../../../internal/debounce-controller.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
@@ -356,6 +356,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   );
   private slideOverlayWasOpen = false;
   private dragPointerId?: number;
+  private dragStillValid?: (moving: boolean) => boolean;
+  private dragResize?: OwnedResizeObserver;
   private dragStartCoordinate = 0;
   private dragStartScroll = 0;
   private dragScale = 1;
@@ -580,6 +582,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     ) {
       this.restartAutoplay();
     }
+    const wasDragging = this.dragPointerId !== undefined;
+    if (wasDragging) this.cancelInvalidDrag();
     // Adopting a settled scroll keeps the viewport where the user left it, unless a listener has
     // since moved to another slide or changed the geometry.
     const adoptingScroll =
@@ -589,6 +593,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       !changed.has('orientation');
     this.placeWrappedSlides(false);
     if (
+      !wasDragging &&
       !adoptingScroll &&
       (changed.has('currentSlide') ||
         changed.has('slidesPerPage') ||
@@ -1363,7 +1368,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
 
   /** Publishes where scrolling came to rest. `final` marks the platform's own `scrollend`. */
   private settleScrolledSlide = (final: boolean): void => {
-    if (!this.isConnected) return;
+    // A pause between mouse moves is still a preview. Pointerup starts the final settle.
+    if (!this.isConnected || this.dragPointerId !== undefined) return;
     const viewport = this.viewport;
     if (!viewport) return;
 
@@ -1482,19 +1488,31 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.takeOverViewport();
     const viewport = this.viewport;
     if (!viewport) return;
+    const vertical = this.effectiveOrientation() === 'vertical';
+    const axis = vertical ? 'height' : 'width';
+    const { size, scale } = layoutAxisExtent(viewport, axis);
+    const rtl = !vertical && isRtl(viewport);
+    const { loop, currentSlide } = this;
+    const slides = this.slideElements();
+    const pageSize = this.pageSize(slides.length);
+    const slide = this.slideRootOf(event) ?? slides[currentSlide];
+    const index = slide ? slides.indexOf(slide) : -1;
+    this.dragStillValid = (moving) => {
+      if (!this.mouseDragging || loop !== this.loop || currentSlide !== this.currentSlide ||
+          vertical !== (this.effectiveOrientation() === 'vertical') || (!vertical && rtl !== isRtl(viewport))) return false;
+      // Slot changes refresh the list between pointer events. Avoid walking every slide on each move.
+      const current = moving && this.participatingSlides.length ? this.participatingSlides : this.slideElements();
+      if (current[index] !== slide || slide?.hidden || pageSize !== this.pageSize(current.length)) return false;
+      const extent = layoutAxisExtent(viewport, axis);
+      return size === extent.size && scale === extent.scale;
+    };
     this.dragPointerId = event.pointerId;
-    this.dragStartCoordinate =
-      this.effectiveOrientation() === 'vertical'
-        ? event.clientY
-        : event.clientX;
-    this.dragStartScroll =
-      this.effectiveOrientation() === 'vertical'
-        ? viewport.scrollTop
-        : viewport.scrollLeft;
+    this.dragStartCoordinate = vertical ? event.clientY : event.clientX;
+    this.dragStartScroll = this.scrollPosition(viewport);
     this.dragMoved = false;
-    // Pointer coordinates are visual pixels; scroll offsets are layout pixels under a scaled ancestor.
-    const scale = layoutScale(viewport);
-    this.dragScale = this.effectiveOrientation() === 'vertical' ? scale.y : scale.x;
+    this.dragScale = scale;
+    this.dragResize ??= new OwnedResizeObserver(this, () => this.cancelInvalidDrag());
+    this.dragResize.observe(viewport);
     viewport.setAttribute('data-dragging', '');
     capturePointer(viewport, event.pointerId);
     this.restartAutoplay();
@@ -1520,8 +1538,17 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     });
   }
 
+  private cancelInvalidDrag(moving = false): boolean {
+    if (!this.dragStillValid || this.dragStillValid(moving)) return false;
+    this.cancelScrollSettle();
+    this.clearAlignment();
+    this.requestedBehavior = 'instant';
+    this.cancelDrag(true);
+    return true;
+  }
+
   private onViewportPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== this.dragPointerId) return;
+    if (event.pointerId !== this.dragPointerId || this.cancelInvalidDrag(true)) return;
     const viewport = this.viewport;
     if (!viewport) return;
     const coordinate =
@@ -1546,6 +1573,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const viewport = this.viewport;
     const moved = this.dragMoved;
     this.dragPointerId = undefined;
+    this.dragStillValid = undefined;
+    this.dragResize?.clear();
     this.dragMoved = false;
     viewport?.removeAttribute('data-dragging');
     if (viewport) releasePointer(viewport, pointerId);
@@ -1569,7 +1598,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   }
 
   private onViewportPointerUp = (event: PointerEvent): void => {
-    this.finishDrag(event.pointerId, false);
+    if (event.pointerId === this.dragPointerId && !this.cancelInvalidDrag()) this.finishDrag(event.pointerId, false);
   };
 
   private onViewportPointerCancel = (event: PointerEvent): void => {

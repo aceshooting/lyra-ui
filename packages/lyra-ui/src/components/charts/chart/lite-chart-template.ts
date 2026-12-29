@@ -211,6 +211,7 @@ export function renderLiteChartTemplate(ctx: LiteChartTemplateContext): Template
         @pointermove=${ctx.onSvgPointerMove}
         @pointerup=${zoomEnabled && zoom ? zoom.onPointerUp : nothing}
         @pointercancel=${zoomEnabled && zoom ? zoom.onPointerCancel : nothing}
+        @lostpointercapture=${zoomEnabled && zoom ? zoom.onPointerCancel : nothing}
         @click=${ctx.onSvgClick}
         @dblclick=${zoomEnabled && zoom ? zoom.onDoubleClick : nothing}
         @pointerleave=${showCanvas

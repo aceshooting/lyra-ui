@@ -1,6 +1,7 @@
 import { guard } from 'lit/directives/guard.js';
 import type { LyraChartCategoryRange } from './chart-category-zoom.js';
 import { html, svg, nothing, type TemplateResult } from 'lit';
+import { tryReleasePointerCapture, trySetPointerCapture } from '../../../internal/pointer-capture.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
@@ -8,13 +9,22 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { domainFraction } from './lite-chart-scale.js';
 import type { LiteChartHost, LyraLiteChartZoomDetail } from './lite-chart-host.js';
-import { pointerSvgPosition, type LiteChartModel, type InteractiveMark } from './lite-chart-model.js';
+import { pointerSvgPosition, type LiteChartModel, type InteractiveMark, type ZoomSpan } from './lite-chart-model.js';
 
 /** Horizontal pointer travel, in CSS pixels, before a press on the plot becomes a zoom selection. */
 const ZOOM_DRAG_THRESHOLD = 4;
 /** Sparkline buckets drawn in the overview strip; longer series keep each bucket's extremes. */
 const OVERVIEW_BUCKETS = 256;
 type OverviewControl = 'start' | 'end' | 'window';
+
+interface ZoomGesture {
+  surface: Element;
+  pointerId: number;
+  clientX: number;
+  count: number;
+  reversed: boolean;
+  window: ZoomSpan | null;
+}
 
 type Selection = { anchor: number; focus: number } | null;
 
@@ -25,6 +35,7 @@ export class LiteChartZoom {
     private readonly model: LiteChartModel,
     private readonly controls: {
       svg(): SVGSVGElement | undefined;
+      available(): boolean;
       selection(): Selection;
       select(selection: Selection): void;
       refocus(): void;
@@ -40,8 +51,8 @@ export class LiteChartZoom {
   pointerSvgPosition(event: PointerEvent | MouseEvent): DOMPoint | undefined {
     return pointerSvgPosition(this.controls.svg(), event);
   }
-  drag?: {
-    pointerId: number; clientX: number; anchor: number; active: boolean;
+  drag?: ZoomGesture & {
+    anchor: number; active: boolean;
     /** Set for a Shift+drag pan: the window it started from and the client pixels per category. */
     pan?: { start: number; end: number; pitch: number; moved: boolean };
   };
@@ -59,9 +70,48 @@ export class LiteChartZoom {
   }
   /** The category a keyboard pan revealed, focused once the panned window renders. */
   focusTarget?: { datasetIndex: number; index: number };
-  /** The record count the window last saw, so appended categories can slide a following window. */
-  recordCount = -1;
-  overviewDrag?: { pointerId: number; control: OverviewControl; clientX: number; start: number; end: number; rect: DOMRect };
+  private overviewDrag?: ZoomGesture & { control: OverviewControl; start: number; end: number; rect: DOMRect };
+
+  #gesture(event: PointerEvent): ZoomGesture {
+    return {
+      surface: event.currentTarget as Element, pointerId: event.pointerId, clientX: event.clientX,
+      count: this.model.recordCount(), reversed: this.model.categoriesReversed, window: this.model.zoomWindow(),
+    };
+  }
+
+  cancelGesture(): void {
+    const gesture = this.drag ?? this.overviewDrag;
+    this.drag = undefined;
+    this.overviewDrag = undefined;
+    this.selection = null;
+    if (gesture) tryReleasePointerCapture(gesture.surface, gesture.pointerId);
+  }
+
+  /** Only a brush depends on the window still on screen. A pan or an overview drag
+   *  measures from the press, even if a listener echoes an earlier window asynchronously. */
+  reconcileGesture(): void {
+    const gesture = this.drag ?? this.overviewDrag;
+    if (!gesture && !this.selection) return;
+    if (!this.controls.available() || !(this.overviewDrag ? this.host.withOverview : this.host.zoomable)) {
+      this.cancelGesture();
+      return;
+    }
+    if (!gesture) return;
+    const brush = this.drag && !this.drag.pan;
+    const shown = brush ? this.model.zoomWindow() : null;
+    if (!gesture.surface.isConnected || gesture.reversed !== this.model.categoriesReversed || gesture.count !== this.model.recordCount() ||
+        (brush && (gesture.window?.start !== shown?.start || gesture.window?.end !== shown?.end))) this.cancelGesture();
+  }
+
+  /** Only a brush uses the live mapping. Pans and overview drags measure from the press,
+   *  since applying their own window can resize the plot. */
+  setGeometry(rows: LiteChartZoom['hitRows'], bounds: LiteChartZoom['bounds']): void {
+    if (this.drag && !this.drag.pan && (this.bounds.width !== bounds.width || this.bounds.x !== bounds.x ||
+      rows.length !== this.hitRows.length || rows.some(([index, x], i) =>
+        index !== this.hitRows[i]![0] || x !== this.hitRows[i]![1]))) this.cancelGesture();
+    this.hitRows = rows;
+    this.bounds = bounds;
+  }
 
   private label(index: number): string {
     const label = this.model.rawLabel(index);
@@ -75,15 +125,17 @@ export class LiteChartZoom {
   // A null or full range clears zoom. Listeners can veto the change.
   private request(range: LyraChartCategoryRange | null, options: { reset?: boolean; announce?: boolean } = {}): boolean {
     this.selection = null;
+    const available = this.controls.available();
     const count = this.model.recordCount();
     const full = !range || (range.startIndex <= 0 && range.endIndex >= count - 1);
     const detail: LyraLiteChartZoomDetail = full
       ? { zoomed: false }
       : { zoomed: true, range: { startIndex: range.startIndex, endIndex: range.endIndex } };
-    const { xRange, type, labels, datasets } = this.host;
+    const { xRange, type, labels, datasets, reverseCategories } = this.host;
     if (this.controls.propose(detail).defaultPrevented) return false;
     // What a listener changed wins over the proposed window.
-    if (!this.host.isConnected || this.host.xRange !== xRange || this.host.type !== type || this.host.labels !== labels ||
+    if (!this.host.isConnected || (available && !this.controls.available()) || this.host.reverseCategories !== reverseCategories ||
+      this.host.xRange !== xRange || this.host.type !== type || this.host.labels !== labels ||
       this.host.datasets !== datasets || this.model.recordCount() !== count) return false;
     // With a narrower resting window, the full range has to be stated explicitly.
     this.host.xRange = options.reset ? null
@@ -175,17 +227,20 @@ export class LiteChartZoom {
     if (anchor === undefined) return;
     const shown = event.shiftKey ? this.model.zoomWindow() : null;
     const pitch = shown ? this.#pitch() : 0;
-    this.drag = { pointerId: event.pointerId, clientX: event.clientX, anchor, active: false,
+    if (this.drag || this.overviewDrag) this.cancelGesture();
+    this.drag = { ...this.#gesture(event), anchor, active: false,
       ...(shown && pitch > 0 ? { pan: { start: shown.start, end: shown.end, pitch, moved: false } } : {}) };
   };
 
   readonly onPointerMove = (event: PointerEvent): void => {
+    if (this.drag?.pointerId !== event.pointerId) return;
+    this.reconcileGesture();
     const drag = this.drag;
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag) return;
     if (!drag.active) {
       if (Math.abs(event.clientX - drag.clientX) < ZOOM_DRAG_THRESHOLD) return;
       drag.active = true;
-      try { this.controls.svg()?.setPointerCapture(event.pointerId); } catch { /* the pointer already ended */ }
+      trySetPointerCapture(drag.surface, event.pointerId);
     }
     event.preventDefault();
     const pan = drag.pan;
@@ -205,8 +260,10 @@ export class LiteChartZoom {
   };
 
   readonly onPointerUp = (event: PointerEvent): void => {
+    if (this.drag?.pointerId !== event.pointerId) return;
+    this.reconcileGesture();
     const drag = this.drag;
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag) return;
     this.drag = undefined;
     if (!drag.active) return;
     // The release over a mark would otherwise activate it as a click.
@@ -230,8 +287,8 @@ export class LiteChartZoom {
 
   readonly onPointerCancel = (event: PointerEvent): void => {
     if (!this.drag || event.pointerId !== this.drag.pointerId) return;
-    this.drag = undefined;
-    this.selection = null;
+    if (event.type === 'lostpointercapture' && event.target !== this.drag.surface) return;
+    this.cancelGesture();
   };
 
   readonly onDoubleClick = (event: MouseEvent): void => {
@@ -352,6 +409,7 @@ export class LiteChartZoom {
     const rect = strip.getBoundingClientRect();
     const count = this.model.recordCount();
     if (!rect.width || count < 2) return;
+    if (this.drag || this.overviewDrag) this.cancelGesture();
     const part = (event.target as Element | null)?.closest?.('[part]')?.getAttribute('part') ?? '';
     let control: OverviewControl = part.includes('overview-handle-start') ? 'start'
       : part.includes('overview-handle-end') ? 'end' : 'window';
@@ -367,13 +425,15 @@ export class LiteChartZoom {
       control = 'window';
     }
     event.preventDefault();
-    try { strip.setPointerCapture(event.pointerId); } catch { /* the pointer already ended */ }
-    this.overviewDrag = { pointerId: event.pointerId, control, clientX: event.clientX, start: shown.start, end: shown.end, rect };
+    trySetPointerCapture(strip, event.pointerId);
+    this.overviewDrag = { ...this.#gesture(event), control, start: shown.start, end: shown.end, rect };
   };
 
   readonly #onOverviewPointerMove = (event: PointerEvent): void => {
+    if (this.overviewDrag?.pointerId !== event.pointerId) return;
+    this.reconcileGesture();
     const drag = this.overviewDrag;
-    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag) return;
     event.preventDefault();
     const count = this.model.recordCount();
     if (count < 2 || !drag.rect.width) return;
@@ -396,7 +456,9 @@ export class LiteChartZoom {
   };
 
   readonly #onOverviewPointerEnd = (event: PointerEvent): void => {
-    if (this.overviewDrag?.pointerId === event.pointerId) this.overviewDrag = undefined;
+    if (this.overviewDrag?.pointerId !== event.pointerId) return;
+    if (event.type === 'lostpointercapture' && event.target !== this.overviewDrag.surface) return;
+    this.overviewDrag = undefined;
   };
 
   private overviewPathsMemo?: {
@@ -478,6 +540,7 @@ export class LiteChartZoom {
       @pointermove=${this.#onOverviewPointerMove}
       @pointerup=${this.#onOverviewPointerEnd}
       @pointercancel=${this.#onOverviewPointerEnd}
+      @lostpointercapture=${this.#onOverviewPointerEnd}
     >
       <svg part="overview-track" aria-hidden="true" viewBox="0 0 ${count} 100" preserveAspectRatio="none">
         ${guard([paths, reversed], () => paths.map(d => svg`<path part="overview-line" d=${d}

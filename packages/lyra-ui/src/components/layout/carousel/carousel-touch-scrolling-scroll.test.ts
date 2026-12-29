@@ -608,6 +608,80 @@ describe("carousel drag completion", () => {
     );
   }
 
+  for (const change of ['orientation', 'mouseDragging', 'loop', 'slidesPerPage', 'currentSlide', 'slide removal', 'resize'] as const) {
+    it(`releases a mouse drag when ${change} changes its starting point`, async () => {
+      const el = await carousel(html`
+        <lr-carousel mouse-dragging style="inline-size: 320px; block-size: 200px">
+          <div>One</div><div>Two</div><div>Three</div>
+        </lr-carousel>
+      `);
+      const viewport = dragViewport(el);
+      const released: number[] = [];
+      viewport.releasePointerCapture = id => { released.push(id); };
+      const changes: number[] = [];
+      el.addEventListener('lr-slide-change', event => { changes.push(event.detail.index); });
+      startDrag(viewport, 7);
+      expect(viewport.scrollLeft).to.be.greaterThan(0);
+      switch (change) {
+        case 'orientation': el.orientation = 'vertical'; break;
+        case 'mouseDragging': el.mouseDragging = false; break;
+        case 'loop': el.loop = true; break;
+        case 'slidesPerPage': el.slidesPerPage = 2; break;
+        case 'currentSlide': el.currentSlide = 1; break;
+        case 'slide removal': el.firstElementChild!.remove(); break;
+        case 'resize': el.style.inlineSize = '280px'; break;
+      }
+      if (change === 'resize') await waitUntil(() => !viewport.hasAttribute('data-dragging'), 'the resize ends the drag');
+      if (change === 'slide removal') await waitUntil(() => el.slides === 2, 'the slot loses the first slide');
+      await el.updateComplete;
+      expect(viewport.hasAttribute('data-dragging')).to.equal(false);
+      expect(released).to.deep.equal([7]);
+      const index = change === 'currentSlide' ? 1 : 0;
+      const axis = change === 'orientation' ? 'top' : 'left';
+      const offset = () => el.children[index]!.getBoundingClientRect()[axis] - viewport.getBoundingClientRect()[axis];
+      expect(Math.abs(offset())).to.be.lessThan(2);
+      viewport.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, buttons: 0, clientX: -100, clientY: -100 }));
+      viewport.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }));
+      viewport.dispatchEvent(new Event('scrollend'));
+      await el.updateComplete;
+      expect(Math.abs(offset())).to.be.lessThan(2);
+      expect(el.currentSlide).to.equal(index);
+      expect(changes).to.deep.equal(change === 'slide removal' ? [0] : []);
+
+      el.mouseDragging = true;
+      el.orientation = 'horizontal';
+      await el.updateComplete;
+      startDrag(viewport, 8);
+      expect(viewport.hasAttribute('data-dragging')).to.equal(true);
+      viewport.dispatchEvent(new PointerEvent('pointerup', { pointerId: 8 }));
+      expect(released).to.deep.equal([7, 8]);
+    });
+  }
+
+  it('keeps a mouse drag through live content updates without settling its preview', async () => {
+    const el = await carousel(html`
+      <lr-carousel mouse-dragging style="inline-size: 320px"><div>One</div><div>Two</div><div>Three</div></lr-carousel>
+    `);
+    const viewport = dragViewport(el);
+    startDrag(viewport, 9);
+    el.lastElementChild!.replaceWith(document.createElement('div'));
+    el.navigation = true;
+    await el.updateComplete;
+    viewport.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, buttons: 1, clientX: -80 }));
+    const preview = viewport.scrollLeft;
+    expect(preview).to.be.greaterThan(250);
+    el.lastElementChild!.setAttribute('hidden', '');
+    await waitUntil(() => el.slides === 2, 'the unrelated slide is hidden');
+    await el.updateComplete;
+    expect(viewport.scrollLeft).to.be.closeTo(preview, 1);
+    viewport.dispatchEvent(new Event('scrollend'));
+    expect(el.currentSlide).to.equal(0);
+    expect(viewport.hasAttribute('data-dragging')).to.equal(true);
+    viewport.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9 }));
+    viewport.dispatchEvent(new Event('scrollend'));
+    expect(el.currentSlide).to.equal(1);
+  });
+
   it("ends a drag on pointerup and swallows the click the gesture would emit", async () => {
     const el = await carousel(html`
       <lr-carousel mouse-dragging style="inline-size: 320px">

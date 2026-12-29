@@ -158,6 +158,101 @@ describe('<lr-org-chart> view', () => {
     }
   });
 
+  const transform = (el: LyraOrgChart): string =>
+    el.shadowRoot!.querySelector<HTMLElement>('[part="canvas"]')!.style.transform;
+  const pointer = (el: LyraOrgChart, type: string, clientX: number, buttons = 1): void => {
+    viewport(el).dispatchEvent(new PointerEvent(type, { pointerType: 'mouse', pointerId: 7, buttons, clientX }));
+  };
+
+  const changes: [string, (el: LyraOrgChart) => void][] = [
+    ['empty chart', el => { el.nodes = []; }],
+    ['orientation', el => { el.orientation = 'horizontal'; }],
+    ['resize', el => { el.style.inlineSize = '450px'; }],
+    ['direction', el => { el.dir = 'rtl'; }],
+    ['collapse', el => { el.collapsedKeys = ['root']; }],
+    ['zoom', el => { el.zoom = 1.5; }],
+    ['zoomIn', el => el.zoomIn()],
+    ['resetZoom', el => el.resetZoom()],
+    ['fit', el => el.fit()],
+    ['orientation just before release', el => { el.orientation = 'horizontal'; }],
+  ];
+  for (const [name, change] of changes) {
+    it(`discards an unfinished pan on ${name} and accepts another drag`, async () => {
+      const el = await chart(people(2));
+      const control = await chart(people(2));
+      const view = viewport(el);
+      let captured = 0;
+      view.setPointerCapture = id => { captured = id; };
+      view.hasPointerCapture = id => captured === id;
+      view.releasePointerCapture = id => { if (captured === id) captured = 0; };
+      pointer(el, 'pointerdown', 20);
+      pointer(el, 'pointermove', 60);
+      await el.updateComplete;
+      expect(captured).to.equal(7);
+      expect(transform(el)).not.to.equal(transform(control));
+
+      change(el);
+      change(control);
+      if (name === 'orientation just before release') pointer(el, 'pointerup', 60, 0);
+      await settle(el);
+      expect(captured).to.equal(0);
+      expect(view.hasAttribute('data-panning')).to.equal(false);
+      if (!el.nodes.length) {
+        el.nodes = people(2);
+        control.nodes = people(2);
+        await settle(el);
+      }
+      pointer(el, 'pointermove', 130, 0);
+      pointer(el, 'pointerup', 130, 0);
+      await el.updateComplete;
+      expect(transform(el)).to.equal(transform(control));
+
+      pointer(el, 'pointerdown', 40);
+      pointer(el, 'pointermove', 60);
+      pointer(el, 'pointerup', 60, 0);
+      await el.updateComplete;
+      expect(transform(el)).not.to.equal(transform(control));
+    });
+  }
+
+  it('fits a replacement tree with its new collapse settings during a pan', async () => {
+    const el = await chart(people(2));
+    pointer(el, 'pointerdown', 20);
+    pointer(el, 'pointermove', 60);
+    el.nodes = people(20);
+    el.defaultExpandedDepth = 0;
+    el.fit();
+    await settle(el);
+    expect(el.zoom).to.equal(1);
+    expect(viewport(el).hasAttribute('data-panning')).to.equal(false);
+  });
+
+  it('drops a press when its card is replaced at the same position', async () => {
+    const el = await chart(people(2));
+    const start = transform(el);
+    card(el, 'r0').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true }));
+    el.nodes = [{ id: 'root', name: 'Root', children: [{ id: 'new', name: 'New' }, { id: 'r1', name: 'Report 1' }] }];
+    await settle(el);
+    pointer(el, 'pointermove', 60, 0);
+    await el.updateComplete;
+    expect(transform(el)).to.equal(start);
+    expect(viewport(el).hasAttribute('data-panning')).to.equal(false);
+  });
+
+  it('continues a pan across new data with the same card positions', async () => {
+    const el = await chart(people(2));
+    const start = centre(card(el, 'root'))[0];
+    card(el, 'root').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true, clientX: 20 }));
+    pointer(el, 'pointermove', 60);
+    el.nodes = [{ ...people(2)[0]!, name: 'Updated' }];
+    el.query = 'Updated';
+    await settle(el);
+    pointer(el, 'pointermove', 90);
+    pointer(el, 'pointerup', 90, 0);
+    await el.updateComplete;
+    expect(centre(card(el, 'root'))[0]).to.be.closeTo(start + 70, 1);
+  });
+
   it('accepts a card click right after a drag over the empty canvas', async () => {
     const el = await chart(people(1));
     const view = viewport(el).getBoundingClientRect();

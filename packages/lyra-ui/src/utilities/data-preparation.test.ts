@@ -29,6 +29,29 @@ async function rejects(operation: Promise<unknown>, pattern: RegExp) {
 const signal = () => new AbortController().signal;
 
 describe('staged data preparation', () => {
+  it('keeps sample indices and breaks across sparse chunks with inherited entries', async () => {
+    const input: LyraIndexedInput<LyraSeriesObservation> = {
+      revision: 1, count: 9,
+      read(start, size) {
+        const batch = new Array<LyraSeriesObservation>(size);
+        // A missing value at a chunk boundary breaks the line even with an indexed prototype.
+        if (start === 3) Object.setPrototypeOf(batch, { 0: { x: 30, y: 200 } });
+        for (let i = 0; i < size; i++) {
+          const index = start + i;
+          if (index !== 2 && index !== 3) batch[i] = { x: index, y: index === 5 ? -9 : index };
+        }
+        return batch;
+      },
+    };
+    for (const batchSize of [3, 5]) {
+      const result = await prepareLyraSeriesData(series(input), { batchSize, maxPointsPerSeries: 4 });
+      const data = result.series[0]!;
+      expect(data.counts).to.deep.equal({ sourceCount: 9, validCount: 7, invalidCount: 2 });
+      expect(data.yDomain).to.deep.equal({ min: -9, max: 8 });
+      expect(data.samples.map(p => [p.sourceIndex, p.breakBefore])).to.deep.equal([[0, true], [5, true], [8, false]]);
+    }
+  });
+
   it('preserves full series domains, endpoint/extrema indices and omitted gaps', async () => {
     const values = [1, 2, 3, null, 5, 6, 7, 8, -99, 999, 10, 11];
     const source = indexed(values.length, i => ({ x: i === 9 ? -5 : i, y: values[i]! }));

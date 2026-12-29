@@ -1,5 +1,6 @@
 import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { eventOptions, property, query, state } from 'lit/decorators.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -407,6 +408,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     readonly startPanX: number;
     readonly startPanY: number;
     readonly dirSign: 1 | -1;
+    readonly orientation: LyraOrgChartOrientation;
+    readonly card: OrgChartPositionedNode | undefined;
     moved: boolean;
   };
   private readonly panClickKey = nextId('org-chart-pan');
@@ -537,7 +540,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.endPointerPan();
+    this.cancelPointerPan();
     this.viewportObserver.disconnect();
     this.cardObserver.disconnect();
     this.pendingZoomEmit = undefined;
@@ -714,6 +717,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   /** Resets `zoom` to `1` (within `[minZoom, maxZoom]`) and returns to the opening view: the start edge, or the
    *  first root centered when a wide (`horizontal`: tall) chart would leave it cut off. */
   resetZoom(): void {
+    this.cancelPointerPan();
+    this.syncCollapsed(this.model);
     this.applyZoom(1, false, null);
     this.viewPlaced = false;
     this.panX = 0;
@@ -723,6 +728,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** Fits the entire visible layout inside the viewport and centers it. */
   fit(): void {
+    this.cancelPointerPan();
+    this.syncCollapsed(this.model);
     const layout = this.layout;
     if (layout.width <= 0 || layout.height <= 0) return;
     this.viewPlaced = true;
@@ -766,6 +773,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const w = viewport.clientWidth;
     const h = viewport.clientHeight;
     const changed = (w > 0 && w !== this.viewportWidth) || (h > 0 && h !== this.viewportHeight);
+    if (changed) this.cancelPointerPan();
     if (w > 0) this.viewportWidth = w;
     if (h > 0) this.viewportHeight = h;
     if (notify && changed && this.withMinimap) this.requestUpdate();
@@ -817,6 +825,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     change();
     const moved = anchor && this.layout.byId.get(anchor.entry.id);
     if (!moved || (moved.x === anchor.x && moved.y === anchor.y)) return;
+    this.cancelPointerPan();
     const zoom = this.safeZoom;
     this.setPan(this.panX - (moved.x - anchor.x) * zoom, this.panY - (moved.y - anchor.y) * zoom, zoom);
   }
@@ -923,6 +932,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const placed = this.layout.byId.get(id);
     if (!placed) return;
     const zoom = this.safeZoom;
+    this.cancelPointerPan();
     const cx = placed.x + placed.width / 2;
     const cy = placed.y + placed.height / 2;
     this.setPan(this.effectiveViewportWidth / 2 - cx * zoom, this.effectiveViewportHeight / 2 - cy * zoom, zoom);
@@ -945,9 +955,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   /** Follows a `zoom` written by the application, and never leaves an empty view after the chart changed. */
   private keepView(): void {
     const { zoom, layout, panZoom, panLayout } = this;
+    if (this.dragPan) this.checkPointerPan(layout, this.effectiveDirection === 'rtl');
     this.panZoom = zoom;
     this.panLayout = layout;
-    if (!this.viewPlaced) return;
+    if (!this.viewPlaced || this.dragPan) return;
     if (panZoom !== undefined && panZoom !== zoom) this.anchorPan(panZoom, zoom);
     if (layout === panLayout || layout.nodes.some((placed) => this.isInView(placed, false))) return;
     const target = this.activeKey ?? layout.nodes[0]?.entry.id;
@@ -956,6 +967,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** Keeps the content at `anchor` (the viewport centre by default) in place while the zoom changes. */
   private anchorPan(from: number, to: number, anchor?: { readonly x: number; readonly y: number }): void {
+    this.cancelPointerPan();
     const { x, y } = anchor ?? { x: this.effectiveViewportWidth / 2, y: this.effectiveViewportHeight / 2 };
     this.setPan(x - ((x - this.panX) / from) * to, y - ((y - this.panY) / from) * to, to);
   }
@@ -1124,6 +1136,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     viewport.scrollTop = 0;
     const focused = this.focusedCard()?.card;
     const placed = focused && this.layout.byId.get(focused.dataset['nodeId']!);
+    this.cancelPointerPan();
     if (!placed) this.setPan(this.panX - scrollLeft * (this.effectiveDirection === 'rtl' ? -1 : 1), this.panY - scrollTop);
     else if (!this.isInView(placed, true)) this.centerOnNode(placed.entry.id);
   };
@@ -1209,7 +1222,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (this.controlInCard(event)?.matches(TEXT_FIELD_SELECTOR)) return;
     // Capture waits for the drag threshold: a captured press sends its click to the viewport, never
     // to the card, link or button under the pointer.
+    const id = target?.closest<HTMLElement>('[role="treeitem"][data-node-id]')?.dataset['nodeId'];
     this.dragPan = {
+      card: id ? this.layout.byId.get(id) : undefined,
+      orientation: this.orientation,
       pointerId: event.pointerId,
       startClientX: event.clientX,
       startClientY: event.clientY,
@@ -1246,11 +1262,42 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const pan = this.dragPan;
     if (!pan || pan.pointerId !== event.pointerId) return;
     if (pan.moved && event.type === 'pointerup') {
+      // A release can precede both the next render and the resize notification.
+      this.measureViewport(false);
+      if (this.isUpdatePending) this.syncCollapsed(this.model);
+      this.checkPointerPan(this.layout, isRtl(this));
+      if (!this.dragPan) return;
       const view = this.ownerDocument.defaultView;
       if (view) this.disarmPanClick = armClickSuppression(view, this.panClickKey);
     }
     this.endPointerPan();
   };
+
+  private checkPointerPan(layout: OrgChartLayout, rtl: boolean): void {
+    const pan = this.dragPan;
+    if (!pan) return;
+    // Live changes to other people can leave the canvas and the pressed card in place.
+    const card = pan.card;
+    const current = card && layout.byId.get(card.entry.id);
+    const cardChanged = card && (!current || current.x !== card.x || current.y !== card.y ||
+      current.width !== card.width || current.height !== card.height);
+    if (
+      !layout.nodes.length || cardChanged || this.panZoom !== this.zoom || pan.orientation !== this.orientation ||
+      pan.dirSign !== (rtl ? -1 : 1) ||
+      layout.width !== this.panLayout?.width || layout.height !== this.panLayout?.height
+    ) {
+      this.cancelPointerPan();
+    }
+  }
+
+  /** Restore the pre-drag view before another operation positions the chart. */
+  private cancelPointerPan(): void {
+    const pan = this.dragPan;
+    if (!pan) return;
+    this.panX = pan.startPanX;
+    this.panY = pan.startPanY;
+    this.endPointerPan();
+  }
 
   private endPointerPan(): void {
     const pan = this.dragPan;
@@ -1280,6 +1327,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const { x, y } = wheelPanDelta(event, viewport.clientWidth, viewport.clientHeight);
     if (x === 0 && y === 0) return;
     event.preventDefault();
+    this.cancelPointerPan();
     const dirSign = this.effectiveDirection === 'rtl' ? -1 : 1;
     this.setPan(this.panX - x * dirSign, this.panY - y);
   }
@@ -1297,6 +1345,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const offsetY = event.clientY - rect.top - (rect.height - layout.height * scale) / 2;
     const contentX = finiteRange(offsetX / scale, layout.width / 2, 0, layout.width);
     const contentY = finiteRange(offsetY / scale, layout.height / 2, 0, layout.height);
+    this.cancelPointerPan();
     const zoom = this.safeZoom;
     this.setPan(this.effectiveViewportWidth / 2 - contentX * zoom, this.effectiveViewportHeight / 2 - contentY * zoom, zoom);
   };

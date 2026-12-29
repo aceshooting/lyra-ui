@@ -21,6 +21,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { registerNativeModalContext } from '../../../internal/native-modal-context.js';
 import { clamp, finiteCount } from '../../../internal/numbers.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
@@ -34,6 +35,7 @@ import {
   type RegisteredAnimationRequest,
   type RegisteredAnimationSpec,
 } from '../../../internal/registered-animation.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
@@ -96,6 +98,10 @@ interface ActiveDragState {
   readonly pointerId: number;
   readonly handle: HTMLElement;
   readonly ownerWindow: Window;
+  readonly resize: OwnedResizeObserver;
+  readonly placement: LyraSheetPlacement;
+  readonly nonModal: boolean;
+  readonly detents: readonly number[];
   readonly axis: 'block' | 'inline';
   readonly direction: 'ltr' | 'rtl';
   readonly viewportExtent: number;
@@ -514,6 +520,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       this._activeDetent = clamped;
       repairReflectedNumber(this, 'active-detent', clamped);
     }
+    const drag = this.dragState;
+    if (drag && !this.dragStillValid(drag)) this.cancelDrag(true);
     if (this._open && !changed.has('open') && changed.has('nonModal') && !this.nonModal && this.hasUpdated) {
       this.focusReturnOpener = captureFocusReturnOpener(this) ?? this.focusReturnOpener;
     }
@@ -837,11 +845,29 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     if (next !== this.activeDetent) this.snapTo(next);
   };
 
+  // Compare the normalized snap points, since equivalent replacements leave the drag intact.
+  // Check direction on updates and release, keeping style and layout reads out of pointer moves.
+  private dragStillValid(drag: ActiveDragState, moving = false): boolean {
+    return drag.handle.isConnected && !this.withoutHandle && this.placement === drag.placement &&
+      this.nonModal === drag.nonModal && this.activeDetent === drag.startIndex &&
+      (this._detents === drag.detents || (this._detents.length === drag.detents.length &&
+        this._detents.every((value, index) => value === drag.detents[index]))) &&
+      (moving || drag.axis === 'block' || isRtl(this) === (drag.direction === 'rtl'));
+  }
+
+  private readonly checkDragExtent = (): void => {
+    const drag = this.dragState;
+    if (!drag) return;
+    const dialog = this.dialogEl;
+    const extent = drag.axis === 'block' ? dialog?.clientHeight : dialog?.clientWidth;
+    if (extent !== drag.viewportExtent) this.cancelDrag(true);
+  };
+
   private onHandlePointerDown = (event: PointerEvent): void => {
     if (!this._open || event.button !== 0 || this.dragState) return;
     const handle = event.currentTarget as HTMLElement | null;
     const ownerWindow = this.ownerDocument?.defaultView;
-    if (!handle || !ownerWindow) return;
+    if (!handle || !ownerWindow || this.withoutHandle) return;
 
     const axis = sheetAxis(this.placement);
     const dialog = this.dialogEl;
@@ -854,13 +880,20 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     const startCoord = axis === 'block' ? event.clientY : event.clientX;
     const startIndex = this.activeDetent;
     const startRatio = this.currentDetent;
+    const resize = new OwnedResizeObserver(this, this.checkDragExtent);
+    // Subscribe to inherited changes, but use live direction between renders.
+    if (axis === 'inline') void this.effectiveDirection;
 
     this.dragState = {
+      resize,
       pointerId: event.pointerId,
       handle,
       ownerWindow,
+      placement: this.placement,
+      nonModal: this.nonModal,
+      detents: this._detents,
       axis,
-      direction: this.effectiveDirection,
+      direction: axis === 'inline' && isRtl(this) ? 'rtl' : 'ltr',
       viewportExtent,
       startCoord,
       startIndex,
@@ -880,11 +913,14 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     capturePointer(handle, event.pointerId);
     togglePointerGesture(ownerWindow, true, this.onDragMove, this.onDragEnd, this.onDragCancel);
     handle.addEventListener('lostpointercapture', this.onDragCancel);
+    if (dialog) resize.observe(dialog);
+    if (!resize.active) ownerWindow.addEventListener('resize', this.checkDragExtent);
   };
 
   private readonly onDragMove = (event: PointerEvent): void => {
     const drag = this.dragState;
     if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!this.dragStillValid(drag, true)) return this.cancelDrag(true);
     const coord = drag.axis === 'block' ? event.clientY : event.clientX;
     const deltaFromStart = coord - drag.startCoord;
     if (!drag.moved && Math.abs(deltaFromStart) >= 2) drag.moved = true;
@@ -915,6 +951,10 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private readonly onDragEnd = (event: PointerEvent): void => {
     const drag = this.dragState;
     if (!drag || event.pointerId !== drag.pointerId) return;
+    // The direction and resize observers may not have delivered a change made during this press.
+    if (!this.dragStillValid(drag)) return this.cancelDrag(true);
+    this.checkDragExtent();
+    if (this.dragState !== drag) return;
     const idleMs = Math.max(0, event.timeStamp - drag.lastTime);
     const rawVelocity = effectiveReleaseVelocity(drag.velocityPxPerMs, idleMs);
     const sign = dragGrowthSign(this.placement, drag.direction);
@@ -963,6 +1003,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
   private finishDragCleanup(drag: ActiveDragState): void {
     this.dragState = undefined;
     this.removeAttribute('data-dragging');
+    if (!drag.resize.active) drag.ownerWindow.removeEventListener('resize', this.checkDragExtent);
+    drag.resize.clear();
     drag.handle.removeEventListener('lostpointercapture', this.onDragCancel);
     togglePointerGesture(drag.ownerWindow, false, this.onDragMove, this.onDragEnd, this.onDragCancel);
     releasePointer(drag.handle, drag.pointerId);

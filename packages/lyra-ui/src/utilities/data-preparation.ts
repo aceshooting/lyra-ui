@@ -237,13 +237,29 @@ async function read<T>(source: Snapshot<T>, start: number, count: number, signal
   if (!Array.isArray(values) || values.length !== count) throw new TypeError('Invalid source range response');
   return values;
 }
-async function scan<T>(source: Snapshot<T>, state: Preparation, visit: (value: T, index: number, present: boolean) => void): Promise<void> {
+async function scanRanges<T>(
+  source: Snapshot<T>, state: Preparation,
+  visit: (values: readonly T[], start: number, size: number) => void,
+): Promise<void> {
   current(source, state.signal);
   let sliceStart = now();
   for (let start = 0; start < source.count;) {
     const size = Math.min(state.batchSize, source.count - start);
     // Keep only this bounded source range, including holes as invalid positions.
     const values = await read(source, start, size, state.signal);
+    visit(values, start, size);
+    start += size;
+    current(source, state.signal);
+    if (start < source.count && now() - sliceStart >= SLICE_BUDGET_MS) {
+      await yieldChunk(state.signal);
+      sliceStart = now();
+      current(source, state.signal);
+    }
+  }
+  current(source, state.signal);
+}
+function scan<T>(source: Snapshot<T>, state: Preparation, visit: (value: T, index: number, present: boolean) => void): Promise<void> {
+  return scanRanges(source, state, (values, start, size) => {
     const plainProto = Object.getPrototypeOf(values) === Array.prototype;
     if (plainProto) {
       for (let offset = 0; offset < size; offset++) {
@@ -259,15 +275,7 @@ async function scan<T>(source: Snapshot<T>, state: Preparation, visit: (value: T
         visit(present ? values[offset]! : undefined as T, start + offset, present);
       }
     }
-    start += size;
-    current(source, state.signal);
-    if (start < source.count && now() - sliceStart >= SLICE_BUDGET_MS) {
-      await yieldChunk(state.signal);
-      sliceStart = now();
-      current(source, state.signal);
-    }
-  }
-  current(source, state.signal);
+  });
 }
 function finite(value: unknown): value is number { return typeof value === 'number' && Number.isFinite(value); }
 function sum(a: number, b: number): number {
@@ -436,32 +444,39 @@ export async function prepareLyraSeriesData(
       if (high && high !== low) candidates.push(high);
       low = high = undefined;
     };
-    await scan(source, state, (value, sourceIndex) => {
-      if (sourceIndex >= nextBoundary) {
-        flush();
-        partition++;
-        nextBoundary = boundary(source.count, partitions, partition + 1);
-      }
-      if (!value || typeof value !== 'object') { gaps++; return; }
-      const x = value.x, y = value.y;
-      if (!finite(x) || !finite(y)) { gaps++; return; }
-      valid++;
-      if (x < xMin) xMin = x;
-      if (x > xMax) xMax = x;
-      if (y < yMin) yMin = y;
-      if (y > yMax) yMax = y;
-      // Most of a long source never becomes a sample, so only a new extreme is worth an object.
-      const isLow = !low || y < low.y, isHigh = !high || y > high.y;
-      if (exact || !first || isLow || isHigh) {
-        const candidate = { x, y, sourceIndex, gaps };
-        first ??= candidate;
-        if (exact) candidates.push(candidate);
-        else {
-          if (isLow) low = candidate;
-          if (isHigh) high = candidate;
+    // Process a whole range per call so the extrema stay local to the observation loop.
+    await scanRanges(source, state, (values, start, size) => {
+      const plain = Object.getPrototypeOf(values) === Array.prototype;
+      for (let offset = 0; offset < size; offset++) {
+        if ((offset & 4095) === 0) state.signal.throwIfAborted();
+        const value = (plain || Object.hasOwn(values, offset)) ? values[offset] : undefined;
+        const sourceIndex = start + offset;
+        if (sourceIndex >= nextBoundary) {
+          flush();
+          partition++;
+          nextBoundary = boundary(source.count, partitions, partition + 1);
         }
+        if (!value || typeof value !== 'object') { gaps++; continue; }
+        const x = value.x, y = value.y;
+        if (!finite(x) || !finite(y)) { gaps++; continue; }
+        valid++;
+        if (x < xMin) xMin = x;
+        if (x > xMax) xMax = x;
+        if (y < yMin) yMin = y;
+        if (y > yMax) yMax = y;
+        // Most of a long source never becomes a sample, so only a new extreme is worth an object.
+        const isLow = !low || y < low.y, isHigh = !high || y > high.y;
+        if (exact || !first || isLow || isHigh) {
+          const candidate = { x, y, sourceIndex, gaps };
+          first ??= candidate;
+          if (exact) candidates.push(candidate);
+          else {
+            if (isLow) low = candidate;
+            if (isHigh) high = candidate;
+          }
+        }
+        lastX = x; lastY = y; lastIndex = sourceIndex; lastGaps = gaps;
       }
-      lastX = x; lastY = y; lastIndex = sourceIndex; lastGaps = gaps;
     });
     if (!exact) {
       flush();

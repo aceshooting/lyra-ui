@@ -110,6 +110,7 @@ export class Graph2dReconciler {
     const previousIdentity = graphItemsChanged ? this.scene.graphItemIdentity(previousIndex) : undefined;
 
     if (structureChanged && this.host.isConnected) {
+      if (this.canvasSurface.canvasDragInvalid) this.canvasSurface.cancelGestures();
       this.scene.rebuildSimulation();
       if (this.host.renderer === 'svg' && this.scene.simNodes.length + this.scene.simLinks.length > 1_000) {
         devWarnOnce(

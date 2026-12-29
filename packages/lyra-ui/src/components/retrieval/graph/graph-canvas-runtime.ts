@@ -65,6 +65,7 @@ export class GraphCanvasRuntime {
   /** The targets last painted on the picking canvas, index for index with `pickItems`. */
   #pickScene: PickingScene = { hulls: [], links: [], nodes: [] };
   canvasDragNode?: SimNode;
+  #dragStart?: { x: number; y: number; source: GraphHost['graphSource'] };
   canvasPointerId?: number;
   readonly #canvasDragFrame = new OwnedFrame(this.host);
   private pendingCanvasDrag?: { x: number; y: number };
@@ -156,6 +157,17 @@ export class GraphCanvasRuntime {
       willReadFrequently: true,
     });
     this.pickDirty = true;
+  }
+
+  /** A force rebuild carries pins by id, even when the data objects change. */
+  get canvasDragInvalid(): boolean {
+    const dragged = this.canvasDragNode;
+    return !!dragged && (
+      this.host.view !== '2d' || this.host.renderer !== 'canvas' || this.host.layout !== 'force' ||
+      this.host.graphSource !== this.#dragStart?.source ||
+      (this.host.graphSource === undefined && this.host.graphColumns !== undefined) ||
+      !this.scene.visibleNodes().some(node => node.id === dragged.id)
+    );
   }
 
   cancelGestures(): void {
@@ -800,6 +812,8 @@ export class GraphCanvasRuntime {
       this.#clearPanZoomSettle();
       this.#bitmapCache.invalidate();
       this.canvasDragNode = hit.node;
+      this.#dragStart = hit.node.x != null && hit.node.y != null
+        ? { x: hit.node.x, y: hit.node.y, source: this.host.graphSource } : undefined;
       this.canvasPointerId = e.pointerId;
       capturePointer(this.#canvasEl!, e.pointerId);
       hit.node.fx = hit.node.x;
@@ -901,14 +915,24 @@ export class GraphCanvasRuntime {
     )
       return;
 
+    // A release can precede the update that removes the target.
+    if (redraw && this.host.isUpdatePending && this.canvasDragInvalid) {
+      this.takeCanvasPointerDown();
+      redraw = false;
+    }
     this.flushCanvasDrag(redraw);
     const node = this.canvasDragNode && this.scene.simNodeById.get(this.canvasDragNode.id);
+    const start = this.#dragStart;
+    this.#dragStart = undefined;
     this.canvasDragNode = undefined;
     this.canvasPointerId = undefined;
     this.scene.simulation?.alphaTarget(0);
     if (node) {
-      if (redraw && this.host.isConnected && node.fx != null && node.fy != null) {
-        node.x = node.fx; node.y = node.fy;
+      // Ticks may already have copied a preview into both the node and its remembered position.
+      const x = redraw && this.host.isConnected ? node.fx : start?.x;
+      const y = redraw && this.host.isConnected ? node.fy : start?.y;
+      if (x != null && y != null) {
+        node.x = x; node.y = y;
         node.vx = 0; node.vy = 0;
         const position = this.scene.lastPositionById.get(node.id);
         if (position) { position.x = node.x; position.y = node.y; }
