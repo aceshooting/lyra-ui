@@ -1,9 +1,9 @@
 // Reports deprecated and removed module exports, entry points, window events and root attributes of a rename profile.
 
 import { moduleSpecifierContext, parseNamedModuleBindings, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
-import { templateLiteralRanges } from './migration-lexer.mjs';
+import { mergeRanges, rangeTester, templateLiteralRanges } from './migration-lexer.mjs';
 import { ALL_ENTRY } from './migration-profile-globals.mjs';
-import { LISTENER_CALL_BEFORE, mergeRanges, quotedStringRanges, rangeTester, stylesheetRanges } from './migration-rename-scan.mjs';
+import { LISTENER_CALL_BEFORE, quotedStringRanges, stylesheetRanges } from './migration-rename-scan.mjs';
 
 /**
  * Module migrations are semantic reviews, never edits. Imports establish ownership for named

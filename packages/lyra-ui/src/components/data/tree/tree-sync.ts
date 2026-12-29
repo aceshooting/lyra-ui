@@ -43,7 +43,6 @@ export interface TreeSyncHost {
   setCarriedSelection(value: ReadonlyMap<string, { item: LyraTreeNodeData; selected: boolean }> | undefined): void;
   setOwedMotions(value: (() => void) | undefined): void;
   itemElements(): LyraTreeItem[];
-  nodeElements(): LyraTreeItem[];
   allNodeElements(): LyraTreeItem[];
   visibleNodes(): readonly TreeNode[];
   visibleNodeElements(): LyraTreeItem[];
@@ -97,13 +96,13 @@ export function configureTreeRootItem(
 }
 
 /** Pushes hierarchy context to either mounted windowed rows or the nested tree walk. */
-export function applyTreeContextPass(host: TreeSyncHost): void {
+export function applyTreeContextPass(host: TreeSyncHost, roots: readonly LyraTreeItem[]): void {
   if (host.window) {
     host.window.configureMounted();
     return;
   }
   applyTreeHierarchyContext({
-    roots: host.nodeElements(),
+    roots,
     hasAuthoredItems: host.hasAuthoredItems,
     declaredRootCount: host.declaredRootCount,
     declaredChildCount: host.readDeclaredChildCount,

@@ -7,7 +7,7 @@ import { tag } from './prefix.js';
 // render at once, before it can arrive, so the gate itself has to return the visitor's edits.
 // test/hydration covers the same contract in pages where the load is held or fails.
 type Fields = LyraElement & { step: number; disabledRadio?: number; reported: object };
-type Eager = Fields & { performUpdate(): void; renderRoot: ShadowRoot; renderOptions: { renderBefore: ChildNode | null }; update(changed: unknown): void };
+type Eager = Fields & { performUpdate(): void; hydratingServerShadow?: boolean; update(changed: unknown): void };
 interface Case { adopts: boolean; visits?: number[]; step?: number; disabledRadio?: number; focus?: boolean; fails?: boolean }
 
 const extra = '<input id="hidden" type="hidden" value="h"><input id="gone" value="served">';
@@ -33,13 +33,13 @@ function upgrade({ adopts, visits = [], step, disabledRadio, focus, fails }: Cas
   }
   const Base = customElements.get(base) as unknown as new () => Eager;
   customElements.define(name, class extends Base {
-    override scheduleUpdate(): void { this.performUpdate(); }
+    override scheduleUpdate(): void {
+      // Without the hydration module the first render replaces the markup, so an adopting probe opts out.
+      if (adopts) this.hydratingServerShadow = false;
+      this.performUpdate();
+    }
     override update(changed: unknown): void {
       if (fails) throw new Error('render failed');
-      if (!adopts) {
-        this.renderRoot.replaceChildren();
-        this.renderOptions.renderBefore = null;
-      }
       super.update(changed);
     }
   } as unknown as CustomElementConstructor);

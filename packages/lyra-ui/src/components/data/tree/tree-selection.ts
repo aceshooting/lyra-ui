@@ -20,7 +20,8 @@ export interface TreeSelectionHost {
   carriedSelection?: ReadonlyMap<string, { item: LyraTreeNodeData; selected: boolean }>;
   selectionBeforeRefresh?: readonly string[];
   rootNodes(): readonly TreeNode[];
-  allNodes(): readonly TreeNode[];
+  /** Every disclosed row. A caller that already has the top-level rows hands them in. */
+  allNodes(roots?: readonly TreeNode[]): readonly TreeNode[];
   allNodeElements(): LyraTreeItem[];
   selectedNodes(): TreeNode[];
   readonly selectedItems: readonly LyraTreeItem[];
@@ -46,12 +47,13 @@ function normalizeMultipleTreeSelection(host: TreeSelectionHost): void {
   const apply = (node: TreeNode, selected: boolean, indeterminate: boolean) =>
     applyNodeSelection(node, selected, indeterminate);
   const walked = new Set<TreeNode>();
-  for (const node of host.allNodes()) {
+  const roots = host.rootNodes();
+  for (const node of host.allNodes(roots)) {
     if (!walked.has(node) && node.selected && node.childItems().length > 0) {
       setTreeBranchSelection<TreeNode>(node, true, leavesOnly, host.nodeWalkLimit, apply, walked);
     }
   }
-  for (const root of host.rootNodes()) {
+  for (const root of roots) {
     deriveMultipleTreeSelection<TreeNode>(root, leavesOnly, host.nodeWalkLimit, apply);
   }
 }

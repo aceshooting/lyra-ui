@@ -100,3 +100,26 @@ it('uses current authored positions including index zero after reorder and a new
   expect(remaining.map((item) => item.getAttribute('aria-posinset'))).to.deep.equal(['1', '2']);
   expect(remaining.map((item) => item.getAttribute('aria-setsize'))).to.deep.equal(['2', '2']);
 });
+
+it('reads the top-level rows a few times and prepares no reorder when data is set again', async () => {
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Documents" .data=${[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }]}></lr-tree>`);
+  await settled(tree);
+  const seam = tree as unknown as { nodeElements: LyraTreeItem[]; keyboardReorderHost(): unknown };
+  const { get } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(tree) as object, 'nodeElements')!;
+  const reorderHost = seam.keyboardReorderHost;
+  let reads = 0, reorderHosts = 0;
+  Object.defineProperty(tree, 'nodeElements', { configurable: true, get() { reads++; return get!.call(tree) as unknown; } });
+  Object.defineProperty(tree, 'keyboardReorderHost', { configurable: true, value: () => { reorderHosts++; return reorderHost.call(tree); } });
+  try {
+    tree.data = [{ id: 'c', label: 'C' }, { id: 'a', label: 'A2' }];
+    await tree.updateComplete;
+  } finally {
+    Reflect.deleteProperty(tree, 'nodeElements');
+    Reflect.deleteProperty(tree, 'keyboardReorderHost');
+  }
+  expect(reads).to.be.at.most(7);
+  expect(reorderHosts).to.equal(0);
+  const rows = [...tree.querySelectorAll<LyraTreeItem>(':scope > lr-tree-item')];
+  expect(rows.map((row) => [row.nodeId, row.getAttribute('aria-posinset'), row.getAttribute('aria-setsize'), row.tabIndex]))
+    .to.deep.equal([['c', '1', '2', -1], ['a', '2', '2', 0]]);
+});

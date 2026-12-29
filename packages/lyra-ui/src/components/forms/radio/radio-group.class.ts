@@ -40,7 +40,7 @@ import {
   type FormValueAdapter,
 } from '../../../internal/form-associated.js';
 import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
-import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
+import { hasAuthoredExclusion, isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { isAriaTrue } from '../../../internal/aria-values.js';
 import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -319,6 +319,8 @@ export class LyraRadioGroup extends FormAssociated(
   private readonly supportingId = 'radio-group';
   private managedRadios = new Set<LyraRadio>();
   private syncingRadios = false;
+  private syncedSize?: LyraSize;
+  private syncedOrientation?: LyraOrientation;
   private membershipObserver?: OwnedMutationObserver;
   private membershipObserverGeneration = 0;
   private readonly runs = new AdjacentRunScheduler(this, () => this.projectButtonRuns());
@@ -446,9 +448,13 @@ export class LyraRadioGroup extends FormAssociated(
     for (const radio of this.radioElements()) {
       if (typeof (radio as Partial<LyraRadio>).setGroupOwner !== 'function') this.undefinedRadios.add(radio);
     }
-    this.syncRadios();
+    this.syncRadios(undefined, undefined, this.awaitsFirstSlotChange ? hasAuthoredExclusion : undefined);
     this.armMembershipObserver();
-    this.runs.schedule();
+  }
+
+  /** The first render brings a `slotchange`, unless the server already rendered the slot. */
+  private get awaitsFirstSlotChange(): boolean {
+    return !this.hasUpdated && !this.renderRoot?.hasChildNodes();
   }
 
   private isButtonRadio(radio: LyraRadio): boolean {
@@ -457,18 +463,26 @@ export class LyraRadioGroup extends FormAssociated(
     );
   }
 
+  /** Vertical groups and groups with fewer than two button radios never join. */
+  private mayJoin(radios: readonly LyraRadio[]): boolean {
+    return this.orientation === 'horizontal' &&
+      radios.filter((radio) => this.isButtonRadio(radio)).length >= 2;
+  }
+
+  /** Follows the size of radios that may join. The others need no observer and no frame. */
+  private syncButtonRuns(radios: readonly LyraRadio[]): void {
+    if (this.mayJoin(radios)) {
+      this.runs.observe(radios);
+      this.runs.schedule();
+    } else {
+      this.runs.dispose();
+      for (const radio of radios) radio.setButtonRunPosition('standalone');
+    }
+  }
+
   private projectButtonRuns(): void {
     const radios = this.radios();
-    let buttonCount = 0;
-    for (const radio of radios) {
-      if (this.isButtonRadio(radio)) {
-        buttonCount += 1;
-        if (buttonCount >= 2) break;
-      }
-    }
-    // Vertical groups and groups with fewer than two button radios never join: skip layout and
-    // direction reads entirely.
-    const positions = this.orientation === 'horizontal' && buttonCount >= 2
+    const positions = this.mayJoin(radios)
       ? measureAdjacentRuns(radios, {
         direction: this.effectiveDirection,
         joinable: (radio) => this.isButtonRadio(radio as LyraRadio),
@@ -521,7 +535,6 @@ export class LyraRadioGroup extends FormAssociated(
     if (this.isConnected) {
       this.armMembershipObserver();
       this.syncRadios();
-      this.runs.schedule();
     }
   }
 
@@ -535,10 +548,12 @@ export class LyraRadioGroup extends FormAssociated(
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('size') || changed.has('orientation')) this.syncRadios();
+    // The first update reports the defaults, which the radios already follow.
+    if (this.size !== this.syncedSize || this.orientation !== this.syncedOrientation) this.syncRadios();
   }
 
   private radioGroupOwner(element: Element): Element | null {
+    if (parentElementOf(element) === this) return attributeOf(element, 'slot') ? null : this;
     const group = element.closest(tag('radio-group'));
     if (!group) return null;
     let topLevelChild = element;
@@ -575,12 +590,14 @@ export class LyraRadioGroup extends FormAssociated(
   }
 
   /** `blocked` memoizes the per-ancestor style reads shared by the radios of one pass. */
-  private isRadioAvailable(radio: LyraRadio, blocked = new Map<Element, boolean>()): boolean {
+  private isRadioAvailable(
+    radio: LyraRadio, blocked = new Map<Element, boolean>(), excludes = isAccessibilitySubtreeExcluded,
+  ): boolean {
     if (radio.effectiveDisabled || radio.matches(':disabled')) return false;
     for (let current: Element | null = radio; current; current = composedParentElement(current)) {
       let excluded = blocked.get(current);
       if (excluded === undefined) {
-        excluded = isAccessibilitySubtreeExcluded(current) || isAriaTrue(current.getAttribute('aria-disabled'));
+        excluded = excludes(current) || isAriaTrue(current.getAttribute('aria-disabled'));
         blocked.set(current, excluded);
       }
       if (excluded) return false;
@@ -619,27 +636,29 @@ export class LyraRadioGroup extends FormAssociated(
       this.syncingRadios = false;
     }
     this.pendingSelection = match || desired === null ? undefined : desired;
-    this.syncRadios(match);
+    this.syncRadios(match, radios);
   }
 
-  private syncRadios(preferred?: LyraRadio): void {
+  /** `excludes` decides which radios the tab stop skips. */
+  private syncRadios(
+    preferred?: LyraRadio, known?: LyraRadio[], excludes = isAccessibilitySubtreeExcluded,
+  ): void {
     // The server cannot see the radios. They read `value` from here, so it must survive a sync that
     // would find none.
     if (this.syncingRadios || typeof Node === 'undefined') return;
     this.syncingRadios = true;
     try {
-      const radios = this.radios();
+      const radios = known ?? this.radios();
       const current = new Set(radios);
       this.releaseRadios([...this.managedRadios].filter((radio) => !current.has(radio)));
       for (const radio of radios) {
         radio.setGroupOwner(this);
       }
-      const membershipChanged = current.size !== this.managedRadios.size || radios.some((radio) => !this.managedRadios.has(radio));
       this.managedRadios = current;
-      if (membershipChanged) this.runs.observe(radios);
+      this.syncedSize = this.size;
+      this.syncedOrientation = this.orientation;
       for (const radio of radios) radio.setGroupDisabled(this.effectiveDisabled);
       const availability = new Map<Element, boolean>();
-      const enabled = radios.filter((radio) => this.isRadioAvailable(radio, availability));
       let checked = radios.filter((radio) => radio.checked);
       let checkedRadio: LyraRadio | undefined;
       if (this.pendingSelection !== undefined && radios.length > 0) {
@@ -657,9 +676,9 @@ export class LyraRadioGroup extends FormAssociated(
       for (const radio of checked) {
         if (radio !== checkedRadio) radio.checked = false;
       }
-      const tabbableRadio = checkedRadio && this.isRadioAvailable(checkedRadio, availability)
+      const tabbableRadio = checkedRadio && this.isRadioAvailable(checkedRadio, availability, excludes)
         ? checkedRadio
-        : enabled[0];
+        : radios.find((radio) => this.isRadioAvailable(radio, availability, excludes));
       for (const radio of radios) {
         radio.setGroupSize(this.size);
         radio.setGroupRequired(this.required && !this.effectiveDisabled);
@@ -672,7 +691,7 @@ export class LyraRadioGroup extends FormAssociated(
       this.syncFormState();
       this.updateValidity();
       if (oldValue !== this._radioValue) this.requestUpdate();
-      this.runs.schedule();
+      this.syncButtonRuns(radios);
     } finally {
       this.syncingRadios = false;
     }
@@ -687,7 +706,12 @@ export class LyraRadioGroup extends FormAssociated(
   reconcileRadio(radio: LyraRadio): boolean {
     if (!this.ownsRadio(radio)) return false;
     if (this.keepsSelectionOver(radio)) return true;
-    this.syncRadios(radio.checked ? radio : undefined);
+    // Radios connect one by one. Until the first render only their attributes count; reading the
+    // rendered styles for each of them would compute the styles of the document every time. The
+    // sync after the first render reads them once.
+    const early = !radio.hasUpdated && !this.trackedFocus;
+    if (early && !this.awaitsFirstSlotChange) this.scheduleMembershipSync();
+    this.syncRadios(radio.checked ? radio : undefined, undefined, early ? hasAuthoredExclusion : undefined);
     return true;
   }
   /** @internal Releases one radio before a previous group's observer sees its removal. */

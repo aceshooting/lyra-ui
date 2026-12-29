@@ -176,6 +176,31 @@ export function quotedAttributeEnd(text, open, limit = text.length) {
   return -1;
 }
 
+export function mergeRanges(ranges) {
+  const merged = [];
+  for (const [start, end] of [...ranges].sort((left, right) => left[0] - right[0])) {
+    const last = merged.at(-1);
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  return merged;
+}
+
+/** A logarithmic membership test over merged, sorted ranges. */
+export function rangeTester(merged) {
+  return (offset) => {
+    let low = 0;
+    let high = merged.length - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (merged[middle][1] <= offset) low = middle + 1;
+      else if (merged[middle][0] > offset) high = middle - 1;
+      else return true;
+    }
+    return false;
+  };
+}
+
 export const isQuote = (character) => character === '"' || character === "'" || character === '`';
 
 const CLOSERS = { '(': ')', '{': '}', '[': ']' };

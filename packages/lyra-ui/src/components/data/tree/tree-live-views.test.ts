@@ -3,7 +3,7 @@ import '../../lr-tree.js';
 import type { LyraTree, LyraTreeNodeData } from '../../lr-tree.js';
 import type { LyraTreeItem } from '../../lr-tree-item.js';
 
-it('works on one live view per helper however many rows an update configures', async () => {
+it('works on one live view per helper however often an update asks for it', async () => {
   const data = (label: string): LyraTreeNodeData[] => Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, label: `${label} ${i}` }));
   const tree = await fixture<LyraTree>(html`<lr-tree label="Files" selection="multiple" .data=${data('First')}></lr-tree>`);
   await tree.updateComplete;
@@ -22,7 +22,7 @@ it('works on one live view per helper however many rows an update configures', a
   await tree.updateComplete;
   tree.expandAll();
   await tree.updateComplete;
-  expect(calls['syncHost']!.length, 'the update asks for the view per row').to.be.greaterThan(60);
+  expect(calls['syncHost']!.length, 'the update asks for the view more than once').to.be.greaterThan(1);
   for (const [name, views] of Object.entries(calls)) expect(new Set(views).size, `${name} of ${views.length} calls`).to.equal(1);
   const items = [...tree.querySelectorAll<LyraTreeItem>('lr-tree-item')];
   expect(items.length).to.equal(60);

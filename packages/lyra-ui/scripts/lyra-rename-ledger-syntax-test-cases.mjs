@@ -623,11 +623,29 @@ test('HTML comment boundaries keep following live markup and review acknowledgem
   }
 });
 
+test('text quotes and multi-line attributes before a tag do not change how it migrates', () => {
+  const panel = '<lr-sample-panel heading-text="visible"></lr-sample-panel>';
+  for (const file of ['a.html', 'a.vue', 'a.svelte', 'a.jsx', 'a.tsx']) {
+    const alone = run(panel, file);
+    assert.equal(alone.changes.some((entry) => entry.action === 'insert-default'), true);
+    for (const before of ['<p>24" monitor</p>', "<p>Users' settings</p>", '<div\n  class="card\n    featured">']) {
+      const result = run(before + panel, file);
+      assert.equal(result.content, before + alone.content, file);
+      assert.equal(result.warnings.length, alone.warnings.length);
+    }
+  }
+  const source = `const html = '<lr-sample-panel heading-text="' + text + '"></lr-sample-panel>';`;
+  const split = run(source, 'a.js');
+  assert.equal(split.content, source);
+  assert.ok(split.warnings.some((entry) => /split across strings/.test(entry.message)));
+});
+
 test('scanning stays linear in the size of the input', () => {
   const unit = fixture('component.input.html');
   const text = unit.repeat(Math.ceil(400_000 / unit.length));
   const prose = `<p>${'Prose with lr-sample-panel, --lr-shared-gap and no braces at all. '.repeat(6000)}</p>\n`;
-  for (const [file, input] of [['large.html', text], ['prose.html', prose], ['large.css', fixture('component.input.css').repeat(400)]]) {
+  const line = 'f(/[/,"<lr-sample-panel class="x"></lr-sample-panel>"/* a *//* b */);'.repeat(6000);
+  for (const [file, input] of [['line.js', line], ['large.html', text], ['prose.html', prose], ['large.css', fixture('component.input.css').repeat(400)]]) {
     const started = performance.now();
     run(input, file);
     const elapsed = performance.now() - started;

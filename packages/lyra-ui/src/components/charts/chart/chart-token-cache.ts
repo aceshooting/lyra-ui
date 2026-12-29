@@ -33,6 +33,7 @@ export class ChartTokenCache {
   private readonly values = new Map<string, unknown>();
   #context = '';
   #themeSnapshot?: string;
+  #resizeSensitiveLength = false;
   #colorVariables = new Set<string>();
   readonly #drawColorVariables = new Set<string>();
   readonly #drawCacheKeys = new Set<string>();
@@ -136,13 +137,15 @@ export class ChartTokenCache {
   }
 
   /** Skips ThemeWatcher redraws when the canvas inputs did not change. */
-  hasThemeChanged(): boolean {
+  hasThemeChanged(resized = false): boolean {
+    if (resized && this.#resizeSensitiveLength) return true;
     const current = this.#themeFingerprint();
     return current === undefined || this.#themeSnapshot === undefined || current !== this.#themeSnapshot;
   }
 
   /** Starts dependency collection for a new canvas draw. */
   beginThemeDraw(): void {
+    this.#resizeSensitiveLength = false;
     const draw = (this.#draw = { colors: new Map() });
     // Drawing is synchronous; one that throws must not leave its context behind.
     queueMicrotask(() => { if (this.#draw === draw) this.#draw = undefined; });
@@ -255,7 +258,10 @@ export class ChartTokenCache {
 
   /** A probed length in pixels; only `rem`/`em` text, which the context covers, is cached. */
   length(text: string, probe: () => number): number {
-    return this.#memo(`\n\n\n${text}`, /^[\d.+-]+r?em$/i.test(text), probe);
+    const stable = /^[\d.+-]+r?em$/i.test(text);
+    // Other lengths can change with the container even when the token text stays the same.
+    if (!stable && this.#draw) this.#resizeSensitiveLength = true;
+    return this.#memo(`\n\n\n${text}`, stable, probe);
   }
 
   palette(): string[] {

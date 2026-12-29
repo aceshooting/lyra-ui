@@ -568,7 +568,14 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   /** The top-level items that take part in the tree. One whose class a scoped registry lacks has no
    *  rows, state or children yet. */
-  private get nodeElements(): LyraTreeItem[] { return this.itemElements.filter((item) => 'childItems' in item); }
+  private get nodeElements(): LyraTreeItem[] {
+    const itemTag = tag('tree-item');
+    const result: LyraTreeItem[] = [];
+    for (const child of childrenOf(this)) {
+      if (child.localName === itemTag && 'childItems' in child) result.push(child as LyraTreeItem);
+    }
+    return result;
+  }
 
   private childrenOf(node: LyraTreeItem): LyraTreeItem[] {
     return node.childItems();
@@ -589,7 +596,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   /** Top-level rows, every disclosed row and every navigable row, in the form in use. */
   private rootNodes(): readonly TreeNode[] { return this.window?.roots ?? this.nodeElements; }
-  private allNodes(): readonly TreeNode[] { return this.window?.disclosedRows ?? this.allNodeElements(); }
+  private allNodes(roots = this.window ? [] : this.nodeElements): readonly TreeNode[] {
+    return this.window?.disclosedRows ?? collectAllTreeNodes(roots, this.nodeWalkLimit);
+  }
   private visibleNodes(): readonly TreeNode[] { return this.window?.navigable ?? this.visibleNodeElements(); }
   private selectedNodes(): TreeNode[] { return this.allNodes().filter((node) => node.selected); }
   /** The row the tree computes with, for an element of it. */
@@ -658,7 +667,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       get selectionBeforeRefresh() { return host.selectionBeforeRefresh; },
       set selectionBeforeRefresh(value) { host.selectionBeforeRefresh = value; },
       rootNodes: () => host.rootNodes(),
-      allNodes: () => host.allNodes(),
+      allNodes: (roots) => host.allNodes(roots as LyraTreeItem[] | undefined),
       allNodeElements: () => host.allNodeElements(),
       selectedNodes: () => host.selectedNodes(),
       get selectedItems() { return host.selectedItems; },
@@ -792,7 +801,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       setCarriedSelection: (value) => { host.carriedSelection = value; },
       setOwedMotions: (value) => { host.owedMotions = value; },
       itemElements: () => host.itemElements,
-      nodeElements: () => host.nodeElements,
       allNodeElements: () => host.allNodeElements(),
       visibleNodes: () => host.visibleNodes(),
       visibleNodeElements: () => host.visibleNodeElements(),
@@ -1009,9 +1017,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     setSize: number,
     expandIcon: Element | null,
     collapseIcon: Element | null,
-    dataMode: boolean,
   ): void {
-    configureTreeRootItem(this.syncHost(), node, index, setSize, expandIcon, collapseIcon, dataMode);
+    configureTreeRootItem(this.syncHost(), node, index, setSize, expandIcon, collapseIcon, false);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1034,13 +1041,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       for (const node of this.dirtyConfigureRoots) {
         const i = positions ? positions.get(node) ?? -1 : nodes.indexOf(node);
         if (i < 0) continue;
-        this.configureRootItem(node, i, count, expandIcon, collapseIcon, false);
+        this.configureRootItem(node, i, count, expandIcon, collapseIcon);
       }
-    } else if (!this.window && (changed.has('data') || this.hasAuthoredItems)) {
+    } else if (this.hasAuthoredItems) {
+      // Rows made from `data` got their place when this update put them in order.
       const nodes = this.nodeElements;
-      const count = this.hasAuthoredItems ? nodes.length : this.declaredRootCount;
       nodes.forEach((node, i) => {
-        this.configureRootItem(node, i, count, expandIcon, collapseIcon, !this.hasAuthoredItems);
+        this.configureRootItem(node, i, nodes.length, expandIcon, collapseIcon);
       });
     }
     if (!targeted) this.contextSyncPending = true;
@@ -1100,20 +1107,22 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         if (this.treeSource !== undefined || generation !== this.syncGeneration) break;
         await cascadeUpdateComplete(this.nodeElements);
         if (this.treeSource !== undefined || generation !== this.syncGeneration) break;
+        // Nothing up to the next wait adds, moves or removes a row.
+        const nodes = this.nodeElements;
         const contextsApplied = this.contextSyncPending;
         if (contextsApplied) {
           this.contextSyncPending = false;
-          applyTreeContextPass(this.syncHost());
+          applyTreeContextPass(this.syncHost(), nodes);
         }
         if (this.selectionSyncPending) {
           this.selectionSyncPending = false;
           this.normalizeSelection();
         }
-        await cascadeUpdateComplete(this.nodeElements);
+        await cascadeUpdateComplete(nodes);
         if (this.treeSource !== undefined || generation !== this.syncGeneration) break;
         reportTreeRefreshSelectionChange(this.selectionHost());
-        confirmKeyboardTreeReorder(this.keyboardReorderHost());
-        confirmPointerTreeReorder(this.keyboardReorderHost());
+        if (this.pendingReorder) confirmKeyboardTreeReorder(this.keyboardReorderHost());
+        if (this.pendingPointerReorder) confirmPointerTreeReorder(this.keyboardReorderHost());
         if (contextsApplied) repairTreeExcludedActiveNode(this.syncHost());
         restoreTreePendingFocus(this.syncHost());
       }

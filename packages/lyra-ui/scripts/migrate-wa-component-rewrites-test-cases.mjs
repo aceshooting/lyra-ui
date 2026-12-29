@@ -162,9 +162,9 @@ test('default insertion and value replacement preserve quoted markup, including 
     [JSON.stringify({ html: '<wa-widget title="1 > 0" mode="compact"></wa-widget>' }),
       JSON.stringify({ html: `<lr-widget title="1 > 0" mode="condensed" placement='start'></lr-widget>` })],
     [`const json = '{"html":"<wa-widget></wa-widget>"}';`,
-      String.raw`const json = '{"html":"<lr-widget placement=\'start\'></lr-widget>"}';`],
+      `const json = '{"html":"<lr-widget placement=start></lr-widget>"}';`],
     ['const json = `{"html":"<wa-widget></wa-widget>"}`;',
-      'const json = `{"html":"<lr-widget placement=\'start\'></lr-widget>"}`;'],
+      'const json = `{"html":"<lr-widget placement=start></lr-widget>"}`;'],
     ['const x = `first\nline` + "<wa-widget></wa-widget>";',
       'const x = `first\nline` + "<lr-widget placement=\'start\'></lr-widget>";'],
     ["<p>It's small</p><wa-widget mode='compact'></wa-widget>",
@@ -199,6 +199,257 @@ test('a split string or unclosed escaped attribute blocks the entire mapping wit
     assert.equal(result.content, source);
     assert.deepEqual(result.changes, []);
     assert.ok(result.warnings.some((entry) => entry.warningCode === 'DYNAMIC_VALUE_REVIEW'));
+  }
+});
+
+test('quotes in ordinary markup never make a tag look split', () => {
+  const tag = (quote) => `<wa-widget mode=${quote}compact${quote}></wa-widget>`;
+  const migrated = (quote) => `<lr-widget mode=${quote}condensed${quote} placement="start"></lr-widget>`;
+  const fragments = [
+    ['<div\n  class="card\n    featured">', '"', '</div>'],
+    ['<div\r\n  class="card\r\n    featured ">', '"', '</div>'],
+    ["<div\n  class='card\n    featured'>", "'", '</div>'],
+    ['<p>24" monitor</p>', '"', ''],
+    ["<p>Users' settings</p>", "'", ''],
+    ["<p>It's the users' choice</p>", "'", ''],
+    ['<p>"', '"', '" is 24" wide</p>'],
+    ['<p>Sizes: "', '"', '"</p>'],
+    ['<p>Sizes (24", 27"), "wide" ', '"', '</p>'],
+    ["<p>Press ' or \" </p>", "'", ''],
+  ];
+  const wrap = {
+    'a.html': (markup) => markup,
+    'a.vue': (markup) => `<script setup>\nconst size = '24"';\n</script>\n<template>\n${markup}\n</template>`,
+    'a.svelte': (markup) => `<script>\n  const size = "24'";\n</script>\n{#if size}${markup}{/if}`,
+    'a.jsx': (markup) => `export const View = () => (\n  <main title={size}>${markup}</main>\n);`,
+    'a.tsx': (markup) => `export const View = (): Node => {\n  return <main title={size ? 'a' : "b"}>${markup}</main>;\n};`,
+    'a.ts': (markup) => `const view = html\`<main title="\${size ? "a" : 'b'}">${markup}</main>\`;`,
+    'a.js': (markup) => `const view = size && html\`\${size ? html\`${markup}\` : ''}\`;`,
+    'a.md': (markup) => `# The users' guide\n\n\`\`\`html\n${markup}\n\`\`\`\n`,
+  };
+  for (const [file, inFile] of Object.entries(wrap)) {
+    for (const [before, quote, after] of fragments) {
+      const source = inFile(before + tag(quote) + after);
+      const result = migrateText(source, contract, { file });
+      assert.deepEqual(result.warnings, [], `${file}: ${source}`);
+      // A text quote directly before the tag makes the other delimiter the safe one.
+      const allowed = [migrated(quote), migrated(quote).replace('"start"', "'start'"),
+        ...(/\.[jt]s$/.test(file) ? [migrated(quote).replace('"start"', 'start')] : [])];
+      assert.ok(allowed.some((markup) => result.content === inFile(before + markup + after)), `${file}: ${result.content}`);
+    }
+  }
+});
+
+test('an added attribute keeps every enclosing string and its JSON valid', () => {
+  const small = "<p>It's small</p><wa-widget></wa-widget>";
+  const literals = [
+    [String.raw`"{\"html\":\"<p>It's small</p><wa-widget></wa-widget>\"}"`, small],
+    ['`{"html":"<div class=\'${a ? "x" : "y"}\'></div><wa-widget></wa-widget>"}`', "<div class='x'></div><wa-widget></wa-widget>"],
+    [String.raw`'{"html":"<p>It\'s small</p><wa-widget></wa-widget>"}'`, small],
+    [String.raw`'{"html":"<p class=\\"a\\">x</p><wa-widget></wa-widget>"}'`, '<p class="a">x</p><wa-widget></wa-widget>'],
+    [String.raw`'{\"html\":\"<wa-widget></wa-widget>\"}'`, '<wa-widget></wa-widget>'],
+    [String.raw`/* It's */ '{"html":"<wa-widget/>"}'`, '<wa-widget/>'],
+    [String.raw`"{\"html\":\"x = '<wa-widget></wa-widget>'\"}"`, "x = '<wa-widget></wa-widget>'"],
+  ];
+  for (const [literal, html] of literals) {
+    const source = `const a = true; const json = ${literal};`;
+    const result = migrateText(source, contract, { file: 'a.js' });
+    assert.deepEqual(result.warnings, [], source);
+    const read = (text) => JSON.parse(Function(`${text} return json;`)()).html;
+    assert.equal(read(source), html);
+    assert.equal(read(result.content).replace(/ placement=(?:start|'start') ?/, '').replaceAll('lr-widget', 'wa-widget'), html);
+    assert.match(read(result.content), /<lr-widget placement=(?:start ?|'start')\/?>/);
+    assert.deepEqual(migrateText(result.content, contract, { file: 'a.js' }).changes, []);
+  }
+  for (const [file, source, expected] of [
+    ['a.html', `<button onclick="box.innerHTML = '<wa-widget></wa-widget>'">`, `<button onclick="box.innerHTML = '<lr-widget placement=start></lr-widget>'">`],
+    ['a.vue', `<div v-html="'<wa-widget></wa-widget>'" />`, `<div v-html="'<lr-widget placement=start></lr-widget>'" />`],
+    ['a.svelte', '{@html "<p>a</p><wa-widget></wa-widget>"}', `{@html "<p>a</p><lr-widget placement='start'></lr-widget>"}`],
+    ['a.jsx', 'const a = <p>{"<wa-widget></wa-widget>"}</p>;', `const a = <p>{"<lr-widget placement='start'></lr-widget>"}</p>;`],
+    ['a.js', 'const a = text.replace(/["\'`]/g, "<wa-widget></wa-widget>");', 'const a = text.replace(/["\'`]/g, "<lr-widget placement=\'start\'></lr-widget>");'],
+    ['a.js', "function f() { return '<wa-widget></wa-widget>'; }", `function f() { return '<lr-widget placement="start"></lr-widget>'; }`],
+  ]) assert.equal(migrateText(source, contract, { file }).content, expected);
+  const custom = structuredClone(inventory);
+  const rules = custom.mappings.find((mapping) => mapping.upstreamTag === 'wa-widget').rewrites.defaults;
+  rules[0].value = 'a = b';
+  rules[1].to = '';
+  assert.equal(migrateText(`const x = '"<wa-widget mode=compact></wa-widget>"';`, buildMigrationContract(custom), { file: 'a.js' }).content,
+    `const x = '"<lr-widget mode placement=a&#32;&#61;&#32;b></lr-widget>"';`);
+});
+
+test('a tag assembled from several strings is reported in every file type and stays unchanged', () => {
+  const expressions = [
+    `'<wa-widget class="' + name + '"></wa-widget>'`,
+    `"<wa-widget class='" + name + "'></wa-widget>"`,
+    `"<wa-widget class=" + name + "></wa-widget>"`,
+    `['<p>a</p><wa-widget ', attributes, '></wa-widget>'].join('')`,
+    `'<p>a</p><wa-widget '.concat(attributes, '></wa-widget>')`,
+    `'<p>a</p><wa-widget '\n    + attributes + '></wa-widget>'`,
+  ];
+  for (const [file, inFile] of [
+    ['a.js', (code) => `const html = ${code};`],
+    ['a.tsx', (code) => `const View = () => <p title="24'">Users' {${code}}</p>;`],
+    ['a.html', (code) => `<p>24" and users'</p>\n<script>\n  box.innerHTML = ${code};\n</script>`],
+    ['a.vue', (code) => `<script setup>\nconst html = ${code};\n</script>`],
+  ]) {
+    for (const code of expressions) {
+      const source = inFile(code);
+      const result = migrateText(source, contract, { file });
+      assert.equal(result.content, source);
+      assert.deepEqual(result.changes, []);
+      assert.ok(result.warnings.some((entry) => /split across strings/.test(entry.message)), source);
+    }
+  }
+});
+
+test('a string is recognized after every token that can precede it', () => {
+  const before = [
+    '', '\n', 'f("done"); ', 'f("done")\n', 'f("done"); // next\n', 'f("done"); /* it\'s next */ ', '{ f("a") } ', '{ f("a") }\n', '{ f("a") }',
+    'if (f("a")) ', 'if (f("a"))', 'if (f("a")) f(); else ', 'const a = [1]\n', 'const a = b\n', 'const a = 1\n', 'const a = "x"\n', "const a = 'x'; ",
+    'const a = () => ', 'const a = b > ', 'const a = b >', 'const a = b < ', 'const a = typeof ', 'const a = typeof', 'const a = b === ', 'const a = b ?? ',
+    'const a = b ? "x" : ', 'const a = "x" + ', 'const a = "x" + // more\n  ', 'const a = "x" + /* more */ ', 'const a = `x${b}`; ', 'const a = `x`\n',
+    'const a = `${b ? "x" : \'y\'}` + ', 'const a = /["\']/.test(b) && ', 'const a = b / 2; ', 'for (const a of ["x"]) ', 'const g = function* () { yield ',
+    'const g = () => { return ', 'const g = () => { throw ', 'switch (b) { case ',
+  ];
+  for (const start of before) {
+    for (const quote of ['"', "'", '`']) {
+      if (quote === '`' && /typeof$|[)\]'"`\w]\n$/.test(start)) continue; // a call of a tagged template
+      const end = start.startsWith('switch') ? ': }' : /=> \{|\* \(\)/.test(start) ? ' }' : '.split("");';
+      const literal = (markup) => `${start}${quote}<ul>${markup}</ul>${quote}${end}`;
+      const source = literal('<wa-widget></wa-widget>');
+      assert.doesNotThrow(() => Function('b', source), source);
+      const result = migrateText(source, contract, { file: 'a.js' });
+      const added = quote === '"' ? "'start'" : '"start"';
+      assert.equal(result.content, literal(`<lr-widget placement=${added}></lr-widget>`), source);
+      assert.deepEqual(result.warnings, []);
+      assert.doesNotThrow(() => Function('b', result.content), result.content);
+      const joined = `${start}${quote}<wa-widget class=${quote} + b + ${quote}></wa-widget>${quote}${end}`;
+      const split = migrateText(joined, contract, { file: 'a.js' });
+      assert.equal(split.content, joined);
+      assert.ok(split.warnings.some((entry) => /split across strings/.test(entry.message)), joined);
+    }
+  }
+});
+
+test('text in an element never opens a string, whatever word or sign stands before its quote', () => {
+  const words = ['return', 'yield', 'case', 'default', 'else', 'throw', 'await', 'typeof', 'of', 'in', 'if', 'label'];
+  const endings = ["'s", "s'", '"', " '", ': "', ": '", ', "', " ('", `'s label: "`, `'s (24", "`, `"'`, `: '"`];
+  const jsx = [
+    (content, tag) => `const view = <p>${content} ${tag}</p>;`,
+    (content, tag) => `const view = <><b>${content}</b> {n} ${content}${tag}</>;`,
+    (content, tag) => `const view = (<List<string> of={a} title={"it's"}>{a ? <i>${content}</i> : 'b'} ${content}${tag}</List>);`,
+    (content, tag) => `const id = <T,>(a: T) => a;\nconst map = <T extends object>(a: T) => (<p title='"'>{/* a */}${content}<br />${tag}</p>);`,
+  ];
+  for (const word of words) {
+    for (const ending of endings) {
+      for (const inFile of jsx) {
+        const source = inFile(word + ending, '<wa-widget></wa-widget>');
+        const result = migrateText(source, contract, { file: 'a.tsx' });
+        assert.deepEqual(result.warnings, [], source);
+        assert.equal(result.content, inFile(word + ending, '<lr-widget placement="start"></lr-widget>'));
+      }
+      for (const file of ['a.html', 'a.vue', 'a.svelte']) {
+        const markup = (tag) => `<p>${word}${ending} ${tag}</p>`;
+        assert.equal(migrateText(markup('<wa-widget></wa-widget>'), contract, { file }).content, markup('<lr-widget placement="start"></lr-widget>'));
+      }
+    }
+  }
+  for (const [file, source, expected] of [
+    ['a.tsx', `const view = <p>it's</p>; const html = "<wa-widget></wa-widget>";`, `const view = <p>it's</p>; const html = "<lr-widget placement='start'></lr-widget>";`],
+    ['a.tsx', `const v = <p>(The case's label: " <wa-widget />)</p >;`, `const v = <p>(The case's label: " <lr-widget  placement="start"/>)</p >;`],
+    ['a.tsx', `const view = <p>it's {"<wa-widget></wa-widget>"} // it's</p>;`, `const view = <p>it's {"<lr-widget placement='start'></lr-widget>"} // it's</p>;`],
+    ['a.tsx', `const view = <p title="C:\\">"<wa-widget /></p>;`, `const view = <p title="C:\\">"<lr-widget  placement="start"/></p>;`],
+    ['a.ts', `const a = <string>"<wa-widget></wa-widget>";`, `const a = <string>"<lr-widget placement='start'></lr-widget>";`],
+    ['a.js', `if (y) /["]/.test("<i>ok</i><wa-widget></wa-widget>");`, `if (y) /["]/.test("<i>ok</i><lr-widget placement='start'></lr-widget>");`],
+    ['a.js', `const a = y / /["]/.exec("<wa-widget></wa-widget>");`, `const a = y / /["]/.exec("<lr-widget placement='start'></lr-widget>");`],
+    ['a.ts', `const a = y! / f("<wa-widget></wa-widget>");`, `const a = y! / f("<lr-widget placement='start'></lr-widget>");`],
+    ['a.js', `const a = (y) / 2 / f("<wa-widget></wa-widget>");`, `const a = (y) / 2 / f("<lr-widget placement='start'></lr-widget>");`],
+    ['a.vue', `<p>it's {{ "<wa-widget></wa-widget>" }}</p>`, `<p>it's {{ "<lr-widget placement='start'></lr-widget>" }}</p>`],
+    ['a.html', `<p>it's {{</p><script>f("<wa-widget></wa-widget>")</script>`, `<p>it's {{</p><script>f("<lr-widget placement='start'></lr-widget>")</script>`],
+    ['a.html', `<script type="text/html">it's: "<wa-widget></wa-widget></script>`, `<script type="text/html">it's: "<lr-widget placement="start"></lr-widget></script>`],
+    ['a.md', `The case's label: " '<wa-widget />`, `The case's label: " '<lr-widget  placement='start'/>`],
+  ]) assert.equal(migrateText(source, contract, { file }).content, expected);
+});
+
+test('a tag after code that only a full parser could read is reported and stays unchanged', () => {
+  for (const source of [
+    'const n = {valueOf:()=>1} / 2; f("<wa-widget></wa-widget>");',
+    'const n = <div /> / f("<wa-widget></wa-widget>");',
+    'const n = f<number> / 2; f("<wa-widget></wa-widget>");',
+    '{ f(a) } /["]/.test("<wa-widget></wa-widget>");',
+    'type F = <T>(a: T) => T;\nconst a = f("<wa-widget></wa-widget>"); // <T></T>',
+  ]) {
+    const result = migrateText(source, contract, { file: 'a.tsx' });
+    assert.equal(result.content, source);
+    assert.ok(result.warnings.some((entry) => /split across strings/.test(entry.message)), source);
+  }
+  for (const source of [
+    'const n = {valueOf:()=>1} / 2; ',
+    'const n = {valueOf:()=>1} / 2 / 3; ',
+    'if(a)return!/["]/.test(b); ',
+    'const n = (a) / 2; const b = "</b>"; ',
+    'for await (const a of b) /["]/.test(a); ',
+  ]) {
+    const inFile = (tag) => `${source}g(\n"${tag}");`;
+    const result = migrateText(inFile('<wa-widget></wa-widget>'), contract, { file: 'a.tsx' });
+    assert.equal(result.content, inFile(`<lr-widget placement='start'></lr-widget>`));
+    assert.deepEqual(result.warnings, []);
+  }
+});
+
+test('a regular expression of any length before a string is skipped as a whole', () => {
+  const file = 'a.js';
+  for (const length of [1, 199, 200, 201, 499, 500, 501, 1000, 1001, 5000]) {
+    const letters = 'x'.repeat(length);
+    for (const regex of [`/["<${letters}>]/`, `/${letters}"/g`, `/[/${letters}'"]\\/[\\]"]/`, `/${'["]'.repeat(length)}/u`]) {
+      const source = `v.replace(${regex}, "<wa-widget></wa-widget>");`;
+      const result = migrateText(source, contract, { file });
+      assert.equal(result.content, `v.replace(${regex}, "<lr-widget placement='start'></lr-widget>");`);
+      assert.deepEqual(result.warnings, []);
+    }
+  }
+  const prose = (tag) => `const a = '{"html":"${tag}${'x'.repeat(5000)}"}';`;
+  assert.equal(migrateText(prose('<wa-widget></wa-widget>'), contract, { file: 'a.md' }).content, prose('<lr-widget placement=start></lr-widget>'));
+});
+
+test('a migration stays linear in the number of comments, slashes and tags on a line', () => {
+  for (const [file, unit] of [
+    ['a.js', 'f(/x/, "<wa-widget></wa-widget>");/*x*/'],
+    ['a.ts', 'f<string>("<wa-widget></wa-widget>");'],
+    ['a.js', '`<p>${b ? "x" : "y"}</p><wa-widget></wa-widget>`;\n'],
+    ['a.html', `<p>24" it's</p><wa-widget><b slot="start"></b></wa-widget>`],
+    ['a.js', '(/[(/[,"<wa-widget></wa-widget>",'],
+    ['a.md', `" '<wa-widget></wa-widget> `],
+  ]) {
+    const started = performance.now();
+    const result = migrateText(unit.repeat(8000), contract, { file });
+    assert.ok(performance.now() - started < 5000, `${unit} took ${Math.round(performance.now() - started)} ms`);
+    assert.equal(result.changes.filter((entry) => entry.action === 'insert-default').length, 8000);
+  }
+});
+
+test('a split tag is recognized by every token that can follow a string', () => {
+  const joins = [
+    ' + b + ', '+b+', '+1+', ' /* split */ + b + ', ' /* a *//* b */ /* c */ + b + ', ' // split\n + b + ', '\n  + b + ', '\r\n  /* a */ // b\r\n  + b + ', '.concat(b) + ', '\n  .concat(b) + ',
+    ' /* a */ .concat(b) + ', '; html += ', ';\nhtml += ', '\nhtml.concat(b); html += ', '\nconst c = ', '\nif (b) html += ', '\nreturn ', '\nf(b); html += ',
+  ];
+  for (const join of joins) {
+    for (const quote of ['"', "'", '`']) {
+      for (const open of ['', quote === "'" ? '"' : `\\${quote}`]) {
+        const source = `let html = ${quote}<wa-widget class=${open}${quote}${join}${quote}${open}></wa-widget>${quote}`;
+        assert.doesNotThrow(() => Function('b', 'f', source), source);
+        const result = migrateText(source, contract, { file: 'a.js' });
+        assert.equal(result.content, source);
+        assert.ok(result.warnings.some((entry) => /split across strings/.test(entry.message)), source);
+      }
+    }
+  }
+  // The same characters start an attribute in ordinary markup.
+  for (const attribute of [':size="b"', '.value="b"', '?open="b"', '(click)="b"', '[size]="b"', '@click="b"', 'for="b"', 'v-model.trim="b"', 'disabled (click)="b"']) {
+    const source = `<p>Size: "<wa-widget mode="compact" ${attribute}></wa-widget>"</p>`;
+    const result = migrateText(source, contract, { file: 'a.html' });
+    assert.deepEqual(result.warnings, [], source);
+    assert.match(result.content, /<lr-widget mode="condensed" .* placement="start">/);
   }
 });
 

@@ -201,6 +201,68 @@ it('keeps one run observer until the option set changes', async () => {
   }
 });
 
+it('observes sizes only while button radios can join', async () => {
+  const Original = window.ResizeObserver;
+  const live = new Set<ResizeObserver>();
+  window.ResizeObserver = class extends Original {
+    override observe(target: Element, options?: ResizeObserverOptions): void {
+      if (target.localName === 'lr-radio') live.add(this);
+      super.observe(target, options);
+    }
+    override disconnect(): void {
+      live.delete(this);
+      super.disconnect();
+    }
+  };
+  try {
+    const group = await fixture<LyraRadioGroup>('<lr-radio-group style="--lr-radio-group-option-gap: 0"><lr-radio appearance="button" value="a">A</lr-radio><lr-radio appearance="button" value="b">B</lr-radio></lr-radio-group>');
+    await settle(group);
+    const [a, b] = group.querySelectorAll<LyraRadio>('lr-radio');
+    const runs = (): (string | null)[] => [a!, b!].map((radio) => part(radio, 'base').getAttribute('data-run'));
+    expect(live.size, 'vertical').to.equal(0);
+    const alone = runs();
+    group.orientation = 'horizontal';
+    await waitUntil(() => runs().join() === 'start,end', 'the radios never joined');
+    expect(live.size, 'horizontal').to.equal(1);
+    b!.appearance = 'default';
+    await waitUntil(() => live.size === 0, 'the observer stayed');
+    b!.appearance = 'button';
+    await waitUntil(() => runs().join() === 'start,end', 'the radios never joined again');
+    group.orientation = 'vertical';
+    await settle(group);
+    expect([live.size, runs()]).to.deep.equal([0, alone]);
+  } finally {
+    window.ResizeObserver = Original;
+  }
+});
+
+it('reads no rendered style of a radio while the radios connect, and skips one hidden by CSS as tab stop', async () => {
+  const wrap = await fixture<HTMLDivElement>('<div></div>');
+  const original = window.getComputedStyle;
+  let reads = 0;
+  window.getComputedStyle = ((element: Element, pseudo?: string | null) => {
+    if (element.localName === 'lr-radio') reads += 1;
+    return original.call(window, element, pseudo);
+  }) as typeof window.getComputedStyle;
+  try {
+    wrap.innerHTML = '<lr-radio-group label="Plan"><lr-radio value="a" style="display: none">A</lr-radio><lr-radio value="b">B</lr-radio><lr-radio value="c">C</lr-radio></lr-radio-group>';
+    expect(reads).to.equal(0);
+  } finally {
+    window.getComputedStyle = original;
+  }
+  const group = wrap.firstElementChild as LyraRadioGroup;
+  const stops = (): (string | null)[] =>
+    [...group.querySelectorAll<LyraRadio>('lr-radio')].map((radio) => part(radio, 'base').getAttribute('tabindex'));
+  await settle(group);
+  expect(stops()).to.deep.equal(['-1', '0', '-1']);
+  const late = document.createElement('lr-radio') as LyraRadio;
+  late.value = 'first';
+  late.style.display = 'none';
+  group.prepend(late);
+  await settle(late);
+  expect(stops()).to.deep.equal(['-1', '-1', '0', '-1']);
+});
+
 it('reads each shared ancestor style once per sync, not once per radio', async () => {
   const items = Array.from({ length: 8 }, (_, index) => `<lr-radio value="${index}">${index}</lr-radio>`).join('');
   const group = await fixture<LyraRadioGroup>(`<lr-radio-group>${items}</lr-radio-group>`);

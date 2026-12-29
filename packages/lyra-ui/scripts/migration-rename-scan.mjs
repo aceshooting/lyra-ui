@@ -1,7 +1,7 @@
 // What the Lyra rename profile reads out of a text: string literals, selectors, elements and template bindings.
 
 import { VOID_HTML_TAGS, camelCase, commentRanges, findTagEnd, kebabCase, locationAt, openingTagBraceGroups, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
-import { closingBracket, htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
+import { closingBracket, htmlCommentRanges, mergeRanges, quotedEnd, rangeTester, templateLiteralRanges } from './migration-lexer.mjs';
 import { argumentRanges, objectKeys, staticStrings, unwrappedRange } from './migration-static-values.mjs';
 
 const SELECTOR_LOOKBEHIND = 256;
@@ -10,31 +10,6 @@ const MARKUP_FILE = /\.(?:html?|xhtml|md|markdown|vue|svelte)$/i;
 export const LISTENER_CALL_BEFORE = /(?:\b(?:add|remove)EventListener|\bHostListener)\s*\(\s*$/;
 export const TAG_API_CALL_BEFORE =
   /(?:\b(?:createElement|querySelector(?:All)?|closest|matches|unsafeStatic|literal)|\bcustomElements\s*\.\s*(?:get|whenDefined|define))\s*(?:<[^>\n]+>)?\(\s*$/;
-
-export function mergeRanges(ranges) {
-  const merged = [];
-  for (const [start, end] of [...ranges].sort((left, right) => left[0] - right[0])) {
-    const last = merged.at(-1);
-    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
-    else merged.push([start, end]);
-  }
-  return merged;
-}
-
-/** A logarithmic membership test over merged, sorted ranges. */
-export function rangeTester(merged) {
-  return (offset) => {
-    let low = 0;
-    let high = merged.length - 1;
-    while (low <= high) {
-      const middle = (low + high) >> 1;
-      if (merged[middle][1] <= offset) low = middle + 1;
-      else if (merged[middle][0] > offset) high = middle - 1;
-      else return true;
-    }
-    return false;
-  };
-}
 
 /** [start, end] of every `tag`-tagged template literal body (Lit `html`, `svg` or `css`). */
 export function taggedTemplateRanges(text, tags, inComment) {

@@ -15,6 +15,7 @@ import type { ChartHost, LyraChartEventMap, LyraChartLayoutPosition, LyraChartLe
 import { projectChartConfiguration, projectLegendPosition, truncatedChartInputs } from './chart-input-projection.js';
 import {
   type ChartModel,
+  chartDatasetAxis,
   loadChartCanvasRuntime,
   loadChartPreparedRuntime,
 } from './chart-model.js';
@@ -659,6 +660,7 @@ export class ChartLifecycleController {
       canvasChanges.delete('hiddenDatasets');
       canvasChanges.delete('hiddenDatasetKeys');
     }
+    const widthOnly = !model.changed && changed.size === 1 && changed.has('samplingWidth');
     const contentChanged = model.changed || state.chartContentChanged(canvasChanges);
     model.changed = false;
     const categoryVisibilityChanged = changed.has('hiddenDatums') || changed.has('datumKeys') || changed.has('hiddenDatumKeys');
@@ -720,7 +722,60 @@ export class ChartLifecycleController {
       }
       return;
     }
+    if (widthOnly && !contextChanged && this.#keepsCanvasSample(runtime)) return;
     state.drawIfVisible();
+  }
+
+  /** Chart.js observes the plot and resizes its own canvas. The host can keep the drawn sample
+   *  if its new allocation selects the same rows and no callback or style depends on the width. */
+  #keepsCanvasSample(runtime: ChartCanvasRuntime): boolean {
+    const host = this.#host;
+    const chart = host.chart;
+    const model = this.#model;
+    if (
+      !chart || runtime.canvasRenderer.builtType !== (model.preparedActive ? 'line' : 'bar') || !this.#state.usesDefaultLibraryLoader ||
+      host.syncGroup || host.zoomable || host.dataLabels || host.stackTotals ||
+      runtime.canvasRenderer.builtPlugins.length || model.canonicalAnnotations().length ||
+      host.formatter || host.valueFormatter ||
+      host.sampling !== 'auto' || model.view.config() || model.categoryWindow || model.visualSeries || this.#streamBuffer ||
+      model.pending || model.failed || model.drawnData !== model.effectiveData()
+    ) return false;
+    if (model.preparedActive) {
+      // Prepared lines draw every sample, including gaps that the table omits.
+      if (model.dirty || model.spatialActive || model.prepared?.kind !== 'series' || model.prepared !== model.builtPrepared ||
+          model.type() !== 'line' || host.scaleType !== 'linear' || this.#state.zoomed ||
+          this.#state.canonicalHiddenDatasets() === undefined) return false;
+    } else {
+      const { rowCount, rowIndexes, seriesCount, seriesIndexes } = model.dataTableSample();
+      const drawn = model.visualRows;
+      if (seriesIndexes.length !== seriesCount || (drawn
+        ? drawn.length !== rowIndexes.length || drawn.some((row, i) => row !== rowIndexes[i])
+        : rowIndexes.length !== rowCount)) return false;
+    }
+    // A caller can change visibility on the live chart. A normal draw restores the requested mask.
+    const hidden = new Set(model.effectiveHiddenDatasetIndexes());
+    try {
+      const datasets = model.effectiveData().datasets;
+      if (host.y2ValueFormatter && datasets.some(dataset => chartDatasetAxis(dataset) === 'y2')) return false;
+      if (!host.withoutAnimation) {
+        // A normal draw replaces moving bars or points immediately. A native resize alone
+        // would keep their animation running. Ask the same peer that created the chart.
+        const peer = this.#state.chartJsModule;
+        if (!peer || chart.constructor !== peer.Chart) return false;
+        const { animator } = peer as { animator?: { has(chart: object): boolean } };
+        if (animator?.has(chart) !== false) return false;
+      }
+      if (!host.withoutAnimation || host.tooltipTitleFormatter || host.tooltipFooterFormatter) {
+        type Active = { getActiveElements?(): readonly unknown[] };
+        const active = chart as Active & { tooltip?: Active };
+        if (active.getActiveElements?.().length !== 0 || active.tooltip?.getActiveElements?.().length !== 0) return false;
+      }
+      return chart.data.datasets.length === datasets.length &&
+        datasets.every((_, index) => chart.isDatasetVisible(index) === !hidden.has(index)) &&
+        !this.#canvasTokens.hasThemeChanged(true);
+    } catch {
+      return false;
+    }
   }
 
   requestUpdateInvalidation(key: PropertyKey | undefined): void {

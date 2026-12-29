@@ -1,10 +1,12 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-chart.js';
 import '../../lr-line-chart.js';
 import '../../lr-histogram.js';
 import '../../lr-box-plot.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraBoxPlot } from './box-plot.class.js';
 import type { LyraHistogram } from './histogram.class.js';
+import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 
 interface RuntimeProbe {
@@ -63,6 +65,187 @@ function countRenders(runtime: RuntimeProbe): { readonly count: number } {
 }
 
 describe('lr-chart derived-data reuse', () => {
+  it('recomputes custom ticks when just the host width changes', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="bar" without-animation
+      style="width: 420px" .labels=${labelsOf(10)} .datasets=${seriesOf(1, 10)}></lr-chart>`);
+    await waitUntil(() => !!el.chart, 'initial bars');
+    const plot = el.shadowRoot!.querySelector<HTMLElement>('[part="plot"]')!;
+    plot.style.width = '300px';
+    const widths = new Set<number>();
+    el.valueFormatter = (value, context) => {
+      if (context === 'tick') widths.add(el.clientWidth);
+      return String(value);
+    };
+    await waitUntil(() => widths.has(420) && el.shadowRoot!.querySelector('canvas')?.clientWidth === 300, 'fixed plot');
+    el.style.width = '380px';
+    await waitUntil(() => widths.has(380), 'updated tick labels');
+    el.y2ValueFormatter = el.valueFormatter;
+    el.valueFormatter = undefined;
+    el.datasets = [...seriesOf(1, 10), { label: 'Second', axis: 'y2', data: [1, 4, 8] }];
+    widths.clear();
+    await waitUntil(() => widths.has(380), 'secondary ticks');
+    el.style.width = '400px';
+    await waitUntil(() => widths.has(400), 'updated secondary ticks');
+  });
+
+  it('lets the peer resize settled animated bars with idle tooltip formatters', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="bar" style="width: 420px"
+      .labels=${labelsOf(10)} .datasets=${seriesOf(3, 10)}
+      .tooltipTitleFormatter=${() => 'Details'} .tooltipFooterFormatter=${() => 'End'}></lr-chart>`);
+    const allocation = el as unknown as {
+      samplingWidth: number;
+      chartJsModule?: { animator: { has(chart: object): boolean } };
+    };
+    await waitUntil(() => allocation.samplingWidth === 420 && !!el.chart &&
+      allocation.chartJsModule?.animator.has(el.chart) === false, 'initial animation settled', { timeout: 5000 });
+    expect(el.withoutAnimation).to.equal(false);
+    const chart = el.chart!;
+    const original = chart.data;
+    const runtime = peer(el)!;
+    const x = runtime.getDatasetMeta(2).data[9]!.x;
+    const updates = countUpdates(runtime);
+    el.style.width = '380px';
+    await waitUntil(() => allocation.samplingWidth === 380 && runtime.getDatasetMeta(2).data[9]!.x < x, 'resized third series');
+    await el.updateComplete;
+    expect(updates.modes.filter(mode => mode === 'none'), 'settled bars').to.have.length(0);
+    expect(chart.data === original).to.equal(true);
+
+    el.withoutAnimation = true;
+    await el.updateComplete;
+    const before = updates.count;
+    const tooltip = (chart as unknown as {
+      tooltip: { setActiveElements(elements: { datasetIndex: number; index: number }[], point: { x: number; y: number }): void };
+    }).tooltip;
+    tooltip.setActiveElements([{ datasetIndex: 2, index: 9 }], runtime.getDatasetMeta(2).data[9]!);
+    el.style.width = '400px';
+    await waitUntil(() => allocation.samplingWidth === 400 && updates.modes.slice(before).includes('none'), 'open tooltip redraw');
+  });
+
+  it('keeps the normal redraw when animation work is queued or the peer cannot confirm it is idle', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="bar" style="width: 420px"
+      .labels=${labelsOf(10)} .datasets=${seriesOf(2, 10)}></lr-chart>`);
+    const allocation = el as unknown as {
+      samplingWidth: number;
+      canvasTokens: ChartTokenCache;
+      chartJsModule: { animator?: { has(chart: object): boolean } };
+    };
+    await waitUntil(() => allocation.samplingWidth === 420 && !!el.chart, 'initial bars');
+    const original = allocation.chartJsModule;
+    const updates = countUpdates(peer(el)!);
+    const cache = allocation.canvasTokens;
+    const check = cache.hasThemeChanged;
+    let probes = 0;
+    let queried = false;
+    try {
+      cache.hasThemeChanged = (resized) => {
+        if (resized) probes += 1;
+        return check.call(cache, resized);
+      };
+      allocation.chartJsModule = { ...original, animator: { has: () => { queried = true; return true; } } };
+      el.style.width = '380px';
+      await waitUntil(() => allocation.samplingWidth === 380 && updates.modes.includes('none'), 'queued redraw');
+      expect(queried).to.equal(true);
+      expect(probes, 'no theme comparison before a required redraw').to.equal(0);
+      const before = updates.count;
+      allocation.chartJsModule = { ...original };
+      delete allocation.chartJsModule.animator;
+      el.style.width = '400px';
+      await waitUntil(() => allocation.samplingWidth === 400 && updates.modes.slice(before).includes('none'), 'unknown activity');
+    } finally {
+      cache.hasThemeChanged = check;
+      allocation.chartJsModule = original;
+    }
+  });
+
+
+  it('lets the peer resize unchanged bars and resamples at the row budget and on replacement', async () => {
+    const labels = labelsOf(600);
+    const el = await fixture<LyraChart>(html`<lr-chart type="bar" without-animation max-records="720"
+      style="width: 420px" .labels=${labels} .datasets=${seriesOf(2, 600)}></lr-chart>`);
+    const allocation = el as unknown as { samplingWidth: number };
+    await waitUntil(() => allocation.samplingWidth === 420 && el.chart?.data.labels?.length === 360, 'initial bars');
+    const chart = el.chart!;
+    const original = chart.data;
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    const initialWidth = canvas.width;
+    const updates = countUpdates(peer(el)!);
+    el.style.width = '380px';
+    await waitUntil(() => allocation.samplingWidth === 380 && canvas.width < initialWidth, 'peer resized');
+    await el.updateComplete;
+    expect(updates.modes.filter(mode => mode === 'none'), 'same sample').to.have.length(0);
+    expect(chart.data === original).to.equal(true);
+
+    el.style.width = '320px';
+    await waitUntil(() => chart.data.labels?.length === 320, 'narrow sample');
+    el.style.width = '400px';
+    await waitUntil(() => chart.data.labels?.length === 360, 'restored sample');
+    el.datasets = [];
+    el.labels = [];
+    await el.updateComplete;
+    expect(chart.data.datasets).to.have.length(0);
+    el.style.width = '390px';
+    await waitUntil(() => allocation.samplingWidth === 390, 'empty chart resized');
+    el.labels = labels;
+    el.datasets = seriesOf(1, 600);
+    await el.updateComplete;
+    expect(chart.data.labels).to.have.length(390);
+    expect(chart.data.labels?.at(-1)).to.equal('t599');
+  });
+
+  it('restores controlled and default bar visibility even when a resize keeps every row', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="bar" without-animation style="width: 420px"
+      .labels=${labelsOf(10)} .datasets=${seriesOf(1, 10)} .hiddenDatasets=${[0]}></lr-chart>`);
+    const allocation = el as unknown as { samplingWidth: number };
+    await waitUntil(() => allocation.samplingWidth === 420 && el.chart?.isDatasetVisible(0) === false, 'initial mask');
+    const chart = el.chart!;
+    chart.setDatasetVisibility(0, true);
+    el.style.width = '380px';
+    await waitUntil(() => allocation.samplingWidth === 380 && !chart.isDatasetVisible(0), 'mask restored');
+    el.hiddenDatasets = undefined;
+    await waitUntil(() => chart.isDatasetVisible(0), 'mask removed');
+    chart.setDatasetVisibility(0, false);
+    el.style.width = '400px';
+    await waitUntil(() => allocation.samplingWidth === 400 && chart.isDatasetVisible(0), 'default restored');
+  });
+
+  it('resizes controlled prepared lines without rebuilding the same points and reconciles later draws', async () => {
+    const prepare = (shift: number) => prepareLyraSeriesData(['A', 'B'].map(id => ({
+      id, label: id, input: {
+        revision: String(shift), count: 4,
+        read: (start: number, count: number) => Array.from({ length: count }, (_, i) =>
+          ({ x: start + i, y: start + i === 2 ? null : start + i + shift })),
+      },
+    })));
+    const [initial, first, latest] = await Promise.all([prepare(0), prepare(2), prepare(9)]);
+    const el = await fixture<LyraChart>(html`<lr-chart type="line" area without-animation style="width: 420px"
+      .preparedData=${initial} .hiddenDatasets=${[0]}></lr-chart>`);
+    const allocation = el as unknown as { samplingWidth: number };
+    await waitUntil(() => allocation.samplingWidth === 420 && !!el.chart, 'initial lines');
+    const chart = el.chart!;
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    const width = canvas.width;
+    const updates = countUpdates(peer(el)!);
+    el.style.width = '380px';
+    await waitUntil(() => allocation.samplingWidth === 380 && canvas.width < width, 'lines resized');
+    await el.updateComplete;
+    expect(updates.modes.filter(mode => mode === 'none'), 'same prepared lines').to.have.length(0);
+    expect(chart.isDatasetVisible(0)).to.equal(false);
+
+    chart.setDatasetVisibility(0, true);
+    el.style.width = '400px';
+    await waitUntil(() => allocation.samplingWidth === 400 && !chart.isDatasetVisible(0), 'mask restored');
+    el.hiddenDatasets = undefined;
+    await el.updateComplete;
+    el.preparedData = first;
+    await el.updateComplete;
+    el.preparedData = latest;
+    await el.updateComplete;
+    el.hiddenDatasets = [1];
+    el.style.width = '360px';
+    await waitUntil(() => allocation.samplingWidth === 360 && !chart.isDatasetVisible(1), 'new source and mask');
+    expect(chart.data.datasets[0]!.data?.at(-1)).to.deep.equal({ x: 3, y: 12, label: '3' });
+  });
+
   it('answers repeated tooltip filter calls without re-projecting the data', async () => {
     const el = await fixture<LyraChart>(html`<lr-line-chart without-animation
       .labels=${labelsOf(600)} .datasets=${seriesOf(3, 600)}></lr-line-chart>`);
@@ -211,6 +394,24 @@ describe('canvas color resolution', () => {
       await el.updateComplete;
     });
     expect(probes).to.equal(0);
+  });
+
+  it('checks container-relative tick sizes on resize until a draw replaces them', async () => {
+    const scope = await fixture<HTMLElement>(html`<div style="container-type: inline-size; inline-size: 400px"></div>`);
+    const cache = new ChartTokenCache(scope);
+    const draw = (length: string) => {
+      cache.beginThemeDraw();
+      const size = cache.resolveNumberValue('--lr-chart-tick-font-size', undefined, length, 1);
+      cache.rememberTheme();
+      return size;
+    };
+    expect(draw('3cqi')).to.be.closeTo(12, 0.1);
+    scope.style.inlineSize = '500px';
+    expect(cache.hasThemeChanged()).to.equal(false);
+    expect(cache.hasThemeChanged(true)).to.equal(true);
+    expect(draw('3cqi')).to.be.closeTo(15, 0.1);
+    expect(draw('12px')).to.equal(12);
+    expect(cache.hasThemeChanged(true)).to.equal(false);
   });
 
   it('tracks currentColor, authored CSS variables, and root rem context across theme notifications', async () => {

@@ -21,7 +21,7 @@ import {
 } from './migration-analysis.mjs';
 import { formerNames } from './lyra-rename-ledger.mjs';
 import { invariant } from './migration-contract.mjs';
-import { templateLiteralRanges } from './migration-lexer.mjs';
+import { mergeRanges, rangeTester, templateLiteralRanges } from './migration-lexer.mjs';
 import { reportUpgradeReviews, upgradeTags } from './migration-upgrade-reviews.mjs';
 import { reportModuleReviews } from './migration-module-reviews.mjs';
 import { SCRIPT_FILE, applyGlobals } from './migration-profile-globals.mjs';
@@ -47,10 +47,8 @@ import {
   markupMemberBinding,
   maySet,
   mentionedTags,
-  mergeRanges,
   nestedTags,
   quotedStringRanges,
-  rangeTester,
   receiverBefore,
   receiverElement,
   reliedOnSites,
@@ -143,7 +141,7 @@ export function migrateRenameText(original, contract, options) {
   const ignoredRanges = renameIgnoredRanges(original, file);
   const inComment = rangeTester(ignoredRanges);
   const unsafe = [];
-  const openingTokens = scanAllOpeningTags(original, ignoredRanges, unsafe, inComment);
+  const openingTokens = scanAllOpeningTags(original, ignoredRanges, { unsafe, file, inside: inComment });
   const mentioned = mentionedTags(original, new Set([...profile.tags, ...(profile.reviewUpgrade ? upgradeTags : []), ...profile.data.globals.flatMap((entry) => entry.tag ?? [])]), inComment);
   // What the other scanned files show: the first pass collects it, a single text only knows itself.
   const project = options.project ?? null;
@@ -844,7 +842,7 @@ export function migrateRenameText(original, contract, options) {
       const modifiers = original.slice(start + binding.name.length, attribute.nameEnd);
       const target = binding.form !== 'member' ? rule.to
         : /\.prop\b/.test(modifiers) && !/\.camel\b/.test(modifiers) ? camelCase(rule.to) : memberStyle(binding.name, rule.to);
-      const renamedName = renamedBinding(attribute, target + modifiers, token.attributeQuote);
+      const renamedName = renamedBinding(attribute, target + modifiers, token);
       rewrite(start, attribute.nameEnd, renamedName, {
         tag: owner,
         member: rule.from,
@@ -1355,7 +1353,7 @@ export function migrateRenameText(original, contract, options) {
       }
       const insertions = [];
       for (const entry of missing) {
-        insertions.push(serializeAttribute(entry.attribute, entry.value, token.attributeQuote));
+        insertions.push(serializeAttribute(entry.attribute, entry.value, token));
         result.changes.push(reportEntry({
           textStarts: starts,
           file,

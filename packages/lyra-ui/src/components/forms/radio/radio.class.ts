@@ -700,6 +700,10 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     // Construction and nested Lit SSR happen before usable light-DOM ancestry exists. Defer
     // ownership discovery until connection, and tolerate partial DOM shims with no `closest()`.
     if (!this.isConnected) return null;
+    // The usual case, asked several times in every update: a direct child of the group that claimed it.
+    if (this.groupOwner && this.parentElement === (this.groupOwner as unknown) && !this.getAttribute('slot')) {
+      return this.groupOwner;
+    }
     const closest = (this as unknown as { closest?: (selector: string) => Element | null }).closest;
     if (typeof closest !== 'function') return null;
     const group = closest.call(this, tag('radio-group')) as

@@ -35,6 +35,7 @@ import {
   splitTagMessage,
   parseNamedModuleBindings,
   stripTrailingModuleTrivia,
+  unquotedValueText,
 } from './migration-analysis.mjs';
 import { migrateRenameText } from './migration-renames.mjs';
 import {
@@ -519,7 +520,7 @@ function migrateLocalText(original, contract, options) {
   const starts = lineStarts(original);
   const ignoredRanges = commentRanges(original);
   const unsafe = [];
-  const openingTokens = scanAllOpeningTags(original, ignoredRanges, unsafe).filter((token) => profiles.has(token.tag));
+  const openingTokens = scanAllOpeningTags(original, ignoredRanges, { unsafe, file }).filter((token) => profiles.has(token.tag));
   const hazards = scanLocalMigrationHazards(original, profiles, ignoredRanges, openingTokens);
   const blocked = new Set([...(options.blockedLocalMigrations ?? []), ...hazards.blocked]);
   const edits = [];
@@ -566,7 +567,7 @@ function migrateLocalText(original, contract, options) {
     const insertions = [];
     for (const rule of profile.defaults) {
       if (present.has(rule.member.toLowerCase())) continue;
-      insertions.push(serializeAttribute(rule.member, rule.value, token.attributeQuote));
+      insertions.push(serializeAttribute(rule.member, rule.value, token));
       changes.push(
         entry(
           token.end,
@@ -727,7 +728,7 @@ export function migrateText(original, contract, options = {}) {
   const cssTemplates = cssTemplateRanges(original, ignoredRanges);
   const cssTemplateComments = templateCssCommentRanges(original, cssTemplates);
   const unsafe = [];
-  const markupTokens = scanMarkupTags(original, ignoredRanges, unsafe);
+  const markupTokens = scanMarkupTags(original, ignoredRanges, { unsafe, file });
   const allOpeningTokens = scanAllOpeningTags(original, ignoredRanges);
   const apiReferences = scanApiTagReferences(original, ignoredRanges, options.domFactoryBindings);
   const aliasReviews = scanAliasedRewriteReviews(original, contract, ignoredRanges);
@@ -1097,7 +1098,7 @@ export function migrateText(original, contract, options = {}) {
         if (rule.prefix === '' && attribute.valueKind === 'boolean' &&
           !attributes.some(candidate => candidate !== attribute &&
             [rule.to, `.${rule.to}`, `:${rule.to}`, `v-bind:${rule.to}`].includes(candidate.rawName))) {
-          addEdit(attribute.nameStart, attribute.nameEnd, serializeAttribute(rule.to, String(rule.value), token.attributeQuote), {
+          addEdit(attribute.nameStart, attribute.nameEnd, serializeAttribute(rule.to, String(rule.value), token), {
             upstreamTag: mapping.upstreamTag,
             upstreamMember: rule.from,
             action: memberAction(rule.section),
@@ -1117,7 +1118,7 @@ export function migrateText(original, contract, options = {}) {
         }
         continue;
       }
-      addEdit(attribute.nameStart, attribute.nameEnd, renamedBinding(attribute, rule.replacement, token.attributeQuote), {
+      addEdit(attribute.nameStart, attribute.nameEnd, renamedBinding(attribute, rule.replacement, token), {
         upstreamTag: mapping.upstreamTag,
         upstreamMember: rule.from,
         action: memberAction(rule.section),
@@ -1132,7 +1133,7 @@ export function migrateText(original, contract, options = {}) {
       const attribute = attributes.find((entry) => variants.has(boundMemberName(entry.rawName)));
       if (rule.action === 'insert-if-absent') {
         if (attribute) continue;
-        insertions.push(serializeAttribute(kebabCase(rule.member), String(rule.value), token.attributeQuote));
+        insertions.push(serializeAttribute(kebabCase(rule.member), String(rule.value), token));
         change(
           token.end,
           mapping.upstreamTag,
@@ -1155,9 +1156,9 @@ export function migrateText(original, contract, options = {}) {
           `The ${rule.member} value is dynamic; replace ${String(rule.from)} with ${String(rule.to)} at its source.`,
         );
       } else if (attribute.value === String(rule.from)) {
-        const value = defaultValueText(rule.to);
-        const quote = !attribute.quoteLength && (!value || /[\s=]/.test(value)) ? token.attributeQuote : '';
-        addEdit(attribute.valueStart, attribute.valueEnd, quote + value + quote, {
+        const value = attribute.quoteLength ? defaultValueText(rule.to) : unquotedValueText(rule.to);
+        // Without a value, an unquoted attribute must lose its equals sign too.
+        addEdit(value || attribute.quoteLength ? attribute.valueStart : attribute.nameEnd, attribute.valueEnd, value, {
           upstreamTag: mapping.upstreamTag,
           upstreamMember: rule.member,
           action: 'replace-default',
@@ -1187,10 +1188,13 @@ export function migrateText(original, contract, options = {}) {
       }
     }
   }
+  const openingIndex = new Map(allOpeningTokens.map((token, position) => [token.start, position]));
   for (const { opening, closing } of pairs) {
     const mapping = contract.mappings.get(opening.tag);
     if (!isAutomatic(mapping) || !mapping.rewrites.slots.length) continue;
-    for (const descendant of allOpeningTokens) {
+    for (let at = (openingIndex.get(opening.start) ?? -1) + 1; at < allOpeningTokens.length; at += 1) {
+      const descendant = allOpeningTokens[at];
+      if (descendant.start >= closing.start) break;
       if (descendant.start <= opening.end || descendant.end >= closing.start) continue;
       for (const attribute of parseTagAttributes(original, descendant)) {
         if (attribute.rawName === 'slot' && attribute.valueKind === 'literal') {

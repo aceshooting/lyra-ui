@@ -1,5 +1,5 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 
 type Radio = HTMLElement & { checked: boolean; value: string };
@@ -23,3 +23,10 @@ for (const [name, template, expected] of [
     expect(new FormData(form).getAll('f')).to.deep.equal(expected);
   });
 }
+
+it('lr-radio-group skips a served radio that CSS hides as tab stop', async () => {
+  const group = await ssrFixture<HTMLElement>(html`<lr-radio-group label="Plan"><lr-radio value="a" style="display: none">A</lr-radio><lr-radio value="b">B</lr-radio><lr-radio value="c">C</lr-radio></lr-radio-group>`);
+  const stops = (): (string | null)[] => [...group.querySelectorAll('lr-radio')]
+    .map((radio) => radio.shadowRoot!.querySelector('[role="radio"]')!.getAttribute('tabindex'));
+  await waitUntil(() => stops().join() === '-1,0,-1', 'the tab stop never moved');
+});
