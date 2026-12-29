@@ -71,3 +71,14 @@ it('puts the caret beside the same digit in a number written with the digits of 
   expect(caretAfterFormat('١٢٩٨٣٤', 4, '١٢ ٩٨ ٣٤')).to.equal(5);
   expect(caretAfterFormat('1234', 2, '𞥑𞥒 𞥓𞥔'), 'digits of two code units').to.equal(4);
 });
+
+describe('phone-number-adapter caret', () => {
+  for (const [typed, caret, formatted, expected] of [
+    ['2025550', 3, '(202) 555-0', 4],
+    ['123', 0, '1 23', 0],
+    // The formatter dropped digits before the caret: it stands at the end of what is left.
+    ['12345', 3, '99', 2],
+  ] as const) it(`maps ${typed}|${caret} to ${formatted}|${expected}`, () => {
+    expect(caretAfterFormat(typed, caret, formatted)).to.equal(expected);
+  });
+});

@@ -1039,3 +1039,22 @@ it('defers the error-slot MutationObserver until an error slot is present and st
     MutationObserver.prototype.observe = origObserve;
   }
 });
+
+it('says nothing when an error that changed while hidden is the announced one again', async () => {
+  const el = await fixture<LyraKnownDate>(html`<lr-known-date label="Birthday"></lr-known-date>`);
+  const sink = document.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`)!;
+  const spoken = (): (string | null)[] => Array.from(sink.children, (node) => node.textContent);
+  const show = async (errorText: string, display: string): Promise<void> => {
+    el.style.display = display;
+    el.errorText = errorText;
+    await el.updateComplete;
+  };
+  await show('Too early', '');
+  expect(spoken()).to.deep.equal(['Too early']);
+  await show('Too late', 'none');
+  await show('Too early', 'none');
+  await show('Too early', '');
+  expect(spoken()).to.deep.equal(['Too early']);
+  await show('Too late', '');
+  expect(spoken()).to.deep.equal(['Too early', 'Too late']);
+});

@@ -274,6 +274,11 @@ describe('xlsx resource guard', () => {
     );
     await expectResourceLimit(() => assertXlsxArchiveWithinLimits(infRepeat, 10, 10_000, { maxRows: 100 }));
 
+    const infColumns = await buildOds(
+      '<table:table><table:table-row><table:table-cell table:number-columns-repeated="1e309"/></table:table-row></table:table>',
+    );
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(infColumns, 10, 10_000, { maxCells: 100 }));
+
     const suffixRepeat = await buildOds(
       '<table:table><table:table-row table:number-rows-repeated="500px"><table:table-cell><text:p>A</text:p></table:table-cell></table:table-row></table:table>',
     );
@@ -456,6 +461,31 @@ describe('xlsx resource guard', () => {
         await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxXmlNodes: 5 }));
       }
     }
+  });
+
+  it('finds markup in a binary part however its bytes arrive', async () => {
+    const pack = (name: string, content: Uint8Array): Promise<ArrayBuffer> =>
+      new JSZip().file(name, content).generateAsync({ type: 'arraybuffer' });
+    const encode = (text: string): number[] => [...text].map((char) => char.charCodeAt(0));
+    const rows = '<row><c/></row><row><c/></row>';
+    // The markup comes long after the first piece that the archive reader hands over.
+    const filler = 'x'.repeat(300_000);
+    const wide = Uint8Array.from([0xff, 0xfe, ...encode(filler + rows).flatMap((code) => [code, 0])]);
+    for (const content of [Uint8Array.from(encode(filler + rows)), wide]) {
+      const source = await pack('xl/model/item.data', content);
+      await assertXlsxArchiveWithinLimits(source, 10, 1_000_000, { maxRows: 2, maxCells: 1_000_000 });
+      await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 1_000_000, { maxXmlNodes: 3 }));
+    }
+    // Shorter than a byte order mark.
+    await assertXlsxArchiveWithinLimits(await pack('xl/model/item.data', Uint8Array.of(0x3c)), 10, 10_000);
+  });
+
+  it('reads an HTML table behind a document type, sloppy attributes and trailing text', async () => {
+    const source = Uint8Array.from('<!DOCTYPE html><table><tr><td d\u00e9="1" colspan="2" / / title="a<b">1</td></tr></table> and text',
+      (char) => char.charCodeAt(0)).buffer;
+    await assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxRows: 1, maxCells: 2 });
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxCells: 1 }));
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source, 10, 10_000, { maxRows: 0 }));
   });
 
   it('counts a non-ZIP workbook as SheetJS decodes invalid UTF-8', async () => {

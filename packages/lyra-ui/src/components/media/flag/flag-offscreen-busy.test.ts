@@ -23,3 +23,25 @@ describe('lr-flag outside the viewport', () => {
     }
   });
 });
+
+describe('lr-flag where visibility cannot be observed', () => {
+  it('loads the image and reports it as pending until then', async () => {
+    const original = window.IntersectionObserver;
+    let refused = 0;
+    window.IntersectionObserver = class { constructor() { refused += 1; throw new Error('observer refused'); } } as unknown as typeof IntersectionObserver;
+    try {
+      const flag = await fixture<LyraFlag>(html`<lr-flag label="Test flag"></lr-flag>`);
+      const before: (string | null)[] = [];
+      const observer = new MutationObserver((records) => before.push(...records.map(({ oldValue }) => oldValue)));
+      observer.observe(flag, { attributeFilter: ['aria-busy'], attributeOldValue: true });
+      flag.src = TEST_FLAG_SRC;
+      await waitUntil(() => flag.getAttribute('aria-busy') === 'false' && !flag.loading, 'settled', { timeout: 5_000 });
+      expect(flag.shadowRoot!.querySelector('img')!.getAttribute('src')).to.equal(TEST_FLAG_SRC);
+      await waitUntil(() => before.includes('true'), 'busy was reported before the image had loaded');
+      observer.disconnect();
+      expect(refused).to.equal(1);
+      flag.remove();
+      expect(flag.isConnected).to.equal(false);
+    } finally { window.IntersectionObserver = original; }
+  });
+});

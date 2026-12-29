@@ -417,3 +417,18 @@ describe('<lr-waterfall-chart> interactions, keyboard, RTL, responsive, motion, 
     expect(hoverIds).to.deep.equal(['base', null, 'base']);
   });
 });
+
+describe('<lr-waterfall-chart> readout wording', () => {
+  for (const [pattern, running] of [
+    ['{value} ({label})', '1,350 (Running total)'],
+    ['{label} – {value} USD', 'Running total – 1,350 USD'],
+    ['{label}', 'Running total'],
+  ] as const) it(`follows the word order of "${pattern}"`, async () => {
+    const el = await fixture<LyraWaterfallChart>(html`<lr-waterfall-chart label="Revenue" .steps=${STEPS} selected-key="growth"
+      .strings=${{ chartValueLabel: pattern, waterfallColumnRunningTotal: 'Running total' }}></lr-waterfall-chart>`);
+    await el.updateComplete;
+    const text = el.shadowRoot!.querySelector('[part="readout"]')!.textContent!.replace(/\s+/g, ' ');
+    expect(text).to.contain(running);
+    expect(text.includes('1,350'), 'the value appears only where the pattern asks for it').to.equal(pattern.includes('{value}'));
+  });
+});

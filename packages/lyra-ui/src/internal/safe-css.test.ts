@@ -34,6 +34,12 @@ describe('sanitizeCssColor (the swatch guard)', () => {
     }
   });
 
+  it('rejects a function whose brackets never close', () => {
+    for (const color of ['var((--brand)', 'rgb((1, 2, 3)', 'rgb(calc((1), 2, 3)']) {
+      expect(sanitizeCssColor(color), color).to.equal(undefined);
+    }
+  });
+
   it('trims surrounding whitespace on an otherwise-safe value', () => {
     expect(sanitizeCssColor('  red  ')).to.equal('  red  ');
   });

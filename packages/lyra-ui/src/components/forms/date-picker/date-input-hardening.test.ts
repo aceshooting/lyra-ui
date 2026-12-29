@@ -109,6 +109,22 @@ describe('lr-date-input granularity changes', () => {
     expect(el.validity.valid).to.equal(true);
   });
 
+  it('states a range limit as a plain number where the engine has no unit formatting', async () => {
+    const original = Intl.NumberFormat;
+    Intl.NumberFormat = new Proxy(original, {
+      construct(target, [locales, options]: [string?, Intl.NumberFormatOptions?]) {
+        if (options?.style === 'unit') throw new RangeError('Invalid unit argument');
+        return new target(locales, options);
+      },
+    });
+    try {
+      const el = await fixture<LyraDateInput>(html`<lr-date-input lang="en-ZW" mode="range" max-range="7"
+        value="2026-03-01/2026-03-14"></lr-date-input>`);
+      expect(el.validity.rangeOverflow).to.equal(true);
+      expect(el.validationMessage).to.match(/7/).and.not.match(/day/);
+    } finally { Intl.NumberFormat = original; }
+  });
+
   it('reports unparseable period text as bad input, not as a blank draft', async () => {
     const el = await fixture<LyraDateInput>(html`<lr-date-input granularity="month" value="2026-07"></lr-date-input>`);
     inner(el).value = 'not a month';

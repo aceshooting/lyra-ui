@@ -45,6 +45,12 @@ it('loses only the damaged picture, and never inflates past the declared length'
   expect(readFileBlock(reader, officeRecordAt(reader, 0), null), 'huge length').to.equal(null);
 });
 
+it('draws in a document without a window', async () => {
+  const picture: StoredPicture = { format: 'emf', bytes: EMF, size: 0, drawn: null };
+  await drawStoredPictures([picture], document.implementation.createHTMLDocument(''), live);
+  expect(svgOf(picture).querySelector('text')?.textContent).to.equal('a <b>');
+});
+
 it('shares one budget between the pictures and stops when nobody waits', async () => {
   const pictures = (): StoredPicture[] => Array.from({ length: 3 }, () => ({ format: 'emf', bytes: EMF, size: 0, drawn: null }));
   const drawn = async (budget: MetafileBudget, stale = live): Promise<number> => {

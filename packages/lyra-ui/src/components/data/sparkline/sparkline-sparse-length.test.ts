@@ -31,3 +31,15 @@ it('shows no trend when enumerating a huge sparse array fails', async () => {
   const lines = (node: LyraSparkline) => node.shadowRoot!.querySelectorAll('[part="line"]').length;
   expect(lines(el)).to.equal(lines(empty));
 });
+
+it('leaves out a value that the list refuses to describe', async () => {
+  const guarded = new Proxy([1, 9, 3], {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === '1') throw new Error('value refused');
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline .values=${guarded}></lr-sparkline>`);
+  const gap = await fixture<LyraSparkline>(html`<lr-sparkline .values=${[1, Number.NaN, 3]}></lr-sparkline>`);
+  expect(label(el)).to.equal(label(gap));
+});

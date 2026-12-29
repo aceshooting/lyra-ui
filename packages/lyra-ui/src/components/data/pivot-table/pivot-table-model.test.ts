@@ -130,6 +130,36 @@ describe('pivot-table model', () => {
     expect(labels(source.rowRoot.children)).to.deep.equal(['b', 'a', 'c']);
   });
 
+  it('reads a value that only a proxy trap answers as missing', () => {
+    const record = new Proxy({ region: 'North' } as Record<string, unknown>, {
+      get: (target, key, receiver) => key === 'city' ? 'Invented' : Reflect.get(target, key, receiver) as unknown,
+    });
+    const tree = model({ data: [record] }).rowRoot;
+    expect(labels(tree.children)).to.deep.equal(['North']);
+    expect(labels(tree.children[0]!.children)).to.deep.equal(['(blank)']);
+  });
+
+  it('groups Date objects in a field without a date type by calendar day', () => {
+    const at = (day: number, hour: number) => ({ region: new Date(Date.UTC(2024, 4, day, hour)) });
+    const { children } = model({ data: [at(2, 3), at(1, 9), at(1, 20), { region: new Date(Number.NaN) }], rows: ['region'], columns: [] }).rowRoot;
+    expect(children.map((node) => [node.blank ? null : (node.value as Date).toISOString().slice(0, 10), node.records]))
+      .to.deep.equal([['2024-05-01', 2], ['2024-05-02', 1], [null, 1]]);
+  });
+
+  it('fills the columns that a higher column limit adds with the values of a fresh table', () => {
+    const wide = (): PivotModel => model({ rows: ['region'], columns: ['year', 'quarter'] });
+    const cells = (m: PivotModel): unknown[] => {
+      const grid = buildPivotGrid(m, new Set(), caps);
+      return grid.rows.map((row) => grid.columns.map((column) => grid.value(row, column, 0)));
+    };
+    const reused = wide();
+    for (const maxColumns of [2, 3, 4]) {
+      const grid = buildPivotGrid(reused, new Set(), { maxRows: 500, maxColumns });
+      for (const row of grid.rows) for (const column of grid.columns) grid.value(row, column, 0);
+    }
+    expect(cells(reused)).to.deep.equal(cells(wide()));
+  });
+
   it('sorts row members within each parent by a measure total, missing values last both ways', () => {
     const data = [
       { g: 'x', k: 'a', v: 1 }, { g: 'x', k: 'b', v: 5 }, { g: 'x', k: 'c', v: null },

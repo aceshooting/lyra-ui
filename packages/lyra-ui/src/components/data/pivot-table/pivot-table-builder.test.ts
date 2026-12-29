@@ -304,6 +304,17 @@ describe('lr-pivot-table builder', () => {
     expect((await request).detail.rows).to.deep.equal(['region', 'city']);
   });
 
+  it('keeps the label and number format of a measure whose aggregation changes', async () => {
+    const format = { maximumFractionDigits: 1 };
+    const el = await builder(['region'], ['year'], [{ ...sum, label: 'Turnover', format }]);
+    const select = zone(el, 'values').querySelector<HTMLSelectElement>('select[part="aggregation"]')!;
+    select.value = 'avg';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.measures).to.deep.equal([{ id: 'rev', field: 'revenue', aggregation: 'avg', label: 'Turnover', format }]);
+    expect(chipLabels(el, 'values')).to.deep.equal(['Turnover']);
+  });
+
   it('restores the aggregation select when a change is prevented', async () => {
     const el = await builder();
     el.addEventListener('lr-pivot-config-request', (event) => event.preventDefault());

@@ -33,6 +33,9 @@ describe('lr-element-picker overlay-stack coexistence', () => {
     const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, isPrimary: true, button: 0 });
     action.dispatchEvent(down);
     expect(down.defaultPrevented, 'picker does not swallow pointerdown while dialog is topmost').to.equal(false);
+    const cancel = new PointerEvent('pointercancel', { bubbles: true, cancelable: true, composed: true, isPrimary: true });
+    action.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented, 'picker does not swallow pointercancel while dialog is topmost').to.equal(false);
 
     const click = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true });
     action.dispatchEvent(click);

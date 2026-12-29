@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import type { ResolvedMedia, ResolvedOperationDetail, ResolvedParameter } from './openapi-operation.js';
-import { bodyFields, bodyMode, bodyPrefill, buildRequest, parameterField } from './openapi-request.js';
+import { bodyFields, bodyMode, bodyPrefill, buildRequest, formFieldValues, parameterField } from './openapi-request.js';
 
 const resolved = (schema: unknown) => ({ source: schema, schema, more: false });
 const media = (type: string, schema: unknown, extra: Partial<ResolvedMedia> = {}): ResolvedMedia =>
@@ -61,6 +61,15 @@ describe('OpenAPI request starting values', () => {
       signal: new AbortController().signal }, window);
     const sent = [...(data as FormData).entries()].map(([name, value]) => [name, typeof value === 'string' ? value : value.name]);
     expect(sent).to.deep.equal([['note', '  '], ['file', 'empty.bin']]);
+  });
+
+  it('sends one part per array item, and a listed option that is no JSON as plain text', () => {
+    const listed = { properties: { colors: { type: 'array', enum: ['red', '["a","b"]'] }, tags: { type: 'array' } } };
+    const [colors, tags] = bodyFields(media('multipart/form-data', listed), 100);
+    expect(formFieldValues(colors!, '["a","b"]')).to.deep.equal(['a', 'b']);
+    expect(formFieldValues(colors!, 'red')).to.deep.equal(['red']);
+    expect(formFieldValues(tags!, '[1,{"b":2}]')).to.deep.equal(['1', '{"b":2}']);
+    expect(() => formFieldValues(tags!, 'red')).to.throw(SyntaxError);
   });
 
   it('sends the chosen option as it is, longer than the body limit or blank', () => {

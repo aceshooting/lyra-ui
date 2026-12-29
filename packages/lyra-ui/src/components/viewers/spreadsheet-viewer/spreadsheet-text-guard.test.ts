@@ -78,6 +78,9 @@ describe('spreadsheet text guard', () => {
       ['<a\u00c3>,1,1\n2,3,4', 2, 6],
       // It takes the quote, which would otherwise hide the separators and line ends after it.
       ['<b,\u00c3"x,y\nz,"\n', 2, 5],
+      // Longer leads take the quote together with the one or two bytes after it.
+      ['<b,\u00e2"xx,y\nz,"\n', 2, 5],
+      ['<b,\u00f1"xxx,y\nz,"\n', 2, 5],
     ] as const) {
       const source = latin(text);
       const parsed = parsedSize(source);

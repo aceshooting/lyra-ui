@@ -55,13 +55,16 @@ class FakePopup {
   }
 }
 
+/** Where each marker element was last placed. */
+const markerPositions = new WeakMap<HTMLElement, unknown>();
+
 /** Mirrors the peer marker: keypress and the map container's click toggle the bound popup. */
 class FakeMarker {
   readonly element = document.createElement('div');
   private popup?: FakePopup;
   private map?: PopupMap;
   constructor() { this.element.className = 'maplibregl-marker'; }
-  setLngLat(): this { return this; }
+  setLngLat(position: unknown): this { markerPositions.set(this.element, position); return this; }
   setPopup(popup?: FakePopup): this { this.popup = popup; return this; }
   getPopup(): FakePopup | undefined { return this.popup; }
   getElement(): HTMLElement { return this.element; }
@@ -123,6 +126,42 @@ async function mount(onActivate?: (event: CustomEvent<LyraMapMarkerActivationDet
 }
 
 describe('lr-map marker activation and popup focus', () => {
+  it('writes no marker attribute when only the position changes, and activates with the new position', async () => {
+    const { element, marker, events } = await mount();
+    const before = [...marker.attributes].map(attribute => `${attribute.name}=${attribute.value}`);
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver(delivered => { records.push(...delivered); });
+    observer.observe(marker, { attributes: true, subtree: true, childList: true });
+    const next = { id: 'station', lngLat: [7, 50] as [number, number], label: 'Station' };
+    element.markers = [next];
+    await element.updateComplete;
+    records.push(...observer.takeRecords());
+    expect(records.map(record => record.attributeName ?? record.type)).to.deep.equal([]);
+    expect(markerPositions.get(marker)).to.deep.equal([7, 50]);
+    observer.disconnect();
+    expect([...marker.attributes].map(attribute => `${attribute.name}=${attribute.value}`)).to.deep.equal(before);
+    marker.click();
+    expect(events[0]!.detail.lngLat).to.deep.equal([7, 50]);
+    expect(events[0]!.detail.marker.lngLat).to.deep.equal([7, 50]);
+  });
+
+  it('updates the name and the selection of a marker that moves at the same time', async () => {
+    const { element, marker } = await mount();
+    element.markers = [{ id: 'station', lngLat: [7, 50], label: 'Depot' }];
+    element.selectedMarkerId = 'station';
+    await element.updateComplete;
+    expect(marker.getAttribute('aria-label')).to.equal('Depot');
+    expect(marker.getAttribute('aria-current')).to.equal('location');
+    element.markers = [{ id: 'station', lngLat: [8, 51], label: 'Depot' }];
+    element.selectedMarkerId = '';
+    await element.updateComplete;
+    expect(marker.hasAttribute('aria-current')).to.equal(false);
+    element.markers = [{ id: 'station', lngLat: [9, 52], label: 'Depot' }];
+    element.selectedMarkerId = 'station';
+    await element.updateComplete;
+    expect(marker.getAttribute('aria-current')).to.equal('location');
+  });
+
   beforeEach(() => {
     restoreEnv = installMapTestEnv();
   });

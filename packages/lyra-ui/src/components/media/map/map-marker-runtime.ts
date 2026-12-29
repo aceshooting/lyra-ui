@@ -114,8 +114,16 @@ export class MapMarkerRuntime {
       owner.sources.set(key, m);
       const sameContent = previous !== undefined && previous.label === m.label &&
         Object.is(previous.unsafeHtml, m.unsafeHtml);
-      if (existing && previous?.color === m.color && sameContent && previous.lngLat[0] === lngLat[0] &&
-        previous.lngLat[1] === lngLat[1]) continue;
+      if (existing && previous?.color === m.color && sameContent) {
+        if (previous.lngLat[0] === lngLat[0] && previous.lngLat[1] === lngLat[1]) continue;
+        // Only the position changed: the element, its name and its popup already show the rest.
+        const element = existing.getElement?.();
+        if (element) {
+          existing.setLngLat(mapLngLat);
+          owner.activationDetails.set(element, { id, lngLat, marker: m as LyraMapMarker });
+          continue;
+        }
+      }
       let currentMarker: MapLibreMarkerCapability;
       if (!existing) {
         currentMarker = new mod.Marker({ color: 'currentColor' }).setLngLat(mapLngLat);

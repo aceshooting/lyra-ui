@@ -90,4 +90,27 @@ export async function assertPublicSsrInputFixtures(elementRenderers) {
   const files = await renderFixture(html`<lr-file-input label="Files"
     .files=${[new File(['a'], 'report.txt', { type: 'text/plain' })]}></lr-file-input>`);
   assert.match(files, /report\.txt/, 'assigned files are listed before hydration');
+
+  const hosts = (markup, tag) => markup.match(new RegExp(`<${tag}(?=[\\s>])[^>]*>`, 'g')) ?? [];
+  const tabs = await renderFixture(html`<lr-tab-group static-fallback label="Prices">
+    <lr-tab panel="old" disabled href="#old">Old</lr-tab><lr-tab panel="now" active href="#now">Now</lr-tab>
+    <lr-tab panel="unsafe" href="javascript:alert(1)">Unsafe</lr-tab>
+    <lr-tab-panel name="old">Old prices</lr-tab-panel><lr-tab-panel name="now">Prices now</lr-tab-panel>
+  </lr-tab-group>`);
+  assert.deepEqual(hosts(tabs, 'lr-tab').map((host) => /\sactive\b/.test(host)), [false, true, false], 'the tab marked active is served as active');
+  assert.deepEqual(hosts(tabs, 'lr-tab-panel').map((host) => /\sactive\b/.test(host)), [false, true], 'only its panel is served as active');
+  assert.match(tabs, /<a[^>]*\bpart="base tab"[^>]*\bhref="#now"[^>]*\baria-current="true"/, 'the active tab is a working link without JavaScript');
+  assert.match(tabs, /<a[^>]*\bpart="base tab"[^>]*\brole="link"[^>]*\baria-disabled="true"/, 'a disabled tab is a disabled link');
+  assert.doesNotMatch(tabs, /javascript:/, 'an unsafe address is not served');
+
+  for (const [group, checked, disabled] of [
+    [html`<lr-radio-group label="Plan" value="team" size="s"><lr-radio value="solo">Solo</lr-radio><lr-radio value="team">Team</lr-radio></lr-radio-group>`, ['false', 'true'], ['false', 'false']],
+    [html`<lr-radio-group label="Plan" disabled><lr-radio value="solo" checked>Solo</lr-radio><lr-radio value="team">Team</lr-radio></lr-radio-group>`, ['true', 'false'], ['true', 'true']],
+  ]) {
+    const radios = (await renderFixture(group)).match(/<[a-z]+[^>]*\brole="radio"[^>]*>/g) ?? [];
+    const states = (name) => radios.map((radio) => radio.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1]);
+    assert.equal(radios.length, 2, 'both radios are served');
+    assert.deepEqual(states('aria-checked'), checked, 'the first paint shows the selection of the group');
+    assert.deepEqual(states('aria-disabled'), disabled, 'a disabled group disables its radios');
+  }
 }

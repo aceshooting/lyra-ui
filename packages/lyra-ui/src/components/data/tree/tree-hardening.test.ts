@@ -384,6 +384,29 @@ describe('lr-tree-item lifecycle hardening', () => {
   });
 });
 
+describe('lr-tree collapseAll() on disabled branches', () => {
+  const branch = (index: number): LyraTreeNodeData => ({
+    id: `b${index}`, label: `Branch ${index}`, disabled: index === 0, children: [{ id: `b${index}-0`, label: 'Leaf' }],
+  });
+  for (const [name, count] of [['nested', 3], ['windowed', 400]] as const) {
+    it(`closes a disabled branch that the application had opened in a ${name} tree`, async () => {
+      const port = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
+        <lr-tree label="Files" max-nodes="10000" .data=${Array.from({ length: count }, (_, index) => branch(index))}></lr-tree></div>`);
+      const tree = port.querySelector<LyraTree>('lr-tree')!;
+      await tree.updateComplete;
+      await waitUntil(() => tree.querySelector('lr-tree-item') !== null);
+      expect(tree.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(name === 'windowed');
+      const first = node(tree, 'b0');
+      await first.updateComplete;
+      first.expanded = true;
+      await first.updateComplete;
+      expect(first.expanded).to.equal(true);
+      await tree.collapseAll();
+      expect(first.expanded).to.equal(false);
+    });
+  }
+});
+
 describe('lr-tree pointer reorder gesture boundaries', () => {
   const rows = (): LyraTreeNodeData[] => [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Bravo' }, { id: 'c', label: 'Charlie' }];
 

@@ -62,6 +62,31 @@ afterEach(() => {
   __setShikiHighlighterCoreLoaderForTesting(undefined);
 });
 
+// Runs first, because the page keeps the engine that it built.
+it('highlights every token where WebKit prefers ES2018 patterns, with a grammar that needs newer syntax', async () => {
+  const supports = CSS.supports;
+  CSS.supports = ((...args: [string, string]) => args[0] === '-webkit-backdrop-filter' || (Reflect.apply(supports, CSS, args) as boolean)) as typeof CSS.supports;
+  let core: ShikiHighlighterCore | null = null;
+  try {
+    const grammar = { ...uniqueGrammar(), patterns: [
+      { match: 'alpha', name: 'keyword.control' },
+      { match: '[\\p{L}&&[^b]]+', name: 'string.quoted' },
+    ] };
+    core = await loadShikiHighlighterCore({ sample: [grammar] as never });
+    const markup = core!.codeToHtml('alpha 12 zed', { lang: grammar.name, themes: SHIKI_THEMES } as never);
+    const shown = new DOMParser().parseFromString(markup, 'text/html');
+    expect(shown.body.textContent!.trim()).to.equal('alpha 12 zed');
+    const colors = new Map([...shown.querySelectorAll<HTMLElement>('.line > span')].map((span) => [span.textContent!.trim(), span.getAttribute('style')]));
+    expect([...colors.keys()]).to.deep.equal(['alpha', '12', 'zed']);
+    for (const [text, style] of colors) expect(style, text).to.match(/color|--shiki/);
+    expect(colors.get('alpha')).to.not.equal(colors.get('12'));
+    expect(colors.get('zed')).to.not.equal(colors.get('12'));
+  } finally {
+    CSS.supports = supports;
+    dispose(core);
+  }
+});
+
 describe('ensureShikiLanguageLoaded', () => {
   it('shares one attempt, evicts a rejected loader and retries on the next request', async () => {
     const core = recordingCore();

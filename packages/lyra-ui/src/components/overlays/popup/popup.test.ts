@@ -2,6 +2,7 @@ import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/
 import { nothing } from 'lit';
 import '../../lr-popup.js';
 import type { LyraPopup, LyraPopupEventMap } from './popup.class.js';
+import { __setAnchoredOverlayRuntimeLoaderForTesting, loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const popupOf = (el: Element): HTMLElement => el.shadowRoot!.querySelector('[part~="popup"]') as HTMLElement;
@@ -1488,4 +1489,37 @@ it('renders none of its own template formatting under a preserving white-space',
   expect(preserved.getBoundingClientRect().height).to.be.closeTo(normal.getBoundingClientRect().height, 0.5);
   expect(popupOf(el).getBoundingClientRect().height).to.be.closeTo(popupOf(twin).getBoundingClientRect().height, 0.5);
   expect(popupOf(el).getBoundingClientRect().width).to.be.closeTo(popupOf(twin).getBoundingClientRect().width, 0.5);
+});
+
+it('stays closed when it is deactivated while its first placement is still held', async () => {
+  let requests = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  __setAnchoredOverlayRuntimeLoaderForTesting(async () => {
+    requests += 1;
+    await held;
+    const { placeAnchoredSurface, placeAnchoredSurfaceSession, releaseTopLayer, trackRect } = await import('../../../internal/positioner.js');
+    return { place: placeAnchoredSurface, placeSession: placeAnchoredSurfaceSession, releaseTopLayer, trackRect };
+  });
+  try {
+    const el = await fixture<LyraPopup>(html`<lr-popup><button slot="anchor">Anchor</button><div>Content</div></lr-popup>`);
+    let placements = 0;
+    el.addEventListener('lr-reposition', () => { placements += 1; });
+    el.active = true;
+    await waitUntil(() => requests === 1, 'the placement is requested');
+    el.active = false;
+    await el.updateComplete;
+    release();
+    await loadAnchoredOverlayRuntime();
+    for (let frame = 0; frame < 3; frame++) await nextFrame();
+    expect(popupOf(el).hasAttribute('data-active')).to.equal(false);
+    expect(getComputedStyle(popupOf(el)).visibility).to.equal('hidden');
+    expect(placements).to.equal(0);
+    el.active = true;
+    await waitUntil(() => placements > 0, 'the released runtime places the next opening');
+    expect(popupOf(el).hasAttribute('data-active')).to.equal(true);
+  } finally {
+    release();
+    __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
 });

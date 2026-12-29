@@ -1,6 +1,7 @@
 import { resolve, dirname } from 'node:path';
 import { serializeJavaScript } from './code-serialization.mjs';
 import { basePlugin } from './base-transform.mjs';
+import { transformMessageCodec } from './message-transform.mjs';
 import { transformWorker } from './worker-transform.mjs';
 import { transformBuckets } from './bucket-transform.mjs';
 import { transformMetadata } from './metadata-transform.mjs';
@@ -409,6 +410,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = "import {CanonicalTileID, OverscaledTileID} from '../tile/tile_id.ts';\n" +
         replace(code, "register('TransferableGridIndex', TransferableGridIndex);",
           "register('TransferableGridIndex', TransferableGridIndex);\n" + tileTransferRegistrations);
+      code = transformMessageCodec(code);
     }
     if (rel === 'source/source.ts')
       code = replace(

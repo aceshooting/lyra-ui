@@ -1080,3 +1080,18 @@ it('suppresses the browser focus outline when initial fallback focus lands on th
   expect(getComputedStyle(panel).outlineStyle).to.equal('none');
   await el.hide();
 });
+
+describe("contained drawer focus return", () => {
+  it("moves focus near an opener that was removed while the drawer was open", async () => {
+    const page = await fixture<HTMLElement>(html`<main><ul>
+      <li><button id="one">Open one</button></li><li><button id="two">Open two</button></li></ul>
+      <lr-drawer contained label="Details" style="--show-duration: 0ms; --hide-duration: 0ms"><button id="field">Field</button></lr-drawer></main>`);
+    const drawer = page.querySelector<LyraDrawer>("lr-drawer")!;
+    await focusByKeyboard(page.querySelector<HTMLElement>("#two")!);
+    await drawer.show();
+    await focusByKeyboard(page.querySelector<HTMLElement>("#field")!);
+    page.querySelector("li:has(#two)")!.remove();
+    await drawer.hide();
+    await waitUntil(() => document.activeElement?.id === "one", "focus returns next to the removed opener");
+  });
+});

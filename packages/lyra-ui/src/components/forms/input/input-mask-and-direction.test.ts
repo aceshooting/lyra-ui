@@ -190,6 +190,7 @@ describe('input mask helpers', () => {
     expect(projectCaretAfterFormat('123', 2, '', digits)).to.equal(0);
     expect(projectCaretAfterFormat('--1', 2, '1', digits)).to.equal(0);
     expect(projectCaretAfterFormat('123', 9, '12', digits)).to.equal(2);
+    expect(projectCaretAfterFormat('12345', 4, '12-', digits), 'fewer digits than before the caret').to.equal(3);
     expect(invokeInputAdapter(undefined, 'a', 'b')).to.equal('b');
     expect(invokeInputAdapter(() => 4 as unknown as string, 'a', 'b')).to.equal('b');
     expect(invokeInputAdapter(() => { throw new Error('no'); }, 'a', 'b')).to.equal('b');

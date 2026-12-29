@@ -24,6 +24,21 @@ describe('custom states', () => {
     expect(hasCustomState(probe.internals, 'user-invalid')).to.equal(false);
   });
 
+  it('writes, reads and clears every state name that it tracks, each on its own', () => {
+    const { internals } = document.createElement('lr-custom-states-probe') as StatesProbe;
+    const names = ['required', 'optional', 'valid', 'invalid', 'user-valid', 'user-invalid', 'disabled', 'blank',
+      'checked', 'indeterminate', 'icon-button', 'link', 'loading'];
+    const present = () => names.filter((name) => hasCustomState(internals, name));
+    names.forEach((name, index) => {
+      setCustomState(internals, name, true);
+      expect(present()).to.deep.equal(names.slice(0, index + 1));
+    });
+    names.forEach((name, index) => {
+      setCustomState(internals, name, false);
+      expect(present()).to.deep.equal(names.slice(index + 1));
+    });
+  });
+
   it('keeps reading the first state set when the engine later hands out a fresh empty wrapper', () => {
     // Simulates WebKit collecting an unreferenced CustomStateSet wrapper: the replacement reads back
     // empty although the element still matches :state().

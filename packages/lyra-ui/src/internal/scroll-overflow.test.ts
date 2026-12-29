@@ -719,3 +719,24 @@ describe('scrollEdgePosition', () => {
     }
   });
 });
+
+it('measures again when a resize entry of an engine carries no box', async () => {
+  const stub = installResizeObserverStub(window);
+  const track = await makeTrack('50px');
+  const host = makeHost();
+  try {
+    new ScrollOverflowController(host, () => track);
+    host.connect();
+    host.update();
+    await layoutPassDone();
+    expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.equal(false);
+    (track.firstElementChild as HTMLElement).style.inlineSize = '400px';
+    const record = stub.records.find(({ observed }) => observed.includes(track))!;
+    record.callback([{ target: track } as unknown as ResizeObserverEntry], record.observer);
+    await layoutPassDone();
+    expect(track.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)).to.equal(true);
+  } finally {
+    host.disconnect();
+    stub.restore();
+  }
+});

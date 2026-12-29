@@ -304,6 +304,7 @@ it('proxies only the current built-in feedback transaction without re-emitting i
   expect(el.hasAttribute('feedback-pending')).to.be.false;
   expect(pendingChangeEvents).to.equal(0);
   expect(el.finalizePendingSubmit('wrong')).to.be.false;
+  for (const blank of ['', ' ']) expect([el.finalizePendingSubmit(blank), el.revertPendingSubmit(blank)]).to.deep.equal([false, false]);
   expect(el.finalizePendingSubmit(submissionId)).to.be.true;
   await el.updateComplete;
   await aTimeout(0);

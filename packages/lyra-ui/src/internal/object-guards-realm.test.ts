@@ -48,6 +48,19 @@ it('recognizes Error and DOMException instances across realms while rejecting pl
     expect(isErrorLike(foreignError)).to.equal(true);
     expect(isErrorLike(foreignTypeError)).to.equal(true);
     expect(isErrorLike(foreignDomException)).to.equal(true);
+
+    // An engine without `Error.isError()` answers the same.
+    const native = Object.getOwnPropertyDescriptor(Error, 'isError');
+    Object.defineProperty(Error, 'isError', { configurable: true, value: undefined });
+    try {
+      for (const error of [foreignError, foreignTypeError, foreignDomException]) {
+        expect(isErrorLike(error), error.name).to.equal(true);
+      }
+      for (const other of [{}, [], { name: 'Error', message: 'spoofed' }]) expect(isErrorLike(other)).to.equal(false);
+    } finally {
+      if (native) Object.defineProperty(Error, 'isError', native);
+      else delete (Error as { isError?: unknown }).isError;
+    }
   } finally {
     frame.remove();
   }

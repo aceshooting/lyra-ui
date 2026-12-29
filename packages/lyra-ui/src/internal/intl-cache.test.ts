@@ -627,7 +627,7 @@ describe('high-cardinality and multi-column cache resilience', () => {
     expect(languageNativeName('not a locale')).to.equal('not a locale');
     expect(languageNativeName('')).to.equal('');
 
-    // Fill past 256 entries so LRU promotion + eviction execute cleanly.
+    // Fill past the 1,024 retained entries so LRU promotion + eviction execute cleanly.
     const originalOf = Intl.DisplayNames.prototype.of;
     let calls = 0;
     Intl.DisplayNames.prototype.of = function (code: string) {
@@ -636,14 +636,16 @@ describe('high-cardinality and multi-column cache resilience', () => {
     };
     try {
       expect(languageNativeName('en')).to.equal('name:en');
-      for (let index = 0; index < 270; index += 1) {
+      for (let index = 0; index < 1_100; index += 1) {
         expect(languageNativeName(`qaa-x-n${index}`)).to.equal(`name:qaa-x-n${index}`);
         if (index % 50 === 0) expect(languageNativeName('en')).to.equal('name:en');
       }
       calls = 0;
       expect(languageNativeName('en')).to.equal('name:en');
-      expect(languageNativeName('qaa-x-n269')).to.equal('name:qaa-x-n269');
+      expect(languageNativeName('qaa-x-n1099')).to.equal('name:qaa-x-n1099');
       expect(calls).to.equal(0);
+      expect(languageNativeName('qaa-x-n0')).to.equal('name:qaa-x-n0');
+      expect(calls, 'the oldest name was dropped').to.equal(1);
     } finally {
       Intl.DisplayNames.prototype.of = originalOf;
     }

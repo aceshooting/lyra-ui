@@ -397,6 +397,37 @@ describe('<lr-log-viewer> scroll resilience', () => {
     expect(viewport.scrollTop, 'programmatic short-stop stays near target').to.be.lessThan(4_000);
   });
 
+  it('ends a smooth jump that a frame callback of the page reverses before the scroll event', async () => {
+    const { el } = await mountViewer(wrappedEntries(2_500), { wrap: true, follow: true });
+    const viewport = await pauseAtTop(el);
+    let reversed = false;
+    let scrolled = false;
+    const left: { following: boolean; afterScrollEvent: boolean }[] = [];
+    viewport.addEventListener('scroll', () => { scrolled ||= reversed; }, { capture: true });
+    el.addEventListener('lr-follow-change', (event) => {
+      if (reversed) left.push({ following: event.detail.following, afterScrollEvent: scrolled });
+    });
+    let frame = 0;
+    // Registered before the jump, so in every frame it runs before the viewer looks at the position.
+    const reverse = (): void => {
+      if (viewport.scrollTop > 2_000) {
+        reversed = true;
+        viewport.scrollTo({ top: 1_200, behavior: 'instant' });
+      } else frame = requestAnimationFrame(reverse);
+    };
+    frame = requestAnimationFrame(reverse);
+    try {
+      el.shadowRoot!.querySelector<HTMLElement>('[part="jump-to-latest"]')!.click();
+      await waitUntil(() => reversed, 'the page reverses the jump');
+      await waitForScrollIdle(viewport);
+      await settled(el);
+    } finally { cancelAnimationFrame(frame); }
+    expect(left, 'follow ends in the frame of the reversal').to.deep.equal([{ following: false, afterScrollEvent: false }]);
+    expect(el.follow).to.equal(false);
+    expect(viewport.scrollTop).to.be.lessThan(4_000);
+    expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null).to.equal(true);
+  });
+
   it('recovers tail pinning across same-task and multi-frame detach during smooth jump and stops native smooth when follow turns off', async () => {
     const { wrapper, el } = await mountViewer(wrappedEntries(2_500), { wrap: true, follow: true });
 
