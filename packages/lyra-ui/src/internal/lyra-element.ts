@@ -10,7 +10,6 @@ import { hostTokens } from './host-tokens.styles.js';
 import {
   disconnectHostPreferenceTokens,
   ensureHostPreferenceTokens,
-  hostPreferencePending,
   isHostPreferenceSheet,
 } from './host-preference-tokens.js';
 import { ensureLyraTokens, lyraTokenLayerPending, primeLyraTokens } from './document-tokens.js';
@@ -1045,7 +1044,6 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
     const tokenPending = this.hasUpdated ? undefined : lyraTokenLayerPending();
-    const prefPending = this.hasUpdated ? undefined : hostPreferencePending(this.ownerDocument);
     const needsHydration =
       !this.hasUpdated &&
       (this.hydratingServerShadow === true ||
@@ -1054,8 +1052,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const controlsPending = needsHydration ? this.heldServerControls?.pending : undefined;
     const crossDocFlags = this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE);
     const crossDocPending = crossDocFlags !== 0 && !crossDocMod ? loadCrossDocStyles() : undefined;
-    if (tokenPending || prefPending || hydrationPending || controlsPending || crossDocPending) {
-      return Promise.all([tokenPending, prefPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
+    if (tokenPending || hydrationPending || controlsPending || crossDocPending) {
+      return Promise.all([tokenPending, hydrationPending, controlsPending, crossDocPending]).then(() => {
         if (!this.isUpdatePending) return;
         if (crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
         if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
@@ -1078,16 +1076,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   protected override getUpdateComplete(): Promise<boolean> {
     const complete = super.getUpdateComplete();
-    const pendingCrossDoc = (this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE)) !== 0;
-    const pendingPref = hostPreferencePending(this.ownerDocument);
-    if (!pendingCrossDoc && !pendingPref) return complete;
+    if ((this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE)) === 0) return complete;
     return complete.then(async (result) => {
       if ((this._lf & (FLAG_CROSS_DOC_CREATE | FLAG_CROSS_DOC_RESTORE)) !== 0) {
         const mod = await loadCrossDocStyles();
         if (mod) this.flushPendingCrossDocStyles(mod);
       }
-      await hostPreferencePending(this.ownerDocument);
-      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
       return result;
     });
   }

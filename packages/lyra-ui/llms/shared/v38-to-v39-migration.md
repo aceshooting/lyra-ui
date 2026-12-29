@@ -373,6 +373,8 @@ const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
   `querySelector('[part="menu"]')` returns null before.
 - With `layout="launcher"`, `lr-style-panel` now also builds its accent and light/dark popups when they first open, as it
   already did with the design dialog. Open the popup before you look up its `lr-swatch-picker` or parts.
+- The selects of `lr-style-panel` render only the chosen option until somebody uses them. A test or script opens a select
+  before it reads the other options.
 - The close button of `lr-dialog` and `lr-drawer` is one native `<button>` with all the earlier part names.
   Rules for `close-button` and `close-button__button` now meet on the same element: keep one.
 - While a modal surface is open, `overflow: hidden` is usually on `<body>` instead of `<html>`. Code that

@@ -1,4 +1,4 @@
-import type { DocumentPreferenceState } from './host-preference-runtime.js';
+import { HOST_PREFERENCE_TOKEN_CSS } from './host-preference-tokens.generated.js';
 
 const HOST_PREFERENCE_QUERY =
   '(forced-colors: active), (prefers-contrast: more), (prefers-reduced-motion: reduce)';
@@ -7,14 +7,17 @@ const HOST_PREFERENCE_QUERY =
 // `window.matchMedia` while still evaluating against each document's own `defaultView`.
 const nativeMatchMedia = (globalThis as { readonly matchMedia?: typeof window.matchMedia }).matchMedia;
 
-type PreferenceRuntime = typeof import('./host-preference-runtime.js');
+interface DocumentPreferenceState {
+  readonly roots: Set<ShadowRoot>;
+  readonly mql?: MediaQueryList;
+  /** Stays set: the sheet carries its own media queries, and an engine may skip the event of a quick change. */
+  active: boolean;
+  sheet?: CSSStyleSheet;
+}
 
 const docStates = /* @__PURE__ */ new WeakMap<Document, DocumentPreferenceState>();
 const rootDocs = /* @__PURE__ */ new WeakMap<ShadowRoot, Document>();
-
-let runtime: PreferenceRuntime | undefined;
-let runtimeLoad: Promise<void> | undefined;
-let pendingDocs: Set<Document> | undefined;
+const ownedSheets = /* @__PURE__ */ new WeakSet<CSSStyleSheet>();
 
 function queryPreferences(view: Window): MediaQueryList | undefined {
   try {
@@ -25,30 +28,23 @@ function queryPreferences(view: Window): MediaQueryList | undefined {
   return typeof view.matchMedia === 'function' ? view.matchMedia(HOST_PREFERENCE_QUERY) : undefined;
 }
 
-function activateDocument(doc: Document, state: DocumentPreferenceState): void {
-  state.active = true;
-  if (runtime) {
-    runtime.applyHostPreferences(doc, state);
-    return;
+/** Adopts the document's shared preference sheet, created on first use, directly after `hostTokens`. */
+function adoptPreferenceSheet(root: ShadowRoot, doc: Document, state: DocumentPreferenceState): void {
+  const view = doc.defaultView as (Window & typeof globalThis) | null;
+  if (!view || !('adoptedStyleSheets' in root)) return;
+  try {
+    let sheet = state.sheet;
+    if (!sheet) {
+      sheet = new view.CSSStyleSheet();
+      sheet.replaceSync(HOST_PREFERENCE_TOKEN_CSS);
+      ownedSheets.add(sheet);
+      state.sheet = sheet;
+    }
+    const current = root.adoptedStyleSheets;
+    if (!current.includes(sheet)) root.adoptedStyleSheets = [...current.slice(0, 1), sheet, ...current.slice(1)];
+  } catch {
+    // A cross-realm rejection during an in-flight document move is repaired on adoption.
   }
-  (pendingDocs ??= new Set()).add(doc);
-  runtimeLoad ??= import('./host-preference-runtime.js').then(
-    (mod) => {
-      runtime = mod;
-      const batch = pendingDocs;
-      pendingDocs = undefined;
-      if (batch) {
-        for (const pendingDoc of batch) {
-          const pendingState = docStates.get(pendingDoc);
-          if (pendingState) mod.applyHostPreferences(pendingDoc, pendingState);
-        }
-      }
-    },
-    () => {
-      runtimeLoad = undefined;
-      pendingDocs = undefined;
-    },
-  );
 }
 
 function getDocState(doc: Document): DocumentPreferenceState | undefined {
@@ -57,11 +53,7 @@ function getDocState(doc: Document): DocumentPreferenceState | undefined {
   let state = docStates.get(doc);
   if (state) return state;
   const mql = queryPreferences(view);
-  state = {
-    roots: new Set(),
-    mql,
-    active: mql?.matches === true,
-  };
+  state = { roots: new Set(), mql, active: false };
   docStates.set(doc, state);
   if (mql && typeof mql.addEventListener === 'function') {
     const onChange = (event: MediaQueryListEvent): void => {
@@ -69,30 +61,28 @@ function getDocState(doc: Document): DocumentPreferenceState | undefined {
         mql.removeEventListener('change', onChange);
         return;
       }
-      if (event.matches || mql.matches) activateDocument(doc, state!);
+      if (!event.matches && !mql.matches) return;
+      state!.active = true;
+      for (const root of state!.roots) adoptPreferenceSheet(root, doc, state!);
     };
     mql.addEventListener('change', onChange);
   }
   return state;
 }
 
-/** Runs on every update of every element, so it reads the document's one live query list. */
-function preferenceMatches(state: DocumentPreferenceState): boolean {
-  return state.active || state.mql?.matches === true;
-}
-
 /**
- * Reports whether `sheet` is a lazily adopted host preference sheet so cross-document style
- * restoration skips cloning it as a caller-retained sheet.
+ * Reports whether `sheet` is a host preference sheet so cross-document style restoration skips
+ * cloning it as a caller-retained sheet.
  *
  * @internal
  */
 export function isHostPreferenceSheet(sheet: CSSStyleSheet): boolean {
-  return runtime ? runtime.isOwnedPreferenceSheet(sheet) : false;
+  return ownedSheets.has(sheet);
 }
 
 /**
- * Registers a component shadow root for conditional host preference-arm adoption.
+ * Registers a component shadow root and adopts the preference arms at once while one of them
+ * matches, so the first paint already has them.
  *
  * @internal
  */
@@ -113,15 +103,9 @@ export function ensureHostPreferenceTokens(
     rootDocs.set(root, doc);
     state.roots.add(root);
   }
-  if (preferenceMatches(state)) {
-    if (runtime && state.sheet) {
-      state.active = true;
-      runtime.insertPreferenceSheet(root, state.sheet);
-    } else {
-      activateDocument(doc, state);
-      if (!track && runtime && state.sheet) runtime.insertPreferenceSheet(root, state.sheet);
-    }
-  }
+  // The document's one live query list: this runs for every root.
+  state.active ||= state.mql?.matches === true;
+  if (state.active) adoptPreferenceSheet(root, doc, state);
 }
 
 /**
@@ -133,18 +117,4 @@ export function disconnectHostPreferenceTokens(root: ShadowRoot | null | undefin
   if (!root) return;
   const doc = rootDocs.get(root);
   if (doc) docStates.get(doc)?.roots.delete(root);
-}
-
-/**
- * Settles once the lazy host preference-arm chunk finishes loading and adopting for `doc`, or
- * returns `undefined` immediately when no preference arm is active or the runtime is loaded.
- *
- * @internal
- */
-export function hostPreferencePending(doc: Document | null | undefined): Promise<void> | undefined {
-  if (runtime || !doc) return undefined;
-  const state = docStates.get(doc);
-  if (!state || !preferenceMatches(state)) return undefined;
-  activateDocument(doc, state);
-  return runtimeLoad;
 }

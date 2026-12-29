@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { waitUntil } from '@open-wc/testing';
 import { LyraSwatchPicker } from '../components/forms/swatch-picker/swatch-picker.class.js';
 import { LyraHeatmap } from '../components/data/heatmap/heatmap.class.js';
 import { LyraSequenceStrip } from '../components/data/sequence-strip/sequence-strip.class.js';

@@ -641,9 +641,9 @@ function matchForcedRole(entries, index) {
 }
 
 /**
- * Media-conditioned host preference arms in their own standalone module: loaded dynamically by
- * `host-preference-runtime.ts` only when `prefers-contrast: more`, `prefers-reduced-motion: reduce`,
- * or `forced-colors: active` matches.
+ * Media-conditioned host preference arms in their own standalone module: `host-preference-tokens.ts`
+ * adopts them only while `prefers-contrast: more`, `prefers-reduced-motion: reduce`, or
+ * `forced-colors: active` matches.
  */
 function buildHostPreferenceTokenModule(source) {
   const expected = buildHostPreferenceCss(source);

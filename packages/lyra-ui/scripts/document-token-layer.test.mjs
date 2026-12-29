@@ -62,7 +62,7 @@ test('DOCUMENT_LAYER_SCOPE_ATTRIBUTES is derived directly from IN_TREE_SCOPE_SEL
   assert.ok(DOCUMENT_LAYER_SCOPE_ATTRIBUTES.includes('data-lr-design-token-mode'));
 });
 
-test('host preference arms live in a standalone lazy module and host-tokens.styles.ts carries only host-local rules', async () => {
+test('host preference arms live in a standalone module and host-tokens.styles.ts carries only host-local rules', async () => {
   const prefCss = buildHostPreferenceCss(source);
   const prefModule = read('src/internal/host-preference-tokens.generated.ts');
   const prefJs = esbuild.transformSync(prefModule, { loader: 'ts', format: 'esm' }).code;
@@ -72,7 +72,7 @@ test('host preference arms live in a standalone lazy module and host-tokens.styl
   assert.equal(HOST_PREFERENCE_TOKEN_CSS, prefCss,
     'host-preference-tokens.generated.ts matches buildHostPreferenceCss(source) byte for byte');
   assert.doesNotMatch(prefModule, /^(?:import\b|export .* from )/m,
-    'host-preference-tokens.generated.ts stands alone so dynamic import pulls nothing else');
+    'host-preference-tokens.generated.ts stands alone');
 
   const glass = JSON.parse(read('tokens/surfaces/glass.json'));
   const expectedLocalRules = buildHostLocalRules(source, glass);

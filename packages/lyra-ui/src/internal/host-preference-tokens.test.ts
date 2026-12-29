@@ -1,11 +1,11 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { css } from 'lit';
 import { LyraElement } from './lyra-element.js';
+import { lyraTokenLayerPending } from './document-tokens.js';
 import { tag } from './prefix.js';
 import {
   disconnectHostPreferenceTokens,
   ensureHostPreferenceTokens,
-  hostPreferencePending,
   isHostPreferenceSheet,
 } from './host-preference-tokens.js';
 import {
@@ -25,14 +25,8 @@ customElements.define(tag('host-pref-probe'), HostPrefProbe);
 
 const read = (el: Element, prop: string) => getComputedStyle(el).getPropertyValue(prop).trim();
 
-function hasPrefChunkLoaded(): boolean {
-  return performance
-    .getEntriesByType('resource')
-    .some((entry) => entry.name.includes('host-preference-tokens.generated'));
-}
-
 describe('conditional host preference-arm adoption', () => {
-  it('stays unloaded in normal mode and honors explicit data-lr-motion and data-lr-contrast scopes', async () => {
+  it('adopts nothing in normal mode and honors explicit data-lr-motion and data-lr-contrast scopes', async () => {
     await setReducedMotion('no-preference');
     await setForcedColors('none').catch(() => undefined);
     await setContrast('no-preference').catch(() => undefined);
@@ -49,7 +43,6 @@ describe('conditional host preference-arm adoption', () => {
     const explicit = wrapper.querySelector<HostPrefProbe>('#explicit')!;
     await Promise.all([plain.updateComplete, explicit.updateComplete]);
 
-    expect(hasPrefChunkLoaded(), 'normal mode must not download host preference arms').to.equal(false);
     expect(plain.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(false);
     expect(read(explicit, '--lr-duration-fast')).to.equal('0.001ms');
     expect(read(explicit, '--lr-color-border')).to.equal('currentColor');
@@ -62,13 +55,12 @@ describe('conditional host preference-arm adoption', () => {
     const root = document.createElement('div').attachShadow({ mode: 'open' });
     for (let index = 0; index < 3; index += 1) {
       ensureHostPreferenceTokens(root, doc);
-      hostPreferencePending(doc);
     }
     expect(queries).to.equal(1);
     disconnectHostPreferenceTokens(root);
   });
 
-  it('loads and adopts preference arms onto already-mounted elements on dynamic matchMedia transition', async () => {
+  it('adopts preference arms onto already-mounted elements on dynamic matchMedia transition', async () => {
     const override = document.createElement('style');
     override.textContent = ':root { --lr-duration-fast: 400ms; --lr-transition-fast: 400ms ease; }';
     document.head.append(override);
@@ -255,11 +247,10 @@ describe('conditional host preference-arm adoption', () => {
       defaultView: { CSSStyleSheet },
     } as unknown as Document;
     ensureHostPreferenceTokens(root, bareDoc);
-    expect(hostPreferencePending(bareDoc)).to.equal(undefined);
+    expect(root.adoptedStyleSheets.length).to.equal(0);
     disconnectHostPreferenceTokens(root);
 
-    // Untracked adoption (track = false) into a fresh iframe while the preference runtime is loaded
-    // inserts the newly created document sheet directly onto the shadow root.
+    // Untracked adoption (track = false) into a fresh iframe inserts the newly created document sheet directly onto the shadow root.
     const frame = document.createElement('iframe');
     document.body.append(frame);
     try {
@@ -276,63 +267,21 @@ describe('conditional host preference-arm adoption', () => {
     }
   });
 
-  it('clears pending load state so host preference adoption retries after a failed runtime import', async () => {
-    const frame = document.createElement('iframe');
-    document.body.append(frame);
+  it('gives the first paint its preference values in one update', async () => {
+    const probe = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+    await lyraTokenLayerPending();
     try {
-      const doc = frame.contentDocument!;
-      const view = frame.contentWindow!;
-      const moduleUrl = new URL('./host-preference-tokens.ts', import.meta.url).href;
-      const runtimeTsUrl = new URL('./host-preference-runtime.ts', import.meta.url).href;
-      const runtimeJsUrl = new URL('./host-preference-runtime.js', import.meta.url).href;
-      const importMap = doc.createElement('script');
-      importMap.type = 'importmap';
-      importMap.textContent = JSON.stringify({
-        imports: {
-          [runtimeTsUrl]: 'data:text/javascript,throw new Error("pref runtime unavailable")',
-          [runtimeJsUrl]: 'data:text/javascript,throw new Error("pref runtime unavailable")',
-        },
-      });
-      doc.head.append(importMap);
-
-      const result = new Promise<{
-        firstWasPromise: boolean;
-        retryWasPromise: boolean;
-        distinctPromise: boolean;
-      }>((resolve, reject) => {
-        view.addEventListener('message', (event) => resolve(event.data), { once: true });
-        setTimeout(() => reject(new Error('host preference retry timed out')), 5000);
-      });
-      const script = doc.createElement('script');
-      script.type = 'module';
-      script.textContent = `
-        import { ensureHostPreferenceTokens, hostPreferencePending } from ${JSON.stringify(moduleUrl)};
-        const fakeDoc = {
-          defaultView: {
-            CSSStyleSheet: window.CSSStyleSheet,
-            matchMedia: () => ({ matches: true }),
-          },
-        };
-        const root = document.createElement('div').attachShadow({ mode: 'open' });
-        ensureHostPreferenceTokens(root, fakeDoc);
-        const first = hostPreferencePending(fakeDoc);
-        await first;
-        const retry = hostPreferencePending(fakeDoc);
-        await retry;
-        window.postMessage({
-          firstWasPromise: first instanceof Promise,
-          retryWasPromise: retry instanceof Promise,
-          distinctPromise: retry !== first,
-        });
-      `;
-      doc.head.append(script);
-      expect(await result).to.deep.equal({
-        firstWasPromise: true,
-        retryWasPromise: true,
-        distinctPromise: true,
-      });
+      await setReducedMotion('reduce');
+      await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+      document.body.append(probe);
+      expect(probe.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(probe.shadowRoot!.querySelector('[part="label"]')?.textContent).to.equal('Probe');
+      expect(read(probe, '--lr-duration-fast')).to.equal('0.001ms');
     } finally {
-      frame.remove();
+      probe.remove();
+      await setReducedMotion('no-preference');
     }
   });
 });
