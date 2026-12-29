@@ -7,6 +7,7 @@ import { installServerControlSupport } from '../../../internal/server-control-ga
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { reportFailedSource } from '../../../internal/failed-source.js';
 import { HeldPlayback } from '../../../internal/held-playback.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
@@ -532,6 +533,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   /** Set when `pendingResumeTime` belongs to a source the next update still has to apply. */
   private resumesNextSource = false;
   private sourceGeneration = 0;
+  private playRequests = 0;
   /** The source generation whose load failure a rejected `play()` reported before the error event. */
   private loadFailureFromPlay = -1;
   private readonly heldPlay = new HeldPlayback(() => this.activeRawSrc);
@@ -922,12 +924,16 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   private reportUnsafeSource(): void {
     if (!this.isConnected || this.errorCode !== 'unsafe-src') return;
-    const generation = this.sourceGeneration;
-    const source = this.activeRawSrc;
-    this.emit('lr-render-error', { error: new Error('The audio source URL was rejected.'), code: 'unsafe-src' });
-    if (this.isConnected && generation === this.sourceGeneration && source === this.activeRawSrc) {
-      this.announce('assertive', this.localize('audioPlayerErrorLoad'));
-    }
+    this.reportError(new Error('The audio source URL was rejected.'), 'unsafe-src');
+  }
+
+  private reportError(error: unknown, code: LyraAudioPlayerErrorCode): void {
+    const source = (): string => `${this.sourceGeneration} ${this.playRequests} ${this.activeRawSrc}`;
+    if (!reportFailedSource(this, source, () => this.emit('lr-render-error', { error, code }))) return;
+    this.announce(
+      'assertive',
+      code === 'playback-failed' ? this.localize('audioPlayerErrorPlayback') : this.localize('audioPlayerErrorLoad'),
+    );
   }
 
   private prepareAudioSourceState(keepPendingResume: boolean): void {
@@ -1043,6 +1049,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   /** Calls `play()` at once, in the caller's task. */
   private startNativePlay(audio: HTMLAudioElement): Promise<void> {
+    this.playRequests += 1;
     try {
       return Promise.resolve(audio.play());
     } catch (error) {
@@ -1072,8 +1079,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.errorCode = 'playback-failed';
     this.syncCustomStates();
     this.mediaSessionController.handlePause();
-    this.emit('lr-render-error', { error, code: 'playback-failed' });
-    this.announce('assertive', this.localize('audioPlayerErrorPlayback'));
+    this.reportError(error, 'playback-failed');
   }
 
   /** Whether no event listener selected another track or source since `generation`. */
@@ -1281,8 +1287,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.errorCode = 'load-failed';
     this.syncCustomStates();
     this.mediaSessionController.handlePause();
-    this.emit('lr-render-error', { error: error ?? new Error('The audio failed to load.'), code: 'load-failed' });
-    this.announce('assertive', this.localize('audioPlayerErrorLoad'));
+    this.reportError(error ?? new Error('The audio failed to load.'), 'load-failed');
   }
 
   private readonly onPlayClick = (): void => {

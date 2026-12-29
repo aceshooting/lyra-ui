@@ -695,7 +695,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       if (this.fullscreen) {
         // A restore still queued from an exit in the same frame belongs to the docked state.
         this.scrollRestoreFrame.cancel();
-        if (this.hasUpdated) this.savedScroll = this.captureScrollPositions();
+        // Reopened by a listener of its own exit, the widget still covers the page and keeps what it saved.
+        if (this.hasUpdated && !this.overlayHandle) this.savedScroll = this.captureScrollPositions();
         this.activateFullscreenOverlay();
       } else {
         this.deactivateFullscreenOverlay();
@@ -1025,7 +1026,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   private activateFullscreenOverlay(): void {
     this.modalSurface.prepare();
-    this.fullscreenOpener = this.explicitTrigger ?? captureFocusReturnOpener(this);
+    this.fullscreenOpener = this.explicitTrigger ?? captureFocusReturnOpener(this) ?? this.fullscreenOpener;
     this.overlayHandle = activateOverlay({
       host: this,
       panel: () =>

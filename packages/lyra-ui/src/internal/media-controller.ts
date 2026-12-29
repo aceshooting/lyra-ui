@@ -248,6 +248,8 @@ export class NativeMediaController {
   #media?: HTMLMediaElement;
   #active = true;
   #generation = 0;
+  /** How often this controller asked its element to play, which tells a retry from the failed start. */
+  playRequests = 0;
   #duration = 0;
   #currentTime = 0;
   #pendingCurrentTime: number | null = null;
@@ -417,6 +419,7 @@ export class NativeMediaController {
   /** Returns the exact native promise. This method is intentionally not `async`, which would wrap
    * the promise and break identity/rejection behavior. */
   play(): Promise<void> {
+    this.playRequests += 1;
     return this.#media?.play() ?? Promise.resolve();
   }
 

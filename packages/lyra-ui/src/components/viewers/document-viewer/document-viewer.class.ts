@@ -3,6 +3,7 @@ import { isDefinedForRoot, ownRegistry } from '../../../internal/definition-regi
 import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
@@ -421,7 +422,8 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
     if (name === 'open' && this.open && !oldValue && !this.inline && this.isConnected) {
-      this.dialogOpener = captureFocusReturnOpener(this);
+      // Reopened by a listener of its own close, the viewer holds the focus and keeps its opener.
+      this.dialogOpener = captureFocusReturnOpener(this) ?? this.dialogOpener;
     }
     super.requestUpdate(name, oldValue, options);
   }
@@ -438,7 +440,9 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     if (!this.inline && this.open && (changed.has('open') || changed.has('inline')) && !this.dialogOpener && this.isConnected) {
       this.dialogOpener = captureFocusReturnOpener(this);
     }
-    if (this.inline && changed.has('inline')) {
+    // Closed again before the dialog could show: no dialog event will clear the opener.
+    const neverShown = changed.has('open') && !changed.get('open') && !this.open;
+    if (neverShown || (this.inline && changed.has('inline'))) {
       this.dialogOpener = null;
     }
     if (!this.showingDocument || !(this.payload ? this.payload.file.data : this.localData)) this.objectUrl.clear();
@@ -1035,7 +1039,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     }
     return html`
       <lr-dialog
-        ?open=${this.open}
+        ?open=${live(this.open)}
         .returnFocusTo=${this.dialogOpener}
         label=${normalizeLabel(file.name) ?? this.localize('documentViewerLabel')}
         .strings=${this.strings}

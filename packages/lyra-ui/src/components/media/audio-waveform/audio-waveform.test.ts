@@ -159,6 +159,29 @@ describe('<lr-audio-waveform> states', () => {
     });
   }
 
+  it('does not announce a local URL failure that its listener recovers for the same clip', async () => {
+    const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform
+      .strings=${{ avPlayerFailedToLoad: 'Recovered clip' }}></lr-audio-waveform>`);
+    const factory = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')!;
+    let errors = 0;
+    el.addEventListener('lr-render-error', () => {
+      errors += 1;
+      Object.defineProperty(URL, 'createObjectURL', factory);
+      el.reload();
+    });
+    try {
+      Object.defineProperty(URL, 'createObjectURL', { ...factory, value: () => { throw new Error('unavailable'); } });
+      el.data = wav();
+      await el.updateComplete;
+    } finally {
+      Object.defineProperty(URL, 'createObjectURL', factory);
+    }
+    await loaded(el);
+    expect(errors).to.equal(1);
+    expect(part(el, 'error') === null).to.equal(true);
+    expect(sinkTexts('assertive')).not.to.include('Recovered clip');
+  });
+
   it('reports a native media error once, visibly and to the assertive sink', async () => {
     const el = await mountLoaded();
     const failure = oneEvent(el, 'lr-render-error');

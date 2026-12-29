@@ -399,7 +399,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     // panel) instead of the original external trigger.
     if (changed.has('open') && this.open) {
       cancelDeferredFocusReturn(this);
-      this.lastTrigger = captureFocusReturnOpener(this) ?? undefined;
+      // Reopened by a listener of its own close, the panel holds the focus and keeps its opener.
+      this.lastTrigger = captureFocusReturnOpener(this) ?? this.lastTrigger;
     }
 
     const wasOverlayChrome = this.overlayChromeActive;

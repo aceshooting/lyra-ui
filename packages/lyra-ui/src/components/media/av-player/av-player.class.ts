@@ -53,6 +53,7 @@ import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../inte
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { styles } from './av-player.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { reportFailedSource } from '../../../internal/failed-source.js';
 import type { LyraPreparedWaveform } from '../../../utilities/data-preparation.js';
 export type { LyraPreparedWaveform } from '../../../utilities/data-preparation.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
@@ -906,8 +907,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     if (this.isConnected && this.waveformController.dirty) this.drawWaveform();
   }
 
-  private announceRenderError(): void {
-    this.announcements.announceAssertive(this.localize('avPlayerFailedToLoad'));
+  private reportError(error: unknown): void {
+    const source = (): string => `${this.mediaController.playRequests} ${this.resolveMediaIdentity()}`;
+    if (reportFailedSource(this, source, () => this.emit('lr-render-error', { error }))) {
+      this.announcements.announceAssertive(this.localize('avPlayerFailedToLoad'));
+    }
   }
 
   /** @internal Test-seam bridge for waveform visibility teardown. */
@@ -958,8 +962,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       }
     }
     if (!error || !this.isConnected || identity !== this.resolveMediaIdentity()) return;
-    this.announceRenderError();
-    this.emit('lr-render-error', { error });
+    this.reportError(error);
   }
 
   private nativeMediaForPlayback(): HTMLMediaElement | undefined {
@@ -1048,8 +1051,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.sourceError = true;
     this.playbackError = false;
     this.mediaSessionController.handlePause();
-    this.announceRenderError();
-    this.emit('lr-render-error', { error: error ?? new Error('The media failed to load.') });
+    this.reportError(error ?? new Error('The media failed to load.'));
   }
 
   /**
@@ -1117,8 +1119,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
 
   private onPlaybackFailure = (error: unknown): void => {
     this.playbackError = true;
-    this.announceRenderError();
-    this.emit('lr-render-error', { error });
+    this.reportError(error);
   };
 
   private emitTimeChange(force: boolean, allowDuplicate = false): void {

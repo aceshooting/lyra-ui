@@ -6,6 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { reportFailedSource } from '../../../internal/failed-source.js';
 import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { DEFAULT_CANVAS_COLOR, resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
@@ -827,6 +828,27 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     } finally {
       this.applyingUpdate = false;
     }
+    this.reportMediaState();
+  }
+
+  /** Runs after the update, so that a listener can set another source and play it at once. */
+  private reportMediaState(): void {
+    let mediaFailed = this.mediaFailed;
+    if (this.pendingSourceError !== undefined) {
+      const error = this.pendingSourceError;
+      this.pendingSourceError = undefined;
+      const { data, src } = this;
+      const source = (): boolean => this.externalMedia === null && this.data === data && (data != null || this.src === src);
+      // A listener can also recover the same source with `reload()`.
+      mediaFailed = reportFailedSource(this, source, () => this.emit('lr-render-error', { error, source: 'media' })) && this.mediaFailed;
+    }
+    this.announcements.transition(
+      'media',
+      mediaFailed ? 'error' : 'ok',
+      mediaFailed ? this.localize('avPlayerFailedToLoad') : '',
+      'assertive',
+      true,
+    );
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -882,18 +904,6 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('muted')) this.mediaController.muted = this.muted;
-    if (this.pendingSourceError !== undefined) {
-      const error = this.pendingSourceError;
-      this.pendingSourceError = undefined;
-      this.emit('lr-render-error', { error, source: 'media' });
-    }
-    this.announcements.transition(
-      'media',
-      this.mediaFailed ? 'error' : 'ok',
-      this.mediaFailed ? this.localize('avPlayerFailedToLoad') : '',
-      'assertive',
-      true,
-    );
     const status = this.waveformStatus;
     this.announcements.transition(
       'waveform',

@@ -72,6 +72,23 @@ describe('lr-widget fullscreen scroll restoration', () => {
     expect(container.scrollTop).to.equal(second);
   });
 
+  it('keeps the docked position when a listener of the exit enters fullscreen again', async () => {
+    const { container, widget } = await mountScrolledPage();
+    container.scrollTop = 550;
+    await settle();
+    const docked = container.scrollTop;
+    widget.fullscreen = true;
+    await widget.updateComplete;
+    container.scrollTop = 0;
+    widget.addEventListener('lr-fullscreen-change', () => { widget.fullscreen = true; }, { once: true });
+    widget.shadowRoot!.querySelector<HTMLElement>('[part="fullscreen-button"]')!.click();
+    await widget.updateComplete;
+    expect(widget.fullscreen).to.equal(true);
+    widget.fullscreen = false;
+    await widget.updateComplete;
+    await waitUntil(() => container.scrollTop === docked, 'the docked position is restored');
+  });
+
   it('restores a scrolling ancestor outside the shadow root that hosts the widget', async () => {
     const container = await fixture<HTMLElement>(html`<div style="block-size: 200px; overflow: auto">
       <div style="block-size: 600px"></div>

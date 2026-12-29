@@ -53,6 +53,7 @@ import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayFocusEvent } from '../../../internal/focus-relay.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { reportFailedSource } from '../../../internal/failed-source.js';
 import { HeldPlayback } from '../../../internal/held-playback.js';
 import type { ThumbnailCue } from './video-thumbnails.js';
 import { VideoThumbnailLoader } from './video-thumbnail-loader.js';
@@ -1188,8 +1189,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       if ((error as { name?: unknown } | null)?.name === 'AbortError') return;
       this.failedGeneration = generation;
       this.sourceFailed = true;
-      this.failureAnnouncements.announceAssertive(this.localize('avPlayerFailedToLoad'));
-      this.emit('lr-render-error', { error });
+      const source = (): string => `${this.mediaController.generation} ${this.mediaController.playRequests} ${this.mediaSignature()}`;
+      if (reportFailedSource(this, source, () => this.emit('lr-render-error', { error }))) {
+        this.failureAnnouncements.announceAssertive(this.localize('avPlayerFailedToLoad'));
+      }
     });
   }
 
