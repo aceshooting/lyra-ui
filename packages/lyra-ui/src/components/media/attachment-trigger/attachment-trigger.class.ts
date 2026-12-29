@@ -515,7 +515,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     if (changed.has('capabilities')) {
       const normalized = normalizeCapabilities(this.capabilities);
       if (!isCanonicalCapabilitySnapshot(this.capabilities, normalized)) this.capabilities = normalized;
-      this.restoreTriggerFocus = normalized.length === 1 && this.shadowRoot?.activeElement?.getAttribute('part') === 'trigger';
+      this.restoreTriggerFocus = normalized.length > 0 && this.shadowRoot?.activeElement != null;
       if (normalized.length <= 1 && this.menuBuilt) this.menuBuilt = false;
     }
     if (

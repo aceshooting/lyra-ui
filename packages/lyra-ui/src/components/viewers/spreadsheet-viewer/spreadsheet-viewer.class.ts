@@ -625,8 +625,12 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     for (const [index, sheet] of tables.entries()) {
       if (typeof sheet['!fullref'] !== 'string') continue;
       const full = parseCellRange(sheet['!fullref']);
-      if (!full || full.startRow === 0 || full.endRow <= maxRows || full.endRow >= MAX_XLSX_ROW) continue;
-      if (full.endRow - full.startRow >= maxRows || full.endCol - full.startCol >= maxColumns) continue;
+      if (!full || full.startRow === 0 || full.endRow <= maxRows) continue;
+      const rows = full.endRow - full.startRow + 1;
+      const columns = full.endCol - full.startCol + 1;
+      // When even the first row is beyond the read window, SheetJS can report an empty A1.
+      if (full.startRow > maxRows) assertTableDimensions(rows, columns, maxRows, maxColumns);
+      if (rows > maxRows || columns > maxColumns || full.endRow >= MAX_XLSX_ROW) continue;
       shifted.push(index);
       lastRow = Math.max(lastRow, full.endRow + 1);
     }

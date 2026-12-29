@@ -516,7 +516,6 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     return {
       canvases: this.pageCanvases,
       layers: this.textLayerContainers,
-      ready: new Map(),
       textPending: (page) => this.renderer.textPending(page),
       jumpTimeout: () => this.anchorTimeoutMs,
       heightsSettled: () => this.renderer.heightsSettled(),

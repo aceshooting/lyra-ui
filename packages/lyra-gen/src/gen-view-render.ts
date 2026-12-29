@@ -30,7 +30,7 @@ import type { LYRA_GEN_STRINGS } from './localization.js';
 import { diffViews, type LyraGenViewChanges } from './runtime.js';
 import { changedQueries, type QueryRuns } from './query-runs.js';
 import { readPointer } from './references.js';
-import { assignProperties, elementProperty, type RenderedNode } from './rendered-node.js';
+import { assignProperties, elementProperty, memberOf, type RenderedNode } from './rendered-node.js';
 import { escapePointerSegment, snapshotJson, validateSchema } from './schema.js';
 import { keepSeriesKey } from './normalization.js';
 import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValueRef, LyraGenView } from './types.js';
@@ -139,7 +139,8 @@ export function applyPreparedNode(ctx: GenViewPrepareContext, prepared: Prepared
   const { record, next, loading } = prepared;
   Object.assign(record, next);
   const { element, node, definition } = record;
-  element.slot = node.slot ?? '';
+  if (definition.tag === 'form') Element.prototype.setAttribute.call(element, 'slot', node.slot ?? '');
+  else element.slot = node.slot ?? '';
   if (node.type === LYRA_GEN_ISOLATED_TYPE || (!record.ready && ctx.fallbackPart(node, loading) === 'isolated')) {
     element.setAttribute('part', 'isolated');
     element.setAttribute('role', 'group');
@@ -158,28 +159,35 @@ export function applyPreparedNode(ctx: GenViewPrepareContext, prepared: Prepared
     if (definition.minimumBlockSize) element.style.minBlockSize = definition.minimumBlockSize;
     return;
   }
-  element.dataset['genType'] = node.type;
+  memberOf(element, 'dataset')['genType'] = node.type;
   // Only a hide this view applied is undone, so a revision dropping `visible` shows the node again.
-  if (record.hidden) { element.hidden = true; ctx.conditionHidden.add(element); }
-  else if (node.visible || ctx.conditionHidden.has(element)) { element.hidden = false; ctx.conditionHidden.delete(element); }
+  if (record.hidden || node.visible || ctx.conditionHidden.has(element)) {
+    if (definition.tag === 'form') Element.prototype.toggleAttribute.call(element, 'hidden', !!record.hidden);
+    else element.hidden = !!record.hidden;
+    if (record.hidden) ctx.conditionHidden.add(element);
+    else ctx.conditionHidden.delete(element);
+  }
   const partial = ctx.previewNodes.has(node.id);
-  element.part.toggle('partial', partial);
+  const part = memberOf(element, 'part');
+  part.toggle('partial', partial);
   // Only remove aria-busy this view applied for partial previews, never a child's own aria-busy.
   if (partial) {
-    element.setAttribute('aria-busy', 'true');
+    Element.prototype.setAttribute.call(element, 'aria-busy', 'true');
     ctx.partialBusy.add(element);
   } else if (ctx.partialBusy.has(element)) {
     ctx.partialBusy.delete(element);
-    element.removeAttribute('aria-busy');
+    Element.prototype.removeAttribute.call(element, 'aria-busy');
   }
   const a11y = node.a11y;
-  if (a11y?.description) element.setAttribute('aria-description', a11y.description); else element.removeAttribute('aria-description');
+  if (a11y?.description) Element.prototype.setAttribute.call(element, 'aria-description', a11y.description);
+  else Element.prototype.removeAttribute.call(element, 'aria-description');
   // Never stamp aria-live inside the shadow root; live updates announce through the light-DOM sink.
-  element.removeAttribute('aria-live');
-  if (a11y?.hidden) element.setAttribute('aria-hidden', 'true'); else element.removeAttribute('aria-hidden');
+  Element.prototype.removeAttribute.call(element, 'aria-live');
+  if (a11y?.hidden) Element.prototype.setAttribute.call(element, 'aria-hidden', 'true');
+  else Element.prototype.removeAttribute.call(element, 'aria-hidden');
   const run = node.dataQuery ? ctx.queries.get(node.id) : undefined;
-  element.part.toggle('query-pending', run?.status === 'pending');
-  element.part.toggle('query-failed', run?.status === 'error');
+  part.toggle('query-pending', run?.status === 'pending');
+  part.toggle('query-failed', run?.status === 'error');
   assignProperties(record);
   if (record.text && node.text !== undefined) {
     if (record.text.data !== node.text) record.text.data = node.text;
@@ -391,7 +399,7 @@ export function* prepareTree(ctx: GenViewPrepareContext, root: LyraGenNode, chan
     const prepared = ordered[index]!;
     if (prepared.canAssemble) {
       for (const child of prepared.children) {
-        (prepared.next.childMount ?? prepared.next.element).appendChild(child.next.element);
+        Node.prototype.appendChild.call(prepared.next.childMount ?? prepared.next.element, child.next.element);
         yield;
       }
     } else {
@@ -600,7 +608,7 @@ export function evaluateReadiness(host: GenViewReadinessHost): void {
     const changes = previous ? diffViews(previous, accepted) : undefined;
     const marked = new Set([...(changes?.added ?? []), ...(changes?.changed ?? [])]);
     for (const record of host.nodes.values()) {
-      if (record.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE) record.element.part.toggle('changed', marked.has(record.node.id));
+      if (record.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE) memberOf(record.element, 'part').toggle('changed', marked.has(record.node.id));
     }
     const detail: ReadinessReadyDetail = changes
       ? { surfaceId: accepted.surfaceId, revision: accepted.revision, changes }

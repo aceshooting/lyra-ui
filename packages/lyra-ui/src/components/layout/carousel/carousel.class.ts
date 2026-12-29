@@ -1,5 +1,6 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
@@ -597,7 +598,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.alignToActiveSlide();
     }
     if (!this.alignTarget) this.placeWrappedSlides(true);
-    this.hasAlignedOnce = true;
+    // Until the slot reports its slides the page is one slide wide, including the loop copies.
+    this.hasAlignedOnce = !this.loop || this._slides > 0;
     if (shouldAnnounceActivePage) this.announceActivePage();
     this.manualPending = false;
     this.announcementsArmed = true;
@@ -1199,7 +1201,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       padding: this.scrollPaddingStart(),
       scale: layoutScale(viewport),
       vertical: this.effectiveOrientation() === 'vertical',
-      rtl: this.effectiveDirection === 'rtl',
+      rtl: isRtl(viewport),
     };
   }
 
@@ -1586,7 +1588,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
     if (this.targetsInteractiveContent(event, true)) return;
     const vertical = this.effectiveOrientation() === 'vertical';
-    const rtl = this.effectiveDirection === 'rtl';
+    const rtl = isRtl(this.viewport ?? this);
     const forwardKey = vertical ? 'ArrowDown' : rtl ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = vertical ? 'ArrowUp' : rtl ? 'ArrowRight' : 'ArrowLeft';
     if (event.key === forwardKey) {
@@ -1635,7 +1637,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const orientation = this.effectiveOrientation();
     const perPage = this.pageSize(count);
-    const round = orientation === 'horizontal' && this.effectiveDirection === 'rtl' ? -count : count;
+    // Keep observing inherited direction changes while measuring the scroll container itself.
+    if (orientation === 'horizontal') void this.effectiveDirection;
+    const round = orientation === 'horizontal' && isRtl(this.viewport ?? this) ? -count : count;
 
     return html`<section
       part="base carousel"

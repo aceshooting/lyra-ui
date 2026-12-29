@@ -1,6 +1,7 @@
 import type { MessagePart } from '@aceshooting/lyra-ui/ai';
 import { createIslandParser, type IslandParser, type IslandResult } from './islands.js';
 import { validateCanonicalView } from './isolation.js';
+import { memberOf } from './rendered-node.js';
 import { findViewNode } from './json-bytes.js';
 import type { LyraGenPartialView, LyraGenProgressiveOptions } from './partial-view.js';
 import { snapshotJson } from './schema.js';
@@ -442,12 +443,6 @@ export class LyraGenChatController {
 }
 
 export function createChatStream(options: LyraGenChatOptions): LyraGenChatController { return new LyraGenChatController(options); }
-
-/** A member of a node. For a form it comes from the prototype, where no control can hide it. */
-function memberOf<T extends Node, K extends keyof T>(node: T, name: K): T[K] {
-  const form = Object.prototype.toString.call(node) === '[object HTMLFormElement]';
-  return Reflect.get(form ? Object.getPrototypeOf(node) as T : node, name, node) as T[K];
-}
 
 /** Move the existing host-owned shell, never reconstruct its generated view. This preserves
  * element identity; pending loads/approvals may cancel on browsers using disconnect/reconnect.

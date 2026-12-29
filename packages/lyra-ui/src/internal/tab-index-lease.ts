@@ -1,4 +1,4 @@
-import { attributeOf } from './safe-dom-read.js';
+import { attributeOf, hasAttributeOf } from './safe-dom-read.js';
 
 /** A temporary tabindex assignment that preserves later author writes. */
 export interface TabIndexLease {
@@ -44,8 +44,8 @@ export function leaseTabIndex(): TabIndexLease {
     },
     release,
     hasAuthored(target) {
-      if (target !== element || lastManaged === null || consumerOwns) return target.hasAttribute('tabindex');
-      return target.getAttribute('tabindex') === lastManaged ? authored !== null : target.hasAttribute('tabindex');
+      if (target !== element || lastManaged === null || consumerOwns) return hasAttributeOf(target, 'tabindex');
+      return attributeOf(target, 'tabindex') === lastManaged ? authored !== null : hasAttributeOf(target, 'tabindex');
     },
   };
 }

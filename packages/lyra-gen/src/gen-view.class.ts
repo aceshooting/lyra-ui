@@ -20,7 +20,7 @@ import type { LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
 import { LiveValues } from './live-values.js';
 import { QueryRuns, type LyraGenQueryProvider, type LyraGenQueryRequest } from './query-runs.js';
-import { placeChildren, type RenderedNode } from './rendered-node.js';
+import { memberOf, placeChildren, type RenderedNode } from './rendered-node.js';
 import {
   admitViewTransition,
   repeatsCommitted,
@@ -1081,7 +1081,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   #forwardStrings(record: RenderedNode): void {
-    if (!record.ready || record.assigned.has('strings') || !record.element.localName.includes('-')) return;
+    if (!record.ready || record.assigned.has('strings') || !record.definition.tag.includes('-')) return;
     const target = record.element as unknown as { strings?: unknown };
     if (!('strings' in target)) return;
     target.strings = this.strings;
@@ -1126,7 +1126,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
    */
   elementForNode(nodeId: string): HTMLElement | undefined {
     const record = this.#nodes.get(nodeId);
-    return record?.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE && record.element.isConnected ? record.element : undefined;
+    return record?.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE && memberOf(record.element, 'isConnected') ? record.element : undefined;
   }
 
   /**
@@ -1193,7 +1193,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const resets: { readonly nodeId: string; readonly event: Event }[] = [];
     this.#formResets = resets;
     try {
-      for (const record of this.#nodes.values()) if (record.ready && record.definition.tag === 'form') (record.element as HTMLFormElement).reset();
+      for (const record of this.#nodes.values()) if (record.ready && record.definition.tag === 'form') HTMLFormElement.prototype.reset.call(record.element);
     } finally { this.#formResets = undefined; }
     let base = this.#host.localState;
     const host = this.#host;

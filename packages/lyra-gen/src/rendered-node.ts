@@ -22,7 +22,17 @@ export interface RenderedNode {
   hidden?: boolean;
 }
 
-const properties = (record: RenderedNode): Record<string, unknown> => record.element as unknown as Record<string, unknown>;
+// A field can also share the name of a reflected property such as ariaLabel.
+function propertyOf({ element, definition }: RenderedNode, name: string): unknown {
+  return definition.tag === 'form'
+    ? memberOf(element, name as keyof HTMLElement)
+    : (element as unknown as Record<string, unknown>)[name];
+}
+
+function setProperty({ element, definition }: RenderedNode, name: string, value: unknown): void {
+  if (definition.tag === 'form') Reflect.set(HTMLFormElement.prototype, name, value, element);
+  else (element as unknown as Record<string, unknown>)[name] = value;
+}
 
 /** The element's own name for a schema property. */
 export const elementProperty = (definition: LyraGenComponent, name: string): string =>
@@ -35,9 +45,8 @@ export const elementProperty = (definition: LyraGenComponent, name: string): str
  */
 export function keepReaderChange(record: RenderedNode, binding: string): void {
   const { definition, prepared = {} } = record;
-  const target = properties(record);
   for (const name of [binding, ...(definition.hostProperties ?? [])]) {
-    if (!Object.hasOwn(prepared, name) || Object.is(target[elementProperty(definition, name)], prepared[name]) || definition.initialProperties?.includes(name)) continue;
+    if (!Object.hasOwn(prepared, name) || Object.is(propertyOf(record, elementProperty(definition, name)), prepared[name]) || definition.initialProperties?.includes(name)) continue;
     (record.readerChanged ??= new Map()).set(name, { binding, authored: prepared[name] });
   }
 }
@@ -51,8 +60,12 @@ export function keepReaderChange(record: RenderedNode, binding: string): void {
  */
 export function assignProperties(record: RenderedNode): void {
   const { node, definition, element, defaults, assigned } = record;
-  const target = properties(record);
   const values = record.prepared ?? {};
+  const initial = definition.initialProperties;
+  // Capture the whole group before a setter or a reader can change an omitted member.
+  if (initial) for (const name of initial) {
+    if (!defaults.has(name)) defaults.set(name, propertyOf(record, elementProperty(definition, name)));
+  }
   // A generated panel's span is a place on the board, not a property of its card.
   const card = node.type === 'panel' && definition.tag === 'lr-widget';
   if (card) {
@@ -60,12 +73,17 @@ export function assignProperties(record: RenderedNode): void {
     if (span === 2 || span === 'full') element.dataset['genPanelSpan'] = String(span);
     else delete element.dataset['genPanelSpan'];
   }
-  const initial = definition.initialProperties;
   const initialChanged = initial?.some(name => Object.hasOwn(values, name)
     ? !(record.initialApplied?.has(name) && jsonEqual(record.initialApplied.get(name), values[name]))
     : assigned.has(name));
+  if (initialChanged && initial) for (const name of initial) {
+    if (assigned.has(name) || Object.hasOwn(values, name)) continue;
+    const member = elementProperty(definition, name);
+    const value = defaults.get(name);
+    if (!Object.is(propertyOf(record, member), value)) setProperty(record, member, value);
+  }
   for (const name of assigned) if (!Object.hasOwn(values, name)) {
-    target[elementProperty(definition, name)] = defaults.get(name);
+    setProperty(record, elementProperty(definition, name), defaults.get(name));
     assigned.delete(name);
     record.initialApplied?.delete(name);
   }
@@ -75,13 +93,19 @@ export function assignProperties(record: RenderedNode): void {
     if (!Object.hasOwn(definition.properties, name) && !definition.hostProperties?.includes(name)) continue;
     if (card && name === 'span') continue;
     const member = elementProperty(definition, name);
-    if (!defaults.has(name)) defaults.set(name, target[member]);
+    if (!defaults.has(name)) defaults.set(name, propertyOf(record, member));
     const once = initial?.includes(name);
     const held = once ? !initialChanged : kept?.has(name);
     if (once && !held) (record.initialApplied ??= new Map()).set(name, value);
-    if (!held && !Object.is(target[member], value)) target[member] = value;
+    if (!held && !Object.is(propertyOf(record, member), value)) setProperty(record, member, value);
     assigned.add(name);
   }
+}
+
+/** A member of a node. For a form it comes from the prototype, where no control can hide it. */
+export function memberOf<T extends Node, K extends keyof T>(node: T, name: K): T[K] {
+  const form = Object.prototype.toString.call(node) === '[object HTMLFormElement]';
+  return form ? Reflect.get(Object.getPrototypeOf(node) as T, name, node) as T[K] : node[name];
 }
 
 /**
@@ -90,17 +114,18 @@ export function assignProperties(record: RenderedNode): void {
  * stays open and a selection survives.
  */
 export function placeChildren(parent: Node, children: readonly Node[]): void {
-  let cursor = parent.firstChild;
+  let cursor = memberOf(parent, 'firstChild');
   let index = 0;
-  while (cursor && cursor === children[index]) { cursor = cursor.nextSibling; index++; }
+  while (cursor && cursor === children[index]) { cursor = memberOf(cursor, 'nextSibling'); index++; }
   if (!cursor && index === children.length) return;
   if (cursor) {
     const staying = new Set(children);
-    for (const child of [...parent.childNodes].slice(index)) if (!staying.has(child)) parent.removeChild(child);
-    cursor = parent.childNodes[index] ?? null;
+    const current = memberOf(parent, 'childNodes');
+    for (const child of [...current].slice(index)) if (!staying.has(child)) Node.prototype.removeChild.call(parent, child);
+    cursor = current[index] ?? null;
   }
   for (const child of children.slice(index)) {
-    if (cursor === child) cursor = cursor.nextSibling;
-    else parent.insertBefore(child, cursor);
+    if (cursor === child) cursor = memberOf(cursor, 'nextSibling');
+    else Node.prototype.insertBefore.call(parent, child, cursor);
   }
 }

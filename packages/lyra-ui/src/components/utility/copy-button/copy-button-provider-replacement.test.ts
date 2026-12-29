@@ -6,6 +6,21 @@ import type { LyraCopyButton } from './copy-button.class.js';
 const busy = (el: LyraCopyButton): boolean => el.shadowRoot!.querySelector('[aria-busy="true"]') !== null ||
   el.shadowRoot!.querySelector('lr-icon-button')?.shadowRoot?.querySelector('[aria-busy="true"]') != null;
 
+it('renders an initially undefined value with or without a provider', async () => {
+  const written: string[] = [];
+  await withClipboard({ writeText: async (text: string) => { written.push(text); } }, async () => {
+    for (const provider of [undefined, () => 'provided']) {
+      const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none"
+        .value=${undefined} .valueProvider=${provider}></lr-copy-button>`);
+      expect(el.shadowRoot!.querySelector('[part~="base"]') !== null).to.equal(true);
+      const outcome = oneEvent(el, provider ? 'lr-copy' : 'lr-error');
+      el.click();
+      await outcome;
+    }
+    expect(written).to.deep.equal(['provided']);
+  });
+});
+
 it('returns to rest without reporting a copy when its provider is replaced while it works', async () => {
   const written: string[] = [];
   await withClipboard({ writeText: async (text: string) => { written.push(text); } }, async () => {

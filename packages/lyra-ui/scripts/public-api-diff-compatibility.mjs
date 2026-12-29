@@ -1,4 +1,5 @@
 import { findTopLevelOpeningParen, sameValue } from './public-api-diff-entries.mjs';
+import { matchingIndex } from './public-api-diff-types.mjs';
 import {
   isFrameworkWriteOverrideWidening,
   isHeritageSpecialization,
@@ -456,9 +457,9 @@ function requiredInputMembers(baseline, current) {
       if (before[member] || after[`${member}:optional`].value || member.endsWith(':index:index')) continue;
       const method = /^(.*:method:)(.*)$/s.exec(member);
       const opening = method ? findTopLevelOpeningParen(method[2]) : -1;
-      // Another signature of a method that was there is compared as an overload.
-      if (opening > 0 && Object.keys(before).some((id) =>
-        id.startsWith(`${method[1]}${method[2].slice(0, opening + 1)}`))) continue;
+      // Only a path ending at the signature can be an overload. Its return members follow the closing parenthesis.
+      if (opening > 0 && matchingIndex(method[2], opening) === method[2].length - 1
+        && Object.keys(before).some((id) => id.startsWith(`${method[1]}${method[2].slice(0, opening + 1)}`))) continue;
       const parent = members.filter((other) => member.startsWith(`${other}:`))
         .reduce((longest, other) => (other.length > longest.length ? other : longest), '');
       // A member inside a new or replaced object is reported with that object.

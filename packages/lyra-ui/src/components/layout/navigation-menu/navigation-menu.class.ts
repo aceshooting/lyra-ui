@@ -1,4 +1,5 @@
 import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -554,7 +555,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     }
     let directionChanged = false;
     if (this.openItem !== undefined || this.indicator) {
-      const direction = this.effectiveDirection;
+      // Keep observing inherited direction changes while measuring the rendered list.
+      void this.effectiveDirection;
+      const direction = isRtl(this.listElement ?? this) ? 'rtl' : 'ltr';
       directionChanged = this.lastDirection !== undefined && direction !== this.lastDirection;
       this.lastDirection = direction;
     }
@@ -1012,12 +1015,11 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   };
 
   private handleBaseKey(event: KeyboardEvent, item: HTMLElement): void {
-    const rtl = this.effectiveDirection === 'rtl';
     switch (event.key) {
       case 'ArrowRight':
       case 'ArrowLeft': {
         event.preventDefault();
-        const forward = (event.key === 'ArrowRight') !== rtl;
+        const forward = (event.key === 'ArrowRight') !== isRtl(this.listElement ?? this);
         this.focusSibling(item, forward ? 1 : -1);
         return;
       }
@@ -1355,7 +1357,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     const navRect = nav.getBoundingClientRect();
     const trigger = base.getBoundingClientRect();
     const list = this.listElement;
-    const rtl = this.effectiveDirection === 'rtl';
+    const rtl = isRtl(nav);
     const bottom =
       this.panelAnchor === 'menu' && list ? list.getBoundingClientRect().bottom : trigger.bottom;
     const scale = layoutScale(nav);

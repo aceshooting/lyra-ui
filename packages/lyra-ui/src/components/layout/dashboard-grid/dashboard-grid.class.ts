@@ -2,6 +2,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
@@ -824,6 +825,10 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
 
   private cellFocusGeneration = 0;
 
+  private get gridRtl(): boolean {
+    return isRtl(this.renderRoot.querySelector('[part="base"]') ?? this);
+  }
+
   private onCellKeyDown(e: KeyboardEvent, cell: LyraDashboardCell): void {
     const owner = e.currentTarget as HTMLElement;
     if (e.composedPath()[0] !== owner || isHandledOrComposingKey(e)) return;
@@ -843,7 +848,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     const cells = this.sortedLayout;
     const index = cells.findIndex((c) => c.cellId === cell.cellId);
     if (index < 0) return;
-    const rtl = this.effectiveDirection === 'rtl';
+    const rtl = this.gridRtl;
     const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = rtl ? 'ArrowRight' : 'ArrowLeft';
     let next = index;
@@ -862,7 +867,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
 
   private keyboardMove(cell: LyraDashboardCell, key: string): boolean {
     if (!this.cellsDraggable || this.readonly || cell.locked) return false;
-    const rtlFlip = this.effectiveDirection === 'rtl' ? -1 : 1;
+    const rtlFlip = this.gridRtl ? -1 : 1;
     let dx = 0;
     let dy = 0;
     if (key === 'ArrowRight') dx = rtlFlip;
@@ -880,7 +885,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (!this.cellsResizable || this.readonly || cell.locked) return false;
     // Visual contract, matching keyboardMove(): the arrow pointing toward the growing inline-end
     // edge widens the cell, so under RTL ArrowLeft widens and ArrowRight narrows.
-    const rtlFlip = this.effectiveDirection === 'rtl' ? -1 : 1;
+    const rtlFlip = this.gridRtl ? -1 : 1;
     let dw = 0;
     let dh = 0;
     if (key === 'ArrowRight') dw = rtlFlip;
@@ -1193,7 +1198,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         },
       }),
       ownerWindow,
-      rtlFlip: this.effectiveDirection === 'rtl' ? -1 : 1,
+      rtlFlip: this.gridRtl ? -1 : 1,
       layout,
       spatialIndex: createDashboardSpatialIndex(layout, this.safeColumns),
     };
@@ -1344,7 +1349,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         },
       }),
       ownerWindow,
-      rtlFlip: this.effectiveDirection === 'rtl' ? -1 : 1,
+      rtlFlip: this.gridRtl ? -1 : 1,
       layout,
       spatialIndex: createDashboardSpatialIndex(layout, this.safeColumns),
     };

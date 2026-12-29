@@ -354,19 +354,25 @@ function scanMemberWriteReviews(text, markupTokens, contract, ignoredRanges) {
     const { upstreamTag, className, member } = review;
     if (!AUTO_CLASSIFICATIONS.has(contract.mappings.get(upstreamTag)?.classification)) return [];
     if (!new RegExp(`(?<![\\w-])${upstreamTag}(?![\\w-])|\\b${className}\\b`).test(text)) return [];
-    const openings = markupTokens.filter((token) => !token.closing);
-    const offsets = openings.filter((token) => token.tag === upstreamTag).flatMap((token) =>
-      boundTagAttributes(text, token)
-        .filter((attribute) => boundMemberName(attribute.rawName) === member && attribute.valueKind !== 'boolean')
-        .map((attribute) => attribute.nameStart));
-    const script = blankRanges(text, ignoredRanges);
+    const offsets = [];
+    const ignoredWrites = [...ignoredRanges];
+    for (const token of markupTokens) {
+      if (token.closing) continue;
+      const attributes = token.tag === upstreamTag ? boundTagAttributes(text, token) : parseTagAttributes(text, token);
+      for (const attribute of attributes) {
+        const { rawName, nameStart, nameEnd } = attribute;
+        // A binding name like .anchor is not a script write. Keep inline handlers and Lit expressions visible.
+        if (!rawName.startsWith('${')) ignoredWrites.push([nameStart, nameEnd]);
+        if (token.tag !== upstreamTag || rawName.startsWith('?') || boundMemberName(rawName) !== member) continue;
+        if (attribute.valueKind !== 'boolean' || isDynamicAttribute(attribute)) offsets.push(nameStart);
+      }
+    }
+    const script = blankRanges(text, ignoredWrites.sort((left, right) => left[0] - right[0]));
     const bracket = `(?<=[\\w$)\\]!])\\s*\\[\\s*(['"\`])${member}\\1\\s*\\]`;
     const write = new RegExp(`(?:\\.\\s*${member}|${bracket})\\s*=(?![=>])`, 'g');
     // Quoted examples are reported too: an apostrophe in text and a handler attribute look the same as a string.
     for (const match of script.matchAll(write)) {
-      const offset = match.index + match[0].search(/\S/);
-      const inTag = openings.some((token) => offset > token.start && offset < token.end);
-      if (!inTag) offsets.push(offset);
+      offsets.push(match.index + match[0].search(/\S/));
     }
     return offsets.map((offset) => ({ ...review, offset }));
   });

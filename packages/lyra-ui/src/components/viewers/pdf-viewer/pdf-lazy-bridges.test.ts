@@ -55,11 +55,9 @@ async function createSearchHarness() {
   const loadState: PdfLoadState = { kind: 'ready', doc, pageCount: 1 };
   const canvases = new Map<number, HTMLCanvasElement>();
   const layers = new Map<number, HTMLElement>();
-  const ready = new Map<number, Promise<void>>();
   const pages: PdfPages = {
     canvases,
     layers,
-    ready,
     textPending: () => false,
     jumpTimeout: () => 0,
     heightsSettled: async () => {},

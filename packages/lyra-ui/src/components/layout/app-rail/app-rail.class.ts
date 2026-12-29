@@ -6,6 +6,7 @@ import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write
 import { isModifiedLinkClick } from '../../../internal/key-guards.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { modalHostStyles } from '../../../internal/modal-host.styles.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import {
@@ -843,10 +844,16 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private readonly openWriteGuard = new VetoWriteGuard();
   private readonly widthWriteGuard = new VetoWriteGuard();
 
+  private get resizerDirection(): 'ltr' | 'rtl' {
+    // Stay subscribed to inherited direction changes, but measure the rail as CSS lays it out.
+    void this.effectiveDirection;
+    return isRtl(this) ? 'rtl' : 'ltr';
+  }
+
   // @renderController AppRailResizerController
   private readonly resizer = new AppRailResizerController(this, {
     placedAtEnd: () => this.placedAtEnd,
-    effectiveDirection: () => this.effectiveDirection,
+    effectiveDirection: () => this.resizerDirection,
     effectiveLocale: () => this.effectiveLocale,
     baseEl: () => this.baseEl,
     persistReady: () => this.persistReady,
@@ -1027,10 +1034,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.resizer.syncBaseWidth(this.peek.peeking);
     this.footprint.sync(this.publishFootprint, this._mode === 'mobile');
     if (this.resizer.observePosition()) return;
-    const resizerDirection = this.effectiveDirection;
     if (!this.resizer.positionObserverActive || changed.has('railWidth') || changed.has('frame') ||
         changed.has('mode') || changed.has('resizable') || changed.has('dir') ||
-        changed.has('placement') || resizerDirection !== this.resizer.lastResizerDirection) {
+        changed.has('placement') || this.resizerDirection !== this.resizer.lastResizerDirection) {
       this.resizer.syncPosition();
     }
   }

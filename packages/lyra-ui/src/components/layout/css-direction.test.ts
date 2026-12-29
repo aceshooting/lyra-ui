@@ -1,12 +1,16 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { press, tabButtons } from '../../../test/tab-group-fixtures.js';
 import { keydown } from '../../../test/split-panel-fixtures.js';
+import '../lr-app-rail.js';
+import '../lr-multi-split.js';
 import '../lr-scroller.js';
 import '../lr-split-panel.js';
 import '../lr-stepper.js';
 import '../lr-tab-group.js';
 import '../lr-tab-panel.js';
 import '../lr-tab.js';
+import type { LyraAppRail } from '../lr-app-rail.js';
+import type { LyraMultiSplit } from '../lr-multi-split.js';
 import type { LyraScroller } from '../lr-scroller.js';
 import type { LyraSplitPanel } from '../lr-split-panel.js';
 import type { LyraStepper } from '../lr-stepper.js';
@@ -16,6 +20,29 @@ import type { LyraTabGroup } from '../lr-tab-group.js';
 for (const [attribute, css] of [['rtl', 'ltr'], ['ltr', 'rtl']] as const) {
   describe(`dir="${attribute}" with direction: ${css}`, () => {
     const forward = css === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+
+    it('grows lr-app-rail towards its inline end', async () => {
+      const rail = await fixture<LyraAppRail>(html`<lr-app-rail dir=${attribute} style="direction:${css}"
+        force-mode="full" mobile-breakpoint="0px" resizable rail-width="240"></lr-app-rail>`);
+      await rail.updateComplete;
+      press(rail.shadowRoot!.querySelector<HTMLElement>('[part="resizer"]')!, forward);
+      expect(rail.railWidth).to.equal(248);
+    });
+
+    it('abandons a divider move when lr-multi-split changes direction during the request', async () => {
+      const split = await fixture<LyraMultiSplit>(html`<lr-multi-split dir=${attribute} style="direction:${css}">
+        <div>A</div><div>B</div>
+      </lr-multi-split>`);
+      await split.updateComplete;
+      const before = [...split.sizes];
+      split.addEventListener('lr-resize-request', () => { split.style.direction = attribute; }, { once: true });
+      const divider = split.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!;
+      press(divider, forward);
+      expect(split.style.direction).to.equal(attribute);
+      expect(split.sizes).to.deep.equal(before);
+      press(divider, forward);
+      expect(split.sizes[0]).to.be.lessThan(before[0]!);
+    });
 
     it('scrolls lr-scroller towards its end', async () => {
       const wrapper = await fixture<HTMLElement>(html`<div dir=${attribute}><lr-scroller controls style="inline-size:120px;direction:${css}">

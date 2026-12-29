@@ -193,7 +193,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     if (
       this.#panelsInitialized &&
       normalized !== 'multiple' &&
-      (!this.#reconcileExpandedPanels(false, normalized) || this.#hasSecondExpandedPanel() ||
+      (!this.#reconcileExpandedPanels(false, normalized, write) || this.#hasSecondExpandedPanel() ||
         write !== this.#modeWrites)
     ) {
       // Reflect the still-authoritative old value after an attribute write whose required policy
@@ -366,7 +366,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     return [...this.panels].filter((panel) => panel === source || (panel.expanded && this.#isLiveMember(panel))).length > 1;
   }
 
-  #reconcileExpandedPanels(silent = false, mode = this.mode): boolean {
+  #reconcileExpandedPanels(silent = false, mode = this.mode, write?: number): boolean {
     if (mode === 'multiple') return true;
     let foundExpanded = false;
     for (const panel of this.panels) {
@@ -378,7 +378,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
       const reconciled = silent
         ? this.#performPanelState(panel, false)
         : this.#requestCollapse(panel);
-      if (!reconciled) return false;
+      // A newer mode write ends this pass before it can close another item.
+      if (!reconciled || (write === undefined ? this.mode === 'multiple' : write !== this.#modeWrites)) return false;
     }
     return true;
   }
@@ -551,7 +552,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   #collapseSiblings(source: LyraAccordionItem): boolean {
     for (const panel of this.panels) {
       if (panel === source || !panel.expanded || !this.#isLiveMember(panel)) continue;
-      if (!this.#requestCollapse(panel)) return false;
+      const collapsed = this.#requestCollapse(panel);
+      if (this.mode === 'multiple') return true;
+      if (!collapsed) return false;
     }
     return !this.#hasSecondExpandedPanel(source);
   }

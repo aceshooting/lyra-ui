@@ -327,13 +327,15 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     return Boolean(selection && !selection.isCollapsed && selection.containsNode(this, true));
   }
 
-  /** Whether a control inside this card owns the event. A nested `actionable` card is one all over:
-   *  a press on its content is not on its button. */
+  /** A nested card owns presses on its content even when its button or link is a sibling. */
   private aimsAtNestedControl(event: Event): boolean {
     if (containsNestedInteractive(event, event.currentTarget)) return true;
     const path = event.composedPath();
-    return path.slice(0, path.indexOf(event.currentTarget!)).some((node) =>
-      isElementNode(node) && node.localName === this.localName && (node as LyraCard).actionable);
+    return path.slice(0, path.indexOf(event.currentTarget!)).some((node) => {
+      if (!isElementNode(node) || node.localName !== this.localName) return false;
+      const card = node as LyraCard;
+      return card.actionable || safeLinkHref(card.href) !== null;
+    });
   }
 
   /**

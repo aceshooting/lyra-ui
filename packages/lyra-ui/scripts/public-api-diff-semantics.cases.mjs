@@ -525,3 +525,14 @@ test('retaining shared dependencies permits optional fields but still detects a 
   assert.equal(bump(snapshot(''), snapshot('label?: string;')), 'minor');
   assert.equal(bump(snapshot(''), snapshot('label?: string;', 'number')), 'major');
 });
+
+test('distinguishes required fields returned by a supplied method from a new overload', () => {
+  const provider = (members) => packageFixture({
+    'dist/sample.d.ts': `export interface Provider { ${members} }
+      export declare function register(provider: Provider): void;`,
+  });
+  const original = provider('load(): { name: string };');
+  assert.equal(bump(original, provider('load(): { name: string; size: number };')), 'major');
+  assert.equal(bump(original, provider('load(): { name: string; size?: number };')), 'minor');
+  assert.equal(bump(original, provider('load(): { name: string }; load(key: string): { name: string };')), 'minor');
+});

@@ -77,6 +77,29 @@ describe('horizontal scroll position', () => {
     return el;
   }
 
+  for (const change of ['a move', 'an empty source', 'a source error'] as const) {
+    it(`renders the visible columns after ${change}`, async () => {
+      const source = { ...dataSource };
+      const el = await scrolled(html`<lr-csv-viewer .dataSource=${source}></lr-csv-viewer>`);
+      if (change === 'a move') {
+        const parent = el.parentNode!;
+        el.remove();
+        parent.appendChild(el);
+      } else {
+        Object.assign(source, { revision: 2, columnCount: change === 'an empty source' ? 0 : -1 });
+        el.requestUpdate();
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelectorAll('[part="sheet"]').length).to.equal(0);
+        Object.assign(source, { revision: 3, columnCount: fields.length });
+        el.requestUpdate();
+      }
+      await el.updateComplete;
+      const column = scrollerOf(el).scrollLeft === 0 ? 1 : 61;
+      await waitUntil(() => cell(el, column) === `Cell ${column}`, 'visible cells after the scrollport returns');
+      expect(header(el, column)?.textContent?.trim()).to.equal(`Field ${column}`);
+    });
+  }
+
   const renamed = [fields, values.map((value) => `New ${value}`)];
   for (const [name, content, change, prefix] of [
     ['an ignored address beside a workbook', html`<lr-spreadsheet-viewer .workbook=${workbook}></lr-spreadsheet-viewer>`, { src: 'https://example.test/ignored.xlsx' }, ''],

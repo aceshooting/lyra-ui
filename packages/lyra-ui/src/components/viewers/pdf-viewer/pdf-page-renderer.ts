@@ -81,7 +81,6 @@ export interface PdfPages {
   showPage(page: number): Promise<boolean>;
   readonly canvases: Map<number, HTMLCanvasElement>;
   readonly layers: Map<number, HTMLElement>;
-  readonly ready: Map<number, Promise<void>>;
   /** See `PdfPageRenderer.textPending()`. */
   textPending(page: number): boolean;
   /** How long a jump may wait for its target. */
@@ -187,7 +186,6 @@ export class PdfPageRenderer {
     this.#tasks.delete(pageNumber);
     this.#textLayers.get(pageNumber)?.cancel();
     this.#textLayers.delete(pageNumber);
-    this.pages.ready.delete(pageNumber);
     this.#renderedPages.delete(canvas);
     releaseCanvasBackingStore(canvas);
     this.#renderedCanvasPages.delete(pageNumber);
@@ -283,7 +281,6 @@ export class PdfPageRenderer {
     this.#textLayers.clear();
     this.#renderedCanvasPages.clear();
     this.#evictedPages.clear();
-    this.pages.ready.clear();
     this.#pendingText.clear();
     this.thumbnailTasks.clear();
     this.thumbnailVersions.clear();
@@ -306,7 +303,6 @@ export class PdfPageRenderer {
     this.fallbacks.clear();
     this.failures.clear();
     this.pages.layers.clear();
-    this.pages.ready.clear();
     this.thumbnailTasks.clear();
     this.thumbnailVersions.clear();
   }
@@ -617,7 +613,6 @@ export class PdfPageRenderer {
     const settled = runtimeReady
       ? Promise.all([renderPromise, runtimeReady.catch(() => undefined)]).then(() => undefined)
       : renderPromise;
-    this.pages.ready.set(pageNumber, settled);
     await settled;
     if (current()) {
       this.#markTextRunParts(container);
@@ -680,7 +675,6 @@ export class PdfPageRenderer {
       this.layers.invalidateTextLayer(pageNumber);
       this.#textLayers.get(pageNumber)?.cancel();
       this.#textLayers.delete(pageNumber);
-      this.pages.ready.delete(pageNumber);
       this.layers.releaseHighlights(pageNumber);
     },
   );

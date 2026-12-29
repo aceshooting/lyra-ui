@@ -190,7 +190,7 @@ export class PanelEditController {
       const rescued = this.renderToolbarContents(ctx, bar, target, active);
       if (rescued) rescueButton = rescued;
       const host = record.childMount ?? record.element;
-      if (bar.parentNode !== host) host.prepend(bar);
+      if (bar.parentNode !== host) Element.prototype.prepend.call(host, bar);
     }
     this.lastTargetOrder = targetOrder;
 

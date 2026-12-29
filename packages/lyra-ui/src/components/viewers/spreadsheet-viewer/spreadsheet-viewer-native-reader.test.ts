@@ -141,6 +141,24 @@ describe('lr-spreadsheet-viewer built-in .xlsx reader', () => {
     });
   }
 
+  it('checks both limits when the sheet starts below the rows read by SheetJS', async () => {
+    for (const end of ['D8', 'G6']) {
+      const sheet: XLSX.WorkSheet = { '!ref': `C5:${end}`, C5: { t: 's', v: 'Name' }, [end]: { t: 'n', v: 1 } };
+      const book = { SheetNames: ['Sales'], Sheets: { Sales: sheet } };
+      const { el } = await viewer({ sheetJs: true, native: true, maxRows: 3 });
+      el.maxColumns = 3;
+      const restore = serve(new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer));
+      try {
+        const failed = oneEvent(el, 'lr-render-error');
+        el.src = 'https://example.test/offset.xlsx';
+        const event = await failed as CustomEvent<{ error: unknown }>;
+        expect(event.detail.error instanceof LyraResourceLimitError, end).to.equal(true);
+      } finally {
+        restore();
+      }
+    }
+  });
+
   it('re-runs a search issued while the built-in reader is loading', async () => {
     const { el } = await viewer({ sheetJs: false, native: true });
     const seams = el as unknown as ReaderSeams;

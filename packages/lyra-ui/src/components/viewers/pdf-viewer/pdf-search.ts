@@ -412,13 +412,15 @@ export class PdfSearch {
     const ready = this.pages.currentDocument();
     const current = (): boolean => generation === this.#generation && this.pages.currentDocument() === ready;
     if (!(await this.pages.showPage(match.page)) || !current()) return;
-    // Avoid painting an empty layer before its content arrives.
-    await this.pages.ready.get(match.page);
-    if (!current()) return;
+    // The canvas mounts before the text layer starts. Follow the current render even if zoom replaces it.
+    await this.#waitWhile(
+      () => this.pages.textPending(match.page), () => current() && request.current, Date.now() + this.pages.jumpTimeout(),
+    );
+    if (!current() || this.pages.textPending(match.page)) return;
     this.#repaintMountedSearchPages(match.page);
     const active = (): DOMRect | undefined =>
       this.pages.layers.get(match.page)?.querySelector('mark[part~="search-match-active"]')?.getClientRects()[0];
-    if (!active()) return;
+    if (!request.current || !active()) return;
     await this.pages.heightsSettled();
     if (!current() || !request.current) return;
     const viewport = virtualListScrollContainer(this.host);

@@ -3,6 +3,7 @@ import "../../lr-card.js";
 import "../../lr-button.js";
 import type { LyraCard } from "../../lr-card.js";
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { roundedCenterOf } from '../../../../test/geometry.js';
 import { base } from '../../../../test/card-fixtures.js';
 
 describe("lr-card", () => {
@@ -184,6 +185,34 @@ describe("lr-card", () => {
       await waitUntil(() => downloads === 1);
       expect(capturedByCard).to.equal(false);
       expect(cardActivations).to.equal(0);
+    } finally { await resetMouse(); }
+  });
+
+  it('leaves a middle click with the inner linked card and ignores its content when disabled', async () => {
+    const outer = await fixture<LyraCard>(html`
+      <lr-card href="#outer"><lr-card href="#inner"><span>Inner</span></lr-card></lr-card>
+    `);
+    const inner = outer.querySelector('lr-card')!;
+    await inner.updateComplete;
+    const content = inner.querySelector('span')!;
+    const clicks: string[] = [];
+    for (const card of [outer, inner]) {
+      const link = card.shadowRoot!.querySelector('a')!;
+      for (const type of ['auxclick', 'click']) {
+        link.addEventListener(type, event => {
+          event.preventDefault();
+          clicks.push(link.hash);
+        });
+      }
+    }
+    try {
+      await sendMouse({ type: 'click', button: 'middle', position: roundedCenterOf(content) });
+      await waitUntil(() => clicks.length > 0);
+      expect(clicks).to.deep.equal(['#inner']);
+      inner.disabled = true;
+      await inner.updateComplete;
+      content.click();
+      expect(clicks).to.deep.equal(['#inner']);
     } finally { await resetMouse(); }
   });
 

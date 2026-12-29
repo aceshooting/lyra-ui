@@ -6,6 +6,7 @@ import { firstFormControlFocusTarget } from './form-control-focus-target.js';
 import { collectFocusableElements } from './focus-navigation.js';
 import { keyEventOwnedByInnerControl } from './hotkey.js';
 import { getActiveNativeModal } from './native-modal-context.js';
+import { leaseTabIndex } from './tab-index-lease.js';
 import { headingText, visibleText } from './visible-text.js';
 
 const SHADOWED = [
@@ -46,6 +47,17 @@ describe('page walks past a form whose controls are named like DOM members', () 
     expect(headingText(heading)).to.contain('Shipping details');
     form.setAttribute('aria-hidden', 'true');
     expect(isAccessibilityVisible(form)).to.equal(false);
+  });
+
+  it('recognizes the form’s authored tab stop before and during toolbar management', async () => {
+    const form = await shadowedForm();
+    form.tabIndex = 0;
+    const lease = leaseTabIndex();
+    expect(lease.hasAuthored(form)).to.equal(true);
+    lease.set(form, -1);
+    expect(lease.hasAuthored(form)).to.equal(true);
+    lease.release();
+    expect(form.tabIndex).to.equal(0);
   });
 
   it('finds the first focus target and the owner of a key', async () => {

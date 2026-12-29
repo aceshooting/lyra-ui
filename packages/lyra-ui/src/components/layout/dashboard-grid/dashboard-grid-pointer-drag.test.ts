@@ -1013,3 +1013,24 @@ it('keeps the collision outline on a cell under the pointer', async () => {
     await resetMouse();
   }
 });
+
+it('moves and resizes toward the CSS inline end with both arrows and dragging', async () => {
+  const grid = await fixture<LyraDashboardGrid>(html`
+    <lr-dashboard-grid dir="ltr" style="direction:rtl;inline-size:720px;max-inline-size:none" columns="4" gap="0"
+      cells-draggable cells-resizable .layout=${[{ cellId: 'a', x: 0, y: 0, w: 1, h: 1 }]}></lr-dashboard-grid>
+  `);
+  const cell = grid.shadowRoot!.querySelector<HTMLElement>('[part="cell"]')!;
+  const changes: number[][] = [];
+  grid.addEventListener('lr-layout-change', (event) => {
+    const { x, w } = event.detail.layout[0]!;
+    changes.push([x, w]);
+  });
+  for (const shiftKey of [false, true]) {
+    cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, shiftKey, bubbles: true }));
+    const target = shiftKey ? cell.querySelector<HTMLElement>('[part="resize-handle"]')! : cell;
+    target.dispatchEvent(new PointerEvent('pointerdown', { isPrimary: true, pointerId: 31, bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 31, clientX: -180 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 31, clientX: -180 }));
+  }
+  expect(changes).to.deep.equal([[1, 1], [1, 1], [0, 2], [0, 2]]);
+});

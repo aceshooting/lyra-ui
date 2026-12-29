@@ -4,7 +4,7 @@ import { own, ownDataProperty } from './json-bytes.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { admittedNumberFormatter, formattingLocale } from './catalogs/number-format.js';
 import type { QueryReading } from './query-runs.js';
-import type { RenderedNode } from './rendered-node.js';
+import { memberOf, type RenderedNode } from './rendered-node.js';
 import type { LyraGenSurfaceState } from './runtime.js';
 import type {
   JsonValue,
@@ -175,8 +175,8 @@ export class RevisionSettlement {
 function matchesComposedAncestor(element: Element | null, selector: string): boolean {
   let current: Element | null = element;
   while (current) {
-    if (current.closest(selector)) return true;
-    const root = current.getRootNode();
+    if (Element.prototype.closest.call(current, selector)) return true;
+    const root = Node.prototype.getRootNode.call(current);
     current = root && root !== current && 'host' in root ? (root as ShadowRoot).host : null;
   }
   return false;
@@ -423,9 +423,10 @@ export function admissibleExportIds(root: LyraGenNode): LyraGenNode {
 /** The text of an element without the parts that are hidden from assistive technology. */
 function exposedText(element: Element): string {
   let text = '';
-  for (const child of element.childNodes) {
-    if (child.nodeType === 3) text += child.textContent;
-    else if (child.nodeType === 1 && !(child as Element).matches('[hidden], [aria-hidden="true"]')) text += exposedText(child as Element);
+  for (const child of memberOf(element, 'childNodes')) {
+    const type = memberOf(child, 'nodeType');
+    if (type === 3) text += child.textContent;
+    else if (type === 1 && !Element.prototype.matches.call(child, '[hidden], [aria-hidden="true"]')) text += exposedText(child as Element);
   }
   return text;
 }

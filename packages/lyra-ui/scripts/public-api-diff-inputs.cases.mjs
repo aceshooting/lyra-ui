@@ -41,6 +41,21 @@ test('a new required member is breaking exactly where the application creates th
   ]) assert.equal(requiredMember(`${item} ${use}`), bump, use);
 });
 
+test('a mixin exposes inputs of its base and writable members, not read-only results', () => {
+  for (const [base, mixin, bump] of [
+    ['apply(item: Item): void;', '', 'major'],
+    ['', 'items: readonly Item[];', 'major'],
+    ['', 'set value(next: T | null);', 'major'],
+    ['', 'readonly value: T; read(): Item;', 'minor'],
+  ]) {
+    assert.equal(requiredMember(`export interface Item { a: string; NEW }
+      declare class Base { ${base} }
+      interface Mixin<T> { ${mixin} }
+      declare const Sample_base: typeof Base & (new (...args: any[]) => Mixin<Item>);
+      export declare class Sample extends Sample_base {}`), bump, base || mixin);
+  }
+});
+
 test('a new event in an event map is an addition', () => {
   const map = "export interface SampleEventMap { 'lr-a': CustomEvent<string>; NEW }";
   for (const use of [

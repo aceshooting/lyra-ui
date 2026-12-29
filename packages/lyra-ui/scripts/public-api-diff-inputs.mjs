@@ -19,31 +19,38 @@ const CONTAINERS = new Set(['Array', 'ReadonlyArray', 'Record', 'Map', 'Readonly
 export function inputDeclarations(graph, roots) {
   const inputs = new Map();
   const visited = new Set();
-  /** The constraints of the type parameters in scope, by name. */
+  /** Type parameter constraints or mixin arguments in their original scope, by name. */
   let constraints = new Map();
 
-  const visitDeclaration = (resolved, input, depth = 0) => {
+  // The return of a mixin constructor acts like the class instance. Only writable
+  // properties and method parameters accept values from the application.
+  const instance = 'instance';
+  const visitDeclaration = (resolved, input, depth = 0, binding) => {
     const identity = declarationIdentity(resolved);
-    const key = `${identity}:${input}:${depth}`;
+    const key = `${identity}:${input}:${depth}` + (binding ? `:${binding.owner.module.file}:${nodePositionKey(binding.args)}` : '');
     if (visited.has(key)) return;
     visited.add(key);
     const outer = constraints;
     for (const { node } of resolved.records) {
       constraints = withTypeParameters(new Map(), node);
+      if (binding) {
+        const parameters = [...constraints.keys()];
+        binding.args.params.forEach((arg, i) => constraints.set(parameters[i], { arg, owner: binding.owner, outer }));
+      }
       if (node.type === 'TSInterfaceDeclaration') {
-        if (input && depth === 0) inputs.set(identity, resolved);
+        if (input === true && depth === 0) inputs.set(identity, resolved);
         visit(node.body?.body, resolved, input, inside(depth));
         for (const base of node.extends ?? []) {
           visit({ type: 'TSTypeReference', typeName: base.expression, typeArguments: base.typeArguments },
             resolved, input, depth);
         }
       } else if (node.type === 'TSTypeAliasDeclaration') {
-        if (input && depth === 0) inputs.set(identity, resolved);
+        if (input === true && depth === 0) inputs.set(identity, resolved);
         visit(node.typeAnnotation, resolved, input, depth);
       } else if (node.type === 'ClassDeclaration') {
         visit(node.body?.body, resolved, false);
-        visitReference(entityNameParts(node.superClass).join('.'), resolved, false);
-      } else if (node.type === 'VariableDeclarator') visit(node.id?.typeAnnotation, resolved, false);
+        visitReference(entityNameParts(node.superClass).join('.'), resolved, instance);
+      } else if (node.type === 'VariableDeclarator') visit(node.id?.typeAnnotation, resolved, input);
       else visit(node, resolved, false);
     }
     constraints = outer;
@@ -70,6 +77,7 @@ export function inputDeclarations(graph, roots) {
       return;
     }
     if (!node || typeof node !== 'object') return;
+    const binding = input === instance && node.typeArguments ? { owner, args: node.typeArguments } : undefined;
     switch (node.type) {
       case 'TSTypeReference': {
         const args = node.typeArguments?.params;
@@ -77,13 +85,15 @@ export function inputDeclarations(graph, roots) {
         if (owner.module.binderNames.has(nodePositionKey(leftmostEntityIdentifier(node.typeName)))) {
           // A value of a type parameter must satisfy its constraint, which may name the parameter again.
           const outer = constraints;
-          constraints = new Map([...outer].filter(([parameter]) => parameter !== name));
-          visit(outer.get(name), owner, input, depth);
+          const parameter = outer.get(name);
+          constraints = parameter?.outer ?? new Map([...outer].filter(([key]) => key !== name));
+          visit(parameter?.arg ?? parameter, parameter?.owner ?? owner, input, depth);
           constraints = outer;
           return;
         }
         const known = resolveTypeDependencies(graph, owner, name);
-        for (const { resolved } of known) visitDeclaration(resolved, input, depth);
+        for (const { resolved } of known) visitDeclaration(resolved, input, depth, binding);
+        if (binding) return;
         // The browser or the component creates an event, whatever takes it as a parameter.
         const argumentIsInput = input && (known.length > 0 || name !== 'CustomEvent');
         const builtIn = known.length === 0;
@@ -96,7 +106,8 @@ export function inputDeclarations(graph, roots) {
         for (const { resolved } of resolveImportTypeDependencies(graph, owner.module, {
           source: node.source?.value,
           qualifier: entityNameParts(node.qualifier),
-        })) visitDeclaration(resolved, input, depth);
+        })) visitDeclaration(resolved, input, depth, binding);
+        if (binding) return;
         visit(node.typeArguments?.params, owner, input);
         return;
       case 'TSFunctionType':
@@ -106,7 +117,8 @@ export function inputDeclarations(graph, roots) {
       case 'TSConstructSignatureDeclaration':
       case 'TSDeclareFunction':
       case 'FunctionDeclaration':
-        visitCallable(node, owner, input);
+        if (input === instance && node.type === 'TSConstructorType') visit(node.returnType, owner, instance);
+        visitCallable(node, owner, input === true);
         return;
       case 'MethodDefinition':
       case 'TSAbstractMethodDefinition':
@@ -121,7 +133,7 @@ export function inputDeclarations(graph, roots) {
         return;
       case 'TSPropertySignature':
       case 'TSIndexSignature':
-        visit(node.typeAnnotation, owner, input, depth);
+        visit(node.typeAnnotation, owner, input === instance ? !node.readonly : input, depth);
         return;
       case 'TSParameterProperty':
         visit(node.parameter, owner, input);
@@ -143,6 +155,7 @@ export function inputDeclarations(graph, roots) {
         visit(node.typeAnnotation, owner, input, inside(depth));
         return;
       case 'TSTypeQuery':
+        if (input === instance) visitReference(entityNameParts(node.exprName).join('.'), owner, instance);
         return;
       default:
         // Annotations, unions, intersections and parameter names, then the contents of arrays, tuples and literals.

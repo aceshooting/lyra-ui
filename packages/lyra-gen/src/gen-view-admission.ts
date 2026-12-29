@@ -396,6 +396,6 @@ export function resetFormState(
   const visit = (node: LyraGenNode): void => { resetIds.add(node.id); node.children?.forEach(visit); };
   visit(form.node);
   // The native reset gave each unbound field its element's default; the next render brings back the authored value.
-  for (const record of host.nodes.values()) if (form.element.contains(record.element)) record.readerChanged?.clear();
+  for (const record of host.nodes.values()) if (Node.prototype.contains.call(form.element, record.element)) record.readerChanged?.clear();
   return resetOwnedState(host, nodeId, (_pointer, ownerId) => resetIds.has(ownerId), true, base ?? host.localState, bindings ?? host.bindingState);
 }

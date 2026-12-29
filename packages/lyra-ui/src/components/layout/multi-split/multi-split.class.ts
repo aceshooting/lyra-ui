@@ -26,6 +26,7 @@ import {
 import { MultiSplitCollapseController } from './multi-split-collapse-controller.js';
 import { MultiSplitSizingEngine } from './multi-split-sizing.js';
 import { MultiSplitResizeController } from './multi-split-resize.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -590,7 +591,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     currentLightPanels: () => this.#membership.currentLightPanels(),
     samePanelSequence: (next) => this.#membership.samePanelSequence(next),
     effectiveOrientation: () => this.effectiveOrientation,
-    effectiveDirection: () => this.effectiveDirection,
+    effectiveDirection: () => isRtl(this) ? 'rtl' : 'ltr',
     effectiveLocale: () => this.effectiveLocale,
     localize: (key, fallback, values) => this.localize(key, fallback, values),
     collapsingIndex: () => this.collapseCtrl.collapsingIndex,

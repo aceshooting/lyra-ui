@@ -849,6 +849,15 @@ test('a write of anchor on wa-popover is reported, because a virtual element bel
   const checked = buildMigrationContract(checkedInventory, { compatibilityContext: checkedCompatibilityContext });
   for (const [file, input, reports] of [
     ['app.ts', 'html`<wa-popover .anchor=${point}></wa-popover>`;', 1],
+    ['app.ts', 'html`<wa-button @click=${(e) => { p.anchor = point(e); }}>Move</wa-button><wa-popover></wa-popover>`;', 1],
+    ['app.html', '<wa-popover id="p"></wa-popover><wa-button onclick="p.anchor = v">Move</wa-button>', 1],
+    ['app.vue', '<template><wa-button @click="p.anchor = point">Move</wa-button><wa-popover /></template>', 1],
+    ['app.jsx', 'const view = <><wa-button onClick={() => { p.anchor = point; }}>Move</wa-button><wa-popover /></>;', 1],
+    ['app.html', `<sl-button onclick="p['anchor'] = v">Move</sl-button><wa-popover anchor></wa-popover>`, 1],
+    ['app.vue', '<wa-popover :anchor /><wa-popover v-bind:anchor /><wa-popover .anchor />', 3],
+    ['app.svelte', '<wa-popover bind:anchor /><wa-popover {anchor} />', 2],
+    ['app.html', '<wa-popover anchor></wa-popover>', 0],
+    ['app.ts', 'html`<wa-popover ?anchor=${flag}></wa-popover>`;', 0],
     ['app.vue', '<template><wa-popover :anchor="point"></wa-popover></template>', 1],
     ['app.jsx', 'const view = <wa-popover anchor={point} />;', 1],
     ['app.ts', "const popover = document.querySelector('wa-popover');\npopover.anchor = point;", 1],

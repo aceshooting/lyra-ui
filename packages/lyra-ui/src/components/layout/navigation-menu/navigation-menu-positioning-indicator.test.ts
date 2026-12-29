@@ -723,3 +723,20 @@ describe('<lr-navigation-menu> collapse', () => {
     expect(part(menu, 'toggle-label')!.textContent?.trim()).to.equal('Sections');
   });
 });
+
+it('follows CSS direction for arrow navigation and the open trigger indicator', async () => {
+  const menu = await menuFixture(html`<lr-navigation-menu indicator dir="ltr" style="direction:rtl"
+    mobile-breakpoint="0">${items()}</lr-navigation-menu>`);
+  const products = item(menu, 'products');
+  await focusByKeyboard(base(item(menu, 'resources')));
+  await sendKeys({ press: 'ArrowRight' });
+  expect(activePart(products)).to.contain('base');
+  products.open = true;
+  await waitPlaced(products);
+  const indicator = part(menu, 'indicator')!;
+  await waitUntil(() => {
+    const rect = indicator.getBoundingClientRect();
+    const trigger = base(products).getBoundingClientRect();
+    return Math.abs(rect.right - trigger.right) <= 1 && Math.abs(rect.width - trigger.width) <= 1;
+  }, 'indicator did not align with the trigger in the RTL layout');
+});

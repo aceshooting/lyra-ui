@@ -1,4 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../lyra-ui/test/announcements.js';
+import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { initialCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { LyraGenStateChange } from '../../src/gen-view.class.js';
@@ -34,6 +36,37 @@ async function proposal(element: LyraGenViewElement, run: () => void): Promise<L
 const dashboard: LyraGenNode = { id: 'root', type: 'stack', children: [field('a', 'Default A'), field('b', 'Default B')] };
 
 describe('generated view state reset', () => {
+  it('renders, updates and resets a live form whose field names also name DOM members', async () => {
+    const names = [
+      'appendChild', 'part', 'matches', 'reset', 'contains', 'firstChild', 'childNodes', 'nextSibling', 'nodeType',
+      'removeChild', 'insertBefore', 'dataset', 'localName', 'setAttribute', 'removeAttribute', 'getAttribute',
+      'closest', 'hasAttribute', 'getRootNode', 'querySelectorAll', 'shadowRoot', 'reportValidity', 'ariaLabel',
+    ];
+    const fields = names.map(name => field(name, 'Original'));
+    const revision = (updated: boolean): LyraGenView => view({
+      id: 'root', type: 'stack', a11y: { live: 'polite' }, children: [
+        ...(updated ? [] : [field('before', '')]),
+        { id: 'form', type: 'form', props: { ariaLabel: updated ? 'Contact' : 'Details' }, a11y: { description: 'Details' },
+          children: [...fields, { id: updated ? 'new' : 'old', type: 'text', text: updated ? 'Details updated' : 'Details' }] },
+      ],
+    });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${initialCatalog} .document=${revision(false)}></lr-gen-view>`);
+    expect((await element.whenSettled()).outcome).to.equal('ready');
+    const form = node(element, 'form');
+    await focusByKeyboard(node(element, 'before'));
+    element.document = { ...revision(true), revision: 1 };
+    expect((await element.whenSettled(1)).outcome).to.equal('ready');
+    expect(node(element, 'form') === form).to.equal(true);
+    expect(Element.prototype.getAttribute.call(form, 'aria-label')).to.equal('Contact');
+    expect(sinkTexts()).to.include('Details updated');
+    expect(element.shadowRoot!.activeElement === node(element, 'appendChild')).to.equal(true);
+    await edit(element, 'reset', 'Edited');
+    expect(form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))).to.equal(false);
+    const result = await proposal(element, () => element.reset());
+    expect(result.nodeId).to.equal('form');
+    expect(names.map(name => node(element, name).value)).to.deep.equal(names.map(() => 'Original'));
+  });
+
   it('reset() restores bound controls outside any form', async () => {
     const element = await mounted(dashboard);
     await edit(element, 'a', 'Edited A');

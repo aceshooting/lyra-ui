@@ -12,7 +12,7 @@ function startOf(el: LyraCarousel, slide: HTMLElement): number {
   const view = viewportOf(el).getBoundingClientRect();
   const box = slide.getBoundingClientRect();
   if (el.orientation === 'vertical') return (box.top - view.top) / view.height;
-  return (getComputedStyle(el).direction === 'rtl' ? view.right - box.right : box.left - view.left) / view.width;
+  return (getComputedStyle(viewportOf(el)).direction === 'rtl' ? view.right - box.right : box.left - view.left) / view.width;
 }
 /** Waits until slide `index` starts the page and `wrapped` slides stand behind the last one. */
 async function atRest(el: LyraCarousel, index: number, wrapped: number): Promise<void> {
@@ -61,6 +61,29 @@ for (const [name, slides, dir, orientation] of [
     expect(first.hasAttribute('data-carousel-wrapped')).to.equal(false);
   });
 }
+
+it('stops copying at the first slide that cannot be copied from each end', async () => {
+  const el = await fixture<LyraCarousel>(html`<lr-carousel loop slides-per-page="4">
+    <div>A</div><div>B</div><lr-carousel-item>C</lr-carousel-item><div>D</div><div>E</div>
+  </lr-carousel>`);
+  const copies = (side: string) => [...el.shadowRoot!.querySelectorAll(`[data-carousel-clone="${side}"]`)]
+    .map(slide => slide.textContent);
+  expect(copies('before')).to.deep.equal(['D', 'E']);
+  expect(copies('after')).to.deep.equal(['A', 'B']);
+});
+
+it('aligns wrapped slides and arrow keys with the scroll container direction', async () => {
+  const el = await fixture<LyraCarousel>(html`<lr-carousel dir="ltr" loop slides-per-page="2"
+    style="inline-size:400px;block-size:240px;--slide-gap:0px">${items()}</lr-carousel>`);
+  await atRest(el, 0, 0);
+  const viewport = viewportOf(el);
+  viewport.style.direction = 'rtl';
+  el.goToSlide(2, 'instant');
+  await atRest(el, 2, 1);
+  expect(startOf(el, slidesOf(el)[0]!)).to.be.closeTo(0.5, 0.02);
+  viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  expect(el.currentSlide).to.equal(1);
+});
 
 /** The part of the viewport that slides or visible copies cover, 0 to 1. */
 function covered(el: LyraCarousel): number {

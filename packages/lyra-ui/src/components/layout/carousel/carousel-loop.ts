@@ -84,8 +84,8 @@ function prepareLoopClone(
 }
 
 /**
- * Appends copies of the last `count` slides to `before` and of the first `count` slides to
- * `after`, in slide order, skipping any slide {@link prepareLoopClone} declines.
+ * Copy up to `count` slides from each end in slide order. Stop at the first slide that cannot
+ * be copied so the track never skips a slide at the loop boundary.
  */
 export function appendLoopClones(
   before: HTMLElement,
@@ -93,13 +93,15 @@ export function appendLoopClones(
   slides: readonly HTMLElement[],
   count: number
 ): void {
-  for (let index = slides.length - count; index < slides.length; index += 1) {
+  for (let index = slides.length - 1; index >= slides.length - count; index -= 1) {
     const clone = prepareLoopClone(slides[index]!, index, 'before');
-    if (clone) before.append(clone);
+    if (!clone) break;
+    before.prepend(clone);
   }
   for (let index = 0; index < count; index += 1) {
     const clone = prepareLoopClone(slides[index]!, index, 'after');
-    if (clone) after.append(clone);
+    if (!clone) break;
+    after.append(clone);
   }
 }
 

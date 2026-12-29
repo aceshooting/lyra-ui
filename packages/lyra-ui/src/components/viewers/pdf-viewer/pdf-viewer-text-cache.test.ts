@@ -121,7 +121,6 @@ function createDirectPages(
   const pages: PdfPages = {
     canvases: new Map(),
     layers,
-    ready: new Map(),
     textPending: () => false,
     jumpTimeout: () => 0,
     heightsSettled: async () => {},

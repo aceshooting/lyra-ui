@@ -315,7 +315,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
    *  so the update for a source assigned just before it does not retire the new copy. */
   private retireFormerSource(): void {
     const { value, from, feedbackSource } = this;
-    const changed = feedbackSource?.value !== value || feedbackSource.from !== from;
+    const changed = !feedbackSource || feedbackSource.value !== value || feedbackSource.from !== from;
     if (changed) this.feedbackSource = { value, from };
     if (this.hasUpdated && (
       changed || (this.pendingProvider !== undefined && this.pendingProvider !== this.valueProvider)

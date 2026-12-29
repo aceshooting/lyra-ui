@@ -61,15 +61,15 @@ describe("search", () => {
     });
   }
 
-  const openTallPage = async (first: number, step: number, motion: string) => {
+  const openTallPage = async (first: number, step: number, motion: string, target = 1, holdText?: Promise<void>) => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="300px" data-lr-motion=${motion}></lr-pdf-viewer>`);
     const items = ['needle', 'hay', 'needle'].map((str) => ({ str, hasEOL: false }));
-    const page = {
-      ...fakePage(1),
+    const page = (pageNumber: number) => ({
+      ...fakePage(pageNumber),
       getViewport: ({ scale = 1 }: { scale?: number } = {}) => ({ width: 200 * scale, height: 842 * scale, scale }),
-      streamTextContent: () => fakeTextContentStream(items),
-    };
-    installFakeLoader(el, { numPages: 1, getPage: () => Promise.resolve(page) } as unknown as ReturnType<typeof fakeDocument>);
+      streamTextContent: () => fakeTextContentStream(pageNumber === target ? items : [{ str: 'hay' }]),
+    });
+    installFakeLoader(el, { numPages: target === 1 ? 1 : target + 2, getPage: (pageNumber) => Promise.resolve(page(pageNumber)) });
     const load = (el as unknown as { loadLibrary: () => Promise<Record<string, unknown>> }).loadLibrary;
     class PlacedLayer extends FakeTextLayer {
       readonly #container: HTMLElement;
@@ -82,20 +82,41 @@ describe("search", () => {
         });
       }
     }
-    (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ ...await load(), TextLayer: PlacedLayer });
+    (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => {
+      if (holdText && el.page === target) await holdText;
+      return { ...await load(), TextLayer: PlacedLayer };
+    };
     const restore = stubFetch();
     try {
       el.src = 'https://example.test/tall.pdf';
-      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelectorAll('[part="text-layer"] span').length === 3, 'text layer');
+      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot
+        ?.querySelectorAll('[data-row-index="0"] [part="text-layer"] span').length === (target === 1 ? 3 : 1), 'text layer');
       const scroller = (el.shadowRoot!.querySelector('lr-virtual-list') as LyraVirtualList).scrollContainer!;
       const visible = (): boolean => {
-        const mark = listShadowRoot(el).querySelector('[part~="search-match-active"]')!.getBoundingClientRect();
+        const mark = listShadowRoot(el).querySelector('[part~="search-match-active"]')?.getBoundingClientRect();
         const box = scroller.getBoundingClientRect();
-        return mark.height > 0 && mark.top >= box.top && mark.bottom <= box.bottom;
+        return !!mark && mark.height > 0 && mark.top >= box.top && mark.bottom <= box.bottom;
       };
       return { el, scroller, visible };
     } finally { restore(); }
   };
+
+  for (const move of [false, true]) {
+    it(move ? 'keeps a newer page choice while the search target renders' : 'reveals a low match on a previously unmounted page', async () => {
+      const gate = deferred<void>();
+      const { el, scroller, visible } = await openTallPage(650, 50, 'reduce', 12, gate.promise);
+      const target = () => listShadowRoot(el).querySelector('[data-row-index="11"] canvas');
+      await waitUntil(() => !target(), 'page 12 is outside the mounted rows');
+      const search = el.search('needle');
+      try {
+        await waitUntil(() => el.page === 12 && target(), 'the page mounts before the text layer');
+        if (move) el.page = 1;
+      } finally { gate.resolve(); }
+      expect(await search).to.equal(2);
+      if (move) await waitUntil(() => el.page === 1 && scroller.scrollTop < 300, 'the reader stays on page one');
+      else await waitUntil(visible, 'the active mark is inside the viewer');
+    });
+  }
 
   it('scrolls to a match outside the viewport and leaves a visible one in place', async () => {
     const { el, scroller, visible } = await openTallPage(10, 390, 'reduce');

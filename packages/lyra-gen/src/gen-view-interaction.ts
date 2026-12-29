@@ -7,7 +7,7 @@ import { setSurfaceStateWithLimits } from './surface-state.js';
 import { own } from './json-bytes.js';
 import { readPointer } from './references.js';
 import { snapshotJson, validateSchema } from './schema.js';
-import { elementProperty, keepReaderChange, type RenderedNode } from './rendered-node.js';
+import { elementProperty, keepReaderChange, memberOf, type RenderedNode } from './rendered-node.js';
 import { isActionAllowed } from './gen-view-admission.js';
 import {
   isHiddenInComposedTree,
@@ -175,7 +175,7 @@ export function installNodeEvents(host: GenViewInteractionHost, record: Rendered
       }
       if (name === 'submit') {
         event.preventDefault();
-        if (!(record.element as HTMLFormElement).reportValidity()) return;
+        if (!HTMLFormElement.prototype.reportValidity.call(record.element)) return;
       }
       const generation = host.generation;
       const accepted = host.accepted;
@@ -359,7 +359,11 @@ const FOCUSABLE_SELECTOR = [
 
 function deepestActiveElement(root: ShadowRoot | null): Element | null {
   let active = root?.activeElement ?? null;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  while (active) {
+    const inner: Element | null | undefined = memberOf(active, 'shadowRoot')?.activeElement;
+    if (!inner) break;
+    active = inner;
+  }
   return active;
 }
 
@@ -368,7 +372,7 @@ function deepestActiveElement(root: ShadowRoot | null): Element | null {
  * `aria-disabled` item keeps the focus it has, but is no target for rescued focus.
  */
 function isElementFocusable(element: Element | null, held = false): boolean {
-  if (!element || !element.isConnected) return false;
+  if (!element || !memberOf(element, 'isConnected')) return false;
   if (isHiddenInComposedTree(element) || isInertInComposedTree(element)) return false;
   let current: Element | null = element;
   while (current) {
@@ -376,36 +380,37 @@ function isElementFocusable(element: Element | null, held = false): boolean {
     if (
       candidate['disabled'] === true ||
       candidate['effectiveDisabled'] === true ||
-      current.hasAttribute('disabled') ||
-      (!held && current.getAttribute('aria-disabled') === 'true')
+      Element.prototype.hasAttribute.call(current, 'disabled') ||
+      (!held && Element.prototype.getAttribute.call(current, 'aria-disabled') === 'true')
     ) return false;
-    const root = current.getRootNode();
+    const root: Node = Node.prototype.getRootNode.call(current);
     current = root && root !== current && 'host' in root ? (root as ShadowRoot).host : null;
   }
-  return typeof (element as { focus?: unknown }).focus === 'function';
+  return typeof memberOf(element as HTMLElement, 'focus') === 'function';
 }
 
 function tryFocusElement(shadowRoot: ShadowRoot, candidate: Element | null, held = false): boolean {
   if (!isElementFocusable(candidate, held)) return false;
-  (candidate as HTMLElement).focus({ preventScroll: true });
+  memberOf(candidate as HTMLElement, 'focus').call(candidate, { preventScroll: true });
   return shadowRoot.activeElement !== null;
 }
 
 /** Find a focusable target inside a rendered node (crossing into open shadow roots of Lyra controls). */
 function firstFocusableWithin(root: Element): Element | null {
-  if (root.getAttribute('part') === 'isolated' || isHiddenInComposedTree(root) || isInertInComposedTree(root)) return null;
+  if (Element.prototype.getAttribute.call(root, 'part') === 'isolated' || isHiddenInComposedTree(root) || isInertInComposedTree(root)) return null;
   const candidate = root as unknown as Record<string, unknown>;
-  if (candidate['disabled'] === true || candidate['effectiveDisabled'] === true || root.hasAttribute('disabled')) return null;
-  if (root.matches(FOCUSABLE_SELECTOR) && isElementFocusable(root)) return root;
-  if (root.shadowRoot) {
-    for (const inner of root.shadowRoot.querySelectorAll(FOCUSABLE_SELECTOR)) {
+  if (candidate['disabled'] === true || candidate['effectiveDisabled'] === true || Element.prototype.hasAttribute.call(root, 'disabled')) return null;
+  if (Element.prototype.matches.call(root, FOCUSABLE_SELECTOR) && isElementFocusable(root)) return root;
+  const shadow = memberOf(root, 'shadowRoot');
+  if (shadow) {
+    for (const inner of shadow.querySelectorAll(FOCUSABLE_SELECTOR)) {
       if (isElementFocusable(inner)) return inner;
     }
   }
-  for (const child of root.querySelectorAll(FOCUSABLE_SELECTOR)) {
+  for (const child of Element.prototype.querySelectorAll.call(root, FOCUSABLE_SELECTOR)) {
     if (isElementFocusable(child)) return child;
   }
-  if (root.localName.includes('-') && isElementFocusable(root)) return root;
+  if (memberOf(root, 'localName').includes('-') && isElementFocusable(root)) return root;
   return null;
 }
 
@@ -414,7 +419,7 @@ export function captureSurfaceFocus(shadowRoot: ShadowRoot | null, surface: HTML
   const shadowActive = shadowRoot?.activeElement ?? null;
   if (!shadowActive) return { hadFocus: false, focused: null, previousIndex: -1 };
   const focused = deepestActiveElement(shadowRoot) as (Element & { focus?: (options?: FocusOptions) => void }) | null;
-  const genNode = shadowActive.closest('[data-gen-id]');
+  const genNode = Element.prototype.closest.call(shadowActive, '[data-gen-id]');
   const all = [...surface.querySelectorAll('[data-gen-id]')];
   const previousIndex = genNode ? all.indexOf(genNode) : -1;
   return { hadFocus: true, focused, previousIndex };

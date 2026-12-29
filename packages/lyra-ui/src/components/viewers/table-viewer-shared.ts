@@ -317,6 +317,11 @@ export class TableViewerController<M extends { row: number; col: number }> {
   connected(): void {
     this.announcements.connect();
     this.invalidateGeometry();
+    // Even a same-task move can reset a scrollport without sending a scroll event.
+    if (this.windows.size) {
+      this.windows.clear();
+      this.hooks.repaint();
+    }
     const Resize = this.host.ownerDocument.defaultView?.ResizeObserver;
     if (Resize && !this.resize) {
       this.resize = new Resize(() => {
@@ -893,6 +898,7 @@ export class TableViewerSourceController implements ReactiveController {
     error = sourceFailure(error);
     if (this.failure === error) return;
     this.failure = error;
+    this.chrome.forgetColumns(this);
     if (this.host.hasUpdated) {
       this.chrome.announcements.announceAssertive(this.failureMessage(error));
     }
@@ -909,8 +915,8 @@ export class TableViewerSourceController implements ReactiveController {
     for (const slot of this.slots) slot.settle(false);
     this.slots = []; this.windowColumns = []; this.labels = []; this.labelUnits = 0;
     this.firstRow = 0; this.visibleRows = 0; this.revealWindow = undefined; this.activeRow = '';
-    // Each sheet has its own panel, and with it a new scrollport.
-    if (index !== this.sheetIndex) this.chrome.forgetColumns(this);
+    // Switching sheets or returning from an empty sheet mounts a new scrollport.
+    if (index !== this.sheetIndex || !this.columns) this.chrome.forgetColumns(this);
     this.sheetIndex = index;
     this.sheet = this.sheets[index]; this.paint++;
     if (!this.sheet) { this.rows = this.columns = 0; this.sourceRows = this.makeRows(); return true; }

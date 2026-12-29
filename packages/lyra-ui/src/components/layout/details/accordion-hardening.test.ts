@@ -218,6 +218,35 @@ describe('lr-accordion-item animating state on adoption', () => {
   });
 });
 
+it('stops closing later items when a collapse listener supersedes the switch to single mode', async () => {
+  const { accordion, items } = await threeItems();
+  await Promise.all(items.map(item => item.expand()));
+  const closes: string[] = [];
+  accordion.addEventListener('lr-collapse', event => {
+    closes.push(event.detail.item.id);
+    accordion.mode = 'multiple';
+  });
+  accordion.mode = 'single';
+  expect(accordion.mode).to.equal('multiple');
+  expect(closes).to.deep.equal(['two']);
+  expect(items.map(item => item.expanded)).to.deep.equal([true, false, true]);
+});
+
+for (const veto of [true, false]) {
+  it(`opens the requested item when a collapse listener switches to multiple and ${veto ? 'vetoes' : 'opens another item'}`, async () => {
+    const { accordion, items } = await threeItems();
+    accordion.mode = 'single';
+    await items[0]!.expand();
+    accordion.addEventListener('lr-collapse', event => {
+      accordion.mode = 'multiple';
+      if (veto) event.preventDefault();
+      else void items[2]!.expand();
+    }, { once: true });
+    await items[1]!.expand();
+    expect(items.map(item => item.expanded)).to.deep.equal([veto, true, !veto]);
+  });
+}
+
 it('never leaves two items open in a single mode when a listener of a close opens one', async () => {
   const mount = async (mode: string) => {
     const el = await fixture<HTMLElementTagNameMap['lr-accordion']>(html`<lr-accordion mode=${mode}>

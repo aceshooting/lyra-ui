@@ -52,6 +52,20 @@ describe('generated table roles', () => {
     expect([table.sortKey, table.sortDir]).to.deep.equal(['c0', 'asc']);
   });
 
+  it('uses the default direction when the author changes only the sort key', async () => {
+    const host = await mounted(view(board({ sortKey: 'c1' })));
+    const table = host.elementForNode('hosts') as LyraTable;
+    await table.updateComplete;
+    table.shadowRoot!.querySelector<HTMLElement>('th[data-col-key="c1"]')!.click();
+    await table.updateComplete;
+    expect(table.sortDir).to.equal('desc');
+    host.document = view(board({ sortKey: 'c0' }), 1);
+    await host.whenSettled();
+    await table.updateComplete;
+    expect([table.sortKey, table.sortDir]).to.deep.equal(['c0', 'asc']);
+    expect(names(table)).to.deep.equal(['Alpha', 'Beta', 'Gamma']);
+  });
+
   it('shows the authored empty and error text, and the built-in text when none is given', async () => {
     const host = await mounted(view(board({ rows: [], emptyHeading: 'No hosts yet', emptyDescription: 'Add a host to see it here.' })));
     const table = host.elementForNode('hosts') as LyraTable;

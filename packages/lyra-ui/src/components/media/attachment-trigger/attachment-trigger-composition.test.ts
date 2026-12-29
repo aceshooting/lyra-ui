@@ -129,6 +129,17 @@ describe('lr-attachment-trigger: composed lr-icon-button', () => {
     expect(clicks).to.deep.equal(['open']);
   });
 
+  it('keeps keyboard focus when switching between a single action and a menu', async () => {
+    const el = await fixture<LyraAttachmentTrigger>(singleCapability);
+    await focusByKeyboard(el);
+    el.capabilities = ['files', 'image'];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'menu-trigger', 'the menu trigger takes focus');
+    el.capabilities = ['files'];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'trigger', 'the single action takes focus');
+  });
+
   it('keeps focus but cancels a held Space when the single action changes', async () => {
     const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger
       .capabilities=${['camera'] as const}></lr-attachment-trigger>`);
