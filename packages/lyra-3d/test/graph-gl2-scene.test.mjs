@@ -126,3 +126,20 @@ test('whole pairs of dashes stay in the flags and other patterns share a table',
   // The third round of three lengths starts with a stroke again.
   assert.deepEqual(pack([3, 2, 1]), [[4], [12, 6, 0, 0, 3, 5, 6, 9, 11, 12, 0, 0, 0, 0, 0, 0]]);
 });
+
+test('a frame is requested from and cancelled in the window of the container', async (t) => {
+  const { browser, engine } = await setup(t);
+  browser.flushFrames();
+  const frames = new Set();
+  const view = {
+    requestAnimationFrame() { assert.equal(this, view); frames.add(7); return 7; },
+    cancelAnimationFrame(id) { assert.equal(this, view); frames.delete(id); },
+  };
+  browser.container.ownerDocument = { defaultView: view };
+  let foreign = 0;
+  globalThis.cancelAnimationFrame = () => { foreign += 1; };
+  engine.setData(pair(), 1);
+  assert.equal(frames.size, 1);
+  engine.dispose();
+  assert.deepEqual([frames.size, foreign], [0, 0]);
+});

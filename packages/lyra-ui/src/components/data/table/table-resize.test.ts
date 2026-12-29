@@ -1252,3 +1252,82 @@ it('rolls back a canceled drag after its column is removed without resizing the 
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector<HTMLElement>('col[data-col-key="name"]')!.style.inlineSize).to.equal('120px');
 });
+
+const resizeInterruptions: [string, (el: LyraTable<Row>, on: boolean) => void][] = [
+  ['the header row goes', (el, on) => { el.withoutHeaderRow = on; }],
+  ['a spinner replaces the table', (el, on) => { el.loading = on; }],
+  ['an error replaces the rows', (el, on) => { el.error = on; }],
+  ['the rows stack', (el, on) => { el.stack = on ? 'always' : 'never'; }],
+  ['no rows are left', (el, on) => { el.rows = on ? [] : rows; }],
+  ['the direction changes', (el, on) => { el.dir = on ? 'rtl' : 'ltr'; }],
+  ['the column gets another minimum', (el, on) => { el.columns = el.columns.map(column => ({ ...column, minWidth: on ? '90px' : '80px' })); }],
+];
+for (const [name, change] of resizeInterruptions) {
+  it(`ends a column resize without a commit when ${name}, not when rows arrive or refresh`, async () => {
+    const el = (await fixture(html`<lr-table loading-appearance="refresh"></lr-table>`)) as LyraTable<Row>;
+    el.columns = [{ key: 'name', label: 'Name', width: '120px', minWidth: '80px', resizable: true, cell: row => row.name }];
+    el.rows = rows;
+    el.rowKey = row => row.id;
+    await el.updateComplete;
+    const finished: number[] = [];
+    el.addEventListener('lr-column-resize', event => { if (event.detail.finished) finished.push(event.detail.width); });
+    const width = () => (el as unknown as { resizedColumnWidths: Map<string, number> }).resizedColumnWidths.get('name');
+    const send = (target: EventTarget, type: string, clientX: number, buttons = 1) =>
+      target.dispatchEvent(new PointerEvent(type, { pointerId: 78, clientX, buttons, bubbles: true }));
+    const press = () => send(el.shadowRoot!.querySelector('[part="resize-handle"]')!, 'pointerdown', 100);
+    press();
+    send(window, 'pointermove', 140);
+    const first = width()!;
+    el.rows = [...rows];
+    el.columns = el.columns.map(column => ({ ...column }));
+    el.loading = true;
+    await el.updateComplete;
+    el.loading = false;
+    await el.updateComplete;
+    send(window, 'pointermove', 150);
+    expect(width()).to.equal(first + 10);
+    el.loadingAppearance = 'spinner';
+    change(el, true);
+    await el.updateComplete;
+    expect(width()).to.equal(undefined);
+    send(window, 'pointermove', 170, 0);
+    send(window, 'pointerup', 170, 0);
+    expect([width(), finished]).to.deep.equal([undefined, []]);
+    change(el, false);
+    await el.updateComplete;
+    press();
+    send(window, 'pointermove', 140);
+    send(window, 'pointerup', 140, 0);
+    expect(finished).to.deep.equal([width()]);
+  });
+}
+
+for (const late of [false, true]) {
+  it(`keeps a column resize while an app writes ${late ? 'an earlier width back later' : 'each width back at once'}`, async () => {
+    const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
+    el.columns = [{ key: 'name', label: 'Name', width: '120px', minWidth: '80px', resizable: true, cell: row => row.name }];
+    el.rows = rows;
+    el.rowKey = row => row.id;
+    await el.updateComplete;
+    const reported: number[] = [];
+    const finished: number[] = [];
+    const write = (width: number) => { el.columns = el.columns.map(column => ({ ...column, width: `${width}px` })); };
+    el.addEventListener('lr-column-resize', ({ detail }) => {
+      (detail.finished ? finished : reported).push(detail.width);
+      if (!late) write(detail.width);
+    });
+    const send = (target: EventTarget, type: string, clientX: number, buttons = 1) =>
+      target.dispatchEvent(new PointerEvent(type, { pointerId: 79, clientX, buttons, bubbles: true }));
+    send(el.shadowRoot!.querySelector('[part="resize-handle"]')!, 'pointerdown', 100);
+    for (const x of [140, 150]) {
+      send(window, 'pointermove', x);
+      await el.updateComplete;
+      if (late) write(reported[0]!);
+      await el.updateComplete;
+    }
+    send(window, 'pointerup', 150, 0);
+    await el.updateComplete;
+    expect(reported[1]).to.equal(reported[0]! + 10);
+    expect([reported.length, finished]).to.deep.equal([2, [reported[1]]]);
+  });
+}

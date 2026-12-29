@@ -207,6 +207,49 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
     expect(smallStage.hasAttribute('data-panning')).to.equal(false);
   });
 
+  it('ends a pan when the diagram is replaced, hidden or zoomed, and pans again afterwards', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`
+      <lr-diagram-viewer
+        style="inline-size: 240px; --lr-diagram-viewer-max-height: 140px;"
+        .zoom=${2.5}
+        .code=${FLOW_CODE}
+      ></lr-diagram-viewer>
+    `);
+    const part = (selector: string) => el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+    const send = (type: string, client: number, buttons = 1) => part('.viewport-stage').dispatchEvent(new PointerEvent(type, {
+      pointerId: 1, pointerType: 'mouse', button: 0, buttons, clientX: client, clientY: client, bubbles: true,
+    }));
+    const changes: [string, () => void, () => void][] = [
+      ['source view', () => { el.withSource = true; }, () => { el.withSource = false; }],
+      ['new code', () => { el.code = `${FLOW_CODE}\n  Fix --> Start`; }, () => {}],
+      ['zoom', () => { el.zoom = 3; }, () => {}],
+      ['reset', () => el.resetZoom(), () => { el.zoom = 2.5; }],
+    ];
+    for (const [name, change, undo] of changes) {
+      await waitLoaded(el);
+      const stage = part('.viewport-stage');
+      stage.setPointerCapture = () => {};
+      stage.hasPointerCapture = () => true;
+      stage.releasePointerCapture = () => {};
+      part('[part="viewport"]').scrollTo({ left: 0, top: 0, behavior: 'instant' });
+      send('pointerdown', 100);
+      send('pointermove', 80);
+      expect(part('[part="viewport"]').scrollTop, name).to.equal(20);
+      el.label = `Diagram ${name}`;
+      await el.updateComplete;
+      expect(stage.hasAttribute('data-panning'), name).to.equal(true);
+      change();
+      await waitUntil(() => !stage.isConnected || !stage.hasAttribute('data-panning'), name);
+      undo();
+      await waitLoaded(el);
+      await waitUntil(() => part('.viewport-stage') !== null, name);
+      const { scrollTop } = part('[part="viewport"]');
+      send('pointermove', 40, 0);
+      send('pointerup', 40, 0);
+      if (name !== 'reset') expect(part('[part="viewport"]').scrollTop, name).to.equal(scrollTop);
+    }
+  });
+
   it('toggles between SVG and raw source cleanly and respects show-toolbar="false"', async () => {
     const el = await fixture<LyraDiagramViewer>(html`
       <lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>

@@ -59,8 +59,11 @@ export class AppRailResizerController {
   private resizeStartX = 0;
   private resizeScaleX = 1;
   private resizeRtl = false;
+  private resizeAtEnd = false;
   private resizeStartWidth = 0;
-  private resizeGestureChanged = false;
+  private resizeInitialValue: number | string | undefined;
+  /** The width after the last move of a gesture that changed it. An app may write an earlier one back in between. */
+  private resizeWrittenWidth?: number | string;
   private readonly positionObserver: OwnedResizeObserver;
   private observedResizer?: HTMLElement;
   private lastDirection?: 'ltr' | 'rtl';
@@ -151,19 +154,35 @@ export class AppRailResizerController {
     this.resizePointerId = e.pointerId;
     this.resizeStartX = e.clientX;
     this.resizeRtl = isRtl(this.host);
+    this.resizeAtEnd = this.deps.placedAtEnd();
     this.resizeScaleX = layoutScale(this.host).x;
     this.resizeStartWidth = this.effectiveRailWidthPx;
-    this.resizeGestureChanged = false;
+    this.resizeInitialValue = this.host.railWidth;
+    this.resizeWrittenWidth = undefined;
     this.setDragging(true);
   };
 
-  private onPointerMove(e: PointerEvent): void {
-    if (!this.host.resizable || this.host.mode !== 'full' || isRtl(this.host) !== this.resizeRtl) {
+  /** Ends a gesture whose handle is gone or whose edge moved to the other side. The rail returns to
+   *  its width before the gesture unless the app has set another one. */
+  reconcileGesture(): void {
+    if (
+      this.resizePointerId !== undefined &&
+      (!this.host.resizable ||
+        this.host.mode !== 'full' ||
+        isRtl(this.host) !== this.resizeRtl ||
+        this.deps.placedAtEnd() !== this.resizeAtEnd)
+    ) {
+      const written = this.resizeWrittenWidth;
       this.endGesture();
-      return;
+      if (written !== undefined && this.host.railWidth === written) this.host.railWidth = this.resizeInitialValue;
     }
+  }
+
+  private onPointerMove(e: PointerEvent): void {
+    this.reconcileGesture();
+    if (this.resizePointerId === undefined) return;
     const delta =
-      separatorDelta(this.resizeStartX, e, 'inline', this.resizeRtl !== this.deps.placedAtEnd()) /
+      separatorDelta(this.resizeStartX, e, 'inline', this.resizeRtl !== this.resizeAtEnd) /
       this.resizeScaleX;
     const next = Math.min(
       this.safeMaxRailWidthPx,
@@ -173,15 +192,18 @@ export class AppRailResizerController {
   }
 
   private onPointerUp(e: PointerEvent): void {
-    this.endGesture(e.type === 'pointerup');
+    this.reconcileGesture();
+    const commit = e.type === 'pointerup';
+    if (commit && this.resizeWrittenWidth !== undefined) this.host.railWidth = this.resizeWrittenWidth;
+    this.endGesture(commit);
   }
 
   endGesture(commit = false): void {
     const pointerId = this.resizePointerId;
     // Reading the width can force a layout, so only a finished resize does.
-    const widthPx = commit && this.resizeGestureChanged ? this.effectiveRailWidthPx : undefined;
+    const widthPx = commit && this.resizeWrittenWidth !== undefined ? this.effectiveRailWidthPx : undefined;
     this.resizePointerId = undefined;
-    this.resizeGestureChanged = false;
+    this.resizeWrittenWidth = undefined;
     this.setDragging(false);
     if (pointerId !== undefined) this.resizeController.end(pointerId);
     if (widthPx !== undefined) {
@@ -192,8 +214,12 @@ export class AppRailResizerController {
 
   private requestResize(next: number, commit = true): boolean {
     if (!this.host.resizable || this.host.mode !== 'full' || !this.host.isConnected) return false;
-    if (next === this.effectiveRailWidthPx) return false;
+    if (next === this.effectiveRailWidthPx) {
+      if (!commit && this.resizeWrittenWidth !== undefined) this.resizeWrittenWidth = this.host.railWidth;
+      return false;
+    }
     let applied = false;
+    const mark = this.deps.widthWriteGuard.open();
     requestThenCommit({
       guard: this.deps.widthWriteGuard,
       requestDetail: { widthPx: next },
@@ -204,12 +230,15 @@ export class AppRailResizerController {
         this.host.railWidth = next;
         applied = true;
         if (commit) this.deps.emitResize({ widthPx: next });
-        else this.resizeGestureChanged = true;
+        else this.resizeWrittenWidth = next;
       },
     });
-    if (!this.host.resizable || this.host.mode !== 'full' || !this.host.isConnected) {
-      this.endGesture();
+    // A width that a listener set in answer belongs to the app: neither a release nor an interruption undoes it.
+    if (!commit && !applied && this.deps.widthWriteGuard.touchedSince(mark)) {
+      this.resizeInitialValue = this.host.railWidth;
+      if (this.resizeWrittenWidth !== undefined) this.resizeWrittenWidth = this.host.railWidth;
     }
+    this.reconcileGesture();
     return applied;
   }
 

@@ -6715,7 +6715,7 @@
           "evidence": [
             {
               "file": "src/components/media/barcode-scanner/barcode-scanner.class.ts",
-              "line": 584,
+              "line": 588,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12213,7 +12213,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1257,
+              "line": 1319,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12260,6 +12260,7 @@
           "src/components/conversation/chat-viewport/chat-viewport-reach.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-reading-row.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-scale.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-scroll-to.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-settled-announcements.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-slotted-mode-follow.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-unread-count.test.ts",
@@ -19669,7 +19670,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid-columns.test.ts",
-              "test": "keeps the drag preview at the pointer and inside the grid box while a column is dragged",
+              "test": "keeps a dragged header mounted while the columns scroll past it",
               "kind": "320px allocation test signal"
             }
           ]
@@ -23303,6 +23304,7 @@
           "src/components/viewers/document-viewer/document-viewer-passive-links.test.ts",
           "src/components/viewers/document-viewer/document-viewer-pdf-layout.test.ts",
           "src/components/viewers/document-viewer/document-viewer-remediation.test.ts",
+          "src/components/viewers/document-viewer/document-viewer-renderer-links.test.ts",
           "src/components/viewers/document-viewer/document-viewer.test.ts",
           "src/components/viewers/document-viewer/msg-fallback.test.ts",
           "src/components/viewers/document-viewer/ooxml-part-guard.property.test.ts",
@@ -31349,8 +31351,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/gantt/gantt-keyboard.test.ts",
-              "test": "mirrors left and right under RTL",
+              "file": "src/components/data/gantt/gantt-interaction-edges.test.ts",
+              "line": 381,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -40735,7 +40737,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1236,
+              "line": 1239,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55153,7 +55155,7 @@
           "evidence": [
             {
               "file": "src/components/media/qr-code/qr-code.class.ts",
-              "line": 489,
+              "line": 487,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62433,7 +62435,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/selection-toolbar/selection-toolbar.class.ts",
-              "line": 412,
+              "line": 413,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

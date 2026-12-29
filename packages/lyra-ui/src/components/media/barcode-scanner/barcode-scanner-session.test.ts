@@ -502,4 +502,59 @@ describe('lr-barcode-scanner listeners that end the scan', () => {
       delete proto.applyConstraints;
     }
   });
+
+  for (const [name, state, change] of [
+    ['switched off', 'idle', el => { el.active = false; }],
+    ['paused', 'paused', el => { el.paused = true; }],
+  ] as [string, string, (el: LyraBarcodeScanner) => void][]) {
+    for (const answer of ['granted', 'refused'] as const) {
+      it(`shows no picture and no error for a camera ${answer} as the scanner is ${name}`, async () => {
+        installCameras();
+        const track = new FakeTrack('back', 'environment');
+        let answered!: () => void;
+        navigator.mediaDevices.getUserMedia = () => new Promise((resolve, reject) => {
+          answered = () => {
+            if (answer === 'granted') resolve({ getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream);
+            else reject(new DOMException('denied', 'NotAllowedError'));
+          };
+        });
+        const el = await mount();
+        const seen: string[] = [];
+        el.addEventListener('lr-state-change', () => seen.push(el.state));
+        el.addEventListener('lr-error', () => seen.push('lr-error'));
+        const started = el.start();
+        await el.updateComplete;
+        answered();
+        change(el);
+        expect(await started).to.equal(false);
+        await el.updateComplete;
+        expect(seen).to.deep.equal(['starting', state]);
+        expect(el.shadowRoot!.querySelector('video')?.srcObject ?? null).to.equal(null);
+        if (answer === 'granted') expect(track.readyState).to.equal('ended');
+      });
+    }
+  }
+
+  it('keeps the torch state of the last request when an earlier one finishes after it', async () => {
+    installCameras();
+    const el = await mount();
+    const applied: (() => void)[] = [];
+    const proto = FakeTrack.prototype as unknown as { getCapabilities: () => unknown; applyConstraints?: () => Promise<void> };
+    const own = proto.getCapabilities;
+    proto.getCapabilities = () => ({ torch: true });
+    proto.applyConstraints = () => new Promise((resolve) => applied.push(resolve));
+    try {
+      await el.start();
+      const on = el.setTorch(true), off = el.setTorch(false);
+      applied[1]!();
+      expect(await off).to.equal(true);
+      applied[0]!();
+      expect(await on).to.equal(false);
+      expect(el.torchEnabled).to.equal(false);
+      el.stop();
+    } finally {
+      proto.getCapabilities = own;
+      delete proto.applyConstraints;
+    }
+  });
 });

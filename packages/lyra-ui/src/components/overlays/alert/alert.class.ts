@@ -166,6 +166,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   @property({ reflect: true }) override role: string | null = 'alert';
 
   private _open = false;
+  /** Counts writes of `open` and method calls: one that waits for the first render yields to a later one. */
+  private openCommand = 0;
   /** Counts openings, so that a listener of a close cannot make it report on a later opening. */
   private openings = 0;
 
@@ -178,6 +180,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     return this._open;
   }
   set open(next: boolean) {
+    this.openCommand += 1;
     this.requestOpenState(Boolean(next));
   }
 
@@ -447,19 +450,25 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   }
 
   /** Show the alert and resolve after show motion and `lr-after-show` complete. */
-  async show(): Promise<void> {
-    // A method call is an operation, even during the element's first update. Defer until that
-    // baseline render exists so it runs the lifecycle instead of being mistaken for silent
-    // initial declarative state.
-    if (!this.hasUpdated) await this.updateComplete;
-    if (!this.requestOpenState(true)) return;
-    await this.transitionPromise;
+  show(): Promise<void> {
+    return this.runOpenCommand(true);
   }
 
   /** Hide the alert and resolve after hide motion and `lr-after-hide` complete. */
-  async hide(): Promise<void> {
-    if (!this.hasUpdated) await this.updateComplete;
-    if (!this.requestOpenState(false)) return;
+  hide(): Promise<void> {
+    return this.runOpenCommand(false);
+  }
+
+  private async runOpenCommand(open: boolean): Promise<void> {
+    const command = ++this.openCommand;
+    // A method call is an operation, even during the element's first update. Defer until that
+    // baseline render exists so it runs the lifecycle instead of being mistaken for silent
+    // initial declarative state.
+    if (!this.hasUpdated) {
+      await this.updateComplete;
+      if (command !== this.openCommand || !this.isConnected) return;
+    }
+    if (!this.requestOpenState(open)) return;
     await this.transitionPromise;
   }
 
@@ -689,6 +698,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     }
 
     await this.updateComplete;
+    // Reconnecting resumes the transition, but nobody waits for that.
+    if (!this.isConnected) this.settleTransitionCompletion(request);
     if (!this.isConnected || token !== this.transitionToken || this.transitionRequest !== request) return;
 
     const base = this.base;

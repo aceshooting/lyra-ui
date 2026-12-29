@@ -786,6 +786,98 @@ describe("resizable", () => {
     expect(el.dragging).to.be.false;
   });
 
+  it('commits the last dragged width when an app writes an earlier one back during the drag', async () => {
+    const el = (await fixture(html`<lr-app-rail resizable rail-width="240"></lr-app-rail>`)) as LyraAppRail;
+    const commits: number[] = [];
+    el.addEventListener('lr-rail-resize', (event) => commits.push(event.detail.widthPx));
+    const resizer = el.shadowRoot!.querySelector<HTMLElement>('[part="resizer"]')!;
+    resizer.setPointerCapture = () => {};
+    const drag = async (...steps: number[]): Promise<void> => {
+      resizer.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 44, clientX: 0, bubbles: true, isPrimary: true }));
+      const first = Number(el.railWidth) + steps[0]!;
+      for (const clientX of steps) {
+        window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 44, clientX, buttons: 1 }));
+        await el.updateComplete;
+        el.railWidth = first;
+        await el.updateComplete;
+      }
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 44, clientX: steps.at(-1)! }));
+    };
+    await drag(20, 40);
+    expect([el.railWidth, commits]).to.deep.equal([280, [280]]);
+    await drag(20, 40, 20);
+    expect([el.railWidth, commits]).to.deep.equal([300, [280, 300]]);
+  });
+
+  /** Each row: what the app does during a resize from 240 with moves to 260, 280 and 300, and the
+   *  width that a release commits and that an interruption leaves. */
+  const answers: [string, (event: CustomEvent<{ widthPx: number }>, el: LyraAppRail) => void, number, number][] = [
+    ['refuses the third move after writing the first width back', (event) => { if (event.detail.widthPx > 280) event.preventDefault(); }, 280, 260],
+    ['answers the third move with a width of its own', (event, el) => { if (event.detail.widthPx > 280) el.railWidth = 350; }, 350, 350],
+  ];
+  for (const [name, answer, released, interrupted] of answers) {
+    for (const end of ['release', 'interruption'] as const) {
+      it(`keeps the right width at the ${end} of a resize when the app ${name}`, async () => {
+        const el = (await fixture(html`<lr-app-rail resizable rail-width="240"></lr-app-rail>`)) as LyraAppRail;
+        const commits: number[] = [];
+        el.addEventListener('lr-rail-resize-request', (event) => answer(event, el));
+        el.addEventListener('lr-rail-resize', (event) => commits.push(event.detail.widthPx));
+        const resizer = el.shadowRoot!.querySelector<HTMLElement>('[part="resizer"]')!;
+        resizer.setPointerCapture = () => {};
+        resizer.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 45, clientX: 0, bubbles: true, isPrimary: true }));
+        for (const clientX of [20, 40, 60]) {
+          if (clientX === 60) el.railWidth = 260;
+          window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 45, clientX, buttons: 1 }));
+          await el.updateComplete;
+        }
+        if (end === 'release') window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 45, clientX: 60 }));
+        else el.dir = 'rtl';
+        await el.updateComplete;
+        expect([el.dragging, el.railWidth, commits]).to.deep.equal(
+          end === 'release' ? [false, released, [released]] : [false, interrupted, []],
+        );
+      });
+    }
+  }
+
+  const interruptions: [string, (el: LyraAppRail, on: boolean) => void][] = [
+    ['preferredMode', (el, on) => { el.preferredMode = on ? 'icon-only' : 'full'; }],
+    ['autoHide', (el, on) => { el.autoHide = on; }],
+    ['placement', (el, on) => { el.placement = on ? 'end' : 'start'; }],
+    ['dir', (el, on) => { el.dir = on ? 'rtl' : 'ltr'; }],
+  ];
+  for (const [name, change] of interruptions) {
+    it(`ends a pointer resize at the width it started from when ${name} changes`, async () => {
+      const el = (await fixture(html`<lr-app-rail resizable rail-width="240"></lr-app-rail>`)) as LyraAppRail;
+      const commits: number[] = [];
+      el.addEventListener('lr-rail-resize', (event) => commits.push(event.detail.widthPx));
+      const press = (): void => {
+        const resizer = el.shadowRoot!.querySelector<HTMLElement>('[part="resizer"]')!;
+        resizer.setPointerCapture = () => {};
+        resizer.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 43, clientX: 0, bubbles: true, isPrimary: true }));
+      };
+      const send = (type: string, clientX: number, buttons = 1) =>
+        window.dispatchEvent(new PointerEvent(type, { pointerId: 43, clientX, buttons }));
+      press();
+      send('pointermove', 40);
+      el.maxRailWidth = 430;
+      await el.updateComplete;
+      expect([el.dragging, el.railWidth]).to.deep.equal([true, 280]);
+      change(el, true);
+      await el.updateComplete;
+      expect([el.dragging, el.railWidth]).to.deep.equal([false, 240]);
+      send('pointermove', 80, 0);
+      send('pointerup', 80, 0);
+      expect([el.railWidth, commits]).to.deep.equal([240, []]);
+      change(el, false);
+      await el.updateComplete;
+      press();
+      send('pointermove', 20);
+      send('pointerup', 20, 0);
+      expect([el.railWidth, commits]).to.deep.equal([260, [260]]);
+    });
+  }
+
   it("does not toggle dragging for keyboard-driven resize steps", async () => {
     const el = (await fixture(
       html`<lr-app-rail

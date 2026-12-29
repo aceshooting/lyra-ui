@@ -1,5 +1,5 @@
 {
-  "$comment": "Use the pnpm archive for delivery measurements and check the npm dry run separately. Required declarations, runtime, CSS, reference docs and the slim manifest exceed the 25% unpacked reduction target. The reviewed 34,500,769-byte archive, which includes the legacy document readers, the new names beside the deprecated ones, windowed trees, progressive Markdown, runtime hardening, and the three new v39 components (lr-audio-player, lr-barcode-scanner, lr-org-chart) and the 38 to 39 migration data, and its pnpm archive fit the same ceiling. File count includes one registration entry per stable alias, the measured remainder and 5 files for new components. Review only exceeded ceilings against fresh measurements.",
+  "$comment": "Use the pnpm archive for delivery measurements and check the npm dry run separately. Required declarations, runtime, CSS, reference docs and the slim manifest exceed the 25% unpacked reduction target. The reviewed 34,537,911-byte archive, which includes the legacy document readers, the new names beside the deprecated ones, windowed trees, progressive Markdown, runtime hardening, and the three new v39 components (lr-audio-player, lr-barcode-scanner, lr-org-chart) and the 38 to 39 migration data, and its pnpm archive fit the same ceiling. File count includes one registration entry per stable alias, the measured remainder and 5 files for new components. Review only exceeded ceilings against fresh measurements.",
   "baseline": {
     "packedBytes": 7829794,
     "unpackedBytes": 38510084,
@@ -9,8 +9,8 @@
   "unpackedBudgetPolicy": {
     "strategy": "measured-required-artifact-exception",
     "exceptionReason": "required-public-artifacts-exceed-25-percent-target",
-    "reviewedMeasurementBytes": 34500769,
-    "headroomBytes": 36703,
+    "reviewedMeasurementBytes": 34537911,
+    "headroomBytes": 65097,
     "targetAt25PercentBytes": 28882563
   },
   "packedBudgetPolicy": {
@@ -21,14 +21,14 @@
     "baseArtifactCeiling": 2500,
     "stableTagAliasCount": 366,
     "emittedFilesPerAlias": 1,
-    "measuredEntrypointRemainder": 1270,
+    "measuredEntrypointRemainder": 1277,
     "nextComponentArtifactHeadroom": 5,
-    "entrypointHeadroom": 1275
+    "entrypointHeadroom": 1282
   },
   "maximum": {
     "packedBytes": 9999999,
-    "unpackedBytes": 34537472,
-    "fileCount": 4141
+    "unpackedBytes": 34603008,
+    "fileCount": 4148
   },
   "companions": {
     "@aceshooting/lyra-flags": {

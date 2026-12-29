@@ -22,7 +22,6 @@ import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePoi
 import { ReadableForegroundResolver } from '../../../internal/readable-foreground.js';
 import { rowWindow } from '../../../internal/row-window.js';
 import { sanitizeCssDeclarationValue, sanitizeCssLength } from '../../../internal/safe-css.js';
-import { separatorArrowDirection, SeparatorDragController } from '../../../internal/separator-drag.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { rebindSubject, requestProposal } from '../../../internal/time-proposal.js';
 import { TIME_SCALE_UNITS, unitMs } from './time-scale.js';
@@ -40,10 +39,8 @@ import {
 import {
   buildGanttChangeProposal,
   computeGanttDragPlacement,
-  computeGanttTableBounds,
   resolveGanttCellBarMove,
   resolveGanttGridKey,
-  resolveGanttSplitterKey,
   resourceIdAtOffset,
   stepGanttGrabbedPlacement,
   type GanttGesture,
@@ -51,6 +48,7 @@ import {
   type LyraGanttMoveDetail,
   type LyraGanttResizeDetail,
 } from './gantt-interaction.js';
+import { GanttSplitter } from './gantt-splitter.js';
 import {
   ancestorsOf,
   displayPlacement,
@@ -206,8 +204,9 @@ const RANGE_IDLE_MS = 150;
  * handle a new progress (`lr-task-progress-request`). Summary bars and milestones only move. Unless a
  * listener calls `preventDefault()`, the proposal stays drawn as pending (`data-pending`, part
  * `bar-pending`) until `tasks` is next assigned; a prevented request restores the original
- * placement and is announced as cancelled. `pointercancel`, lost pointer capture, Escape and
- * disconnection abandon a gesture without an event. Dragging near the chart edge scrolls it.
+ * placement and is announced as cancelled. `pointercancel`, lost pointer capture, Escape,
+ * disconnection and a changed layout (scale, range, direction, table or hidden row) abandon a gesture
+ * without an event. Dragging near the chart edge scrolls it.
  *
  * Keyboard: the table and chart are one treegrid (`view="tasks"`) or grid (`view="resources"`)
  * with one tab stop. Arrow keys move between cells and rows (left and right are mirrored under
@@ -434,8 +433,15 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly rangeTimer = new OwnedTimeout(this);
   private readonly focusCheck = new OwnedTimeout(this);
   private readonly todayTimer = new OwnedTimeout(this);
-  private readonly splitter = new SeparatorDragController(this, event => this.onSplitterMove(event), () => this.onSplitterEnd());
-  private splitterStart?: { x: number; width: number; initialInlineSize: string };
+  private readonly splitter = new GanttSplitter(this, {
+    isRtl: () => this.effectiveDirection === 'rtl',
+    shown: () => !this.isTableHidden && this.displayRows().length > 0,
+    tablePx: () => this.viewport.tablePx,
+    inlineSize: () => this.viewport.inline || this.clientWidth,
+    rootFontSize: () => this.rootFontSize(),
+    body: () => this.body,
+    emitResize: () => this.emit('lr-table-resize', { inlineSize: this.tableInlineSize }),
+  });
   private gesture?: GanttGesture;
   private readonly dragClickKey = nextId('gantt-drag');
   private disarmDragClick?: () => void;
@@ -495,7 +501,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.todayTimer.cancel();
     this.disarmDragClick?.();
     this.disarmDragClick = undefined;
-    this.splitterStart = undefined;
+    this.splitter.cancel();
     this.wheelAccumulator = 0;
     this.zoomAnchor = undefined;
     this.trackedFocus = undefined;
@@ -840,6 +846,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     }
     // A press that has not crossed the drag threshold has a gesture and no preview yet.
     if (changed.has('editable') && !this.editable && (this.preview || this.gesture)) this.cancelPreview(false);
+    this.reconcileProposal();
+    this.splitter.reconcile();
     const clamped = this.clampedCursor();
     this.cursorKey &&= rowKey(this.displayRows()[clamped.row]);
     if (!sameGanttCursor(clamped, this.cursor)) this.cursor = clamped;
@@ -1009,11 +1017,40 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (!current) return;
     const fresh = rebindSubject([...this.model.nodes.values()], current);
     if (!fresh || fresh.start === undefined) { this.cancelPreview(true); return; }
+    const handle = this.gesture?.handle;
+    // An edge or progress drag needs its handle, and progress is measured against the bar's length.
+    if (
+      handle && handle !== 'move' &&
+      (fresh.milestone || fresh.children.length || (handle === 'progress' && fresh.end! - fresh.start !== current.end! - current.start!))
+    ) {
+      this.cancelPreview(false);
+      return;
+    }
     if (preview && from) {
       const placement = rebasePlacement(preview.placement, from, displayPlacement(fresh, this.pending), minimumSpan(this.scale, fresh.allDay));
       this.preview = { ...preview, node: fresh, placement };
     }
     if (this.gesture) this.gesture = { ...this.gesture, node: fresh };
+  }
+
+  /** What the start values of a pointer drag depend on. New tasks alone leave it as it is. */
+  private gestureLayout(): string {
+    return [this.scale, this.rangeStart, this.rangeEnd, this.firstDay, this.effectiveDirection, this.unitPx(), this.tablePx()].join();
+  }
+
+  /** Ends a drag whose layout changed, and any proposal whose bar or target resource is no longer shown. */
+  private reconcileProposal(): void {
+    const { gesture, preview } = this;
+    const node = gesture?.node ?? preview?.node;
+    if (!node) return;
+    const target = preview?.placement.resourceId;
+    if (
+      (gesture && gesture.layout !== this.gestureLayout()) ||
+      (target !== undefined && target !== displayPlacement(node, this.pending).resourceId && !this.resourceNames.has(target)) ||
+      !(this.view === 'resources'
+        ? this.resourceRowList.some(row => row.tasks.some(task => task.node.id === node.id))
+        : this.taskRowIndexById.has(node.id))
+    ) this.cancelPreview(Boolean(preview?.grabbed));
   }
 
   // ---- keyboard ------------------------------------------------------------------------------
@@ -1325,7 +1362,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.gesture = {
       pointerId: event.pointerId, node: task, handle, element: grid,
       x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
-      scrollLeft: this.readInlineScroll(body), unitPx: this.unitPx(),
+      scrollLeft: this.readInlineScroll(body), unitPx: this.unitPx(), layout: this.gestureLayout(),
       barPx: readUntransformedInlineSize(element) || element.getBoundingClientRect().width / scaleX, moved: false,
     };
     // Capture waits for the drag threshold: a captured press sends its click to the grid, never to the bar.
@@ -1454,54 +1491,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.select(node);
   }
 
-  // ---- splitter ------------------------------------------------------------------------------
-
-  private onSplitterDown(event: PointerEvent): void {
-    if (event.button !== 0) return;
-    if (this.splitter.start(event, event.currentTarget as HTMLElement)) {
-      event.preventDefault();
-      this.splitterStart = { x: event.clientX, width: this.viewport.tablePx, initialInlineSize: this.tableInlineSize };
-    }
-  }
-
-  private onSplitterMove(event: PointerEvent): void {
-    const start = this.splitterStart;
-    if (!start) return;
-    const { x: scaleX } = visualScaleOf(this.body ?? this);
-    const delta = ((event.clientX - start.x) / scaleX) * (this.effectiveDirection === 'rtl' ? -1 : 1);
-    this.setTableWidth(start.width + delta, false);
-  }
-
-  private onSplitterEnd(): void {
-    const start = this.splitterStart;
-    if (!start) return;
-    this.splitterStart = undefined;
-    if (this.tableInlineSize !== start.initialInlineSize) {
-      this.emit('lr-table-resize', { inlineSize: this.tableInlineSize });
-    }
-  }
-
-  private tableBounds(): { readonly min: number; readonly max: number } {
-    return computeGanttTableBounds(this.rootFontSize(), this.viewport.inline || this.clientWidth);
-  }
-
-  private setTableWidth(px: number, announce: boolean): void {
-    const { min, max } = this.tableBounds();
-    const next = `${Math.round(Math.min(max, Math.max(min, px)))}px`;
-    if (next === this.tableInlineSize) return;
-    this.tableInlineSize = next;
-    if (announce) this.emit('lr-table-resize', { inlineSize: this.tableInlineSize });
-  }
-
-  private onSplitterKeyDown(event: KeyboardEvent): void {
-    const rem = this.rootFontSize();
-    const direction = separatorArrowDirection(event, 'inline', this.effectiveDirection === 'rtl');
-    const next = resolveGanttSplitterKey(event.key, direction, shouldIgnoreNavigationKey(event), this.viewport.tablePx, rem, this.tableBounds());
-    if (next === undefined) return;
-    event.preventDefault();
-    this.setTableWidth(next, true);
-  }
-
   // ---- render --------------------------------------------------------------------------------
 
   private barStyle(node: GanttNode): Record<string, string | undefined> {
@@ -1599,7 +1588,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const now = this.now !== undefined && !this.withoutTodayMarker ? wallOf(this.now, this.offset) : undefined;
     const safeTableLength = sanitizeCssLength(this.tableInlineSize, 'height');
     const tableWidth = safeTableLength ? sanitizeCssDeclarationValue('inline-size', safeTableLength) : undefined;
-    const bounds = this.viewport.inline ? this.tableBounds() : { min: 0, max: 0 };
+    const bounds = this.viewport.inline ? this.splitter.bounds() : { min: 0, max: 0 };
     return html`<div part="base" @click=${this.dragClick} @keydown=${this.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
       <span class="probe" data-probe="rem" aria-hidden="true"></span>
       ${this.limitNotices().map(notice => notice && html`<p part="limit">${notice}</p>`)}
@@ -1645,8 +1634,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         onPointerLeave: event => this.onPointerLeave(event),
         onPointerCancel: event => this.onPointerCancel(event),
         onLostCapture: event => this.onLostCapture(event),
-        onSplitterDown: event => this.onSplitterDown(event),
-        onSplitterKeyDown: event => this.onSplitterKeyDown(event),
+        onSplitterDown: this.splitter.onPointerDown,
+        onSplitterKeyDown: this.splitter.onKeyDown,
       })}
     </div>`;
   }

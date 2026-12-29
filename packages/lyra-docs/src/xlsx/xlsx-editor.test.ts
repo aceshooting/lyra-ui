@@ -963,3 +963,49 @@ test('a value of readonly set while the application answers a request applies to
   assert.equal(h.cells.editError, 'refused:read-only');
   assert.deepEqual([session.snapshot().dirty, h.edited], [false, []]);
 });
+
+test('a copy refused late reaches the clipboard only while its workbook, sheet and document are shown and no newer copy was made', async () => {
+  const changes: Record<string, (h: ReturnType<typeof makeCellsHarness>, press: () => void) => void> = {
+    nothing: () => undefined,
+    'a resize': h => {
+      const { view } = h.cells;
+      h.cells.fit(50);
+      h.cells.syncView();
+      assert.notEqual(h.cells.view, view, 'the frozen columns no longer fit, so the view is built anew');
+    },
+    'another sheet': h => { h.element.activeSheet = 1; h.cells.syncView(); },
+    close: h => h.cells.reset(),
+    removal: h => { h.element.isConnected = false; },
+    'another document': h => { Object.assign(h.element, { ownerDocument: {} }); },
+    'a newer copy': (_h, press) => press(),
+  };
+  for (const key of ['c', 'x']) for (const [name, change] of Object.entries(changes)) {
+    const session = await openSession(workbook({ sheets: [
+      { name: 'One', before: '<sheetViews><sheetView workbookViewId="0"><pane xSplit="2" state="frozen"/></sheetView></sheetViews>', rows: row(1, number('A1', 1)) },
+      { name: 'Two', rows: row(1, number('A1', 1)) },
+    ] })), h = makeCellsHarness(session);
+    const refusals: (() => void)[] = [];
+    let fallbacks = 0;
+    Object.assign(h.element.ownerDocument.defaultView!.navigator.clipboard, {
+      writeText: () => new Promise<void>((_resolve, reject) => { refusals.push(() => reject(new Error('denied'))); }),
+    });
+    Object.assign(h.element.ownerDocument, {
+      activeElement: null, body: { append() {} },
+      createElement: () => ({ style: {}, select() {}, remove() {} }),
+      execCommand: () => { fallbacks++; return true; },
+    });
+    const cell = { getAttribute: (attribute: string) => ({ role: 'gridcell', 'aria-colindex': '2' })[attribute] ?? null, closest: () => ({ getAttribute: () => '2' }) };
+    const { onGridActivate } = h.cells as unknown as { onGridActivate(event: KeyboardEvent): void };
+    const press = () => { onGridActivate({ type: 'keydown', key, ctrlKey: true, preventDefault() {}, stopPropagation() {}, composedPath: () => [cell, h.grid] } as unknown as KeyboardEvent); };
+    assert.ok(h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 0, endRow: 0, endColumn: 0 }).ok);
+    press();
+    change(h, press);
+    h.announced.length = 0;
+    refusals[0]!();
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    const current = name === 'nothing' || name === 'a resize';
+    assert.equal(fallbacks, current ? 1 : 0, `${key}, ${name}`);
+    if (key === 'c' || !current) assert.deepEqual(h.announced, current ? [{ message: 'copied', urgent: false }] : [], `${key}, ${name}`);
+    assert.equal(session.snapshot().dirty, current && key === 'x', `${key}, ${name}`);
+  }
+});

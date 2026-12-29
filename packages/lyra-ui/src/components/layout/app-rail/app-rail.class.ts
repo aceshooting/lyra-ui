@@ -932,12 +932,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   }
 
   private reconcileBeforeRender(changed: PropertyValues): void {
-    if (
-      (changed.has('resizable') || changed.has('mode')) &&
-      (!this.resizable || this._mode !== 'full')
-    ) {
-      this.resizer.endGesture();
-    }
     if (!this.hasUpdated) {
       const restored = loadPersistedAppRailState(this);
       if (restored.preferredMode && !this.forced) {
@@ -963,6 +957,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (changed.has('preferredMode') && !this.forced) {
       this.applyComputedMode(this.hasUpdated ? undefined : { silent: true });
     }
+    // The mode computed above decides whether the handle still renders.
+    this.resizer.reconcileGesture();
     if (changed.has('autoHide') && !this.autoHide) this.peek.reset();
     if (this.peek.consumeAfterUnpin() && changed.has('preferredMode')) {
       this.peek.setPeeking(true);

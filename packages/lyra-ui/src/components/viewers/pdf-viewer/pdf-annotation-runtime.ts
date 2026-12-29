@@ -183,8 +183,6 @@ function preventNativeGesture(event: Event): void {
 
 // -- drawing -------------------------------------------------------------------------------------
 
-type Point = readonly [number, number];
-
 export interface PdfDrawingHost {
   tool(): LyraPdfAnnotationTool;
   geometry(page: number): PdfPageGeometry | undefined;
@@ -207,7 +205,8 @@ interface Gesture {
   readonly pointerId: number | null;
   /** Set on every pointer gesture (a non-null `pointerId`); keyboard gestures have none. */
   readonly listenerTarget?: EventTarget;
-  readonly points: Point[];
+  /** In PDF user space, which a zoom or refit during the stroke leaves alone. */
+  readonly points: LyraPdfPoint[];
 }
 
 /**
@@ -247,7 +246,7 @@ export class PdfDrawingController {
     if (this.gesture?.page === page) this.reset();
   }
 
-  private viewportPoint(surface: HTMLElement, geometry: PdfPageGeometry, event: PointerEvent): Point | undefined {
+  private viewportPoint(surface: HTMLElement, geometry: PdfPageGeometry, event: PointerEvent): LyraPdfPoint | undefined {
     const box = surface.getBoundingClientRect();
     if (!(box.width > 0 && box.height > 0)) return undefined;
     return [
@@ -267,9 +266,9 @@ export class PdfDrawingController {
     event.preventDefault();
     surface.focus({ preventScroll: true });
     const listenerTarget = capturePointer(surface, event.pointerId) ? surface : surface.ownerDocument;
-    this.gesture = { page, surface, tool, listenerTarget, pointerId: event.pointerId, points: [start] };
+    this.gesture = { page, surface, tool, listenerTarget, pointerId: event.pointerId, points: [viewportToPdfPoint(geometry.transform, start)] };
     togglePointerGesture(listenerTarget, true, this.move, this.up, this.cancel);
-    this.paintDraft(surface, this.draftPoints(this.gesture));
+    this.repaint(page);
   };
 
   private readonly move = (event: PointerEvent): void => {
@@ -289,14 +288,13 @@ export class PdfDrawingController {
     const next = geometry && this.viewportPoint(gesture.surface, geometry, event);
     if (!next) return;
     if (gesture.tool === 'ink') {
-      const last = gesture.points[gesture.points.length - 1]!;
+      const last = pdfToViewportPoint(geometry.transform, gesture.points[gesture.points.length - 1]!);
       if (gesture.points.length >= PDF_ANNOTATION_LIMITS.points || Math.hypot(next[0] - last[0], next[1] - last[1]) < INK_SPACING) return;
-      gesture.points.push(next);
     } else {
       gesture.points.length = 1;
-      gesture.points.push(next);
     }
-    this.paintDraft(gesture.surface, this.draftPoints(gesture));
+    gesture.points.push(viewportToPdfPoint(geometry.transform, next));
+    this.repaint(gesture.page);
   }
 
   private readonly up = (event: PointerEvent): void => {
@@ -323,12 +321,13 @@ export class PdfDrawingController {
     const geometry = this.host.geometry(gesture.page);
     if (!geometry || this.host.tool() !== gesture.tool) return;
     const { transform } = geometry;
-    const first = gesture.points[0]!;
-    const last = gesture.points[gesture.points.length - 1]!;
+    const start = gesture.points[0]!;
+    const first = pdfToViewportPoint(transform, start);
+    const last = pdfToViewportPoint(transform, gesture.points[gesture.points.length - 1]!);
     const moved = Math.hypot(last[0] - first[0], last[1] - first[1]);
     switch (gesture.tool) {
       case 'ink':
-        this.host.commitInk(gesture.page, gesture.points.map((point) => roundPoint(viewportToPdfPoint(transform, point))));
+        this.host.commitInk(gesture.page, gesture.points.map(roundPoint));
         break;
       case 'rect':
         if (Math.abs(last[0] - first[0]) >= MIN_RECT_SIDE && Math.abs(last[1] - first[1]) >= MIN_RECT_SIDE) {
@@ -336,23 +335,28 @@ export class PdfDrawingController {
         }
         break;
       case 'note':
-        if (gesture.pointerId === null || moved <= CLICK_SLOP) this.host.placeNote(gesture.page, roundPoint(viewportToPdfPoint(transform, first)));
+        if (gesture.pointerId === null || moved <= CLICK_SLOP) this.host.placeNote(gesture.page, roundPoint(start));
         break;
       default: // 'signature', the one drawing tool left
-        if (gesture.pointerId === null || moved <= CLICK_SLOP) this.host.placeSignature(gesture.page, roundPoint(viewportToPdfPoint(transform, first)));
+        if (gesture.pointerId === null || moved <= CLICK_SLOP) this.host.placeSignature(gesture.page, roundPoint(start));
         break;
     }
   }
 
-  private draftPoints(gesture: Gesture): Point[] {
-    if (gesture.tool === 'rect' && gesture.points.length > 1) {
-      const [a, b] = [gesture.points[0]!, gesture.points[gesture.points.length - 1]!];
-      return [a, [b[0], a[1]], b, [a[0], b[1]], a];
+  /** Draws the draft on `page` at the page's present size. */
+  repaint(page: number): void {
+    const gesture = this.gesture;
+    const geometry = this.host.geometry(page);
+    if (gesture?.page !== page || !geometry || (gesture.tool !== 'ink' && gesture.tool !== 'rect')) return;
+    const points = gesture.points.map((point) => pdfToViewportPoint(geometry.transform, point));
+    if (gesture.tool === 'rect' && points.length > 1) {
+      const [a, b] = [points[0]!, points[points.length - 1]!];
+      points.splice(0, points.length, a, [b[0], a[1]], b, [a[0], b[1]], a);
     }
-    return gesture.tool === 'ink' || gesture.tool === 'rect' ? gesture.points : [];
+    this.paintDraft(gesture.surface, points);
   }
 
-  private paintDraft(surface: HTMLElement, points: readonly Point[]): void {
+  private paintDraft(surface: HTMLElement, points: readonly LyraPdfPoint[]): void {
     surface.querySelector('[part~="annotation-draft"]')?.setAttribute('d', pathData(points));
   }
 
@@ -375,7 +379,8 @@ export class PdfDrawingController {
     const geometry = this.host.geometry(page);
     const tool = this.host.tool();
     if (!geometry || tool === 'select' || tool === 'highlight') return false;
-    const markerPoint = (): Point => [this.marker.x * geometry.width, this.marker.y * geometry.height];
+    const markerPoint = (): LyraPdfPoint =>
+      viewportToPdfPoint(geometry.transform, [this.marker.x * geometry.width, this.marker.y * geometry.height]);
     if (event.key === 'Escape') {
       if (!this.gesture) return false;
       event.preventDefault();
@@ -393,7 +398,7 @@ export class PdfDrawingController {
       }
       if (!gesture) {
         this.gesture = { page, surface, tool, pointerId: null, points: [markerPoint()] };
-        this.paintDraft(surface, this.draftPoints(this.gesture));
+        this.repaint(page);
         return true;
       }
       if (gesture.tool === 'rect') gesture.points.splice(1, gesture.points.length, markerPoint());
@@ -414,7 +419,7 @@ export class PdfDrawingController {
     if (gesture && gesture.pointerId === null && gesture.page === page) {
       if (gesture.tool === 'ink' && gesture.points.length < PDF_ANNOTATION_LIMITS.points) gesture.points.push(markerPoint());
       else if (gesture.tool === 'rect') gesture.points.splice(1, gesture.points.length, markerPoint());
-      this.paintDraft(surface, this.draftPoints(gesture));
+      this.repaint(page);
     }
     return true;
   };

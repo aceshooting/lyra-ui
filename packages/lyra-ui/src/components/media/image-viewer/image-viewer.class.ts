@@ -833,7 +833,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private settleCompletedImage(image: HTMLImageElement | null): void {
     if (this.loadState.kind !== 'loading' || !image?.complete) return;
     const settle = (loaded: boolean): void => {
-      if (!this.isConnected || this.loadState.kind !== 'loading' || image !== this.shadowRoot?.querySelector('[part="image"]')) return;
+      if (!this.isConnected || this.renderedSrc !== this.src || this.loadState.kind !== 'loading' || image !== this.shadowRoot?.querySelector('[part="image"]')) return;
       this.settledImage = image;
       if (loaded) this.imageLoaded(image);
       else this.imageFailed();

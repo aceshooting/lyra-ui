@@ -39,12 +39,13 @@ function firstChart(root: ParentNode): Chart | undefined {
   return undefined;
 }
 
-/** Download the canvas as `format`; false when there is nothing to export in that format. */
-export async function exportCanvas(format: LiveExportFormat, view: LiveViewElement | null, table: LiveDataTable | undefined, locale: string, doc: Document): Promise<boolean> {
+/** Download the canvas as `format`; false when there is nothing to export in that format, or `isCurrent` no longer holds. */
+export async function exportCanvas(format: LiveExportFormat, view: LiveViewElement | null, table: LiveDataTable | undefined, locale: string, doc: Document, isCurrent: () => boolean = () => true): Promise<boolean> {
   if (format === 'png') {
     const chart = view ? firstChart(view.shadowRoot ?? view) : undefined;
     if (!chart) return false;
     const url = await chart.snapshotPng();
+    if (!isCurrent()) return false;
     const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), char => char.charCodeAt(0));
     downloadBlob(bytes.buffer, 'dashboard.png', 'image/png', doc);
     return true;

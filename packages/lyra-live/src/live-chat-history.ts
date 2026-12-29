@@ -55,7 +55,7 @@ function renderHistoryPanel(o: HistoryPanelOptions): TemplateResult {
   const dialogStrings = withFallbackStrings(HISTORY_DIALOG_STRINGS, o.strings, {
     close: o.t('liveHistoryClose'),
   });
-  return staticHtml`<${dialogTag} part="history" class="live-dialog history" label=${o.t('liveHistory')} .open=${o.open} .strings=${dialogStrings} @lr-after-hide=${onClose}>
+  return staticHtml`<${dialogTag} part="history" class="live-dialog history" label=${o.t('liveHistory')} .open=${o.open} .strings=${dialogStrings} @lr-hide=${onClose}>
     <${selectTag} class="live-select" size="s" data-control="history-filter" label=${o.t('liveHistoryFilter')} .value=${o.filter || 'all'} .strings=${o.strings}
       @lr-change=${(e: Event) => { const v = valueOf(e); o.onFilter(v === 'byok' || v === 'hosted' ? v : ''); }}>
       <${optionTag} value="all">${o.t('liveHistoryAll')}</${optionTag}>
@@ -200,10 +200,11 @@ export class LiveHistoryController implements ReactiveController {
     if (this.o.store() !== store || this.o.busy()) return;
     const request = ++this.reads;
     const before = this.o.conversation();
+    // Another entry was picked, the dialog was closed, or the conversation on screen went on: this one comes too late.
+    const isCurrent = (): boolean => request === this.reads && this.o.store() === store && before === this.o.conversation() && !this.o.busy();
     try {
       const records = await store.read(conversationId);
-      // Another entry was picked, or the conversation on screen went on: this one comes too late.
-      if (request !== this.reads || this.o.store() !== store || before !== this.o.conversation()) return;
+      if (!isCurrent()) return;
       if (!records.length) {
         // Deleted meanwhile, for example in another tab: keep the conversation on screen, and list what is left.
         this.o.onError('failed');
@@ -213,7 +214,7 @@ export class LiveHistoryController implements ReactiveController {
       this.o.onRestore(records, conversationId);
       this.set({ open: false });
     } catch {
-      if (request === this.reads && this.o.store() === store) this.o.onError('failed');
+      if (isCurrent()) this.o.onError('failed');
     }
   }
 
@@ -303,7 +304,10 @@ export class LiveHistoryController implements ReactiveController {
       items: this.items,
       filter: this.filter,
       formatDate: iso => this.formatDate(iso),
-      onClose: () => this.set({ open: false }),
+      onClose: () => {
+        this.reads += 1;
+        this.set({ open: false });
+      },
       onFilter: filter => {
         this.filter = filter;
         void this.load();

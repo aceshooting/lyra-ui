@@ -23,6 +23,7 @@ export interface GanttGesture {
   readonly scrollLeft: number;
   readonly unitPx: number;
   readonly barPx: number;
+  readonly layout: string;
   readonly element: HTMLElement;
   moved: boolean;
   lastX: number;

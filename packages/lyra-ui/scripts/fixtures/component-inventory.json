@@ -32570,6 +32570,44 @@
             ]
           },
           {
+            "name": "scrollToMessage",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "target",
+                    "type": "ChatViewportMessageTarget",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "{ block?: ChatViewportScrollBlock | undefined; behavior?: 'auto' | 'smooth' | undefined }",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "scrollToTop",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "{ behavior?: 'auto' | 'smooth' | undefined }",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "scrollToUnread",
             "overloads": [
               {

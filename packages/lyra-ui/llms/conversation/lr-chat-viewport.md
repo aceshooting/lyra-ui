@@ -81,7 +81,15 @@ root); wins over `label` and the localized default.
 **Methods:** `scrollToBottom(options?)` — scrolls to the end and re-engages `follow`; default
 `smooth`, forced to `instant` under `prefers-reduced-motion`. `scrollToUnread(options?)` — scrolls the
 unread divider to the top of the view, returning `false` when `unreadStartIndex` is `null`/out of
-range; does not re-engage `follow`.
+range; does not re-engage `follow`. `scrollToTop(options?)` — scrolls to the start of the transcript
+and releases `follow`. `scrollToMessage(target, options?)` — scrolls a message into view and releases
+`follow`; returns `false` and does nothing when the transcript does not hold it. `target` is an element of the
+transcript, also deep inside a wrapper around the messages, an index as in `unreadStartIndex`, or a message id: the `id` of a slotted element, the
+row key of a slotted virtual list (`keyFunction` with `items`, `indexOfKey` of an indexed `source`). `options` are
+`block: 'start' | 'end' | 'nearest' = 'start'` (the edge of the scroll area the message is aligned to) and `behavior: 'auto' | 'smooth' = 'smooth'`. Only the
+transcript scrolls, never the page. A message that has no height yet is scrolled to
+as soon as it has one. Neither method emits `lr-follow-change`, but a view that moves down to the end
+follows again, as after any other scroll.
 
 **Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
 change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct

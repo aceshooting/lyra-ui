@@ -785,6 +785,8 @@ export class PdfAnnotationsController implements ReactiveController {
     const tabStopId = onPage(this.#focusedAnnotationId) ? this.#focusedAnnotationId
       : onPage(this.host.activeAnnotationId) ? this.host.activeAnnotationId : annotations[0]?.id ?? null;
     const controller = this.drawingController;
+    // The layer takes the page's new size, so a stroke in progress must be redrawn to match.
+    controller?.repaint(pageNumber);
     return runtime.renderAnnotationLayer({
       page: pageNumber,
       geometry,

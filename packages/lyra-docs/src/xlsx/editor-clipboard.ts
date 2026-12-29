@@ -165,12 +165,13 @@ export function hasActiveTextSelection(owner: Document, root: ShadowRoot | null)
 
 /**
  * Writes plain text to the clipboard, calling `navigator.clipboard.writeText` synchronously in the gesture.
- * Where that is missing or refused, such as in a frame without the permission, a selected text field is copied.
+ * Where that is missing or refused, such as in a frame without the permission, a selected text field is copied,
+ * after a late refusal only while `isCurrent` holds.
  */
-export function writeClipboardText(owner: Document, text: string): Promise<boolean> {
+export function writeClipboardText(owner: Document, text: string, isCurrent: () => boolean = () => true): Promise<boolean> {
   const clipboard = owner.defaultView?.navigator?.clipboard;
   if (clipboard && typeof clipboard.writeText === 'function') {
-    try { return Promise.resolve(clipboard.writeText(text)).then(() => true, () => copyThroughField(owner, text)); }
+    try { return Promise.resolve(clipboard.writeText(text)).then(() => true, () => isCurrent() && copyThroughField(owner, text)); }
     catch { /* Try the text field. */ }
   }
   return Promise.resolve(copyThroughField(owner, text));

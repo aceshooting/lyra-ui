@@ -105,6 +105,8 @@ export interface DataGridEditingHost<Row> extends HTMLElement {
   readonly rowKey: RowKeySource<Row>;
   readonly editable: boolean;
   readonly cellSelection: boolean;
+  readonly loading: boolean;
+  readonly error: boolean;
   readonly undoLimit: number;
   readonly cellRange: DataGridCellRange | null;
   readonly selectionMode: 'none' | 'single' | 'multiple';
@@ -854,8 +856,17 @@ export class DataGridEditingController<Row> {
   }
 
   /** An open editor whose cell no longer renders editable (row gone, column hidden, editing off)
-   *  is cancelled rather than left to commit into a different cell. */
+   *  is cancelled rather than left to commit into a different cell. A range drag ends in place once
+   *  its cells are covered or gone, or its first cell is. */
   reconcile(): void {
+    const { drag, host } = this;
+    if (
+      drag &&
+      (this.editing || !host.cellSelection || host.loading || host.error ||
+        this.access.displayRowPosition(drag.anchor.rowKey) < 0 || this.columnPosition(drag.anchor.columnId) < 0)
+    ) {
+      this.endDrag(false);
+    }
     const editing = this.editing;
     if (!editing) return;
     const item = this.editedItem(editing);

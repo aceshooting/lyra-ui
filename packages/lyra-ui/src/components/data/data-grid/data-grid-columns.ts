@@ -383,7 +383,8 @@ export class DataGridColumns<Row> {
     const positions = new Set(layout.pinned);
     positions.add(this.cursor.column);
     if (this.model.selectionEnabled || this.host.childRows || this.host.rowDetail) positions.add(0);
-    for (const activeId of [this.settings.filterId, this.settings.menuId, this.settings.resizeId]) {
+    // A dragged header stays mounted, or its dragend never arrives.
+    for (const activeId of [this.settings.filterId, this.settings.menuId, this.settings.resizeId, this.dragSession?.sourceId]) {
       const activePosition = activeId ? layout.positions.get(activeId) : undefined;
       if (activePosition !== undefined) positions.add(activePosition);
     }

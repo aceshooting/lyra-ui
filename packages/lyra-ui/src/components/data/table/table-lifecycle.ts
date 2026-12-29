@@ -297,8 +297,8 @@ export class TableLifecycle<T, K extends string | number> {
       this.host.expandedRowKeys = this.hooks.asKeyList(first === undefined ? [] : [first]);
     }
     this.hooks.seedFirstRenderState(this.restorePriorityColumnsVisible);
-    this.resize.checkColumns(changed);
     this.view.refreshRows(changed);
+    this.resize.checkGesture();
     this.navigation.resolveTarget();
     this.editing.beforeUpdate(changed);
   }

@@ -220,6 +220,23 @@ describe('<lr-gantt> keyboard edges', () => {
     expect(log).to.deep.equal([]);
   });
 
+  it('releases a picked-up bar that a collapsed parent hides, but keeps it across a scale change', async () => {
+    const el = await mountGantt(chart());
+    const log = record(el);
+    await grab(el, 'spec');
+    el.scale = 'week';
+    await el.updateComplete;
+    expect(bar(el, 'spec')!.dataset['preview']).to.equal('true');
+    el.collapseAll();
+    await el.updateComplete;
+    expect(sinkTexts()).to.include('Change cancelled');
+    el.expandAll();
+    await el.updateComplete;
+    expect(bar(el, 'spec')!.dataset['preview']).to.equal(undefined);
+    bar(el, 'spec')!.click();
+    expect(log).to.deep.equal(['lr-task-select']);
+  });
+
   it('follows a picked-up task into new data and cancels when it loses its dates', async () => {
     const el = await mountGantt(chart());
     const log = record(el);
@@ -356,6 +373,61 @@ describe('<lr-gantt> pointer edges', () => {
     expect(sinkTexts()).to.include('Change cancelled');
   });
 
+  const layoutChanges: [string, (el: LyraGantt) => void, (el: LyraGantt) => void][] = [
+    ['scale', el => { el.scale = 'week'; }, el => { el.scale = 'day'; }],
+    ['range', el => { el.rangeStart = '2026-02-20'; }, el => { el.rangeStart = '2026-03-01'; }],
+    ['first weekday', el => { el.firstDayOfWeek = 'mon'; }, el => { el.firstDayOfWeek = 'sun'; }],
+    ['table', el => { el.withoutTable = true; }, el => { el.withoutTable = false; }],
+    ['direction', el => { el.dir = 'rtl'; }, el => { el.dir = 'ltr'; }],
+    ['collapsed parent', el => el.collapseAll(), el => el.expandAll()],
+  ];
+  for (const [name, change, undo] of layoutChanges) {
+    it(`ends a bar drag without a request when the ${name} changes`, async () => {
+      const el = await mountGantt(chart());
+      el.firstDayOfWeek = 'sun';
+      await el.updateComplete;
+      const log = record(el);
+      const grid = root(el).querySelector('[data-grid]')!;
+      const from = center(bar(el, 'spec')!);
+      pointer(bar(el, 'spec')!, 'pointerdown', from.x, from.y);
+      pointer(grid, 'pointermove', from.x + 80, from.y);
+      await el.updateComplete;
+      expect(bar(el, 'spec')!.dataset['preview']).to.equal('true');
+      change(el);
+      await el.updateComplete;
+      expect(root(el).querySelector('[data-preview]') === null).to.equal(true);
+      pointer(grid, 'pointermove', from.x + 160, from.y, { buttons: 0 });
+      pointer(grid, 'pointerup', from.x + 160, from.y);
+      expect(log).to.deep.equal([]);
+      undo(el);
+      await el.updateComplete;
+      await waitUntil(() => bar(el, 'spec') !== null);
+      const again = center(bar(el, 'spec')!);
+      pointer(bar(el, 'spec')!, 'pointerdown', again.x, again.y);
+      pointer(grid, 'pointermove', again.x + 80, again.y);
+      pointer(grid, 'pointerup', again.x + 80, again.y);
+      expect(log).to.deep.equal(['lr-task-move-request']);
+    });
+  }
+
+  it('keeps a progress drag over new data until the bar changes its length', async () => {
+    const el = await mountGantt(chart());
+    const log = record(el);
+    const handle = bar(el, 'review')!.querySelector('[part="progress-handle"]')!;
+    const { x, y } = center(handle);
+    pointer(handle, 'pointerdown', x, y);
+    pointer(handle, 'pointermove', x + 20, y);
+    el.tasks = TASKS.map(task => ({ ...task }));
+    el.resources = [...RESOURCES];
+    await el.updateComplete;
+    expect(bar(el, 'review')!.dataset['preview']).to.equal('true');
+    el.tasks = TASKS.map(task => (task.id === 'review' ? { ...task, end: '2026-03-12' } : task));
+    await el.updateComplete;
+    expect(bar(el, 'review')!.dataset['preview']).to.equal(undefined);
+    pointer(root(el).querySelector('[data-grid]')!, 'pointerup', x + 20, y);
+    expect(log).to.deep.equal([]);
+  });
+
   it('starts no drag on a bar whose task is already gone, and moves one that just became a milestone', async () => {
     const el = await mountGantt(chart());
     const log = record(el);
@@ -479,6 +551,72 @@ describe('<lr-gantt> table splitter', () => {
       expect(sizes[3], dir).to.equal(el.tableInlineSize);
       expect(root(el).activeElement?.getAttribute('part'), dir).to.equal('splitter');
     }
+  });
+
+  const interruptions: [string, (el: LyraGantt) => void, (el: LyraGantt) => void][] = [
+    ['the table goes', el => { el.withoutTable = true; }, el => { el.withoutTable = false; }],
+    ['the tasks go', el => { el.tasks = []; }, el => { el.tasks = TASKS; }],
+    ['the direction changes', el => { el.dir = 'rtl'; }, el => { el.dir = 'ltr'; }],
+    ['the browser cancels the pointer', () => pointer(document.body, 'pointercancel', 0, 0), () => {}],
+    ['the splitter loses the pointer', el => pointer(splitterOf(el), 'lostpointercapture', 0, 0), () => {}],
+  ];
+  for (const [name, change, undo] of interruptions) {
+    it(`ends a splitter drag without an event when ${name}`, async () => {
+      const el = await mountGantt(chart());
+      const log = record(el);
+      const from = center(splitterOf(el));
+      pointer(splitterOf(el), 'pointerdown', from.x, from.y);
+      pointer(document.body, 'pointermove', from.x + 40, from.y);
+      expect(el.tableInlineSize).to.not.equal('');
+      change(el);
+      await el.updateComplete;
+      expect(el.tableInlineSize).to.equal('');
+      pointer(document.body, 'pointermove', from.x + 80, from.y, { buttons: 0 });
+      pointer(document.body, 'pointerup', from.x + 80, from.y);
+      expect([el.tableInlineSize, log]).to.deep.equal(['', []]);
+      undo(el);
+      await el.updateComplete;
+      const again = center(splitterOf(el));
+      pointer(splitterOf(el), 'pointerdown', again.x, again.y);
+      pointer(document.body, 'pointermove', again.x + 40, again.y);
+      el.tasks = [...TASKS];
+      await el.updateComplete;
+      const width = parseFloat(el.tableInlineSize);
+      pointer(document.body, 'pointermove', again.x + 60, again.y);
+      expect(parseFloat(el.tableInlineSize)).to.equal(width + 20);
+      pointer(document.body, 'pointerup', again.x + 60, again.y);
+      expect(log).to.deep.equal(['lr-table-resize']);
+    });
+  }
+
+  for (const [name, change] of [interruptions[0]!, interruptions[2]!]) {
+    it(`drops a splitter drag that is released in the same task in which ${name}`, async () => {
+      const el = await mountGantt(chart());
+      const log = record(el);
+      const { x, y } = center(splitterOf(el));
+      pointer(splitterOf(el), 'pointerdown', x, y);
+      pointer(document.body, 'pointermove', x + 40, y);
+      change(el);
+      pointer(document.body, 'pointerup', x + 40, y);
+      await el.updateComplete;
+      expect([el.tableInlineSize, log]).to.deep.equal(['', []]);
+    });
+  }
+
+  it('keeps a splitter drag while an app writes earlier widths back', async () => {
+    const el = await mountGantt(chart());
+    const sizes: string[] = [];
+    el.addEventListener('lr-table-resize', event => sizes.push(event.detail.inlineSize));
+    const { x, y } = center(splitterOf(el));
+    const initial = Number(splitterOf(el).getAttribute('aria-valuenow'));
+    pointer(splitterOf(el), 'pointerdown', x, y);
+    for (const step of [20, 40]) {
+      pointer(document.body, 'pointermove', x + step, y);
+      el.tableInlineSize = '200px';
+      await el.updateComplete;
+    }
+    pointer(document.body, 'pointerup', x + 40, y);
+    expect([sizes, el.tableInlineSize]).to.deep.equal([[`${initial + 40}px`], `${initial + 40}px`]);
   });
 
   it('widens toward the chart under RTL and ignores a secondary button', async () => {

@@ -264,6 +264,8 @@ export interface TableResizeState {
   handle: HTMLElement;
   /** Direction captured on pointerdown so pointermove never forces a style read. */
   rtl: boolean;
+  readonly column: Pick<TableColumn<unknown>, 'minWidth' | 'maxWidth'>;
+  readonly layout: string;
   /** Width stored before this drag, restored if the live preview is canceled or vetoed. */
   previousWidth: number | undefined;
 }

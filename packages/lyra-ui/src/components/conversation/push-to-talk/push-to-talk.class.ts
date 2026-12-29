@@ -661,6 +661,8 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       const emitChunksForTake = timeslice !== undefined;
       recorder.ondataavailable = (event: BlobEvent) => {
         if (this.recorder !== recorder || this.activeCapture !== active) return;
+        // The recorder delivers its last audio after stop(), also when the take was discarded.
+        if (this.cancelRequested || this.disabled) return;
         if (!event.data || event.data.size === 0) return;
         if (!streamOnly) this.chunks.push(event.data);
         if (emitChunksForTake) this.emit('lr-record-chunk', { blob: event.data });

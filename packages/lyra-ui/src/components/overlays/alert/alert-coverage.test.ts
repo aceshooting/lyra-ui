@@ -183,3 +183,31 @@ describe('lr-alert transition, role and teardown state', () => {
     expect([state.pendingFocusRepair === undefined, state.focusReturnTarget === undefined]).to.deep.equal([true, true]);
   });
 });
+
+for (const [name, follow, shown] of [
+  ['removal', el => el.remove(), false],
+  ['hide()', el => void el.hide(), false],
+  ['open = false', el => { el.open = false; }, false],
+  ['a move in the same task', el => { el.remove(); document.body.append(el); }, true],
+] as [string, (el: LyraAlert) => void, boolean][]) {
+  it(`settles a show() before the first render that is followed by ${name}`, async () => {
+    const el = document.createElement('lr-alert') as LyraAlert;
+    el.style.cssText = motionless;
+    let shows = 0;
+    el.addEventListener('lr-show', () => { shows += 1; });
+    document.body.append(el);
+    const settled = el.show();
+    follow(el);
+    await settled;
+    await el.updateComplete;
+    expect([shows, el.open]).to.deep.equal([shown ? 1 : 0, shown]);
+  });
+}
+
+it('settles a show() of an alert that is no longer in the page', async () => {
+  const el = await fixture<LyraAlert>(html`<lr-alert style=${motionless}>Notice</lr-alert>`);
+  el.remove();
+  await aTimeout(0);
+  await el.show();
+  expect(el.open).to.equal(true);
+});

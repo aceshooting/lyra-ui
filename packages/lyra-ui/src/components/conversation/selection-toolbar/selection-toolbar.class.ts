@@ -388,9 +388,10 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     this.copyFailed = false;
     if (action === 'copy') {
       const outcome = await writeClipboardText(owner, text);
+      if (!this.open || !this.effectiveActions.includes(action)) return;
       reportCopyOutcome({
         announce: ok => {
-          this.copyFailed = !ok;
+          this.copyFailed = !ok && this.text === text;
           this.copyAnnouncements.announce(this.localize(ok ? 'copied' : 'copyFailed'), ok ? 'polite' : 'assertive');
         },
         emit: () => {

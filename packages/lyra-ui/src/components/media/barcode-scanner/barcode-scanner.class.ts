@@ -328,6 +328,9 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
   private stopTrackWatch: (() => void) | null = null;
   private streamBoundToVideo = false;
   private cameraGeneration = 0;
+  private torchRequests = 0;
+  /** The latest torch request that the camera carried out. */
+  private torchApplied = 0;
   private imageGeneration = 0;
   private scanTimerId: number | undefined;
   private scanRafId: number | undefined;
@@ -577,11 +580,13 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       return false;
     }
     const generation = this.cameraGeneration;
+    const request = ++this.torchRequests;
     try {
       await track.applyConstraints({
         advanced: [{ torch: enabled } as MediaTrackConstraintSet],
       });
-      if (generation !== this.cameraGeneration || !this.isConnected) return false;
+      if (generation !== this.cameraGeneration || !this.isConnected || request < this.torchApplied) return false;
+      this.torchApplied = request;
       this.isTorchEnabled = enabled;
       this.syncCustomStates();
       return true;
@@ -668,7 +673,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     return Object.freeze([]);
   }
 
-  /** Whether the session `generation` still runs after an event. A listener that wrote `active` or
+  /** Whether the session `generation` still runs after an event or a wait. A change of `active` or
    *  `paused` is served here: the update that applies those properties comes too late for the caller. */
   private ownsCamera(generation: number): boolean {
     if (generation !== this.cameraGeneration || !this.isConnected) return false;
@@ -714,15 +719,13 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     try {
       stream = await mediaDevices.getUserMedia(buildMediaConstraints(this.facing, deviceId));
     } catch (error) {
-      if (generation !== this.cameraGeneration || !this.isConnected) {
-        return false;
-      }
+      if (!this.ownsCamera(generation)) return false;
       this.active = false;
       this.reportError(classifyCameraError(error), error, true);
       return false;
     }
 
-    if (generation !== this.cameraGeneration || !this.isConnected) {
+    if (!this.ownsCamera(generation)) {
       stopMediaStream(stream);
       return false;
     }
@@ -734,7 +737,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.watchTrackEnd(videoTrack);
 
     await this.updateComplete;
-    if (generation !== this.cameraGeneration || !this.isConnected) {
+    if (!this.ownsCamera(generation)) {
       // Whatever replaced this session owns the shared handles by now.
       stopMediaStream(stream);
       return false;
@@ -757,7 +760,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     }
 
     await this.refreshVideoDevices(mediaDevices, generation);
-    if (generation !== this.cameraGeneration || !this.isConnected) {
+    if (!this.ownsCamera(generation)) {
       stopMediaStream(stream);
       return false;
     }

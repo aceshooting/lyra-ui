@@ -215,7 +215,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
     navigate from the row stop but move the caret inside fields. Non-editable columns are unchanged.
   - **Value binding.** Text/number editors of both modes bind the `value` content attribute, not
     `.value`, preserving native dirty-value semantics: new `rows` values update untouched editors
-    but cannot replace a typed draft. A double-click editor closes when its row is removed. Selects have no equivalent protection;
+    but cannot replace a typed draft. A double-click editor closes when its row is removed, or when a loading or error state replaces the rows. Selects have no equivalent protection;
     refreshed rows re-apply their selection even over an uncommitted choice. `lr-cell-edit` is
     the only mutation channel; the table never mutates `row`.
   - **Keys (`'always'`).** Enter emits `lr-cell-edit` and keeps field focus. `change` commits in

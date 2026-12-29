@@ -290,6 +290,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private built?: LiveTransport;
   /** Where the conversation's turns go: the host's transport, or the mode and its endpoint. */
   private destination?: LiveTransport | string;
+  /** The tool runs that the latest change of `destination` ended. */
+  private movedFrom?: AbortSignal;
   private keys?: LiveKeyStorage;
   /** Memoized lazy HTTP history store, keyed by `(endpoint, fetch)` so object identity survives async confirmation. */
   private serverStore?: { endpoint: string; fetch: typeof fetch | undefined; store: ConversationStore };
@@ -482,7 +484,11 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   async runTool(name: string, input: JsonValue): Promise<LiveToolResult> {
     let used = detached(input);
     // Properties set just before the call decide where the tool runs, and may start a new conversation.
-    if (this.hasUpdated && this.isUpdatePending) await this.updateComplete;
+    if (this.hasUpdated && this.isUpdatePending) {
+      const { signal: before } = this.toolController, destination = this.currentDestination();
+      await this.updateComplete;
+      if ((before.aborted && before !== this.movedFrom) || destination !== this.currentDestination()) return { output: 'aborted', isError: true };
+    }
     const { signal } = this.toolController;
     const endpoint = this.activeMode === 'server' ? this.endpoint : '';
     const context = boundedContext(this.requestContext, this.config?.limits?.maxContextBytes);
@@ -604,10 +610,14 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.settings.promptForKey(this.settings.keyState());
   }
 
+  private currentDestination(): LiveTransport | string {
+    const mode = this.activeMode;
+    return this.transport?.mode === mode ? this.transport : `${mode}:${mode === 'server' ? this.endpoint : ''}`;
+  }
+
   /** Start a new conversation once turns go somewhere else, so none continues with another provider or server. */
   private followDestination(supplied: boolean): void {
-    const mode = this.activeMode;
-    const destination = this.transport?.mode === mode ? this.transport : `${mode}:${mode === 'server' ? this.endpoint : ''}`;
+    const destination = this.currentDestination();
     const moved = this.hasUpdated && destination !== this.destination;
     this.destination = destination;
     if (!moved) return;
@@ -617,6 +627,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.providerId = '';
     this.modelId = '';
     this.effort = '';
+    this.movedFrom = this.toolController.signal;
     this.clearConversation();
     // A choice tree left in the middle of a branch starts over with the transcript; one just supplied stays where the host put it.
     const transport = this.currentTransport();
@@ -1121,15 +1132,16 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const format = EXPORT_FORMATS.find(f => f === requested);
     const { generation } = this;
     if (!format || this.emit('lr-live-export', { format }, { cancelable: true }).defaultPrevented) return;
-    if (generation !== this.generation || !this.isConnected) return;
+    const isCurrent = (): boolean => generation === this.generation && this.isConnected;
+    if (!isCurrent()) return;
     const table = this.data && !isTemplate(this.data) ? this.data : undefined;
     void import('./live-chat-export.js')
       .then(({ exportCanvas }) => {
-        if (generation !== this.generation || !this.isConnected) return;
-        return exportCanvas(format, this.liveView, table, this.effectiveLocale, this.ownerDocument);
+        if (!isCurrent()) return;
+        return exportCanvas(format, this.liveView, table, this.effectiveLocale, this.ownerDocument, isCurrent);
       })
       .catch(() => {
-        if (generation === this.generation && this.isConnected) this.showError('failed');
+        if (isCurrent()) this.showError('failed');
       });
   }
 

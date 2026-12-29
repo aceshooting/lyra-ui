@@ -436,6 +436,8 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     super.willUpdate(changed);
     const clamped = Math.round(finiteRange(this.zoom, 1, MIN_ZOOM, MAX_ZOOM) * 100) / 100;
     if (clamped !== this.zoom) this.zoom = clamped;
+    // The stage unmounts, or its scroll offsets no longer fit the pointer that drags it.
+    if (changed.has('zoom') || changed.has('withSource') || changed.has('renderState')) this.endPan();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -474,6 +476,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
   /** Resets zoom to `1` (`100%`) and returns the scrollable viewport to its origin. */
   resetZoom(): void {
+    this.endPan();
     const viewport = this.renderRoot.querySelector<HTMLElement>('[part="viewport"]');
     viewport?.scrollTo({ left: 0, top: 0, behavior: motionScrollBehavior(this) });
     this.applyZoom(1);

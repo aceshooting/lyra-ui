@@ -147,10 +147,7 @@ export class DataGridColumnGestures<Row> {
     const session = this.resizeSession;
     if (!session || event.pointerId !== session.pointerId) return;
     if (!this.tracks.canResize(session.columnId)) {
-      this.#resizePointer.stop();
-      this.resizeSession = undefined;
-      this.settings.resizeId = undefined;
-      if (session.moved) this.#restoreResizeSession(session, true);
+      this.cancelResize(true);
       return;
     }
     const { minimum, maximum } = this.tracks.boundsFor(
@@ -312,30 +309,31 @@ export class DataGridColumnGestures<Row> {
     }
   }
 
-  cancelResize(): void {
-    if (this.resizeSession?.moved) this.#restoreResizeSession(this.resizeSession, false);
+  cancelResize(emit = false): void {
+    const session = this.resizeSession;
     this.#resizePointer.stop();
     this.resizeSession = undefined;
     this.settings.resizeId = undefined;
+    if (session?.moved) this.#restoreResizeSession(session, emit);
   }
 
+  /** Ends a gesture whose header is gone or covered, or whose direction changed. New rows keep it. */
   reconcileGestures(changed: PropertyValues): void {
+    const { resizeSession, dragSession } = this;
+    if (!resizeSession && !dragSession) return;
+    const interrupted =
+      (changed.has('loading') && this.host.loading) || (changed.has('error') && this.host.error);
+    const shown = (id: string): boolean =>
+      !interrupted && this.model.visibleColumns.some((entry) => entry.id === id);
     if (
-      this.resizeSession &&
-      (changed.has('resizable') || changed.has('columns')) &&
-      !this.tracks.canResize(this.resizeSession.columnId)
+      resizeSession &&
+      (!shown(resizeSession.columnId) ||
+        !this.tracks.canResize(resizeSession.columnId) ||
+        this.services.effectiveDirection !== resizeSession.direction)
     ) {
-      const session = this.resizeSession;
-      this.#resizePointer.stop();
-      this.resizeSession = undefined;
-      this.settings.resizeId = undefined;
-      if (session.moved) this.#restoreResizeSession(session, true);
+      this.cancelResize(true);
     }
-    if (
-      this.dragSession &&
-      (changed.has('reorderable') || changed.has('columns')) &&
-      !this.tracks.canMove(this.dragSession.sourceId)
-    ) {
+    if (dragSession && (!shown(dragSession.sourceId) || !this.tracks.canMove(dragSession.sourceId))) {
       this.dragSession = undefined;
       this.settings.dragGhost = '';
     }

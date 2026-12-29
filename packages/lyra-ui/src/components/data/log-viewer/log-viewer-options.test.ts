@@ -63,6 +63,39 @@ describe('<lr-log-viewer> controls that can be left out', () => {
   });
 });
 
+describe('<lr-log-viewer> copy that finishes late', () => {
+  const moved = [{ message: 'Earlier' }, ...ENTRIES.map((entry) => ({ ...entry }))];
+  // `row` is the row that shows the finished copy; without one, nothing may be reported.
+  for (const [name, change, row] of [
+    ['nothing changed', () => undefined, '0'],
+    ['an entry arrived', el => el.append({ message: 'Later' }), '0'],
+    ['a new array still holds the line', el => { el.entries = moved; }, '1'],
+    ['a new array no longer holds the line', el => { el.entries = [{ message: 'Other' }]; }],
+    ['the line has other fields in a new array', el => { el.entries = [{ ...ENTRIES[0]!, fields: { id: 2 } }]; }],
+    ['later entries pushed the line out', el => { el.maxEntries = 2; el.append({ message: 'Later' }); }],
+    ['copying was switched off', el => { el.withoutCopy = true; }],
+    ['the log was cleared', el => el.clear()],
+  ] as [string, (el: LyraLogViewer) => void, string?][]) {
+    const expected = row ? ['lr-copy'] : [];
+    it(`reports ${expected.length ? 'its outcome' : 'nothing'} when ${name}`, async () => {
+      const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${ENTRIES}></lr-log-viewer>`);
+      const events: string[] = [];
+      for (const type of ['lr-copy', 'lr-copy-error']) el.addEventListener(type, () => events.push(type));
+      let finish!: () => void;
+      await withClipboard({ writeText: () => new Promise<void>((resolve) => { finish = resolve; }) }, async () => {
+        part(el, 'copy-button')!.click();
+        change(el);
+        await elementUpdated(el);
+        finish();
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+      await elementUpdated(el);
+      expect(events).to.deep.equal(expected);
+      expect(el.shadowRoot!.querySelector('[data-copy-state="success"]')?.getAttribute('data-row-index')).to.equal(row);
+    });
+  }
+});
+
 describe('<lr-log-viewer> entries without a level', () => {
   it('states no level in the row, the copy, the export, the events or the counts', async () => {
     const el = await fixture<LyraLogViewer>(html`

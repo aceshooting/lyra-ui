@@ -1552,3 +1552,33 @@ for (const key of ['name', 'city'] as const) {
     expect(edits.every(([column]) => column === key)).to.equal(true);
   });
 }
+
+it('closes a double-click editor whose row a spinner or an error replaces, and keeps it while rows refresh', async () => {
+  const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
+  el.columns = editableColumns;
+  el.rows = rows;
+  el.rowKey = row => row.id;
+  await el.updateComplete;
+  const editor = () => el.shadowRoot!.querySelector<HTMLInputElement>('[part="cell-editor"]');
+  const open = async () => {
+    el.editCell(rows[0]!.id, 'name');
+    await el.updateComplete;
+    editor()!.value = 'Draft';
+  };
+  await open();
+  el.loadingAppearance = 'refresh';
+  el.loading = true;
+  await el.updateComplete;
+  el.loading = false;
+  await el.updateComplete;
+  expect(editor()?.value).to.equal('Draft');
+  el.loadingAppearance = 'spinner';
+  for (const state of ['loading', 'error'] as const) {
+    await open();
+    el[state] = true;
+    await el.updateComplete;
+    el[state] = false;
+    await el.updateComplete;
+    expect(editor() === null, state).to.equal(true);
+  }
+});

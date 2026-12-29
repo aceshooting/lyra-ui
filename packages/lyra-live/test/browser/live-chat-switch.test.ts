@@ -174,6 +174,27 @@ describe('lr-live-chat switching', () => {
     expect([steps.length, shadow(element, '[part~="data"]') === null, shadow(element, '[part~="error"]') === null]).to.deep.equal([0, true, true]);
   });
 
+  it('starts no tool when the conversation ends right after the call, but does after a switch right before it', async () => {
+    const endings: Record<string, (element: LyraLiveChatElement) => void> = {
+      reset: element => element.reset(),
+      removal: element => element.remove(),
+      'another transport': element => { element.transport = scripted(); },
+    };
+    for (const [name, end] of Object.entries(endings)) {
+      const runs: JsonValue[] = [];
+      const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat .transport=${scripted()} .tools=${[slowTool(Promise.resolve(), runs)]}></lr-live-chat>`);
+      element.withMetrics = true;
+      const ended = element.runTool('lookup', {});
+      end(element);
+      expect(await ended, name).to.deep.equal({ output: 'aborted', isError: true });
+      expect(runs.length, name).to.equal(0);
+      if (name === 'removal') continue;
+      element.transport = scripted();
+      expect((await element.runTool('lookup', {})).isError, name).to.not.equal(true);
+      expect(runs.length, name).to.equal(1);
+    }
+  });
+
   it('aborts the request of a server tool with its conversation', async () => {
     let signal: AbortSignal | null | undefined;
     const { fetchFn } = backends(['/api/live']);
@@ -530,5 +551,27 @@ describe('lr-live-chat history reads', () => {
     slow.open();
     await settle();
     expect(transcript(element)).to.deep.equal(['Question stored-2', 'Answer stored-2']);
+  });
+
+  it('opens no entry whose dialog was closed, and reports no failed read over a new conversation', async () => {
+    for (const ending of ['close', 'reset'] as const) {
+      const slow = gate();
+      const store = memoryStore([summary('stored-1', 'hosted')]);
+      store.read = async id => {
+        await slow.opened;
+        if (ending === 'reset') throw new Error('store');
+        return [record(id)];
+      };
+      const element = await openHistory(store);
+      const codes: string[] = [];
+      element.addEventListener('lr-live-error', event => codes.push((event as CustomEvent<{ code: string }>).detail.code));
+      shadow(element, '[part~="history-open"]')!.click();
+      if (ending === 'close') void (shadow(element, '[part~="history"]') as HTMLElement & { close(): Promise<void> }).close();
+      else element.reset();
+      slow.open();
+      await settle();
+      expect([transcript(element), codes], ending).to.deep.equal([[], []]);
+      element.remove();
+    }
   });
 });

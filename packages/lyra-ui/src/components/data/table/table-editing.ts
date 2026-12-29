@@ -32,6 +32,7 @@ export class TableEditing<T> {
       input(detail: TableCellInputDetail<T>): void;
       commit(detail: LyraTableEventMap<T>['lr-cell-edit']['detail']): void;
       keepRow(rowKey: string): void;
+      rowsHidden(): boolean;
     },
   ) {}
 
@@ -411,7 +412,7 @@ export class TableEditing<T> {
     const editing = this.actions.editingCell();
     if (editing !== null) {
       const column = this.view.columnsByKey.get(editing.columnKey);
-      if (!this.view.rowsByKey.has(editing.rowKey) || normalizedEditTrigger(column?.editTrigger) !== 'double-click') {
+      if (this.actions.rowsHidden() || !this.view.rowsByKey.has(editing.rowKey) || normalizedEditTrigger(column?.editTrigger) !== 'double-click') {
         this.actions.edit(null);
       }
     }

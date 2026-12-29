@@ -295,4 +295,30 @@ describe('lr-qr-code input normalization', () => {
       iframe.remove();
     }
   });
+
+  for (const [next, encoded] of [['', []], ['second', ['second']]] as const) {
+    it(`encodes nothing for a value that ${next ? 'another one replaces' : 'is cleared'} while the encoder loads`, async () => {
+      const el = await fixture<LyraQrCode>(html`<lr-qr-code></lr-qr-code>`);
+      const created: string[] = [];
+      let loaded!: () => void;
+      const library = new Promise<FakeQrCodeApi>((resolve) => {
+        loaded = () => resolve(fakeApi((value) => {
+          created.push(value);
+          if (!value) throw new Error('No input text');
+          return { modules: fakeModules(true) };
+        }));
+      });
+      let loads = 0;
+      (el as unknown as { loadLibrary: () => Promise<FakeQrCodeApi> }).loadLibrary = () => { loads += 1; return library; };
+      el.value = 'first';
+      await waitUntil(() => loads === 1, 'the encoder loads');
+      loaded();
+      el.value = next;
+      await el.updateComplete;
+      await aTimeout(0);
+      await el.updateComplete;
+      expect(created).to.deep.equal(encoded);
+      expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+    });
+  }
 });

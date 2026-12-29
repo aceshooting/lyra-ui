@@ -938,7 +938,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private async copy(value: JsonSnapshotValue, key: string): Promise<void> {
     if (this.treeSource !== undefined) return;
     const intent = ++this.copyIntent;
-    const current = () => this.treeSource === undefined && intent === this.copyIntent;
+    const current = () => this.copyable && this.treeSource === undefined && intent === this.copyIntent;
     this.copyFeedback.clear();
     let text = '';
     try {
@@ -1185,6 +1185,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.copyable) this.rowCopyLabel = this.localize('copy');
+    else this.copyController?.invalidate();
     const wasSource = this.sourceMode;
     this.sourceHost.sync();
     if (this.treeSource !== undefined) {

@@ -556,6 +556,28 @@ describe('state synchronization', () => {
     expect((capped as unknown as { reportedHighlightTotal: number }).reportedHighlightTotal).to.equal(0);
   });
 
+  it('reports no failure of an image whose source is replaced before it was decoded', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${imageSrc}></lr-image-viewer>`);
+    const img = el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')!;
+    let failures = 0;
+    el.addEventListener('lr-render-error', () => { failures += 1; });
+    const rejections: (() => void)[] = [];
+    Object.defineProperties(img, {
+      complete: { configurable: true, get: () => true },
+      naturalWidth: { configurable: true, get: () => 0 },
+      decode: { configurable: true, value: () => new Promise<void>((_resolve, reject) => rejections.push(reject)) },
+    });
+    (el as unknown as { loadState: { kind: string } }).loadState = { kind: 'loading' };
+    await el.updateComplete;
+    expect(rejections.length, 'the viewer waits for the decoder').to.equal(1);
+    // The failure is known before the viewer renders the new source.
+    rejections[0]!();
+    el.src = `${imageSrc}#next`;
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(failures).to.equal(0);
+  });
+
   it('ignores highlight arrow navigation when the source highlight id is no longer rendered', async () => {
     const el = await loadedViewer();
     const region = (id: string, x: number) => ({ id, label: id, anchor: { kind: 'region' as const, rect: { x, y: 10, width: 20, height: 20 } } });

@@ -341,6 +341,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     input: (detail) => { this.emit('lr-cell-input', detail); },
     commit: (detail) => { this.emit('lr-cell-edit', detail as LyraTableEventMap<T, K>['lr-cell-edit']['detail']); },
     keepRow: (rowKey) => this.#rowSlots.keep(rowKey),
+    rowsHidden: () => this.rowsHidden,
   });
 
   // @renderController TableResize
@@ -351,6 +352,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       value: getNumberFormat(this.effectiveLocale).format(Math.round(width)),
     }),
     resizeLabel: (label) => this.localize('resizeColumn', undefined, { label }),
+    gestureLayout: () => [
+      this.stacked, this.withoutHeaderRow, this.rowsHidden, this.view.renderedEntries().length === 0,
+    ].join(),
     request: (detail, init) => this.emit('lr-column-resize-request', detail, init),
     notify: (detail) => { this.emit('lr-column-resize', detail); },
   });
@@ -1065,6 +1069,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private get retainsRowsDuringLoad(): boolean {
     return this.loading && this.loadingAppearance === 'refresh' && this.columns.length > 0 && this.view.renderedEntries().length > 0;
+  }
+
+  /** Whether a loading or error state replaces the body rows. */
+  private get rowsHidden(): boolean {
+    return (this.loading || this.error) && !this.retainsRowsDuringLoad;
   }
 
   override render(): TemplateResult {

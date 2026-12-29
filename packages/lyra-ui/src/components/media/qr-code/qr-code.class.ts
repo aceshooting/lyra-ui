@@ -482,30 +482,34 @@ export class LyraQrCode extends LyraElement {
     this.announcements.current('assertive');
     this.announcements.current('polite');
     this.transitionTo({ kind: 'loading' });
+    const { value, errorCorrection, image: embedded } = this;
+    // A changed input is encoded by its own update.
+    const isCurrent = (): boolean => generation === this.generation && this.isConnected &&
+      value === this.value && errorCorrection === this.errorCorrection && embedded === this.image;
     try {
-      const api = await (this.value.length > MAX_QR_VALUE_LENGTH
+      const api = await (value.length > MAX_QR_VALUE_LENGTH
         ? Promise.reject(new RangeError('QR value exceeds symbol capacity.'))
         : this.loadLibrary());
-      if (generation !== this.generation || !this.isConnected) return;
+      if (!isCurrent()) return;
       if (!api) {
         this.transitionTo({ kind: 'error', key: 'qrCodeMissingLibrary' });
         this.announcements.announceAssertive(this.localize('qrCodeMissingLibrary'));
         return;
       }
       const imageSource = this.imageSource();
-      const result = api.create(this.value, {
-        errorCorrectionLevel: imageSource ? 'H' : this.errorCorrection,
+      const result = api.create(value, {
+        errorCorrectionLevel: imageSource ? 'H' : errorCorrection,
       });
       const modules = normalizeQrModules(result);
-      if (generation !== this.generation || !this.isConnected) return;
+      if (!isCurrent()) return;
       this.transitionTo({ kind: 'ready', modules });
       if (imageSource) {
         const image = await this.loadEmbeddedImage(imageSource);
-        if (generation !== this.generation || !this.isConnected || !image) return;
+        if (!image || !isCurrent()) return;
         this.transitionTo({ kind: 'ready', modules, image });
       }
     } catch {
-      if (generation !== this.generation || !this.isConnected) return;
+      if (!isCurrent()) return;
       this.transitionTo({ kind: 'error', key: 'qrCodeGenerationFailed' });
       this.announcements.announceAssertive(this.localize('qrCodeGenerationFailed'));
     }

@@ -78,4 +78,19 @@ describe('lr-json-viewer copy boundaries', () => {
     el.remove();
     expect(await step).to.equal(true);
   });
+
+  it('reports nothing when copying is switched off before the write ends', async () => {
+    const el = await mount({ a: 1 });
+    const outcomes: string[] = [];
+    for (const name of ['lr-copy', 'lr-copy-error']) el.addEventListener(name, () => { outcomes.push(name); });
+    let finish!: () => void;
+    await withClipboard({ writeText: () => new Promise<void>((resolve) => { finish = resolve; }) }, async () => {
+      copyButton(el).click();
+      el.copyable = false;
+      await el.updateComplete;
+      finish();
+      await nextFrame();
+    });
+    expect(outcomes).to.deep.equal([]);
+  });
 });

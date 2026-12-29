@@ -19,12 +19,12 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { finiteCount, finiteDuration, finiteMidpoint, finiteRange } from '../../../internal/numbers.js';
-import type {
-  LyraVirtualList,
-  LyraVirtualListIndexedSource,
-} from '../../layout/virtual-list/virtual-list.class.js';
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { styles } from './chat-viewport.styles.js';
 import { findReadingRow, isInTranscript } from './reading-row.js';
+import {
+  findMessage, findVirtualRow, offsetOfMessage, virtualCount, type ChatViewportMessageTarget, type ChatViewportScrollBlock,
+} from './scroll-target.js';
 import {
   literalSetConverter,
   trueDefaultBooleanConverter,
@@ -50,6 +50,7 @@ import { LYRA_DEFAULT_chatViewportLabel, LYRA_DEFAULT_newMessages, LYRA_DEFAULT_
 import { LYRA_DEFAULT_jumpToLatest } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+export type { ChatViewportMessageTarget, ChatViewportScrollBlock } from './scroll-target.js';
 export type ChatViewportLive = 'off' | 'polite' | 'assertive';
 
 const CHAT_VIEWPORT_LIVE = literalSetConverter<ChatViewportLive>(
@@ -62,11 +63,6 @@ export interface LyraChatViewportEventMap {
   'lr-reach-start': CustomEvent<null>;
   'lr-reach-end': CustomEvent<null>;
 }
-
-const virtualCount = (list: LyraVirtualList): number => {
-  const source = list.source ?? list.items;
-  return Array.isArray(source) ? source.length : finiteCount((source as LyraVirtualListIndexedSource | undefined)?.count ?? 0);
-};
 
 /** Consecutive `aria-busy` settle samples tolerated before the message's text is announced anyway. */
 const MAX_BUSY_SETTLE_SAMPLES = 60;
@@ -323,9 +319,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private nativeAnchoringInert = false;
   /** Scroll offset last written by `keepReadingPosition()`, until its scroll event arrives. */
   private correctedTop?: number;
+  /** Where the view was when a scroll method released `follow`. Until the view moves down from there, being
+   *  near the end is no arrival. */
+  private releasedAt?: number | undefined;
+  /** A requested scroll to a message that has no height yet. */
+  private pendingMessageScroll?: (() => void) | undefined;
   private readonly contentResizeObserver = new OwnedResizeObserver(this, () => {
     const first = !this.contentSizeMeasured;
     this.contentSizeMeasured = true;
+    this.pendingMessageScroll?.();
     if (!this.follow) this.keepReadingPosition();
     if (!first) {
       // The layout is clean here. A frame callback would read it after a streaming child has written
@@ -536,8 +538,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         const behavior = wasMounting
           ? 'auto'
           : (this.pendingScrollBehavior ?? motionScrollBehavior(this));
-        this.pendingScrollBehavior = undefined;
-        if (!wasMounting) this.landing = false;
+        if (!wasMounting) this.replaceScroll();
         if (!wasMounting || !this.landAtUnreadRow()) this.performScrollToEnd(behavior);
       } else if (wasMounting) {
         this.trackReadingAnchor();
@@ -564,9 +565,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   /** Scrolls to the end and re-engages `follow`. Default `smooth`, forced to `instant` under
    *  `prefers-reduced-motion`. */
   scrollToBottom(options?: { behavior?: 'auto' | 'smooth' | undefined }): void {
-    this.clearKeyboardScrollIntent();
-    this.clearUserIntent();
-    this.landing = false;
+    this.replaceScroll();
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
     if (this.follow) {
       this.performScrollToEnd(behavior);
@@ -587,8 +586,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const list = this.virtualListEl;
     if (list) {
       if (unreadStartIndex >= virtualCount(list)) return false;
-      this.clearKeyboardScrollIntent();
-      this.clearUserIntent();
+      this.replaceScroll();
       this.landing = !this.landed;
       list.scrollToIndex(unreadStartIndex, { align: 'start', behavior });
       return true;
@@ -597,12 +595,74 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (!scrollEl) return false;
     if (this.contentEl) this.updateUnreadDividerPosition();
     if (this.unreadDividerTop == null) return false;
-    this.clearKeyboardScrollIntent();
-    this.clearUserIntent();
+    this.replaceScroll();
     // Requested before the first layout: apply it again once the messages have their height.
     this.landing = !this.contentSizeMeasured;
     scrollEl.scrollTo({ top: this.unreadDividerTop, behavior });
     return true;
+  }
+
+  /** Scrolls to the start of the transcript and releases `follow`. Default `smooth`, forced to
+   *  `instant` under `prefers-reduced-motion`. */
+  scrollToTop(options?: { behavior?: 'auto' | 'smooth' | undefined }): void {
+    const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
+    this.messageElementsCache = null;
+    const list = this.virtualListEl;
+    this.releaseFollow(list);
+    if (list) list.scrollToIndex(0, { align: 'start', behavior });
+    else this.scrollEl?.scrollTo({ top: 0, behavior });
+  }
+
+  /**
+   * Scrolls a message into view and releases `follow`. `target` is an element anywhere inside the
+   * transcript, a message id, or an index as in `unreadStartIndex`; `false`, without any effect, when
+   * the transcript does not hold it.
+   * Only the transcript scrolls, never the page. Default `block` `start` and `behavior` `smooth`,
+   * forced to `instant` under `prefers-reduced-motion`.
+   */
+  scrollToMessage(
+    target: ChatViewportMessageTarget,
+    options?: { block?: ChatViewportScrollBlock | undefined; behavior?: 'auto' | 'smooth' | undefined },
+  ): boolean {
+    const block = options?.block ?? 'start';
+    const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
+    this.messageElementsCache = null;
+    const list = this.virtualListEl;
+    if (list) {
+      const index = findVirtualRow(list, target);
+      if (index === undefined) return false;
+      this.releaseFollow(list);
+      list.scrollToIndex(index, { align: block === 'nearest' ? 'auto' : block, behavior });
+      return true;
+    }
+    const message = findMessage(this.messageElements, target);
+    if (!message) return false;
+    this.releaseFollow(null);
+    const rect = boundingRectOf(message);
+    if (this.scrollEl && rect.height > 0) {
+      this.scrollEl.scrollTo({ top: offsetOfMessage(this.scrollEl, rect, block), behavior });
+    } else {
+      this.pendingMessageScroll = () => this.scrollToMessage(message, { block, behavior: 'auto' });
+    }
+    return true;
+  }
+
+  /** A new scroll target ends what an earlier one or a gesture still wanted. */
+  private replaceScroll(): void {
+    this.clearKeyboardScrollIntent();
+    this.clearUserIntent();
+    this.landing = false;
+    this.pendingScrollBehavior = undefined;
+    this.releasedAt = undefined;
+    this.pendingMessageScroll = undefined;
+  }
+
+  private releaseFollow(list: LyraVirtualList | null): void {
+    const el = list ? list.scrollContainer : this.scrollEl;
+    this.replaceScroll();
+    this.setReadingAnchor(undefined);
+    this.releasedAt = el?.scrollTop ?? 0;
+    this.follow = false;
   }
 
   /** Positions a followed transcript after a layout change: at the end, or at the unread divider
@@ -884,6 +944,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   private markUserIntent = (): void => {
     this.clearKeyboardScrollIntent();
+    this.pendingMessageScroll = undefined;
     this.pendingUserIntent = true;
     this.cancelPendingUserIntentExpiry();
     // A gesture that actually produced a scroll is consumed by onScroll()/onVirtualScroll()
@@ -1071,7 +1132,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       keyboard.moving(el.scrollTop);
     }
     const edges = this.edgesOf(el);
-    const atBottom = edges.end;
+    if (this.releasedAt !== undefined) this.releasedAt = el.scrollTop > this.releasedAt ? undefined : el.scrollTop;
+    const atBottom = edges.end && this.releasedAt === undefined;
     const corrected = this.correctedTop !== undefined && Math.abs(el.scrollTop - this.correctedTop) < 1;
     this.correctedTop = undefined;
     if (corrected) {
@@ -1083,7 +1145,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // following at the bottom (and not at the start edge), where the next follow scroll would
     // immediately discard the anchor anyway.
     if (!this.follow || !atBottom || edges.start) this.trackReadingAnchor();
-    this.trackReachedEdges(edges.start, atBottom);
+    this.trackReachedEdges(edges.start, edges.end);
     // Any move away from the divider the transcript opened at, without a layout change, is a reader's.
     const landing = this.landing ? this.landingPosition : undefined;
     const leftLanding = landing !== undefined && landing.height === el.scrollHeight && Math.abs(el.scrollTop - landing.top) >= 1;

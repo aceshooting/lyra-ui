@@ -136,8 +136,8 @@ progress. The progress handle follows the progress along the bar's lower edge bu
 resize handles, so all three stay reachable at 0% and 100%; an editable chart leaves a little space
 below its last row for it. Summary bars and milestones only move. Moves snap per scale (15 minutes at `hour`, an
 hour at `day`, a day at `week`/`month`, a week at `quarter`, a month at `year`; day tasks never
-finer than a day). A press without movement selects. `pointercancel`, lost pointer capture, Escape
-and disconnection abandon the gesture without an event; dragging near the chart edge scrolls it.
+finer than a day). A press without movement selects. `pointercancel`, lost pointer capture, Escape,
+disconnection and a changed layout (scale, range, direction, table or hidden row) abandon the gesture without an event; dragging near the chart edge scrolls it.
 Ctrl or Meta with the wheel zooms around the pointer. New `tasks` during a drag or keyboard pick-up
 keep following the same task: it shows the refreshed dates plus the change made so far, and dropping
 it untouched requests nothing.

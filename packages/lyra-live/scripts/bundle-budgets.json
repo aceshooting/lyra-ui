@@ -6,10 +6,10 @@
   "profiles": {
     "shell": {
       "measured": {
-        "eagerJsBytes": 361926,
-        "eagerJsGzipBytes": 131177,
-        "lazyJsBytes": 3150670,
-        "lazyJsGzipBytes": 1008923,
+        "eagerJsBytes": 364032,
+        "eagerJsGzipBytes": 131829,
+        "lazyJsBytes": 3151430,
+        "lazyJsGzipBytes": 1009021,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -17,10 +17,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 361984,
-        "eagerJsGzipBytes": 131264,
-        "lazyJsBytes": 3150720,
-        "lazyJsGzipBytes": 1008960,
+        "eagerJsBytes": 364032,
+        "eagerJsGzipBytes": 131904,
+        "lazyJsBytes": 3151488,
+        "lazyJsGzipBytes": 1009088,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -37,10 +37,10 @@
     },
     "scripted": {
       "measured": {
-        "eagerJsBytes": 457945,
-        "eagerJsGzipBytes": 167272,
-        "lazyJsBytes": 3072505,
-        "lazyJsGzipBytes": 979056,
+        "eagerJsBytes": 460047,
+        "eagerJsGzipBytes": 167928,
+        "lazyJsBytes": 3073263,
+        "lazyJsGzipBytes": 979157,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -48,10 +48,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 457984,
-        "eagerJsGzipBytes": 167360,
-        "lazyJsBytes": 3072512,
-        "lazyJsGzipBytes": 979136,
+        "eagerJsBytes": 460096,
+        "eagerJsGzipBytes": 168000,
+        "lazyJsBytes": 3073280,
+        "lazyJsGzipBytes": 979200,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -68,10 +68,10 @@
     },
     "server": {
       "measured": {
-        "eagerJsBytes": 371676,
-        "eagerJsGzipBytes": 135182,
-        "lazyJsBytes": 3141135,
-        "lazyJsGzipBytes": 1005070,
+        "eagerJsBytes": 373782,
+        "eagerJsGzipBytes": 135840,
+        "lazyJsBytes": 3141893,
+        "lazyJsGzipBytes": 1005172,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -79,10 +79,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 371712,
-        "eagerJsGzipBytes": 135232,
-        "lazyJsBytes": 3141184,
-        "lazyJsGzipBytes": 1005120,
+        "eagerJsBytes": 373824,
+        "eagerJsGzipBytes": 135872,
+        "lazyJsBytes": 3141952,
+        "lazyJsGzipBytes": 1005248,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -100,8 +100,8 @@
     "dashboard": {
       "measured": {
         "eagerJsBytes": 569342,
-        "eagerJsGzipBytes": 201715,
-        "lazyJsBytes": 2948943,
+        "eagerJsGzipBytes": 202376,
+        "lazyJsBytes": 2949701,
         "lazyJsGzipBytes": 939063,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
@@ -111,8 +111,8 @@
       },
       "ceilings": {
         "eagerJsBytes": 569344,
-        "eagerJsGzipBytes": 201792,
-        "lazyJsBytes": 2948992,
+        "eagerJsGzipBytes": 202432,
+        "lazyJsBytes": 2949760,
         "lazyJsGzipBytes": 939136,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
@@ -130,10 +130,10 @@
     },
     "browser": {
       "measured": {
-        "eagerJsBytes": 543090,
-        "eagerJsGzipBytes": 198884,
-        "lazyJsBytes": 2972148,
-        "lazyJsGzipBytes": 941597,
+        "eagerJsBytes": 543352,
+        "eagerJsGzipBytes": 199540,
+        "lazyJsBytes": 2972906,
+        "lazyJsGzipBytes": 941698,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -141,10 +141,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 543104,
-        "eagerJsGzipBytes": 198976,
-        "lazyJsBytes": 2972160,
-        "lazyJsGzipBytes": 941632,
+        "eagerJsBytes": 543360,
+        "eagerJsGzipBytes": 199616,
+        "lazyJsBytes": 2972928,
+        "lazyJsGzipBytes": 941760,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,

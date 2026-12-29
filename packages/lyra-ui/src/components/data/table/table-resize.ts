@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues } from 'lit';
+import { html, nothing } from 'lit';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
@@ -30,6 +30,8 @@ export class TableResize<T> {
       effectiveLayout(): 'auto' | 'fixed';
       resizeValueText(width: number): string;
       resizeLabel(label: string): string;
+      /** Changes with everything that hides the handles or alters what a drag started from. */
+      gestureLayout(): string;
       request(detail: ResizeRequestDetail, init: { cancelable: true }): CustomEvent<ResizeRequestDetail>;
       notify(detail: ResizeDetail): void;
     },
@@ -147,6 +149,8 @@ export class TableResize<T> {
       maxWidth: this.#maximumResizeWidth(column, minWidth),
       handle,
       rtl: isRtl(this.host),
+      column,
+      layout: this.actions.gestureLayout(),
       previousWidth: this.widths.get(key),
     };
     // Firefox drops :active on pointer capture. Mark the handle explicitly until the drag ends.
@@ -309,11 +313,20 @@ export class TableResize<T> {
     this.#rollbackResizePreview(state);
   }
 
-  checkColumns(changed: PropertyValues): void {
-    if (changed.has('columns') && this.resizeState) {
-      // A drag whose column was removed or stopped being resizable cannot commit to it.
-      const dragged = this.view.columnsByKey.get(this.resizeState.key);
-      if (!dragged?.resizable) this.cancel();
+  /** Ends a drag whose column or handle is gone or whose bounds no longer hold. New rows keep it, and
+   *  so does a new `width`: an app may write each reported width back, also a while later. */
+  checkGesture(): void {
+    const state = this.resizeState;
+    if (!state) return;
+    const dragged = this.view.columnsByKey.get(state.key);
+    if (
+      !dragged?.resizable ||
+      dragged.minWidth !== state.column.minWidth ||
+      dragged.maxWidth !== state.column.maxWidth ||
+      isRtl(this.host) !== state.rtl ||
+      this.actions.gestureLayout() !== state.layout
+    ) {
+      this.cancel();
     }
   }
 }

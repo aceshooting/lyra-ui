@@ -16,7 +16,8 @@ export interface LogRowAnchor {
   readonly delta: number;
 }
 
-function isSameEntry(a: NormalizedLogRecord, b: NormalizedLogRecord): boolean {
+/** @internal Whether two records hold the same line; level and fields are not compared. */
+export function isSameEntry(a: NormalizedLogRecord, b: NormalizedLogRecord): boolean {
   return (
     a.message === b.message &&
     a.entry.id === b.entry.id &&

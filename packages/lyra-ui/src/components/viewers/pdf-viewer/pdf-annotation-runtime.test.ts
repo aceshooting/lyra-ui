@@ -92,6 +92,21 @@ describe('pdf annotation drawing', () => {
     expect(draft()).to.equal('');
   });
 
+  it('keeps the start of a rectangle in place on the page when the page is resized during the drag', async () => {
+    const { commits, controller, draft, send, state, surface } = await drawing('rect');
+    send('pointerdown', 50, 30);
+    send('pointermove', 100, 60);
+    expect(draft()!.startsWith('M50.00 30.00')).to.equal(true);
+    state.geometry = { width: 400, height: 200, transform: [2, 0, 0, -2, 0, 200] };
+    surface.style.inlineSize = '400px';
+    surface.style.blockSize = '200px';
+    controller.repaint(1);
+    expect(draft()!.startsWith('M100.00 60.00')).to.equal(true);
+    send('pointermove', 300, 160);
+    send('pointerup', 300, 160);
+    expect(commits).to.deep.equal(['rect:50,20,150,70']);
+  });
+
   it('leaves Escape to the page until a draft exists, ignores a held Enter and a pointer stroke in progress', async () => {
     const { commits, controller, key, send } = await drawing('ink');
     expect(key('Escape')).to.equal(false);

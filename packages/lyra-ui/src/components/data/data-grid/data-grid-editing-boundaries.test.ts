@@ -177,6 +177,18 @@ describe('lr-data-grid editor lifecycle boundaries', () => {
   });
 });
 
+it('keeps a typed draft while an error replaces the rows', async () => {
+  const element = await grid();
+  await edit(element, 2, 'name', 'Draft');
+  element.error = true;
+  await element.updateComplete;
+  expect(editor(element) === null).to.equal(true);
+  element.error = false;
+  await element.updateComplete;
+  expect(editor(element)?.value).to.equal('Draft');
+  expect(element.data[1]!.name).to.equal('Nut');
+});
+
 describe('lr-data-grid cut ownership', () => {
   it('leaves replacement data alone when the only cut cell’s parser swaps it', async () => {
     let swap: (() => void) | undefined;
@@ -288,6 +300,40 @@ describe('lr-data-grid range drag boundaries', () => {
     expect(element.cellRange).to.deep.equal(selected);
     expect(body(element).hasAttribute('data-cell-dragging')).to.equal(false);
   });
+
+  const interruptions: [string, (element: LyraDataGrid<Item>, on: boolean) => void][] = [
+    ['cell selection ends', (element, on) => { element.cellSelection = !on; }],
+    ['the grid starts loading', (element, on) => { element.loading = on; }],
+    ['the grid shows an error', (element, on) => { element.error = on; }],
+    ['its first row goes', (element, on) => { element.data = on ? items().slice(1) : items(); }],
+    ['its first column is hidden', (element, on) => element.toggleColumn('name', !on)],
+  ];
+  for (const [name, change] of interruptions) {
+    it(`ends a drag where it stands when ${name}, not when rows arrive`, async () => {
+      const element = await grid();
+      const start = (): void => {
+        press(cell(element, 0, 0), 'pointerdown', ...center(cell(element, 0, 0)));
+        press(body(element), 'pointermove', ...center(cell(element, 1, 0)));
+      };
+      const dragging = (): boolean => body(element).hasAttribute('data-cell-dragging');
+      start();
+      element.data = [...items(), { id: 4, name: 'Pin', qty: 2, size: 'c' }];
+      await element.updateComplete;
+      expect(dragging()).to.equal(true);
+      change(element, true);
+      await element.updateComplete;
+      expect(dragging()).to.equal(false);
+      const selected = element.cellRange;
+      body(element).dispatchEvent(new PointerEvent('pointermove', { pointerId: 5, pointerType: 'mouse', buttons: 0, bubbles: true, composed: true }));
+      expect(element.cellRange).to.deep.equal(selected);
+      change(element, false);
+      await element.updateComplete;
+      start();
+      expect(dragging()).to.equal(true);
+      press(body(element), 'pointerup', ...center(cell(element, 1, 0)));
+      expect(element.cellRange).to.deep.equal(range([1, 'name'], [2, 'name']));
+    });
+  }
 
   it('holds the last cell when a drag rests past the edge of a fully shown grid', async () => {
     const element = await grid();

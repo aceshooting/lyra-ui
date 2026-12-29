@@ -155,4 +155,27 @@ describe('lr-push-to-talk capture edges', () => {
       expect([el.state, stoppedTracks]).to.deep.equal(['idle', 1]);
     });
   }
+
+  for (const [name, end, expected] of [
+    ['cancel()', el => el.cancel(), []],
+    ['stop() and then cancel()', el => { el.stop(); el.cancel(); }, []],
+    ['disabling', el => { el.disabled = true; }, []],
+    ['stop() and then disabling', el => { el.stop(); el.disabled = true; }, []],
+    ['removal', el => el.remove(), []],
+    ['a normal stop()', el => el.stop(), ['lr-record-chunk', 'lr-record-stop']],
+  ] as [string, (el: LyraPushToTalk) => void, string[]][]) {
+    it(`gives out ${expected.length ? 'the last audio' : 'no more audio'} after ${name}`, async () => {
+      const el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk timeslice-ms="250"></lr-push-to-talk>`);
+      const events: string[] = [];
+      for (const type of ['lr-record-chunk', 'lr-record-stop'] as const) el.addEventListener(type, () => events.push(type));
+      expect(await el.start()).to.equal(true);
+      const [recorder] = ManualRecorder.instances;
+      end(el);
+      if (!expected.length) recorder!.ondataavailable!({ data: new Blob(['voice']) } as BlobEvent);
+      await el.updateComplete;
+      recorder!.finish();
+      expect(events).to.deep.equal(expected);
+      expect(stoppedTracks).to.equal(1);
+    });
+  }
 });

@@ -689,6 +689,46 @@ it("clears the drag ghost when a header drag ends without a drop", async () => {
   expect((element.shadowRoot!.querySelector('[part="drag-ghost"]')) == null).to.be.true;
 });
 
+const startHeaderDrag = (element: LyraDataGrid<Person>, id: string) =>
+  header(element, id).dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+const dragGhost = (element: LyraDataGrid<Person>) => element.shadowRoot!.querySelector('[part="drag-ghost"]');
+
+it("clears the drag ghost when the dragged column is hidden or the grid loads, not when rows arrive", async () => {
+  const element = await dataGrid(html`
+    <lr-data-grid label="People" reorderable .columns=${columns} .data=${rows}></lr-data-grid>
+  `);
+  const changes: ((on: boolean) => void)[] = [
+    on => element.toggleColumn('name', !on),
+    on => { element.loading = on; },
+  ];
+  for (const change of changes) {
+    startHeaderDrag(element, 'name');
+    element.data = [...rows];
+    await element.updateComplete;
+    expect(dragGhost(element) === null).to.equal(false);
+    change(true);
+    await element.updateComplete;
+    expect(dragGhost(element) === null).to.equal(true);
+    change(false);
+    await element.updateComplete;
+  }
+});
+
+it("keeps a dragged header mounted while the columns scroll past it", async () => {
+  const wide = Array.from({ length: 60 }, (_, index): DataGridColumn<Person> => ({ id: `c${index}`, field: 'name', label: `C${index}`, width: 100 }));
+  const element = await dataGrid(html`
+    <lr-data-grid label="People" reorderable style="inline-size: 320px" .columns=${wide} .data=${rows}></lr-data-grid>
+  `);
+  startHeaderDrag(element, 'c2');
+  await element.updateComplete;
+  element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.scrollLeft = 4000;
+  await waitUntil(() => element.shadowRoot!.querySelector('[part~="header-cell"][data-column-id="c40"]') !== null, 'the columns scrolled');
+  expect(element.shadowRoot!.querySelector('[part~="header-cell"][data-column-id="c1"]') === null).to.equal(true);
+  header(element, 'c2').dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+  await element.updateComplete;
+  expect(dragGhost(element) === null).to.equal(true);
+});
+
 it("keeps the drag preview at the pointer and inside the grid box while a column is dragged", async () => {
   const element = await dataGrid(html`
     <lr-data-grid label="People" reorderable style="inline-size: 320px" .columns=${columns} .data=${rows}></lr-data-grid>
@@ -1301,6 +1341,45 @@ it("leaves width state and events unchanged when pointercancel arrives before an
   expect(element.getState().widths?.["name"]).to.be.undefined;
 });
 
+const resizeInterruptions: [string, (element: LyraDataGrid<Person>, on: boolean) => void][] = [
+  ['its column is hidden', (element, on) => element.toggleColumn('name', !on)],
+  ['the direction changes', (element, on) => { element.dir = on ? 'rtl' : 'ltr'; }],
+  ['the grid starts loading', (element, on) => { element.loading = on; }],
+  ['the grid shows an error', (element, on) => { element.error = on; }],
+];
+for (const [name, change] of resizeInterruptions) {
+  it(`ends a column resize without a commit when ${name}, not when rows arrive`, async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" resizable .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    const finished: number[] = [];
+    element.addEventListener('lr-column-resize', event => { if (event.detail.finished) finished.push(event.detail.width); });
+    const width = () => element.getState().widths?.['name'];
+    const send = (target: EventTarget, type: string, clientX: number, buttons = 1) =>
+      target.dispatchEvent(new PointerEvent(type, { pointerId: 31, clientX, buttons, bubbles: true, composed: true }));
+    const press = () => send(header(element, 'name').querySelector('[part="resize-handle"]')!, 'pointerdown', 50);
+    press();
+    send(window, 'pointermove', 90);
+    const first = width()!;
+    element.data = [...rows];
+    await element.updateComplete;
+    send(window, 'pointermove', 100);
+    expect(width()).to.equal(first + 10);
+    change(element, true);
+    await element.updateComplete;
+    expect(width()).to.equal(undefined);
+    send(window, 'pointermove', 140, 0);
+    send(window, 'pointerup', 140, 0);
+    expect([width(), finished]).to.deep.equal([undefined, []]);
+    change(element, false);
+    await element.updateComplete;
+    press();
+    send(window, 'pointermove', 90);
+    send(window, 'pointerup', 90, 0);
+    expect(finished).to.deep.equal([width()]);
+  });
+}
+
 it("sorts an unpinned column before a right-pinned one", async () => {
   const twoColumns: DataGridColumn<Person>[] = [
     { field: "name", label: "Name" },
@@ -1893,3 +1972,30 @@ describe("controlled re-binds of filters and sort", () => {
     expect(element.filters, "a different array length is a real change").to.not.equal(firstFilters);
   });
 });
+
+for (const late of [false, true]) {
+  it(`keeps a column resize while an app writes ${late ? 'an earlier width back later' : 'each width back at once'}`, async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" resizable .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    const reported: number[] = [];
+    const finished: number[] = [];
+    const write = (width: number) => { element.columns = element.columns.map(column => ({ ...column, width })); };
+    element.addEventListener('lr-column-resize', ({ detail }) => {
+      (detail.finished ? finished : reported).push(detail.width);
+      if (!late) write(detail.width);
+    });
+    const send = (target: EventTarget, type: string, clientX: number, buttons = 1) =>
+      target.dispatchEvent(new PointerEvent(type, { pointerId: 32, clientX, buttons, bubbles: true, composed: true }));
+    send(header(element, 'name').querySelector('[part="resize-handle"]')!, 'pointerdown', 50);
+    for (const x of [90, 100]) {
+      send(window, 'pointermove', x);
+      await element.updateComplete;
+      if (late) write(reported[0]!);
+      await element.updateComplete;
+    }
+    send(window, 'pointerup', 100, 0);
+    expect(reported[1]).to.equal(reported[0]! + 10);
+    expect([reported.length, finished]).to.deep.equal([2, [reported[1]]]);
+  });
+}

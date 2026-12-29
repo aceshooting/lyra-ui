@@ -62,6 +62,20 @@ export const LoadOlderHistory: Story = {
   },
 };
 
+/** `scrollToTop()` and `scrollToMessage()` move the transcript only and release `follow`. */
+export const ScrollToMessage: Story = {
+  render: () => {
+    const viewport = createRef<LyraChatViewport>();
+    return html`
+      <button type="button" @click=${() => viewport.value?.scrollToTop()}>Top</button>
+      <button type="button" @click=${() => viewport.value?.scrollToMessage(9)}>Message 10</button>
+      <div style="block-size:240px;border:1px solid var(--lr-color-border);">
+        <lr-chat-viewport ${ref(viewport)}>${Array.from({ length: 24 }, (_, i) => bubble(`Message ${i + 1}`))}</lr-chat-viewport>
+      </div>
+    `;
+  },
+};
+
 /** All messages sit in one centred column below a button; the first visible one keeps its place. */
 export const ShowEarlierButton: Story = {
   render: () => {

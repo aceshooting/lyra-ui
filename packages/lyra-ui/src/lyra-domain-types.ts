@@ -201,7 +201,7 @@ export type {
   LyraChatMessageEventMap,
 } from './components/conversation/chat-message/chat-message.class.js';
 export type {
-  ChatViewportLive, LyraChatViewportEventMap,
+  ChatViewportLive, ChatViewportMessageTarget, ChatViewportScrollBlock, LyraChatViewportEventMap,
 } from './components/conversation/chat-viewport/chat-viewport.class.js';
 export type {
   CheckpointRestoreDetail, LyraCheckpointEventMap,

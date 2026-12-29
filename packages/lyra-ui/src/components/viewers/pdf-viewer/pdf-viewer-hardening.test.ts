@@ -280,6 +280,31 @@ describe('lr-pdf-viewer hardening', () => {
     expect(el.annotations.length).to.equal(1);
   });
 
+  it('keeps an ink stroke where it was drawn when the zoom changes under the pen', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="ink"></lr-pdf-viewer>`);
+    await open(el);
+    await waitUntil(() => rows(el).querySelector('[part="annotation-surface"]'), 'surface');
+    const surface = rows(el).querySelector<HTMLElement>('[part="annotation-surface"]')!;
+    surface.setPointerCapture = () => {};
+    const pointer = (type: string, x: number, y: number) => {
+      const box = surface.getBoundingClientRect();
+      surface.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, composed: true, cancelable: true, button: 0, buttons: 1, isPrimary: true, pointerId: 7, pointerType: 'mouse',
+        clientX: box.left + x, clientY: box.top + y,
+      }));
+    };
+    const draft = () => surface.querySelector('[part="annotation-draft"]')!.getAttribute('d')!;
+    pointer('pointerdown', 40, 60);
+    pointer('pointermove', 80, 90);
+    expect(draft()).to.equal('M40.00 60.00L80.00 90.00');
+    el.zoom = 2;
+    await waitUntil(() => surface.getBoundingClientRect().width === 400, 'the page takes the new zoom');
+    expect(draft()).to.equal('M80.00 120.00L160.00 180.00');
+    pointer('pointermove', 200, 240);
+    pointer('pointerup', 200, 240);
+    expect(el.annotations[0]!.strokes).to.deep.equal([[[40, 240], [80, 210], [100, 180]]]);
+  });
+
   it('abandons a stroke and releases the canvas of a page that scrolls out of the mounted window', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="rect" max-height="120px" data-lr-motion="reduce"></lr-pdf-viewer>`);
     await open(el, fakeDocument({ pages: Array.from({ length: 40 }, (_, index) => `page ${index + 1}`) }));

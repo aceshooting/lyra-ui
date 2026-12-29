@@ -379,6 +379,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
   const viewProj = new Float32Array(16);
 
   let rafId = 0;
+  /** The window that owns `rafId`; the container may be gone when the frame is cancelled. */
+  let frameWindow: Pick<typeof globalThis, 'requestAnimationFrame' | 'cancelAnimationFrame'> = globalThis;
   let needsDraw = false;
   let needsLabelDraw = false;
   let pendingCameraNotify = false;
@@ -405,9 +407,6 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     pan: boolean;
   } | null = null;
 
-  const ownerWin = (): Pick<typeof globalThis, 'requestAnimationFrame' | 'cancelAnimationFrame'> =>
-    container?.ownerDocument?.defaultView ?? globalThis;
-
   const effectivePixelRatio = (): number =>
     cappedPixelRatio(cssWidth, cssHeight, style.devicePixelRatio, maxBackingAxis);
 
@@ -419,8 +418,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
 
   const cancelFrame = (): void => {
     if (!rafId) return;
-    const cancel = ownerWin()?.cancelAnimationFrame ?? globalThis.cancelAnimationFrame;
-    cancel?.(rafId);
+    frameWindow.cancelAnimationFrame?.(rafId);
     rafId = 0;
   };
 
@@ -434,9 +432,9 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
 
   const scheduleFrame = (): void => {
     if (disposed || !mounted || failed || rafId) return;
-    const request = ownerWin()?.requestAnimationFrame ?? globalThis.requestAnimationFrame;
-    if (typeof request !== 'function') return;
-    rafId = request(() => {
+    frameWindow = container?.ownerDocument?.defaultView ?? globalThis;
+    if (typeof frameWindow.requestAnimationFrame !== 'function') return;
+    rafId = frameWindow.requestAnimationFrame(() => {
       rafId = 0;
       tickFrame();
     });

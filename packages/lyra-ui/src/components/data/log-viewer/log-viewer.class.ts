@@ -70,6 +70,7 @@ import {
   renderLogToolbar,
   renderRegexWarning,
 } from './log-viewer-render.js';
+import { isSameEntry } from './log-viewer-geometry.js';
 import { LogScrollController } from './log-viewer-scroll.js';
 import { styles } from './log-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -628,6 +629,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   /** Clears all retained entries and resets selection, expansion, and scroll position. */
   clear(): void {
+    this.copyGeneration += 1;
     this.lastEntriesSource = undefined;
     this.entriesReadbackCache = undefined;
     this.records = [];
@@ -1231,14 +1233,21 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     if (this.withoutCopy) return;
     const generation = ++this.copyGeneration;
     const owner = this.ownerDocument?.defaultView;
-    const text = formatLogEntryCopyText(record, this.timestampFormatter);
+    const formatter = this.timestampFormatter;
+    const text = formatLogEntryCopyText(record, formatter);
     const outcome = await writeClipboardText(owner, text);
-    if (!this.isConnected || generation !== this.copyGeneration) return;
-    this.copyFeedback.show(record.key, outcome.ok);
+    if (!this.isConnected || this.withoutCopy || generation !== this.copyGeneration) return;
+    // A new `entries` array gives the same line a new record.
+    const retained = this.records.slice(this.recordHead);
+    const shown = retained.includes(record)
+      ? record
+      : retained.find((other) => isSameEntry(other, record) && formatLogEntryCopyText(other, formatter) === text);
+    if (!shown) return;
+    this.copyFeedback.show(shown.key, outcome.ok);
     this.announcements.announcePolite(
       outcome.ok ? this.localize('copiedToClipboard') : this.localize('copyFailed'),
     );
-    const { entry } = record;
+    const { entry } = shown;
     if (outcome.ok) this.emit('lr-copy', { ...outcome, entry } satisfies LyraLogCopyDetail);
     else this.emit('lr-copy-error', { ...outcome, entry } satisfies LyraLogCopyErrorDetail);
   }

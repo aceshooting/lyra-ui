@@ -653,20 +653,19 @@ export class EditorCells {
         if (!rows.length || !columns.length) return;
         if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
         const previous = this.clipboard, copied = this.clipboard = this.buildCopyData(view, rows, columns, cut);
-        const cutToken = ++this.cutToken;
-        const writing = writeClipboardText(this.element.ownerDocument, copied.tsv).then(ok => {
+        const cutToken = ++this.cutToken, { ownerDocument } = this.element;
+        // A resize or another locale builds a new view of the same sheet.
+        const isCurrent = (): boolean => this.clipboard === copied && this.element.isConnected &&
+          this.element.ownerDocument === ownerDocument && this.host.session === session && this.view?.sheet.index === view.sheet.index;
+        void writeClipboardText(ownerDocument, copied.tsv, isCurrent).then(ok => {
+          const current = isCurrent();
           // The clipboard still holds the copy before.
           if (!ok && this.clipboard === copied) this.clipboard = previous;
-          return ok;
+          if (!current) return;
+          if (!ok || !cut) { this.announceCopy(ok); return; }
+          if (cutToken !== this.cutToken || session.snapshot().revision !== revision || this.grid?.editingCell) return;
+          this.clearPositions('cut', session, this.view!, revision, rows, columns);
         });
-        if (cut) {
-          void writing.then(ok => {
-            if (!ok) this.announceCopy(false);
-            if (!ok || cutToken !== this.cutToken || !this.element.isConnected || this.host.session !== session || this.view !== view) return;
-            if (session.snapshot().revision !== revision || this.grid?.editingCell) return;
-            this.clearPositions('cut', session, view, revision, rows, columns);
-          });
-        } else void writing.then(ok => { this.announceCopy(ok); });
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;

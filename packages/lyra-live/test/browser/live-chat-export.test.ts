@@ -94,4 +94,12 @@ describe('lr-live-chat export', () => {
     });
     expect(files.length).to.equal(0);
   });
+
+  it('writes no picture that is ready only after the conversation ended', async () => {
+    let current = true;
+    const host = await fixture<HTMLElement>(html`<div><i></i></div>`);
+    Object.assign(host.querySelector('i')!, { snapshotPng: async () => { current = false; return PIXEL; } });
+    const files = await downloads(async () => { expect(await exportCanvas('png', host as never, undefined, 'en', document, () => current)).to.equal(false); });
+    expect(files.length).to.equal(0);
+  });
 });

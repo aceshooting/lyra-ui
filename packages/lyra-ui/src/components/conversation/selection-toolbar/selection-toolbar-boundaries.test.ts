@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { withClipboard } from '../../../../test/clipboard.js';
 import '../../lr-selection-toolbar.js';
 import type { LyraSelectionToolbar } from './selection-toolbar.class.js';
 
@@ -195,5 +196,36 @@ describe('selection toolbar top layer', () => {
       await el.updateComplete;
       expect(document.activeElement?.id).to.equal('toolbar-other');
     });
+  }
+});
+
+describe('selection toolbar copy that finishes late', () => {
+  for (const [name, change, expected] of [
+    ['nothing changed', () => undefined, ['lr-copy', 'lr-selection-action']],
+    ['the toolbar closed', el => { el.open = false; }, []],
+    ['the selection changed', el => { el.text = 'other'; }, ['lr-copy', 'lr-selection-action']],
+    ['the action was taken away', el => { el.actions = ['ask']; }, []],
+  ] as [string, (el: LyraSelectionToolbar) => void, string[]][]) {
+    for (const ok of [true, false]) {
+      it(`reports ${expected.length ? 'its outcome' : 'nothing'} when ${name} and the write ${ok ? 'succeeds' : 'fails'}`, async () => {
+        const el = await fixture<LyraSelectionToolbar>(html`<lr-selection-toolbar open text="selected"></lr-selection-toolbar>`);
+        const button = el.shadowRoot!.querySelector<HTMLElement>('lr-button[data-action="copy"]')!;
+        const label = button.textContent;
+        const events: string[] = [];
+        for (const type of ['lr-copy', 'lr-copy-error', 'lr-selection-action'] as const) el.addEventListener(type, () => events.push(type));
+        let finish!: () => void;
+        const writeText = (): Promise<void> => new Promise((resolve, reject) => { finish = () => ok ? resolve() : reject(new Error('denied')); });
+        await withClipboard({ writeText }, async () => {
+          button.click();
+          change(el);
+          await el.updateComplete;
+          finish();
+          await aTimeout(0);
+        });
+        expect(events).to.deep.equal(ok || !expected.length ? expected : ['lr-copy-error']);
+        await el.updateComplete;
+        if (el.text === 'other') expect(button.textContent, 'the new selection was not copied yet').to.equal(label);
+      });
+    }
   }
 });
