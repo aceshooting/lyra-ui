@@ -713,7 +713,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     });
     // Repaint when a color-scheme change or ancestor mutation affects canvas tokens.
     new ThemeWatcher(this, () => {
-      if (this.painter.themeChanged()) this.scheduleDraw();
+      // Refresh the palette and target size even before the first update, which paints them itself.
+      if (this.painter.themeChanged() && this.hasUpdated) this.scheduleDraw();
     });
   }
 

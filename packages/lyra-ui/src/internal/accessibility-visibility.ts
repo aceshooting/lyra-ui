@@ -401,7 +401,7 @@ export function bindAccessibleTextObserver(
   const contentBaseline: ContentVisibilityBaseline = { elements: new Map(), incomplete: false };
   const observationExclusions = new Map<Element, boolean>();
   const walkStates = new Map<Element, AccessibilityElementState>();
-  const result = composedAccessibilityTextResult(content, {
+  const result = accessibleTextFromRoots(content, {
     requireRendered: false,
     isSubtreeExcluded: (element, excluded) => observationExclusions.get(element) ?? excluded,
     renderedElement: hostRendered ? host : undefined,
@@ -1226,6 +1226,14 @@ export function composedAccessibilityTextResult(
   input: Node | Iterable<Node>,
   options?: boolean | ComposedAccessibilityTextOptions,
 ): ComposedAccessibilityTextResult {
+  return accessibleTextFromRoots(isNodeValue(input) ? [input] : input, options);
+}
+
+// The observer already has a list. Testing a NodeList with the native nodeType getter throws.
+function accessibleTextFromRoots(
+  roots: Iterable<Node>,
+  options?: boolean | ComposedAccessibilityTextOptions,
+): ComposedAccessibilityTextResult {
   const resolved = normalizedTextOptions(options);
   const context: AccessibilityTextContext = {
     ancestorBoundary: resolved.ancestorBoundary ?? null,
@@ -1273,7 +1281,6 @@ export function composedAccessibilityTextResult(
     };
   }
 
-  const roots: Iterable<Node> = isNodeValue(input) ? [input] : input;
   let previousRoot: Node | undefined;
   for (const root of roots) {
     if (!isNodeValue(root)) continue;

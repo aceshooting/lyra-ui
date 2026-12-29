@@ -283,6 +283,10 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     // so a tag that stops being removable can take the dot-only image role in the same update.
     if (!this.needsActionGroup) this.actionGroupRole.release();
     super.willUpdate(changed);
+    // A name-only render leaves the slot and the observed label sources in place.
+    if (this.hasUpdated && changed.size === 1 && changed.has('labelText')) {
+      this.labelTextObserver.preserveBindingForNextUpdate();
+    }
     if ((changed.has('withRemove') && !this.withRemove) || (changed.has('disabled') && this.disabled)) {
       const button = this.removeButtonEl;
       if (button) repairComposedFocus(button, () => [nearestExternalFocusTarget(this)]);

@@ -1,5 +1,6 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-heatmap.js';
+import { invalidateLyraTheme } from '../../../internal/theme-watcher.js';
 import '../../../translations/de/data.js';
 import '../../../translations/fr/data.js';
 import type { LyraHeatmap } from '../../lr-heatmap.js';
@@ -123,6 +124,36 @@ describe("coverage: color/theme helper edge cases", () => {
 });
 
 describe("theme watching (via the shared ThemeWatcher controller)", () => {
+  it('uses the initial paint for a theme change delivered before the first render', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-heatmap') as LyraHeatmap;
+    el.cellSize = 20;
+    el.data = { kind: 'matrix', rowLabels: ['Row'], colLabels: ['Column'], values: [[1]] };
+    el.cellColor = () => 'rgb(1, 2, 3)';
+    const state = el as unknown as {
+      scheduleUpdate(): void | Promise<unknown>;
+      painter: { paintedTheme?: string };
+      drawFrameRequest?: unknown;
+    };
+    const update = state.scheduleUpdate.bind(el);
+    let received = false;
+    let scheduled = false;
+    state.scheduleUpdate = async () => {
+      state.scheduleUpdate = update;
+      invalidateLyraTheme(el);
+      await Promise.resolve();
+      received = !el.hasUpdated && state.painter.paintedTheme !== undefined;
+      scheduled = state.drawFrameRequest !== undefined;
+      return update();
+    };
+    host.append(el);
+    await el.updateComplete;
+    expect(received).to.equal(true);
+    expect(scheduled).to.equal(false);
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    expect(pixelRgb(canvas.getContext('2d')!, 70, 30)).to.deep.equal([1, 2, 3]);
+  });
+
   it("redraws when an ancestor theme write changes a token the canvas reads, without a manual refreshTheme() call", async () => {
     const wrapper = (await fixture(html`<div><lr-heatmap></lr-heatmap></div>`)) as HTMLElement;
     const el = wrapper.querySelector("lr-heatmap") as LyraHeatmap;

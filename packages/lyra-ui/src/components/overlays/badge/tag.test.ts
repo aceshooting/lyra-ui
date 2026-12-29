@@ -420,6 +420,43 @@ describe('withRemove', () => {
     );
   });
 
+  it('keeps the active label binding when only the remove name changes', async () => {
+    const host = await fixture<HTMLDivElement>(html`
+      <div><span id="tag-name">Green</span><lr-tag with-remove>Red</lr-tag></div>
+    `);
+    const el = host.querySelector<LyraTag>('lr-tag')!;
+    const label = () => removeButton(el)?.getAttribute('aria-label');
+    // Text mutations and slot changes can both renew the binding. Count only the render they trigger.
+    let rendering = false;
+    let bindings = 0;
+    const tracker = {
+      hostUpdate() { rendering = true; },
+      hostUpdated() { rendering = false; },
+    };
+    el.addController(tracker);
+    const observe = MutationObserver.prototype.observe;
+    MutationObserver.prototype.observe = function (target, options) {
+      if (rendering && target === el && options?.characterData) bindings++;
+      observe.call(this, target, options);
+    };
+    try {
+      (el.firstChild as Text).data = 'Blue';
+      await waitUntil(() => label() === 'Remove Blue');
+      expect(bindings).to.equal(0);
+    } finally {
+      MutationObserver.prototype.observe = observe;
+      el.removeController(tracker);
+    }
+
+    const source = host.querySelector('span')!;
+    const next = document.createElement('span');
+    next.setAttribute('aria-labelledby', source.id);
+    el.replaceChildren(next);
+    await waitUntil(() => label() === 'Remove Green');
+    source.textContent = 'Yellow';
+    await waitUntil(() => label() === 'Remove Yellow');
+  });
+
   it('excludes a closed details body from the remove name until it is disclosed', async () => {
     const wrapper = (await fixture(html`
       <tag-label-forward-wrapper>
