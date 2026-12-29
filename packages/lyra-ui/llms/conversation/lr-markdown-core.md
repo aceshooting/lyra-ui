@@ -89,13 +89,16 @@ anchor-jump message), `content` (respects `max-height`), `heading`, `paragraph`,
 **Themeable custom properties:** identical to `<lr-markdown>`'s own tokens, including
 `--lr-markdown-content-min-size`, the three `--lr-markdown-code-copy-bg*` state tokens and the prose
 tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
+`--lr-markdown-heading-margin-block-end`,
 `--lr-markdown-heading-1-font-size`,
 `--lr-markdown-heading-2-font-size`, `--lr-markdown-heading-3-font-size`,
 `--lr-markdown-heading-4-font-size`,
 `--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-code-color` (inline `code` text colour, default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
+`--lr-markdown-link-text-decoration`,
 `--lr-markdown-blockquote-border-color`, `--lr-markdown-blockquote-border-width`,
 `--lr-markdown-blockquote-bg`, `--lr-markdown-blockquote-padding-block`,
-`--lr-markdown-blockquote-padding-inline`, `--lr-markdown-blockquote-radius`,
+`--lr-markdown-blockquote-padding-inline`, `--lr-markdown-blockquote-margin-block`,
+`--lr-markdown-blockquote-margin-inline`, `--lr-markdown-blockquote-radius`,
 `--lr-markdown-blockquote-color`,
 `--lr-markdown-list-indent`).
 `--lr-markdown-max-height` (default `none` — cap on `[part="content"]`'s block size; the

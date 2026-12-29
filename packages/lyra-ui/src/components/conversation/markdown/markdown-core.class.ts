@@ -247,7 +247,9 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * @cssprop [--lr-markdown-line-height=var(--lr-line-height-loose)] - Line height of the rendered body text.
  * @cssprop [--lr-markdown-color=inherit] - Text color of the rendered content.
  * @cssprop [--lr-markdown-heading-margin-block-start=var(--lr-space-l)] - Space before every heading;
- *   the space after it is `--lr-markdown-block-gap`, and a leading heading keeps no space before it.
+ *   a leading heading keeps no space before it.
+ * @cssprop [--lr-markdown-heading-margin-block-end=var(--lr-markdown-block-gap)] - Space after every heading;
+ *   a heading that ends the content keeps no space after it.
  * @cssprop [--lr-markdown-heading-1-font-size=calc(var(--lr-size-1em) * 2)] - `<h1>` font size.
  * @cssprop [--lr-markdown-heading-2-font-size=var(--lr-size-1-5em)] - `<h2>` font size.
  * @cssprop [--lr-markdown-heading-3-font-size=calc(var(--lr-size-1em) * 1.17)] - `<h3>` font size.
@@ -262,11 +264,15 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * @cssprop [--lr-markdown-code-block-border-width=0 (plain block) | var(--lr-border-width-thin) (framed block)] - Border width of a fenced code block.
  * @cssprop [--lr-markdown-link-color=var(--lr-color-brand)] - Rendered link colour.
  * @cssprop [--lr-markdown-link-hover-color=var(--lr-markdown-link-color)] - Rendered link colour on hover.
+ * @cssprop [--lr-markdown-link-text-decoration=underline] - Text decoration of rendered links.
  * @cssprop [--lr-markdown-blockquote-border-color=var(--lr-color-border-subtle)] - Blockquote rule colour.
  * @cssprop [--lr-markdown-blockquote-border-width=var(--lr-border-width-thick)] - Blockquote inline-start rule width.
  * @cssprop [--lr-markdown-blockquote-bg=transparent] - Blockquote background fill.
  * @cssprop [--lr-markdown-blockquote-padding-block=0] - Blockquote block-axis padding.
  * @cssprop [--lr-markdown-blockquote-padding-inline=var(--lr-space-m) 0] - Blockquote inline-axis padding.
+ * @cssprop [--lr-markdown-blockquote-margin-block=0 var(--lr-markdown-block-gap)] - Blockquote block-axis margin;
+ *   a quote that starts or ends the content keeps no space on that side.
+ * @cssprop [--lr-markdown-blockquote-margin-inline=0] - Blockquote inline-axis margin.
  * @cssprop [--lr-markdown-blockquote-radius=0] - Blockquote corner radius.
  * @cssprop [--lr-markdown-blockquote-color=var(--lr-color-text-quiet)] - Blockquote text colour.
  * @cssprop [--lr-markdown-list-indent=var(--lr-size-2-5rem)] - Inline-start indent of every list.

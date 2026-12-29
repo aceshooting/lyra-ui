@@ -251,6 +251,9 @@ in left-to-right and right-to-left text alike:
 >Panel content</lr-details>
 ```
 
+`--lr-details-summary-margin-block-end` (default `0`) adds space below the summary inside the header,
+open or closed; `--lr-details-content-padding-block-start` adds it inside the open panel only.
+
 When the
 `header-actions` slot is empty, its wrapper is hidden from layout and the summary spans the full
 header width; populated actions retain their independent responsive layout.

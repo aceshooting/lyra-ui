@@ -140,9 +140,12 @@ export interface StatRow {
  * @cssprop [--lr-stat-row-label-overflow-wrap=anywhere] - `overflow-wrap` of each breakdown row label.
  * @cssprop [--lr-stat-row-value-white-space=normal] - `white-space` of each breakdown row value (`nowrap` by default under `row-wrap="nowrap"`).
  * @cssprop [--lr-stat-row-value-overflow-wrap=anywhere] - `overflow-wrap` of each breakdown row value.
+ * @cssprop [--lr-stat-row-label-color=var(--lr-color-text-quiet)] - Text color of each breakdown row label.
+ * @cssprop [--lr-stat-row-value-color=inherit] - Text color of each breakdown row value; an exact value keeps its hover color.
  * @cssprop --lr-stat-row-value-font-family - Breakdown value font family, falling back to the headline value font family.
  * @cssprop [--lr-stat-rows-gap=var(--lr-size-0-125rem)] - Gap between the breakdown `row`s inside
  *   `[part="rows"]`; the space between sections (caption, sub, spark, rows) is `--lr-stat-gap`.
+ * @cssprop [--lr-stat-rows-margin-block-start=0] - Extra space above the breakdown rows.
  * @cssprop [--lr-stat-trend-good-color=var(--lr-color-success)] - Text color of the trend pill
  *   when its polarity is "good". Independent of the headline value's `variant="success"` tint,
  *   which reads `--lr-stat-value-success-color`.
@@ -195,14 +198,17 @@ export interface StatRow {
  * @cssprop [--lr-stat-label-color=var(--lr-color-text-quiet)] - Metric label color.
  * @cssprop [--lr-stat-label-letter-spacing=var(--lr-size-0-04em)] - Metric label letter spacing.
  * @cssprop [--lr-stat-label-text-transform=uppercase] - Metric label case; `none` keeps the authored case.
+ * @cssprop [--lr-stat-label-margin-block-start=0] - Extra space above the metric label.
  * @cssprop [--lr-stat-unit-font-family=inherit] - Unit font family.
  * @cssprop [--lr-stat-sub-color=inherit] - Supporting text color.
  * @cssprop [--lr-stat-sub-font-size=var(--lr-font-size-sm)] - Supporting text size.
+ * @cssprop [--lr-stat-sub-margin-block-start=0] - Extra space above the supporting text.
  * @cssprop [--lr-stat-spark-margin=0] - Margin of the spark slot wrapper.
  * @cssprop [--lr-stat-unit-font-size=var(--lr-font-size-md-sm)] - Unit size.
  * @cssprop [--lr-stat-unit-color=var(--lr-color-text-quiet)] - Unit color.
  * @cssprop [--lr-stat-caption-font-size=var(--lr-font-size-sm)] - Caption size.
  * @cssprop [--lr-stat-caption-color=var(--lr-color-text-quiet)] - Caption color.
+ * @cssprop [--lr-stat-caption-margin-block-start=0] - Extra space above the caption; `fill` still moves a stacked caption to the block end.
  * @cssprop [--lr-stat-icon-size=inherit] - Font size of the icon container; `lr-icon` and
  *   `1em`-sized glyphs in the `start` slot follow it.
  * @cssprop [--lr-stat-icon-box-size=auto] - Inline and block size of the icon chip box, padding

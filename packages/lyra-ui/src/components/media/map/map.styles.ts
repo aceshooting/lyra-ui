@@ -22,7 +22,7 @@ export const styles: CSSResultGroup = [css`
   .initialization-row { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); justify-content: space-between; min-inline-size: 0; }
   .initialization-row-top { grid-row: 1; }
   .initialization-row-bottom { grid-row: 3; }
-  .initialization-corner { display: flex; flex-direction: column; min-inline-size: 0; gap: var(--lr-map-control-corner-gap, 0); }
+  .initialization-corner { position: relative; display: flex; flex-direction: column; min-inline-size: 0; gap: var(--lr-map-control-corner-gap, 0); }
   .initialization-row-bottom .initialization-corner { justify-content: flex-end; }
   .initialization-corner-left { grid-column: 1; align-items: flex-start; }
   .initialization-corner-right { grid-column: 2; align-items: flex-end; }
@@ -45,6 +45,7 @@ export const styles: CSSResultGroup = [css`
   }
   .initialization-row-bottom .initialization-corner-right {
     flex-direction: var(--lr-map-controls-bottom-right-direction, var(--lr-map-control-corner-direction, column));
+    gap: var(--lr-map-controls-bottom-right-gap, var(--lr-map-control-corner-gap, 0));
     padding-block-end: calc(var(--lr-map-controls-bottom-right-inset-block, 0px));
     padding-inline-end: calc(var(--lr-map-controls-bottom-right-inset-inline, 0px));
   }
@@ -86,6 +87,12 @@ export const styles: CSSResultGroup = [css`
     display: var(--lr-map-navigation-display, block);
     margin: var(--lr-map-navigation-margin, var(--_lr-map-control-gap));
     block-size: calc(3 * var(--_lr-map-control-size) + 2 * var(--lr-map-control-group-gap, 0px));
+  }
+  [part~='initialization-attribution'] {
+    position: var(--lr-map-attribution-position, relative);
+    inset-block: var(--lr-map-attribution-inset-block, auto);
+    inset-inline: var(--lr-map-attribution-inset-inline, auto);
+    margin: var(--lr-map-attribution-margin, var(--_lr-map-control-gap));
   }
   [part~='initialization-geolocate'] {
     display: var(--lr-map-geolocate-display, block);

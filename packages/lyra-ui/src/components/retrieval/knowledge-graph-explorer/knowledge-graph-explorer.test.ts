@@ -929,6 +929,12 @@ describe('lr-knowledge-graph-explorer', () => {
     expect(toolbarStyle.backgroundColor).to.equal('rgb(12, 34, 56)');
     expect(toolbarStyle.borderTopColor).to.equal('rgb(78, 90, 12)');
     expect(toolbarStyle.borderTopWidth).to.equal('2px');
+    expect(toolbarStyle.borderBottomWidth, 'the block end follows the shorthand').to.equal('2px');
+    el.style.setProperty('--lr-knowledge-graph-explorer-toolbar-border-block-end', '5px dashed rgb(1, 2, 3)');
+    expect([toolbarStyle.borderBottomWidth, toolbarStyle.borderBottomStyle, toolbarStyle.borderTopWidth]).to.deep.equal(['5px', 'dashed', '2px']);
+    el.style.removeProperty('--lr-knowledge-graph-explorer-toolbar-border');
+    expect([toolbarStyle.borderBottomWidth, toolbarStyle.borderTopWidth]).to.deep.equal(['5px', '0px']);
+    el.style.setProperty('--lr-knowledge-graph-explorer-toolbar-border', '2px solid rgb(78, 90, 12)');
     expect(toolbarStyle.paddingTop).to.equal('10px');
     expect(toolbarStyle.borderTopLeftRadius).to.equal('9px');
     expect(toolbarStyle.columnGap).to.equal('14px');

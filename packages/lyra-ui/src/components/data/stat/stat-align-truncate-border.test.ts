@@ -1,4 +1,5 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-stat.js';
 import type { LyraStat } from '../../lr-stat.js';
 
@@ -79,5 +80,32 @@ describe('lr-stat alignment, truncation, label line height and border colour', (
     plain!.shadowRoot!.append(probe);
     expect(style(plain!, 'base').borderTopColor).to.equal(getComputedStyle(probe).color);
     probe.remove();
+  });
+
+  it('colours the rows and spaces single parts from tokens; unset and empty parts add nothing', async () => {
+    const tokens = `--lr-stat-row-label-color: rgb(1, 2, 3); --lr-stat-row-value-color: rgb(4, 5, 6); --lr-stat-label-margin-block-start: 3px;
+      --lr-stat-sub-margin-block-start: 5px; --lr-stat-caption-margin-block-start: 7px; --lr-stat-rows-margin-block-start: 9px`;
+    const wrap = await fixture<HTMLElement>(html`<div style="color: rgb(9, 9, 9); --lr-theme-color-text-quiet: rgb(8, 8, 8)" data-lr-theme-scope>
+      <lr-stat label="Rate" value="2" sub="Sub" caption="Caption" .rows=${[{ label: 'A', value: '1' }]}></lr-stat>
+      <lr-stat label="Rate" value="2" sub="Sub" caption="Caption" .rows=${[{ label: 'A', value: '1' }]} style=${tokens}></lr-stat>
+      <lr-stat value="2"></lr-stat>
+      <lr-stat value="2" style=${tokens}></lr-stat>
+    </div>`);
+    const [plain, themed, empty, emptyThemed] = Array.from(wrap.querySelectorAll('lr-stat'));
+    const read = (el: Element) => [style(el, 'row-label').color, style(el, 'row-value').color,
+      ...['label', 'sub', 'caption', 'rows'].map(name => style(el, name).marginBlockStart)];
+    expect(read(plain!)).to.deep.equal([style(plain!, 'caption').color, style(plain!, 'base').color, '0px', '0px', '0px', '0px']);
+    expect(read(themed!)).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)', '3px', '5px', '7px', '9px']);
+    expect(emptyThemed!.getBoundingClientRect().height).to.equal(empty!.getBoundingClientRect().height);
+  });
+
+  it('keeps the exact-value hover colour over --lr-stat-row-value-color', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat label="Rate" value="2" .rows=${[{ label: 'A', value: '1k', exactValue: '1000' }]}
+      style="--lr-stat-row-value-color: rgb(4, 5, 6); --lr-stat-value-hover-color: rgb(7, 8, 9)"></lr-stat>`);
+    await resetMouse();
+    expect(style(el, 'row-value').color).to.equal('rgb(4, 5, 6)');
+    await hoverUntilMatched(part(el, 'row-value'), 'row value never hovered');
+    await waitUntil(() => style(el, 'row-value').color === 'rgb(7, 8, 9)', 'the hover colour wins');
+    await resetMouse();
   });
 });

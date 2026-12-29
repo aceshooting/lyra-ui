@@ -203,6 +203,7 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @cssprop [--lr-knowledge-graph-explorer-source-action-hover-bg=var(--lr-color-brand-quiet)] - Background of the hovered control.
  * @cssprop [--lr-knowledge-graph-explorer-toolbar-bg=transparent] - Surface background of `[part="toolbar"]`.
  * @cssprop [--lr-knowledge-graph-explorer-toolbar-border=0] - Border shorthand of `[part="toolbar"]`.
+ * @cssprop [--lr-knowledge-graph-explorer-toolbar-border-block-end=var(--lr-knowledge-graph-explorer-toolbar-border, 0)] - Block-end border of `[part="toolbar"]`.
  * @cssprop [--lr-knowledge-graph-explorer-toolbar-padding=0] - Padding shorthand of `[part="toolbar"]`.
  * @cssprop [--lr-knowledge-graph-explorer-toolbar-radius=0] - Corner radius of `[part="toolbar"]`.
  * @cssprop [--lr-knowledge-graph-explorer-toolbar-gap=var(--lr-space-s)] - Gap between toolbar items.

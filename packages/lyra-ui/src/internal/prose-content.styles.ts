@@ -18,6 +18,8 @@ export interface ProseContentTokens {
   readonly listGap?: string;
   readonly listIndent?: string;
   readonly headingMarginBlockStart?: string;
+  /** Block-end gap after headings (defaults to `blockGap`). */
+  readonly headingMarginBlockEnd?: string;
   readonly headingLineHeight?: string;
   readonly headingFontWeight?: string;
   /** Heading color; omitted, headings inherit. */
@@ -84,7 +86,7 @@ export function proseContentStyles(scope: string, tokens: ProseContentTokens = {
       margin-block: 0 ${tokens.paragraphGap ?? gap};
     }
     ${scope} :where(${headings(h)}) {
-      margin-block: ${tokens.headingMarginBlockStart ?? '0'} ${gap};
+      margin-block: ${tokens.headingMarginBlockStart ?? '0'} ${tokens.headingMarginBlockEnd ?? gap};
       line-height: ${tokens.headingLineHeight ?? 'var(--lr-line-height-snug)'};
       font-weight: ${tokens.headingFontWeight ?? 'var(--lr-font-weight-semibold)'};
       ${tokens.headingColor ? `color: ${tokens.headingColor};` : ''}

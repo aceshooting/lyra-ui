@@ -326,4 +326,21 @@ describe('lr-map deferred initialization chrome', () => {
       probe.remove();
     }
   });
+
+  it('takes the credits placement and the bottom-right gap before construction', async () => {
+    const h = await mount(element => { element.controls = { scale: { position: 'bottom-right' }, attribution: { position: 'bottom-right' } }; });
+    const credits = getComputedStyle(part(h.root, 'initialization-attribution')), corner = getComputedStyle(part(h.root, 'controls-bottom-right'));
+    expect([credits.position, credits.insetBlockEnd, credits.insetInlineEnd, corner.rowGap]).to.deep.equal(['relative', '0px', '0px', '0px']);
+    h.element.style.setProperty('--lr-map-control-corner-gap', '4px');
+    expect(corner.rowGap).to.equal('4px');
+    for (const [name, value] of Object.entries({ '--lr-map-attribution-position': 'absolute', '--lr-map-attribution-inset-block': 'auto 9px',
+      '--lr-map-attribution-inset-inline': 'auto 7px', '--lr-map-controls-bottom-right-gap': '6px' })) h.element.style.setProperty(name, value);
+    expect([credits.position, credits.insetBlockEnd, credits.insetInlineEnd, corner.rowGap]).to.deep.equal(['absolute', '9px', '7px', '6px']);
+    // Reserved map edges move the corner, so the credits must follow it as they do after construction.
+    h.element.style.setProperty('--lr-map-attribution-margin', '0px');
+    h.element.style.setProperty('--lr-map-controls-inset-inline-end', '48px');
+    h.element.style.setProperty('--lr-map-controls-inset-block-end', '23px');
+    const box = part(h.root, 'initialization-attribution').getBoundingClientRect(), map = part(h.root, 'initialization-placeholder').getBoundingClientRect();
+    expect([Math.round(map.right - box.right), Math.round(map.bottom - box.bottom)]).to.deep.equal([55, 32]);
+  });
 });

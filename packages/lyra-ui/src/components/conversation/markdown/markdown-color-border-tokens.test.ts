@@ -135,5 +135,25 @@ for (const tag of tags) {
       expect(quote.paddingInlineStart).to.equal('18px');
       expect(quote.paddingInlineEnd).to.equal('12px');
     });
+
+    it('sets link decoration, blockquote margins and the space after headings; unset keeps the block gap', async () => {
+      await loadMarkdownDeps();
+      const read = async (style: string) => {
+        const wrapper = await fixture<HTMLElement>(html`<div style=${`--lr-markdown-block-gap: 11px; ${style}`}></div>`);
+        const el = document.createElement(tag) as HTMLElement & { content: string; updateComplete: Promise<unknown> };
+        el.content = 'Text\n\n## Title\n\n> Quote\n\n[Link](https://example.com)\n\n> Last';
+        wrapper.append(el);
+        await el.updateComplete;
+        await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="blockquote"]').length === 2, 'never rendered', { timeout: 4000 });
+        const [quote, last] = Array.from(el.shadowRoot!.querySelectorAll('[part="blockquote"]'), node => getComputedStyle(node));
+        return [getComputedStyle(el.shadowRoot!.querySelector('[part="link"]')!).textDecorationLine,
+          getComputedStyle(el.shadowRoot!.querySelector('[part~="heading"]')!).marginBlockEnd,
+          quote!.marginBlockStart, quote!.marginBlockEnd, quote!.marginInlineStart, quote!.marginInlineEnd, last!.marginBlockEnd];
+      };
+      expect(await read('')).to.deep.equal(['underline', '11px', '0px', '11px', '0px', '0px', '0px']);
+      expect(await read(`--lr-markdown-link-text-decoration: none; --lr-markdown-heading-margin-block-end: 3px;
+        --lr-markdown-blockquote-margin-block: 4px 5px; --lr-markdown-blockquote-margin-inline: 6px 7px`))
+        .to.deep.equal(['none', '3px', '4px', '5px', '6px', '7px', '0px']);
+    });
   });
 }

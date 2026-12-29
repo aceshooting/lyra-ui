@@ -48,6 +48,7 @@ export const styles = css`
     padding: var(--lr-knowledge-graph-explorer-toolbar-padding, 0);
     background: var(--lr-knowledge-graph-explorer-toolbar-bg, transparent);
     border: var(--lr-knowledge-graph-explorer-toolbar-border, 0);
+    border-block-end: var(--lr-knowledge-graph-explorer-toolbar-border-block-end, var(--lr-knowledge-graph-explorer-toolbar-border, 0));
     border-radius: var(--lr-knowledge-graph-explorer-toolbar-radius, 0);
   }
   [part='search'] {

@@ -97,6 +97,7 @@ export const styles = css`
   }
   [part='summary'] {
     display: flex;
+    margin-block-end: var(--lr-details-summary-margin-block-end, 0);
     border-radius: var(--lr-details-summary-radius, var(--_lr-det-radius));
     align-items: center;
     gap: var(--_lr-det-gap);

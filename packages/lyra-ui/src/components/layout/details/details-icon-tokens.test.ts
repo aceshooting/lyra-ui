@@ -76,4 +76,17 @@ describe('lr-details icon tokens', () => {
     await (el as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
     expect(getComputedStyle(summary).display).to.not.equal('none');
   });
+
+  it('adds space below the summary only through --lr-details-summary-margin-block-end', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div>
+      <lr-details open summary="S">Body</lr-details>
+      <lr-details open summary="S" style="--lr-details-summary-margin-block-end: 6px">Body</lr-details>
+    </div>`);
+    const read = Array.from(wrap.querySelectorAll('lr-details'), (el) => {
+      const node = (name: string) => el.shadowRoot!.querySelector(`[part="${name}"]`)!;
+      return [getComputedStyle(node('summary')).marginBlockEnd,
+        Math.round(node('content').getBoundingClientRect().top - node('summary').getBoundingClientRect().bottom)];
+    });
+    expect(read).to.deep.equal([['0px', 0], ['6px', 6]]);
+  });
 });

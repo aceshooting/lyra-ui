@@ -133,6 +133,7 @@ export const styles = css`
     color: var(--lr-stat-icon-color, var(--lr-color-text-quiet));
   }
   [part='label'] {
+    margin-block-start: var(--lr-stat-label-margin-block-start, 0);
     min-inline-size: 0;
     overflow-wrap: anywhere;
     font-size: var(--lr-stat-label-font-size, var(--lr-font-size-xs));
@@ -183,6 +184,10 @@ export const styles = css`
   [part='value'],
   [part='row-value'] {
     unicode-bidi: plaintext;
+  }
+  /* Before the exact-value hover rule below, which wins on source order. */
+  [part='row-value'] {
+    color: var(--lr-stat-row-value-color, inherit);
   }
   [part='value'] {
     min-inline-size: 0;
@@ -297,6 +302,7 @@ export const styles = css`
     margin: var(--lr-stat-spark-margin, 0);
   }
   [part='sub'] {
+    margin-block-start: var(--lr-stat-sub-margin-block-start, 0);
     min-inline-size: 0;
     overflow-wrap: anywhere;
     color: var(--lr-stat-sub-color, inherit);
@@ -304,6 +310,7 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
   }
   [part='caption'] {
+    margin-block-start: var(--lr-stat-caption-margin-block-start, 0);
     min-inline-size: 0;
     overflow-wrap: anywhere;
     font-size: var(--lr-stat-caption-font-size, var(--lr-font-size-sm));
@@ -311,6 +318,7 @@ export const styles = css`
   }
   [part='rows'] {
     display: flex;
+    margin-block-start: var(--lr-stat-rows-margin-block-start, 0);
     min-inline-size: 0;
     flex-direction: column;
     /* Tighter than the card's own --lr-space-xs gap so the breakdown list reads as one nested
@@ -331,7 +339,7 @@ export const styles = css`
     min-inline-size: 0;
     white-space: var(--lr-stat-row-label-white-space, normal);
     overflow-wrap: var(--lr-stat-row-label-overflow-wrap, anywhere);
-    color: var(--lr-color-text-quiet);
+    color: var(--lr-stat-row-label-color, var(--lr-color-text-quiet));
   }
   [part='row-value'] {
     min-inline-size: 0;

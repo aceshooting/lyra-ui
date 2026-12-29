@@ -124,10 +124,15 @@ export const mapEngineChromeStyles = css`
     padding-block-end: calc(var(--lr-map-controls-bottom-left-inset-block, 0px));
     padding-inline-start: calc(var(--lr-map-controls-bottom-left-inset-inline, 0px));
   }
+  /* Never hides the corner that holds the open credits. */
+  .maplibregl-ctrl-bottom-left[part~='controls-attribution-expanded']:not(:has(.maplibregl-ctrl-attrib)) {
+    visibility: var(--lr-map-controls-bottom-left-attribution-expanded-visibility, inherit);
+  }
   .maplibregl-ctrl-bottom-right {
     grid-column: 2;
     justify-content: flex-end;
     flex-direction: var(--lr-map-controls-bottom-right-direction, var(--lr-map-control-corner-direction, column));
+    gap: var(--lr-map-controls-bottom-right-gap, var(--lr-map-control-corner-gap, 0));
     padding-block-end: calc(var(--lr-map-controls-bottom-right-inset-block, 0px));
     padding-inline-end: calc(var(--lr-map-controls-bottom-right-inset-inline, 0px));
   }
@@ -143,7 +148,9 @@ export const mapEngineChromeStyles = css`
     transform: translate(0);
   }
   .maplibregl-ctrl-attrib {
-    position: relative;
+    position: var(--lr-map-attribution-position, relative);
+    inset-block: var(--lr-map-attribution-inset-block, auto);
+    inset-inline: var(--lr-map-attribution-inset-inline, auto);
     padding: var(--lr-map-attribution-padding, 0 var(--lr-space-xs));
     border: var(--lr-map-attribution-border, none);
     border-radius: var(--lr-map-attribution-radius, var(--lr-radius));
@@ -372,7 +379,6 @@ export const mapEngineChromeStyles = css`
     mask: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Ccircle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/%3E%3Cpath d="M12 10v7m0-10v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/%3E%3C/svg%3E') center / contain no-repeat;
   }
   .maplibregl-ctrl-attrib.maplibregl-compact {
-    position: relative;
     display: var(--lr-map-attribution-compact-display, block);
     align-items: center;
     min-block-size: var(--_lr-map-engine-toggle-size);

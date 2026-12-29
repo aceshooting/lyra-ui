@@ -330,6 +330,8 @@ export interface LyraMapEventMap {
  * @cssprop [--lr-map-controls-top-right-direction=var(--lr-map-control-corner-direction)] - Top-right corner flex direction.
  * @cssprop [--lr-map-controls-bottom-left-direction=var(--lr-map-control-corner-direction)] - Bottom-left corner flex direction.
  * @cssprop [--lr-map-controls-bottom-right-direction=var(--lr-map-control-corner-direction)] - Bottom-right corner flex direction.
+ * @cssprop [--lr-map-controls-bottom-right-gap=var(--lr-map-control-corner-gap)] - Bottom-right corner flex gap.
+ * @cssprop [--lr-map-controls-bottom-left-attribution-expanded-visibility=inherit] - Bottom-left corner visibility while credits in another corner are expanded.
  * @cssprop [--lr-map-controls-inset-block-start=0px] - Top controls block-start inset.
  * @cssprop [--lr-map-controls-inset-block-end=0px] - Bottom controls block-end inset.
  * @cssprop [--lr-map-controls-inset-inline-start=0px] - Controls inline-start inset.
@@ -381,6 +383,9 @@ export interface LyraMapEventMap {
  * @cssprop [--lr-map-attribution-font-size=var(--lr-font-size-xs)] - Attribution font size.
  * @cssprop [--lr-map-attribution-line-height=inherit] - Attribution line height.
  * @cssprop [--lr-map-attribution-margin=var(--lr-map-control-gap)] - Attribution margin.
+ * @cssprop [--lr-map-attribution-position=relative] - Attribution position (`absolute` to place it in its corner).
+ * @cssprop [--lr-map-attribution-inset-block=auto] - Attribution block offsets.
+ * @cssprop [--lr-map-attribution-inset-inline=auto] - Attribution inline offsets.
  * @cssprop [--lr-map-attribution-toggle-size=var(--lr-map-control-size)] - Compact attribution toggle size.
  * @cssprop [--lr-map-attribution-toggle-radius=var(--lr-map-control-radius)] - Compact attribution toggle radius.
  * @cssprop [--lr-map-attribution-toggle-icon-size=var(--lr-size-1rem)] - Compact attribution glyph size.

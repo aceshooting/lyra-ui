@@ -90,6 +90,7 @@ export const styles = css`
     listGap: 'var(--lr-markdown-list-gap, var(--lr-markdown-block-gap, var(--lr-space-s)))',
     listIndent: 'var(--lr-markdown-list-indent, var(--lr-size-2-5rem))',
     headingMarginBlockStart: 'var(--lr-markdown-heading-margin-block-start, var(--lr-space-l))',
+    headingMarginBlockEnd: 'var(--lr-markdown-heading-margin-block-end, var(--lr-markdown-block-gap, var(--lr-space-s)))',
     headingLineHeight: 'var(--lr-line-height-compact)',
     headingFontWeight: 'var(--lr-markdown-heading-font-weight, var(--lr-font-weight-bold))',
     headingColor: 'var(--lr-markdown-heading-color, inherit)',
@@ -109,6 +110,8 @@ export const styles = css`
     preformatted: false, rule: false, tightListParagraphs: false,
   })}
   [part='content'] :where(blockquote[part='blockquote']) {
+    margin-block: var(--lr-markdown-blockquote-margin-block, 0 var(--lr-markdown-block-gap, var(--lr-space-s)));
+    margin-inline: var(--lr-markdown-blockquote-margin-inline, 0);
     padding-block: var(--lr-markdown-blockquote-padding-block, 0);
     padding-inline: var(--lr-markdown-blockquote-padding-inline, var(--lr-space-m) 0);
     border-inline-start-width: var(--lr-markdown-blockquote-border-width, var(--lr-border-width-thick));
@@ -222,6 +225,7 @@ export const styles = css`
     background-color: var(--shiki-dark-bg, transparent) !important;
   }
   [part='link'] {
+    text-decoration: var(--lr-markdown-link-text-decoration, underline);
     text-underline-offset: var(--lr-size-0-125rem);
   }
   /* no-pressed-state: a prose link navigates on activation; the hover colour is its only pointer

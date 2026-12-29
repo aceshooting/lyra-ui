@@ -749,4 +749,31 @@ describe('lr-map control corners, avoidance and attribution tokens', () => {
     for (const name of [...Object.keys(tokens), '--lr-map-scale-line-height']) element.style.removeProperty(name);
     expect([getComputedStyle(content).position, getComputedStyle(corner).flexDirection]).to.deep.equal(['static', 'column']);
   });
+
+  it('places the credits, spaces the bottom-right corner alone and hides the bottom-left corner beside open credits', async () => {
+    const { element, root } = await mount();
+    const credits = query(root, '[part~="attribution"]'), left = query(root, '[part~="controls-bottom-left"]'), right = query(root, '[part~="controls-bottom-right"]');
+    const box = getComputedStyle(credits);
+    const snapshot = () => [box.position, box.insetBlockEnd, box.insetInlineEnd, getComputedStyle(right).rowGap, getComputedStyle(left).rowGap, getComputedStyle(left).visibility];
+    const toggleCredits = async (open: boolean) => {
+      credits.toggleAttribute('open', open); credits.classList.toggle('maplibregl-compact-show', open);
+      await waitUntil(() => left.part.contains('controls-attribution-expanded') === open, 'the expanded part follows the credits');
+    };
+    await toggleCredits(true);
+    expect(snapshot()).to.deep.equal(['relative', '0px', '0px', '0px', '0px', 'visible']);
+    element.style.visibility = 'hidden';
+    expect(getComputedStyle(left).visibility, 'unset, a hidden map hides its corners').to.equal('hidden');
+    element.style.visibility = '';
+    element.style.setProperty('--lr-map-control-corner-gap', '4px');
+    expect(snapshot().slice(3, 5)).to.deep.equal(['4px', '4px']);
+    for (const [name, value] of Object.entries({ '--lr-map-attribution-position': 'absolute', '--lr-map-attribution-inset-block': 'auto 9px',
+      '--lr-map-attribution-inset-inline': 'auto 7px', '--lr-map-controls-bottom-right-gap': '6px',
+      '--lr-map-controls-bottom-left-attribution-expanded-visibility': 'hidden' })) element.style.setProperty(name, value);
+    expect(snapshot()).to.deep.equal(['absolute', '9px', '7px', '6px', '4px', 'hidden']);
+    await toggleCredits(false);
+    expect(getComputedStyle(left).visibility).to.equal('visible');
+    left.append(credits);
+    await toggleCredits(true);
+    expect(getComputedStyle(left).visibility, 'the corner that holds the credits stays').to.equal('visible');
+  });
 });
