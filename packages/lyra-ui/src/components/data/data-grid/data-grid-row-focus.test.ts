@@ -41,11 +41,19 @@ async function focusedPooledGrid(): Promise<LyraDataGrid<Person>> {
   return grid;
 }
 
-async function moveFocusDuringRefresh(grid: LyraDataGrid<Person>, data: readonly Person[]): Promise<void> {
+async function moveFocusDuringRefresh(
+  grid: LyraDataGrid<Person>,
+  change: () => void,
+  when: 'before repair' | 'after update' = 'after update',
+): Promise<void> {
   const outside = await fixture<HTMLButtonElement>(html`<button type="button">Next</button>`);
-  grid.data = data;
-  await grid.updateComplete;
-  // Move focus between the body refresh and the update that materializes the new tab stop.
+  // hostUpdated runs before updated() queues focus repair. Waiting for updateComplete
+  // instead reaches the later gap before a new tab stop is rendered.
+  const rendered = when === 'before repair' ? new Promise<void>((resolve) => {
+    grid.addController({ hostUpdated: resolve });
+  }) : undefined;
+  change();
+  await (rendered ?? grid.updateComplete);
   let returned = 0;
   grid.addEventListener('focusin', () => { returned += 1; });
   await focusByKeyboard(outside);
@@ -98,21 +106,21 @@ describe('data-grid focus when a row leaves', () => {
   for (const [part, selector] of Object.entries(targets)) {
     it(`lets focus leave while replacing the row of a focused ${part}`, async () => {
       const grid = await focusedGrid(selector);
-      await moveFocusDuringRefresh(grid, [rows[0]!, rows[2]!]);
+      await moveFocusDuringRefresh(grid, () => { grid.data = [rows[0]!, rows[2]!]; });
     });
   }
 
   for (const [part, selector] of Object.entries({ expander: targets.expander, action: targets.action })) {
     it(`lets focus leave while moving the row of a focused ${part}`, async () => {
       const grid = await focusedGrid(selector);
-      await moveFocusDuringRefresh(grid, [rows[1]!, rows[0]!, rows[2]!]);
+      await moveFocusDuringRefresh(grid, () => { grid.data = [rows[1]!, rows[0]!, rows[2]!]; });
     });
   }
 
   it('lets focus leave when a focused action moves beyond the mounted rows', async () => {
     const grid = await focusedPooledGrid();
     const data = grid.data;
-    await moveFocusDuringRefresh(grid, [...data.slice(2), data[0]!, data[1]!]);
+    await moveFocusDuringRefresh(grid, () => { grid.data = [...data.slice(2), data[0]!, data[1]!]; });
   });
 
   it('keeps focus in the grid when the columns and rows are cleared together', async () => {
@@ -158,4 +166,33 @@ describe('data-grid focus when a row leaves', () => {
     await twoFrames();
     expect(grid.shadowRoot!.activeElement?.getAttribute('role')).to.equal('columnheader');
   });
+});
+
+describe('data-grid focus when a control leaves but its row stays', () => {
+  const removals: readonly [string, string, (grid: LyraDataGrid<Person>) => void, string][] = [
+    ['the action column is hidden', targets.action, (grid) => grid.toggleColumn('action', false), 'score'],
+    ['the action column is removed', targets.action, (grid) => { grid.columns = columns; }, 'score'],
+    ['row details are removed', targets.expander, (grid) => { grid.rowDetail = null; }, 'name'],
+    ['selection is turned off', targets.checkbox, (grid) => { grid.selectable = 'none'; }, 'name'],
+  ];
+
+  for (const [name, selector, change, column] of removals) {
+    it(`returns focus to the same row when ${name}`, async () => {
+      const grid = await focusedGrid(selector);
+      change(grid);
+      await grid.updateComplete;
+      await twoFrames();
+      const root = grid.shadowRoot!;
+      const active = root.activeElement;
+      expect(active?.closest('[data-virtual-item-key]')?.getAttribute('data-virtual-item-key')).to.equal('row:number:2');
+      expect(active?.getAttribute('data-column-id')).to.equal(column);
+      expect(active?.matches('[data-focus-cell][tabindex="0"]')).to.equal(true);
+      expect(root.querySelectorAll('[data-focus-cell][tabindex="0"]').length).to.equal(1);
+    });
+
+    it(`respects focus leaving the grid when ${name}`, async () => {
+      const grid = await focusedGrid(selector);
+      await moveFocusDuringRefresh(grid, () => change(grid), 'before repair');
+    });
+  }
 });

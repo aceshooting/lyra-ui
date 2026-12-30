@@ -6,14 +6,18 @@ import { fakeModule, zipWithDeclaredSize } from '../../../test/pptx-viewer-fixtu
 import { wav } from '../../../test/wav-fixture.js';
 import '../lr-archive-viewer.js';
 import '../lr-av-player.js';
+import '../lr-calendar-viewer.js';
+import '../lr-contact-viewer.js';
 import '../lr-docx-viewer.js';
 import '../lr-ebook-viewer.js';
 import '../lr-email-viewer.js';
 import '../lr-geojson-viewer.js';
+import '../lr-html-viewer.js';
 import '../lr-image-viewer.js';
 import '../lr-notebook-viewer.js';
 import '../lr-pdf-viewer.js';
 import '../lr-pptx-viewer.js';
+import '../lr-svg-viewer.js';
 import '../lr-xml-viewer.js';
 import type { LyraAnchorTarget } from '../../internal/anchor-target.js';
 import type { LyraAnchor } from '../../internal/document-anchors.js';
@@ -23,6 +27,7 @@ import { __setEpubJsForTesting } from './ebook-viewer/ebook-loader.js';
 interface Viewer extends LyraAnchorTarget, HTMLElement {
   readonly updateComplete: Promise<boolean>;
   src: string;
+  search?(query: string): Promise<number>;
 }
 interface Subject {
   /** The file with these texts. */
@@ -33,9 +38,12 @@ interface Subject {
   there: LyraAnchor;
   properties?: Record<string, unknown>;
   shown?: string;
+  /** The texts themselves are in the document, where a jump and a search find them. */
+  prose?: true;
 }
 
 const there: LyraAnchor = { kind: 'text-quote', quote: 'there' };
+const region: LyraAnchor = { kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } };
 const paragraphs = (texts: string[]): string => texts.map((text) => `<p>${text}</p>`).join('');
 const subjects: Record<string, Subject> = {
   'lr-pdf-viewer': { there, file: () => new ArrayBuffer(8), read: (el, texts) => { installFakeLoader(el, fakeDocumentWithText(texts) as never); } },
@@ -44,14 +52,24 @@ const subjects: Record<string, Subject> = {
     read: (el: { loadRenderer: unknown }, texts) => { el.loadRenderer = async () => fakeModule(texts.length).module; },
   },
   'lr-docx-viewer': {
-    there, file: () => BUFFER, shown: '[part="content"]',
+    there, prose: true, file: () => BUFFER, shown: '[part="content"]',
     read: (el, texts) => {
       useLibrary(el, {
         mammoth: { convertToHtml: async () => ({ value: paragraphs(texts), messages: [] }) }, DOMPurify: { sanitize: (value: string) => value },
       });
     },
   },
-  'lr-email-viewer': { there, file: (texts) => ['Subject: Hello', 'Content-Type: text/html; charset=utf-8', '', paragraphs(texts), ''].join('\r\n') },
+  'lr-email-viewer': { there, prose: true, file: (texts) => ['Subject: Hello', 'Content-Type: text/html; charset=utf-8', '', paragraphs(texts), ''].join('\r\n') },
+  'lr-html-viewer': { there, prose: true, file: paragraphs },
+  'lr-contact-viewer': { there, prose: true, file: (texts) => texts.map((text) => `BEGIN:VCARD\r\nVERSION:4.0\r\nFN:${text}\r\nEND:VCARD\r\n`).join('') },
+  'lr-calendar-viewer': {
+    there, prose: true,
+    file: (texts) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...texts.flatMap((text) => ['BEGIN:VEVENT', `UID:${text}`, 'DTSTART:20260714T140000Z', `SUMMARY:${text}`, 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n'),
+  },
+  'lr-svg-viewer': {
+    there: region, properties: { highlights: [{ id: 'there', anchor: region }] },
+    file: (texts) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90">${texts.map((text) => `<text>${text}</text>`).join('')}</svg>`,
+  },
   'lr-xml-viewer': { there: { kind: 'node-path', path: [2] }, file: (texts) => `<a>${texts.map((text) => `<b>${text}</b>`).join('')}</a>` },
   'lr-notebook-viewer': {
     there: { kind: 'fragment', id: 'there' },
@@ -70,7 +88,7 @@ const subjects: Record<string, Subject> = {
     read: (_el, texts) => { __setEpubJsForTesting(fakeBookWithFeatures(Object.fromEntries(texts.map((text, index) => [`ch${index}`, text]))).factory as never); },
   },
   'lr-image-viewer': {
-    there: { kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } },
+    there: region,
     file: (texts) => new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${texts.length * 10}" height="10"></svg>`], { type: 'image/svg+xml' }),
   },
   'lr-av-player': { there: { kind: 'time-range', start: 2 }, properties: { kind: 'audio' }, file: (texts) => wav(texts.length) },
@@ -87,7 +105,7 @@ describe('a jump and a new document in one task', () => {
 
   for (const [tag, subject] of Object.entries(subjects)) {
     /** Shows a document and returns what puts the second one, which has the place, in its stead. */
-    async function start(): Promise<{ el: Viewer; replace(): void; results: boolean[] }> {
+    async function start(former = ['alpha']): Promise<{ el: Viewer; replace(): void; results: boolean[] }> {
       const files = new Map<string, BodyInit>();
       const add = async (texts: string[]): Promise<string> => {
         const file = await subject.file(texts);
@@ -100,13 +118,13 @@ describe('a jump and a new document in one task', () => {
         return file === undefined ? original(input, init) : new Response(file);
       };
       const second = ['alpha', 'beta', 'there'];
-      const [from, to] = [await add(['alpha']), await add(second)];
+      const [from, to] = [await add(former), await add(second)];
       const el = document.createElement(tag) as Viewer;
       Object.assign(el, subject.properties);
       (await fixture(html`<div style="inline-size: 400px"></div>`)).append(el);
       let loaded = false;
       el.addEventListener('lr-load', () => { loaded = true; });
-      subject.read?.(el as never, ['alpha']);
+      subject.read?.(el as never, former);
       el.src = from;
       await waitUntil(() => (subject.shown ? el.shadowRoot!.querySelector(subject.shown) : loaded), 'the first document', { timeout: 5000 });
       await el.updateComplete;
@@ -129,6 +147,24 @@ describe('a jump and a new document in one task', () => {
       expect(await jump).to.equal(false);
       await aTimeout(300); // wait-reason: a jump that is still looking would try again and report a result
       expect(results).to.deep.equal([]);
+    });
+
+    if (!subject.prose) continue;
+    it(`${tag} does not jump to the same text in the document that was replaced before the call`, async () => {
+      const { el, replace, results } = await start();
+      replace();
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'alpha' })).to.equal(true);
+      expect(el.shadowRoot!.textContent).to.include('beta');
+      expect(results).to.deep.equal([true]);
+    });
+
+    it(`${tag} does not search the document that was replaced before the call`, async () => {
+      const { el, replace } = await start(['gone']);
+      const counts: number[] = [];
+      el.addEventListener('lr-search-change', (event) => { counts.push((event as CustomEvent<{ matchCount: number }>).detail.matchCount); });
+      replace();
+      expect(await el.search!('gone')).to.equal(0);
+      expect(counts.filter((count) => count > 0)).to.deep.equal([]);
     });
   }
 });

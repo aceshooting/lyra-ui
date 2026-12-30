@@ -155,6 +155,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       && !this.loadedCaptureLinks
       && Boolean(this.src);
     if (changed.has('src') || linksRequireReload) {
+      if (changed.get('src')) this.cancelFormerAnchor();
       // Retire the previous source now; its successor starts once the update settles.
       this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });

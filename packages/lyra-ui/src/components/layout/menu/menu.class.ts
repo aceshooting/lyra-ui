@@ -34,9 +34,9 @@ import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-mana
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { collectFocusableElements, nearestFirst } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements, isComposedFocusAvailable, nearestFirst } from '../../../internal/focus-navigation.js';
 import { styles } from './menu.styles.js';
-import { drillsDown, MenuDrilldown, RETURNED, type LyraMenuSubmenuLayout } from './menu-drilldown.js';
+import { drillsDown, MenuDrilldown, RETURNED, rootMenu, type LyraMenuSubmenuLayout } from './menu-drilldown.js';
 import { assignedSubmenu } from './menu-submenu-assignment.js';
 import type { LyraMenuItem } from './menu-item.class.js';
 import {
@@ -398,8 +398,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         return menu.submenuAnchor !== null && menu.presentationOpen;
       },
       attach(anchor, onStateChange, options): void {
-        if (menu.submenuAnchor && menu.submenuAnchor !== anchor)
+        if (menu.submenuAnchor && menu.submenuAnchor !== anchor) {
           menu.closePresentation();
+          menu.drilldown.release();
+        }
         menu.menubarAnchored = options?.menubar === true;
         menu.submenuAnchor = anchor;
         menu.submenuStateChange = onStateChange;
@@ -409,12 +411,15 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       },
       detach(anchor): void {
         if (menu.submenuAnchor !== anchor) return;
-        // The focused element may have left first, with focus on nothing now. A row that was removed
-        // itself takes none; its menu finds the nearest one.
-        const handsBack = anchor.isConnected && menu.holdsFocus && menu.drilldown.returnsToParent;
+        // The focused element may have left first, with focus on nothing now. For a row that left, its
+        // menu finds the nearest one, unless the browser moved the focus along with the row.
+        const held = menu.presentationOpen && menu.holdsFocus;
+        const { rowLeft } = menu.drilldown;
+        const handsBack = held && (rowLeft ? composedContains(menu, menu.focusedElement()) : menu.drilldown.parentStaysOpen);
+        if (held && rowLeft) menu.drilldown.recoverFocus();
         if (handsBack) menu.holdsFocus = false;
-        menu.closePresentation(handsBack ? { focusTrigger: true } : undefined);
-        menu.drilldown.active = false;
+        menu.closePresentation({ focusTrigger: handsBack });
+        menu.drilldown.release();
         menu.submenuAnchor = null;
         menu.menubarAnchored = false;
         menu.submenuStateChange = null;
@@ -768,7 +773,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     this.clearSubmenuTimers();
     this.docPointer.unbind();
     this.drilldown.leave();
-    if (this.presentationOpen && this.drilldown.active && this.holdsFocus) this.drilldown.recoverFocus();
+    if (this.presentationOpen && this.holdsFocus) this.drilldown.recoverFocus();
+    this.drilldown.release();
     this.holdsFocus = false;
     this.focusedItem = null;
     for (const item of this.items) this.releaseItemOwner(item);
@@ -826,6 +832,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     }
     this.deactivateSubmenuOverlay();
     this.presentationOpen = false;
+    // A closed drilldown level keeps its way back until it is detached, for as long as it moves out.
+    if (!this.drilldown.active) this.drilldown.release();
     this.submenuStateChange?.(false);
   }
 
@@ -876,7 +884,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     const focusedBefore = this.focusedElement();
     const activeItemLostFocus =
       previouslyActive !== undefined &&
-      this.heldFocus(previouslyActive, focusedBefore);
+      this.heldFocus(previouslyActive, focusedBefore) &&
+      // A row can keep the focus while it moves into another menu.
+      !(focusedBefore && !composedContains(this, focusedBefore) && composedContains(previouslyActive, focusedBefore)
+        && isComposedFocusAvailable(focusedBefore));
     this.items = assigned;
     const assignedItems = new Set(assigned);
     if (this.focusedItem && !assignedItems.has(this.focusedItem)) this.focusedItem = null;
@@ -910,7 +921,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
           this.rehomeZeroSurvivorFocus();
         }
       } else {
-        if (activeItemLostFocus && !composedContains(this, this.focusedElement())) {
+        if (!previouslyActive && this.emptyListHolds(focusedBefore)) this.items[this.activeIndex]!.focus();
+        else if (activeItemLostFocus && !composedContains(this, this.focusedElement())) {
           // Reordering an item moves the node, which blurs it and drops focus out
           // to <body> -- beyond reach of the list keydown handler, leaving an open
           // menu keyboard-dead. The guard keeps this from stealing focus a user
@@ -998,9 +1010,14 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  or nothing, and not in a header field or elsewhere on the page. */
   private awaitsFirstFocus(focused: Element | null): boolean {
     if (isFocusLost(focused, this.ownerDocument)) return true;
-    if (composedContains(this, focused)) return this.renderRoot.querySelector('[part~="list"]') === focused;
+    if (composedContains(this, focused)) return this.emptyListHolds(focused);
     const trigger = this.dropdownOwner?.interactionTrigger();
     return Boolean(trigger && composedContains(trigger, focused));
+  }
+
+  /** Whether the list itself has the focus, which it takes while no item can. */
+  private emptyListHolds(focused: Element | null): boolean {
+    return focused !== null && this.renderRoot.querySelector('[part~="list"]') === focused;
   }
 
   private applyDropdownSize(): void {
@@ -1067,6 +1084,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     }
     if (this.activeIndex === -1 && this.interactionOpen) {
       this.activeIndex = this.firstStop();
+      if (this.activeIndex !== -1 && this.emptyListHolds(this.focusedElement())) this.items[this.activeIndex]!.focus();
     }
     this.applyRovingTabIndex();
   };
@@ -1159,6 +1177,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     queueMicrotask(() => {
       const focused = this.focusedElement();
       if (!this.interactionOpen || (focused && focused !== this.ownerDocument.body)) return;
+      // A dropdown that closed meanwhile keeps its rows only until its next update.
+      if (rootMenu(this)?.dropdownOwner?.open === false) return;
       const item = this.nearestNavigable(order, index) ?? this.nearestNavigable(this.items, index);
       if (item) this.setActiveItem(item);
       else this.rehomeZeroSurvivorFocus();

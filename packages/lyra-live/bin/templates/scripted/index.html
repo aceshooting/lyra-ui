@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Content Security Policy: scripted mode makes no request to any other host, so connect-src
+       allows only 'self'. Lyra styles itself with constructed stylesheets, so style-src needs no
+       inline allowance. Vite's dev server removes this tag (see vite.config.js); the built page
+       and `vite preview` carry it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'">
+  <title>Lyra Live</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <main>
+    <!-- mode="scripted": a choice tree answers each turn with no model, no API key and no backend.
+         Edit demo.js to change the choices and dashboards. -->
+    <lr-live-chat mode="scripted"></lr-live-chat>
+  </main>
+</body>
+</html>

@@ -7,10 +7,11 @@ a live `lr-gen-view` canvas). Lyra Gen stays network-free. Read the installed `R
 
 - Granular imports: `live-chat.js` registers the element; `transports.js`, `providers.js`,
   `server.js` (`createLiveChatHandler`, `toNodeListener`), `open-data.js`, `testing.js` (fakes).
-  Starters: `npx @aceshooting/lyra-live init`.
-- Modes: `scripted` (host choice tree), `browser` (visitor's key in `sessionStorage`; `remember-key`
-  adds local storage), `server` (`endpoint`; keys stay in server connectors; `providers: {}` plus
-  `tools` is tools-only).
+  Starters: `npx @aceshooting/lyra-live init [--mode server|browser|scripted]`.
+- Modes: `scripted` (no model, key or backend; tree of 3–256 reachable steps, 2–16 choices each or
+  none at branch ends), `browser` (visitor's key in `sessionStorage`; `remember-key` adds local
+  storage), `server` (`endpoint`; keys stay in server connectors; `providers: {}` plus `tools` is
+  tools-only). Attributes: `without-history`, `without-usage`, `with-metrics`.
 - Never put a key in markup, events, logs or non-provider requests; never hard-code a model id
   (`models: 'list'`); always set `anthropic-version`; add no provider headers (CORS). Ollama and
   vLLM need no key; browser mode needs their CORS flags; add custom origins to CSP `connect-src`.

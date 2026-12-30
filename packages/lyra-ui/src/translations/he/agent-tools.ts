@@ -162,6 +162,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'מאחזר',
   spanKindEmbedding: 'הטבעה',
   spanKindOther: 'אחר',
+  tokensIn: 'אסימוני קלט',
+  tokensOut: 'אסימוני פלט',
   cost: 'עלות',
   spanWaterfall: 'ציר זמן של מקטעים',
   spanStartedAtOffset: 'התחיל ב-+{value}',

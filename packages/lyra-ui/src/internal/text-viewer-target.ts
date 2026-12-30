@@ -135,6 +135,8 @@ export function TextViewerTarget(
     private readonly disconnectWaiters = new Set<() => void>();
     /** Bumped by every `search()` and `clearSearch()`; a waiting search publishes only while connected and current. */
     private searchRequest = 0;
+    /** A search still waits for the rendered text and reports the result itself. */
+    private searchPending = false;
     /** The `anchorMark()` of a search whose viewer had to wait before it could search here. */
     protected searchMark?: number | undefined;
 
@@ -312,7 +314,12 @@ export function TextViewerTarget(
       this.lastSearchGeneration = -1;
       this.lastSearchLocale = '';
       // A newer search, a clear or a disconnect during the wait owns the published state now.
-      if (!(await this.waitForUpdateOrDisconnect()) || !this.isConnected || request !== this.searchRequest) return 0;
+      this.searchPending = true;
+      try {
+        if (!(await this.waitForUpdateOrDisconnect()) || !this.isConnected || request !== this.searchRequest) return 0;
+      } finally {
+        if (request === this.searchRequest) this.searchPending = false;
+      }
       this.updateSearchRanges();
       this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
       this.paintRanges();
@@ -406,7 +413,7 @@ export function TextViewerTarget(
       this.searchRecomputePending = true;
       queueMicrotask(() => {
         this.searchRecomputePending = false;
-        if (this.isConnected && this.recomputeSearchIfStale()) this.emitSearchChange();
+        if (this.isConnected && !this.searchPending && this.recomputeSearchIfStale()) this.emitSearchChange();
       });
     }
 
@@ -425,6 +432,7 @@ export function TextViewerTarget(
     }
 
     private async waitForUpdateOrDisconnect(): Promise<boolean> {
+      let followed = false;
       while (this.isConnected) {
         let resolveDisconnect!: () => void;
         const disconnected = new Promise<false>((resolve) => {
@@ -436,7 +444,10 @@ export function TextViewerTarget(
             this.updateComplete.then(() => true as const),
             disconnected,
           ]);
-          if (completed) return this.isConnected;
+          // A new source that is not rendered yet asks for another update. Only that one is followed:
+          // a viewer may always ask for the next.
+          if (completed && (followed || !this.isUpdatePending)) return this.isConnected;
+          if (completed) followed = true;
         } finally {
           this.disconnectWaiters.delete(resolveDisconnect);
         }

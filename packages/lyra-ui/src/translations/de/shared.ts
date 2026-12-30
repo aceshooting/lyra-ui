@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Die Passage wurde in diesem Dokument nicht gefunden.',
   highlightWithLabel: 'Hervorhebung: {label}',
   highlightOfTotal: 'Hervorhebung {index} von {total}',
-  tokensIn: 'Eingabe-Token',
-  tokensOut: 'Ausgabe-Token',
   duration: 'Dauer',
   comparePanel: 'Vergleich',
   treeNodeMoved: '{label} an Position {index} von {total} verschoben',

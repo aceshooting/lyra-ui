@@ -276,4 +276,13 @@ describe('lr-geojson-viewer data admission and scroll bodies', () => {
     expect(mappedInternals.pendingFitBounds).to.equal(null);
     expect(mappedInternals.fitGeneration).to.equal(beforeGen + 1);
   });
+
+  it('ends a jump asked of invalid data once src takes over again', async () => {
+    const el = await withData(Number.NaN, 'https://example.test/zones.geojson');
+    expect(part(el, 'error')?.textContent).to.equal(INVALID);
+    const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'Fetched' });
+    el.data = null;
+    expect(await jump).to.equal(false);
+    await waitUntil(() => part(el, 'metadata')?.textContent?.includes('Fetched') === true);
+  });
 });

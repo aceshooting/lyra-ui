@@ -20,8 +20,9 @@ validated `lr-gen-view` dashboard beside it. The package supplies:
 
 The package is 0.x: minor releases may still change the API while provider differences settle.
 
-Start with [mode selection](#choose-a-mode), the [browser starter](#quickstart-browser-bring-your-own-key),
-the [server starter](#quickstart-server), or [coding-agent references](#for-coding-agents).
+Start with [mode selection](#choose-a-mode), the [scripted starter](#quickstart-scripted), the
+[browser starter](#quickstart-browser-bring-your-own-key), the [server starter](#quickstart-server),
+or [coding-agent references](#for-coding-agents).
 
 ## Install
 
@@ -60,7 +61,15 @@ its top row).
 
 ## Quickstart: scripted
 
-No model and no key: a choice tree answers each turn, and its choices appear as suggestion chips.
+No model, no API key and no backend: a choice tree answers each turn, and its choices appear as
+suggestion chips.
+
+```sh
+npx @aceshooting/lyra-live init my-chat --mode scripted
+cd my-chat && npm install && npm run dev
+```
+
+Or add it to an existing page:
 
 ```html
 <lr-live-chat mode="scripted" style="display: block; block-size: 100dvh"></lr-live-chat>
@@ -70,31 +79,38 @@ No model and no key: a choice tree answers each turn, and its choices appear as 
   import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
   import { scriptedTransport } from '@aceshooting/lyra-live/transports.js';
 
+  const eur = { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 };
   const tree = {
     start: 'start',
     steps: {
-      start: {
-        id: 'start',
-        choices: [
-          { id: 'sales', next: 'sales', copy: 'Show sales' },
-          { id: 'costs', next: 'costs', copy: 'Show costs' },
-        ],
-      },
+      start: { id: 'start', choices: [{ id: 'sales', next: 'sales', copy: 'Show sales' }, { id: 'costs', next: 'costs', copy: 'Show costs' }] },
       sales: { id: 'sales', choices: [] },
       costs: { id: 'costs', choices: [] },
     },
   };
+  const salesView = {
+    root: {
+      id: 'sales-board', type: 'board', children: [
+        { id: 'metrics', type: 'metric-row', children: [{ id: 'rev', type: 'stat', props: { label: 'Revenue', value: 420000, format: eur, deltaPercent: 12, goodDirection: 'up' } }] },
+        { id: 'chart-panel', type: 'panel', props: { label: 'Monthly revenue', span: 'full' }, children: [
+          { id: 'chart', type: 'chart', props: { label: 'Monthly revenue', type: 'bar', format: eur, labels: ['Oct', 'Nov', 'Dec'], datasets: [{ label: 'Revenue', data: [125000, 142000, 153000] }], withDataTable: true } },
+        ] },
+      ],
+    },
+  };
+
   document.querySelector('lr-live-chat').transport = scriptedTransport({
     tree,
     catalog: liveDashboardCatalog,
-    step: path => ({
-      reply: `Here is ${path.step}.`,
-      title: path.step,
-      view: { root: { id: 'root', type: 'text', text: `The ${path.step} dashboard.` } },
-    }),
+    step: ({ step }) => (step === 'sales'
+      ? { reply: 'Sales reached €420,000 in Q4, up 12% from Q3.', title: 'Q4 sales', view: salesView }
+      : { reply: 'Operating costs totaled €295,000 in Q4, down 4% from Q3.', title: 'Q4 costs', view: null }),
   });
 </script>
 ```
+
+The starter holds the full sales-and-costs example (with KPIs, charts and tables for both branches)
+in [`bin/templates/scripted/demo.js`](bin/templates/scripted/demo.js).
 
 A tree has 3 to 256 steps, all reachable from `start`. A step offers 2 to 16 choices, or none at the end
 of a branch; any other tree throws a `TypeError`.
@@ -544,16 +560,17 @@ the root import registers nothing.
 ## Command line
 
 ```sh
-npx @aceshooting/lyra-live init [directory] [--mode server|browser] [--smoke] [--local-tarballs <dir>]
+npx @aceshooting/lyra-live init [directory] [--mode server|browser|scripted] [--smoke] [--local-tarballs <dir>]
 npx @aceshooting/lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
 ```
 
 `init` never prompts and never overwrites: when any starter file already exists it refuses with
 `init.exists`; otherwise it prints `{ ok, directory, files, next }`. Starters pin this package's
 version and Lyra UI and Lyra Gen to its peer ranges; the package name is the directory name made a
-valid npm name. `--smoke` (browser only) adds a Playwright test against a fake provider;
-`--local-tarballs` pins the three packages to the `aceshooting-lyra-<ui|gen|live>-<version>.tgz`
-files in a directory. Bad arguments exit with code 2 and the usage.
+valid npm name. `--smoke` (`browser` or `scripted`) adds a Playwright test (against a fake provider
+in browser mode, or offline with no off-origin requests in scripted mode); `--local-tarballs` pins
+the three packages to the `aceshooting-lyra-<ui|gen|live>-<version>.tgz` files in a directory. Bad
+arguments exit with code 2 and the usage.
 
 `check-server` exits 0 when every check passes, 1 when any check fails, and 3 when the server
 answered `/config` with 401 or 403: the report then says `needs credentials` (`authRequired: true` in

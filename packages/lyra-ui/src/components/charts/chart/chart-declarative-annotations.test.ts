@@ -219,6 +219,27 @@ describe("declarative annotations", () => {
     ).to.exist;
   });
 
+  it('draws once for each change of the annotations and keeps its chart, so a zoom stays', async () => {
+    let builds = 0;
+    let updates = 0;
+    const counter = { id: 'counter', beforeInit: () => { builds += 1; }, beforeUpdate: () => { updates += 1; } };
+    const line = (value: number): LyraChartAnnotation => ({ value });
+    const el = (await fixture(html`<lr-chart without-animation .plugins=${[counter]} .labels=${['a', 'b']}
+      .datasets=${[{ label: 'values', data: [1, 100] }]} .annotations=${[line(1)]}></lr-chart>`)) as LyraChart;
+    const drawn = (): unknown[] => Object.values((el as any).chart?.options?.plugins?.annotation?.annotations ?? {}).map((entry: any) => entry.value);
+    await waitUntil(() => drawn().length === 1 && (el as any).annotationFeatureState === 'available');
+    await aTimeout(0);
+    expect(builds, 'first display').to.equal(1);
+    for (const values of [[2, 3], [], [4]]) {
+      updates = 0;
+      el.annotations = values.map(line);
+      await el.updateComplete;
+      await aTimeout(0);
+      await el.updateComplete;
+      expect([drawn(), updates, builds], `${values.length} lines`).to.deep.equal([values, 1, 1]);
+    }
+  });
+
   it('removes live annotation paint when only annotations is cleared', async () => {
     const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
     el.labels = ['a', 'b'];

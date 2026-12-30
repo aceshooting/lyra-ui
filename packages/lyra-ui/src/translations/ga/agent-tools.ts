@@ -166,6 +166,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Aisghabhálaí',
   spanKindEmbedding: 'Leabú',
   spanKindOther: 'Eile',
+  tokensIn: 'Comharthaí isteach',
+  tokensOut: 'Comharthaí amach',
   cost: 'Costas',
   spanWaterfall: 'Amlíne na réisí',
   spanStartedAtOffset: 'tosaithe ag +{value}',

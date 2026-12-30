@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
-import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { appendFileSync, existsSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -511,6 +511,55 @@ test('splits an oversized shard into bounded sessions and merges their raw repor
   }
 });
 
+for (const sessionsPerShard of [1, 2]) {
+  test(`runs the files of a browser that died in two halves, with ${sessionsPerShard} session(s) in the shard`, async (context) => {
+    const fixture = await mkdtemp(join(tmpdir(), 'lyra-coverage-dead-browser-'));
+    const logs = [];
+    context.mock.method(console, 'log', (message) => logs.push(message));
+    try {
+      const many = Array.from({ length: MAX_FILES_PER_COVERAGE_SESSION * COVERAGE_SHARD_TOTAL * sessionsPerShard }, (_value, index) =>
+        `src/many-${String(index).padStart(4, '0')}.test.ts`,
+      );
+      const calls = [];
+      const status = runCoverageShard(1, many, {
+        coverageDirectory: fixture,
+        environment: { WTR_TIMING_REPORT: 'timing.jsonl' },
+        packageDirectory: fixture,
+        runNativeScrollbarVerification: () => 0,
+        spawn: (_executable, files, options) => {
+          const session = calls.push(files);
+          const directory = options.env.WTR_COVERAGE_REPORT_DIR;
+          const dead = session === sessionsPerShard;
+          appendFileSync(join(fixture, 'timing.jsonl'), files.slice(dead ? 1 : 0).map((file) => `${file}\n`).join(''));
+          const source = `/src/${dead ? 'dead' : session}.ts`;
+          writeFileSync(join(directory, 'coverage-final.json'), JSON.stringify({ [source]: fileCoverage(source) }));
+          if (dead) return { status: 1 };
+          writeFileSync(join(directory, 'junit.xml'), `<testsuites><testsuite name="${session}"/></testsuites>`);
+          return { status: 0 };
+        },
+      });
+      assert.equal(status, 0);
+      assert.equal(calls.length, sessionsPerShard + 2);
+      const dead = calls.splice(sessionsPerShard - 1, 1)[0];
+      assert.deepEqual(calls.slice(-2).flat(), dead);
+      assert.ok(Math.abs(calls.at(-1).length - calls.at(-2).length) <= 1);
+      assert.equal(logs.filter((line) => /^::warning::.*ended without a report.*two halves/u.test(line)).length, 1);
+      const directory = coverageShardDirectory(fixture, 1);
+      const manifest = JSON.parse(await readFile(join(directory, 'test-files.json'), 'utf8'));
+      assert.equal('failedFiles' in manifest, false);
+      const merged = JSON.parse(await readFile(join(directory, 'coverage-final.json'), 'utf8'));
+      assert.equal(Object.keys(merged).length, calls.length);
+      assert.equal('/src/dead.ts' in merged, false, 'a partial report of the dead browser is not counted');
+      const junit = await readFile(join(directory, 'junit.xml'), 'utf8');
+      assert.equal((junit.match(/<testsuite name=/gu) ?? []).length, calls.length);
+      assert.deepEqual((await readFile(join(fixture, 'timing.jsonl'), 'utf8')).trim().split('\n'), calls.flat());
+      assert.deepEqual((await readdir(directory)).sort(), ['coverage-final.json', 'junit.xml', 'test-files.json']);
+    } finally {
+      await rm(fixture, { recursive: true, force: true });
+    }
+  });
+}
+
 test('runs every session after a failed one, names the failed files and never accepts the totals', async (context) => {
   const fixture = await mkdtemp(join(tmpdir(), 'lyra-coverage-failed-session-'));
   const errors = [];
@@ -530,8 +579,9 @@ test('runs every session after a failed one, names the failed files and never ac
         const directory = options.env.WTR_COVERAGE_REPORT_DIR;
         const session = calls.push(files);
         mkdirSync(directory, { recursive: true });
-        // The second session dies without a report; the first has one failing file and one that never loaded.
-        if (session === 2) return { status: 3 };
+        // The second session and its first half die without a report; the first session has one failing
+        // file and one that never loaded, and is not repeated.
+        if (session === 2 || session === 3) return { status: 3 };
         const source = `/workspace/src/session-${session}.ts`;
         writeFileSync(join(directory, 'coverage-final.json'), JSON.stringify({ [source]: fileCoverage(source) }));
         const cases = files.slice(session === 1 ? 1 : 0).map((file, index) =>
@@ -542,19 +592,20 @@ test('runs every session after a failed one, names the failed files and never ac
     });
     const shardFiles = shardTestFiles(many, 1, COVERAGE_SHARD_TOTAL);
     assert.equal(status, 1, 'the shard fails with its first failing status');
-    assert.equal(calls.length, 3);
-    assert.deepEqual(calls.flat(), shardFiles, 'no file is skipped');
+    assert.equal(calls.length, 5);
+    assert.deepEqual([calls[0], calls[1], calls[4]].flat(), shardFiles, 'no file is skipped');
+    assert.deepEqual([...calls[2], ...calls[3]], calls[1], 'the halves are the dead session');
     assert.equal(nativeRan, false);
 
     const directory = coverageShardDirectory(fixture, 1);
-    const failed = [calls[0][0], calls[0][1], ...calls[1]];
+    const failed = [calls[0][0], calls[0][1], ...calls[2]];
     const manifest = JSON.parse(await readFile(join(directory, 'test-files.json'), 'utf8'));
     assert.deepEqual(manifest.testFiles, shardFiles);
     assert.deepEqual(manifest.failedFiles, failed);
     for (const file of failed) assert.ok(errors.at(-1).includes(file), file);
-    assert.equal(errors.at(-1).includes(calls[2][0]), false);
+    assert.equal(errors.at(-1).includes(calls[3][0]), false);
     const merged = JSON.parse(await readFile(join(directory, 'coverage-final.json'), 'utf8'));
-    assert.deepEqual(Object.keys(merged).sort(), ['/workspace/src/session-1.ts', '/workspace/src/session-3.ts']);
+    assert.deepEqual(Object.keys(merged).sort(), ['/workspace/src/session-1.ts', '/workspace/src/session-4.ts', '/workspace/src/session-5.ts']);
 
     // The report is still written for diagnosis, and the merge command fails.
     const merge = (testFiles) => mergeCoverageReports(testFiles, {

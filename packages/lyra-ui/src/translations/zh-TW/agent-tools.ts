@@ -158,6 +158,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: '檢索器',
   spanKindEmbedding: '嵌入',
   spanKindOther: '其他',
+  tokensIn: '輸入 token',
+  tokensOut: '輸出 token',
   cost: '費用',
   spanWaterfall: '跨度時間軸',
   spanStartedAtOffset: '開始於 +{value}',

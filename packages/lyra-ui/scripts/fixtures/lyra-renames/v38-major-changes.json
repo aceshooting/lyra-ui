@@ -8198,5 +8198,237 @@
     "syntax": "ts",
     "input": "// document.querySelector('lr-gantt').addEventListener('lr-task-move', check);",
     "reports": []
+  },
+  {
+    "entry": "detailChanges lr-document-viewer lr-load",
+    "syntax": "lit",
+    "input": "html`<lr-document-viewer @lr-load=${onLoad}></lr-document-viewer>`",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-load"
+    ]
+  },
+  {
+    "entry": "globals changed-export LANGUAGE_TO_COUNTRY .",
+    "syntax": "ts",
+    "input": "import { LANGUAGE_TO_COUNTRY } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LANGUAGE_TO_COUNTRY"
+    ]
+  },
+  {
+    "entry": "globals changed-export LANGUAGE_TO_COUNTRY ./components/media/flag/language-map.js",
+    "syntax": "ts",
+    "input": "import { LANGUAGE_TO_COUNTRY } from '@aceshooting/lyra-ui/components/media/flag/language-map.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LANGUAGE_TO_COUNTRY"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraCommandPaletteCloseReason .",
+    "syntax": "ts",
+    "input": "import type { LyraCommandPaletteCloseReason } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCommandPaletteCloseReason"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraCommandPaletteCloseReason ./components/layout",
+    "syntax": "ts",
+    "input": "import type { LyraCommandPaletteCloseReason } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCommandPaletteCloseReason"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraCommandPaletteCloseReason ./components/layout/command-palette/command-palette.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraCommandPaletteCloseReason } from '@aceshooting/lyra-ui/components/layout/command-palette/command-palette.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCommandPaletteCloseReason"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraCommandPaletteCloseReason ./components/lr-command-palette.js",
+    "syntax": "ts",
+    "input": "import type { LyraCommandPaletteCloseReason } from '@aceshooting/lyra-ui/components/lr-command-palette.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraCommandPaletteCloseReason"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraDropZoneFilesEvent .",
+    "syntax": "ts",
+    "input": "import type { LyraDropZoneFilesEvent } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDropZoneFilesEvent"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraDropZoneFilesEvent ./components/lr-drop-zone.js",
+    "syntax": "ts",
+    "input": "import type { LyraDropZoneFilesEvent } from '@aceshooting/lyra-ui/components/lr-drop-zone.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDropZoneFilesEvent"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraDropZoneFilesEvent ./components/media",
+    "syntax": "ts",
+    "input": "import type { LyraDropZoneFilesEvent } from '@aceshooting/lyra-ui/components/media';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDropZoneFilesEvent"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraDropZoneFilesEvent ./components/media/drop-zone/drop-zone.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraDropZoneFilesEvent } from '@aceshooting/lyra-ui/components/media/drop-zone/drop-zone.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraDropZoneFilesEvent"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraFilterBarComboboxDefinition .",
+    "syntax": "ts",
+    "input": "import type { LyraFilterBarComboboxDefinition } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraFilterBarComboboxDefinition"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraFilterBarComboboxDefinition ./components/layout",
+    "syntax": "ts",
+    "input": "import type { LyraFilterBarComboboxDefinition } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraFilterBarComboboxDefinition"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraFilterBarComboboxDefinition ./components/layout/filter-bar/filter-bar-register.js",
+    "syntax": "ts",
+    "input": "import type { LyraFilterBarComboboxDefinition } from '@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar-register.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraFilterBarComboboxDefinition"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraFilterBarComboboxDefinition ./components/layout/filter-bar/filter-bar.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraFilterBarComboboxDefinition } from '@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraFilterBarComboboxDefinition"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraFilterBarComboboxDefinition ./components/lr-filter-bar.js",
+    "syntax": "ts",
+    "input": "import type { LyraFilterBarComboboxDefinition } from '@aceshooting/lyra-ui/components/lr-filter-bar.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraFilterBarComboboxDefinition"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraMessagePartsEventMap .",
+    "syntax": "ts",
+    "input": "import type { LyraMessagePartsEventMap } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraMessagePartsEventMap"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraMessagePartsEventMap ./components/conversation",
+    "syntax": "ts",
+    "input": "import type { LyraMessagePartsEventMap } from '@aceshooting/lyra-ui/components/conversation';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraMessagePartsEventMap"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraMessagePartsEventMap ./components/conversation/message-parts/message-parts.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraMessagePartsEventMap } from '@aceshooting/lyra-ui/components/conversation/message-parts/message-parts.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraMessagePartsEventMap"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraMessagePartsEventMap ./components/lr-message-parts.js",
+    "syntax": "ts",
+    "input": "import type { LyraMessagePartsEventMap } from '@aceshooting/lyra-ui/components/lr-message-parts.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraMessagePartsEventMap"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraResponsivePanelShape .",
+    "syntax": "ts",
+    "input": "import type { LyraResponsivePanelShape } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraResponsivePanelShape"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraResponsivePanelShape ./components/layout",
+    "syntax": "ts",
+    "input": "import type { LyraResponsivePanelShape } from '@aceshooting/lyra-ui/components/layout';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraResponsivePanelShape"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraResponsivePanelShape ./components/layout/responsive-panel/responsive-panel.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraResponsivePanelShape } from '@aceshooting/lyra-ui/components/layout/responsive-panel/responsive-panel.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraResponsivePanelShape"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraResponsivePanelShape ./components/lr-responsive-panel.js",
+    "syntax": "ts",
+    "input": "import type { LyraResponsivePanelShape } from '@aceshooting/lyra-ui/components/lr-responsive-panel.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraResponsivePanelShape"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraTreeSelectValueDetail .",
+    "syntax": "ts",
+    "input": "import type { LyraTreeSelectValueDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTreeSelectValueDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraTreeSelectValueDetail ./components/forms",
+    "syntax": "ts",
+    "input": "import type { LyraTreeSelectValueDetail } from '@aceshooting/lyra-ui/components/forms';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTreeSelectValueDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraTreeSelectValueDetail ./components/forms/tree-select/tree-select.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraTreeSelectValueDetail } from '@aceshooting/lyra-ui/components/forms/tree-select/tree-select.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTreeSelectValueDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export LyraTreeSelectValueDetail ./components/lr-tree-select.js",
+    "syntax": "ts",
+    "input": "import type { LyraTreeSelectValueDetail } from '@aceshooting/lyra-ui/components/lr-tree-select.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraTreeSelectValueDetail"
+    ]
+  },
+  {
+    "entry": "globals changed-export loadScopedRegistry ./utilities/scoped-registry-loader.js",
+    "syntax": "ts",
+    "input": "import { loadScopedRegistry } from '@aceshooting/lyra-ui/utilities/scoped-registry-loader.js';",
+    "reports": [
+      "GLOBAL_REVIEW:loadScopedRegistry"
+    ]
   }
 ]

@@ -1,5 +1,6 @@
 import { activeFill, focusRing, focusRingInset, focusRingInsetOffset, focusRingOffsetInset, focusRingOutline } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
@@ -79,6 +80,7 @@ export const styles = css`
     --_lr-agent-action-separator-color: var(--_lr-sp-border);
     --_lr-agent-action-padding-inline: var(--lr-space-xs);
   }
+  [part='cancel'] { display: inline-flex; ${iconCentring} }
   /* The same hover fill as the row beside them; the shared action would mix it once more. */
   button[data-agent-action]:is([part='cancel'], [part='retry']):where(:not(:disabled, :active)):hover {
     background: var(--lr-button-hover-bg, var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised)));

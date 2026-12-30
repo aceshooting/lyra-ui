@@ -65,6 +65,16 @@ describe('CheckedControlLabelController', () => {
     expect([blank.firstRenderLabel, blank.label.present, blank.hasLabel]).to.deep.equal([false, false, false]);
   });
 
+  it('samples a plain text label once for the first display and again for each change', async () => {
+    const el = await fixture<LabelHost>(fixtureHtml`<h3c-label-host>Accept terms</h3c-label-host>`);
+    await settle();
+    expect(el.samples).to.equal(1);
+    el.firstChild!.nodeValue = ' ';
+    await waitUntil(() => !el.hasLabel, 'the emptied text still counts as a label');
+    el.textContent = 'Accept terms';
+    await waitUntil(() => el.hasLabel, 'the new text was not read');
+  });
+
   it('defers every sample past a server-rendered first render, then reveals the label', async () => {
     const container = await fixture<HTMLDivElement & { setHTMLUnsafe(value: string): void }>(fixtureHtml`<div></div>`);
     container.setHTMLUnsafe('<h3c-server-shadow-label-host><template shadowrootmode="open">' +

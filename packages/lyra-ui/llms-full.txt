@@ -5471,7 +5471,7 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
   `"lr-combobox-list-3"`); `srOnly`, a visually-hidden-but-AT-visible class. The callable contract
   is `nextId(scope: string): string`.
 - **`icons`** — the shared inline-SVG set (`calendarIcon`, `chevronIcon`, `closeIcon`, `expandIcon`,
-  `eyeIcon`, `eyeOffIcon`, `fileIcon`, `folderIcon`, `pauseIcon`, `playIcon`, and `spinnerIcon`).
+  `eyeIcon`, `eyeOffIcon`, `fileIcon`, `folderIcon`, `pauseIcon`, `pencilIcon`, `playIcon`, and `spinnerIcon`).
   One 24×24 viewBox per icon, rendered at `1em` so each inherits the
   caller's font size; none bakes in a direction — callers rotate the wrapping `part` via CSS.
   Each is a zero-argument template factory: `calendarIcon(): SVGTemplateResult`,
@@ -5479,7 +5479,7 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
   `expandIcon(): SVGTemplateResult`, `eyeIcon(): SVGTemplateResult`,
   `eyeOffIcon(): SVGTemplateResult`, `fileIcon(): SVGTemplateResult`,
   `folderIcon(): SVGTemplateResult`, `pauseIcon(): SVGTemplateResult`,
-  `playIcon(): SVGTemplateResult`, and `spinnerIcon(): SVGTemplateResult`.
+  `pencilIcon(): SVGTemplateResult`, `playIcon(): SVGTemplateResult`, and `spinnerIcon(): SVGTemplateResult`.
 - **`scroll-lock` → `lockScroll(doc = document): () => void`** — ref-counted
   page scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release concurrently,
   restores the original `overflow` only when the last lock releases. It sets `overflow: hidden` on
@@ -25785,7 +25785,7 @@ lr-calendar::part(day-rest) {
 
 **CSS parts:** `header` and `navigation` are aliases on the header wrapper; `nav` is shared by both
 month-navigation buttons; `previous-button` and `next-button` identify each direct button;
-`nav-glyph` is the chevron (`scaleX(-1)`-mirrored under RTL); `title`, `weekdays`, `weekday`,
+`nav-glyph` holds the arrow icon, which follows the reading direction; `title`, `weekdays`, `weekday`,
 `grid`, `week` (`display: contents`), `week-number` (the optional row-header button), `day`, `date`, `day-content` (`dayContent` output under the
 day number), `event` (a month-view marker), `event-limit`
 (localized "+N more" notice shown in a day cell whose events exceed the 4-event per-cell render
@@ -55611,7 +55611,8 @@ canvas capability becomes available.
   dropped rather than handed to Chart.js; a reversed range is normalized. Labelled entries are
   included in the generated accessible description, mirroring `lr-heatmap` — the label is
   consumer-supplied text and so is not localized, and an unlabelled line has no nameable meaning to
-  announce. Needs the optional `chartjs-plugin-annotation` peer, loaded on first actual demand, so a
+  announce. Some hundred entries are fine, thousands are slow: a change to 1,000, 3,000 or 10,000
+  lines took about 0.25, 0.7 or 3 seconds in one measurement. Needs the optional `chartjs-plugin-annotation` peer, loaded on first actual demand, so a
   page with no annotated charts never downloads it; without it the chart still renders, and a
   console warning plus a localized visible warning and light-DOM announcement explain the no-op.
   The plugin is registered globally, like `chartjs-plugin-zoom` and unlike
@@ -76509,21 +76510,22 @@ import '@aceshooting/lyra-ui/theme.css';
 import '@aceshooting/lyra-live/live-chat.js';
 ```
 
-To scaffold a browser app where each visitor supplies their own provider key:
+To scaffold a starter app (use `--mode scripted` for a model-free choice tree with no API key or
+backend, `--mode browser` for bring-your-own-key, or `--mode server`, the default; add `--smoke`
+with `scripted` or `browser` for a Playwright smoke test):
 
 ```sh
-npx @aceshooting/lyra-live init my-chat --mode browser
+npx @aceshooting/lyra-live init my-chat --mode scripted
 cd my-chat
 npm install
 npm run dev
 ```
 
-The scaffold accepts `--mode browser` or `--mode server` (the default). The element itself defaults
-to `scripted`, which needs a host-supplied transport; use the
+The element itself defaults to `scripted` and needs a host-supplied transport; see the
 [scripted quickstart](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md#quickstart-scripted)
-for a model-free demo. Browser keys use `sessionStorage` by default; local storage requires the
-visitor to choose "Remember on this device". In server mode, set `endpoint` to your `lyra-live/1`
-backend, which holds the provider keys and runs the loop.
+for embedding the choice-tree dashboard in an existing page. Browser keys use `sessionStorage` by
+default; local storage requires the visitor to choose "Remember on this device". In server mode, set
+`endpoint` to your `lyra-live/1` backend, which holds the provider keys and runs the loop.
 
 ### Focused references
 

@@ -189,8 +189,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'No s’ha trobat el fragment en aquest document.',
   highlightWithLabel: 'Ressaltat: {label}',
   highlightOfTotal: 'Ressaltat {index} de {total}',
-  tokensIn: 'Tokens d’entrada',
-  tokensOut: 'Tokens de sortida',
   duration: 'Durada',
   comparePanel: 'Comparació',
   treeNodeMoved: '{label} s’ha mogut a la posició {index} de {total}',

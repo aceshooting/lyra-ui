@@ -173,8 +173,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: '在此文件中未找到該段落。',
   highlightWithLabel: '醒目提示：{label}',
   highlightOfTotal: '第{index}處醒目提示，共{total}處',
-  tokensIn: '輸入 token',
-  tokensOut: '輸出 token',
   duration: '持續時間',
   comparePanel: '比較',
   treeNodeMoved: '已將{label}移到第{index}位，共{total}位',

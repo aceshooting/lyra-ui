@@ -166,6 +166,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Irkupratur',
   spanKindEmbedding: 'Inkorporazzjoni',
   spanKindOther: 'Oħrajn',
+  tokensIn: 'Tokens deħlin',
+  tokensOut: 'Tokens ħerġin',
   cost: 'Spiża',
   spanWaterfall: 'Kronoloġija tal-ispans',
   spanStartedAtOffset: 'beda f’+{value}',

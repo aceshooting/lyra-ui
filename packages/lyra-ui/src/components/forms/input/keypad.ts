@@ -1,10 +1,10 @@
 import type { html, nothing, TemplateResult } from 'lit';
 
-/** One on-screen keypad button: the value handed to `onKey`, its visible text and, when that
- *  text is a glyph, the localized accessible name. */
+/** One on-screen keypad button: the value handed to `onKey`, its visible text or icon and, with an
+ *  icon, the localized accessible name. */
 interface KeypadKey {
   readonly key: string;
-  readonly text: string;
+  readonly text: string | TemplateResult;
   readonly name?: string;
   readonly disabled?: boolean;
 }
@@ -26,9 +26,6 @@ export interface KeypadOptions {
 
 /** Digit keys in calculator order, rows of three, ending before the bottom row. */
 export const KEYPAD_DIGIT_ROWS: readonly string[] = ['7', '8', '9', '4', '5', '6', '1', '2', '3'];
-
-/** The `backspace` key's visible glyph. */
-export const KEYPAD_BACKSPACE_GLYPH = '⌫';
 
 function renderKey(
   key: KeypadKey,

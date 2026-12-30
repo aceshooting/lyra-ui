@@ -622,7 +622,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   legendPosition: LyraChartLegendPosition = 'top';
   /** Scale type for the value axis (`'linear'` or `'logarithmic'`). */
   @property({ attribute: 'scale-type', converter: declaredDefaultConverter('linear') }) scaleType: LyraChartScaleType = 'linear';
-  /** Declarative reference lines (`value`) and shaded bands (`from`/`to`) on an axis. */
+  /** Declarative reference lines (`value`) and shaded bands (`from`/`to`) on an axis.
+   *  Some hundred entries are fine; with thousands every change takes noticeably long. */
   @property({ attribute: false }) annotations: readonly LyraChartAnnotation[] = [];
   /** Maximum value-axis bound. Non-finite values are ignored. */
   // numeric-guard-exempt: resolveChartScaleBounds() in chart-lifecycle.ts normalizes bounds through finiteNumber().

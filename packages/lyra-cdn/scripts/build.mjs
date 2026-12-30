@@ -502,6 +502,7 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true, r
       await mkdir(dirname(join(staging, to)), { recursive: true });
       await cp(join(ui, 'dist', from), join(staging, to));
     }));
+    await writeFile(join(staging, 'side-effect-only.d.ts'), 'export {};\n');
     const assets = runtimeAssets(ui);
     for (const [from, to] of assets) {
       const destination = join(staging, to);

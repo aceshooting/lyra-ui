@@ -76,7 +76,9 @@ export const styles = css`
   }
   [part='direction'],
   lr-virtual-list::part(direction) {
-    display: inline-block;
+    display: inline-flex;
+    /* The icon stands on the text's baseline; lower it to the middle of the letters. */
+    translate: 0 calc(var(--lr-size-1em) * 0.2);
     flex: 0 0 auto;
     color: var(--lr-color-text-quiet);
   }

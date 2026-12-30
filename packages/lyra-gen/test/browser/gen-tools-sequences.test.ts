@@ -20,7 +20,8 @@ const view = (children: readonly LyraGenNode[], revision = 0): LyraGenView => ({
 const panel = (id: string, props?: Record<string, string>): LyraGenNode => ({ id, type: 'panel', ...(props ? { props } : {}) });
 async function mounted(children: readonly LyraGenNode[], editable = false): Promise<LyraGenViewElement> {
   const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(children)} ?editable=${editable}></lr-gen-view>`);
-  await waitUntil(() => element.status === 'ready');
+  // The first view also loads its component; the test server sends that as many single files.
+  expect((await element.whenSettled(0)).outcome).to.equal('ready');
   return element;
 }
 

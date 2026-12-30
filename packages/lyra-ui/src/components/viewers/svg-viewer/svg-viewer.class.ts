@@ -245,6 +245,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     this.scrollRegions.sync();
     this.sourceHost.announceLoad(this.fetchState);
     if (changed.has('src')) {
+      if (changed.get('src')) this.cancelFormerAnchor();
       // Retire the previous source now; its successor starts once the update settles.
       this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });

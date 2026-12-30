@@ -124,4 +124,50 @@ describe('lr-document-compare hardening', () => {
     expect(await el.searchPrevious()).to.equal(false);
     expect(active).to.deep.equal([0, 1]);
   });
+
+  describe('a jump right after a change', () => {
+    async function compare(anchor: string | null): Promise<{ el: LyraDocumentCompare; jumps: unknown[]; results: boolean[] }> {
+      const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view="side-by-side" .anchor=${anchor}
+        .oldVersion=${{ id: 'a', name: 'Old', text: 'a' }} .newVersion=${{ id: 'b', name: 'New', text: 'b' }}></lr-document-compare>`);
+      await aTimeout(20); // wait-reason: the jump to the first anchor is over
+      const jumps: unknown[] = [];
+      const results: boolean[] = [];
+      const preview = { scrollToAnchor: async (target: unknown) => { jumps.push(target); return true; } };
+      Object.defineProperty(el, 'previewOldEl', { configurable: true, get: () => preview });
+      Object.defineProperty(el, 'previewNewEl', { configurable: true, get: () => undefined });
+      el.addEventListener('lr-anchor-result', (event) => results.push((event as CustomEvent<{ found: boolean }>).detail.found));
+      return { el, jumps, results };
+    }
+    const changes: Record<string, (el: LyraDocumentCompare) => void> = {
+      'the anchor was cleared': (el) => { el.anchor = null; },
+      'another anchor was set': (el) => { el.anchor = 'other'; },
+      'a version was replaced': (el) => { el.newVersion = { id: 'c', name: 'Newer', text: 'c' }; },
+    };
+    for (const [name, change] of Object.entries(changes)) {
+      it(`runs once and alone after ${name}`, async () => {
+        const { el, jumps, results } = await compare('former');
+        change(el);
+        expect(await el.scrollToAnchor('latest')).to.equal(true);
+        await aTimeout(20); // wait-reason: a second jump would follow at once
+        expect(jumps).to.deep.equal(['latest']);
+        expect(results).to.deep.equal([true]);
+      });
+    }
+
+    it('runs in the diff view after a change of the view', async () => {
+      const { el } = await compare(null);
+      el.view = 'diff';
+      expect(await el.scrollToAnchor({ kind: 'line-range', start: 1 })).to.equal(true);
+    });
+
+    it('gives way to an anchor that is set after the call', async () => {
+      const { el, jumps, results } = await compare('former');
+      const jump = el.scrollToAnchor('earlier');
+      el.anchor = 'latest';
+      expect(await jump).to.equal(false);
+      await aTimeout(20); // wait-reason: a second jump would follow at once
+      expect(jumps).to.deep.equal(['latest']);
+      expect(results).to.deep.equal([true]);
+    });
+  });
 });

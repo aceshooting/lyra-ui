@@ -39,7 +39,7 @@ const registrations = ['./docx/editor', './xlsx/editor'].map((entry) => {
   assert(existsSync(path.join(packageRoot, twin)), `Missing ${twin}`);
   return [built, twin];
 });
-assert.deepEqual(manifest.sideEffects, [...registrations[0], manifest.exports['./docx/editor.css'], ...registrations[1]]);
+assert.deepEqual(manifest.sideEffects, [...registrations[0], manifest.exports['./docx/editor.css'].default, ...registrations[1]]);
 assert.deepEqual(manifest.publishConfig, { access: 'public' });
 assert.equal(manifest.repository.directory, 'packages/lyra-docs');
 assert.equal(manifest.scripts.prepack, 'pnpm --filter @aceshooting/lyra-ui build && pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip');
@@ -50,7 +50,7 @@ assert.deepEqual(manifest.exports, {
   './docx': { types: './dist/docx/index.d.ts', default: './dist/docx/index.js' },
   './docx/editor': { types: './dist/docx/editor.d.ts', default: './dist/docx/editor.js' },
   './docx/editor.class': { types: './dist/docx/docx-editor.class.d.ts', default: './dist/docx/docx-editor.class.js' },
-  './docx/editor.css': './dist/docx/editor.css',
+  './docx/editor.css': { types: './dist/side-effect-only.d.ts', default: './dist/docx/editor.css' },
   './xlsx': { types: './dist/xlsx/index.d.ts', default: './dist/xlsx/index.js' },
   './xlsx/editor': { types: './dist/xlsx/editor.d.ts', default: './dist/xlsx/editor.js' },
   './xlsx/editor.class': { types: './dist/xlsx/xlsx-editor.class.d.ts', default: './dist/xlsx/xlsx-editor.class.js' },
@@ -206,7 +206,7 @@ if (existsSync(dist)) {
       `Unexpected static document engine import in emitted ${path.relative(packageRoot, file)}`);
   }
   const publicEntries = Object.values(manifest.exports)
-    .filter(route => typeof route === 'object')
+    .filter(route => typeof route === 'object' && route.default.endsWith('.js'))
     .map(route => path.join(packageRoot, route.default));
   assert.deepEqual(eagerEngineImports(publicEntries, file => readFileSync(file, 'utf8')), [],
     'No public entry may reach the document engine through static imports or reexports');

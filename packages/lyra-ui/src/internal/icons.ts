@@ -171,6 +171,34 @@ export function eyeOffIcon(): SVGTemplateResult {
   `);
 }
 
+/** An arrow along the reading line, with its head on one side. */
+export function arrowIcon(direction: 'left' | 'right'): SVGTemplateResult {
+  const head = direction === 'left' ? '10 6 4 12 10 18' : '14 6 20 12 14 18';
+  return iconFrame(svg`<line x1="4" y1="12" x2="20" y2="12"></line><polyline points=${head}></polyline>`);
+}
+
+/** An arrow with a head on both sides, for a relation without a direction. */
+export function arrowBothIcon(): SVGTemplateResult {
+  return iconFrame(svg`<line x1="3" y1="12" x2="21" y2="12"></line><polyline points="8 7 3 12 8 17"></polyline><polyline points="16 7 21 12 16 17"></polyline>`);
+}
+
+/** The delete key: a tag pointing back, with a cross. */
+export function backspaceIcon(): SVGTemplateResult {
+  return iconFrame(svg`<polygon points="22 5 9 5 2 12 9 19 22 19"></polygon><path d="M12.5 9.5l5 5 M17.5 9.5l-5 5"></path>`);
+}
+
+/** Six dots, for a handle that drags a row. */
+export function gripIcon(): SVGTemplateResult {
+  return iconFrame(svg`
+    <circle cx="9" cy="6" r="1"></circle>
+    <circle cx="9" cy="12" r="1"></circle>
+    <circle cx="9" cy="18" r="1"></circle>
+    <circle cx="15" cy="6" r="1"></circle>
+    <circle cx="15" cy="12" r="1"></circle>
+    <circle cx="15" cy="18" r="1"></circle>
+  `);
+}
+
 /** A pinned conversation glyph. */
 export function pinIcon(): SVGTemplateResult {
   return iconFrame(svg`

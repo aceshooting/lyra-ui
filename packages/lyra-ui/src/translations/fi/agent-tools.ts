@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Hakukomponentti',
   spanKindEmbedding: 'Upotus',
   spanKindOther: 'Muu',
+  tokensIn: 'Syötetyt tokenit',
+  tokensOut: 'Tuotetut tokenit',
   cost: 'Kustannus',
   spanWaterfall: 'Jäljitysjaksojen aikajana',
   spanStartedAtOffset: 'alkoi kohdassa +{value}',

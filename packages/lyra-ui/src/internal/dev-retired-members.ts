@@ -50,6 +50,10 @@ const RETIRED: ReadonlyMap<string, RetiredMembers> = new Map([
   ['chip', { events: { 'lr-chip-change': 'lr-change', 'lr-chip-toggle-request': 'lr-change-request' } }],
   ['tour', { events: { 'lr-tour-end-request': 'lr-close-request' } }],
   ['log-viewer', { events: { 'lr-log-copy': 'lr-copy and lr-copy-error', 'lr-log-export': 'lr-export-request' } }],
+  ['live-chat', {
+    attributes: { 'hide-history': 'without-history', 'hide-usage': 'without-usage', 'show-metrics': 'with-metrics' },
+    properties: { hideHistory: 'withoutHistory', hideUsage: 'withoutUsage', showMetrics: 'withMetrics' },
+  }],
 ]);
 
 function retiredMembers(host: Element): RetiredMembers | undefined {

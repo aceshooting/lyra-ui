@@ -558,7 +558,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     // disconnect in the meantime supersedes this one.
     const superseded = (): boolean => generation !== this.quoteSearchGeneration || !this.isConnected
       || this.fetchState !== fetchState;
-    if (this.foldQuotes && this.fetchState.kind === 'loaded' && query.trim()
+    if (this.foldQuotes && this.fetchState.kind === 'loaded' && this.sourceHost.isSourceCurrent() && query.trim()
       && query.length <= TEXT_QUOTE_LIMITS.maxQueryCodeUnits) {
       const budget = { remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits };
       const matchesQuote = (block: Element): boolean =>
@@ -635,8 +635,9 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     result: ChildNode[];
   } | null = null;
 
+  /** Only the loaded message is searchable and quotable, never the one it replaces or the error text. */
   protected override textContentRoot(): Element | null {
-    return this.renderRoot?.querySelector('[part="body"]') ?? null;
+    return this.fetchState.kind === 'loaded' && this.sourceHost.isSourceCurrent() ? super.textContentRoot() : null;
   }
 
   protected override buildTextScope(root: Element): ReturnType<typeof scopeFromElement> {

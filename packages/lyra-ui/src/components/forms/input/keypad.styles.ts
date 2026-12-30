@@ -17,6 +17,9 @@ const KEYPAD_CSS_TEMPLATE = `
   .keypad-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .keypad-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [part='keypad-key'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-inline-size: var(--lr-keypad-key-min-size, var(--lr-icon-button-size));
     min-block-size: var(--lr-keypad-key-min-size, var(--lr-icon-button-size));
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive));

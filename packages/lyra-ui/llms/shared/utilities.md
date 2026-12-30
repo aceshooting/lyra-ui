@@ -128,7 +128,7 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
   `"lr-combobox-list-3"`); `srOnly`, a visually-hidden-but-AT-visible class. The callable contract
   is `nextId(scope: string): string`.
 - **`icons`** — the shared inline-SVG set (`calendarIcon`, `chevronIcon`, `closeIcon`, `expandIcon`,
-  `eyeIcon`, `eyeOffIcon`, `fileIcon`, `folderIcon`, `pauseIcon`, `playIcon`, and `spinnerIcon`).
+  `eyeIcon`, `eyeOffIcon`, `fileIcon`, `folderIcon`, `pauseIcon`, `pencilIcon`, `playIcon`, and `spinnerIcon`).
   One 24×24 viewBox per icon, rendered at `1em` so each inherits the
   caller's font size; none bakes in a direction — callers rotate the wrapping `part` via CSS.
   Each is a zero-argument template factory: `calendarIcon(): SVGTemplateResult`,
@@ -136,7 +136,7 @@ arrowPadding?: number; hoverBridge?: HTMLElement; onPlaced?: (result: PlacementR
   `expandIcon(): SVGTemplateResult`, `eyeIcon(): SVGTemplateResult`,
   `eyeOffIcon(): SVGTemplateResult`, `fileIcon(): SVGTemplateResult`,
   `folderIcon(): SVGTemplateResult`, `pauseIcon(): SVGTemplateResult`,
-  `playIcon(): SVGTemplateResult`, and `spinnerIcon(): SVGTemplateResult`.
+  `pencilIcon(): SVGTemplateResult`, `playIcon(): SVGTemplateResult`, and `spinnerIcon(): SVGTemplateResult`.
 - **`scroll-lock` → `lockScroll(doc = document): () => void`** — ref-counted
   page scroll lock (used by `lr-widget`'s fullscreen mode); safe to acquire/release concurrently,
   restores the original `overflow` only when the last lock releases. It sets `overflow: hidden` on

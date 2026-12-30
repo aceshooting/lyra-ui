@@ -38,7 +38,9 @@ import { lineAtOffset, parseProgram, visitAst } from './lib/ast.mjs';
 // and narrow imported literal-union key types (excluding the open catalog-wide `LyraMessageKey`):
 // remaining indirect forwarders are chart host adapters, gantt/heatmap field forwarders,
 // color-picker's surfaceOptions() factory, combobox status-text forwarding, and TableViewerController.
-const UNRESOLVED_CEILING = 25;
+// Lowered 25 -> 10, the measured count. Fifteen free places had let a computed key into the shared
+// duration formatter; the string slices of its 13 callers then took 103 messages they never show.
+const UNRESOLVED_CEILING = 10;
 
 const componentsRoot = fileURLToPath(new URL('../src/components/', import.meta.url));
 const internalRoot = fileURLToPath(new URL('../src/internal/', import.meta.url));

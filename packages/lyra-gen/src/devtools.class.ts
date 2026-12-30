@@ -9,6 +9,7 @@ import { HARD_LIMIT_VALUES } from './json-admission.js';
 import { snapshotJson } from './schema.js';
 import { styles } from './devtools.styles.js';
 import { formattingLocale } from './catalogs/number-format.js';
+import { chevronIcon } from '@aceshooting/lyra-ui/utilities/icons.js';
 import { styleMap } from '@aceshooting/lyra-ui/utilities/style-map.js';
 import type { LyraGenReady, LyraGenStateChange, LyraGenViewElement } from './gen-view.class.js';
 import type { JsonValue, LyraGenNode } from './types.js';
@@ -496,7 +497,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   private renderRow(row: DevtoolsTreeRow, focusable: boolean): TemplateResult {
     const selected = row.id === this.selectedNodeId;
-    return html`<li role="treeitem" data-node-id=${row.id} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize} aria-selected=${selected ? 'true' : 'false'} aria-expanded=${row.hasChildren ? (row.expanded ? 'true' : 'false') : nothing} tabindex=${focusable ? '0' : '-1'} @focus=${() => { this.focusedNodeId = row.id; }} @click=${() => this.select(row.id)}><span part=${selected ? 'tree-row tree-row-selected' : 'tree-row'} style=${styleMap({ '--_level': String(row.level - 1) })}><span part="twisty" aria-hidden="true" ?data-collapsed=${row.hasChildren && !row.expanded} @click=${(event: Event) => { if (row.hasChildren) { event.stopPropagation(); this.toggle(row.id); this.focusedNodeId = row.id; } }}>${row.hasChildren ? (row.expanded ? '▾' : '▸') : ''}</span><code>${row.id}</code> <span part="node-type">${row.type}</span></span></li>`;
+    return html`<li role="treeitem" data-node-id=${row.id} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize} aria-selected=${selected ? 'true' : 'false'} aria-expanded=${row.hasChildren ? (row.expanded ? 'true' : 'false') : nothing} tabindex=${focusable ? '0' : '-1'} @focus=${() => { this.focusedNodeId = row.id; }} @click=${() => this.select(row.id)}><span part=${selected ? 'tree-row tree-row-selected' : 'tree-row'} style=${styleMap({ '--_level': String(row.level - 1) })}><span part="twisty" aria-hidden="true" ?data-collapsed=${row.hasChildren && !row.expanded} @click=${(event: Event) => { if (row.hasChildren) { event.stopPropagation(); this.toggle(row.id); this.focusedNodeId = row.id; } }}>${row.hasChildren ? html`<span>${chevronIcon()}</span>` : nothing}</span><code>${row.id}</code> <span part="node-type">${row.type}</span></span></li>`;
   }
 
   private renderSelection(): TemplateResult {

@@ -1,5 +1,5 @@
 import { collectionSupport } from './collection-snapshot.js';
-import { html, type PropertyValues } from 'lit';
+import { html, notEqual, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from './announcer.js';
 import { isAccessibilityVisible } from './accessibility-exposure.js';
@@ -25,7 +25,7 @@ type MixedConstructor<Base extends PublicConstructor<object>, Added> = Base & (
 const ANCHOR_RETRY_INTERVAL_MS = 250;
 const ANCHOR_TIMEOUT_MS = 5000;
 /** The properties of the viewers that replace the document. */
-const SOURCE_PROPERTIES: ReadonlySet<unknown> = new Set(['src', 'data', 'kind', 'mimeType']);
+const SOURCE_PROPERTIES: ReadonlySet<unknown> = new Set(['src', 'data', 'events', 'kind', 'mimeType']);
 /** @internal Maximum records a capped highlight renderer receives from one retained snapshot. */
 export const HIGHLIGHT_CANDIDATE_LIMIT = 1_000;
 
@@ -193,7 +193,10 @@ export function DocumentAnchorTargetBase(
 
     override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
       super.requestUpdate(...args);
-      if (SOURCE_PROPERTIES.has(args[0]) && Reflect.get(this, args[0]!) !== args[1]) this.anchorFollowsSource = false;
+      if (SOURCE_PROPERTIES.has(args[0])) {
+        const { hasChanged } = (this.constructor as typeof LyraElement).getPropertyOptions(args[0]!);
+        if ((hasChanged ?? notEqual)(Reflect.get(this, args[0]!), args[1])) this.anchorFollowsSource = false;
+      }
       if (args[0] !== 'anchor' || (this.anchor ?? null) === (args[1] ?? null)) return;
       // The assignment that this one replaces keeps the place `anchorMark()` counted for it.
       if (this.anchorAssignment === 'waiting') this.anchorGeneration++;
@@ -384,8 +387,20 @@ export function DocumentAnchorTargetBase(
       return found;
     }
 
+    /** Waits for `ms`, and no longer than `until` or the next `cancelAnchorRetry()`. */
+    private pauseAnchor(view: Window, ms: number, until?: Promise<unknown>): Promise<void> {
+      return new Promise<void>((resolve) => {
+        const wake = (): void => { if (this.anchorRetryResolve === resolve) this.cancelAnchorRetry(); };
+        this.anchorRetryResolve = resolve;
+        this.anchorRetryOwner = view;
+        this.anchorRetryHandle = view.setTimeout(wake, ms);
+        void until?.then(wake, wake);
+      });
+    }
+
     private async resolveWithRetry(anchor: LyraAnchor, generation: number): Promise<boolean> {
       let deadline = Date.now() + this.anchorTimeoutMs;
+      let followed = false;
       for (;;) {
         if (generation !== this.anchorGeneration) return false;
         if (generation === this.detachedAnchor && !this.isConnected) {
@@ -394,27 +409,23 @@ export function DocumentAnchorTargetBase(
           deadline = Date.now() + this.anchorTimeoutMs;
           continue;
         }
+        // A new source can be loaded and not yet rendered; until then the former one is on the page.
+        // That update can also end this jump. Only one is followed: a viewer may always ask for another.
+        const view = this.ownerDocument.defaultView;
+        if (this.isUpdatePending && !followed && view) {
+          await this.pauseAnchor(view, deadline - Date.now(), this.updateComplete);
+          if (Date.now() >= deadline) return false;
+          followed = true;
+          continue;
+        }
+        followed = false;
         // An assignment that waits for its update has replaced this jump; that update ends the wait.
         const ok = this.anchorAssignment !== 'waiting' && await this.applyAnchor(anchor);
         if (generation !== this.anchorGeneration) return false;
         if (ok) return true;
         if (Date.now() >= deadline) return false;
-        const view = this.ownerDocument.defaultView;
         if (!view) return false;
-        await new Promise<void>((resolve) => {
-          this.anchorRetryResolve = resolve;
-          this.anchorRetryOwner = view;
-          let handle: number;
-          handle = view.setTimeout(() => {
-            if (this.anchorRetryHandle === handle && this.anchorRetryOwner === view) {
-              this.anchorRetryHandle = undefined;
-              this.anchorRetryOwner = undefined;
-            }
-            if (this.anchorRetryResolve === resolve) this.anchorRetryResolve = undefined;
-            resolve();
-          }, this.anchorRetryIntervalMs);
-          this.anchorRetryHandle = handle;
-        });
+        await this.pauseAnchor(view, this.anchorRetryIntervalMs);
       }
     }
 

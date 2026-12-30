@@ -210,9 +210,8 @@ it('exposes month-grid day cells as gridcells with per-day selection state and a
 
 it('mirrors the previous/next chevron glyphs under RTL', async () => {
   const el = await fixture(html`<lr-calendar dir="rtl" view-date="2026-07-01"></lr-calendar>`);
-  const glyph = el.shadowRoot!.querySelector('[part="nav-glyph"]') as HTMLElement;
-  expect(getComputedStyle(glyph).transform).to.contain('matrix(-1');
-  expect(getComputedStyle(glyph).direction, 'not mirrored twice').to.equal('ltr');
+  const glyphs = [...el.shadowRoot!.querySelectorAll('[part="nav-glyph"]')].map((glyph) => getComputedStyle(glyph).transform);
+  expect(glyphs, 'previous points right, next points left').to.deep.equal(['none', 'matrix(-1, 0, 0, 1, 0, 0)']);
 });
 
 it('renders month events as valid focusable controls that keyboard users can activate', async () => {

@@ -563,11 +563,12 @@ export class DataGridCells<Row> {
     if (active && active !== element) return;
     if ((this.host.editingCell !== null) !== (kind === 'editor')) return;
     const sameRow = `[data-virtual-item-key="${CSS.escape(rowKey)}"]`;
-    if (active && element.closest(sameRow)) return;
-    // An expander or a formatter's button can stay in a slot now used by a different row.
-    // Return to the cell, without putting another row's action under the next key press.
+    // A button can stay in a slot now used by another row or column. Return to the cell
+    // without putting a different action under the next key press.
+    if (active && element.closest(sameRow) && (kind !== 'content' ||
+        element.closest<HTMLElement>('[data-column-id]')?.dataset['columnId'] === before.columnId)) return;
     if (kind === 'content') {
-      if (before.rowsChanged) this.#focusRowPlace(before);
+      this.#focusRowPlace(before, sameRow);
       return;
     }
     if (kind === 'cell') {
@@ -584,17 +585,28 @@ export class DataGridCells<Row> {
       target.focus({ preventScroll: true });
       // The new editor can be of a kind without a text selection.
       if (selection && typeof target.selectionStart === 'number') target.setSelectionRange(selection[0], selection[1], selection[2] ?? undefined);
-    } else if (kind === 'control' && before.rowsChanged) {
-      this.#focusRowPlace(before);
+    } else if (kind === 'control') {
+      this.#focusRowPlace(before, sameRow);
     }
   }
 
   /** Follow the row, or keep its place when it is gone. Changing the tab stop can schedule an update. */
-  #focusRowPlace(before: FocusedRowPart): void {
+  #focusRowPlace(before: FocusedRowPart, sameRow: string): void {
     const generation = this.focusCellGeneration;
     queueMicrotask(() => {
       if (!this.host.isConnected || generation !== this.focusCellGeneration || this.host.editingCell !== null ||
           !mayRestoreHostFocus(this.host, before.element)) return;
+      // The focused row stays mounted even out of view. Focus it before the next update
+      // can move the tab stop back to the visible rows.
+      if (!before.rowsChanged) {
+        const cell = this.host.renderRoot.querySelector<HTMLElement>(
+          `${sameRow} [data-focus-cell][data-column-position="${this.cursor.column}"]`,
+        );
+        if (cell) {
+          cell.focus({ preventScroll: true });
+          return;
+        }
+      }
       const row = this.model.displayIndexes.get(before.rowKey) ?? Math.min(before.position, this.model.displayCount - 1);
       const column = before.columnId === undefined ? -1 : this.model.visibleColumns.findIndex(({ id }) => id === before.columnId);
       this.focusCell(row, column < 0 ? this.cursor.column : column);

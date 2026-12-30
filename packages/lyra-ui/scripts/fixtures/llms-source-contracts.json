@@ -23784,6 +23784,23 @@
     },
     {
       "module": "src/internal/icons.ts",
+      "exportName": "pencilIcon",
+      "kind": "function",
+      "fingerprint": "bb5da1bf8d4b1bbdabad",
+      "routes": [
+        "src/utilities/icons.ts",
+        "src/utilities/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "icons",
+        "declaration": "pencilIcon"
+      }
+    },
+    {
+      "module": "src/internal/icons.ts",
       "exportName": "playIcon",
       "kind": "function",
       "fingerprint": "bb5da1bf8d4b1bbdabad",

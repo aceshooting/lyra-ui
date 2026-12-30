@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Tagakuha',
   spanKindEmbedding: 'Pag-embed',
   spanKindOther: 'Iba pa',
+  tokensIn: 'Mga token na input',
+  tokensOut: 'Mga token na output',
   cost: 'Gastos',
   spanWaterfall: 'Daloy ng mga span',
   spanStartedAtOffset: 'nagsimula sa +{value}',

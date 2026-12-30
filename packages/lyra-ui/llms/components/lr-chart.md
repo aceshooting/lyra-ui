@@ -94,7 +94,8 @@ canvas capability becomes available.
   dropped rather than handed to Chart.js; a reversed range is normalized. Labelled entries are
   included in the generated accessible description, mirroring `lr-heatmap` — the label is
   consumer-supplied text and so is not localized, and an unlabelled line has no nameable meaning to
-  announce. Needs the optional `chartjs-plugin-annotation` peer, loaded on first actual demand, so a
+  announce. Some hundred entries are fine, thousands are slow: a change to 1,000, 3,000 or 10,000
+  lines took about 0.25, 0.7 or 3 seconds in one measurement. Needs the optional `chartjs-plugin-annotation` peer, loaded on first actual demand, so a
   page with no annotated charts never downloads it; without it the chart still renders, and a
   console warning plus a localized visible warning and light-DOM announcement explain the no-op.
   The plugin is registered globally, like `chartjs-plugin-zoom` and unlike

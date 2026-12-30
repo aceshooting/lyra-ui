@@ -173,8 +173,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'このドキュメント内に該当する箇所が見つかりません。',
   highlightWithLabel: 'ハイライト：{label}',
   highlightOfTotal: '{total} 件中 {index} 件目のハイライト',
-  tokensIn: '入力トークン',
-  tokensOut: '出力トークン',
   duration: '所要時間',
   comparePanel: '比較',
   treeNodeMoved: '{label} を {total} 件中 {index} 番目へ移動しました',

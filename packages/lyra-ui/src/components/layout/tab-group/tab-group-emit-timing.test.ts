@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraTabGroup } from './tab-group.class.js';
 import '../../lr-tab-group.js';
 import '../../lr-tab.js';
@@ -37,6 +37,36 @@ describe('tab-group and segmented emit timing', () => {
     el.show('b');
     expect(shows).to.equal(0);
   });
+
+  for (const change of ['replace', 'remove', 'enable by attribute', 'enable by property', 'disable by property'] as const) {
+    it(`show() uses the live tab when a change precedes it in the same task (${change})`, async () => {
+      const group = await make();
+      const tab = group.querySelectorAll('lr-tab')[1]!;
+      if (change === 'enable by attribute' || change === 'enable by property') {
+        tab.setAttribute('disabled', '');
+        await waitUntil(() => group.shadowRoot!.querySelector('[data-slot="b"][aria-disabled="true"]') !== null, 'B is disabled');
+      }
+      const events: string[] = [];
+      group.addEventListener('lr-tab-hide', event => events.push(`hide:${event.detail.name}`));
+      group.addEventListener('lr-tab-show', event => events.push(`show:${event.detail.name}`));
+      if (change === 'replace') {
+        const replacement = document.createElement('lr-tab');
+        replacement.panel = 'b';
+        replacement.textContent = 'New B';
+        tab.replaceWith(replacement);
+      } else if (change === 'remove') tab.remove();
+      else if (change === 'enable by attribute') tab.removeAttribute('disabled');
+      else tab.disabled = change === 'disable by property';
+      group.show('b');
+
+      const selectable = change !== 'remove' && change !== 'disable by property';
+      const selected = selectable ? 'b' : 'a';
+      expect(events).to.deep.equal(selectable ? ['hide:a', 'show:b'] : []);
+      expect(group.active).to.equal(selected);
+      await group.updateComplete;
+      expect(group.shadowRoot!.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-slot')).to.equal(selected);
+    });
+  }
 
   it('does not report an activation to a detached tab group or segmented control', async () => {
     const group = await make();

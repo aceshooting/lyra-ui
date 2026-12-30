@@ -245,7 +245,8 @@ test('the scripted quickstart of the README runs as written', async () => {
   assert.deepEqual(quickstart.choices().map(choice => choice.label), ['Show sales', 'Show costs']);
   const events = await collect(quickstart.send({ prompt: 'Show sales', history: [] }, new AbortController().signal));
   assert.deepEqual(events.map(event => event.type), ['text', 'dashboard', 'done']);
-  assert.deepEqual(events[0], { type: 'text', text: 'Here is sales.' });
+  assert.deepEqual(events[0], { type: 'text', text: 'Sales reached €420,000 in Q4, up 12% from Q3.' });
+  assert.equal(events[1]?.type === 'dashboard' ? events[1].title : '', 'Q4 sales');
   assert.deepEqual(quickstart.choices(), []);
 });
 

@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'এই নথিতে অংশটি পাওয়া যায়নি।',
   highlightWithLabel: 'হাইলাইট: {label}',
   highlightOfTotal: 'মোট {total}টির মধ্যে {index} নম্বর হাইলাইট',
-  tokensIn: 'ইনপুট টোকেন',
-  tokensOut: 'আউটপুট টোকেন',
   duration: 'সময়কাল',
   comparePanel: 'তুলনা',
   treeNodeMoved: '{label}-কে মোট {total}টির মধ্যে {index} নম্বর অবস্থানে সরানো হয়েছে',

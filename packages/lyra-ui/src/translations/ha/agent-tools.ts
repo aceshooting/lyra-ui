@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Mai dawo da bayanai',
   spanKindEmbedding: 'Saka wakilcin vector',
   spanKindOther: 'Sauran',
+  tokensIn: 'Token ɗin da aka shigar',
+  tokensOut: 'Token ɗin da aka fitar',
   cost: 'Kuɗi',
   spanWaterfall: 'Jadawalin lokacin sassan bin diddigi',
   spanStartedAtOffset: 'ya fara a +{value}',

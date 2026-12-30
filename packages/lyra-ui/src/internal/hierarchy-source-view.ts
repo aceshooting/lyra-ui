@@ -6,6 +6,7 @@ import type { LyraHierarchyRow } from '../data-sources.js';
 import type { LyraVirtualList } from '../components/layout/virtual-list/virtual-list.class.js';
 import type { HierarchySourceController } from './hierarchy-source-controller.js';
 import { setVirtualListCompositionProfile, type VirtualListRenderDemand } from './virtual-list-composition.js';
+import { minusIcon, plusIcon } from './icons.js';
 
 /** A row reporting a selection state is checkable: every such row states it, `mixed` included. */
 const CHECKED_STATE = { all: 'true', none: 'false', partial: 'mixed' } as const;
@@ -119,7 +120,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
       ${row.childCount ? html`<button part="source-toggle" type="button" tabindex="-1"
         aria-label=${row.expanded ? options.collapse : options.expand} ?disabled=${row.disabled || control.loading || control.error}
         @click=${(event: Event) => { event.stopPropagation(); if (currentRow(event)) void control.project({ type: 'toggle', key: row.key, expanded: !row.expanded }, true, row); }}
-      ><span aria-hidden="true">${row.expanded ? '−' : '+'}</span></button>` : html`<span class="source-toggle-space" aria-hidden="true"></span>`}
+      ><span aria-hidden="true">${row.expanded ? minusIcon() : plusIcon()}</span></button>` : html`<span class="source-toggle-space" aria-hidden="true"></span>`}
       <span part="source-label" id=${labelId ?? nothing}>${options.content(row.value)}</span>
     </div>`;
   };

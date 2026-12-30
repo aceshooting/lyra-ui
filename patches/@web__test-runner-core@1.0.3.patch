@@ -1,5 +1,5 @@
 diff --git a/dist/coverage/getTestCoverage.js b/dist/coverage/getTestCoverage.js
-index ac91e448145fa3afba6e783aea8ccc764b83ba52..4d3b4a259ea2c75e05ce4bebea54f9bf5b30b54d 100644
+index ac91e448145fa3afba6e783aea8ccc764b83ba52..6f53e993bf4e5d2d345f489f5d71588e78bdc226 100644
 --- a/dist/coverage/getTestCoverage.js
 +++ b/dist/coverage/getTestCoverage.js
 @@ -9,37 +9,40 @@ exports.coverageTypes = [
@@ -113,8 +113,31 @@ index ac91e448145fa3afba6e783aea8ccc764b83ba52..4d3b4a259ea2c75e05ce4bebea54f9bf
              fileCoverage.branchMap = patchedBranches.itemMap;
              fileCoverage.b = patchedBranches.itemIndex;
              const patchedFunctions = patchCoverageItems(filePath, functionsPerFile, fileCoverage.fnMap, fileCoverage.f, findKey, () => 0);
+@@ -116,7 +141,8 @@ function getTestCoverage(sessions, config) {
+     // istanbul mutates the coverage objects, which pollutes coverage in watch mode
+     // cloning prevents this. JSON stringify -> parse is faster than a fancy library
+     // because we're only working with objects and arrays
+-    coverages = JSON.parse(JSON.stringify(coverages));
++    // one session at a time: all of them together can exceed the longest string that V8 allows
++    coverages = coverages.map(coverage => JSON.parse(JSON.stringify(coverage)));
+     addingMissingCoverageItems(coverages);
+     for (const coverage of coverages) {
+         coverageMap.merge(coverage);
+diff --git a/dist/runner/TestRunner.js b/dist/runner/TestRunner.js
+index 18bbcec6e6d0f4c25eae4ded4babd1f4ec66120d..716e1a140d58a48d439cb1e9d485e46e60215a51 100644
+--- a/dist/runner/TestRunner.js
++++ b/dist/runner/TestRunner.js
+@@ -132,6 +132,8 @@ class TestRunner extends EventEmitter_js_1.EventEmitter {
+             }
+         }
+         await Promise.all(stopActions);
++        // the terminal prints buffered messages in a timer, and a listener exits the process
++        await new Promise(resolve => setTimeout(resolve, 0));
+         this.emit('stopped', this.passed);
+     }
+     startDebugBrowser(testFile) {
 diff --git a/src/coverage/getTestCoverage.ts b/src/coverage/getTestCoverage.ts
-index fdd7832f4094e616fd8862c70e9aa17209e64ba3..a081541e5b6630c31d48efc83d39282816a15175 100644
+index fdd7832f4094e616fd8862c70e9aa17209e64ba3..885395686a126618431d4071bfd7f880a1e0134d 100644
 --- a/src/coverage/getTestCoverage.ts
 +++ b/src/coverage/getTestCoverage.ts
 @@ -24,60 +24,64 @@ export interface TestCoverage {
@@ -270,3 +293,26 @@ index fdd7832f4094e616fd8862c70e9aa17209e64ba3..a081541e5b6630c31d48efc83d392828
          () => [0],
        );
        fileCoverage.branchMap = patchedBranches.itemMap;
+@@ -186,7 +212,8 @@ export function getTestCoverage(
+   // istanbul mutates the coverage objects, which pollutes coverage in watch mode
+   // cloning prevents this. JSON stringify -> parse is faster than a fancy library
+   // because we're only working with objects and arrays
+-  coverages = JSON.parse(JSON.stringify(coverages));
++  // one session at a time: all of them together can exceed the longest string that V8 allows
++  coverages = coverages.map(coverage => JSON.parse(JSON.stringify(coverage)));
+ 
+   addingMissingCoverageItems(coverages);
+ 
+diff --git a/src/runner/TestRunner.ts b/src/runner/TestRunner.ts
+index 59c48ccbac991b404b858ba2ae9c253d0990d248..7a8f4a306765e5c336f9efc29e4b0b8e03b4d687 100644
+--- a/src/runner/TestRunner.ts
++++ b/src/runner/TestRunner.ts
+@@ -176,6 +176,8 @@ export class TestRunner extends EventEmitter<EventMap> {
+       }
+     }
+     await Promise.all(stopActions);
++    // the terminal prints buffered messages in a timer, and a listener exits the process
++    await new Promise(resolve => setTimeout(resolve, 0));
+     this.emit('stopped', this.passed);
+   }
+ 

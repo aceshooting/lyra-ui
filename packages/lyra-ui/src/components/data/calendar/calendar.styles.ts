@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRingInwardOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer, limitNote, noticeText, tintedQuietText } from '../../../internal/layout-fragments.styles.js';
@@ -40,8 +41,9 @@ export const styles = css`
     pointer-events: none;
     opacity: var(--lr-opacity-disabled);
   }
-  /* In right-to-left text the browser mirrors ‹ and › by itself, which would undo the flip below. */
-  [part='nav-glyph'] { font-size: var(--lr-size-1em); direction: ltr; unicode-bidi: isolate; }
+  [part~='previous-button'], [part~='next-button'] { ${iconCentring} }
+  [part='nav-glyph'] { display: inline-flex; font-size: var(--lr-size-1em); }
+  [part~='previous-button'] [part='nav-glyph'] { transform: scaleX(-1); }
   button[part~='nav']:hover { background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet)); }
   /* Pressed: the hovered fill carried further toward --lr-color-mix-partner, which follows the
      text colour, so the step shows in either theme instead of relying on a fixed lighten. */
@@ -225,7 +227,8 @@ export const styles = css`
   }
   [part='legend']::slotted(*) { margin-block-start: var(--lr-space-m); }
 
-  :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
+  :host(:dir(rtl)) [part~='next-button'] [part='nav-glyph'] { transform: scaleX(-1); }
+  :host(:dir(rtl)) [part~='previous-button'] [part='nav-glyph'] { transform: none; }
 
   @media (forced-colors: active) {
     [part~='day'][aria-disabled='true'],

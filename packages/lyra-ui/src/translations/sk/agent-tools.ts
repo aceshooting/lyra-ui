@@ -164,6 +164,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Vyhľadávač',
   spanKindEmbedding: 'Embedding',
   spanKindOther: 'Ostatné',
+  tokensIn: 'Vstupné tokeny',
+  tokensOut: 'Výstupné tokeny',
   cost: 'Náklady',
   spanWaterfall: 'Časová os úsekov',
   spanStartedAtOffset: 'začiatok v +{value}',

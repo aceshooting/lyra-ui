@@ -3,10 +3,16 @@ import '../../lr-terminal.js';
 import type { LyraTerminal } from './terminal.class.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
+function outputOf(el: LyraTerminal) {
+  return (el as unknown as {
+    output: { lines: { text: string; runs: { start: number; end: number }[] }[]; retainedCellCount: number };
+  }).output;
+}
+
 it('stores a 20,000-character line as text and one style run', () => {
   const el = document.createElement('lr-terminal') as LyraTerminal;
   el.write('x'.repeat(20000));
-  const line = (el as unknown as { buffer: { text: string; runs: unknown[] }[] }).buffer[0]!;
+  const line = outputOf(el).lines[0]!;
   expect(line.text?.length).to.equal(20000);
   expect(line.runs.length).to.equal(1);
   recordScaleMeasurement('lr-terminal', 'plain-line@20000', { styleRuns: line.runs.length });
@@ -50,7 +56,7 @@ it('keeps scalar cursor positions and style runs aligned through overwrite, tabs
   expect(el.getPlainText()).to.equal(' ab     Y');
   el.write('\u001b[2KZ');
   expect(el.getPlainText()).to.equal('Z');
-  const line = (el as unknown as {buffer: {text: string; runs: {start: number; end: number}[]}[]}).buffer[0]!;
+  const line = outputOf(el).lines[0]!;
   expect(line.runs.map(run => line.text.slice(run.start, run.end)).join('')).to.equal('Z');
 });
 
@@ -60,7 +66,7 @@ it('enforces the 2,000,000-character total while reporting dropped lines', () =>
   let dropped = 0;
   el.addEventListener('lr-overflow', event => { dropped += (event as CustomEvent<{linesDropped: number}>).detail.linesDropped; });
   for (let i = 0; i < 3; i++) el.write(`${'x'.repeat(20000)}\n`.repeat(40));
-  const retained = (el as unknown as {retainedCellCount: number}).retainedCellCount;
+  const retained = outputOf(el).retainedCellCount;
   expect(retained).to.equal(2000000);
   expect(dropped).to.equal(20);
 });

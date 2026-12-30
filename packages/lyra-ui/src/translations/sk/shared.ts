@@ -197,8 +197,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Pasáž sa v tomto dokumente nenašla.',
   highlightWithLabel: 'Zvýraznenie: {label}',
   highlightOfTotal: 'Zvýraznenie {index} z {total}',
-  tokensIn: 'Vstupné tokeny',
-  tokensOut: 'Výstupné tokeny',
   duration: 'Trvanie',
   comparePanel: 'Porovnanie',
   treeNodeMoved: 'Položka {label} presunutá na pozíciu {index} z {total}',

@@ -52,7 +52,7 @@ describe('lr-number-input discrete edits', () => {
 
   it('clears a signed fraction to blank on keypad backspace instead of writing a lone sign', async () => {
     const el = await fixture<LyraNumberInput>(html`<lr-number-input keypad label="Delta" value="-.5" step="any"></lr-number-input>`);
-    key(el, '⌫').click();
+    key(el, '').click();
     expect(el.value).to.equal('');
     expect(el.validity.badInput).to.equal(false);
   });

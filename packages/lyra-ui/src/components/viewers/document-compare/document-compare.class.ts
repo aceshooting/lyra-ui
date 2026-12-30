@@ -429,9 +429,11 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     super.updated(changed);
     this.childRegistration = this.lazyParts.children('document-compare') ?? this.childRegistration;
     const anchor = this.anchor;
+    // A jump asked for after these changes is the newest request, also newer than the anchor.
+    const jumpFollows = this.latestJump?.() ?? false;
     // Leaving side-by-side, or clearing the shared anchor, retires a pane jump still in flight.
-    if ((changed.has('view') && this.view !== 'side-by-side')
-      || (changed.has('anchor') && anchor == null && changed.get('anchor') != null)) this.anchorGeneration++;
+    if (!jumpFollows && ((changed.has('view') && this.view !== 'side-by-side')
+      || (changed.has('anchor') && anchor == null && changed.get('anchor') != null))) this.anchorGeneration++;
     if (this.view !== 'side-by-side') return;
     const sourceChanged = (property: 'oldVersion' | 'newVersion'): boolean =>
       changed.has(property)
@@ -441,7 +443,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     const newSourceChanged = sourceChanged('newVersion');
 
     if (anchor != null) {
-      if (changed.has('anchor') || changed.has('view') || oldSourceChanged || newSourceChanged) {
+      if (!jumpFollows && (changed.has('anchor') || changed.has('view') || oldSourceChanged || newSourceChanged)) {
         void this.jumpPanes(anchor);
       }
       return;
@@ -493,6 +495,8 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   }
 
   private anchorGeneration = 0;
+  /** Whether the latest jump still holds; a change of the view, the versions or the anchor ends it. */
+  private latestJump?: () => boolean;
 
   /** Scrolls the diff view, or both side-by-side panes, to `target` (also when it is the current
    *  `anchor`). Resolves whether any of them found it. */
@@ -506,14 +510,14 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     return this.jumpPanes(target, isCurrent);
   }
 
-  /** Starts a jump: whether it is still the newest one, in the view and the versions it was made for. */
+  /** Starts a jump: whether it is still the newest one, with the view, versions and anchor it was made for. */
   private jumpCheck(): () => boolean {
     const generation = ++this.anchorGeneration;
-    const { view, oldVersion, newVersion } = this;
+    const { view, oldVersion, newVersion, anchor } = this;
     // The diff view shows the text itself.
     const same = (before: DocumentCompareVersion | undefined, now: DocumentCompareVersion | undefined): boolean =>
       versionSourceIdentity(before) === versionSourceIdentity(now) && (view === 'side-by-side' || before?.text === now?.text);
-    return () => this.isConnected && generation === this.anchorGeneration && view === this.view
+    return this.latestJump = () => this.isConnected && generation === this.anchorGeneration && view === this.view && anchor === this.anchor
       && same(oldVersion, this.oldVersion) && same(newVersion, this.newVersion);
   }
 

@@ -123,6 +123,8 @@ const CASES: readonly Case[] = [
     from: '[part="expand-button"] @1', change: { expandable: false }, to: '[part="node-label"] @1' },
   { name: 'neighbor-list expand buttons in a long list', view: () => html`<lr-neighbor-list expandable virtualize-at="0" style="--lr-virtual-list-height: 200px" .rows=${neighbors}></lr-neighbor-list>`,
     from: 'lr-virtual-list >> [part="expand-button"] @1', change: { expandable: false }, to: 'lr-virtual-list >> [part="node-label"] @1' },
+  { name: 'neighbor-list that is no longer long', view: () => html`<lr-neighbor-list virtualize-at="2" style="--lr-virtual-list-height: 200px" .rows=${neighbors}></lr-neighbor-list>`,
+    from: 'lr-virtual-list >> [part="node-label"] @1', change: { rows: [neighbors[0], neighbors[1]] }, to: '[part="node-label"] @1' },
   { name: 'neighbor-list without rows', view: () => html`<lr-neighbor-list .rows=${neighbors}></lr-neighbor-list>`,
     from: '[part="node-label"]', change: { rows: [] }, to: '[part="base"]' },
   { name: 'task-list removal', view: () => html`<lr-task-list reorderable .items=${tasks}></lr-task-list>`,
@@ -497,6 +499,15 @@ describe('focus when the focused element goes away', () => {
     await focusByKeyboard(inside(list, '[part="node-label"]')!);
     list['centerKey'] = null;
     await waitUntil(() => list.shadowRoot!.activeElement?.getAttribute('part') === 'base', describeFocus(list));
+  });
+
+  it('makes no container focusable that cannot take the focus', async () => {
+    const list = await fixture<Host>(html`<lr-neighbor-list .rows=${neighbors}></lr-neighbor-list>`);
+    await focusByKeyboard(inside(list, '[part="node-label"]')!);
+    list.inert = true;
+    list['rows'] = [];
+    await settle(list);
+    expect(inside(list, '[part="base"]')!.hasAttribute('tabindex')).to.equal(false);
   });
 
   it('lr-rich-text-editor takes the focus of an app button whose toolbar goes away', async () => {

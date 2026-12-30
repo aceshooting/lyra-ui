@@ -211,10 +211,10 @@ export class GraphSpatialBridge implements ReactiveController {
     currentSource: () => boolean,
   ): Promise<boolean> {
     if (!this.host.isConnected) return false;
-    // A fit still waiting for the update is older than this move.
-    this.#cameraRequest++;
+    // A later focus or fit takes precedence, even when both calls share the same load.
+    const request = ++this.#cameraRequest;
     await this.ensureSpatial();
-    if (!this.host.isConnected || this.host.view === '2d' || !currentSource()) return false;
+    if (request !== this.#cameraRequest || !this.host.isConnected || this.host.view === '2d' || !currentSource()) return false;
     const focused = this.spatial?.focusNode(id, zoom);
     if (focused) {
       const columns = this.hooks.engineColumns();

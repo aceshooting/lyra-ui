@@ -158,6 +158,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'ตัวดึงข้อมูล',
   spanKindEmbedding: 'การสร้าง embedding',
   spanKindOther: 'อื่นๆ',
+  tokensIn: 'โทเค็นขาเข้า',
+  tokensOut: 'โทเค็นขาออก',
   cost: 'ค่าใช้จ่าย',
   spanWaterfall: 'ไทม์ไลน์ช่วง',
   spanStartedAtOffset: 'เริ่มที่ +{value}',

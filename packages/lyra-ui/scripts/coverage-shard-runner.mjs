@@ -12,10 +12,8 @@ import { isMainModule } from './is-main-module.mjs';
 // overlapping, non-exhaustive, or differently-partitioned inputs. Complete aggregates also require
 // the source-mapped document-less SSR matrix and validate its source/input digests before merging.
 //
-// Why shard at all: the former single session was observed dying silently near the tail of the
-// full file list after cumulative pressure built up in one coverage-instrumented Chromium page.
-// Isolating every suspect tail file ran clean, so bounding each page's lifetime is the relevant
-// safeguard rather than excluding a component or increasing a timeout.
+// Why shard at all: wtr holds the coverage of every file of a session in memory until its end.
+// A session of 119 files that ends with the whole-library tests reaches 3.1 GB, so its size is bounded.
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -24,6 +22,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -129,28 +128,33 @@ export function runCoverageShard(
     '.bin',
     process.platform === 'win32' ? 'wtr.cmd' : 'wtr',
   );
-  // One coverage-instrumented browser session is bounded in files, not only in shards: a session
-  // that ran 263 files passed every test and then exited 1 with no summary and no report, while
-  // each half of the same files completed cleanly. A shard therefore runs its files in sessions of
+  // One coverage-instrumented browser session is bounded in files, not only in shards, because its
+  // memory grows with every file. A shard therefore runs its files in sessions of
   // at most MAX_FILES_PER_COVERAGE_SESSION and merges their raw reports back into the shard
   // directory, so CI's matrix, artifacts and merge job are unchanged.
   const balanced = coverageSessions(files);
+  const sessions = balanced.map((sessionFiles, index) => ({
+    sessionFiles,
+    part: balanced.length === 1 ? '' : `part-${index + 1}`,
+    label: `session ${index + 1}/${balanced.length}`,
+  }));
+  const timingReport = environment.WTR_TIMING_REPORT && resolve(packageDirectory, environment.WTR_TIMING_REPORT);
   // Every session runs even after one fails: the files after a stop would be neither tested nor
   // counted, which hides their failures and reads as missing coverage. The shard still fails.
   const partDirectories = [];
   const failedFiles = [];
   let status = 0;
-  for (const [partIndex, partFiles] of balanced.entries()) {
-    const reportDirectory = balanced.length === 1 ? directory : resolve(directory, `part-${partIndex + 1}`);
-    if (balanced.length > 1) {
+  while (sessions.length > 0) {
+    const { sessionFiles, part, label, repeated } = sessions.shift();
+    const reportDirectory = resolve(directory, part);
+    if (part) {
       mkdirSync(reportDirectory, { recursive: true });
-      partDirectories.push(reportDirectory);
       console.log(
-        `Coverage shard ${shardIndex}/${COVERAGE_SHARD_TOTAL}: session ${partIndex + 1}/${balanced.length}, ` +
-          `${partFiles.length} files.`,
+        `Coverage shard ${shardIndex}/${COVERAGE_SHARD_TOTAL}: ${label}, ${sessionFiles.length} files.`,
       );
     }
-    const result = spawn(executable, partFiles, {
+    const timingSize = timingReport && existsSync(timingReport) ? statSync(timingReport).size : 0;
+    const result = spawn(executable, sessionFiles, {
       cwd: packageDirectory,
       env: {
         ...environment,
@@ -166,15 +170,34 @@ export function runCoverageShard(
       );
     }
     const partStatus = result.status ?? 1;
+    // Without a report nothing is known about the tests, so its files get one more chance in two fresh
+    // browsers. A session with a report is never repeated, so a failed test stays.
+    if (partStatus !== 0 && !repeated && sessionFiles.length > 1 && !existsSync(resolve(reportDirectory, 'junit.xml'))) {
+      console.log(
+        `::warning::Coverage shard ${shardIndex}/${COVERAGE_SHARD_TOTAL}, ${label}: browser ended without a report ` +
+          `(status ${partStatus}), running its ${sessionFiles.length} files again in two halves.`,
+      );
+      rmSync(part ? reportDirectory : resolve(directory, 'coverage-final.json'), { recursive: true, force: true });
+      if (timingReport && existsSync(timingReport)) truncateSync(timingReport, timingSize);
+      const middle = Math.ceil(sessionFiles.length / 2);
+      sessions.unshift(...[sessionFiles.slice(0, middle), sessionFiles.slice(middle)].map((half, index) => ({
+        sessionFiles: half,
+        part: `${part || 'part'}-half-${index + 1}`,
+        label: `${label}, half ${index + 1}/2`,
+        repeated: true,
+      })));
+      continue;
+    }
+    if (part) partDirectories.push(reportDirectory);
     if (partStatus !== 0) {
       // A browser that dies while the page is torn down leaves wtr exiting nonzero with no summary
       // line at all; name the shard and the files it ran so the red job is attributable.
       console.error(
         `Coverage shard ${shardIndex}/${COVERAGE_SHARD_TOTAL}: wtr exited with status ${partStatus} ` +
-          `after ${partFiles.length} test files; last file: ${partFiles.at(-1)}.`,
+          `after ${sessionFiles.length} test files; last file: ${sessionFiles.at(-1)}.`,
       );
       status ||= partStatus;
-      failedFiles.push(...failedSessionFiles(reportDirectory, partFiles));
+      failedFiles.push(...failedSessionFiles(reportDirectory, sessionFiles));
     }
   }
   if (status !== 0) {

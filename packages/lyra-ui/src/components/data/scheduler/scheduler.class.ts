@@ -70,6 +70,7 @@ import {
   type SchedulerProposal,
   type SchedulerSegment,
 } from './scheduler-model.js';
+import { chevronIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_calendarEventsOverflow, LYRA_DEFAULT_calendarInputLimit, LYRA_DEFAULT_schedulerAllDay, LYRA_DEFAULT_schedulerCancelled, LYRA_DEFAULT_schedulerCreated, LYRA_DEFAULT_schedulerLabel, LYRA_DEFAULT_schedulerMoved, LYRA_DEFAULT_schedulerNewEvent, LYRA_DEFAULT_schedulerNextDay, LYRA_DEFAULT_schedulerNextWeek, LYRA_DEFAULT_schedulerPickedUp, LYRA_DEFAULT_schedulerPreviousDay, LYRA_DEFAULT_schedulerPreviousWeek, LYRA_DEFAULT_schedulerResized, LYRA_DEFAULT_schedulerSlotsLabel, LYRA_DEFAULT_schedulerToday } from '../../../internal/default-strings/data.generated.js';
@@ -994,7 +995,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private renderHeader(days: readonly number[]): TemplateResult | typeof nothing {
     if (this.withoutHeader) return nothing;
     const day = this.view === 'day';
-    return html`<header part="header">${this.withoutNavigation ? nothing : html`<div part="navigation"><button part="nav previous-button" type="button" aria-label=${this.localize(day ? 'schedulerPreviousDay' : 'schedulerPreviousWeek')} @click=${this.onNavigatePrevious}><span part="nav-glyph" aria-hidden="true">‹</span></button><button part="nav today-button" type="button" @click=${this.onNavigateToday}>${this.localize('schedulerToday')}</button><button part="nav next-button" type="button" aria-label=${this.localize(day ? 'schedulerNextDay' : 'schedulerNextWeek')} @click=${this.onNavigateNext}><span part="nav-glyph" aria-hidden="true">›</span></button></div>`}<span part="title">${this.rangeTitle(days)}</span></header>`;
+    return html`<header part="header">${this.withoutNavigation ? nothing : html`<div part="navigation"><button part="nav previous-button" type="button" aria-label=${this.localize(day ? 'schedulerPreviousDay' : 'schedulerPreviousWeek')} @click=${this.onNavigatePrevious}><span part="nav-glyph" aria-hidden="true">${chevronIcon()}</span></button><button part="nav today-button" type="button" @click=${this.onNavigateToday}>${this.localize('schedulerToday')}</button><button part="nav next-button" type="button" aria-label=${this.localize(day ? 'schedulerNextDay' : 'schedulerNextWeek')} @click=${this.onNavigateNext}><span part="nav-glyph" aria-hidden="true">${chevronIcon()}</span></button></div>`}<span part="title">${this.rangeTitle(days)}</span></header>`;
   }
 
   private eventStyle(item: SchedulerItem, style: Record<string, string | undefined>): Record<string, string | undefined> {

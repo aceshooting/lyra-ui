@@ -24,6 +24,7 @@ export {
   fileIcon,
   folderIcon,
   pauseIcon,
+  pencilIcon,
   playIcon,
   spinnerIcon,
 } from './icons.js';

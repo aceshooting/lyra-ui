@@ -69,7 +69,13 @@ export const dataGridHeaderPanelStyles = css`
     flex-wrap: wrap;
   }
   [part~="column-menu-button"] {
+    display: inline-flex;
     ${iconHitTarget}
+    ${iconCentring}
+  }
+  [part~="column-menu-button"] > span {
+    display: inline-flex;
+    transform: rotate(90deg);
   }
   ${forcedColorsInteractiveOutline('[part="filter-panel-clear"]')}
   ${formControlTouchFontFloor(css`[part="filter-panel"] input[type="search"]`)}

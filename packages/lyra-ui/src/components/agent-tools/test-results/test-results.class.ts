@@ -28,10 +28,11 @@ import { formatShortDuration } from '../../../internal/duration.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { checkIcon, closeIcon, minusIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_statusSkipped, LYRA_DEFAULT_testResultsCompleteAnnounce, LYRA_DEFAULT_testResultsFailed, LYRA_DEFAULT_testResultsFilterLabel, LYRA_DEFAULT_testResultsInputTooLarge, LYRA_DEFAULT_testResultsLabel, LYRA_DEFAULT_testResultsLimit, LYRA_DEFAULT_testResultsPassed, LYRA_DEFAULT_testResultsRunning, LYRA_DEFAULT_testResultsShownAnnounce, LYRA_DEFAULT_testResultsSkipped, LYRA_DEFAULT_testResultsToggleTest, LYRA_DEFAULT_testResultsUnnamedTest } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_open, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_tableLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_tableLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type TestStatus = 'passed' | 'failed' | 'skipped' | 'running';
@@ -121,10 +122,10 @@ const STATUS_LABEL_KEY: Record<TestStatus, string> = {
 };
 
 /** Language-neutral decorative marks; the adjacent localized word carries the status meaning. */
-const STATUS_GLYPH: Record<Exclude<TestStatus, 'running'>, string> = {
-  passed: '✓',
-  failed: '×',
-  skipped: '–',
+const STATUS_GLYPH: Record<Exclude<TestStatus, 'running'>, () => TemplateResult> = {
+  passed: checkIcon,
+  failed: closeIcon,
+  skipped: minusIcon,
 };
 
 export interface LyraTestResultsEventMap {
@@ -217,21 +218,13 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     ...super.defaultStrings,
     accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
-    collapse: LYRA_DEFAULT_collapse,
-    copy: LYRA_DEFAULT_copy,
-    date: LYRA_DEFAULT_date,
     details: LYRA_DEFAULT_details,
     durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
     durationSeconds: LYRA_DEFAULT_durationSeconds,
     loading: LYRA_DEFAULT_loading,
-    map: LYRA_DEFAULT_map,
-    navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
     noMatches: LYRA_DEFAULT_noMatches,
-    open: LYRA_DEFAULT_open,
     retry: LYRA_DEFAULT_retry,
-    search: LYRA_DEFAULT_search,
-    select: LYRA_DEFAULT_select,
     statusError: LYRA_DEFAULT_statusError,
     statusRunning: LYRA_DEFAULT_statusRunning,
     statusSkipped: LYRA_DEFAULT_statusSkipped,
@@ -864,7 +857,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         <span part="test-status" id=${statusId} data-status=${test.status}>
           ${test.status === 'running'
             ? html`<span aria-hidden="true"><lr-spinner .strings=${this.strings}></lr-spinner></span>`
-            : html`<span aria-hidden="true">${STATUS_GLYPH[test.status]}</span>`}
+            : html`<span aria-hidden="true">${STATUS_GLYPH[test.status]()}</span>`}
           ${this.localize(STATUS_LABEL_KEY[test.status])}
         </span>
         <button

@@ -25,8 +25,8 @@ describe('<lr-scheduler> RTL qualification', () => {
     await el.updateComplete;
 
     expect(getComputedStyle(el).direction).to.equal('rtl');
-    const glyph = getComputedStyle(el.shadowRoot!.querySelector('[part="nav-glyph"]')!);
-    expect([glyph.transform, glyph.direction], 'mirrored once').to.deep.equal(['matrix(-1, 0, 0, 1, 0, 0)', 'ltr']);
+    const glyphs = [...el.shadowRoot!.querySelectorAll('[part="nav-glyph"]')].map((glyph) => getComputedStyle(glyph).transform);
+    expect(glyphs, 'previous points right, next points left').to.deep.equal(['none', 'matrix(-1, 0, 0, 1, 0, 0)']);
     const tue = el.shadowRoot!.querySelector<HTMLElement>('[data-event-key="id:tue"]')!;
     const thu = el.shadowRoot!.querySelector<HTMLElement>('[data-event-key="id:thu"]')!;
     expect(tue.getBoundingClientRect().left).to.be.greaterThan(thu.getBoundingClientRect().left);

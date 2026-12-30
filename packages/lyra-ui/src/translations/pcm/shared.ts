@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'No find di passage for dis document.',
   highlightWithLabel: 'Wetin dem highlight: {label}',
   highlightOfTotal: 'Highlight {index} out of {total}',
-  tokensIn: 'Tokens wey enter',
-  tokensOut: 'Tokens wey come out',
   duration: 'Time wey e take',
   comparePanel: 'Compare am',
   treeNodeMoved: 'Dem move {label} go position {index} out of {total}',

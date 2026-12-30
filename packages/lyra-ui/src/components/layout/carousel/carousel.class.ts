@@ -252,6 +252,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   private _pagination = false;
   private _slides = 0;
   private participatingSlides: HTMLElement[] = [];
+  private initialChange?: { index: number; slide: HTMLElement };
 
   /** Zero-based start of the active page among slides without the native hidden attribute.
    * @default 0 */
@@ -434,6 +435,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.initialChange = undefined;
     this.announcementsArmed = false;
     this.manualPending = false;
     this.cancelDrag(false);
@@ -617,6 +619,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       repairReflectedNumber(this, 'current-slide', next);
       return;
     }
+    this.initialChange = undefined;
     this._currentSlide = next;
     if (this.changeOrigin === 'manual') {
       this.manualPending = true;
@@ -929,7 +932,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     // active at its new index while a page can still start there; a removed one hands over to the
     // slide now at the clamped index. Either way a different index or element is announced, once
     // the slide states below are applied.
-    let changedTo: { index: number; slide: HTMLElement } | undefined;
+    let changedTo = this.initialChange;
+    this.initialChange = undefined;
     if (previousSlide) {
       const retained = slides.indexOf(previousSlide);
       const index = retained < 0 ? this.normalizedIndex(count) : Math.min(retained, this.loop ? count - 1 : this.maxStartIndex(count));
@@ -968,7 +972,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.loopClonesDirty = false;
     this.restartAutoplay();
     this.requestUpdate();
-    if (changedTo && this.currentSlide === changedTo.index) this.emit('lr-slide-change', changedTo);
+    if (changedTo && this.currentSlide === changedTo.index && this.slideElements()[changedTo.index] === changedTo.slide) {
+      this.emit('lr-slide-change', changedTo);
+    }
   }
 
   private onSlotChange = (): void => {
@@ -1074,6 +1080,11 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   /** Emits once every slide has its new state, so that a listener can focus or read the new slide.
    *  Applying the states can move focus, and a listener of that can already have moved on. */
   private announceSlideChange(index: number, slide: HTMLElement): void {
+    // Before the slot exists, let its first reconciliation apply slide states before the event.
+    if (!this.slideSlot) {
+      this.initialChange = { index, slide };
+      return;
+    }
     this.syncSlides(false);
     if (this.currentSlide === index && this.slideElements()[index] === slide) {
       this.emit('lr-slide-change', { index, slide });

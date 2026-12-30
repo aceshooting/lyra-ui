@@ -161,6 +161,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Recuperador',
   spanKindEmbedding: 'Embedding',
   spanKindOther: 'Outro',
+  tokensIn: 'Tokens de entrada',
+  tokensOut: 'Tokens de saída',
   cost: 'Custo',
   spanWaterfall: 'Cronologia dos spans',
   spanStartedAtOffset: 'iniciou em +{value}',

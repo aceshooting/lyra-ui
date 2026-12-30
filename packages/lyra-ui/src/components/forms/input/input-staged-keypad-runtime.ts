@@ -2,7 +2,8 @@ import type { html, nothing, ReactiveControllerHost, TemplateResult } from 'lit'
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
+import { backspaceIcon } from '../../../internal/icons.js';
+import { KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
 import { buildKeypadCssText } from './keypad.styles.js';
 export {
   formatMaskedValue,
@@ -48,7 +49,7 @@ export function renderInputKeypad(
       label: options.label,
       keys: [
         ...[...KEYPAD_DIGIT_ROWS, '0'].map((key) => ({ key, text: key })),
-        { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: options.backspaceName },
+        { key: 'backspace', text: backspaceIcon(), name: options.backspaceName },
       ],
       disabled: options.disabled,
       onKey: options.onKey,

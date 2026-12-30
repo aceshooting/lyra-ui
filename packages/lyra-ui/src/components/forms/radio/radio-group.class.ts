@@ -701,7 +701,30 @@ export class LyraRadioGroup extends FormAssociated(
     // sync after the first render reads them once.
     const early = !radio.hasUpdated && !this.trackedFocus;
     if (early && !this.awaitsFirstSlotChange) this.scheduleMembershipSync();
-    this.syncRadios(radio.checked ? radio : undefined, undefined, early);
+    if (!early || !this.awaitsFirstSlotChange || !this.admitRadio(radio)) {
+      this.syncRadios(radio.checked ? radio : undefined, undefined, early);
+    }
+    return true;
+  }
+  /** Takes in a radio that joins before the first render, with the result of a whole pass but
+   *  without visiting the others. `false` when the radio may change the selection or the tab stop. */
+  private admitRadio(radio: LyraRadio): boolean {
+    const selected = this.selectedRadio;
+    if (this.syncingRadios || radio.checked || this.pendingSelection !== undefined ||
+        this.orientation !== 'vertical' || this.orientation !== this.syncedOrientation || this.size !== this.syncedSize ||
+        (selected && !(selected.checked && this.ownsRadio(selected)))) return false;
+    let stop: LyraRadio | undefined;
+    for (const other of this.managedRadios) {
+      if (other.groupTabbable) { stop = other; break; }
+    }
+    if (!stop || !this.ownsRadio(stop) || !this.isRadioAvailable(stop, undefined, true) ||
+        !(stop.checked || stop.compareDocumentPosition(radio) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+    radio.setGroupOwner(this);
+    this.managedRadios.add(radio);
+    radio.setGroupDisabled(this.effectiveDisabled);
+    radio.setGroupSize(this.size);
+    radio.setGroupRequired(this.required && !this.effectiveDisabled);
+    radio.setGroupTabbable(false);
     return true;
   }
   /** @internal A fieldset tells the group and each radio one after the other, so the tab stop is

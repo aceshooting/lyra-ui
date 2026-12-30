@@ -138,13 +138,13 @@ export const bundleEntries = {
   },
   map: {
     fixture: 'optional',
-    // The full MapLibre v6 graph measured 2,863,461 bytes across 71 files.
-    maxRawBytes: 2_863_488,
+    // The full MapLibre v6 graph measured 2,864,451 bytes across 71 files.
+    maxRawBytes: 2_864_512,
   },
   graph: {
     fixture: 'optional',
-    // The full graph, including lazy pagination, preset 2D layout, spatial pick grid, on-demand 2D, SVG and 3D runtimes, and graph-gl2 adapter, measured 728,141 bytes across 47 files.
-    maxRawBytes: 728_192,
+    // The full graph, including lazy pagination, preset 2D layout, spatial pick grid, on-demand 2D, SVG and 3D runtimes, and graph-gl2 adapter, measured 728,656 bytes across 47 files.
+    maxRawBytes: 728_704,
   },
 };
 

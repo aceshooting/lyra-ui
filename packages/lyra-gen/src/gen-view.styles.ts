@@ -105,6 +105,15 @@ export const styles = css`
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }
+  [part~='edit-action'] > [aria-hidden] {
+    display: inline-flex;
+  }
+  [part~='edit-move-earlier'] > [aria-hidden] {
+    transform: rotate(-90deg);
+  }
+  [part~='edit-move-later'] > [aria-hidden] {
+    transform: rotate(90deg);
+  }
   [part~='edit-action']:hover:not(:disabled) {
     background: var(--lr-color-surface-container-high);
   }

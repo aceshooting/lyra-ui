@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'حاصل ڪندڙ',
   spanKindEmbedding: 'ايمبيڊنگ',
   spanKindOther: 'ٻيو',
+  tokensIn: 'ان پٽ ٽوڪن',
+  tokensOut: 'آئوٽ پٽ ٽوڪن',
   cost: 'خرچ',
   spanWaterfall: 'اسپين جي وقتي ترتيب',
   spanStartedAtOffset: '+{value} تي شروع ٿيو',

@@ -162,6 +162,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Pretraživač',
   spanKindEmbedding: 'Ugrađivanje',
   spanKindOther: 'Ostalo',
+  tokensIn: 'Ulazni tokeni',
+  tokensOut: 'Izlazni tokeni',
   cost: 'Trošak',
   spanWaterfall: 'Vremenska linija raspona',
   spanStartedAtOffset: 'započeto u +{value}',

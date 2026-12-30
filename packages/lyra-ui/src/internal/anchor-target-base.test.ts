@@ -1,5 +1,6 @@
-import { expect, fixture, oneEvent, waitUntil } from '@open-wc/testing';
-import { html } from 'lit';
+import { aTimeout, expect, fixture, oneEvent, waitUntil } from '@open-wc/testing';
+import { html, type PropertyValues } from 'lit';
+import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { LyraElement } from './lyra-element.js';
 import * as anchorTarget from './anchor-target.js';
 import {
@@ -246,4 +247,60 @@ describe('DocumentAnchorTargetBase', () => {
     }
     el.remove();
   });
+});
+
+describe('a viewer whose updates do not settle', () => {
+  before(() => expectDevWarning('change-in-update'));
+  class RestlessTarget extends RegionTarget {
+    restless = false;
+    stalled = false;
+    protected override async scheduleUpdate(): Promise<void> {
+      if (this.stalled) await new Promise<void>(() => {});
+      if (this.restless) await new Promise(requestAnimationFrame);
+      await super.scheduleUpdate();
+    }
+    protected override updated(changed: PropertyValues): void {
+      super.updated(changed);
+      if (this.restless) this.requestUpdate();
+    }
+  }
+  defineElement('anchor-target-base-test-restless', RestlessTarget);
+  const create = async (): Promise<RestlessTarget> => {
+    const el = await fixture<RestlessTarget>(html`<lr-anchor-target-base-test-restless></lr-anchor-target-base-test-restless>`);
+    el.setTiming(20, 150);
+    return el;
+  };
+  const anchor: LyraAnchor = { kind: 'region', rect: { x: 0, y: 0, width: 1, height: 1 } };
+  // wait-reason: only the upper limit that turns a jump without an end into a failure
+  const within = <T>(work: Promise<T>): Promise<T | 'waits'> => Promise.race([work, aTimeout(1000).then(() => 'waits' as const)]);
+
+  it('ends a jump by its time limit, and still reaches a place that is there', async () => {
+    const el = await create();
+    el.restless = true;
+    el.requestUpdate();
+    try {
+      expect(await within(el.scrollToAnchor(anchor))).to.equal(true);
+      el.allowRegion = false;
+      const result = oneEvent(el, 'lr-anchor-result');
+      expect(await within(el.scrollToAnchor(anchor))).to.equal(false);
+      expect((await result).detail).to.deep.equal({ found: false });
+    } finally {
+      el.restless = false;
+    }
+  });
+
+  for (const end of ['its time limit', 'removal'] as const) {
+    it(`ends a jump during a stalled update by ${end}`, async () => {
+      const el = await create();
+      if (end === 'removal') el.setTiming(20, 60_000);
+      el.allowRegion = false;
+      const jump = el.scrollToAnchor(anchor);
+      await waitUntil(() => el.applied.length > 0);
+      el.stalled = true;
+      el.requestUpdate();
+      await aTimeout(50); // wait-reason: the next attempt waits for the update that never ends
+      if (end === 'removal') el.remove();
+      expect(await within(jump)).to.equal(false);
+    });
+  }
 });

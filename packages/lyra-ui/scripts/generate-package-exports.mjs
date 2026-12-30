@@ -12,6 +12,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
+import { EMPTY_DECLARATION } from './declaration-entrypoints.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -609,7 +610,11 @@ export function closeWildcardPackageExports(
     // private runtime helpers) stay routed here.
     if (key.startsWith('./translations/') && !key.startsWith('./translations/pseudo/')) continue;
     if (retiredPaths.has(key)) continue;
-    result[key] = value;
+    // A stylesheet is a side-effect import. Keep its file as the runtime target and its types first.
+    if (key.endsWith('.css') && !key.includes('*') && value !== null) {
+      const conditions = typeof value === 'string' ? { default: value } : value;
+      result[key] = { types: EMPTY_DECLARATION, ...conditions };
+    } else result[key] = value;
   }
   // An exact null blocks only a retired path that would otherwise continue resolving through a
   // retained wildcard. This preserves useful wildcard routes while refusing source-absence

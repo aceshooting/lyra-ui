@@ -80,7 +80,10 @@
       "default": "./dist/vite.mjs"
     },
     "./worker": "./dist/worker.mjs",
-    "./map.css": "./dist/map.css",
+    "./map.css": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/map.css"
+    },
     "./package.json": "./package.json",
     "./controls/attribution": {
       "types": "./dist/controls/attribution.d.ts",

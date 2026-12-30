@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'این بخش در سند پیدا نشد.',
   highlightWithLabel: 'برجسته‌سازی: {label}',
   highlightOfTotal: 'برجسته‌سازی {index} از {total}',
-  tokensIn: 'توکن‌های ورودی',
-  tokensOut: 'توکن‌های خروجی',
   duration: 'مدت',
   comparePanel: 'مقایسه',
   treeNodeMoved: '{label} به جایگاه {index} از {total} انتقال یافت',

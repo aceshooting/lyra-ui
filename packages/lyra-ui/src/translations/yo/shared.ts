@@ -173,8 +173,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'A kò rí apá náà nínú ìwé yìí.',
   highlightWithLabel: 'Àfihàn: {label}',
   highlightOfTotal: 'Àfihàn {index} nínú {total}',
-  tokensIn: 'Àwọn tókìnì tí a fi sínú rẹ̀',
-  tokensOut: 'Àwọn tókìnì tó jáde',
   duration: 'Àkókò',
   comparePanel: 'Ìfiwéra',
   treeNodeMoved: 'A gbé {label} sí ipò {index} nínú {total}',

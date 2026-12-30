@@ -22,7 +22,7 @@ it('edits a form-associated value with localized decimal and action keys, limits
   el.addEventListener('lr-change', event => commits.push(event.detail.value));
   for (const digit of ['1', '2', ',', '3', '4', '5']) key(el, digit).click();
   await el.updateComplete;
-  expect(key(el, '⌫').getAttribute('aria-label')).to.equal('Șterge');
+  expect(key(el, '').getAttribute('aria-label')).to.equal('Șterge');
   expect(el.shadowRoot!.querySelector('output')!.textContent).to.equal('12,34');
   expect(edits).to.deep.equal(['1', '12', '12', '12.3', '12.34']);
   expect(el.value).to.equal('12.34');
@@ -48,7 +48,7 @@ it('supports integer-only entry, cancellation, external value replacement and di
   el.maxDigits = 2;
   await el.updateComplete;
   expect(key(el, '.') === undefined).to.equal(true);
-  key(el, '⌫').click();
+  key(el, '').click();
   key(el, '3').click();
   expect(el.value).to.equal('62');
   await el.updateComplete;
@@ -101,7 +101,7 @@ it('keeps canonical form values and localized native input payloads when cancell
     edits.push([input.inputType, input.data, new FormData(form).get('amount')]);
   });
   form.addEventListener('change', () => commits++);
-  for (const digit of [',', '5', '⌫', 'Renunță']) {
+  for (const digit of [',', '5', '', 'Renunță']) {
     key(el, digit).click();
     await el.updateComplete;
   }
@@ -122,11 +122,11 @@ it('finishes unchanged drafts without a commit and ignores empty backspace and r
   el.addEventListener('lr-input', event => edits.push(event.detail.value));
   el.addEventListener('lr-change-request', () => commits++);
   el.addEventListener('lr-change', () => commits++);
-  key(el, '⌫').click();
+  key(el, '').click();
   key(el, 'Apply').click();
   expect(edits).to.deep.equal([]);
   key(el, '4').click();
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(key(el, 'Apply').disabled).to.equal(false);
   key(el, 'Apply').click();
@@ -148,7 +148,7 @@ it('restores signed decimal text and canonical form data when cancelling backspa
   const el = form.querySelector('lr-number-input')!;
   const payloads: (string | null)[] = [];
   form.addEventListener('input', event => payloads.push((event as InputEvent).data));
-  for (const action of ['⌫', '⌫', '⌫', 'Renunță']) {
+  for (const action of ['', '', '', 'Renunță']) {
     key(el, action).click();
     await el.updateComplete;
   }

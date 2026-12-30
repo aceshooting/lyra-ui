@@ -438,6 +438,8 @@ describe('lr-gen-devtools', () => {
     expect(shadow(inspector).activeElement === first).to.equal(true);
     const twisty = first.querySelector<HTMLElement>('[part="twisty"]')!;
     expect(twisty.getBoundingClientRect().width).to.be.at.least(parseFloat(getComputedStyle(shadow(inspector).querySelector('[part="action"]')!).minInlineSize));
+    expect(twisty.textContent!.trim(), 'a drawn arrow').to.equal('');
+    expect(twisty.querySelector('svg')!.getBoundingClientRect().width).to.be.greaterThan(5);
   });
 
   it('outlines a hovered selected tree row in the text color of its forced-colors fill', async function () {

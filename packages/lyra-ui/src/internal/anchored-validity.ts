@@ -103,8 +103,9 @@ export class AnchoredValidityController implements ReactiveController {
   private customMessage = '';
   private revision = 0;
   private refreshToken = 0;
-  /** What the browser holds now, so an unchanged state is not handed over again. */
-  private installed?: { flags: ValidityStateFlags; message: string; anchor: HTMLElement | undefined };
+  /** What the browser holds now, so an unchanged state is not handed over again. It starts valid. */
+  private installed: { flags: ValidityStateFlags; message: string; anchor: HTMLElement | undefined } =
+    { flags: {}, message: '', anchor: undefined };
 
   constructor(
     private readonly validityHost: ReactiveControllerHost,
@@ -156,8 +157,8 @@ export class AnchoredValidityController implements ReactiveController {
     if (!this.isInvalid()) return;
     const message = this.message();
     const last = this.installed;
-    if (last?.message === message && sameFlags(last.flags, this.flags)) return;
-    const anchor = last?.anchor?.isConnected ? last.anchor : undefined;
+    if (last.message === message && sameFlags(last.flags, this.flags)) return;
+    const anchor = last.anchor?.isConnected ? last.anchor : undefined;
     if (anchor) {
       try {
         this.install(message, anchor);
@@ -225,7 +226,7 @@ export class AnchoredValidityController implements ReactiveController {
 
   private install(message: string, anchor?: HTMLElement): void {
     const last = this.installed;
-    if (last?.message === message && last.anchor === anchor && sameFlags(last.flags, this.flags)) return;
+    if (last.message === message && last.anchor === anchor && sameFlags(last.flags, this.flags)) return;
     if (anchor) this.internals.setValidity(this.flags, message, anchor);
     else this.internals.setValidity(this.flags, message);
     this.installed = { flags: this.flags, message, anchor };

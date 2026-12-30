@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Lõiku ei leitud selles dokumendis.',
   highlightWithLabel: 'Esiletõst: {label}',
   highlightOfTotal: 'Esiletõst {index}/{total}',
-  tokensIn: 'Sisendtokenid',
-  tokensOut: 'Väljundtokenid',
   duration: 'Kestus',
   comparePanel: 'Võrdlus',
   treeNodeMoved: '{label} teisaldati kohale {index}/{total}',

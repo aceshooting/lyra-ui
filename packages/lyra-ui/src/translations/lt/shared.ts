@@ -197,8 +197,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Šiame dokumente ištrauka nerasta.',
   highlightWithLabel: 'Paryškinimas: {label}',
   highlightOfTotal: 'Paryškinimas {index} iš {total}',
-  tokensIn: 'Įvesties žetonai',
-  tokensOut: 'Išvesties žetonai',
   duration: 'Trukmė',
   comparePanel: 'Palyginimas',
   treeNodeMoved: '{label} perkelta į {index} poziciją iš {total}',

@@ -1,7 +1,8 @@
-import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-tool-timeline.js';
 import '../../lr-tool-approval-dialog.js';
 import type { LyraToolTimeline, ToolTimelineEntry } from '../../lr-tool-timeline.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { entriesEl, entryAt, resultViewIn, openEntry, makeEntry } from '../../../../test/tool-timeline-fixtures.js';
 
 it('uses prototype-safe redaction clones', async () => {
@@ -22,6 +23,35 @@ it('does not mount heavy result views until an entry is disclosed', async () => 
   const el = (await fixture(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`)) as LyraToolTimeline;
   expect(el.shadowRoot!.querySelectorAll('lr-tool-result-view')).to.have.lengthOf(0);
 });
+
+for (const { change, sources, needed } of [
+  { change: 'all entries disappear', sources: [], needed: false },
+  { change: 'another source reuses the call id', sources: ['other'], needed: false },
+  { change: 'one disclosed result remains', sources: ['second'], needed: true },
+]) {
+  it(`checks the current entries before announcing a result load failure when ${change}`, async () => {
+    const entry = (sourceKey: string) => makeEntry({ id: 'read', sourceKey });
+    const message = 'Result view unavailable';
+    const el = await fixture<LyraToolTimeline>(html`
+      <lr-tool-timeline .entries=${['first', 'second'].map(entry)}
+        .strings=${{ toolTimelineLoadError: message }}></lr-tool-timeline>
+    `);
+    let rejectLoad!: (error: Error) => void;
+    const loader = el as unknown as { loadSurface(kind: 'result' | 'approval'): Promise<unknown> };
+    loader.loadSurface = () => new Promise((_, reject) => { rejectLoad = reject; });
+    for (const row of entriesEl(el)) row.querySelector('lr-details')!.shadowRoot!.querySelector('summary')!.click();
+    // updateComplete waits for the import too. The two rendered results show that both disclosures reached the timeline.
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="entry-result"]').length === 2);
+
+    // Queue the rejection handler before Lit's update, but replace the entries before either runs.
+    rejectLoad(new Error('offline'));
+    el.entries = sources.map(entry);
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelectorAll('[part="load-error"]').length).to.equal(needed ? 1 : 0);
+    expect(sinkTexts('assertive').filter(text => text === message)).to.deep.equal(needed ? [message] : []);
+  });
+}
 
 it('defers opaque payload traversal until disclosure and does not re-read it afterwards', async () => {
   let ownKeyReads = 0;

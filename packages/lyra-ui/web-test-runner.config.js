@@ -405,10 +405,7 @@ export function createWebTestRunnerConfig(
   // hundreds of files, several of which mount large canvas/DOM surfaces (lr-graph's 30k-node a11y
   // layer, flow-canvas's 1,000 nodes, table/heatmap/spreadsheet-viewer). /dev/shm pressure
   // accumulates across that one long-lived page in a way no individual file reproduces, and a full
-  // shm exhaustion kills the renderer with no CDP error -- observed as `test:coverage` going
-  // completely silent after "481/482 files, 0 failed" and then exiting nonzero with no browser log,
-  // stack trace, or testsFinishTimeout message at all (that watchdog is 300s; the silence here was
-  // ~128s, too short for it to have fired). --disable-dev-shm-usage makes Chromium fall back to
+  // shm exhaustion kills the renderer with no CDP error. --disable-dev-shm-usage makes Chromium fall back to
   // /tmp instead, which is unconstrained on both this CI runner and this repo's own dev machines.
   // Playwright hides Chromium scrollbars in ordinary headless runs. The dedicated
   // native-scrollbar verification test needs a real physical thumb, but changing

@@ -34,7 +34,8 @@ function cssExportPaths(packageExports) {
       subpath.startsWith('./looks/') && subpath.endsWith('.css') ||
       subpath.startsWith('./surfaces/') && subpath.endsWith('.css'),
     )
-    .map(([subpath, target]) => {
+    .map(([subpath, route]) => {
+      const target = typeof route === 'string' ? route : route?.default;
       if (typeof target !== 'string' || !target.startsWith('./dist/')) {
         throw new Error(`${subpath}: supported CSS export must target a dist file`);
       }

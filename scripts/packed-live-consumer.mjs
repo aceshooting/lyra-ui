@@ -14,6 +14,7 @@ export const REQUIRED_LIVE_FILES = Object.freeze([
   'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md', 'custom-elements.json',
   'bin/lyra-live.mjs', 'bin/check-server.mjs',
   'bin/templates/server/server.mjs', 'bin/templates/server/.env.example', 'bin/templates/browser/index.html',
+  'bin/templates/scripted/index.html', 'bin/templates/scripted/demo.js',
   'docs/api.md', 'docs/protocol.md', 'docs/security.md',
   'protocol/chat-request.schema.json', 'protocol/event.schema.json', 'protocol/config.schema.json',
   'dist/index.js', 'dist/index.d.ts', 'dist/live-chat.js', 'dist/live-chat.d.ts',
@@ -108,5 +109,6 @@ export async function verifyPackedLiveConsumer({ workspace, uiTarball, genTarbal
   }
   await run(process.execPath, ['load.mjs'], fixture, 'lyra-live pure root, protocol and server handler');
   await run(process.execPath, [join(installed, 'bin', 'lyra-live.mjs'), 'init', 'starter', '--mode', 'browser'], fixture, 'lyra-live init scaffold from the packed bin');
+  await run(process.execPath, [join(installed, 'bin', 'lyra-live.mjs'), 'init', 'scripted-starter', '--mode', 'scripted', '--smoke'], fixture, 'lyra-live scripted init scaffold from the packed bin');
   await run(pnpm, ['--config.auto-install-peers=false', 'exec', 'tsc', '--noEmit', '--skipLibCheck', 'false', '--strict', '--target', 'ES2022', '--lib', 'ES2022,DOM,DOM.Iterable', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', 'consumer.ts'], fixture, 'lyra-live packed declaration check');
 }

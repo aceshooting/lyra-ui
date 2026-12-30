@@ -44,6 +44,7 @@ import {
 import { bdi } from '../../../internal/bidi.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { ReadableForegroundResolver as EventForegroundResolver } from '../../../internal/readable-foreground.js';
+import { chevronIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_calendarDayEvents, LYRA_DEFAULT_calendarEmpty, LYRA_DEFAULT_calendarEventsOverflow, LYRA_DEFAULT_calendarInputLimit, LYRA_DEFAULT_calendarLabel, LYRA_DEFAULT_calendarNextMonth, LYRA_DEFAULT_calendarNextYear, LYRA_DEFAULT_calendarOpenMonth, LYRA_DEFAULT_calendarPreviousMonth, LYRA_DEFAULT_calendarPreviousYear } from '../../../internal/default-strings/data.generated.js';
@@ -887,7 +888,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   private renderHeader(title: string, canGoBack: boolean, canGoForward: boolean): TemplateResult | typeof nothing {
     if (this.withoutHeader) return nothing;
     const year = this.view === 'year';
-    return html`<header part="header navigation">${this.withoutNavigation ? nothing : html`<button part="nav previous-button" type="button" ?disabled=${!canGoBack} aria-label=${year ? this.localize('calendarPreviousYear') : this.localize('calendarPreviousMonth')} @click=${this.onPreviousClick}><span part="nav-glyph" aria-hidden="true">‹</span></button>`}<span part="title" tabindex="-1">${title}</span>${this.withoutNavigation ? nothing : html`<button part="nav next-button" type="button" ?disabled=${!canGoForward} aria-label=${year ? this.localize('calendarNextYear') : this.localize('calendarNextMonth')} @click=${this.onNextClick}><span part="nav-glyph" aria-hidden="true">›</span></button>`}</header>`;
+    return html`<header part="header navigation">${this.withoutNavigation ? nothing : html`<button part="nav previous-button" type="button" ?disabled=${!canGoBack} aria-label=${year ? this.localize('calendarPreviousYear') : this.localize('calendarPreviousMonth')} @click=${this.onPreviousClick}><span part="nav-glyph" aria-hidden="true">${chevronIcon()}</span></button>`}<span part="title" tabindex="-1">${title}</span>${this.withoutNavigation ? nothing : html`<button part="nav next-button" type="button" ?disabled=${!canGoForward} aria-label=${year ? this.localize('calendarNextYear') : this.localize('calendarNextMonth')} @click=${this.onNextClick}><span part="nav-glyph" aria-hidden="true">${chevronIcon()}</span></button>`}</header>`;
   }
 
   private renderYear(label: string, today: string): TemplateResult {

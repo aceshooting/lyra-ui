@@ -173,8 +173,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Không tìm thấy đoạn này trong tài liệu.',
   highlightWithLabel: 'Đánh dấu: {label}',
   highlightOfTotal: 'Mục đánh dấu {index} trên {total}',
-  tokensIn: 'Token đầu vào',
-  tokensOut: 'Token đầu ra',
   duration: 'Thời lượng',
   comparePanel: 'So sánh',
   treeNodeMoved: 'Đã chuyển {label} đến vị trí {index} trên {total}',

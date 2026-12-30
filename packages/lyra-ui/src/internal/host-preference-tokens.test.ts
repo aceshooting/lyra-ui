@@ -83,6 +83,43 @@ describe('conditional host preference-arm adoption', () => {
     }
   });
 
+  it('gives a new root all its sheets in one assignment', async () => {
+    const native = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'adoptedStyleSheets')
+      ?? Object.getOwnPropertyDescriptor(DocumentFragment.prototype, 'adoptedStyleSheets')!;
+    const own = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'adoptedStyleSheets');
+    const assigned: CSSStyleSheet[][] = [];
+    const mount = async (): Promise<HostPrefProbe> => {
+      assigned.length = 0;
+      const probe = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+      document.body.append(probe);
+      await probe.updateComplete;
+      probe.remove();
+      return probe;
+    };
+    Object.defineProperty(ShadowRoot.prototype, 'adoptedStyleSheets', {
+      configurable: true,
+      get(this: ShadowRoot) { return native.get!.call(this) as unknown; },
+      set(this: ShadowRoot, sheets: CSSStyleSheet[]) { assigned.push([...sheets]); native.set!.call(this, sheets); },
+    });
+    try {
+      await setReducedMotion('reduce');
+      const probe = await mount();
+      expect(assigned.length).to.equal(1);
+      expect(assigned[0]!.map(isHostPreferenceSheet)).to.deep.equal(
+        [false, true, ...HostPrefProbe.elementStyles.slice(1).map(() => false)]);
+      expect([...probe.shadowRoot!.adoptedStyleSheets]).to.deep.equal(assigned[0]);
+      // An application that replaced the sheets gets the layer back on the next connect.
+      probe.shadowRoot!.adoptedStyleSheets = assigned[0]!.filter((sheet) => !isHostPreferenceSheet(sheet));
+      document.body.append(probe);
+      expect(probe.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(true);
+      probe.remove();
+    } finally {
+      if (own) Object.defineProperty(ShadowRoot.prototype, 'adoptedStyleSheets', own);
+      else delete (ShadowRoot.prototype as { adoptedStyleSheets?: unknown }).adoptedStyleSheets;
+      await setReducedMotion('no-preference');
+    }
+  });
+
   it('defeats unlayered overrides under prefers-contrast: more when supported', async function () {
     const override = document.createElement('style');
     override.textContent = ':root { --lr-color-border-subtle: rgb(1, 2, 3); }';

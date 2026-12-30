@@ -9758,7 +9758,7 @@
         {
           "tag": "lr-alert",
           "event": "lr-hide",
-          "summary": "lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request."
+          "summary": "lr-hide is now a non-cancelable notification carrying { reason } instead of null; move preventDefault() to lr-close-request."
         },
         {
           "tag": "lr-bar-list",
@@ -9840,6 +9840,11 @@
           "tag": "lr-document-library",
           "event": "lr-query-change",
           "summary": "Read detail.query; detail.searchTerm is deprecated."
+        },
+        {
+          "tag": "lr-document-viewer",
+          "event": "lr-load",
+          "summary": "detail now also includes model-viewer and av-player load payloads; narrow the payload before reading format-specific fields."
         },
         {
           "tag": "lr-drawer",
@@ -9964,7 +9969,7 @@
         {
           "tag": "lr-toast-item",
           "event": "lr-hide",
-          "summary": "lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request."
+          "summary": "lr-hide is now a non-cancelable notification carrying { reason } instead of null; move preventDefault() to lr-close-request."
         },
         {
           "tag": "lr-tour",
@@ -12009,6 +12014,48 @@
         {
           "kind": "changed-export",
           "module": ".",
+          "from": "LANGUAGE_TO_COUNTRY",
+          "summary": "Type is now Partial<Record<string, string>>; handle undefined on lookup.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/media/flag/language-map.js",
+          "from": "LANGUAGE_TO_COUNTRY",
+          "summary": "Type is now Partial<Record<string, string>>; handle undefined on lookup.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraCommandPaletteCloseReason",
+          "summary": "Includes 'unmount'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout",
+          "from": "LyraCommandPaletteCloseReason",
+          "summary": "Includes 'unmount'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout/command-palette/command-palette.class.js",
+          "from": "LyraCommandPaletteCloseReason",
+          "summary": "Includes 'unmount'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-command-palette.js",
+          "from": "LyraCommandPaletteCloseReason",
+          "summary": "Includes 'unmount'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
           "from": "LyraDialogHideDetail",
           "summary": "Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed.",
           "since": "39.0.0"
@@ -12032,6 +12079,69 @@
           "module": "./components/overlays/dialog/dialog.class.js",
           "from": "LyraDialogHideDetail",
           "summary": "Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraDropZoneFilesEvent",
+          "summary": "No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-drop-zone.js",
+          "from": "LyraDropZoneFilesEvent",
+          "summary": "No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/media",
+          "from": "LyraDropZoneFilesEvent",
+          "summary": "No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/media/drop-zone/drop-zone.class.js",
+          "from": "LyraDropZoneFilesEvent",
+          "summary": "No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraFilterBarComboboxDefinition",
+          "summary": "Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout",
+          "from": "LyraFilterBarComboboxDefinition",
+          "summary": "Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout/filter-bar/filter-bar-register.js",
+          "from": "LyraFilterBarComboboxDefinition",
+          "summary": "Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout/filter-bar/filter-bar.class.js",
+          "from": "LyraFilterBarComboboxDefinition",
+          "summary": "Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-filter-bar.js",
+          "from": "LyraFilterBarComboboxDefinition",
+          "summary": "Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends.",
           "since": "39.0.0"
         },
         {
@@ -12088,6 +12198,34 @@
           "module": "./components/lr-log-viewer.js",
           "from": "LyraLogCopyDetail",
           "summary": "Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraMessagePartsEventMap",
+          "summary": "No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/conversation",
+          "from": "LyraMessagePartsEventMap",
+          "summary": "No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/conversation/message-parts/message-parts.class.js",
+          "from": "LyraMessagePartsEventMap",
+          "summary": "No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-message-parts.js",
+          "from": "LyraMessagePartsEventMap",
+          "summary": "No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures.",
           "since": "39.0.0"
         },
         {
@@ -12149,6 +12287,34 @@
         {
           "kind": "changed-export",
           "module": ".",
+          "from": "LyraResponsivePanelShape",
+          "summary": "Includes 'popover'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout",
+          "from": "LyraResponsivePanelShape",
+          "summary": "Includes 'popover'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/layout/responsive-panel/responsive-panel.class.js",
+          "from": "LyraResponsivePanelShape",
+          "summary": "Includes 'popover'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-responsive-panel.js",
+          "from": "LyraResponsivePanelShape",
+          "summary": "Includes 'popover'; update exhaustive switches or lookup tables.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
           "from": "LyraSheetCloseSource",
           "summary": "Values changed from 'keyboard' | 'overlay' | 'close-button' | 'drag' to 'escape' | 'backdrop' | 'close-button' | 'drag' | 'api' | 'unmount' | string; close(reason) forwards any string, so a map of reasons needs a default.",
           "since": "39.0.0"
@@ -12200,6 +12366,34 @@
           "module": "./components/overlays/sheet/sheet.class.js",
           "from": "LyraSheetRequestCloseDetail",
           "summary": "Shape changed from { source } to { reason: LyraSheetCloseSource }.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": ".",
+          "from": "LyraTreeSelectValueDetail",
+          "summary": "detail.value is now string | readonly string[] (an array in multiple mode) instead of string; read detail.values for an array.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/forms",
+          "from": "LyraTreeSelectValueDetail",
+          "summary": "detail.value is now string | readonly string[] (an array in multiple mode) instead of string; read detail.values for an array.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/forms/tree-select/tree-select.class.js",
+          "from": "LyraTreeSelectValueDetail",
+          "summary": "detail.value is now string | readonly string[] (an array in multiple mode) instead of string; read detail.values for an array.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./components/lr-tree-select.js",
+          "from": "LyraTreeSelectValueDetail",
+          "summary": "detail.value is now string | readonly string[] (an array in multiple mode) instead of string; read detail.values for an array.",
           "since": "39.0.0"
         },
         {
@@ -12256,6 +12450,13 @@
           "module": "./components/viewers/openapi-viewer/openapi-viewer.class.js",
           "from": "OpenapiOperationRequest",
           "summary": "parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "changed-export",
+          "module": "./utilities/scoped-registry-loader.js",
+          "from": "loadScopedRegistry",
+          "summary": "scope.createElement('lr-...') now returns the specific component type; type a variable reused across tags as LyraElement.",
           "since": "39.0.0"
         },
         {

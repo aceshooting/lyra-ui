@@ -71,6 +71,11 @@ export function isInertChild(child: Element): boolean {
   return isHtmlElement(child) && child.inert;
 }
 
+/** A property write takes effect before reflection. Unregistered descriptors only have attributes. */
+export function isDisabledTab(child: Element & { disabled?: unknown }): boolean {
+  return typeof child.disabled === 'boolean' ? child.disabled : child.hasAttribute('disabled');
+}
+
 /** The subtree-pruning portion of accessible visibility, excluding `inert` so a group-owned
  * source fence can be handled without overlooking author-owned hidden/ARIA/CSS state. */
 function isTabLabelSubtreeExcludedWithoutInert(element: Element): boolean {
@@ -394,7 +399,7 @@ export class TabGroupProjectionController {
     return (
       !tab.disabled &&
       !tab.inert &&
-      !tab.element.hasAttribute('disabled') &&
+      !isDisabledTab(tab.element) &&
       !isInertChild(tab.element)
     );
   }
@@ -543,7 +548,7 @@ export class TabGroupProjectionController {
         label,
         hidden,
         href: safeLinkHref(child.getAttribute('href')),
-        disabled: child.hasAttribute('disabled'),
+        disabled: isDisabledTab(child),
         inert: isInertChild(child),
         // An unregistered descriptor has no close request yet; its upgrade resyncs this.
         closable:

@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Passage net an dësem Dokument fonnt.',
   highlightWithLabel: 'Markéierung: {label}',
   highlightOfTotal: 'Markéierung {index} vun {total}',
-  tokensIn: 'Agab-Tokens',
-  tokensOut: 'Ausgab-Tokens',
   duration: 'Dauer',
   comparePanel: 'Vergläich',
   treeNodeMoved: '{label} op d’Positioun {index} vun {total} geréckelt',

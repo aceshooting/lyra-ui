@@ -142,7 +142,13 @@ export class ControlFocusRepairController implements ReactiveController {
       yield rendered[Math.min(peers.index, rendered.length - 1)];
     }
     for (const target of this.extra?.(control as HTMLElement) ?? this.host.shadowRoot!.querySelectorAll<HTMLElement>('[part~="base"]')) {
-      yield target?.matches('[part~="base"]') ? holdFocus(target) : target;
+      if (!target?.matches('[part~="base"]') || target.hasAttribute('tabindex')) {
+        yield target;
+        continue;
+      }
+      yield holdFocus(target);
+      // Asked for the next one: this container could not take the focus.
+      target.removeAttribute('tabindex');
     }
   }
 }

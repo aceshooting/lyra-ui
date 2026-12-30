@@ -283,6 +283,8 @@ export class ChartFeatureController {
   }
 
   #applyAnnotationPlugin(plugin: AnnotationPlugin | undefined): void {
+    // A chart that was drawn with this plugin has shown the new annotations already.
+    if (plugin && plugin === this.canvas.annotationPlugin && this.host.chart) return;
     this.canvas.annotationPlugin = plugin;
     if (plugin && this.paint.needsAnnotations && this.host.chart) {
       this.hooks.discardForPlugin();

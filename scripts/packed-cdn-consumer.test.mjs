@@ -9,7 +9,8 @@ import { assertSelfContained, validatePackedCdnManifest } from './packed-cdn-con
 const source = JSON.parse(await readFile(new URL('../packages/lyra-cdn/package.json', import.meta.url), 'utf8'));
 const packed = () => { const { devDependencies, scripts, ...manifest } = structuredClone(source); return manifest; };
 const FILES = ['package.json', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
-  ...Object.values(source.exports).map((target) => target.slice(2)).filter((file) => file !== 'package.json')];
+  ...Object.values(source.exports).flatMap(route => typeof route === 'string' ? [route] : Object.values(route))
+    .map(target => target.slice(2)).filter(file => file !== 'package.json')];
 
 test('the packed CDN manifest is self-contained and serves only files it ships', () => {
   validatePackedCdnManifest(packed(), FILES, source.version);
@@ -25,7 +26,7 @@ test('the packed CDN manifest is self-contained and serves only files it ships',
     const manifest = packed(); edit(manifest);
     assert.throws(() => validatePackedCdnManifest(manifest, FILES, source.version), message, name);
   }
-  for (const missing of ['dist/lyra-ui.loader.js', 'dist/theme.css', 'THIRD_PARTY_NOTICES.md']) {
+  for (const missing of ['dist/lyra-ui.loader.js', 'dist/theme.css', 'dist/side-effect-only.d.ts', 'THIRD_PARTY_NOTICES.md']) {
     assert.throws(() => validatePackedCdnManifest(packed(), FILES.filter((file) => file !== missing), source.version), /does not ship|omits/u, missing);
   }
   assert.throws(() => validatePackedCdnManifest(packed(), [...FILES, 'dist/chunks/a.js.map'], source.version), /no source maps/u);

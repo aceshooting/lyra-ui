@@ -178,6 +178,112 @@ function stylesEqual(a: AnsiStyles, b: AnsiStyles): boolean {
   );
 }
 
+/** The same bounded cursor and ANSI handling serve streamed output and a read of pending content. */
+class TerminalBuffer {
+  readonly lines: TerminalLine[] = [];
+  retainedCellCount = 0;
+  private lineSeq = 0;
+  private column = 0;
+  private readonly ansiParser = createAnsiParser();
+
+  reset(): void {
+    this.ansiParser.reset();
+    this.lines.length = 0;
+    this.retainedCellCount = 0;
+    this.lineSeq = 0;
+    this.column = 0;
+  }
+
+  write(raw: string, max: number): LyraTerminalOverflowDetail {
+    const overflow: LyraTerminalOverflowDetail = { truncated: true, inputCharactersDropped: Math.max(0, raw.length - MAX_INPUT_CHARACTERS), lineCharactersDropped: 0, linesDropped: 0 };
+    const boundedRaw = raw.slice(0, MAX_INPUT_CHARACTERS);
+    if (boundedRaw !== '') {
+      const segments = this.ansiParser.push(boundedRaw);
+      for (const seg of segments) {
+        if (seg.eraseLine !== undefined) this.eraseLine(seg.eraseLine);
+        else this.applyChunk(seg.text, seg.styles, max, overflow);
+      }
+    }
+    overflow.linesDropped += this.trim(max);
+    return overflow;
+  }
+
+  trim(max: number): number {
+    const removeCount = Math.max(0, this.lines.length - max);
+    const removed = removeCount > 0 ? this.lines.splice(0, removeCount) : [];
+    for (const line of removed) this.retainedCellCount -= line.text.length;
+    let resourceTrimmed = 0;
+    while (this.retainedCellCount > MAX_RETAINED_CELLS && this.lines.length - resourceTrimmed > 1) {
+      this.retainedCellCount -= this.lines[resourceTrimmed]!.text.length;
+      resourceTrimmed++;
+    }
+    if (resourceTrimmed > 0) this.lines.splice(0, resourceTrimmed);
+    return removed.length + resourceTrimmed;
+  }
+
+  private appendLine(max: number, overflow: LyraTerminalOverflowDetail): void {
+    this.lines.push({ number: ++this.lineSeq, text: '', runs: [], columns: 0 });
+    if (this.lines.length - max >= SCROLLBACK_PRUNE_BATCH) overflow.linesDropped += this.trim(max);
+    this.column = 0;
+  }
+
+  private putText(text: string, styles: AnsiStyles, max: number, overflow: LyraTerminalOverflowDetail): void {
+    if (!text) return;
+    if (this.lines.length === 0) this.appendLine(max, overflow);
+    const line = this.lines.at(-1)!;
+    let accepted = 0;
+    let offset = 0;
+    while (offset < text.length && this.column + accepted < MAX_CELLS_PER_LINE) {
+      offset += text.codePointAt(offset)! > 0xffff ? 2 : 1;
+      accepted++;
+    }
+    if (offset < text.length) overflow.lineCharactersDropped += text.length - offset;
+    if (!accepted) return;
+    const before = line.text.length;
+    if (this.column > line.columns) {
+      const padding = ' '.repeat(this.column - line.columns);
+      replaceLineText(line, line.text.length, line.text.length, padding, EMPTY_CELL_STYLES);
+      line.columns = this.column;
+    }
+    const start = this.column === line.columns ? line.text.length : columnOffset(line.text, this.column);
+    const end = this.column + accepted >= line.columns ? line.text.length : columnOffset(line.text, accepted, start);
+    replaceLineText(line, start, end, text.slice(0, offset), styles);
+    line.columns = Math.max(line.columns, this.column + accepted);
+    this.retainedCellCount += line.text.length - before;
+    this.column += accepted;
+  }
+
+  private applyChunk(text: string, styles: AnsiStyles, max: number, overflow: LyraTerminalOverflowDetail): void {
+    const controls = /[\n\r\b\t]/g;
+    let start = 0;
+    for (const match of text.matchAll(controls)) {
+      this.putText(text.slice(start, match.index), styles, max, overflow);
+      const ch = match[0];
+      if (ch === '\n') this.appendLine(max, overflow);
+      else if (ch === '\r') this.column = 0;
+      else if (ch === '\b') this.column = Math.max(0, this.column - 1);
+      else this.column = Math.min(MAX_CELLS_PER_LINE, (Math.floor(this.column / 8) + 1) * 8);
+      start = match.index + 1;
+    }
+    this.putText(text.slice(start), styles, max, overflow);
+  }
+
+  private eraseLine(mode: 0 | 1 | 2): void {
+    const line = this.lines.at(-1);
+    if (!line) return;
+    const before = line.text.length;
+    if (mode === 1) {
+      const columns = Math.min(this.column + 1, line.columns);
+      replaceLineText(line, 0, columnOffset(line.text, columns), ' '.repeat(columns), EMPTY_CELL_STYLES);
+    } else {
+      const columns = mode === 2 ? 0 : Math.min(this.column, line.columns);
+      replaceLineText(line, columnOffset(line.text, columns), line.text.length, '', EMPTY_CELL_STYLES);
+      line.columns = columns;
+    }
+    this.retainedCellCount += line.text.length - before;
+  }
+}
+
 interface SearchMatch {
   lineNumber: number;
 }
@@ -414,7 +520,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   private linesSnapshot: TerminalLine[] | null = [];
   private get lines(): TerminalLine[] {
     void this.linesRevision; // reactive dependency of every render that reads the lines
-    return (this.linesSnapshot ??= [...this.buffer]);
+    return (this.linesSnapshot ??= [...this.output.lines]);
   }
   private invalidateLines(): void {
     this.linesSnapshot = null;
@@ -435,12 +541,8 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     );
   });
 
-  private buffer: TerminalLine[] = [];
-  private retainedCellCount = 0;
-  private lineSeq = 0;
-  private column = 0;
+  private readonly output = new TerminalBuffer();
   private appliedContent = '';
-  private readonly ansiParser = createAnsiParser();
   /** Plain text appended since the last announcer flush -- coalesced so a burst of small
    *  `write()` chunks (a common line-by-line stdout pattern) becomes one throttled announcement
    *  instead of one per chunk. Reset in the announcer's own `onFlush` callback below, so it always
@@ -503,7 +605,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.syncBuffer();
     if (changed.has('announceOutput') && !this.announceOutput) this.cancelPendingAnnouncement();
     if (this.followReengaged(changed)) {
-      const last = this.buffer[this.buffer.length - 1];
+      const last = this.output.lines.at(-1);
       this.scrollTargetLineNumber = last ? last.number : null;
     }
   }
@@ -518,11 +620,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   private resetBuffer(): void {
     // A fresh binding forgets the last reported range, so the same range reports again.
     if (this.releaseSelection) this.bindViewportSelection();
-    this.ansiParser.reset();
-    this.buffer = [];
-    this.retainedCellCount = 0;
-    this.lineSeq = 0;
-    this.column = 0;
+    this.output.reset();
     this.invalidateLines();
     this.scrollTargetLineNumber = null;
     this.searchQuery = '';
@@ -532,126 +630,32 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.outputOmitted = false;
   }
 
-  private appendLine(): void {
-    this.buffer.push({ number: ++this.lineSeq, text: '', runs: [], columns: 0 });
-    const max = this.effectiveMaxScrollback();
-    if (this.buffer.length - max >= SCROLLBACK_PRUNE_BATCH) this.trimScrollback(false, false);
-    this.column = 0;
-  }
-
   private effectiveMaxScrollback(): number {
     return Math.max(1, finiteCount(this.maxScrollback, 5000, MAX_SCROLLBACK_LINES));
   }
 
-  /** `refresh` is false inside a write, which refreshes lines and search once for the whole write. */
-  private trimScrollback(notifySearch = true, refresh = true): void {
-    const previousSearch = this.searchState();
-    const max = this.effectiveMaxScrollback();
-    const removeCount = Math.max(0, this.buffer.length - max);
-    const removed = removeCount > 0 ? this.buffer.splice(0, removeCount) : [];
-    for (const line of removed) this.retainedCellCount -= line.text.length;
-    let resourceTrimmed = 0;
-    while (this.retainedCellCount > MAX_RETAINED_CELLS && this.buffer.length - resourceTrimmed > 1) {
-      this.retainedCellCount -= this.buffer[resourceTrimmed]!.text.length;
-      resourceTrimmed++;
-    }
-    if (resourceTrimmed > 0) this.buffer.splice(0, resourceTrimmed);
-    if (this.pendingOverflow) this.pendingOverflow.linesDropped += removed.length + resourceTrimmed;
-    const trimmed = removed.length > 0 || resourceTrimmed > 0;
-    if (!trimmed) return;
-    if (refresh) {
-      this.invalidateLines();
-      if (this.searchQuery) this.recomputeSearchMatches();
-    }
+  private clampScrollTarget(): void {
     if (
       this.scrollTargetLineNumber !== null &&
-      (this.scrollTargetLineNumber < this.buffer[0]!.number || this.scrollTargetLineNumber > this.buffer.at(-1)!.number)
+      (this.scrollTargetLineNumber < this.output.lines[0]!.number || this.scrollTargetLineNumber > this.output.lines.at(-1)!.number)
     ) {
-      this.scrollTargetLineNumber = this.buffer[0]!.number;
+      this.scrollTargetLineNumber = this.output.lines[0]!.number;
     }
-    if (notifySearch) this.emitSearchChangeIfChanged(previousSearch);
-  }
-
-  private pendingOverflow?: LyraTerminalOverflowDetail;
-
-  private putText(text: string, styles: AnsiStyles): void {
-    if (!text) return;
-    if (this.buffer.length === 0) this.appendLine();
-    const line = this.buffer.at(-1)!;
-    let accepted = 0;
-    let offset = 0;
-    while (offset < text.length && this.column + accepted < MAX_CELLS_PER_LINE) {
-      offset += text.codePointAt(offset)! > 0xffff ? 2 : 1;
-      accepted++;
-    }
-    if (offset < text.length && this.pendingOverflow) this.pendingOverflow.lineCharactersDropped += text.length - offset;
-    if (!accepted) return;
-    const before = line.text.length;
-    if (this.column > line.columns) {
-      const padding = ' '.repeat(this.column - line.columns);
-      replaceLineText(line, line.text.length, line.text.length, padding, EMPTY_CELL_STYLES);
-      line.columns = this.column;
-    }
-    const start = this.column === line.columns ? line.text.length : columnOffset(line.text, this.column);
-    const end = this.column + accepted >= line.columns ? line.text.length : columnOffset(line.text, accepted, start);
-    replaceLineText(line, start, end, text.slice(0, offset), styles);
-    line.columns = Math.max(line.columns, this.column + accepted);
-    this.retainedCellCount += line.text.length - before;
-    this.column += accepted;
-  }
-
-  private applyChunk(text: string, styles: AnsiStyles): void {
-    const controls = /[\n\r\b\t]/g;
-    let start = 0;
-    for (const match of text.matchAll(controls)) {
-      this.putText(text.slice(start, match.index), styles);
-      const ch = match[0];
-      if (ch === '\n') this.appendLine();
-      else if (ch === '\r') this.column = 0;
-      else if (ch === '\b') this.column = Math.max(0, this.column - 1);
-      else this.column = Math.min(MAX_CELLS_PER_LINE, (Math.floor(this.column / 8) + 1) * 8);
-      start = match.index + 1;
-    }
-    this.putText(text.slice(start), styles);
-  }
-
-  private eraseLine(mode: 0 | 1 | 2): void {
-    const line = this.buffer.at(-1);
-    if (!line) return;
-    const before = line.text.length;
-    if (mode === 1) {
-      const columns = Math.min(this.column + 1, line.columns);
-      replaceLineText(line, 0, columnOffset(line.text, columns), ' '.repeat(columns), EMPTY_CELL_STYLES);
-    } else {
-      const columns = mode === 2 ? 0 : Math.min(this.column, line.columns);
-      replaceLineText(line, columnOffset(line.text, columns), line.text.length, '', EMPTY_CELL_STYLES);
-      line.columns = columns;
-    }
-    this.retainedCellCount += line.text.length - before;
   }
 
   private writeInternal(raw: string, notifySearch = true): void {
     const previousSearch = this.searchState();
-    const overflow: LyraTerminalOverflowDetail = { truncated: true, inputCharactersDropped: Math.max(0, raw.length - MAX_INPUT_CHARACTERS), lineCharactersDropped: 0, linesDropped: 0 };
-    this.pendingOverflow = overflow;
     // A write only edits the cursor line and appends after it; earlier lines stay as they were.
-    const startLine = this.buffer[this.buffer.length - 1];
-    const startNumber = startLine ? startLine.number : this.lineSeq + 1;
+    const startLine = this.output.lines.at(-1);
+    const startNumber = startLine?.number ?? 1;
     const announce = this.isConnected && this.hasUpdated && this.announceOutput;
     const startText = announce && startLine ? plainTextOfLine(startLine) : undefined;
-    const boundedRaw = raw.slice(0, MAX_INPUT_CHARACTERS);
-    if (boundedRaw !== '') {
-      const segments = this.ansiParser.push(boundedRaw);
-      for (const seg of segments) {
-        if (seg.eraseLine !== undefined) this.eraseLine(seg.eraseLine);
-        else this.applyChunk(seg.text, seg.styles);
-      }
-    }
-    this.trimScrollback(false, false);
+    const overflow = this.output.write(raw, this.effectiveMaxScrollback());
+    if (overflow.linesDropped) this.clampScrollTarget();
     this.invalidateLines();
     if (this.searchQuery) this.refreshSearchMatchesFrom(startNumber);
     if (this.follow) {
-      const last = this.buffer[this.buffer.length - 1];
+      const last = this.output.lines.at(-1);
       this.scrollTargetLineNumber = last ? last.number : null;
     }
     const visibleAnnouncement = announce ? this.writtenText(startNumber, startText) : '';
@@ -664,7 +668,6 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
       this.pendingAnnounceText += (this.pendingAnnounceText ? '\n' : '') + visibleAnnouncement;
       this.announcer.announce(this.pendingAnnounceText);
     }
-    this.pendingOverflow = undefined;
     if (overflow.inputCharactersDropped || overflow.lineCharactersDropped) {
       if (!this.outputOmitted && this.hasUpdated) this.sink.announcePolite(this.localize('terminalOutputTruncated'));
       this.outputOmitted = true;
@@ -696,7 +699,12 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Applies a `content` or `maxScrollback` set since the last update. */
   private syncBuffer(): void {
     this.commitPendingContent();
-    this.trimScrollback();
+    const previousSearch = this.searchState();
+    if (!this.output.trim(this.effectiveMaxScrollback())) return;
+    this.invalidateLines();
+    if (this.searchQuery) this.recomputeSearchMatches();
+    this.clampScrollTarget();
+    this.emitSearchChangeIfChanged(previousSearch);
   }
 
   private commitContent(): void {
@@ -721,23 +729,22 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   /** Returns the buffered output as plain text without styling, one line per buffer line. */
   getPlainText(): string {
-    if (this.appliedContent !== this.content) {
-      // Only the update, or a method that acts on the new content, may replace the buffer.
-      const next = new (this.constructor as new () => LyraTerminal)();
-      next.maxScrollback = this.maxScrollback;
-      next.replace(this.content ?? '');
-      return next.getPlainText();
-    }
-    return this.buffer.slice(-this.effectiveMaxScrollback()).map(plainTextOfLine).join('\n');
+    const max = this.effectiveMaxScrollback();
+    if (this.appliedContent === this.content) return this.output.lines.slice(-max).map(plainTextOfLine).join('\n');
+    // Reading pending content must leave the live cursor, search and announcements untouched.
+    const pending = new TerminalBuffer();
+    const text = this.content ?? '';
+    pending.write(typeof text === 'string' ? text : String(text), max);
+    return pending.lines.map(plainTextOfLine).join('\n');
   }
 
   /** Text a write produced: the start line's new tail (or its whole text if rewritten), then new lines. */
   private writtenText(startNumber: number, startText: string | undefined): string {
-    const first = this.buffer[0]?.number;
+    const first = this.output.lines[0]?.number;
     if (first === undefined) return '';
     const pieces: string[] = [];
-    for (let index = Math.max(0, startNumber - first); index < this.buffer.length; index += 1) {
-      const line = this.buffer[index]!; // safe: index < buffer.length
+    for (let index = Math.max(0, startNumber - first); index < this.output.lines.length; index += 1) {
+      const line = this.output.lines[index]!; // safe: index < output.lines.length
       const text = plainTextOfLine(line);
       if (line.number === startNumber && startText !== undefined) {
         pieces.push(text.startsWith(startText) ? text.slice(startText.length) : text);
@@ -752,7 +759,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   scrollToBottom(): void {
     this.syncBuffer();
     this.follow = true;
-    const last = this.buffer[this.buffer.length - 1];
+    const last = this.output.lines.at(-1);
     this.scrollTargetLineNumber = last ? last.number : null;
   }
 
@@ -774,7 +781,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Re-scans only the lines a write touched. A capped previous scan needs a full one, unless every
    *  match it kept lies in lines the write left alone. */
   private refreshSearchMatchesFrom(startNumber: number): void {
-    const first = this.buffer[0]?.number;
+    const first = this.output.lines[0]?.number;
     if (
       !this.searchMatchCountExact && first !== undefined && this.searchMatchLocale === this.effectiveLocale
       && this.searchMatches[0]!.lineNumber >= first && this.searchMatches.at(-1)!.lineNumber < startNumber
@@ -792,8 +799,8 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   private scanSearchMatches(fromIndex: number): void {
     this.searchMatchLocale = this.effectiveLocale;
     const needle = caseFold(this.searchQuery, this.effectiveLocale);
-    for (let index = fromIndex; index < this.buffer.length; index += 1) {
-      const line = this.buffer[index]!; // safe: index < buffer.length
+    for (let index = fromIndex; index < this.output.lines.length; index += 1) {
+      const line = this.output.lines[index]!; // safe: index < output.lines.length
       const haystack = caseFold(plainTextOfLine(line), this.effectiveLocale);
       let from = 0;
       for (;;) {
@@ -973,7 +980,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     if (!range) return false;
     this.syncBuffer();
     const start = range.start;
-    const found = start >= (this.buffer[0]?.number ?? Infinity) && start <= (this.buffer.at(-1)?.number ?? -Infinity);
+    const found = start >= (this.output.lines[0]?.number ?? Infinity) && start <= (this.output.lines.at(-1)?.number ?? -Infinity);
     if (!found) return false;
     if (this.follow) {
       this.follow = false;
@@ -1190,14 +1197,14 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     }
     // An unchanged activeItemId does not scroll again. A new one cancels pending corrections
     // and may already look visible at estimated heights. Align the tail explicitly in both cases.
-    if (this.followReengaged(changed) && this.buffer.length) {
+    if (this.followReengaged(changed) && this.output.lines.length) {
       const list = this.renderRoot.querySelector<HTMLElement & {
         updateComplete: Promise<boolean>;
         scrollToIndex(index: number, options?: { align?: 'end'; behavior?: 'auto' }): void;
       }>(tag('virtual-list'));
       // After the list's own pending update, so its geometry already reflects the current rows.
       void list?.updateComplete.then(() => {
-        if (this.follow && list.isConnected && this.buffer.length) list.scrollToIndex(this.lines.length - 1, { align: 'end', behavior: 'auto' });
+        if (this.follow && list.isConnected && this.output.lines.length) list.scrollToIndex(this.lines.length - 1, { align: 'end', behavior: 'auto' });
       });
     }
   }

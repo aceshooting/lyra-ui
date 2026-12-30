@@ -72,6 +72,25 @@ describe('lr-gen-view editable mode', () => {
     expect(view.elementForNode('panel-a')!.getAttribute('data-sentinel')).to.equal('kept-on-enable');
   });
 
+  it('draws an icon in every action of the edit bar', async () => {
+    const view = await fixture<LyraGenViewElement>(
+      html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView()}></lr-gen-view>`,
+    );
+    await waitUntil(() => controlsFor(view, 'panel-b') !== null, 'edit bar', { timeout: 5000 });
+    const actions = [...controlsFor(view, 'panel-b')!.querySelectorAll<HTMLElement>('[part~="edit-action"]')];
+    expect(actions.map(action => action.getAttribute('part')!.replace('edit-action ', ''))).to.include.members(['edit-move-earlier', 'edit-move-later', 'edit-title', 'edit-remove']);
+    for (const action of actions) {
+      const name = action.getAttribute('part')!;
+      const icon = action.querySelector('svg')!.getBoundingClientRect();
+      const box = action.getBoundingClientRect();
+      expect(action.textContent!.trim(), name).to.equal('');
+      expect(action.getAttribute('aria-label'), name).to.not.equal(null);
+      expect(icon.width, name).to.be.greaterThan(5);
+      expect(Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2), name).to.be.at.most(0.75);
+      expect(Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2), name).to.be.at.most(0.75);
+    }
+  });
+
   it('emits revision-checked reorder and remove patches that validate with applyViewPatch', async () => {
     const view = await fixture<LyraGenViewElement>(
       html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(2)}></lr-gen-view>`,

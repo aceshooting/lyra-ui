@@ -23,7 +23,7 @@ import {
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { changesForwardedSlot } from '../../../internal/default-label-forwarding.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
-import { checkIcon, chevronIcon, minusIcon } from '../../../internal/icons.js';
+import { checkIcon, chevronIcon, gripIcon, minusIcon } from '../../../internal/icons.js';
 import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
@@ -1399,7 +1399,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
         ${// hit-area-exempt: the compact toggle below may be 24px; it keeps the shared icon-button minimum
           // when hover is unavailable or the pointer is coarse.
           this.drawnContext.pointerReorderable && !this.isDisabled
-          ? html`<span part="reorder-handle" aria-hidden="true">⠿</span>` : nothing}
+          ? html`<span part="reorder-handle" aria-hidden="true">${gripIcon()}</span>` : nothing}
         <span part="expand-button">
           <button
             part="toggle"

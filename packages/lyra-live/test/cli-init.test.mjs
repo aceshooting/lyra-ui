@@ -13,6 +13,7 @@ const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding:
 
 const SERVER_FILES = ['.env.example', '.gitignore', 'README.md', 'address.mjs', 'check.mjs', 'history-store.mjs', 'index.html', 'main.js', 'package.json', 'sample-tool.mjs', 'server.mjs', 'vite.config.js'];
 const BROWSER_FILES = ['.gitignore', 'README.md', 'index.html', 'main.js', 'package.json', 'style.css', 'vite.config.js'];
+const SCRIPTED_FILES = ['.gitignore', 'README.md', 'demo.js', 'index.html', 'main.js', 'package.json', 'style.css', 'vite.config.js'];
 const SMOKE_FILES = ['playwright.config.ts', 'tests/smoke.spec.ts'];
 /** Model-id shapes of the supported providers; templates take model ids from the environment or the provider's list. */
 const MODEL_ID = /\b(?:claude|gpt|o\d|gemini|mistral|magistral|codestral|llama|qwen|deepseek|phi|gemma)-[\w.-]*\d/iu;
@@ -98,7 +99,7 @@ test('bad arguments exit 2 with usage on stderr', () => {
     ['check-server', 'https://user:password@example.com/'], ['check-server', 'http://fake.test/?a=1'], ['check-server', 'http://fake.test/#a']]) {
     const result = run(...args);
     assert.equal(result.status, 2, `${args.join(' ')} exits 2`);
-    assert.match(result.stderr, /lyra-live init \[directory\] \[--mode server\|browser\]/u, `${args.join(' ')} prints usage`);
+    assert.match(result.stderr, /lyra-live init \[directory\] \[--mode server\|browser\|scripted\]/u, `${args.join(' ')} prints usage`);
     assert.equal(result.stdout, '');
   }
   const help = run('--help');
@@ -205,7 +206,7 @@ test('the JSON-file history store is bounded, atomic and safe against hostile id
 
 test('the package name comes from the target directory, sanitized to a valid npm name', () => scratch(async base => {
   const cases = [['My Cool_App', 'my-cool_app'], ['.Hidden--Dir', 'hidden-dir'], ['Ünï Code!', 'n-code'], ['___', 'lyra-live-app']];
-  for (const mode of ['server', 'browser']) {
+  for (const mode of ['server', 'browser', 'scripted']) {
     for (const [directory, expected] of cases) {
       const target = join(base, mode, directory);
       assert.equal(run('init', target, '--mode', mode).status, 0);
@@ -216,8 +217,8 @@ test('the package name comes from the target directory, sanitized to a valid npm
   }
 }));
 
-test('both templates ship a .gitignore that keeps dependencies, builds and env files out of git', () => scratch(async base => {
-  for (const mode of ['server', 'browser']) {
+test('every template ships a .gitignore that keeps dependencies, builds and env files out of git', () => scratch(async base => {
+  for (const mode of ['server', 'browser', 'scripted']) {
     const target = join(base, mode);
     assert.equal(run('init', target, '--mode', mode).status, 0);
     const lines = (await readFile(join(target, '.gitignore'), 'utf8')).split('\n');
@@ -245,10 +246,10 @@ test('--smoke writes a Playwright test with a fake provider, a key-containment c
   for (const text of Object.values(files)) assert.doesNotMatch(text, /__LYRA_[A-Z_]+__|__PACKAGE_NAME__/u);
 }));
 
-test('--smoke without --mode browser is a usage error and writes nothing', () => scratch(async base => {
+test('--smoke without --mode browser or scripted is a usage error and writes nothing', () => scratch(async base => {
   const result = run('init', join(base, 'x'), '--smoke');
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /--smoke needs --mode browser/u);
+  assert.match(result.stderr, /--smoke needs --mode browser or scripted/u);
   assert.deepEqual(await readdir(base), []);
 }));
 
@@ -257,7 +258,7 @@ test('--local-tarballs pins the three packages to file: tarballs, newest version
   const tarballs = join(base, process.platform === 'win32' ? 'tar $& balls' : 'tar "$&\\ balls');
   await mkdir(tarballs);
   for (const name of ['aceshooting-lyra-ui-38.0.0.tgz', 'aceshooting-lyra-ui-9.1.0.tgz', 'aceshooting-lyra-gen-2.3.1.tgz', 'aceshooting-lyra-live-0.1.0.tgz', 'other.tgz']) await writeFile(join(tarballs, name), '');
-  for (const mode of ['server', 'browser']) {
+  for (const mode of ['server', 'browser', 'scripted']) {
     const target = join(base, `pinned-${mode}`);
     const result = run('init', target, '--mode', mode, '--local-tarballs', tarballs);
     assert.equal(result.status, 0, result.stderr || result.stdout);
@@ -296,3 +297,91 @@ test('the browser page ships a policy that covers the offered providers without 
   assert.doesNotMatch(html, /<style|\sstyle=|unsafe-inline|<script(?![^>]*\ssrc=)/u);
   assert.match(await readFile(join(base, 'vite.config.js'), 'utf8'), /apply: 'serve'/u, 'the dev server drops the tag');
 }));
+
+test('init --mode scripted writes an offline choice-tree app with no key, backend or external host', () => scratch(async base => {
+  const target = join(base, 'scripted-app');
+  const result = run('init', target, '--mode', 'scripted');
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.ok, true);
+  assert.deepEqual([...report.files].sort(), SCRIPTED_FILES);
+  assert.match(report.next, /no model, key or backend/u);
+  assert.deepEqual((await readdir(target)).sort(), SCRIPTED_FILES);
+  const files = await readAll(target, SCRIPTED_FILES);
+  for (const [name, text] of Object.entries(files)) {
+    assert.doesNotMatch(text, /__LYRA_[A-Z_]+__|__PACKAGE_NAME__/u, `${name} has no placeholder left`);
+    assert.doesNotMatch(text, MODEL_ID, `${name} names no model id`);
+  }
+  assert.match(files['index.html'], /<lr-live-chat[^>]*mode="scripted"/u);
+  assert.doesNotMatch(files['index.html'], /<style|\sstyle=|unsafe-inline|<script(?![^>]*\ssrc=)/u);
+  const policy = files['index.html'].match(/http-equiv="Content-Security-Policy" content="([^"]+)"/u)?.[1] ?? '';
+  const directives = Object.fromEntries(policy.split(';').map(part => part.trim().split(/\s+/u)).map(([name, ...values]) => [name, values]));
+  assert.deepEqual(directives['default-src'], ["'self'"]);
+  assert.deepEqual(directives['script-src'], ["'self'"]);
+  assert.deepEqual(directives['style-src'], ["'self'"]);
+  assert.deepEqual(directives['connect-src'], ["'self'"], 'scripted starter permits no off-origin network host');
+  assert.doesNotMatch(files['main.js'], /server\.js|history-store|providers\.js|anthropic|openai/u);
+  assert.match(files['main.js'], /import\('@aceshooting\/lyra-live\/live-chat\.js'\)/u);
+  for (const name of ['demo.js', 'main.js', 'vite.config.js']) {
+    const check = spawnSync(process.execPath, ['--check', join(target, name)], { encoding: 'utf8' });
+    assert.equal(check.status, 0, `${name}: ${check.stderr}`);
+  }
+}));
+
+test('init --mode scripted --smoke adds an offline Playwright smoke test', () => scratch(async base => {
+  const target = join(base, 'scripted-smoke');
+  const result = run('init', target, '--mode', 'scripted', '--smoke');
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual([...report.files].sort(), [...SCRIPTED_FILES, ...SMOKE_FILES].sort());
+  assert.match(report.next, /npm test/u);
+  const files = await readAll(target, [...SCRIPTED_FILES, ...SMOKE_FILES]);
+  const pkg = JSON.parse(files['package.json']);
+  assert.equal(pkg.scripts.test, 'playwright test');
+  assert.match(pkg.devDependencies['@playwright/test'], /^\^\d+\.\d+\.\d+$/u);
+  const spec = files['tests/smoke.spec.ts'];
+  assert.match(spec, /Show sales/u);
+  assert.match(spec, /Show costs/u);
+  assert.match(spec, /isOffOrigin/u);
+  assert.match(spec, /url\.origin !== APP_ORIGIN/u);
+  assert.match(spec, /content security policy/iu);
+  assert.doesNotMatch(spec, /api\.openai\.com|FAKE_KEY/u);
+  assert.match(files['playwright.config.ts'], /vite preview --host 127\.0\.0\.1 .*--strictPort/u);
+  for (const text of Object.values(files)) assert.doesNotMatch(text, /__LYRA_[A-Z_]+__|__PACKAGE_NAME__/u);
+}));
+
+test('the README scripted quickstart stays compact and the scripted starter produces valid peer-free dashboards', async () => {
+  const templatePath = new URL('../bin/templates/scripted/demo.js', import.meta.url);
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const section = readme.match(/## Quickstart: scripted[\s\S]*?```html\n([\s\S]*?)\n```/u)?.[1] ?? '';
+  assert.ok(section.length > 0, 'README has a scripted embed snippet');
+  assert.ok(section.split('\n').length <= 40, `README scripted embed stays short (<= 40 lines, got ${section.split('\n').length})`);
+  assert.match(readme, /bin\/templates\/scripted\/demo\.js/u, 'README points to the full starter example');
+
+  const { tree, step } = await import(templatePath.href);
+  const { liveDashboardCatalog } = await import('@aceshooting/lyra-gen/catalog.js');
+  const { validateView } = await import('@aceshooting/lyra-gen');
+  const { scriptedTransport } = await import('../dist/scripted-transport.js');
+  const transport = scriptedTransport({ tree, catalog: liveDashboardCatalog, step, thinkMs: 0 });
+  assert.deepEqual(transport.choices().map(c => c.label), ['Show sales', 'Show costs']);
+
+  const collectTypes = node => [node.type, ...(node.children ?? []).flatMap(collectTypes)];
+  for (const choice of ['sales', 'costs']) {
+    const result = step({ step: choice, history: ['start', choice] });
+    assert.ok(result.reply.length > 0 && result.title.length > 0 && result.view?.root, `${choice} has reply, title and view`);
+    const validation = validateView({
+      version: '1',
+      catalog: { id: liveDashboardCatalog.id, version: liveDashboardCatalog.version },
+      surfaceId: 'lyra-live',
+      revision: 1,
+      root: result.view.root,
+    }, liveDashboardCatalog);
+    assert.equal(validation.ok, true, `${choice} view is valid: ${JSON.stringify(validation.diagnostics)}`);
+    const roles = new Set(collectTypes(result.view.root));
+    for (const required of ['board', 'metric-row', 'stat', 'panel', 'chart', 'table']) {
+      assert.ok(roles.has(required), `${choice} view includes ${required}`);
+    }
+    assert.equal(roles.has('series-chart'), false, `${choice} view uses chart without an optional peer`);
+  }
+  assert.equal(step({ step: 'start', history: ['start'] }).view, null);
+});

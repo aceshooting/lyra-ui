@@ -1,6 +1,8 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import type { CSSResult, CSSResultOrNative } from 'lit';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-histogram.js';
 // Registers the real shipped `de` catalog's `shared` and `charts` slices (a side effect, like every
 // translation module) so the "invalidates localized bucket labels" test below can switch to `de-DE`
@@ -440,3 +442,44 @@ it('preserves an explicit empty host aria-label opt-out on the builtin renderer 
   expect(plot.hasAttribute('aria-label')).to.equal(false);
   expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('Frequency');
 });
+
+for (const [name, change, bars] of [
+  ['the same bins with other counts', { values: [0, 1, 1, 1, 9, 9, 9, 9, 10] }, 5],
+  ['fewer bins than the hovered one', { bins: 2 }, 2],
+  ['no values at all', { values: [] }, 0],
+] as const) {
+  it(`shows current values under a resting pointer when annotations change together with the data: ${name}`, async () => {
+    const el = await fixture<LyraHistogram>(html`<lr-histogram without-animation bins="5" style="display: block; inline-size: 500px; block-size: 260px"
+      .values=${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]} .annotations=${[{ value: 1 }]}></lr-histogram>`);
+    await waitUntil(() => el.chart !== undefined && (el as any).annotationFeatureState === 'available', 'the annotated chart is drawn');
+    await twoFrames();
+    // What the tooltip shows, beside what the data say now.
+    const shown = (): { shown: unknown; current: unknown }[] => {
+      const chart = el.chart as any;
+      if (!chart?.tooltip?.opacity) return [];
+      return chart.tooltip.dataPoints.map((point: any) => ({
+        shown: [point.dataIndex, point.label, point.raw], current: [point.dataIndex, chart.data.labels[point.dataIndex], chart.data.datasets[0].data[point.dataIndex]],
+      }));
+    };
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    const last = (box: DOMRect, shift = 0): [number, number] => [Math.round(box.left + box.width * 0.9) + shift, Math.round(box.top + box.height / 2)];
+    try {
+      await hoverUntilMatched(canvas, 'the last bin is hovered', box => last(box));
+      await waitUntil(() => shown().length > 0, 'the tooltip shows');
+      expect((shown()[0]!.shown as unknown[])[0]).to.equal(4);
+      Object.assign(el, change, { annotations: [{ value: 2 }] });
+      await el.updateComplete;
+      await twoFrames();
+      const resting = shown();
+      for (const point of resting) expect(point.shown).to.deep.equal(point.current);
+      expect(resting.length > 0).to.equal(bars > 0);
+      for (const point of resting) expect((point.shown as number[])[0]).to.equal(bars - 1);
+      if (bars === 0) return;
+      await sendMouse({ type: 'move', position: last(canvas.getBoundingClientRect(), 1) });
+      await twoFrames();
+      expect(resting, 'a move of the pointer changes nothing').to.deep.equal(shown());
+    } finally {
+      await resetMouse();
+    }
+  });
+}

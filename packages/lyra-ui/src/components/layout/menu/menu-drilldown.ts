@@ -15,6 +15,7 @@ interface DrillMenu extends HTMLElement {
   readonly drilldown: MenuDrilldown;
   readonly renderRoot: ParentNode;
   readonly submenuLayout: LyraMenuSubmenuLayout;
+  readonly dropdownOwner: { readonly open: boolean } | null;
   requestUpdate(): void;
   readonly interactionOpen: boolean;
   coverLevel(row: LyraMenuItem): void;
@@ -25,15 +26,20 @@ interface DrillMenu extends HTMLElement {
 /** Plays the way back on the level that is shown again. */
 export const RETURNED = 'data-returned';
 
-/** Whether the submenus below `element` open in place. The root menu decides for its whole tree. */
-export function drillsDown(element: Element): boolean {
+/** The outermost menu around `element`, or `element` itself. */
+export function rootMenu(element: Element): DrillMenu | undefined {
   let root: DrillMenu | undefined;
   for (let node: Element | null = element; node; node = composedParentElement(node)) {
     if (node.localName !== tag('menu')) continue;
     root = node as DrillMenu;
     if (!node.hasAttribute('data-submenu')) break;
   }
-  return root?.submenuLayout === 'drilldown';
+  return root;
+}
+
+/** Whether the submenus below `element` open in place. The root menu decides for its whole tree. */
+export function drillsDown(element: Element): boolean {
+  return rootMenu(element)?.submenuLayout === 'drilldown';
 }
 
 function enclosingMenu(element: Element): DrillMenu | undefined {
@@ -42,7 +48,7 @@ function enclosingMenu(element: Element): DrillMenu | undefined {
   return (node as DrillMenu | null) ?? undefined;
 }
 
-/** One menu's place in a drilldown: the level it covers, and the level that covers it. */
+/** One menu's place among open submenus: the level above it, and in a drilldown the one that covers it. */
 export class MenuDrilldown {
   /** Whether this menu, as an open submenu, covers the level of its row. */
   active = false;
@@ -57,9 +63,20 @@ export class MenuDrilldown {
     return this.child !== undefined;
   }
 
+  /** Whether the level above stays open, so that it can take the focus of a submenu that goes. */
+  get parentStaysOpen(): boolean {
+    return this.parent?.interactionOpen === true && rootMenu(this.parent)?.dropdownOwner?.open !== false;
+  }
+
+  /** Whether the row of this open submenu is no longer in the menu that it was opened from. A row that
+   *  moved is connected again by the time it hears of its removal. */
+  get rowLeft(): boolean {
+    return this.row !== undefined && !(this.row.isConnected && composedContains(this.parent!, this.row));
+  }
+
   /** Whether closing this level shows the one that it covers, so that focus goes back to its row. */
   get returnsToParent(): boolean {
-    return this.active && this.parent?.interactionOpen === true;
+    return this.active && this.parentStaysOpen;
   }
 
   /** The first row of a covering level, which leads one level up. */
@@ -70,11 +87,11 @@ export class MenuDrilldown {
   /** Decides the layout as the submenu of `row` opens, and returns where focus goes. */
   enter(row: LyraMenuItem, focus: MenuFocusTarget): MenuFocusTarget {
     this.active = drillsDown(row);
-    const parent = this.active ? enclosingMenu(row) : undefined;
-    if (!parent) return focus;
-    const level = parent.drilldown;
+    const parent = enclosingMenu(row);
     this.parent = parent;
-    this.row = row;
+    this.row = parent && row;
+    if (!this.active || !parent) return focus;
+    const level = parent.drilldown;
     parent.coverLevel(row);
     // Focus must not stay on a row that is about to be covered.
     const focused = activeFocusFromHost(parent, safeDeepActiveElement);
@@ -111,11 +128,17 @@ export class MenuDrilldown {
     }
   }
 
-  /** After a level with focus was removed, focus goes to its row in the nearest level that is left. */
+  /** After an open submenu with focus was removed, in either layout, focus goes to its row. Of several
+   *  levels that were removed together, each held the focus, and only the first one has a menu left. */
   recoverFocus(): void {
-    let level: MenuDrilldown = this;
-    while (level.parent && !level.parent.isConnected) level = level.parent.drilldown;
-    level.parent?.returnFocusNear(level.row!);
+    if (this.parent?.isConnected) this.parent.returnFocusNear(this.row!);
+  }
+
+  /** Forgets the level above: this menu can be used in another place next. */
+  release(): void {
+    this.active = false;
+    this.parent = undefined;
+    this.row = undefined;
   }
 
   /** `name` localizes the accessible name; `fallback` stands for a row without any name. */

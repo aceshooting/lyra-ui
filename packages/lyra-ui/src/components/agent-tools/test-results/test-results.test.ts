@@ -122,9 +122,8 @@ describe('lr-test-results', () => {
     ).to.include('Échec');
     const decorativeStatusGlyphs = [...el.shadowRoot!.querySelectorAll<HTMLElement>(
       '[part="test-status"] > [aria-hidden="true"]',
-    )].map((node) => node.textContent?.trim() ?? '');
-    expect(decorativeStatusGlyphs).to.deep.equal(['✓', '×', '–']);
-    expect(decorativeStatusGlyphs.join('')).not.to.match(/[PFS]/);
+    )].map((node) => node.querySelector('svg')!.innerHTML.replace(/<!--.*?-->/g, ''));
+    expect(new Set(decorativeStatusGlyphs).size, 'a different icon for each status').to.equal(3);
     // The failed test's toggle keeps the constant localized "details" text in both states.
     expect(
       el.shadowRoot!

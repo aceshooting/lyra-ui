@@ -177,8 +177,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Ahụghị akụkụ a n’ime akwụkwọ a.',
   highlightWithLabel: 'Ihe pụtara ìhè: {label}',
   highlightOfTotal: 'Ihe pụtara ìhè {index} n’ime {total}',
-  tokensIn: 'Token ndị e tinyere',
-  tokensOut: 'Token ndị e wepụtara',
   duration: 'Ogologo oge',
   comparePanel: 'Ntụnyere',
   treeNodeMoved: 'Ebugara {label} n’ọnọdụ {index} n’ime {total}',

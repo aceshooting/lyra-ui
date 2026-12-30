@@ -1,3 +1,4 @@
+import { supportsAdoptingStyleSheets, type CSSResult, type ReactiveElement } from 'lit';
 import { HOST_PREFERENCE_TOKEN_CSS } from './host-preference-tokens.generated.js';
 
 const HOST_PREFERENCE_QUERY =
@@ -28,20 +29,29 @@ function queryPreferences(view: Window): MediaQueryList | undefined {
   return typeof view.matchMedia === 'function' ? view.matchMedia(HOST_PREFERENCE_QUERY) : undefined;
 }
 
-/** Adopts the document's shared preference sheet, created on first use, directly after `hostTokens`. */
+/** The document's shared preference sheet, created on first use. */
+function preferenceSheet(state: DocumentPreferenceState, view: Window & typeof globalThis): CSSStyleSheet {
+  if (!state.sheet) {
+    const sheet = new view.CSSStyleSheet();
+    sheet.replaceSync(HOST_PREFERENCE_TOKEN_CSS);
+    ownedSheets.add(sheet);
+    state.sheet = sheet;
+  }
+  return state.sheet;
+}
+
+/** The sheets of a root with the preference sheet directly after `hostTokens`. */
+const withPreferences = (sheets: readonly CSSStyleSheet[], sheet: CSSStyleSheet): CSSStyleSheet[] =>
+  [...sheets.slice(0, 1), sheet, ...sheets.slice(1)];
+
+/** Adopts the document's shared preference sheet directly after `hostTokens`. */
 function adoptPreferenceSheet(root: ShadowRoot, doc: Document, state: DocumentPreferenceState): void {
   const view = doc.defaultView as (Window & typeof globalThis) | null;
   if (!view || !('adoptedStyleSheets' in root)) return;
   try {
-    let sheet = state.sheet;
-    if (!sheet) {
-      sheet = new view.CSSStyleSheet();
-      sheet.replaceSync(HOST_PREFERENCE_TOKEN_CSS);
-      ownedSheets.add(sheet);
-      state.sheet = sheet;
-    }
+    const sheet = preferenceSheet(state, view);
     const current = root.adoptedStyleSheets;
-    if (!current.includes(sheet)) root.adoptedStyleSheets = [...current.slice(0, 1), sheet, ...current.slice(1)];
+    if (!current.includes(sheet)) root.adoptedStyleSheets = withPreferences(current, sheet);
   } catch {
     // A cross-realm rejection during an in-flight document move is repaired on adoption.
   }
@@ -106,6 +116,29 @@ export function ensureHostPreferenceTokens(
   // The document's one live query list: this runs for every root.
   state.active ||= state.mql?.matches === true;
   if (state.active) adoptPreferenceSheet(root, doc, state);
+}
+
+/**
+ * Creates a component's shadow root with the preference arms among its first sheets while one of
+ * them matches, because every further assignment makes the browser work out the root's styles again.
+ * Returns `undefined` when the usual creation applies.
+ *
+ * @internal
+ */
+export function attachPreferredRoot(host: ReactiveElement): ShadowRoot | undefined {
+  const { elementStyles, shadowRootOptions } = host.constructor as typeof ReactiveElement;
+  const doc = host.ownerDocument;
+  // Another document's root cannot take the component's sheets.
+  if (!supportsAdoptingStyleSheets || !doc || doc !== globalThis.document || host.shadowRoot ||
+      shadowRootOptions.mode !== 'open') return undefined;
+  const state = getDocState(doc);
+  if (!state || !(state.active ||= state.mql?.matches === true)) return undefined;
+  const root = host.attachShadow(shadowRootOptions);
+  root.adoptedStyleSheets = withPreferences(
+    elementStyles.map(style => (style as CSSResult).styleSheet ?? (style as CSSStyleSheet)),
+    preferenceSheet(state, window),
+  );
+  return root;
 }
 
 /**

@@ -885,7 +885,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 684,
+              "line": 674,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18324,7 +18324,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 532,
+              "line": 526,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22710,7 +22710,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 516,
+              "line": 520,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56088,6 +56088,7 @@
           "src/components/forms/radio/radio-button.test.ts",
           "src/components/forms/radio/radio-contracts.test.ts",
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
+          "src/components/forms/radio/radio-first-display-work.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
           "src/components/forms/radio/radio-late-definition.test.ts",
@@ -56288,6 +56289,7 @@
           "src/components/forms/radio/radio-button.test.ts",
           "src/components/forms/radio/radio-contracts.test.ts",
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
+          "src/components/forms/radio/radio-first-display-work.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
           "src/components/forms/radio/radio-late-definition.test.ts",
@@ -56488,6 +56490,7 @@
           "src/components/forms/radio/radio-button.test.ts",
           "src/components/forms/radio/radio-contracts.test.ts",
           "src/components/forms/radio/radio-fieldset-and-restore.test.ts",
+          "src/components/forms/radio/radio-first-display-work.test.ts",
           "src/components/forms/radio/radio-form-lifecycle.test.ts",
           "src/components/forms/radio/radio-hardening.test.ts",
           "src/components/forms/radio/radio-late-definition.test.ts",
@@ -68314,7 +68317,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 273,
+              "line": 278,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68609,7 +68612,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 273,
+              "line": 278,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68827,7 +68830,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 273,
+              "line": 278,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69941,7 +69944,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 1007,
+              "line": 1014,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70135,7 +70138,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/test-results/test-results.class.ts",
-              "line": 560,
+              "line": 553,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -80590,7 +80593,7 @@
           "evidence": [
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.class.ts",
-              "line": 513,
+              "line": 514,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

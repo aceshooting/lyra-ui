@@ -30,6 +30,7 @@ import type { LyraTab } from './tab.class.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import {
+  isDisabledTab,
   isInertChild,
   TabGroupProjectionController,
   type TabDef,
@@ -737,15 +738,15 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
    *  no `panel`/`disabled` properties yet, so its attributes stand in for them. */
   private isLiveTab(tab: TabDef): boolean {
     const { element } = tab;
-    return this.isConnected && element.parentNode === this && this.panelOf(element) === tab.panel && !this.isDisabledTab(element);
+    return this.isConnected && element.parentNode === this && this.panelOf(element) === tab.panel && !this.isUnavailableTab(element);
   }
 
   private panelOf(element: Element & { panel?: unknown }): string {
     return typeof element.panel === 'string' ? element.panel : (element.getAttribute('panel') ?? '');
   }
 
-  private isDisabledTab(element: Element & { disabled?: unknown }): boolean {
-    return element.disabled === true || element.hasAttribute('disabled') || isInertChild(element);
+  private isUnavailableTab(element: Element & { disabled?: unknown }): boolean {
+    return isDisabledTab(element) || isInertChild(element);
   }
 
   /** Whether `tab` still holds the selection a just-committed switch gave it. */
@@ -799,7 +800,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   /** A tab whose element is there but not listed yet. Selection waits while the group reads it. */
   private addedTab(panel: string): TabDef | undefined {
     const element = panel && [...this.children].find((child) => child.localName === tag('tab') && this.panelOf(child) === panel);
-    if (!element || this.isDisabledTab(element)) return undefined;
+    if (!element || this.isUnavailableTab(element)) return undefined;
     if (this.isConnected) this.updateBrowserDerivedState(this.syncTabs);
     return {
       slotName: panel, panelSlot: panel, panel, label: panel, href: null,
@@ -809,7 +810,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   /** Show the panel named by an enabled, non-inert `<lr-tab panel>`, including a hidden tab. */
   show(panel: string): void {
-    const tab = this.tabs.find((candidate) => candidate.slotName === panel) ?? this.addedTab(panel);
+    const tab = this.tabs.find((candidate) =>
+      candidate.slotName === panel && this.isLiveTab(candidate) && this.projection.canSelect(candidate)
+    ) ?? this.addedTab(panel);
     if (tab) this.selectTab(tab);
   }
 

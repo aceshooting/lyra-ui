@@ -72,6 +72,8 @@ export const styles = css`
     flex: 0 0 auto;
     font-size: var(--lr-font-size-xs);
   }
+  /* Lowered from the baseline to the middle of the letters. */
+  [part='test-status'] svg { vertical-align: calc(var(--lr-size-1em) * -0.2); }
   [part='test-status'] lr-spinner {
     --lr-spinner-size: var(--lr-test-results-spinner-size, var(--lr-size-1em));
   }

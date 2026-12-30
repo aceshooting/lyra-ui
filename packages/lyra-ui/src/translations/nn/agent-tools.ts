@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Hentar',
   spanKindEmbedding: 'Innbygging',
   spanKindOther: 'Anna',
+  tokensIn: 'Inndatatoken',
+  tokensOut: 'Utdatatoken',
   cost: 'Kostnad',
   spanWaterfall: 'Tidslinje for spenn',
   spanStartedAtOffset: 'starta ved +{value}',

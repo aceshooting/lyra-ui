@@ -124,12 +124,20 @@ export function argumentRanges(text, open) {
   return [open, ...commas].map((from, index) => [from + 1, commas[index] ?? close]);
 }
 
-/** The keys of the object literal between `start` and `end`, without computed keys and spreads. */
-export function objectKeys(text, start, end) {
+/** The top-level keys of the object literal between `start` and `end`, with their source offsets. */
+export function objectKeyOffsets(text, start, end) {
   const [from] = unwrappedRange(text, start, end);
   if (text[from] !== '{') return [];
   return argumentRanges(text, from).flatMap(([first, last]) => {
-    const entry = text.slice(...trimmed(text, first, last));
-    return /^(?:async\s+)?(['"]?)([\w$-]+)\1\s*(?:[:(]|$)/.exec(entry)?.[2] ?? [];
+    const [keyStart, keyEnd] = trimmed(text, first, last);
+    const match = /^(?:async\s+)?(['"]?)([\w$-]+)\1\s*(?:[:(,]|$)/.exec(text.slice(keyStart, keyEnd));
+    if (!match) return [];
+    const offset = keyStart + match[0].indexOf(match[2]);
+    return [{ key: match[2], offset }];
   });
+}
+
+/** The keys of the object literal between `start` and `end`, without computed keys and spreads. */
+export function objectKeys(text, start, end) {
+  return objectKeyOffsets(text, start, end).map(({ key }) => key);
 }

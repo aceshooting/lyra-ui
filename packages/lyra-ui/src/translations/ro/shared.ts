@@ -189,8 +189,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Pasajul nu a fost găsit în acest document.',
   highlightWithLabel: 'Evidențiere: {label}',
   highlightOfTotal: 'Evidențierea {index} din {total}',
-  tokensIn: 'Tokenuri intrare',
-  tokensOut: 'Tokenuri ieșire',
   duration: 'Durată',
   comparePanel: 'Comparație',
   treeNodeMoved: '{label} deplasat la poziția {index} din {total}',

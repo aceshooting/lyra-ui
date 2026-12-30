@@ -205,8 +205,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Níor aimsíodh an sliocht sa doiciméad seo.',
   highlightWithLabel: 'Aibhsiú: {label}',
   highlightOfTotal: 'Aibhsiú {index} as {total}',
-  tokensIn: 'Comharthaí isteach',
-  tokensOut: 'Comharthaí amach',
   duration: 'Fad',
   comparePanel: 'Comparáid',
   treeNodeMoved: 'Bogadh {label} go dtí ionad {index} as {total}',

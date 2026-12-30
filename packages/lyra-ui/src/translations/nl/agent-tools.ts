@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Ophaalproces',
   spanKindEmbedding: 'Embedding',
   spanKindOther: 'Overig',
+  tokensIn: 'Invoertokens',
+  tokensOut: 'Uitvoertokens',
   cost: 'Kosten',
   spanWaterfall: 'Spantijdlijn',
   spanStartedAtOffset: 'gestart na +{value}',

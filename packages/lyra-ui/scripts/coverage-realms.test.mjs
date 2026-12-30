@@ -227,6 +227,34 @@ test('missing callback branches still inherit execution within that callback', (
   }
 });
 
+test('session assembly copies one session at a time, because all together can exceed the longest string', (t) => {
+  const { stringify } = JSON;
+  const copied = [];
+  t.mock.method(JSON, 'stringify', (value) => {
+    copied.push(value);
+    return stringify(value);
+  });
+  const coverages = ['/a.ts', '/b.ts'].map((path) => ({
+    [path]: { path, statementMap: {}, s: {}, fnMap: {}, f: {}, branchMap: {}, b: {} },
+  }));
+  const { coverageMap } = getTestCoverage(coverages.map((testCoverage) => ({ testCoverage })), {});
+  assert.deepEqual(copied, coverages);
+  assert.deepEqual(coverageMap.files(), ['/a.ts', '/b.ts']);
+});
+
+test('a runner that stops with an error exits only after the terminal printed it', async (t) => {
+  const { TestRunner } = runnerRequire('@web/test-runner-core');
+  const order = [];
+  t.mock.method(console, 'error', (message) => {
+    if (message instanceof Error) setTimeout(() => order.push('printed'), 0);
+  });
+  await TestRunner.prototype.stop.call({
+    browsers: [], config: {}, scheduler: { stop() {} }, server: { stop: async () => {} },
+    emit: (name) => order.push(name),
+  }, new Error('no report'));
+  assert.deepEqual(order, ['printed', 'stopped']);
+});
+
 test('session assembly preserves exact V8 counters after a long source line', async (t) => {
   const filename = '/fixture/long-source-line.js';
   const url = 'https://coverage.test/long-source-line.js';

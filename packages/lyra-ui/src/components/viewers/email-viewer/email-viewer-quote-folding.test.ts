@@ -6,7 +6,7 @@ import "../../lr-email-viewer.js";
 import type { LyraEmailViewer } from "../../lr-email-viewer.js";
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { SAMPLE_EML, QUOTED_TEXT_EML, stubFetch, LOAD_WAIT, untilRendered } from '../../../../test/email-viewer-fixtures.js';
+import { SAMPLE_EML, QUOTED_TEXT_EML, TEXT_EML, stubFetch, LOAD_WAIT, untilRendered } from '../../../../test/email-viewer-fixtures.js';
 
 expectDevWarning('lyra-dompurify-unavailable');
 expectDevWarning('lyra-email-viewer-postal-mime-unavailable');
@@ -625,6 +625,25 @@ describe("styling", () => {
       );
     } finally {
       await resetMouse();
+      restore();
+    }
+  });
+});
+
+describe('a search right after a new message', () => {
+  it('keeps the query for the new message when only the former one has it in a folded quote', async () => {
+    let restore = stubFetch(QUOTED_TEXT_EML);
+    const el = await fixture<LyraEmailViewer>(html`<lr-email-viewer fold-quotes src="https://example.test/message.eml"></lr-email-viewer>`);
+    try {
+      await untilRendered(el, '[part="quote-toggle"]');
+      restore();
+      restore = stubFetch(TEXT_EML);
+      el.src = 'https://example.test/next.eml';
+      expect(await el.search('noon')).to.equal(0);
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="body"]')?.textContent?.includes('See you at noon') === true, 'the new message', LOAD_WAIT);
+      await el.updateComplete;
+      expect(await el.searchNext()).to.equal(true);
+    } finally {
       restore();
     }
   });

@@ -173,8 +173,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'ဤစာတမ်းတွင် ထိုစာပိုဒ်ကို မတွေ့ပါ။',
   highlightWithLabel: 'အသားပေးချက်: {label}',
   highlightOfTotal: 'အသားပေးချက် {total} ခုအနက် {index} ခုမြောက်',
-  tokensIn: 'အဝင် တိုကင်များ',
-  tokensOut: 'အထွက် တိုကင်များ',
   duration: 'ကြာချိန်',
   comparePanel: 'နှိုင်းယှဉ်ချက်',
   treeNodeMoved: '{label} ကို {total} ခုအနက် {index} နေရာသို့ ရွှေ့လိုက်သည်',

@@ -7,7 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { chevronIcon } from '../../../internal/icons.js';
+import { backspaceIcon, chevronIcon } from '../../../internal/icons.js';
 import {
   blankNumberConverter, literalSetConverter, trueDefaultBooleanConverter,
   declaredDefaultConverter,
@@ -23,7 +23,7 @@ import { buildKeypadCssText } from './keypad.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles as numberInputStyles } from './number-input.styles.js';
-import { KEYPAD_BACKSPACE_GLYPH, KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
+import { KEYPAD_DIGIT_ROWS, renderKeypad } from './keypad.js';
 import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import { isBarredFromValidation, isEditEcho } from '../../../internal/form-associated.js';
@@ -585,7 +585,7 @@ export class LyraNumberInput extends LyraInputShared {
       {
         label: this.keypadLabel,
         output: this.keypadText(this.keypadSession?.text ?? this.value),
-        keys: [...keys, { key: 'backspace', text: KEYPAD_BACKSPACE_GLYPH, name: this.localize('kbdBackspaceWord') }],
+        keys: [...keys, { key: 'backspace', text: backspaceIcon(), name: this.localize('kbdBackspaceWord') }],
         actions: [
           { key: 'cancel', text: this.localize('cancel'), disabled: !this.keypadSession },
           { key: 'apply', text: this.localize('periodPickerApply'), disabled: !this.keypadSession },

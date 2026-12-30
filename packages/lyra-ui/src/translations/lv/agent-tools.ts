@@ -162,6 +162,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Izguvējs',
   spanKindEmbedding: 'Iegulšana',
   spanKindOther: 'Cits',
+  tokensIn: 'Ievades marķieri',
+  tokensOut: 'Izvades marķieri',
   cost: 'Izmaksas',
   spanWaterfall: 'Posmu laika skala',
   spanStartedAtOffset: 'sākts +{value}',

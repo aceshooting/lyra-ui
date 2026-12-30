@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Іздеуші',
   spanKindEmbedding: 'Эмбеддинг',
   spanKindOther: 'Басқа',
+  tokensIn: 'Кіріс токендері',
+  tokensOut: 'Шығыс токендері',
   cost: 'Құны',
   spanWaterfall: 'Аралықтар уақыт шкаласы',
   spanStartedAtOffset: 'басталуы: +{value}',

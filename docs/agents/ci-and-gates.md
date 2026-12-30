@@ -270,7 +270,9 @@ along real data dependencies, so a red check names the phase to reproduce:
    471 s for one shard on two runs, and container initialization (the image pull) occasionally
    takes minutes instead of 20 s.
    Each worker runs one browser file at a time (determinism); only workers run concurrently. Each
-   shard also bounds its browser sessions to 140 files and merges their raw reports. Local
+   shard also bounds its browser sessions to 140 files and merges their raw reports. A session whose
+   browser died without leaving a `junit.xml` runs once more in two halves, with a warning in the log;
+   a session with a report is never repeated. Local
    `pnpm --filter @aceshooting/lyra-ui test:coverage` stays complete and sequential (all ten shards,
    merge, cleanup); `scripts/ci.sh` and `scripts/test.sh` use that default. This is the one run of
    lyra-ui's own Chromium suite in push CI. Browser lanes use the Playwright image pinned in the

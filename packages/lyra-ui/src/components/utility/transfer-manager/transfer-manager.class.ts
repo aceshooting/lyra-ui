@@ -14,7 +14,7 @@ import { eventCollectionSupport } from '../../../internal/collection-snapshot.js
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
-import { closeIcon, pauseIcon, playIcon, retryIcon, trashIcon } from '../../../internal/icons.js';
+import { chevronIcon, closeIcon, pauseIcon, playIcon, retryIcon, trashIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
@@ -645,7 +645,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     return html`<section part="base" aria-label=${label}><div part="header"><button part="disclosure" type="button" aria-expanded=${String(!this.collapsed)}
       aria-controls="panel" aria-description=${action}
       @click=${() => { this.collapsed = !this.collapsed; }}
-    ><span aria-hidden="true">${this.collapsed ? '▾' : '▴'}</span>${bdi(countLabel)}${
+    ><span class="chevron" aria-hidden="true">${chevronIcon()}</span>${bdi(countLabel)}${
       // The single space keeps the count and percentage separate words in the accessible name; the
       // flex gap already separates them visually, so it never renders.
       percent === undefined ? nothing : html` <span>${bdi(percent)}</span>`

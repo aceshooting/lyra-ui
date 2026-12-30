@@ -158,6 +158,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Pengambil',
   spanKindEmbedding: 'Embedding',
   spanKindOther: 'Lain-lain',
+  tokensIn: 'Token masuk',
+  tokensOut: 'Token keluar',
   cost: 'Kos',
   spanWaterfall: 'Garis masa span',
   spanStartedAtOffset: 'bermula pada +{value}',

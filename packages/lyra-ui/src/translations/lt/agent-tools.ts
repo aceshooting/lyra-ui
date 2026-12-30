@@ -164,6 +164,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Paieškos komponentas',
   spanKindEmbedding: 'Įterptinis vektorius',
   spanKindOther: 'Kita',
+  tokensIn: 'Įvesties žetonai',
+  tokensOut: 'Išvesties žetonai',
   cost: 'Kaina',
   spanWaterfall: 'Intervalų laiko juosta',
   spanStartedAtOffset: 'pradėta +{value}',

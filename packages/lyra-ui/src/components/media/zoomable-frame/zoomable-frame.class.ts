@@ -17,6 +17,7 @@ import { styles } from './zoomable-frame.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
+import { minusIcon, plusIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_zoomableFrameLabel } from '../../../internal/default-strings/media.generated.js';
@@ -973,14 +974,14 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
         aria-label=${this.localize('zoomOut')}
         ?disabled=${this.isZoomOutDisabled()}
         @click=${this.onZoomOutClick}
-      ><span aria-hidden="true" inert><slot name="zoom-out-icon">−</slot></span></button>
+      ><span aria-hidden="true" inert><slot name="zoom-out-icon">${minusIcon()}</slot></span></button>
       <button
         part="zoom-in-button"
         type="button"
         aria-label=${this.localize('zoomIn')}
         ?disabled=${this.isZoomInDisabled()}
         @click=${this.onZoomInClick}
-      ><span aria-hidden="true" inert><slot name="zoom-in-icon">+</slot></span></button>
+      ><span aria-hidden="true" inert><slot name="zoom-in-icon">${plusIcon()}</slot></span></button>
     </div>`;
   }
 

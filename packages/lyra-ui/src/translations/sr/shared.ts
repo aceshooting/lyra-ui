@@ -189,8 +189,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Одломак није пронађен у овом документу.',
   highlightWithLabel: 'Истакнуто: {label}',
   highlightOfTotal: 'Истакнуто {index} од {total}',
-  tokensIn: 'Улазни токени',
-  tokensOut: 'Излазни токени',
   duration: 'Трајање',
   comparePanel: 'Поређење',
   treeNodeMoved: 'Премештено: {label}, на позицију {index} од {total}',

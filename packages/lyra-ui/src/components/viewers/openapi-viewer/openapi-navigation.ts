@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit';
 import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
+import { minusIcon, plusIcon } from '../../../internal/icons.js';
 import type { OpenapiViewContext } from './openapi-context.js';
 import { operationKey, stringField, type Operation } from './openapi-reference.js';
 
@@ -32,7 +33,7 @@ export function renderNavigation(context: OpenapiViewContext, model: NavigationM
             @click=${() => model.onTag(group)}>${label(group)}</button><button type="button" part="nav-toggle"
             aria-expanded=${String(expanded)} aria-controls=${expanded ? `navigation-group-${index}` : nothing}
             aria-label=${context.localize('openapiViewerTagOperations', undefined, { tag: label(group) })}
-            @click=${() => model.onToggleGroup(group)}><span aria-hidden="true">${expanded ? '−' : '+'}</span></button></div>
+            @click=${() => model.onToggleGroup(group)}><span aria-hidden="true">${expanded ? minusIcon() : plusIcon()}</span></button></div>
           ${expanded ? html`<ul id=${`navigation-group-${index}`}>${items.map(item => {
             const key = operationKey(item);
             return html`<li><button type="button" part="nav-operation" aria-current=${key === model.activeOperation ? 'true' : nothing}

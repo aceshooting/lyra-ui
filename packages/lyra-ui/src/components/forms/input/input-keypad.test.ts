@@ -9,6 +9,7 @@ function keys(el: LyraInput): HTMLButtonElement[] {
   return Array.from(el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="keypad-key"]'));
 }
 
+/** The delete key shows an icon, so it is the one digit-pad key without text. */
 function key(el: LyraInput, text: string): HTMLButtonElement {
   return keys(el).find(button => button.textContent?.trim() === text)!;
 }
@@ -114,7 +115,7 @@ it('inserts digits at the caret of a free-text field and keeps form value and ev
   el.addEventListener('change', () => events.push('change'));
   el.addEventListener('lr-change', event => events.push(`lr-change:${event.detail.value}`));
   expect(keys(el).map(button => button.textContent!.trim())).to.deep.equal(
-    ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '⌫'],
+    ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', ''],
   );
   key(el, '1').click();
   key(el, '2').click();
@@ -134,7 +135,7 @@ it('inserts digits at the caret of a free-text field and keeps form value and ev
   // A selection is replaced; backspace removes the character before the caret.
   el.setSelectionRange(3, 5);
   key(el, '9').click();
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(el.value).to.equal('R3O');
   expect(el.input!.value).to.equal('R3O');
@@ -149,12 +150,12 @@ it('activates keys from the keyboard and localizes the group and backspace names
   const el = await fixture<LyraInput>(html`<lr-input keypad label="Cod fiscal" value="7"
     .strings=${{ kbdBackspaceWord: 'Șterge' }}></lr-input>`);
   expect(el.shadowRoot!.querySelector('[part="keypad"]')!.getAttribute('aria-label')).to.equal('Cod fiscal');
-  expect(key(el, '⌫').getAttribute('aria-label')).to.equal('Șterge');
+  expect(key(el, '').getAttribute('aria-label')).to.equal('Șterge');
   await focusByKeyboard(key(el, '5'));
   await sendKeys({ press: 'Enter' });
   expect(el.value).to.equal('75');
   const fallback = await fixture<LyraInput>(html`<lr-input keypad aria-label="Search"></lr-input>`);
-  expect(key(fallback, '⌫').getAttribute('aria-label')).to.equal('Backspace');
+  expect(key(fallback, '').getAttribute('aria-label')).to.equal('Backspace');
   expect(fallback.shadowRoot!.querySelector('[part="keypad"]')!.getAttribute('aria-label')).to.equal('Search');
 });
 
@@ -162,7 +163,7 @@ it('respects maxlength, validity, disabled, readonly, veto and form reset', asyn
   const form = await fixture<HTMLFormElement>(html`<form><lr-input keypad name="id" label="ID" value="A1"
     maxlength="3" pattern="[A-Z][0-9]+"></lr-input></form>`);
   const el = form.querySelector('lr-input')!;
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(el.value).to.equal('A');
   expect(el.validity.patternMismatch).to.equal(true);
@@ -173,12 +174,12 @@ it('respects maxlength, validity, disabled, readonly, veto and form reset', asyn
   expect(el.value).to.equal('A23');
   expect(el.validity.valid).to.equal(true);
   el.addEventListener('lr-change-request', event => event.preventDefault(), { once: true });
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(el.value).to.equal('A23');
   el.readonly = true;
   await el.updateComplete;
-  expect(key(el, '⌫').disabled).to.equal(true);
+  expect(key(el, '').disabled).to.equal(true);
   el.readonly = false;
   el.disabled = true;
   await el.updateComplete;
@@ -195,10 +196,10 @@ it('backspace at the start is inert and never splits a surrogate pair', async ()
   let edits = 0;
   el.addEventListener('lr-input', () => edits++);
   el.setSelectionRange(0, 0);
-  key(el, '⌫').click();
+  key(el, '').click();
   expect(edits).to.equal(0);
   el.setSelectionRange(3, 3);
-  key(el, '⌫').click();
+  key(el, '').click();
   expect(el.value).to.equal('a');
 });
 
@@ -219,7 +220,7 @@ it('backspace deletes a whole selection, not just the character before the caret
   const types: string[] = [];
   el.addEventListener('input', event => types.push((event as InputEvent).inputType));
   el.setSelectionRange(2, 5);
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(el.value).to.equal('AB4');
   expect(el.selectionStart).to.equal(2);
@@ -284,12 +285,12 @@ it('buffers staged keypad edits into a live readout until Apply commits once and
   expect(output().textContent).to.equal('RO');
   expect(key(el, 'Aplică').disabled).to.equal(true);
   expect(key(el, 'Renunță').disabled).to.equal(true);
-  expect(key(el, '⌫').getAttribute('aria-label')).to.equal('Șterge');
+  expect(key(el, '').getAttribute('aria-label')).to.equal('Șterge');
 
   // Digit and backspace taps update only the readout and polite announcement without mutating value or emitting events.
   key(el, '1').click();
   key(el, '2').click();
-  key(el, '⌫').click();
+  key(el, '').click();
   key(el, '3').click();
   await el.updateComplete;
   expect(output().textContent).to.equal('RO13');
@@ -391,14 +392,14 @@ it('handles staged caret insertion, selection replacement, maxlength, surrogate 
 
   // Caret at 0: backspace is inert and does not start a draft.
   el.setSelectionRange(0, 0);
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(key(el, 'Apply').disabled).to.equal(true);
 
   // Backspace removes whole surrogate pair; applying an unchanged draft emits nothing.
   el.setSelectionRange(3, 3);
   key(el, '1').click();
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(output().textContent).to.equal('a😀');
   expect(key(el, 'Apply').disabled).to.equal(false);
@@ -408,8 +409,8 @@ it('handles staged caret insertion, selection replacement, maxlength, surrogate 
 
   // Delete surrogate pair and apply empty draft.
   el.setSelectionRange(3, 3);
-  key(el, '⌫').click();
-  key(el, '⌫').click();
+  key(el, '').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(output().textContent).to.equal('');
   key(el, 'Apply').click();
@@ -421,7 +422,7 @@ it('handles staged caret insertion, selection replacement, maxlength, surrogate 
   el.value = 'AB12';
   await el.updateComplete;
   el.setSelectionRange(1, 3);
-  key(el, '⌫').click();
+  key(el, '').click();
   await el.updateComplete;
   expect(output().textContent).to.equal('A2');
   key(el, 'Apply').click();

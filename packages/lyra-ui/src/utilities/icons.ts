@@ -11,6 +11,7 @@ export {
   fileIcon,
   folderIcon,
   pauseIcon,
+  pencilIcon,
   playIcon,
   spinnerIcon,
 } from '../internal/icons.js';

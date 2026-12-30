@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Kutaan kun dokumantii kana keessatti hin argamne.',
   highlightWithLabel: 'Iddoo halluu itti dabalame: {label}',
   highlightOfTotal: 'Calaqqisa {index} / {total}',
-  tokensIn: 'Tokkenota galan',
-  tokensOut: 'Tokkenota bahan',
   duration: 'Turtii',
   comparePanel: 'Walbira qabuu',
   treeNodeMoved: '{label} gara iddoo {index} / {total}tti socho\'e',

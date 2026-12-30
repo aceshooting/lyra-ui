@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Moluki',
   spanKindEmbedding: 'Kosala embedding',
   spanKindOther: 'Mosusu',
+  tokensIn: 'Ba token oyo ekoti',
+  tokensOut: 'Ba token oyo ebimi',
   cost: 'Coût',
   spanWaterfall: 'Calendrier ya span',
   spanStartedAtOffset: 'ebandaki na +{value}',

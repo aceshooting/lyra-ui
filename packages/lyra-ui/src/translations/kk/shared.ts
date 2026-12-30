@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Бұл құжатта үзінді табылмады.',
   highlightWithLabel: 'Белгі: {label}',
   highlightOfTotal: 'Белгі {index}, барлығы {total}',
-  tokensIn: 'Кіріс токендері',
-  tokensOut: 'Шығыс токендері',
   duration: 'Ұзақтығы',
   comparePanel: 'Салыстыру',
   treeNodeMoved: '{label} жылжытылды: орын {index}, барлығы {total}',

@@ -260,6 +260,32 @@ for (const count of [20, 200]) {
       }
     });
 
+    it('keeps focus in the same row without scrolling when its checkbox is removed out of view', async () => {
+      const grid = await gridWith(count, columnsOf());
+      const control = cellAt(grid, 6, 'name').closest('[part~="row"]')!.querySelector('input')!;
+      await focusByKeyboard(control);
+      bodyOf(grid).scrollTop = 2400;
+      await settle(grid);
+      const top = bodyOf(grid).scrollTop;
+      expect(grid.shadowRoot!.activeElement === control, 'before removal').to.equal(true);
+      grid.selectable = 'none';
+      await settle(grid);
+      expect(placeOf(grid.shadowRoot!.activeElement)).to.equal('6/name');
+      expect(bodyOf(grid).scrollTop).to.equal(top);
+    });
+
+    it('leaves focus on the cell when the next column reuses the same button', async () => {
+      const formatter = (value: unknown) => html`<button type="button">${String(value)}</button>`;
+      const grid = await gridWith(count, columnsOf().map((column) =>
+        column.id === 'site' || column.id === 'status' ? { ...column, formatter } : column));
+      await focusByKeyboard(cellAt(grid, 2, 'site').querySelector('button')!);
+      grid.toggleColumn('site', false);
+      await settle(grid);
+      const active = grid.shadowRoot!.activeElement;
+      expect(placeOf(active)).to.equal('2/status');
+      expect(active?.getAttribute('tabindex')).to.equal('0');
+    });
+
     it('does not move the focus to the row checkbox when an editor closes', async () => {
       const grid = await gridWith(count, columnsOf());
       grid.editable = true;

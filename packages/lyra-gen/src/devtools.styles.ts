@@ -95,7 +95,9 @@ export const styles = css`
   [role='treeitem']:focus-visible > [part~='tree-row'] { outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width)); }
   /* The twisty toggles on pointer activation, so it takes a full hit area rather than its glyph width. */
   [part='twisty'] { display: inline-flex; align-items: center; justify-content: center; flex: none; align-self: stretch; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
-  :host(:dir(rtl)) [part='twisty'][data-collapsed] { transform: scaleX(-1); }
+  [part='twisty'] > span { display: inline-flex; transform: rotate(90deg); }
+  [part='twisty'][data-collapsed] > span { transform: none; }
+  :host(:dir(rtl)) [part='twisty'][data-collapsed] > span { transform: scaleX(-1); }
   [part='node-type'] { color: var(--lr-color-text-quiet); }
   dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--lr-space-2xs) var(--lr-space-s); margin: 0; }
   dt { color: var(--lr-color-text-quiet); }

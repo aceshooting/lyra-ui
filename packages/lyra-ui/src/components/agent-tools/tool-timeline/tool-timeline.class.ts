@@ -523,9 +523,12 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   }
 
   private needsSurface(kind: ToolSurface): boolean {
-    return kind === 'approval'
-      ? this.projectedEntriesCache.some((entry) => this.entryStillNeedsApproval(entryIdentity(entry)))
-      : this.openedEntryIds.size > 0;
+    if (kind === 'approval') {
+      return this.projectedEntriesCache.some((entry) => this.entryStillNeedsApproval(entryIdentity(entry)));
+    }
+    // A replacement may already be visible to callers before the next render prunes old keys.
+    for (const key of this.openedEntryIds) if (this.canonicalEntries().has(key)) return true;
+    return false;
   }
 
   override disconnectedCallback(): void {

@@ -9,6 +9,7 @@ import { property } from 'lit/decorators.js';
 import { hostTokens } from './host-tokens.styles.js';
 import {
   disconnectHostPreferenceTokens,
+  attachPreferredRoot,
   ensureHostPreferenceTokens,
   isHostPreferenceSheet,
 } from './host-preference-tokens.js';
@@ -782,6 +783,8 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // From here on the component can write into the server's native controls.
     if (this.shadowRoot && !this.hasUpdated) this.heldServerControls = serverControlsGate?.(this.shadowRoot);
     try {
+      const preferred = attachPreferredRoot(this);
+      if (preferred) return preferred;
       const renderRoot = super.createRenderRoot();
       ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
       return renderRoot;

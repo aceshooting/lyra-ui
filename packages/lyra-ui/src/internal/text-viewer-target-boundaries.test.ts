@@ -1,5 +1,6 @@
-import { expect, fixture, waitUntil } from '@open-wc/testing';
-import { html } from 'lit';
+import { aTimeout, expect, fixture, waitUntil } from '@open-wc/testing';
+import { html, type PropertyValues } from 'lit';
+import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { LyraElement } from './lyra-element.js';
 import { defineElement, tag } from './prefix.js';
 import { TextViewerTarget, type LyraTextViewerTargetEventMap } from './text-viewer-target.js';
@@ -67,5 +68,36 @@ describe('TextViewerTarget boundaries', () => {
     await el.updateComplete;
     expect(reported).to.deep.equal([0]);
     expect(await el.searchNext()).to.equal(false);
+  });
+
+  it('settles a search in a viewer that always asks for another update, and lets a newer one win', async () => {
+    expectDevWarning('change-in-update');
+    class RestlessTextViewer extends BoundaryTextViewer {
+      restless = true;
+      protected override async scheduleUpdate(): Promise<void> {
+        await new Promise(requestAnimationFrame);
+        await super.scheduleUpdate();
+      }
+      protected override updated(changed: PropertyValues): void {
+        super.updated(changed);
+        if (this.restless) this.requestUpdate();
+      }
+    }
+    defineElement('text-viewer-restless', RestlessTextViewer);
+    const el = document.createElement(tag('text-viewer-restless')) as RestlessTextViewer;
+    (await fixture(html`<div></div>`)).append(el);
+    await el.updateComplete;
+    const queries: string[] = [];
+    el.addEventListener('lr-search-change', event => queries.push(event.detail.query));
+    // wait-reason: only the upper limit that turns a search without an end into a failure
+    const within = (work: Promise<number>): Promise<number | 'waits'> =>
+      Promise.race([work, aTimeout(1000).then(() => 'waits' as const)]);
+    try {
+      const older = within(el.search('one'));
+      expect([await within(el.search('fox')), await older]).to.deep.equal([2, 0]);
+      expect(queries).to.deep.equal(['fox']);
+    } finally {
+      el.restless = false;
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compactBuildJavaScript, pruneEmptyBuildJavaScript } from '../../lyra-ui/scripts/compact-build-js.mjs';
@@ -24,5 +24,6 @@ const visit = file => {
 for (const route of Object.values(manifest.exports)) if (route.types) visit(path.join(root, route.types));
 for (const file of readdirSync(dist, { recursive: true }))
   if (file.endsWith('.d.ts') && !reachable.has(path.join(dist, file))) rmSync(path.join(dist, file));
+writeFileSync(path.join(dist, 'side-effect-only.d.ts'), 'export {};\n');
 await buildEngine();
 await import('./check-package.mjs');

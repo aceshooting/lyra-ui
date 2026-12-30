@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Indima ayitholakalanga kulo mbhalo.',
   highlightWithLabel: 'Okugqanyisiwe: {label}',
   highlightOfTotal: 'Okugqanyisiwe {index} kokungu-{total}',
-  tokensIn: 'Amathokheni angenayo',
-  tokensOut: 'Amathokheni aphumayo',
   duration: 'Isikhathi',
   comparePanel: 'Ukuqhathanisa',
   treeNodeMoved: '{label} iyiswe endaweni {index} kokungu-{total}',

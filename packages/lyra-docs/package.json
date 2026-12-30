@@ -64,7 +64,10 @@
       "types": "./dist/docx/docx-editor.class.d.ts",
       "default": "./dist/docx/docx-editor.class.js"
     },
-    "./docx/editor.css": "./dist/docx/editor.css",
+    "./docx/editor.css": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/docx/editor.css"
+    },
     "./xlsx/editor": {
       "types": "./dist/xlsx/editor.d.ts",
       "default": "./dist/xlsx/editor.js"

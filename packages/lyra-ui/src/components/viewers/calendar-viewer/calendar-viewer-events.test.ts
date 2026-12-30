@@ -194,4 +194,31 @@ describe('lr-calendar-viewer hostile event arrays', () => {
     expect(el.events?.[0]?.title).to.equal('Plain');
   });
 
+  const titled = (...titles: string[]): LyraCalendarViewerEventRecord[] => titles.map(title => ({ title, start: '2026-07-14T10:00:00Z' }));
+
+  it('jumps and searches in the events that were set before the call', async () => {
+    const el = await withEvents(titled('Kept', 'Former'));
+    el.events = titled('Added', 'Kept');
+    expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'Kept' })).to.equal(true);
+    expect(summaries(el)).to.deep.equal(['Added', 'Kept']);
+    el.events = titled('Kept', 'Kept too');
+    expect(await el.search('Kept')).to.equal(2);
+    el.events = titled('Added');
+    expect(await el.search('Kept')).to.equal(0);
+  });
+
+  it('does not jump in events that were set after the call', async () => {
+    const el = await withEvents(titled('Former'));
+    const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'Added' });
+    el.events = titled('Added');
+    expect(await jump).to.equal(false);
+  });
+
+  it('keeps a jump that waits for the first events', async () => {
+    const el = await fixture<LyraCalendarViewer>(html`<lr-calendar-viewer></lr-calendar-viewer>`);
+    const jump = el.scrollToAnchor({ kind: 'text-quote', quote: 'Added' });
+    await el.updateComplete;
+    el.events = titled('Added');
+    expect(await jump).to.equal(true);
+  });
 });

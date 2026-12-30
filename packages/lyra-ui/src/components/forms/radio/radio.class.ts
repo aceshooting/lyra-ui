@@ -546,6 +546,8 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.toggleAttribute('data-lr-group-size', value !== null);
     this.requestUpdate();
   }
+  /** @internal Whether this radio is its group's tab stop. */
+  get groupTabbable(): boolean { return this._tabbable; }
   /** @internal Roving-tabindex state driven by an owning `<lr-radio-group>`. */
   setGroupTabbable(value: boolean): void {
     if (this._tabbable === value) return;
@@ -576,7 +578,9 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
         this.committingCustomError = false;
       }
     }
-    this.syncFormState();
+    this.commitFormValue(this.value);
+    // A radio that is valid already stays so: the group now holds the requirement.
+    if (standaloneCustomError || !this.internals.validity.valid) this.updateValidity();
   }
   /** @internal Releases state imposed by the specified owning `<lr-radio-group>`. */
   releaseGroupOwner(owner: RadioGroupController): void {
@@ -682,6 +686,7 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
    *  group's selection decides, an empty string or `null` too; without one, the radio's own `checked` attribute stands. */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (this.adornmentsUnread && this.appearance === 'button') this.labelController.refresh();
     if (this.initialSelection) {
       const selected = this.initialSelection;
       this.initialSelection = undefined;
@@ -875,7 +880,12 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       });
   }
 
+  /** A round radio shows no adornments; they are read once it takes the button look. */
+  private adornmentsUnread = false;
+
   private recomputeButtonAdornments(): void {
+    this.adornmentsUnread = this.appearance !== 'button' && this.localName === tag('radio');
+    if (this.adornmentsUnread) return;
     this.startAdornment = slotContentKindOf(this.assignedAdornmentNodes(['start', 'prefix']));
     this.endAdornment = slotContentKindOf(this.assignedAdornmentNodes(['end', 'suffix']));
   }

@@ -2,7 +2,7 @@
 /**
  * The lyra-live command line.
  *
- *   lyra-live init [directory] [--mode server|browser] [--smoke] [--local-tarballs dir]
+ *   lyra-live init [directory] [--mode server|browser|scripted] [--smoke] [--local-tarballs dir]
  *     Scaffold a starter (no prompts, never overwrites; prints `{ ok, directory, files, next }`).
  *   lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
  *     Probe a lyra-live/1 backend; exit 0 when every check passes, 1 when one fails, 3 when the
@@ -10,14 +10,15 @@
  *
  * Bad arguments exit 2 with the usage on stderr.
  */
-import { MODES, init } from './init.mjs';
+import { MODES, SMOKE_MODES, init } from './init.mjs';
 
-const USAGE = `lyra-live init [directory] [--mode server|browser] [--smoke] [--local-tarballs <dir>]
+const USAGE = `lyra-live init [directory] [--mode server|browser|scripted] [--smoke] [--local-tarballs <dir>]
   Scaffold a starter in directory (default ./lyra-live-app). server (default): a Vite page with
   <lr-live-chat mode="server"> and a Node server holding the provider keys. browser: a static page
-  where each user brings their own key. --smoke (browser only) adds a Playwright smoke test against a
-  fake provider. --local-tarballs pins lyra-ui, lyra-gen and lyra-live to the .tgz files found in dir.
-  The package name comes from the directory name.
+  where each user brings their own key. scripted: a static choice-tree page with no model, no key
+  and no backend. --smoke (browser or scripted) adds a Playwright smoke test. --local-tarballs pins
+  lyra-ui, lyra-gen and lyra-live to the .tgz files found in dir. The package name comes from the
+  directory name.
 lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
   Check a lyra-live/1 backend at its base URL (the element's endpoint). Read-only unless --chat,
   which sends one short prompt. --header adds a request header (for example a session or token);
@@ -101,9 +102,9 @@ async function main() {
   if (command === 'init') {
     const { flags, positional } = parse(args, { values: ['mode', 'local-tarballs'], booleans: ['smoke'] });
     const mode = flags.mode ?? 'server';
-    if (!MODES.includes(mode)) throw new UsageError('--mode is server or browser');
+    if (!MODES.includes(mode)) throw new UsageError('--mode is server, browser or scripted');
     if (positional.length > 1) throw new UsageError('init takes one directory');
-    if (flags.smoke && mode !== 'browser') throw new UsageError('--smoke needs --mode browser');
+    if (flags.smoke && !SMOKE_MODES.includes(mode)) throw new UsageError('--smoke needs --mode browser or scripted');
     await init(positional[0], mode, { smoke: flags.smoke === true, tarballs: flags['local-tarballs'], fail: message => new UsageError(message) });
     return;
   }

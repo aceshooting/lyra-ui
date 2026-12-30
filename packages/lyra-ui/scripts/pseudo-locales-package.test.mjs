@@ -21,7 +21,9 @@ for (const name of ['en-XA', 'ar-XB']) {
 }
 
 assert.equal(pkg.exports['./design-tokens.json'], './design-tokens.json');
-assert.equal(pkg.exports['./design-tokens.css'], './dist/styles/design-tokens.css');
+assert.deepEqual(pkg.exports['./design-tokens.css'], {
+  types: './dist/internal/side-effect-only.d.ts', default: './dist/styles/design-tokens.css',
+});
 assert.ok(pkg.files.includes('design-tokens.json'));
 
 const effects = deriveSideEffects(packageDir);

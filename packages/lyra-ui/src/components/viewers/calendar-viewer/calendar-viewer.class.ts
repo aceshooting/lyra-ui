@@ -414,6 +414,8 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
       // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
       if (srcChanged || this.events != null) this.sourceHost.cancel();
       const limitOnly = !srcChanged && !changed.has('events');
+      const formerSrc = changed.has('src') ? changed.get('src') : this.src;
+      if (!limitOnly && (changed.get('events') ?? formerSrc)) this.cancelFormerAnchor();
       this.scheduleAfterUpdate(() => { void this.load(limitOnly); });
     }
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);

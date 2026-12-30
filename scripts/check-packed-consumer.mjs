@@ -575,6 +575,27 @@ async function main() {
       coreFixture,
       'consumer declaration check',
     );
+    // A standalone TypeScript consumer may have no bundler declarations for CSS.
+    const styles = Object.keys(packedManifest(uiTarball).exports).filter(path => path.endsWith('.css'));
+    assert.ok(styles.includes('./theme.css'));
+    const unexported = 'missing.css';
+    assert.ok(!styles.includes(`./${unexported}`));
+    await writeFile(join(coreFixture, 'src', 'styles.ts'), [
+      ...styles.map(path => `import '@aceshooting/lyra-ui/${path.slice(2)}';`),
+      '// @ts-expect-error An unexported stylesheet must still fail resolution.',
+      `import '@aceshooting/lyra-ui/${unexported}';`,
+    ].join('\n'));
+    for (const [module, moduleResolution] of [['ESNext', 'Bundler'], ['NodeNext', 'NodeNext']]) {
+      await writeFile(join(coreFixture, 'tsconfig.styles.json'), JSON.stringify({
+        extends: './tsconfig.json',
+        compilerOptions: { module, moduleResolution, types: [], noUncheckedSideEffectImports: true },
+        include: ['src/styles.ts'],
+      }));
+      await run(
+        join(coreFixture, 'node_modules', '.bin', binName('tsc')),
+        ['-p', 'tsconfig.styles.json'], coreFixture, `stylesheet declarations for ${moduleResolution}`,
+      );
+    }
     // Compile each entry alone so another import cannot supply its WindowEventMap augmentation.
     for (const route of ['theme/chart-palette.js', 'theme/options/charts.js']) {
       await writeFile(join(coreFixture, 'src', 'palette-events.ts'), `import '@aceshooting/lyra-ui/${route}';

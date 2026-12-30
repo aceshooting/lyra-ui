@@ -1,9 +1,9 @@
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
-import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import type { LyraGenScriptedTree } from '@aceshooting/lyra-gen/scripted-conversation.js';
-import { scriptedTransport } from '@aceshooting/lyra-live/scripted-transport.js';
+import { initialCatalog, liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import type { LyraGenScriptedPath, LyraGenScriptedTree } from '@aceshooting/lyra-gen/scripted-conversation.js';
+import { scriptedTransport, type ScriptedStepResult } from '@aceshooting/lyra-live/scripted-transport.js';
 import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
@@ -205,5 +205,48 @@ describe('lr-live-chat', () => {
     await sendKeys({ press: 'Escape' });
     await waitUntil(() => dialog?.open === false);
     await waitUntil(() => element.shadowRoot?.activeElement === trigger, 'focus returns to the history button');
+  });
+
+  it('the scripted starter demo renders sales and costs dashboards with no optional peer or network calls', async () => {
+    const demoUrl = new URL('../../bin/templates/scripted/demo.js', import.meta.url).href;
+    const demo = await import(demoUrl) as {
+      tree: LyraGenScriptedTree<string>;
+      step(path: LyraGenScriptedPath): ScriptedStepResult;
+    };
+    const requests: string[] = [];
+    const transport = scriptedTransport({ tree: demo.tree, catalog: liveDashboardCatalog, step: demo.step, thinkMs: 0 });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="scripted" .transport=${transport} .catalog=${liveDashboardCatalog} .fetch=${(async (input: RequestInfo | URL) => {
+      requests.push(String(input));
+      throw new Error('unexpected network request');
+    }) as typeof fetch}></lr-live-chat>`);
+    await waitFor(element, '.chips');
+    await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs');
+
+    let turn = oneEvent(element, 'lr-live-turn');
+    await clickChip(element, 'Show sales');
+    await turn;
+    await waitFor(element, '[data-live-view]');
+    await waitUntil(() => {
+      const root = element.liveView?.shadowRoot;
+      return Boolean(root?.querySelector('lr-stat') && root?.querySelector('lr-lite-chart') && root?.querySelector('lr-table') && root?.querySelector('lr-widget'));
+    }, 'sales dashboard renders stat, lite-chart, table and panel');
+    expect(element.liveView?.shadowRoot?.querySelector('lr-chart')).to.equal(null);
+
+    element.shadowRoot?.querySelector<HTMLElement>('[data-action="back"]')?.click();
+    await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs');
+
+    turn = oneEvent(element, 'lr-live-turn');
+    await clickChip(element, 'Show costs');
+    await turn;
+    await waitFor(element, '[data-live-view]');
+    await waitUntil(() => {
+      const root = element.liveView?.shadowRoot;
+      return Boolean(root?.querySelector('lr-stat') && root?.querySelector('lr-lite-chart') && root?.querySelector('lr-table') && root?.querySelector('lr-widget'));
+    }, 'costs dashboard renders stat, lite-chart, table and panel');
+    expect(element.liveView?.shadowRoot?.querySelector('lr-chart')).to.equal(null);
+
+    element.shadowRoot?.querySelector<HTMLElement>('[data-action="restart"]')?.click();
+    await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs');
+    expect(requests).to.deep.equal([]);
   });
 });

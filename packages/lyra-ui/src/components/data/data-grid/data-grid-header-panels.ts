@@ -4,7 +4,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { occurrenceKeys } from '../../../internal/render-keys.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { closeIcon } from '../../../internal/icons.js';
+import { closeIcon, moreIcon } from '../../../internal/icons.js';
 import { dataGridHeaderPanelStyles } from './data-grid-header-panels.styles.js';
 import type { liveBooleanProperty as liveBooleanPropertyFn } from '../../../internal/native-boolean-property.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -315,7 +315,7 @@ export function renderColumnMenu<Row>(
         aria-expanded=${open ? 'true' : 'false'}
         @click=${() => h.toggleColumnPanel(id)}
       >
-        <span aria-hidden="true">⋮</span>
+        <span aria-hidden="true">${moreIcon()}</span>
       </button>
       ${open
         ? html`

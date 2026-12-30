@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil, oneEvent } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { sendMouse, sendWheel, resetMouse, hoverUntilMatched } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -70,6 +71,35 @@ describe('graph spatial views', () => {
 
     el.remove();
     expect(() => el.fit()).to.not.throw();
+  });
+
+  it('keeps a later fit when a spatial focus resumes in the same turn', async () => {
+    const graph = await mount();
+    const changed = oneEvent(graph, 'lr-camera-change');
+    const pending = graph.focusNode('near');
+    graph.fit();
+    expect((await changed).detail.camera.target).to.deep.equal(camera.target);
+    expect(await pending).to.equal(false);
+  });
+
+  it('announces only the latest node requested while the spatial controller loads', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const module = await import('./graph-spatial-controller.js');
+    const graph = new LyraGraph();
+    graph.view = '3d';
+    graph.nodes = nodes;
+    graph.strings = { graphNodeFocused: 'Spatial focus {label}' };
+    let release: ((value: typeof module) => void) | undefined;
+    const loader = graph as unknown as { loadSpatialController(): Promise<typeof module> };
+    loader.loadSpatialController = () => new Promise(resolve => { release = resolve; });
+    host.append(graph);
+    await waitUntil(() => release !== undefined, 'spatial controller requested');
+    const first = graph.focusNode('near');
+    const latest = graph.focusNode('far');
+    release!(module);
+    const results = await Promise.all([first, latest]);
+    expect(sinkTexts().filter(text => text.startsWith('Spatial focus '))).to.deep.equal(['Spatial focus Far']);
+    expect(results).to.deep.equal([false, true]);
   });
 
   it('provides localized keyboard orbit controls and reverses horizontal movement in RTL', async () => {

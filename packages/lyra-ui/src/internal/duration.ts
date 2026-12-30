@@ -37,8 +37,10 @@ export function shortDurationFormatter(localize: LocalizeDuration, locale: strin
   const formats: { [key in LyraDurationMessageValue['key']]?: Intl.NumberFormat } = {};
   return (milliseconds) => {
     const { key, value } = durationMessageValue(milliseconds);
-    const format = formats[key] ??= getPlainNumberFormat(locale, { maximumFractionDigits: key === 'durationSeconds' ? 1 : 0 });
-    return localize(key, undefined, { value: format.format(value) });
+    const seconds = key === 'durationSeconds';
+    const format = formats[key] ??= getPlainNumberFormat(locale, { maximumFractionDigits: seconds ? 1 : 0 });
+    // Literal keys: a computed one makes the generated string list of every caller take all likely names.
+    return localize(seconds ? 'durationSeconds' : 'durationMilliseconds', undefined, { value: format.format(value) });
   };
 }
 

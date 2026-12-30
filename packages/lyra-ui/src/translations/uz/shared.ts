@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Bu hujjatda parcha topilmadi.',
   highlightWithLabel: 'Ajratilgan: {label}',
   highlightOfTotal: '{total} tadan {index}-ajratilgan',
-  tokensIn: 'Kiritilgan tokenlar',
-  tokensOut: 'Chiqarilgan tokenlar',
   duration: 'Davomiylik',
   comparePanel: 'Taqqoslash',
   treeNodeMoved: '{label} {total} tadan {index}-oʻringa koʻchirildi',

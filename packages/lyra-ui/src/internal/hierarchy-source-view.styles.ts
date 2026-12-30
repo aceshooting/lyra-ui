@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { forcedColorsInteractiveOutline, forcedColorsPart } from './forced-colors.styles.js';
+import { iconCentring } from './icon-centring.styles.js';
 import { activeFill, focusRing, hoverFill } from './interactive-control.styles.js';
 
 /** Flat hierarchy chrome shared by the source adapters. */
@@ -34,6 +35,8 @@ export const hierarchySourceStyles = css`
   [part~='source-toggle']:where(:hover):where(:not(:disabled)) { background: var(--lr-color-neutral-fill-quiet); }
   [part~='source-toggle']:where(:active):where(:not(:disabled)) { background: ${activeFill('var(--lr-color-neutral-fill-quiet)')}; }
   [part~='source-toggle']:where(:disabled) { cursor: default; opacity: var(--lr-opacity-disabled); }
+  /* The retry button carries the same part and shows text. */
+  [part~='source-row'] > [part~='source-toggle'] { display: inline-flex; padding: 0; ${iconCentring} }
   .source-toggle-space { inline-size: var(--lr-icon-button-size); flex-shrink: 0; }
   [part~='source-status'], [part~='source-error'] { padding: var(--lr-space-xs); overflow-wrap: anywhere; }
   [part~='source-error'] { color: var(--lr-color-danger); }

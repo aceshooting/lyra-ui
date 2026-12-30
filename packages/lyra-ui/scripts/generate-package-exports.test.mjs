@@ -690,6 +690,8 @@ assert.deepEqual(
 
 const retiredClosed = closeWildcardPackageExports(
   {
+    './theme.css': './dist/theme.css',
+    './looks/data.css': './dist/looks/data.css',
     './ssr-loader.js': './dist/ssr-loader.js',
     './theme/presets.js': './dist/theme/presets.js',
     './theme/*': './dist/theme/*',
@@ -706,6 +708,12 @@ const retiredClosed = closeWildcardPackageExports(
     { scope: 'export', kind: 'stylesheet', module: null, name: './theme/retired.css' },
   ],
 );
+for (const name of ['theme.css', 'looks/data.css']) {
+  const route = retiredClosed[`./${name}`];
+  assert.deepEqual(Object.keys(route), ['types', 'default']);
+  assert.deepEqual(route, { types: './dist/internal/side-effect-only.d.ts', default: `./dist/${name}` });
+  assert.deepEqual(closeWildcardPackageExports(retiredClosed, {}, {}, {}, [])[`./${name}`], route);
+}
 assert.equal(retiredClosed['./ssr-loader.js'], undefined);
 assert.equal(retiredClosed['./theme/presets.js'], null,
   'an exact retired seeded route is explicitly denied when a retained wildcard also matches it');

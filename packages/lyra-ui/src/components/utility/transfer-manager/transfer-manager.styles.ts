@@ -130,6 +130,8 @@ export const styles = css`
   ${outlinedActionStyles('[part="disclosure"]', {
     extra: 'display: inline-flex; align-items: center; gap: var(--lr-space-xs); font-weight: var(--lr-font-weight-semibold);',
   })}
+  .chevron { display: inline-flex; flex: none; transform: rotate(-90deg); }
+  [aria-expanded='false'] > .chevron { transform: rotate(90deg); }
   [part='action'][data-icon-only] {
     padding: 0;
     ${iconCentring}

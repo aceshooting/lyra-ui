@@ -1,3 +1,5 @@
+import { render, type TemplateResult } from 'lit';
+import { chevronIcon, closeIcon, pencilIcon } from '@aceshooting/lyra-ui/utilities/icons.js';
 import type { LyraGenEditStringKey } from './gen-view-helpers.js';
 import { own } from './json-bytes.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
@@ -367,7 +369,7 @@ export class PanelEditController {
       doc,
       'edit-action edit-move-earlier',
       ctx.localize('genViewEditMoveEarlier'),
-      '↑',
+      chevronIcon(),
       !target.prevSiblingId,
       () => {
         const liveCtx = this.currentCtx;
@@ -381,7 +383,7 @@ export class PanelEditController {
       doc,
       'edit-action edit-move-later',
       ctx.localize('genViewEditMoveLater'),
-      '↓',
+      chevronIcon(),
       !target.nextSiblingId,
       () => {
         const liveCtx = this.currentCtx;
@@ -396,7 +398,7 @@ export class PanelEditController {
         doc,
         'edit-action edit-title',
         ctx.localize('genViewEditTitle'),
-        '✎',
+        pencilIcon(),
         false,
         () => {
           const liveCtx = this.currentCtx;
@@ -411,7 +413,7 @@ export class PanelEditController {
       doc,
       'edit-action edit-remove',
       ctx.localize('genViewEditRemove'),
-      '×',
+      closeIcon(),
       false,
       () => {
         const liveCtx = this.currentCtx;
@@ -435,7 +437,7 @@ export class PanelEditController {
     doc: Document,
     part: string,
     label: string,
-    glyph: string,
+    content: string | TemplateResult,
     disabled: boolean,
     onClick: () => void,
   ): HTMLButtonElement {
@@ -445,13 +447,12 @@ export class PanelEditController {
     button.setAttribute('aria-label', label);
     button.title = label;
     button.disabled = disabled;
-    const isTextButton = glyph === label;
-    if (isTextButton) {
-      button.textContent = label;
+    if (typeof content === 'string') {
+      button.textContent = content;
     } else {
       const icon = doc.createElement('span');
       icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = glyph;
+      render(content, icon);
       button.appendChild(icon);
     }
     button.addEventListener('click', event => {

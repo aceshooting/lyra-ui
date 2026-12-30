@@ -2172,7 +2172,7 @@ that no line of code shows, it prints one note when the project uses the compone
 | `<lr-action-bar>` | `lr-clear` | lr-clear is now a non-cancelable notification emitted after clearing is accepted; move preventDefault() to lr-clear-request. |
 | `<lr-action-bar>` | `lr-hide` | detail now carries { reason } (LyraActionBarCloseDetail) instead of null. The event stays non-cancelable; the new lr-close-request can keep the bar open. |
 | `<lr-action-bar>` | `lr-show` | lr-show fires before the bar opens and can be canceled; it was a notification after opening. Move code that needs the open bar to lr-after-show. |
-| `<lr-alert>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
+| `<lr-alert>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of null; move preventDefault() to lr-close-request. |
 | `<lr-bar-list>` | `lr-selection-change` | Read detail.selectedKey; detail.selected is deprecated. |
 | `<lr-combobox>` | `lr-filter` | Read detail.query; detail.value is deprecated and carries the same text. |
 | `<lr-command-palette>` | `lr-hide` | lr-hide now fires after the close: open is false and query is empty. Read query in lr-close-request, which fires before the close. |
@@ -2189,6 +2189,7 @@ that no line of code shows, it prints one note when the project uses the compone
 | `<lr-dialog>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
 | `<lr-document-library>` | `lr-filter-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-document-library>` | `lr-query-change` | Read detail.query; detail.searchTerm is deprecated. |
+| `<lr-document-viewer>` | `lr-load` | detail now also includes model-viewer and av-player load payloads; narrow the payload before reading format-specific fields. |
 | `<lr-drawer>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
 | `<lr-editable>` | `lr-cancel` | detail.previousValue is renamed to detail.draft, with the same discarded text. lr-submit keeps previousValue, so check a handler that both events share. |
 | `<lr-emoji-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
@@ -2213,7 +2214,7 @@ that no line of code shows, it prints one note when the project uses the compone
 | `<lr-thread-list>` | `lr-source-page-change` | The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
 | `<lr-thread-list>` | `lr-source-page-change-request` | The detail is { pageNumber }, counted from 1, instead of { page }, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
 | `<lr-time-zone-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
-| `<lr-toast-item>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
+| `<lr-toast-item>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of null; move preventDefault() to lr-close-request. |
 | `<lr-tour>` | `lr-show` | lr-tour now asks with a cancelable lr-show before it opens. A listener on an ancestor that calls preventDefault() on every lr-show also keeps a tour closed; check the event target there. |
 | `<lr-tree-select>` | `lr-change` | With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array. |
 | `<lr-tree-select>` | `lr-input` | With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array. |
@@ -2519,10 +2520,25 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `JsonSchemaNode (./components/agent-tools)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/agent-tools/schema-viewer/schema-viewer.class.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
 | changed-export | `JsonSchemaNode (./components/lr-json-schema-viewer.js)` | Changed | Reported only. Sub-schema fields (properties, patternProperties, $defs, definitions, items, oneOf, anyOf, allOf, not, if, then, else) now accept boolean schemas; narrow out boolean before reading object properties. |
+| changed-export | `LANGUAGE_TO_COUNTRY (package root)` | Changed | Reported only. Type is now Partial<Record<string, string>>; handle undefined on lookup. |
+| changed-export | `LANGUAGE_TO_COUNTRY (./components/media/flag/language-map.js)` | Changed | Reported only. Type is now Partial<Record<string, string>>; handle undefined on lookup. |
+| changed-export | `LyraCommandPaletteCloseReason (package root)` | Changed | Reported only. Includes 'unmount'; update exhaustive switches or lookup tables. |
+| changed-export | `LyraCommandPaletteCloseReason (./components/layout)` | Changed | Reported only. Includes 'unmount'; update exhaustive switches or lookup tables. |
+| changed-export | `LyraCommandPaletteCloseReason (./components/layout/command-palette/command-palette.class.js)` | Changed | Reported only. Includes 'unmount'; update exhaustive switches or lookup tables. |
+| changed-export | `LyraCommandPaletteCloseReason (./components/lr-command-palette.js)` | Changed | Reported only. Includes 'unmount'; update exhaustive switches or lookup tables. |
 | changed-export | `LyraDialogHideDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
 | changed-export | `LyraDialogHideDetail (./components/lr-dialog.js)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
 | changed-export | `LyraDialogHideDetail (./components/overlays)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
 | changed-export | `LyraDialogHideDetail (./components/overlays/dialog/dialog.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: DialogCloseReason }; lr-hide can no longer be vetoed. |
+| changed-export | `LyraDropZoneFilesEvent (package root)` | Changed | Reported only. No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself. |
+| changed-export | `LyraDropZoneFilesEvent (./components/lr-drop-zone.js)` | Changed | Reported only. No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself. |
+| changed-export | `LyraDropZoneFilesEvent (./components/media)` | Changed | Reported only. No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself. |
+| changed-export | `LyraDropZoneFilesEvent (./components/media/drop-zone/drop-zone.class.js)` | Changed | Reported only. No longer narrows target to LyraDropZone (only currentTarget is narrowed); read currentTarget or narrow target yourself. |
+| changed-export | `LyraFilterBarComboboxDefinition (package root)` | Changed | Reported only. Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends. |
+| changed-export | `LyraFilterBarComboboxDefinition (./components/layout)` | Changed | Reported only. Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends. |
+| changed-export | `LyraFilterBarComboboxDefinition (./components/layout/filter-bar/filter-bar-register.js)` | Changed | Reported only. Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends. |
+| changed-export | `LyraFilterBarComboboxDefinition (./components/layout/filter-bar/filter-bar.class.js)` | Changed | Reported only. Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends. |
+| changed-export | `LyraFilterBarComboboxDefinition (./components/lr-filter-bar.js)` | Changed | Reported only. Is now a discriminated union by multiple (defaultValue is readonly string[] when multiple is true, string otherwise); it can no longer be extended with interface extends. |
 | changed-export | `LyraLightboxHideDetail (package root)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
 | changed-export | `LyraLightboxHideDetail (./components/lr-lightbox.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
 | changed-export | `LyraLightboxHideDetail (./components/media)` | Changed | Reported only. Shape changed from { source } to { reason: LyraLightboxCloseReason }; lr-hide can no longer be vetoed. |
@@ -2531,6 +2547,10 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `LyraLogCopyDetail (./components/data)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
 | changed-export | `LyraLogCopyDetail (./components/data/log-viewer/log-viewer.class.js)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
 | changed-export | `LyraLogCopyDetail (./components/lr-log-viewer.js)` | Changed | Reported only. Describes a successful copy only: ok is true and there is no reason. LyraLogCopyErrorDetail describes a failure. |
+| changed-export | `LyraMessagePartsEventMap (package root)` | Changed | Reported only. No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures. |
+| changed-export | `LyraMessagePartsEventMap (./components/conversation)` | Changed | Reported only. No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures. |
+| changed-export | `LyraMessagePartsEventMap (./components/conversation/message-parts/message-parts.class.js)` | Changed | Reported only. No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures. |
+| changed-export | `LyraMessagePartsEventMap (./components/lr-message-parts.js)` | Changed | Reported only. No longer includes the 'lr-error' key; use LyraMessagePartsEventMap['lr-copy-error'] for copy failures. |
 | changed-export | `LyraNumberInput (./components/forms)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
 | changed-export | `LyraNumberInput (./components/forms/input/number-input.class.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
 | changed-export | `LyraNumberInput (./components/lr-number-input.js)` | Changed | Reported only. LyraNumberInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/mask/format/parse members. |
@@ -2539,6 +2559,10 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `LyraRecurrenceInput (./components/forms)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
 | changed-export | `LyraRecurrenceInput (./components/forms/input/recurrence-input.class.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
 | changed-export | `LyraRecurrenceInput (./components/lr-recurrence-input.js)` | Changed | Reported only. LyraRecurrenceInput no longer extends LyraInput (instanceof LyraInput is false) and drops inherited password/keypad/mask/format/parse/spin-button members. |
+| changed-export | `LyraResponsivePanelShape (package root)` | Changed | Reported only. Includes 'popover'; update exhaustive switches or lookup tables. |
+| changed-export | `LyraResponsivePanelShape (./components/layout)` | Changed | Reported only. Includes 'popover'; update exhaustive switches or lookup tables. |
+| changed-export | `LyraResponsivePanelShape (./components/layout/responsive-panel/responsive-panel.class.js)` | Changed | Reported only. Includes 'popover'; update exhaustive switches or lookup tables. |
+| changed-export | `LyraResponsivePanelShape (./components/lr-responsive-panel.js)` | Changed | Reported only. Includes 'popover'; update exhaustive switches or lookup tables. |
 | changed-export | `LyraSheetCloseSource (package root)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag' \| 'api' \| 'unmount' \| string; close(reason) forwards any string, so a map of reasons needs a default. |
 | changed-export | `LyraSheetCloseSource (./components/lr-sheet.js)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag' \| 'api' \| 'unmount' \| string; close(reason) forwards any string, so a map of reasons needs a default. |
 | changed-export | `LyraSheetCloseSource (./components/overlays)` | Changed | Reported only. Values changed from 'keyboard' \| 'overlay' \| 'close-button' \| 'drag' to 'escape' \| 'backdrop' \| 'close-button' \| 'drag' \| 'api' \| 'unmount' \| string; close(reason) forwards any string, so a map of reasons needs a default. |
@@ -2547,6 +2571,10 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `LyraSheetRequestCloseDetail (./components/lr-sheet.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
 | changed-export | `LyraSheetRequestCloseDetail (./components/overlays)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
 | changed-export | `LyraSheetRequestCloseDetail (./components/overlays/sheet/sheet.class.js)` | Changed | Reported only. Shape changed from { source } to { reason: LyraSheetCloseSource }. |
+| changed-export | `LyraTreeSelectValueDetail (package root)` | Changed | Reported only. detail.value is now string \| readonly string[] (an array in multiple mode) instead of string; read detail.values for an array. |
+| changed-export | `LyraTreeSelectValueDetail (./components/forms)` | Changed | Reported only. detail.value is now string \| readonly string[] (an array in multiple mode) instead of string; read detail.values for an array. |
+| changed-export | `LyraTreeSelectValueDetail (./components/forms/tree-select/tree-select.class.js)` | Changed | Reported only. detail.value is now string \| readonly string[] (an array in multiple mode) instead of string; read detail.values for an array. |
+| changed-export | `LyraTreeSelectValueDetail (./components/lr-tree-select.js)` | Changed | Reported only. detail.value is now string \| readonly string[] (an array in multiple mode) instead of string; read detail.values for an array. |
 | changed-export | `MenuItemVariant (package root)` | Changed | Reported only. The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons. |
 | changed-export | `MenuItemVariant (./components/layout)` | Changed | Reported only. The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons. |
 | changed-export | `MenuItemVariant (./components/layout/menu/menu-item.class.js)` | Changed | Reported only. The union has 'neutral' instead of 'default'. The component still accepts 'default' and reads back 'neutral'; change typed values, records and comparisons. |
@@ -2555,6 +2583,7 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | changed-export | `OpenapiOperationRequest (./components/lr-openapi-viewer.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/viewers)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
 | changed-export | `OpenapiOperationRequest (./components/viewers/openapi-viewer/openapi-viewer.class.js)` | Changed | Reported only. parameters entries are now OpenapiOperationParameter objects carrying schema, style and explode fields. |
+| changed-export | `loadScopedRegistry (./utilities/scoped-registry-loader.js)` | Changed | Reported only. scope.createElement('lr-...') now returns the specific component type; type a variable reused across tags as LyraElement. |
 | changed-export | `selectLyraLook (./theme.js)` | Changed | Reported only. Always returns a promise of the style in effect and rejects when the stylesheet fails to load. Read .look instead of .style.look, and catch the failure. |
 | deprecated-member | `LyraElement.beginAbortableLoad` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; manage an AbortController of your own in the subclass. |
 | deprecated-member | `LyraElement.effectiveIntlLocale` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; use this.effectiveLocale with Intl. |

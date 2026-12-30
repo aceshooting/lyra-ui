@@ -3,6 +3,7 @@ import { hasRealContent } from './a11y.js';
 import { changesForwardedSlot, defaultLabelForwardingSlots, isDefaultLabelNode } from './default-label-forwarding.js';
 import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
 import { OwnedMutationObserver } from './owned-observer.js';
+import { followContent } from './shared-content-observer.js';
 import { childNodesOf, flattenedAssignedNodesOf, parentNodeOf } from './safe-dom-read.js';
 
 const CONTENT_CHANGES: MutationObserverInit = { childList: true, characterData: true, subtree: true };
@@ -32,18 +33,23 @@ export interface CheckedControlLabelOptions {
  */
 export class CheckedControlLabelController implements ReactiveController {
   private presentValue = false;
+  /** The host's content at the last sample while that was text alone. */
+  private sampledText?: string | null;
   private readonly observer: OwnedMutationObserver;
+  private stopText?: () => void;
 
   constructor(
     private readonly host: CheckedControlLabelHost,
     private readonly options: CheckedControlLabelOptions,
   ) {
     // Presence needs only the content itself, so nothing here reads styles or watches ancestors.
-    this.observer = new OwnedMutationObserver(host, (records) => {
-      if (records.some((record) => this.concerns(record))) this.refresh();
-    });
+    this.observer = new OwnedMutationObserver(host, this.onContent);
     host.addController(this);
   }
+
+  private readonly onContent = (records: MutationRecord[]): void => {
+    if (records.some((record) => this.concerns(record))) this.refresh();
+  };
 
   /** The presence from the last sample. */
   get present(): boolean {
@@ -58,7 +64,7 @@ export class CheckedControlLabelController implements ReactiveController {
 
   hostDisconnected(): void {
     this.host.removeEventListener('slotchange', this.onSlotChange);
-    this.observer.clear();
+    this.stopObserving();
   }
 
   /** Call from the host's `adoptedCallback()` to observe in the new realm. */
@@ -72,11 +78,21 @@ export class CheckedControlLabelController implements ReactiveController {
     this.recompute();
   }
 
-  private observe(): void {
+  private stopObserving(): void {
     this.observer.clear();
+    this.stopText?.();
+    this.stopText = undefined;
+  }
+
+  private observe(): void {
+    this.stopObserving();
     if (!this.host.isConnected) return;
+    if (!this.host.firstElementChild) {
+      // Text alone is the usual label, so all these controls share one observer.
+      this.stopText = followContent(this.host, this.onContent);
+      return;
+    }
     this.observer.observe(this.host, { ...CONTENT_CHANGES, attributes: true, attributeFilter: ['slot'] });
-    if (!this.host.firstElementChild) return;
     // What a forwarding slot projects lives outside the host's own subtree.
     for (const slot of this.host.querySelectorAll('slot')) {
       for (const node of flattenedAssignedNodesOf(slot) ?? []) this.observer.observe(node, CONTENT_CHANGES);
@@ -103,6 +119,8 @@ export class CheckedControlLabelController implements ReactiveController {
     } else if (!changesForwardedSlot(event, defaultLabelForwardingSlots(this.host))) {
       return;
     }
+    // The first assignment of a text the sample before the render already read tells nothing new.
+    if (!this.host.firstElementChild && this.host.textContent === this.sampledText) return;
     this.refresh();
   };
 
@@ -116,6 +134,12 @@ export class CheckedControlLabelController implements ReactiveController {
   private readonly sample = (): void => {
     const root = this.host.renderRoot;
     if (!root) return;
+    if (!this.host.firstElementChild) {
+      this.sampledText = this.host.textContent;
+      this.presentValue = Boolean(this.sampledText?.trim());
+      this.options.changed(this.presentValue);
+      return;
+    }
     const slot = this.options.slot ? this.options.slot() : root.querySelector<HTMLSlotElement>('slot:not([name])');
     const nodes: Node[] = slot
       ? slot.assignedNodes({ flatten: true })
@@ -127,6 +151,7 @@ export class CheckedControlLabelController implements ReactiveController {
             return assigned.length > 0 ? assigned : Array.from(childNodesOf(node));
           });
     this.presentValue = hasRealContent(nodes);
+    this.sampledText = undefined;
     this.options.changed(this.presentValue);
   };
 }

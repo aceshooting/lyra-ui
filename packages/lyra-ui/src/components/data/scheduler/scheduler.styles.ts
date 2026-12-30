@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRingInwardOffset, focusRingOffsetInset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -33,9 +34,11 @@ export const styles = css`
   button[part~='nav']:hover { background: var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet)); }
   button[part~='nav']:active { background: var(--_lr-sched-nav-active); }
   button[part~='nav']:focus-visible { ${focusRingInwardOffset} }
-  /* In right-to-left text the browser mirrors ‹ and › by itself, which would undo the flip below. */
-  [part='nav-glyph'] { font-size: var(--lr-size-1em); direction: ltr; unicode-bidi: isolate; }
-  :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
+  [part~='previous-button'], [part~='next-button'] { ${iconCentring} }
+  [part='nav-glyph'] { display: inline-flex; font-size: var(--lr-size-1em); }
+  [part~='previous-button'] [part='nav-glyph'] { transform: scaleX(-1); }
+  :host(:dir(rtl)) [part~='next-button'] [part='nav-glyph'] { transform: scaleX(-1); }
+  :host(:dir(rtl)) [part~='previous-button'] [part='nav-glyph'] { transform: none; }
 
   [part='day-headers'], [part='all-day-row'], [part='body'] {
     display: grid;

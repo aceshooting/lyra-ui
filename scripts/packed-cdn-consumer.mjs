@@ -19,8 +19,12 @@ export function validatePackedCdnManifest(manifest, files, uiVersion) {
   const loader = './dist/lyra-ui.loader.js';
   for (const field of ['jsdelivr', 'unpkg']) assert.equal(manifest[field], loader, `${field} serves the loader`);
   assert.equal(manifest.exports['./lyra-ui.loader.js'], loader);
-  for (const [entry, target] of Object.entries(manifest.exports)) {
-    assert.ok(typeof target === 'string' && shipped.has(target.replace(/^\.\//u, '')), `lyra-cdn exports ${entry} but does not ship ${target}`);
+  for (const [entry, route] of Object.entries(manifest.exports)) {
+    const stylesheet = entry.endsWith('.css');
+    if (stylesheet) assert.deepEqual(Object.keys(route), ['types', 'default']);
+    for (const target of stylesheet ? Object.values(route) : [route]) {
+      assert.ok(typeof target === 'string' && shipped.has(target.replace(/^\.\//u, '')), `lyra-cdn exports ${entry} but does not ship ${target}`);
+    }
   }
   for (const file of ['README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) assert.ok(shipped.has(file), `lyra-cdn omits ${file}`);
   assert.deepEqual(files.filter((file) => file.endsWith('.map')), [], 'lyra-cdn publishes no source maps');
@@ -52,5 +56,5 @@ export async function verifyPackedCdnPackage({ workspace, uiTarball, cdnTarball,
   // The bundler lyra-cdn itself builds with.
   const requireFromUi = createRequire(join(root, 'packages', 'lyra-ui', 'package.json'));
   const esbuild = createRequire(requireFromUi.resolve('@web/dev-server-esbuild'))('esbuild');
-  await assertSelfContained(Object.values(manifest.exports).filter((target) => target.endsWith('.js')).map((target) => join(installed, target)), esbuild);
+  await assertSelfContained(Object.values(manifest.exports).filter((target) => typeof target === 'string' && target.endsWith('.js')).map((target) => join(installed, target)), esbuild);
 }

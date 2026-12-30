@@ -38,7 +38,7 @@ export function checkCdnPackage(repoRoot = defaultRepoRoot) {
   }
   const uiCssExports = Object.entries(ui.exports ?? {})
     .filter(([specifier]) => specifier.endsWith('.css'))
-    .map(([specifier, target]) => [String(target).replace(/^\.\/dist\//u, ''), specifier.slice(2)])
+    .map(([specifier, target]) => [target.default.replace(/^\.\/dist\//u, ''), specifier.slice(2)])
     .sort(([a], [b]) => a.localeCompare(b));
   assert.deepEqual(
     [...CDN_STYLESHEETS].sort(([a], [b]) => a.localeCompare(b)),
@@ -57,6 +57,9 @@ export function checkCdnPackage(repoRoot = defaultRepoRoot) {
     './package.json',
   ];
   assert.deepEqual(Object.keys(manifest.exports ?? {}).sort(), [...expectedExports].sort());
+  for (const entry of expectedExports.filter(name => name.endsWith('.css'))) {
+    assert.deepEqual(manifest.exports[entry], { types: './dist/side-effect-only.d.ts', default: `./dist/${entry.slice(2)}` });
+  }
   assert.equal(manifest.exports['./package.json'], './package.json');
   assert.ok(read('packages/lyra-cdn/README.md').includes('lyra-ui.loader.js'), 'README documents the loader entry');
 }

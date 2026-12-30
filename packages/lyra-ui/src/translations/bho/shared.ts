@@ -181,8 +181,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'एह दस्तावेज में अंश ना मिलल।',
   highlightWithLabel: 'उभार: {label}',
   highlightOfTotal: '{total} में उभार {index}',
-  tokensIn: 'इनपुट टोकन',
-  tokensOut: 'आउटपुट टोकन',
   duration: 'समय',
   comparePanel: 'तुलना',
   treeNodeMoved: '{label} के {total} में {index} जगह पर सरकावल गइल',

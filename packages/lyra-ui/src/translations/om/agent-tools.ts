@@ -160,6 +160,8 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Deebisanii argataa',
   spanKindEmbedding: 'Embedding',
   spanKindOther: 'Kan biraa',
+  tokensIn: 'Tokkenota galan',
+  tokensOut: 'Tokkenota bahan',
   cost: 'Baasii',
   spanWaterfall: 'Tarree yeroo kutaalee hordoffii',
   spanStartedAtOffset: '+{value} irratti jalqabe',

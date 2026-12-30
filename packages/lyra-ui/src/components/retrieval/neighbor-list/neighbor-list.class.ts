@@ -56,7 +56,7 @@ import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { firstByRetrievalIdentity, isNonBlankIdentity } from '../retrieval-identity.js';
-import { expandIcon } from '../../../internal/icons.js';
+import { arrowBothIcon, arrowIcon, expandIcon } from '../../../internal/icons.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize, sourcePageNumberOfRecord } from '../../../internal/source-paging.js';
 import {
@@ -184,9 +184,11 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
 
   constructor() {
     super();
-    // The rows of a long list are in the virtual list, which has rendered them again by then.
+    // The rows of a long list are in the virtual list, which has rendered them again by then; a shorter
+    // list has them here.
     repairControlFocusOnUpdate(this, () => [
       this.renderRoot.querySelector(tag('virtual-list'))?.shadowRoot?.querySelector<HTMLElement>('[data-row][tabindex="0"]'),
+      this.renderRoot.querySelector<HTMLElement>('[data-row][tabindex="0"]'),
       this.renderRoot.querySelector<HTMLElement>('[part="source-retry"]'),
       this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
     ], { nearest: true });
@@ -506,9 +508,9 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
   }
 
   /** An outgoing arrow points toward the neighbour in reading order; the part mirrors under RTL. */
-  private directionGlyph(direction: LyraNeighborRow['direction']): string {
-    if (direction === 'both') return '↔';
-    return direction === 'out' ? '→' : '←';
+  private directionGlyph(direction: LyraNeighborRow['direction']): TemplateResult {
+    if (direction === 'both') return arrowBothIcon();
+    return arrowIcon(direction === 'out' ? 'right' : 'left');
   }
 
   private directionText(direction: LyraNeighborRow['direction']): string {

@@ -31,6 +31,7 @@ import { styles } from './subagent-panel.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { AgentRunActivateDetail } from '../run-events.js';
 import { optionalStringConverter } from '../../../internal/converters.js';
+import { closeIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_subagentPanelCancelRun, LYRA_DEFAULT_subagentPanelEmpty, LYRA_DEFAULT_subagentPanelLabel, LYRA_DEFAULT_subagentPanelLimit, LYRA_DEFAULT_subagentPanelLimitAllOmitted, LYRA_DEFAULT_subagentPanelRetry, LYRA_DEFAULT_subagentPanelRetryRun } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -647,7 +648,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
                   tabindex=${buttonTabindex}
                   aria-label=${this.localize('subagentPanelCancelRun', undefined, { name: actionLabel })}
                   @click=${(event: Event) => this.requestRunAction(event, run, runId, false)}
-                >×</button>`
+                >${closeIcon()}</button>`
               : nothing}
             ${status === 'error' || status === 'cancelled'
               ? html`<button

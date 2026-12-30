@@ -213,8 +213,6 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'لم يتم العثور على المقطع في هذا المستند.',
   highlightWithLabel: 'تمييز: {label}',
   highlightOfTotal: 'التمييز {index} من {total}',
-  tokensIn: 'الرموز الواردة',
-  tokensOut: 'الرموز الصادرة',
   duration: 'المدة',
   comparePanel: 'المقارنة',
   treeNodeMoved: 'تم نقل {label} إلى الموضع {index} من {total}',

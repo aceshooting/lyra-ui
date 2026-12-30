@@ -1,5 +1,6 @@
 import { aTimeout, elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { captureKeyedWarnings } from '../../../lyra-ui/test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { LyraGenScriptedTree } from '@aceshooting/lyra-gen/scripted-conversation.js';
@@ -33,6 +34,34 @@ const tree: LyraGenScriptedTree<string> = {
 describe('lr-live-chat options', () => {
   before(loadDeferredParts);
   afterEach(() => sessionStorage.removeItem(`${NAMESPACE}:key:openai`));
+
+  it('warns once per retired option with its replacement and leaves current options unchanged', async () => {
+    const warnings = await captureKeyedWarnings({
+      captures: key => key.startsWith('lyra-retired:lr-live-chat:') || key.startsWith('lyra-unknown-attribute:lr-live-chat:'),
+    }, async () => {
+      for (let index = 0; index < 2; index++) {
+        const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [] });
+        const el = await fixture<LyraLiveChatElement>(html`
+          <lr-live-chat mode="server" .catalog=${initialCatalog} .transport=${transport}
+            hide-history hide-usage show-metrics></lr-live-chat>
+        `);
+        expect(['hideHistory', 'hideUsage', 'showMetrics'].filter(name => name in el)).to.deep.equal([]);
+        Object.assign(el, { hideHistory: true, hideUsage: true, showMetrics: true });
+        el.requestUpdate();
+        await el.updateComplete;
+        expect([el.withoutHistory, el.withoutUsage, el.withMetrics]).to.deep.equal([false, false, false]);
+      }
+    });
+    const replacements = {
+      'attribute:hide-history': 'without-history', 'attribute:hide-usage': 'without-usage', 'attribute:show-metrics': 'with-metrics',
+      'property:hideHistory': 'withoutHistory', 'property:hideUsage': 'withoutUsage', 'property:showMetrics': 'withMetrics',
+    };
+    expect(warnings).to.have.length(Object.keys(replacements).length);
+    for (const [member, replacement] of Object.entries(replacements)) {
+      const warning = warnings.find(({ key }) => key === `lyra-retired:lr-live-chat:${member}`);
+      expect(String(warning?.args[0]), member).to.include(replacement);
+    }
+  });
 
   it('without-history hides the history button and never lists the store', async () => {
     const store = memoryStore();
@@ -190,15 +219,20 @@ describe('lr-live-chat options', () => {
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" with-metrics .catalog=${initialCatalog} .transport=${transport} .history=${store}></lr-live-chat>`);
     let ready = 0;
     element.addEventListener('lr-gen-ready', () => { if (++ready === 1) element.reset(); }, { capture: true });
+    const liveReady = oneEvent(element, 'lr-gen-ready');
     await submit(element, 'Q');
-    await waitUntil(() => ready === 1, 'the dashboard is ready');
+    await liveReady;
     await elementUpdated(element);
+    expect(ready, 'the dashboard is ready').to.equal(1);
     expect([shadow(element, '.canvas-empty') === null, shadow(element, '[part~="metrics"]') === null]).to.deep.equal([false, true]);
     shadow(element, '[data-action="history"]')!.click();
     await waitFor(element, '[part~="history-open"]');
+    const storedReady = oneEvent(element, 'lr-gen-ready');
     shadow(element, '[part~="history-open"]')!.click();
-    await waitUntil(() => ready === 2, 'the stored dashboard is ready');
+    await storedReady;
     await elementUpdated(element);
+    expect(ready, 'the stored dashboard is ready').to.equal(2);
+    expect(shadow(element, '.canvas-title')?.textContent).to.equal('Stored');
     expect(shadow(element, '[part~="metrics"]') === null, 'a stored dashboard has no render time').to.equal(true);
   });
 

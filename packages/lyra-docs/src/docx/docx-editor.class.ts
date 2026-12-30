@@ -348,7 +348,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   @property({ reflect: true, useDefault: true, converter: literalConverter(toolbarDensities, 'default') }) density: DocxToolbarDensity = 'default';
 
   /** Space-separated toolbar buttons in the order New, Open, Save. An empty list hides the group. */
-  @property({ attribute: 'file-actions', reflect: true, useDefault: true, converter: fileActionsConverter }) fileActions = defaultFileActions;
+  @property({ attribute: 'file-actions', reflect: true, useDefault: true, converter: fileActionsConverter }) fileActions: string = defaultFileActions;
 
   /** Place document navigation tools above the toolbar or after insertion tools in its first row. */
   @property({ attribute: 'document-tools-placement', reflect: true, useDefault: true, converter: literalConverter(documentToolsPlacements, 'separate') }) documentToolsPlacement: DocxDocumentToolsPlacement = 'separate';

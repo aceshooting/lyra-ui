@@ -221,7 +221,7 @@ packageExtensionsChecksum: sha256-5oBc91IK/iCH5Cm2kcVJI6T1cvRJRDwspF1YwatD2FM=
 
 patchedDependencies:
   '@codecov/bundler-plugin-core@2.0.1': 7116b3d1b1e41ccfa91c3d7d58e661d2594288534c589b18520a01e60b65dfbe
-  '@web/test-runner-core@1.0.3': fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed
+  '@web/test-runner-core@1.0.3': 0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a
   '@web/test-runner-coverage-v8@1.0.1': 2da75e2c60893a47ad8bef52c186af2d7ea7355944f85ba24ca78cf765942932
   braces@3.0.3: 6a51944e47fdf849394529628931b895d58dbf01ce01aa96ce460a6f9f45e6b8
   deepmerge@4.1.1: 4e32e68c49fe3eb85931ddd73f814a200bfe03b748cc0cf0a69288fd2c19403d
@@ -10183,7 +10183,7 @@ snapshots:
 
   '@web/test-runner-chrome@1.0.2(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)
       '@web/test-runner-coverage-v8': 1.0.1(patch_hash=2da75e2c60893a47ad8bef52c186af2d7ea7355944f85ba24ca78cf765942932)(supports-color@7.2.0)
       chrome-launcher: 0.15.2(supports-color@7.2.0)
       puppeteer-core: 25.19.0
@@ -10196,14 +10196,14 @@ snapshots:
 
   '@web/test-runner-commands@1.1.1(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)
       mkdirp: 1.0.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - utf-8-validate
 
-  '@web/test-runner-core@1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)':
+  '@web/test-runner-core@1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)':
     dependencies:
       '@babel/code-frame': 7.29.20
       '@types/babel__code-frame': 7.27.0
@@ -10237,7 +10237,7 @@ snapshots:
 
   '@web/test-runner-coverage-v8@1.0.1(patch_hash=2da75e2c60893a47ad8bef52c186af2d7ea7355944f85ba24ca78cf765942932)(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)
       istanbul-lib-coverage: 3.2.2
       lru-cache: 8.0.5
       picomatch: 2.3.2(patch_hash=107d856875f43302b5f320749bf411288b06339635eab2a6a5258612a4740a97)
@@ -10250,7 +10250,7 @@ snapshots:
   '@web/test-runner-junit-reporter@1.0.2(supports-color@7.2.0)':
     dependencies:
       '@web/test-runner-chrome': 1.0.2(supports-color@7.2.0)
-      '@web/test-runner-core': 1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)
       xml: 1.0.1
     transitivePeerDependencies:
       - bufferutil
@@ -10261,7 +10261,7 @@ snapshots:
 
   '@web/test-runner-mocha@1.1.1(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -10269,7 +10269,7 @@ snapshots:
 
   '@web/test-runner-playwright@1.0.2(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)
       '@web/test-runner-coverage-v8': 1.0.1(patch_hash=2da75e2c60893a47ad8bef52c186af2d7ea7355944f85ba24ca78cf765942932)(supports-color@7.2.0)
       playwright: 1.66.1
     transitivePeerDependencies:
@@ -10284,7 +10284,7 @@ snapshots:
       '@web/dev-server': 1.0.2(supports-color@7.2.0)
       '@web/test-runner-chrome': 1.0.2(supports-color@7.2.0)
       '@web/test-runner-commands': 1.1.1(supports-color@7.2.0)
-      '@web/test-runner-core': 1.0.3(patch_hash=fc7b961dbea963612777743b9b7043543d7da1ed2a67d502f284bf2b406ff9ed)(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.3(patch_hash=0446727da1a96f1c04bc69a73483eb5690d3668cdbdf2c7aa9d9db91a280989a)(supports-color@7.2.0)
       '@web/test-runner-mocha': 1.1.1(supports-color@7.2.0)
       camelcase: 6.3.0
       command-line-args: 5.2.1

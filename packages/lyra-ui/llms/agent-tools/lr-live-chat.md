@@ -16,21 +16,22 @@ import '@aceshooting/lyra-ui/theme.css';
 import '@aceshooting/lyra-live/live-chat.js';
 ```
 
-To scaffold a browser app where each visitor supplies their own provider key:
+To scaffold a starter app (use `--mode scripted` for a model-free choice tree with no API key or
+backend, `--mode browser` for bring-your-own-key, or `--mode server`, the default; add `--smoke`
+with `scripted` or `browser` for a Playwright smoke test):
 
 ```sh
-npx @aceshooting/lyra-live init my-chat --mode browser
+npx @aceshooting/lyra-live init my-chat --mode scripted
 cd my-chat
 npm install
 npm run dev
 ```
 
-The scaffold accepts `--mode browser` or `--mode server` (the default). The element itself defaults
-to `scripted`, which needs a host-supplied transport; use the
+The element itself defaults to `scripted` and needs a host-supplied transport; see the
 [scripted quickstart](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-live/README.md#quickstart-scripted)
-for a model-free demo. Browser keys use `sessionStorage` by default; local storage requires the
-visitor to choose "Remember on this device". In server mode, set `endpoint` to your `lyra-live/1`
-backend, which holds the provider keys and runs the loop.
+for embedding the choice-tree dashboard in an existing page. Browser keys use `sessionStorage` by
+default; local storage requires the visitor to choose "Remember on this device". In server mode, set
+`endpoint` to your `lyra-live/1` backend, which holds the provider keys and runs the loop.
 
 ### Focused references
 

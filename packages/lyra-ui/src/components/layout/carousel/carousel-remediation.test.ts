@@ -119,6 +119,74 @@ describe('carousel slide reconciliation and scrolling', () => {
     viewportOf(el).dispatchEvent(new Event('scrollend'));
   };
 
+  for (const method of ['goToSlide', 'next', 'previous'] as const) {
+    it(`reports the slide selected by ${method}() before the first render after applying slide states`, async () => {
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      const el = document.createElement('lr-carousel');
+      const slides = ['A', 'B', 'C'].map(textContent => Object.assign(document.createElement('div'), { textContent }));
+      el.append(...slides);
+      if (method === 'previous') el.currentSlide = 2;
+      const seen: unknown[] = [];
+      el.addEventListener('lr-slide-change', event => {
+        const { index, slide } = event.detail;
+        seen.push([index, el.currentSlide, slide === slides[1], event.bubbles, event.composed, event.cancelable,
+          slides.map(item => [item.inert, item.getAttribute('aria-hidden')])]);
+      });
+      if (method === 'goToSlide') {
+        el.goToSlide(1, 'instant');
+        host.append(el);
+      } else {
+        host.append(el);
+        el[method]('instant');
+      }
+      expect(el.currentSlide).to.equal(1);
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(seen).to.deep.equal([[1, 1, true, true, true, false, [[true, 'true'], [false, null], [true, 'true']]]]);
+    });
+  }
+
+  for (const change of ['later move', 'direct write', 'replacement'] as const) {
+    it(`discards a superseded slide change before initial reconciliation (${change})`, async () => {
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      const el = document.createElement('lr-carousel');
+      const target = document.createElement('div');
+      el.append(document.createElement('div'), target, document.createElement('div'));
+      const seen: number[] = [];
+      el.addEventListener('lr-slide-change', event => seen.push(event.detail.index));
+      host.append(el);
+      el.next('instant');
+      if (change === 'later move') el.next('instant');
+      else if (change === 'direct write') {
+        el.currentSlide = 2;
+        el.currentSlide = 1;
+      } else target.replaceWith(document.createElement('div'));
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(seen).to.deep.equal(change === 'later move' ? [2] : []);
+      expect(el.currentSlide).to.equal(change === 'later move' ? 2 : 1);
+    });
+  }
+
+  it('keeps a second move made by the first slide change listener during initialization', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-carousel');
+    el.append(document.createElement('div'), document.createElement('div'), document.createElement('div'));
+    const changes: number[] = [];
+    el.addEventListener('lr-slide-change', event => {
+      changes.push(event.detail.index);
+      if (changes.length === 1) el.next('instant');
+    });
+    host.append(el);
+    el.previous('instant');
+    el.next('instant');
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(changes).to.deep.equal([1, 2]);
+    expect(el.currentSlide).to.equal(2);
+    expect([...el.children].map(slide => slide.hasAttribute('inert'))).to.deep.equal([true, true, false]);
+  });
+
   it('declines loop snapshots of slides that carry a slot and matches only clone roots', () => {
     const slide = (markup: string): HTMLElement => Object.assign(document.createElement('div'), { innerHTML: markup });
     const before = document.createElement('span');

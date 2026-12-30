@@ -1,8 +1,8 @@
 import { fixture, expect, html, oneEvent } from '@open-wc/testing';
-import '../../lr-terminal.js';
-import type { LyraTerminal } from '../../lr-terminal.js';
+import { LyraTerminal } from '../../lr-terminal.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../../utilities/scoped-registry.js';
 import { settleVirtualList } from '../../../../test/terminal-fixtures.js';
 
 function recordVirtualListOffsetRebuilds(list: LyraVirtualList): {
@@ -60,6 +60,36 @@ describe('lr-terminal', () => {
     el.content = 'line one\n\x1b[31mline two\x1b[0m';
     await el.updateComplete;
     expect(el.getPlainText()).to.equal('line one\nline two');
+  });
+
+  it('reads pending output in a scoped registry before the first render', function () {
+    if (!supportsScopedRegistries()) this.skip();
+    const scope = createScopedRegistry({ 'lr-terminal': LyraTerminal });
+    const el = scope.createElement('lr-terminal') as LyraTerminal;
+    el.maxScrollback = 2;
+    el.content = 'old\n\x1b[31mprogress\x1b[0m\rOK\x1b[K\nab\tX\bY';
+    expect(el.getPlainText()).to.equal('OK\nab      Y');
+    el.write('!');
+    expect(el.getPlainText()).to.equal('OK\nab      Y!');
+  });
+
+  it('reads pending output without constructing another terminal or replacing streamed text', () => {
+    let instances = 0;
+    class OutputTerminal extends LyraTerminal {
+      constructor() {
+        super();
+        instances += 1;
+      }
+    }
+    customElements.define('test-output-terminal', OutputTerminal);
+    const el = new OutputTerminal();
+    el.replace('original');
+    el.write(' + streamed');
+    el.content = 'pending\r\x1b[2Knext';
+    expect(el.getPlainText()).to.equal('next');
+    el.content = 'original';
+    expect(el.getPlainText()).to.equal('original + streamed');
+    expect(instances).to.equal(1);
   });
 
   it('write() appends without resetting scrollback, unlike reassigning content', async () => {

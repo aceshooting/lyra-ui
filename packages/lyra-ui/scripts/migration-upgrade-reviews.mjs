@@ -1,9 +1,10 @@
 // Some changes affect behavior with no changed member, or a component owned by another package.
 // Keep them out of the core component inventory. They are advisory; only the renamed attributes in `oldAttributes` are
 // edited, on an element that the source proves.
-import { camelCase, kebabCase, openingTagBraceGroups, parseNamedModuleBindings, parseTagAttributes, regexEscape, renamedBinding } from './migration-analysis.mjs';
+import { camelCase, kebabCase, moduleSpecifierContext, openingTagBraceGroups, parseNamedModuleBindings, parseTagAttributes, regexEscape, renamedBinding } from './migration-analysis.mjs';
+import { closingBracket } from './migration-lexer.mjs';
 import { TAG_API_CALL_BEFORE, bindsMember, markupMemberBinding, provenTag, receiverBefore, receiverElement } from './migration-rename-scan.mjs';
-import { argumentRanges, assertsType, objectKeys } from './migration-static-values.mjs';
+import { argumentRanges, assertsType, objectKeyOffsets, objectKeys } from './migration-static-values.mjs';
 
 const PACKAGE = '@aceshooting/lyra-ui';
 const importOf = (path) => new RegExp(`['"\`]@aceshooting/${path}(?:\\.js)?['"\`]`, 'g');
@@ -135,11 +136,36 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
     check(/(?<![\w-])--lr-keypad-key-min-size(?![\w-])/g, 'lr-recurrence-input', 'The recurrence input no longer has a keypad. Remove its keypad size override.');
   }
   const mentions = (pattern) => [...text.matchAll(pattern)].some((match) => !inComment(match.index));
-  if (mentioned.has('lr-gen-view') || mentions(/@aceshooting\/lyra-gen\b/g)) {
-    check(/\bexportSnapshot(?=\s*\()/g, 'lr-gen-view', 'Use exportDisplayedView() for the visible result or createSnapshot() for a restorable snapshot.');
+  const usesGen = mentioned.has('lr-gen-view') || mentions(/@aceshooting\/lyra-gen\b/g);
+  const usesLive = mentioned.has('lr-live-chat') || mentions(/@aceshooting\/lyra-live\b/g);
+  if (usesGen || usesLive) {
+    check(/\bexportSnapshot(?=\s*\()/g, usesGen ? 'lr-gen-view' : 'lr-live-chat',
+      'Use exportDisplayedView() for the visible result or createSnapshot() for a restorable snapshot.');
+  }
+  if (usesGen) {
     check(/lr-gen-error\b/g, 'lr-gen-view', 'This event now reports failures only, and warnings emit lr-gen-warning. If the listener reads detail.rejected, remove that test.');
     check(/\b(?:assertComponentContentPolicy|validateContentProperties|isContentUrlProperty|snapshotFieldPolicy|validateFieldPurpose|copyDashboardJson)\b/g, null,
       'This export was removed from lyra-gen. Use createCatalog(), validateView() or validateDashboardDefinition().');
+    const seenRepairKeys = new Set();
+    const reportRemovedRepairOptions = (start, end) => {
+      for (const { key, offset } of objectKeyOffsets(text, start, end)) {
+        if (!/^(?:recovery|maxIsolated|requireIntactSection)$/.test(key) || seenRepairKeys.has(offset) || inComment(offset)) continue;
+        seenRepairKeys.add(offset);
+        review(offset, null, key,
+          'LyraGenRepairWorkflowOptions no longer accepts recovery, maxIsolated or requireIntactSection; repairView() validates strictly.');
+      }
+    };
+    for (const match of text.matchAll(/\brepairView(?=\s*\()/g)) {
+      if (inComment(match.index) || inLiteral(match.index)) continue;
+      const [options] = argumentRanges(text, text.indexOf('(', match.index));
+      if (options) reportRemovedRepairOptions(...options);
+    }
+    for (const match of text.matchAll(/:\s*LyraGenRepairWorkflowOptions\s*=\s*\{/g)) {
+      if (inComment(match.index) || inLiteral(match.index)) continue;
+      const open = match.index + match[0].length - 1;
+      const close = closingBracket(text, open);
+      if (close > open) reportRemovedRepairOptions(open, close + 1);
+    }
   }
   check(/\bregisterLyraLocale(?=\s*\(\s*['"`]no(?:[-_][\w-]+)?['"`])/gi, null, 'Norwegian no and nb now name the same locale. Merge their messages under nb.');
   for (const match of text.matchAll(/\bcreateLocaleLoader(?=\s*\()/g)) {
@@ -151,6 +177,23 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
     }
   }
   if (mentions(/\bLYRA_SSR_SUPPORT_MATRIX\b/g)) check(/\broot-included\b/g, null, "registrations.all of LYRA_SSR_SUPPORT_MATRIX now reads 'complete-inventory'.");
+  for (const match of text.matchAll(/(['"`])(@aceshooting\/lyra-flags\/flags\/[^'"`\s]+\.(?:js|d\.ts))\1/g)) {
+    if (inComment(match.index) || !moduleSpecifierContext(text, match.index)) continue;
+    review(match.index + 1, null, match[2], 'lyra-flags 4 blocks direct imports of ./flags/*.js and ./flags/*.d.ts; import from @aceshooting/lyra-flags or a tier subpath such as ./standard.');
+  }
+  for (const match of text.matchAll(/\b(?:import|export)\s+(?:type\s+)?\{([^{};]*)\}\s*from\s*(['"])@aceshooting\/lyra-flags(?:\/(?:standard(?:\/bulk)?|compact(?:\/bulk)?|detailed))?(?:\.js)?\2/g)) {
+    if (inComment(match.index) || inLiteral(match.index)) continue;
+    const start = match.index + match[0].indexOf('{') + 1;
+    for (const { imported } of parseNamedModuleBindings(match[1].replace(/['"]/g, ' '))) {
+      if (!/^(?:FLAG_LOADERS|FLAG_LOADERS_COMPACT|FLAG_LOADERS_DETAILED|flagUrls)$/.test(imported)) continue;
+      const name = [...match[1].matchAll(new RegExp(`(?<![$\\w])${regexEscape(imported)}(?![$\\w])`, 'g'))].find(({ index }) => !inComment(start + index));
+      if (name) review(start + name.index, null, imported, 'In lyra-flags 4, this table is frozen and typed as Readonly<Partial<Record<...>>>; handle undefined lookups and copy before mutating.');
+    }
+  }
+  for (const match of text.matchAll(/(['"`])(@aceshooting\/lyra-3d\/(?:core|graph|points|panorama|model|map|xr)(?:\.js)?)\1/g)) {
+    if (inComment(match.index) || !moduleSpecifierContext(text, match.index)) continue;
+    review(match.index + 1, null, match[2], 'lyra-3d 3 moves three (>=0.188.0 <1) to an optional peerDependency; install three in your project for this entry.');
+  }
   for (const match of text.matchAll(/\b(?:import|export)\s+(?:type\s+)?\{([^{};]*)\}\s*from\s*(['"])@aceshooting\/lyra-3d\/graph-gl2(?:\.js)?\2/g)) {
     if (inComment(match.index) || inLiteral(match.index)) continue;
     const start = match.index + match[0].indexOf('{') + 1;
@@ -158,6 +201,45 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
       if (/^(?:createEngine|createGraphGl2Engine|GraphGl2\w+)$/.test(imported)) continue;
       const name = [...match[1].matchAll(new RegExp(`(?<![$\\w])${regexEscape(imported)}(?![$\\w])`, 'g'))].find(({ index }) => !inComment(start + index));
       review(start + name.index, null, imported, 'This export was removed from lyra-3d/graph-gl2. Use createGraphGl2Engine().');
+    }
+  }
+  if (mentions(/@aceshooting\/lyra-3d\/graph-gl2\b/g)) {
+    const seenGl2 = new Set();
+    const gl2Message = (field) => field === 'pinned'
+      ? 'GraphGl2Data no longer accepts pinned; pass pins to engine.setPins().'
+      : field === 'nodeMeshes'
+        ? 'graph-gl2 throws on nodeMeshes; use @aceshooting/lyra-3d/graph for node meshes.'
+        : `graph-gl2 removed ${field}; use @aceshooting/lyra-3d/graph if you need edge labels or particles.`;
+    const reportGl2Field = (offset, field) => {
+      if (seenGl2.has(offset) || inComment(offset) || inLiteral(offset)) return;
+      seenGl2.add(offset);
+      review(offset, null, field, gl2Message(field));
+    };
+    const scanGl2Object = (start, end) => {
+      for (const { key, offset } of objectKeyOffsets(text, start, end)) {
+        if (/^(?:pinned|edgeLabels|withEdgeLabels|edgeLabelMinZoom|particlesPerEdge|particleSpeed|nodeMeshes)$/.test(key)) {
+          reportGl2Field(offset, key);
+        }
+      }
+    };
+    const gl2Only = !mentions(/@aceshooting\/lyra-3d\/(?!graph-gl2(?:\.js)?(?![\w-])|graph-layout(?:\.js)?(?![\w-]))[a-z0-9-]+/g);
+    for (const match of text.matchAll(/:\s*GraphGl2(?:Data|DecorationData|Appearance|SpatialAppearance)\s*=\s*\{/g)) {
+      if (inComment(match.index) || inLiteral(match.index)) continue;
+      const open = match.index + match[0].length - 1;
+      const close = closingBracket(text, open);
+      if (close > open) scanGl2Object(open, close + 1);
+    }
+    if (gl2Only) {
+      for (const match of text.matchAll(/\b(?:setData|updateData|setAppearance|setSpatialAppearance|createGraphGl2Engine|createEngine)(?=\s*\()/g)) {
+        if (inComment(match.index) || inLiteral(match.index)) continue;
+        for (const arg of argumentRanges(text, text.indexOf('(', match.index))) scanGl2Object(...arg);
+      }
+      for (const match of text.matchAll(/(?<![$\w.])(edgeLabels|withEdgeLabels|edgeLabelMinZoom|particlesPerEdge|particleSpeed|nodeMeshes)(?=\s*\??\s*:(?!:))/g)) {
+        reportGl2Field(match.index, match[1]);
+      }
+      for (const match of text.matchAll(/\.\s*(edgeLabels|withEdgeLabels|edgeLabelMinZoom|particlesPerEdge|particleSpeed|nodeMeshes)(?![$\w])/g)) {
+        reportGl2Field(match.index + match[0].indexOf(match[1]), match[1]);
+      }
     }
   }
   return signsIn(text, inComment);

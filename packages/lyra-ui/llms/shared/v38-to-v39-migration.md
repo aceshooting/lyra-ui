@@ -33,8 +33,10 @@ properties and removed types and modules, including ones this guide leaves out. 
   no longer call your listener, so its `preventDefault()` silently stops protecting anything. The tool keeps your
   variable when it expands a shorthand binding, for example `bind:selectedKey={selected}` on `lr-bar-list` in Svelte
   and `:selected-key="selectedId"` on `lr-waterfall-chart` in Vue.
-- **The tool keeps old defaults.** It adds `streaming-render="plain"` for streaming Markdown and text, `links="off"`,
-  `protocol="legacy"` or `appearance="filled-outlined"` where the corresponding attribute is missing. A script that
+- **The tool keeps old defaults.** It adds `streaming-render="plain"` on streaming `lr-markdown`, `lr-markdown-core`,
+  `lr-streaming-text`, `lr-streaming-text-core`, `lr-message-parts` and `lr-agent-workspace`; `links="off"` on
+  `lr-docx-viewer`, `lr-email-viewer` and `lr-html-viewer`; `protocol="legacy"` on `lr-mcp-app`; and
+  `appearance="filled-outlined"` on `lr-native-time-input` where the corresponding attribute is missing. A script that
   sets `streaming` on an unknown element can cause the tool to add `streaming-render="plain"` across scanned files.
   Where a DOM alias or spread makes an edit unsafe, the tool reports `MAPPING_REVIEW_BLOCKED`. Add the old defaults
   there yourself if needed. Remove attributes to opt into the new defaults, which render Markdown while it streams,
@@ -131,8 +133,8 @@ These related changes are easy to miss:
 - A checkbox or toggle inside its group no longer asks by itself; the group sends one `lr-change-request`.
 - On `lr-input`, `lr-number-input`, `lr-native-time-input` and `lr-recurrence-input`, writing `value` in an
   `lr-change-request` listener now cancels the change, even if you write the same value. To accept the change, do not write `value`.
-- On `lr-checkbox`, `lr-switch`, `lr-toggle` and `lr-radio`, giving the option another `value` in an `lr-change-request`
-  listener drops the choice. Wait for `lr-change` before you change it.
+- On `lr-checkbox`, `lr-switch`, `lr-toggle`, `lr-radio` and `lr-radio-button`, giving the option another `value` in an
+  `lr-change-request` listener drops the choice. Wait for `lr-change` before you change it.
 - On `lr-popover`, `lr-dropdown`, `lr-tooltip` and `lr-context-menu`, disabling the element in an `lr-show` listener stops
   it from opening. Disabling it in an `lr-hide` listener closes it even if you cancel the event.
 - `lr-export-button` sends `lr-export-request` while its menu is still open, and the menu closes also when you cancel.
@@ -158,7 +160,8 @@ These related changes are easy to miss:
   it readonly or, for Resolve, clears `allowResolve`. To show that you are saving, do that in `lr-thread-resolve`.
 - `lr-hide` of `lr-command-palette` fires after the close: `open` is false and `query` is empty by then. Read `query`
   in `lr-close-request`.
-- `lr-command-palette` closes when you remove it from the page, with the reason `'unmount'`. Set `open` again after you
+- `lr-command-palette` closes when you remove it from the page, with the reason `'unmount'` (also added to
+  `LyraCommandPaletteCloseReason`, so update exhaustive switches or lookup tables). Set `open` again after you
   put it back.
   A palette that you only move within the page in one step stays open.
 - Removing an open `lr-tree-select` from the page now sends `lr-hide`, which cannot be canceled.
@@ -252,7 +255,10 @@ query: ({ page, pageSize }) => load(page * pageSize, pageSize);
 query: ({ pageNumber, pageSize }) => load((pageNumber - 1) * pageSize, pageSize);
 ```
 
-On the same elements, `sourcePage` (`source-page`) is `sourcePageNumber` (`source-page-number`), and the old name does
+This applies to `lr-document-library`, `lr-eval-dataset`, `lr-eval-result`, `lr-flow-canvas`, `lr-graph`,
+`lr-ingestion-queue`, `lr-knowledge-base`, `lr-knowledge-graph-explorer`, `lr-neighbor-list`, `lr-retrieval-results`,
+`lr-test-results` and `lr-thread-list` (and to `dataSource` and `ingestionSource` on `lr-knowledge-base-admin`). On
+those twelve elements, `sourcePage` (`source-page`) is `sourcePageNumber` (`source-page-number`), and the old name does
 nothing. The source page events of `lr-thread-list` carry `{ pageNumber }` instead of `{ page }`.
 
 Expansion keys of grouped rows in `expandedRowKeys` changed when the grouped value or column id contains `:` or `\`, or
@@ -264,7 +270,7 @@ Many elements now load the elements inside them only when they need them. If you
 inner element without importing it, it stays empty and **no error appears**. List the missing imports:
 
 ```bash
-npx --package @aceshooting/lyra-ui lyra-ui check-usage --check-imports src
+npx --package @aceshooting/lyra-ui@39 lyra-ui check-usage --check-imports src
 ```
 
 The same command reports removed events, properties and slots that templates still use, with their new names where
@@ -353,8 +359,9 @@ on the server too if your own markup uses it.
   `lr-diagram-viewer`. Without them no toast appears and the diagram stays a code block.
 - **`loadScopedRegistry()`**: `scope.createElement('lr-tree')` has the type of that component. Declare a variable that you reuse
   for several tags as `LyraElement`.
-- The loader modules of optional packages are closed, among them `markdown-loader`, `code-loader`,
-  `graph-loader`, `map-loader` and `pptx-loader`, and so are functions such as `loadSheetJs()`. Import the
+- The seven loader modules of optional packages are closed (`chart-core-loader`, `chart-feature-loader`,
+  `markdown-loader`, `code-loader`, `graph-loader`, `map-loader` and `pptx-loader`), and so are functions such as
+  `loadSheetJs()`. Import the
   package itself, or use the two helpers that remain, `preloadCharts()` and `preloadMarkdown()`. Both are available from the
   root entry. You can also import the chart helper directly, and the Markdown one from `components/lr-markdown.js` or,
   in an app that uses only the core element, from `components/lr-markdown-core.js`.
@@ -392,7 +399,8 @@ const panel = dialog.shadowRoot?.querySelector('[part~="panel"]');
   detects the lock should read both.
 
 - An inline `lr-responsive-panel` that closes with focus inside now returns focus to its opener, as the overlay does. To
-  send it elsewhere, move focus before you close the panel.
+  send it elsewhere, move focus before you close the panel. `LyraResponsivePanelShape` now also includes `'popover'`;
+  update exhaustive switches or maps keyed by that type.
 - **`lr-dropdown trigger="manual"`** no longer opens with ArrowDown or ArrowUp, just as it ignores clicks. To keep that:
 
   ```ts
@@ -454,6 +462,21 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 ```
 
 ## Appearance
+
+- **Icons that were text characters** are now drawn, so they look the same with every font: the column menu of
+  `lr-data-grid`, the arrows of `lr-calendar` and `lr-scheduler`, the drag handle of `lr-tree-item`, the arrow of
+  `lr-transfer-manager`, the cancel button of `lr-subagent-panel`, the marks of `lr-test-results`, the arrows of
+  `lr-neighbor-list`, the delete key of the number pad, the zoom buttons of `lr-zoomable-frame`, the plus and minus of
+  `lr-openapi-viewer` and of rows from a `treeSource`, and the edit bar and developer tools of `lyra-gen`. `color` and `font-size`
+  on their parts work as before; `font-family` and `font-weight` no longer change them. Their accessible names are the
+  same, so a test that looked for a character should look for the name:
+
+  ```ts
+  // Before
+  keys.find(key => key.textContent?.trim() === '⌫');
+  // After
+  keys.find(key => key.getAttribute('aria-label') === 'Backspace');
+  ```
 
 - **`lr-button`** with text is at least 24px wide, and 44px on touch screens. Circles, icon buttons and `appearance="link"` keep their size.
   For the earlier width:
@@ -526,8 +549,10 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`lr-pdf-viewer`**: search marks are translucent and mixed from `--lr-color-warning`, no longer filled with
   `--lr-color-warning-quiet`. For other colors, set `--lr-pdf-viewer-search-match-bg` and
   `--lr-pdf-viewer-search-match-active-bg` to translucent ones, because the marks lie over the text.
-- **`lr-app-rail-item`**: while a current item is pressed, `--lr-app-rail-item-active-color` wins over
-  `--lr-app-rail-item-current-color`.
+- **`lr-app-rail-item`**: `--lr-app-rail-item-active-color` now defaults to `var(--lr-color-brand-on-quiet)` instead of
+  `var(--lr-color-brand)`, and while a current item is pressed it wins over `--lr-app-rail-item-current-color`.
+- **`surfaces/glass.css`**: no longer declares `--lr-focus-ring-width` or `--lr-focus-ring-offset` on
+  `.lr-surface-chrome`; read or override `--lr-focus-ring` or the theme tokens instead.
 - **`lr-data-grid`**: rows with a formatter are as high as `--row-height`, one pixel less than before. Content or a
   density that needs more space still makes a row higher.
 - **`lr-rubric-form`**: the fields have the space of `--lr-space-l` between them again, so a long form is higher. Remove a
@@ -714,8 +739,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   it pasted a part.
 - **Setting `debounce` to 0 or removing the attribute** cancels a pending `lr-input-settled` on `lr-input`,
   `lr-number-input`, `lr-native-time-input`, `lr-recurrence-input` and `lr-textarea`.
-- **English count texts** put the number after a label, for example "Pending approvals: 1" instead of
-  "1 pending approvals". Update tests that compare them.
+- **English default texts** changed in several places: count texts put the number after a label (for example
+  "Pending approvals: 1" instead of "1 pending approvals"), `colorPickerHueValue` reads `"{hue}°"` instead of
+  `"{hue} degrees"`, `resizeValuePixels` reads `"{value} px"` instead of `"{value} pixels"`, and
+  `policySummaryNeedsReviewCount` reads `"{count} to review"` instead of `"{count} needs review"`. Update tests that
+  compare exact text.
 - **Message keys.** `lr-phone-input` reads `phoneInputInvalid` and `lr-date-time-input` reads
   `dateTimeInputInvalid`; an override of `valueInvalid` no longer reaches them.
 
@@ -920,7 +948,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   first place of that name before.
 
   `lr-live-save` and the downloaded file now carry the complete dashboard even when the canvas displays only part
-  of it. To get the displayed view, use `element.liveView?.exportDisplayedView()`. `liveView` is null while the
+  of it. To get the displayed view, use `element.liveView?.exportDisplayedView()` (replacing `exportSnapshot()` on
+  `LiveViewElement`). `liveView` is null while the
   canvas has no dashboard element. `validateDashboardDefinition()` refuses a saved file with a component that the canvas isolated:
   open that file with `recovery="isolate"`. The CSV and JSON of a tool result hold all of its rows and columns, and fail above
   5,000,000 cells.
