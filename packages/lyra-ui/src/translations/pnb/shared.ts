@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'ایس دستاویز وچ حصہ نئیں لبھیا۔',
   highlightWithLabel: 'نمایاں حصہ: {label}',
   highlightOfTotal: '{total} وچوں نمایاں حصہ {index}',
+  tokensIn: 'ان پٹ ٹوکن',
+  tokensOut: 'آؤٹ پٹ ٹوکن',
   duration: 'دورانیہ',
   comparePanel: 'موازنہ',
   treeNodeMoved: '{label} نوں {total} وچوں مقام {index} تے منتقل کیتا',

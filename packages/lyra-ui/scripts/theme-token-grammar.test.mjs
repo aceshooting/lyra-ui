@@ -19,7 +19,7 @@ import {
   unsafeValueReason,
 } from './theme-token-grammar.mjs';
 
-const runtimeSource = ['theme-tokens.ts', 'theme.ts']
+const runtimeSource = ['theme-tokens.ts', 'theme.ts', 'style-paint.ts', 'style-mode.ts', 'style-writer.ts']
   .map((file) => readFileSync(new URL(`../src/theme/${file}`, import.meta.url), 'utf8')).join('\n');
 const bootstrapSource = readFileSync(new URL('../src/theme/before-paint.ts', import.meta.url), 'utf8');
 const themeCss = concreteThemeCss(readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8'));

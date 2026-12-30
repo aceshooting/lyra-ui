@@ -10,7 +10,8 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
-import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { noteWrite, writeDefault } from '../../../internal/early-property-writes.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   FormAssociated,

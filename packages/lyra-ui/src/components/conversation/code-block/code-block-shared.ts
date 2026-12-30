@@ -101,12 +101,6 @@ function addBoundedLineRange(
   for (let line = low; line <= high; line++) lines.add(line);
 }
 
-/** One-based line count of `code`, the upper bound every line-addressing helper below clamps to.
- *  A trailing newline still yields the (empty) line after it, matching the rendered line count. */
-export function codeBlockLineCount(code: string): number {
-  return countLines(code);
-}
-
 /** Keeps the roving-tabindex gutter's focused line inside `[1, lineCount]` after a `code` change
  *  shrinks the document out from under it. */
 export function clampCodeBlockFocusedLine(
@@ -283,7 +277,7 @@ export async function scrollCodeBlockToAnchor(
     typeof anchor.start !== 'number' ||
     !Number.isInteger(anchor.start) ||
     anchor.start < 1 ||
-    anchor.start > codeBlockLineCount(host.sourceCode ?? '')
+    anchor.start > countLines(host.sourceCode ?? '')
   ) {
     return false;
   }
@@ -1222,7 +1216,7 @@ export class CodeBlockInteractionController {
     this.lineButtons.clear();
     this.focusedLine = focusedLine;
     this.countedCode = this.options.host.sourceCode;
-    this.countedLines = codeBlockLineCount(this.countedCode);
+    this.countedLines = countLines(this.countedCode);
     if (!interactive || !source) return;
     for (const button of source.querySelectorAll<HTMLElement>('[part~="line-button"][data-line]')) {
       const line = Number(button.dataset['line']);
@@ -1247,7 +1241,7 @@ export class CodeBlockInteractionController {
     const { host } = this.options;
     if (host.sourceCode !== this.countedCode) {
       this.countedCode = host.sourceCode;
-      this.countedLines = codeBlockLineCount(host.sourceCode);
+      this.countedLines = countLines(host.sourceCode);
     }
     const action = codeBlockLineKeyAction(
       e.key,

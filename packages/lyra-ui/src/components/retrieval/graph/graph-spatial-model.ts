@@ -36,10 +36,6 @@ function coordinate(value: unknown, fallback: number): number {
 /** Admits a foreign `{ x, y, z }`: own finite numeric data fields only (accessors are never run),
  *  clamped to the world limit and frozen; anything else is undefined. */
 export function graphPositionValue(value: unknown): LyraGraphPosition | undefined {
-  return positionValue(value);
-}
-
-function positionValue(value: unknown): LyraGraphPosition | undefined {
   const x = ownGraphValue(value, 'x');
   const y = ownGraphValue(value, 'y');
   const z = ownGraphValue(value, 'z');
@@ -56,13 +52,13 @@ export function normalizeGraphCamera(value: unknown, fallback: LyraGraphCamera):
     yaw: finiteRange(typeof yaw === 'number' ? yaw : NaN, fallback.yaw, -CAMERA_LIMIT, CAMERA_LIMIT) % (Math.PI * 2),
     pitch: finiteRange(typeof pitch === 'number' ? pitch : NaN, fallback.pitch, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01),
     distance: finiteRange(typeof distance === 'number' ? distance : NaN, fallback.distance, 0.01, CAMERA_LIMIT),
-    target: positionValue(ownGraphValue(value, 'target')) ?? Object.freeze({ ...fallback.target }),
+    target: graphPositionValue(ownGraphValue(value, 'target')) ?? Object.freeze({ ...fallback.target }),
   });
 }
 
 /** Stable-id spherical placement supplies actual depth without a simulation or input mutation. */
 export function spatialNodePosition(node: LyraGraphNode): LyraGraphPosition {
-  const explicit = positionValue(ownGraphValue(node, 'position'));
+  const explicit = graphPositionValue(ownGraphValue(node, 'position'));
   if (explicit) return explicit;
   let hash = 2166136261;
   for (const character of node.id) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);

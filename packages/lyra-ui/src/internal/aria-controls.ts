@@ -1,6 +1,7 @@
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { observeLyraHostAttribute, SEED_FIRST_RENDER_STATE } from './lyra-element.js';
+import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
+import { observeLyraHostAttribute } from './host-attribute-observer.js';
 import {
   asciiWhitespaceTokens,
   isSingleAsciiWhitespaceToken,

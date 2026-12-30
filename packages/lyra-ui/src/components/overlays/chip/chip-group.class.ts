@@ -10,7 +10,7 @@ import {
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { activeFocusFromHost } from '../../../internal/active-element.js';
+import { activeFocusFromHost, isFocusLost } from '../../../internal/active-element.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -501,16 +501,12 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     const active = activeFocusFromHost(this);
     const stillOwnsFocus = active !== null && composedContains(tracked.child, active);
     // Focus fell back to the page because its chip was removed or already hidden.
-    const lostWithChip = this.isFocusLost(active) && (currentIndex < 0 || tracked.child.hasAttribute('hidden'));
+    const lostWithChip = isFocusLost(active, this.ownerDocument) && (currentIndex < 0 || tracked.child.hasAttribute('hidden'));
     if (!stillOwnsFocus && !lostWithChip) return null;
     return {
       index: currentIndex >= 0 ? currentIndex : tracked.index,
       repair: tracked.repair,
     };
-  }
-
-  private isFocusLost(active: Element | null): boolean {
-    return active === null || active === this.ownerDocument.body || active === this.ownerDocument.documentElement;
   }
 
   private focusTargetAfterVisibility(
@@ -696,7 +692,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
       if (this.trackedChipFocus !== tracked) return;
       const active = activeFocusFromHost(this);
       if (active !== null && composedContains(tracked.child, active)) return;
-      if (tracked.child.isConnected || !this.isFocusLost(active)) this.trackedChipFocus = undefined;
+      if (tracked.child.isConnected || !isFocusLost(active, this.ownerDocument)) this.trackedChipFocus = undefined;
     });
   };
 

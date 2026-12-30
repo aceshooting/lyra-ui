@@ -18,27 +18,26 @@ import { finiteCount, finiteNumber, finiteRatio, finiteRange } from '../../../in
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { durationMessageValue } from '../../../internal/duration.js';
+import { shortDurationFormatter } from '../../../internal/duration.js';
 import { OuterVirtualWindow } from '../../../internal/outer-virtual-window.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { styles } from './span-waterfall.styles.js';
 import {
-  normalizeLyraSpanKind,
-  normalizeLyraSpanStatus,
   projectLyraSpans,
   type LyraSpan,
 } from '../../../internal/trace-span.js';
-import type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
-import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } from '../../../data-sources.js';
+import type { LyraHierarchyQuery } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { sourceLoadError } from '../source-load-error.js';
+import type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
+import type { TraceSourceSummaries } from '../../../internal/hierarchy-summary-source.js';
 import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanStartedAtOffset, LYRA_DEFAULT_spanWaterfall, LYRA_DEFAULT_spanWaterfallLimit } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_statusUnknown, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_item, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanStartedAtOffset, LYRA_DEFAULT_spanWaterfall, LYRA_DEFAULT_spanWaterfallLimit } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_statusUnknown, LYRA_DEFAULT_tokensIn, LYRA_DEFAULT_tokensOut, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const SPAN_WATERFALL_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
@@ -87,12 +86,10 @@ interface BarGeometry {
 
 const WATERFALL_VIRTUAL_THRESHOLD = 1_000;
 const WATERFALL_OVERSCAN = 8;
-const WATERFALL_MS_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 0 });
-const WATERFALL_SEC_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 1 });
 
 interface WaterfallRowRenderContext {
-  readonly msFormat: Intl.NumberFormat;
-  readonly secFormat: Intl.NumberFormat;
+  /** Every duration of one render. */
+  readonly duration: (milliseconds: number) => string;
   readonly zeroMs: string;
   readonly separator: string;
   readonly kindLabels: Partial<Record<LyraSpan['kind'], string>>;
@@ -180,12 +177,21 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     ...super.defaultStrings,
     accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
     collapse: LYRA_DEFAULT_collapse,
+    copy: LYRA_DEFAULT_copy,
+    date: LYRA_DEFAULT_date,
+    details: LYRA_DEFAULT_details,
     durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
     durationSeconds: LYRA_DEFAULT_durationSeconds,
     expand: LYRA_DEFAULT_expand,
+    item: LYRA_DEFAULT_item,
     loading: LYRA_DEFAULT_loading,
+    map: LYRA_DEFAULT_map,
+    navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
+    open: LYRA_DEFAULT_open,
     retry: LYRA_DEFAULT_retry,
+    search: LYRA_DEFAULT_search,
+    select: LYRA_DEFAULT_select,
     spanKindAgent: LYRA_DEFAULT_spanKindAgent,
     spanKindEmbedding: LYRA_DEFAULT_spanKindEmbedding,
     spanKindLlm: LYRA_DEFAULT_spanKindLlm,
@@ -202,6 +208,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     statusRunning: LYRA_DEFAULT_statusRunning,
     statusSuccess: LYRA_DEFAULT_statusSuccess,
     statusUnknown: LYRA_DEFAULT_statusUnknown,
+    tokensIn: LYRA_DEFAULT_tokensIn,
+    tokensOut: LYRA_DEFAULT_tokensOut,
     treeSourceError: LYRA_DEFAULT_treeSourceError,
     treeSourceSummary: LYRA_DEFAULT_treeSourceSummary,
   };
@@ -228,13 +236,13 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   static override styles = [LyraElement.styles, hierarchySourceStyles, styles];
 
   private _treeSource: TraceTreeSource | undefined = undefined;
-  private readonly sourceSummaries = new WeakMap<object, Readonly<LyraTraceSourceSummary> & { readonly current: () => boolean }>();
+  private readonly sourceSummaries: TraceSourceSummaries = new WeakMap();
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
    * @renderController HierarchySourceHostController */
   @state() private sourceFailed = false;
   private readonly retrySource = (): void => { this.sourceHost.sync(true); };
-  private readonly sourceHost = new HierarchySourceHostController<LyraSpan, TraceTreeSource>(this, {
+  private readonly sourceHost: HierarchySourceHostController<LyraSpan, TraceTreeSource> = new HierarchySourceHostController(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
     loadFailed: () => {
       this.sourceFailed = true;
@@ -243,9 +251,9 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     query: () => SOURCE_QUERY,
-    wrap: (runtime, source) => this.wrapSource(runtime, source),
-    controller: (_runtime, onChange) => ({
-      normalize: (value, key) => this.normalizeSourceSpan(value, key),
+    wrap: (runtime, source) => runtime.summary.createTraceSource(this, this.sourceHost, source, this.sourceSummaries),
+    controller: (runtime, onChange) => ({
+      normalize: (value, key) => runtime.summary.readTraceSpan(this, this.sourceHost, this.sourceSummaries, value, key),
       payload: { maxUnits: 2_000_000, maxRowUnits: 65_536,
         unitsOf: span => span.id.length + span.name.length },
       onChange,
@@ -287,42 +295,6 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   protected override getUpdateComplete(): Promise<boolean> {
     return this.sourceHost.settled(() => super.getUpdateComplete());
-  }
-
-  private wrapSource(runtime: HierarchySourceRuntime, source: TraceTreeSource): LyraHierarchySource<LyraSpan, LyraHierarchyQuery> {
-    return runtime.summary.createHierarchySummarySource(this, source, {
-      captureBinding: () => {
-        const version = this.sourceHost.version;
-        return () => this.sourceHost.isCurrentBinding(source, version);
-      },
-      summary: runtime.summary.traceSourceSummary,
-      accepted: (rows, summary, current) => this.sourceSummaries.set(rows, Object.freeze({ ...summary, current })),
-      changedMessage: 'Trace source changed',
-      rangeChangedMessage: 'Trace range changed',
-      navigationChangedMessage: 'Trace navigation changed',
-    });
-  }
-
-  private normalizeSourceSpan(value: unknown, key: string): LyraSpan {
-    const source = this.treeSource;
-    const version = this.sourceHost.version;
-    const control = this.sourceControl!;
-    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceHost.runtime!;
-    const projection = control.projection;
-    const accepted = projection ? this.sourceSummaries.get(projection.rows) : undefined;
-    const field = hierarchySourceFieldReader(value, captureHierarchyRowAuthority(this, control,
-      () => this.sourceHost.isCurrentBinding(source, version) && this.sourceControl === control,
-      accepted?.current), 'Trace source changed');
-    const id = hierarchyKey(field('id'));
-    if (id !== key) throw new TypeError('Trace key mismatch');
-    const startMs = field('startMs');
-    const endMs = field('endMs');
-    if (typeof startMs !== 'number' || !Number.isFinite(startMs) || startMs < 0 ||
-      (endMs !== undefined && (typeof endMs !== 'number' || !Number.isFinite(endMs) || endMs < startMs)))
-      throw new TypeError('Invalid span timing');
-    return Object.freeze({ id, name: hierarchyText(field('name')), kind: normalizeLyraSpanKind(field('kind')),
-      status: normalizeLyraSpanStatus(field('status')), startMs, ...(endMs === undefined ? {} : { endMs }),
-    });
   }
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
@@ -509,15 +481,12 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     return this.legacyProjection;
   }
 
-  private formatDuration(ms: number, ctx?: WaterfallRowRenderContext): string {
-    const duration = durationMessageValue(ms);
-    const seconds = duration.key === 'durationSeconds';
-    const formatter = ctx
-      ? (seconds ? ctx.secFormat : ctx.msFormat)
-      : getNumberFormat(this.effectiveLocale, seconds ? WATERFALL_SEC_OPTIONS : WATERFALL_MS_OPTIONS);
-    return this.localize(seconds ? 'durationSeconds' : 'durationMilliseconds', undefined, {
-      value: formatter.format(duration.value),
-    });
+  private durationFormatter(): (milliseconds: number) => string {
+    return shortDurationFormatter(this.localize.bind(this), this.effectiveLocale);
+  }
+
+  private formatDuration(ms: number, format = this.durationFormatter()): string {
+    return format(ms);
   }
 
   private projectionLimitText(): string {
@@ -873,12 +842,10 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   }
 
   private buildRowRenderContext(): WaterfallRowRenderContext {
-    const locale = this.effectiveLocale;
-    const msFormat = getNumberFormat(locale, WATERFALL_MS_OPTIONS);
+    const duration = this.durationFormatter();
     return {
-      msFormat,
-      secFormat: getNumberFormat(locale, WATERFALL_SEC_OPTIONS),
-      zeroMs: this.localize('durationMilliseconds', undefined, { value: msFormat.format(0) }),
+      duration,
+      zeroMs: duration(0),
       separator: this.localize('accessibleLabelSeparator'),
       kindLabels: {},
       statusLabels: {},
@@ -896,7 +863,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const statusText = ctx
       ? (ctx.statusLabels[span.status] ??= this.localize(STATUS_LABEL_KEY[span.status]))
       : this.localize(STATUS_LABEL_KEY[span.status]);
-    const startText = this.formatDuration(span.startMs, ctx)
+    const startText = this.formatDuration(span.startMs, ctx?.duration)
       || (ctx ? ctx.zeroMs : this.localize('durationMilliseconds', undefined, { value: 0 }));
     return [
       span.name,
@@ -916,7 +883,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   ): TemplateResult {
     const isActive = this.activeSpanId === span.id;
     const tabbable = visible && this.focusedId === span.id;
-    const durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs, ctx) : '';
+    const durationLabel = span.endMs != null ? ctx.duration(span.endMs - span.startMs) : '';
     const statusText = (ctx.statusLabels[span.status] ??= this.localize(STATUS_LABEL_KEY[span.status]));
     // hit-area-exempt: the duration sets the painted width. The button pseudo-element supplies the full track-clamped pointer target.
     return html`

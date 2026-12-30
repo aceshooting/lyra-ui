@@ -226,10 +226,12 @@ export const CURATED_THEME_MODULES = Object.freeze([
   'src/theme/preferences.ts',
 ]);
 
-// Shared document admission is used by both the viewer and the editor companion. Its consumer
-// route is intentionally exact; the remaining internal modules have no public deep-import path.
+// Modules that a companion package shares with the components: the document admission of the editor
+// and the pattern matcher of the schema checks. Each route is exact; the remaining internal modules
+// have no public deep-import path.
 export const CURATED_ADMISSION_MODULES = Object.freeze([
   { source: 'src/internal/docx-zip-admission.ts', route: './utils/docx-zip-admission.js' },
+  { source: 'src/internal/safe-pattern.ts', route: './utils/safe-pattern.js' },
 ]);
 
 function invariant(condition, message) {

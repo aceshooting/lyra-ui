@@ -29,7 +29,8 @@ import {
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
 import { getPlainListFormat } from '../../../internal/intl-cache.js';
-import { LyraElement, noteWrite } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { noteWrite } from '../../../internal/early-property-writes.js';
 import {
   acquireNativeControlDescription,
   type NativeControlDescriptionLease,

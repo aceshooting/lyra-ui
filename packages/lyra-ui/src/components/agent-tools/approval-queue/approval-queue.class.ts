@@ -1,7 +1,7 @@
 import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
 import { ltrIsolate } from '../../../internal/bidi.js';
@@ -497,7 +497,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
       ${requests.length > 0
         ? html`<div part="list" role="list">${repeat(requests.slice(0, MAX_RENDERED_REQUESTS), (item) => item.id, (item, index) => this.renderRequest(item, index))}</div>`
         : limit ? nothing : html`<p part="empty">${this.localize('approvalQueueEmpty')}</p>`}
-      ${this.lazyParts.any ? html`<p part="load-error">${this.localize('toolTimelineLoadError')}</p>` : nothing}
+      ${renderLoadError(this.lazyParts)}
       ${limit ? html`<p part="limit">${limit}</p>` : nothing}
       ${request
         ? keyed(

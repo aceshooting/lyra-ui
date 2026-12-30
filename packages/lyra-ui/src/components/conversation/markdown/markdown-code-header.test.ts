@@ -314,7 +314,7 @@ describe('code-block header: anchors and headings are header-independent', () =>
         await el.updateComplete;
         snapshots.push({
           resolved,
-          ranges: (el as unknown as { resolvedHighlightRanges: unknown[] }).resolvedHighlightRanges.length,
+          ranges: (el as unknown as { quotes: { ranges: unknown[] } }).quotes.ranges.length,
           headings: JSON.stringify(el.getHeadingTree()),
         });
         host.remove();

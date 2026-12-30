@@ -90,6 +90,8 @@ export interface PendingVirtualScroll {
   readonly itemKey: string;
   readonly align: NonNullable<DataGridScrollOptions['align']> | 'nearest';
   readonly indexHint?: number;
+  /** How often the grid has moved on because the target was not rendered. */
+  readonly moves: number;
 }
 
 const DISPLAY_KEY = Symbol('displayKey');

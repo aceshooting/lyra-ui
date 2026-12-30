@@ -189,6 +189,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'הקטע לא נמצא במסמך זה.',
   highlightWithLabel: 'הדגשה: {label}',
   highlightOfTotal: 'הדגשה {index} מתוך {total}',
+  tokensIn: 'אסימוני קלט',
+  tokensOut: 'אסימוני פלט',
   duration: 'משך',
   comparePanel: 'השוואה',
   treeNodeMoved: 'הפריט {label} הועבר למיקום {index} מתוך {total}',

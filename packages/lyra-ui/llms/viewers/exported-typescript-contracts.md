@@ -295,6 +295,11 @@ These named interfaces and helper signatures are available to typed integrations
   `inspectDocxZip(bytes: Uint8Array, signal?: AbortSignal, requireParts?: boolean): DocxZipEntry[]`
   `validDocxZipName(name: string): boolean`
 
+- **`utils-safe-pattern-contracts`** — A pattern matcher whose cost stays proportional to the text.
+  Import: `@aceshooting/lyra-ui/utils/safe-pattern.js`.
+  `SafePattern { readonly native: RegExp; test(text: string): boolean; starts(text: string): Uint8Array }`
+  `compileSafePattern(pattern: unknown, whole?: boolean, ignoreCase?: boolean): SafePattern | null`
+
 - **`components-viewers-docx-viewer-docx-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.
   `DocxDeps {

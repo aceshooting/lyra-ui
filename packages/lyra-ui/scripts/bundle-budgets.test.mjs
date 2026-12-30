@@ -489,7 +489,7 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   // (host-description); and a visible notice when a later part fails to load (load-notice).
   // Every element also paints its first frame with the rules for reduced motion, more contrast and forced
   // colors (host-preference-tokens).
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 106.3125 * 1024);
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 106.5 * 1024);
   assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40.3125 * 1024);
   // Every element also carries: properties a page sets before the element is defined, focus inside a closed
   // shadow root (active-element), and working on when a later part fails to load (lyra-element-chunk-fallback).
@@ -508,7 +508,7 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 for (const [component, measurement, reviewedCeiling] of [
   ['combobox', 61_951, 61_952],
   ['popover', 28_043, 28_096],
-  ['select', 51_026, 51_072],
+  ['select', 51_079, 51_136],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
     const entry = `dist/components/lr-${component}.js`;

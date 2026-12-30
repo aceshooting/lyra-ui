@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { readCanvasRgba } from '../../../internal/canvas-color.js';
 import { finiteRange } from '../../../internal/numbers.js';
 
@@ -316,13 +317,7 @@ function parseViaCssom(text: string, doc: Document | undefined): LyraColorHsva |
   // A document with no element to host the probe could not answer; that says nothing about the
   // text, so it is not remembered as "not a colour" for every other document.
   if (resolved === undefined) return null;
-  // Bounded with single-entry LRU eviction so a long stream of distinct colour names never
-  // flushes the entire cache back to zero.
-  if (cssomCache.size >= CSSOM_CACHE_LIMIT) {
-    const oldest = cssomCache.keys().next().value;
-    if (oldest !== undefined) cssomCache.delete(oldest);
-  }
-  cssomCache.set(text, resolved);
+  cacheBounded(cssomCache, text, resolved, CSSOM_CACHE_LIMIT);
   return resolved;
 }
 

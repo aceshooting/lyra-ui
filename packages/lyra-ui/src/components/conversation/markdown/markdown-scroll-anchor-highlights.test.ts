@@ -482,8 +482,8 @@ describe("scrollToAnchor / highlights (text-quote)", () => {
     expect(el.shadowRoot!.querySelector('[part="content"]') === null).to.equal(
       true
     );
-    (el as unknown as { repaintHighlights(): void }).repaintHighlights();
-    // No throw -- repaintHighlights() must bail out cleanly with nothing to paint into yet.
+    (el as unknown as { quotes: { repaint(): void } }).quotes.repaint();
+    // No throw -- repainting must bail out cleanly with nothing to paint into yet.
   });
 
   it("survives a streaming content re-render (resolution by quote, not node identity)", async () => {
@@ -569,7 +569,7 @@ describe("scrollToAnchor / highlights (text-quote)", () => {
   assertMarkdownTextSelection('lr-markdown');
 });
 
-// The tests above never actually exercise repaintHighlights()'s <mark>-wrap fallback stamping
+// The tests above never actually exercise the <mark>-wrap fallback stamping
 // (only meaningful when the CSS Custom Highlight API is unavailable), since this project's
 // Chromium test target supports it -- mirrors text-highlights.test.ts's own
 // "forced via a hidden Highlight global" convention, applied here at the <lr-markdown> level.
@@ -650,7 +650,7 @@ describe("repaintHighlights <mark>-wrap fallback (forced via a hidden Highlight 
     expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('lazy dog');
     expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('lazy dog');
 
-    // A locale change clears textQuoteIndexCache; repaint must still unwrap prior marks first.
+    // A locale change clears the quote index; repaint must still unwrap prior marks first.
     el.locale = 'fr';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('quick brown');

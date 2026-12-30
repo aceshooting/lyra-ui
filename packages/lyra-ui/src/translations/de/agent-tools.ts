@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Abrufkomponente',
   spanKindEmbedding: 'Einbettung',
   spanKindOther: 'Sonstige',
-  tokensIn: 'Eingabe-Token',
-  tokensOut: 'Ausgabe-Token',
   cost: 'Kosten',
   spanWaterfall: 'Span-Zeitleiste',
   spanStartedAtOffset: 'gestartet bei +{value}',

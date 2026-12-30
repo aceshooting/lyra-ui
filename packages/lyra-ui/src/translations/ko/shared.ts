@@ -173,6 +173,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: '이 문서에서 해당 구절을 찾을 수 없습니다.',
   highlightWithLabel: '강조 표시: {label}',
   highlightOfTotal: '전체 {total}개 중 {index}번째 강조 표시',
+  tokensIn: '입력 토큰',
+  tokensOut: '출력 토큰',
   duration: '소요 시간',
   comparePanel: '비교',
   treeNodeMoved: '{label}을(를) 전체 {total}개 위치 중 {index}번째로 이동했습니다',

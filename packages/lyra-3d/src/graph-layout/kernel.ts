@@ -144,7 +144,7 @@ export function* createGraphDagKernel(admission: GraphDagAdmission): Generator<G
     const w = (rank - (layerCount - 1) / 2) * layerGap * sign;
     yield charge();
     for (let coordinate = 0; coordinate < 3; coordinate++) {
-      const value = coordinate === axis ? w : axis === 0 ? coordinate === 1 ? u : v : axis === 1 ? coordinate === 0 ? u : v : coordinate === 0 ? u : v;
+      const value = coordinate === axis ? w : coordinate === (axis === 0 ? 1 : 0) ? u : v;
       if (!Number.isFinite(value) || Math.abs(value) > 10000000) throw new GraphDagLayoutError('coordinate-range');
       yield charge();
       positions[node * 3 + coordinate] = value;

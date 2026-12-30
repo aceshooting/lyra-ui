@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit';
 import { activeFocusFromHost } from './active-element.js';
-import { noteWrite, writeDefault } from './lyra-element.js';
+import { noteWrite, writeDefault } from './early-property-writes.js';
 import { setNativeRangeText } from './native-text-control.js';
 import { getOwnDataDescriptor, readOwnDataValue } from './data-descriptors.js';
 import { CATALOG_ROW_LIMIT } from './selection-catalog.js';

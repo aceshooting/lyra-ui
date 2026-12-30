@@ -164,8 +164,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Пошук у сховищі',
   spanKindEmbedding: 'Векторне подання',
   spanKindOther: 'Інше',
-  tokensIn: 'Вхідні токени',
-  tokensOut: 'Вихідні токени',
   cost: 'Вартість',
   spanWaterfall: 'Часова шкала інтервалів',
   spanStartedAtOffset: 'початок через +{value}',

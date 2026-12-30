@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Откъсът не е намерен в този документ.',
   highlightWithLabel: 'Маркиране: {label}',
   highlightOfTotal: 'Маркиране {index} от {total}',
+  tokensIn: 'Входни токени',
+  tokensOut: 'Изходни токени',
   duration: 'Продължителност',
   comparePanel: 'Сравнение',
   treeNodeMoved: '{label} е преместено на позиция {index} от {total}',

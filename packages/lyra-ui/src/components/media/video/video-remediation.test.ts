@@ -478,7 +478,7 @@ it('coalesces intra-cue thumbnail pointermove bursts without extra Lit renders a
     expect(litUpdates, 'intra-cue pointermove updates position imperatively without Lit renders').to.equal(0);
     expect(thumbnail.style.insetInlineStart).to.not.equal(beforeInset);
 
-    // positionThumbnail reads geometry/computed style before writing inline styles.
+    // The preview reads geometry/computed style before writing inline styles.
     const order: Array<'read' | 'write'> = [];
     const origGetComputedStyle = window.getComputedStyle;
     const origTimelineRect = timeline.getBoundingClientRect.bind(timeline);
@@ -496,7 +496,7 @@ it('coalesces intra-cue thumbnail pointermove bursts without extra Lit renders a
       origSetProp(name, value, priority);
     };
     try {
-      (el as unknown as { positionThumbnail(): void }).positionThumbnail();
+      (el as unknown as { thumbnailPreview: { position(): void } }).thumbnailPreview.position();
       expect(order.filter((step) => step === 'read').length).to.be.greaterThan(0);
       expect(order.filter((step) => step === 'write').length).to.be.greaterThan(0);
       expect(order.lastIndexOf('read'), 'all thumbnail reads finish before any style write').to.be.lessThan(order.indexOf('write'));

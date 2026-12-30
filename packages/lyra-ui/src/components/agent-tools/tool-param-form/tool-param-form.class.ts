@@ -1,7 +1,7 @@
 export type {} from '../../forms/select/select.class.js';
 export type {} from '../../forms/combobox/option.class.js';
 export type {} from '../../forms/input/number-input.class.js';
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -916,9 +916,6 @@ export class LyraToolParamForm extends FormAssociated(
   }
 
   private readonly lazyParts = new LazyPartFailures(this, () => this.errorAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
-  private loadNotice(): TemplateResult | typeof nothing {
-    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
-  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -1518,7 +1515,7 @@ export class LyraToolParamForm extends FormAssociated(
       aria-label=${hostLabel ?? nothing}
       aria-invalid=${groupInvalid ? 'true' : 'false'}
     >
-      ${this.loadNotice()}
+      ${renderLoadError(this.lazyParts)}
       ${entries.length === 0
         ? html`<p part="empty">${this.localize('noData')}</p>`
         : repeat(entries, ([key]) => key, ([key, prop], i) => this.renderField(

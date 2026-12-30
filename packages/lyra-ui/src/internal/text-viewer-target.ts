@@ -9,7 +9,7 @@ import {
 } from './anchor-target.js';
 import { buildQuoteAnchor, rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, scopeFromElement, type TextQuoteMatch, type TextQuoteMatches, type TextQuoteScope } from './text-quote.js';
 import { fragmentTarget, revealElement, revealTextRange } from './text-reveal.js';
-import { createTextQuoteIndex, emptyTextQuoteMatches, type TextQuoteIndex } from './text-quote-index.js';
+import { emptyTextQuoteMatches, TextScopeCache, type TextQuoteIndex } from './text-quote-index.js';
 import {
   acquireHighlightHandle,
   paintHighlightTones,
@@ -117,12 +117,7 @@ export function TextViewerTarget(
     @state() private searchActiveIndex = -1;
 
     private selectionRoot: Element | null = null;
-    private textScope?: TextQuoteScope;
-    private textIndex?: TextQuoteIndex;
-    private textIndexLocale = '';
-    private textScopeBuilds = 0;
-    private observedContentGeneration = 0;
-    private observedNodeMappingGeneration = 0;
+    private readonly textCache = new TextScopeCache((root) => this.buildTextScope(root), () => this.effectiveLocale);
     private lastSearchGeneration = -1;
     private lastSearchLocale = '';
     private contentObserver?: MutationObserver;
@@ -180,22 +175,22 @@ export function TextViewerTarget(
         this.contentObserver = undefined;
         this.contentObserverDocument = undefined;
         this.selectionRoot = root;
-        this.invalidateTextContent();
+        this.textCache.invalidate();
         if (root) {
           this.bindTextSelection(root);
           this.observeTextContent(root);
         }
-      } else if (root && (this.contentObserver ? this.contentObserver.takeRecords().length > 0 : this.textScope)) {
+      } else if (root && (this.contentObserver ? this.contentObserver.takeRecords().length > 0 : this.textCache.scope)) {
         // Without an observer, every update compares the rendered text with the searched text.
         const semanticChange = this.refreshTextScopeAfterMutation(root);
         if (semanticChange && this.searchQuery) this.scheduleSearchRecompute();
       }
       const localeChanged = this.effectiveLocale !== this.lastSearchLocale;
-      if (this.textIndex && this.textIndexLocale !== this.effectiveLocale) this.invalidateTextIndex();
+      this.textCache.syncLocale();
       if (
         this.searchQuery &&
         !changed.has('searchQuery') &&
-        (this.observedContentGeneration !== this.lastSearchGeneration || localeChanged)
+        (this.textCache.contentGeneration !== this.lastSearchGeneration || localeChanged)
       ) {
         // updateSearchRanges() assigns reactive searchMatches. Defer that assignment until this
         // update has completed; doing it directly from updated() schedules a second Lit update
@@ -216,7 +211,7 @@ export function TextViewerTarget(
       this.contentObserver = undefined;
       this.contentObserverDocument = undefined;
       this.selectionRoot = null;
-      this.invalidateTextContent();
+      this.textCache.invalidate();
       super.disconnectedCallback();
     }
 
@@ -233,45 +228,21 @@ export function TextViewerTarget(
       this.contentObserver.observe(root, { childList: true, characterData: true, subtree: true });
     }
 
-    private invalidateTextIndex(): void {
-      this.textIndex = undefined;
-      this.textIndexLocale = '';
-    }
-
-    private invalidateTextContent(): void {
-      this.textScope = undefined;
-      this.invalidateTextIndex();
-      this.observedContentGeneration++;
-      this.observedNodeMappingGeneration++;
-    }
-
     /** Refreshes node-bearing scope data after a DOM mutation. Structurally different markup with
      * the same normalized text (including the `<mark>` fallback's wrapping/unwrapping) preserves
      * search offsets and does not pretend the searchable content changed. */
     private refreshTextScopeAfterMutation(root: Element): boolean {
-      const previous = this.textScope;
       // Rebuilding preserves search offsets and the occurrence cache across markup-only edits; with
       // no query and no text-quote highlight nothing uses them, so drop the corpus and let the next
       // search or paint rebuild it on demand instead of re-normalizing on every content edit.
       if (
-        !previous ||
+        !this.textCache.scope ||
         (!this.searchQuery && !this.highlights.some((highlight) => highlight.anchor.kind === 'text-quote'))
       ) {
-        this.invalidateTextContent();
+        this.textCache.invalidate();
         return true;
       }
-      const next = this.buildTextScope(root);
-      this.textScopeBuilds++;
-      this.textScope = next;
-      const semanticChange = previous.text !== next.text || previous.truncated !== next.truncated;
-      this.observedNodeMappingGeneration++;
-      if (semanticChange) {
-        this.invalidateTextIndex();
-        this.observedContentGeneration++;
-      } else if (this.textIndex && !this.textIndex.rebindScope(next)) {
-        this.invalidateTextIndex();
-      }
-      return semanticChange;
+      return this.textCache.refresh(root);
     }
 
     /** Drains records synchronously so an imperative navigation call made in the same task as an
@@ -287,20 +258,12 @@ export function TextViewerTarget(
         const semanticChange = this.drainTextMutations();
         if (semanticChange && this.searchQuery) this.scheduleSearchRecompute();
       }
-      if (!this.textScope) {
-        this.textScope = this.buildTextScope(root);
-        this.textScopeBuilds++;
-      }
-      return this.textScope;
+      return this.textCache.scopeOf(root);
     }
 
     private cachedTextIndex(root: Element): TextQuoteIndex {
-      const scope = this.cachedTextScope(root);
-      if (!this.textIndex || this.textIndex.scope !== scope || this.textIndexLocale !== this.effectiveLocale) {
-        this.textIndex = createTextQuoteIndex(scope, this.effectiveLocale);
-        this.textIndexLocale = this.effectiveLocale;
-      }
-      return this.textIndex;
+      this.cachedTextScope(root);
+      return this.textCache.indexOf(root);
     }
 
     /** The fallback highlighter wraps text in `<mark>` and therefore replaces text nodes without
@@ -309,22 +272,8 @@ export function TextViewerTarget(
     private discardFallbackNodeCache(root: Element | null = this.selectionRoot): void {
       if (supportsCustomHighlights(this.ownerDocument)) return;
       this.contentObserver?.takeRecords();
-      if (!root) {
-        this.textScope = undefined;
-        this.invalidateTextIndex();
-        return;
-      }
-      const previous = this.textScope;
-      const next = this.buildTextScope(root);
-      this.textScope = next;
-      this.textScopeBuilds++;
-      this.observedNodeMappingGeneration++;
-      if (!previous || previous.text !== next.text || previous.truncated !== next.truncated) {
-        this.invalidateTextIndex();
-        this.observedContentGeneration++;
-      } else if (this.textIndex && !this.textIndex.rebindScope(next)) {
-        this.invalidateTextIndex();
-      }
+      if (root) this.textCache.refresh(root);
+      else this.textCache.clear();
     }
 
     protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
@@ -410,7 +359,7 @@ export function TextViewerTarget(
     clearSearch(): void {
       this.searchRequest++;
       this.searchQuery = '';
-      this.lastSearchGeneration = this.observedContentGeneration;
+      this.lastSearchGeneration = this.textCache.contentGeneration;
       this.lastSearchLocale = '';
       this.searchMatches = emptyTextQuoteMatches();
       this.searchMatchCountExact = true;
@@ -422,7 +371,7 @@ export function TextViewerTarget(
     private updateSearchRanges(): void {
       const root = this.textContentRoot();
       const index = root ? this.cachedTextIndex(root) : null;
-      this.lastSearchGeneration = this.observedContentGeneration;
+      this.lastSearchGeneration = this.textCache.contentGeneration;
       this.lastSearchLocale = this.effectiveLocale;
       this.searchMatches = index
         ? index.search(this.searchQuery, index.createWorkBudget())
@@ -438,7 +387,7 @@ export function TextViewerTarget(
     private recomputeSearchIfStale(): boolean {
       if (
         !this.searchQuery ||
-        (this.lastSearchGeneration === this.observedContentGeneration &&
+        (this.lastSearchGeneration === this.textCache.contentGeneration &&
           this.lastSearchLocale === this.effectiveLocale)
       ) {
         return false;
@@ -516,13 +465,13 @@ export function TextViewerTarget(
     /** Materializes just the active match. Separate from the painted window because the active
      *  Range is also what `scrollSearchMatch()` scrolls to. */
     private activeSearchRange(): Range | null {
-      if (this.lastSearchGeneration !== this.observedContentGeneration) return null;
+      if (this.lastSearchGeneration !== this.textCache.contentGeneration) return null;
       const match = this.searchMatches.at(this.searchActiveIndex);
       if (!match) return null;
       const root = this.textContentRoot();
       if (!root) return null;
       const scope = this.cachedTextScope(root);
-      return this.lastSearchGeneration === this.observedContentGeneration
+      return this.lastSearchGeneration === this.textCache.contentGeneration
         ? rangeFromTextQuoteMatch(scope, match)
         : null;
     }
@@ -536,12 +485,12 @@ export function TextViewerTarget(
 
     /** @internal Test seam proving one scope is retained for a stable content generation. */
     protected textScopeBuildCount(): number {
-      return this.textScopeBuilds;
+      return this.textCache.builds;
     }
 
     /** @internal Test seam for the bounded/reused occurrence-index work contract. */
     protected textQuoteScanCount(): number {
-      return this.textIndex?.scanCount ?? 0;
+      return this.textCache.scanCount;
     }
 
     /** @internal Test seam for the host-highlight cardinality ceiling. */
@@ -569,7 +518,7 @@ export function TextViewerTarget(
       });
       if (
         this.lastPaintRoot === root &&
-        this.lastPaintMappingGeneration === this.observedNodeMappingGeneration &&
+        this.lastPaintMappingGeneration === this.textCache.nodeGeneration &&
         this.lastPaintHighlights === this.highlights &&
         this.lastPaintActiveHighlightId === this.activeHighlightId &&
         this.lastPaintSearchMatches === this.searchMatches &&
@@ -582,7 +531,7 @@ export function TextViewerTarget(
       if (this.searchHandle.prepareRepaint()) {
         this.discardFallbackNodeCache(root);
       }
-      const searchGenerationIsCurrent = this.lastSearchGeneration === this.observedContentGeneration;
+      const searchGenerationIsCurrent = this.lastSearchGeneration === this.textCache.contentGeneration;
       const hasTextHighlight = this.highlights.some(highlight => highlight.anchor.kind === 'text-quote');
       const resolved = hasTextHighlight
         ? resolveHighlightRanges(this.cachedTextIndex(root), this.highlights, this.activeHighlightId)
@@ -615,7 +564,7 @@ export function TextViewerTarget(
       paintHighlightTones(this.searchHandle, ranges, active);
       if (ranges.length > 0 || active !== null) this.discardFallbackNodeCache(root);
       this.lastPaintRoot = root;
-      this.lastPaintMappingGeneration = this.observedNodeMappingGeneration;
+      this.lastPaintMappingGeneration = this.textCache.nodeGeneration;
       this.lastPaintHighlights = this.highlights;
       this.lastPaintActiveHighlightId = this.activeHighlightId;
       this.lastPaintSearchMatches = this.searchMatches;

@@ -1,4 +1,4 @@
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
@@ -214,9 +214,6 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
   }
 
   private readonly lazyParts = new LazyPartFailures(this, () => this.limitAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
-  private loadNotice(): TemplateResult | typeof nothing {
-    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
-  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -390,7 +387,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     if (segments.length === 0) {
       return html`
         <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
-          ${this.loadNotice()}
+          ${renderLoadError(this.lazyParts)}
           <lr-empty part="empty" heading=${this.localize('contextInspectorEmpty')}></lr-empty>
           ${inputLimit}
         </div>
@@ -402,7 +399,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     const limit = this.limitText(numberFormat);
     return html`
       <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
-          ${this.loadNotice()}
+          ${renderLoadError(this.lazyParts)}
         <lr-context-meter .strings=${this.strings} part="meter" .segments=${this.derivedViews.meter} .total=${this.safeTotal} label=${this.label ?? ''}></lr-context-meter>
         <div part="toolbar">
           <lr-copy-button .strings=${this.strings}

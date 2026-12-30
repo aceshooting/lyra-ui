@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Lekérő',
   spanKindEmbedding: 'Beágyazás',
   spanKindOther: 'Egyéb',
-  tokensIn: 'Bemeneti tokenek',
-  tokensOut: 'Kimeneti tokenek',
   cost: 'Költség',
   spanWaterfall: 'Szakaszok idővonala',
   spanStartedAtOffset: 'kezdés: +{value}',

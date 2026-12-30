@@ -2355,6 +2355,10 @@
       "types": "./dist/internal/docx-zip-admission.d.ts",
       "default": "./dist/internal/docx-zip-admission.js"
     },
+    "./utils/safe-pattern.js": {
+      "types": "./dist/internal/safe-pattern.d.ts",
+      "default": "./dist/internal/safe-pattern.js"
+    },
     "./simulation-clock.js": {
       "types": "./dist/simulation-clock.d.ts",
       "default": "./dist/simulation-clock.js"

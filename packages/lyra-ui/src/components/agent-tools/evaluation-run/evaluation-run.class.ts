@@ -1,4 +1,4 @@
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -503,9 +503,6 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   }
 
   private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
-  private loadNotice(): TemplateResult | typeof nothing {
-    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
-  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -859,7 +856,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         role=${overallSemanticRole(this, 'region') ?? nothing}
         aria-label=${headerLabel ?? nothing}
       >
-        ${this.loadNotice()}
+        ${renderLoadError(this.lazyParts)}
         <div part="header">
           <span part="header-label">${visibleLabel}</span>
           <lr-progress-bar

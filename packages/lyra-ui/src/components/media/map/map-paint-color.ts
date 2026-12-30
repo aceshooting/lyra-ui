@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
 import type { LyraMapGeoJsonDataLayer } from './map-types.js';
 import { ownerWindow, TONE_TOKEN } from './map-readers.js';
@@ -36,11 +37,7 @@ export function resolvedMapPaintColor(host: Element, color: string | undefined, 
     return cached;
   }
   const result = resolveMapPaintColor(host, color, preserveLegacy);
-  if (cache.size >= PAINT_COLOR_CACHE_LIMIT) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
-  cache.set(key, result);
+  cacheBounded(cache, key, result, PAINT_COLOR_CACHE_LIMIT);
   return result;
 }
 

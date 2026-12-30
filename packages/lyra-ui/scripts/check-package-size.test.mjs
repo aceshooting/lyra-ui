@@ -616,7 +616,7 @@ test('retains room for new components above the reviewed required-artifact inven
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    4_191,
+    4_206,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -626,7 +626,7 @@ test('retains room for new components above the reviewed required-artifact inven
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    4_196,
+    4_211,
     'the complete inventory plus the reserve',
   );
   assert.deepEqual(
@@ -736,7 +736,7 @@ test('retains room for new components above the reviewed required-artifact inven
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [4_191, 4_196, 4_197]) {
+  for (const fileCount of [4_206, 4_211, 4_212]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -749,7 +749,7 @@ test('retains room for new components above the reviewed required-artifact inven
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 4_197 ? ['fileCount 4,197 exceeds hard budget 4,196'] : [],
+      fileCount === 4_212 ? ['fileCount 4,212 exceeds hard budget 4,211'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }

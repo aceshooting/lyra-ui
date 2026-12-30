@@ -9,7 +9,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { captureComposedFocusRepair, applyComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
@@ -204,8 +204,6 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   private resizeObserver?: ResizeObserver;
   private observedBase: HTMLElement | null = null;
   private readonly layoutFrame = new OwnedFrame(this);
-  private timeFormatLocale?: string;
-  private timeFormatter?: Intl.DateTimeFormat;
   private _isFirstUpdate = true;
 
   /** Handle on the shared light-DOM `polite` region every announcement is written to. */
@@ -838,12 +836,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   }
 
   private formatDefaultTimestamp(date: Date): string {
-    const locale = this.effectiveLocale;
-    if (this.timeFormatLocale !== locale || !this.timeFormatter) {
-      this.timeFormatLocale = locale;
-      this.timeFormatter = getDateTimeFormat(locale, TRANSCRIPT_TIME_FORMAT_OPTIONS);
-    }
-    return this.timeFormatter.format(date);
+    return getPlainDateTimeFormat(this.effectiveLocale, TRANSCRIPT_TIME_FORMAT_OPTIONS).format(date);
   }
 
   private formatEntryTimestamp(date: Date): string {

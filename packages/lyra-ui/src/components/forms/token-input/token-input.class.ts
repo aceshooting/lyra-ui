@@ -7,7 +7,8 @@ import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { noteWrite, writeDefault } from '../../../internal/early-property-writes.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';

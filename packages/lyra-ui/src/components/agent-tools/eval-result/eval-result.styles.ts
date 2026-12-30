@@ -1,3 +1,4 @@
+import { loadErrorStyles } from '../../../internal/load-error.styles.js';
 import { css } from 'lit';
 import { noticeText, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
@@ -6,12 +7,7 @@ export const styles = css`
     display: block;
     ${wrapGuard}
   }
-  [part='load-error'] {
-    margin: 0;
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
-  }
+  ${loadErrorStyles}
 
   [part='base'] {
     display: flex;

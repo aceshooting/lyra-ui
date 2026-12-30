@@ -1,4 +1,4 @@
-/** Entries that each locale and formatter table keeps. */
+/** Entries that each locale and formatter table keeps, and the default of `cacheBounded()`. */
 const MAX_ENTRIES = 256;
 /** Longer author input still resolves, but is not retained as a cache key. */
 export const MAX_CACHEABLE_LOCALE_LENGTH = 512;
@@ -15,12 +15,7 @@ export function getBounded<K, V>(cache: Map<K, V>, key: K): V | undefined {
 }
 
 /** Stores an entry as the newest one, evicting only the single oldest key when at capacity. */
-export function cacheBounded<K, V>(cache: Map<K, V>, key: K, value: V): void {
-  if (cache.has(key)) {
-    cache.delete(key);
-  } else if (cache.size >= MAX_ENTRIES) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
+export function cacheBounded<K, V>(cache: Map<K, V>, key: K, value: V, limit = MAX_ENTRIES): void {
+  if (!cache.delete(key) && cache.size >= limit) cache.delete(cache.keys().next().value!);
   cache.set(key, value);
 }

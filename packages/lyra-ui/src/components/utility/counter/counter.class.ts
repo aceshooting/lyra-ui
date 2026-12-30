@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -286,11 +287,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
           .join('');
         if (label.length > longest.length) longest = label;
       }
-      if (widestUnitLabelCache.size >= MAX_WIDEST_UNIT_LABELS) {
-        const oldest = widestUnitLabelCache.keys().next().value;
-        if (oldest !== undefined) widestUnitLabelCache.delete(oldest);
-      }
-      widestUnitLabelCache.set(unitKey, longest);
+      cacheBounded(widestUnitLabelCache, unitKey, longest, MAX_WIDEST_UNIT_LABELS);
       return longest;
     });
     this.widestLabels = { key, labels };

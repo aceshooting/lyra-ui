@@ -1,13 +1,13 @@
 import { toLyraChunk } from '../../../internal/retrieval-chunk-row.js';
-import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
+import type { LyraPageSource, LyraPageResult } from '../../../data-sources.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { SourcePageController, readOwnSourceField, resolveSourceSelection } from '../../../internal/source-page-controller.js';
-import { readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { collectionSupport, publicCollectionTruncation, writeNormalizedOwnedCollection, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
 import { pruneOwnedSelection } from '../../../internal/selection-pruning.js';
 import { projectRetrievalChunk } from './retrieval-results-model.js';
+import { canonicalSource, projectSourceChunk, validateSourcePage } from './retrieval-results-source.js';
 import { tag } from '../../../internal/prefix.js';
 import { isDefinedForRoot } from '../../../internal/definition-registry.js';
 import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
@@ -328,8 +328,12 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private sourceAdapter?: { original: RetrievalResultsSource; adapter: RetrievalResultsSource };
   private readonly sourceRowKeys = new WeakMap<RetrievalChunk, string>();
   private readonly sourcePages = new SourcePageController<RetrievalChunk, RetrievalResultsSourceQuery>(this, {
-    normalizeRecord: (record, isCurrent) => this.projectSourceChunk(record, isCurrent),
-    validateMetadata: (result, query, pageNumber) => this.validateSourcePage(result, query, pageNumber),
+    normalizeRecord: (record, isCurrent) => {
+      const chunk = projectSourceChunk(record, isCurrent);
+      this.sourceRowKeys.set(chunk.value, chunk.key);
+      return chunk;
+    },
+    validateMetadata: (result, query, pageNumber) => validateSourcePage(result, query, pageNumber, this.sourcePages.state.pageSize),
     onChange: () => { this.requestUpdate('sourceStateVersion', null); },
   });
 
@@ -350,104 +354,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private get sourceMode(): boolean { return this.dataSource !== undefined; }
   private get sourceBlocked(): boolean { return this.sourceMode && (!this.isConnected || !!this.errorText || this.sourcePages.state.pending || !this.sourcePages.state.result); }
   private get sourceSelectionBlocked(): boolean { return this.sourceBlocked || (this.sourceMode && (this.sourcePages.state.selectionPending || this.sourceSelectionFailed)); }
-
-  private projectSourceChunk(record: LyraSourceRecord<unknown>, isCurrent: () => boolean): LyraSourceRecord<RetrievalChunk> {
-    let units = 0;
-    // An accessor-backed field fails the record closed instead of reading as absent.
-    const read = (input: object, key: string): unknown => readOwnSourceField(input, key, isCurrent);
-    const fields = (input: unknown, keys: readonly string[]): Record<string, unknown> => {
-      if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Invalid source chunk');
-      const copy: Record<string, unknown> = {};
-      for (const key of keys) {
-        const value = read(input, key);
-        if (typeof value === 'string') {
-          units += value.length;
-          if (value.length > 65_536 || units > 65_536) throw new RangeError('Source chunk text too large');
-        }
-        if (value !== undefined) copy[key] = value;
-      }
-      return copy;
-    };
-    const raw = fields(record.value, ['id', 'text', 'score', 'metadata', 'rank', 'queryId', 'stage', 'traceId', 'scores']);
-    raw['source'] = fields(read(record.value as object, 'source'), ['id', 'name', 'mimeType', 'uri', 'version']);
-    const locator = read(record.value as object, 'locator');
-    if (locator !== undefined) {
-      const projected = fields(locator, ['kind', 'page', 'quote', 'prefix', 'suffix', 'id', 'start', 'end', 'sheet', 'range', 'cfi']);
-      for (const key of ['kind', 'quote', 'prefix', 'suffix', 'id', 'sheet', 'range', 'cfi']) {
-        if (projected[key] !== undefined && typeof projected[key] !== 'string') throw new TypeError('Invalid source locator text');
-      }
-      for (const key of ['page', 'start', 'end']) {
-        if (projected[key] !== undefined && (typeof projected[key] !== 'number' || !Number.isFinite(projected[key]))) throw new TypeError('Invalid source locator number');
-      }
-      const rect = read(locator as object, 'rect');
-      if (rect !== undefined) {
-        const coordinates = fields(rect, ['x', 'y', 'width', 'height']);
-        for (const key of ['x', 'y', 'width', 'height']) {
-          if (typeof coordinates[key] !== 'number' || !Number.isFinite(coordinates[key])) throw new TypeError('Invalid source locator rectangle');
-        }
-        projected['rect'] = coordinates;
-      }
-      const path = read(locator as object, 'path');
-      if (path !== undefined) {
-        if (!Array.isArray(path)) throw new TypeError('Invalid source locator path');
-        const length = read(path, 'length');
-        if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0 || length > 500) throw new RangeError('Source locator path too large');
-        projected['path'] = Array.from({ length }, (_, index) => {
-          const value = read(path, String(index));
-          if (typeof value !== 'string' && typeof value !== 'number') throw new TypeError('Invalid source locator path');
-          if (typeof value === 'string') { units += value.length; if (units > 65_536) throw new RangeError('Source chunk text too large'); }
-          return value;
-        });
-      }
-      raw['locator'] = projected;
-    }
-    const scores = raw['scores'];
-    if (scores && typeof scores === 'object' && !Array.isArray(scores)) raw['scores'] = fields(scores, ['dense', 'sparse', 'rerank', 'final']);
-    const value = projectRetrievalChunk(raw);
-    if (!isCurrent()) throw new Error('Obsolete source chunk');
-    if (!value) throw new TypeError('Invalid source chunk');
-    this.sourceRowKeys.set(value, record.key);
-    return { key: record.key, order: record.order, value };
-  }
-
-  private validateSourcePage(result: LyraPageResult<RetrievalChunk>, query: RetrievalResultsSourceQuery, pageNumber: number): void {
-    if (!query.withoutDedupe && result.rows.some(record => record.key !== record.value.id)) throw new TypeError('Invalid canonical source identity');
-    if (query.grouping === 'none') { if (result.groups?.length) throw new TypeError('Unexpected source groups'); return; }
-    if (!result.groups) throw new TypeError('Missing source groups');
-    if (!result.rows.length) return;
-    // The page the provider answered, which an out-of-range retry moves before it is published.
-    const start = sourcePageStart(pageNumber, this.sourcePages.state.pageSize);
-    const end = start + result.rows.length;
-    let covered = start; let previousEnd = -1;
-    for (const group of result.groups) {
-      if (group.startIndex < previousEnd || Math.max(start, group.startIndex) !== covered) throw new TypeError('Invalid source group coverage');
-      previousEnd = group.startIndex + group.itemCount;
-      covered = Math.min(end, previousEnd);
-    }
-    if (covered !== end) throw new TypeError('Incomplete source groups');
-  }
-
-  private canonicalSourceAdapter(source: RetrievalResultsSource): RetrievalResultsSource {
-    if (this.sourceAdapter?.original === source) return this.sourceAdapter.adapter;
-    if (!source || typeof source.query !== 'function' || typeof source.lookup !== 'function' || typeof source.locate !== 'function') throw new TypeError('Invalid source');
-    const adapter: RetrievalResultsSource = {
-      revision: source.revision,
-      query: request => source.query(request),
-      locate: (key, query, context) => source.locate(key, query, context),
-      lookup: async (keys, context) => {
-        const records = await source.lookup(keys, context);
-        if (!Array.isArray(records) || records.length > 500) throw new TypeError('Invalid canonical lookup');
-        for (let index = 0; index < records.length; index++) {
-          const record = readOwnDataValue(records, String(index));
-          const key = readOwnDataValue(record as object, 'key');
-          const value = readOwnDataValue(record as object, 'value');
-          if (key !== readOwnDataValue(value as object, 'id')) throw new TypeError('Invalid canonical lookup identity');
-        }
-        return records;
-      },
-    };
-    this.sourceAdapter = { original: source, adapter }; return adapter;
-  }
 
   private syncSource(force = false): void {
     if (!this.sourcePages || this.sourceSyncing) return;
@@ -473,7 +379,8 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.sourceInputs = inputs; this.sourceVersion++; this.focusRestoreGeneration++;
       this.sourceRows = []; this.sourceGroups = []; this.sourceResult = undefined; this.sourceReveal = undefined;
       this.expandedChunkIds = [];
-      this.sourcePages.bind({ source: this.canonicalSourceAdapter(source), revision: source.revision, epoch: this.sourceEpoch, locale: this.effectiveLocale });
+      if (this.sourceAdapter?.original !== source) this.sourceAdapter = { original: source, adapter: canonicalSource(source) };
+      this.sourcePages.bind({ source: this.sourceAdapter.adapter, revision: source.revision, epoch: this.sourceEpoch, locale: this.effectiveLocale });
       const query: RetrievalResultsSourceQuery = Object.freeze({ sort: this.sort, withoutDedupe: this.withoutDedupe,
         grouping: this.grouping, groupBy: this.groupBy, groupLabel: this.groupLabel, groupOrder: this.groupOrder });
       void this.sourcePages.request(query, page, size);

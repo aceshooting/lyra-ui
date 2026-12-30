@@ -158,8 +158,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'ပြန်လည်ရယူကိရိယာ',
   spanKindEmbedding: 'Embedding ပြုလုပ်ခြင်း',
   spanKindOther: 'အခြား',
-  tokensIn: 'အဝင် တိုကင်များ',
-  tokensOut: 'အထွက် တိုကင်များ',
   cost: 'ကုန်ကျစရိတ်',
   spanWaterfall: 'Span အချိန်ဇယား',
   spanStartedAtOffset: '+{value} တွင် စတင်ခဲ့သည်',

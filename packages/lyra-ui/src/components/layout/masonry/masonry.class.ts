@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -450,9 +451,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     const cached = this.tokenLengthCache.has(raw);
     const resolved = cached ? this.tokenLengthCache.get(raw) : resolveCssTokenLength(raw, { host: this });
     // Re-inserting keeps the most recent keys last, so a full cache drops the one unused longest.
-    if (cached) this.tokenLengthCache.delete(raw);
-    else if (this.tokenLengthCache.size >= 16) this.tokenLengthCache.delete(this.tokenLengthCache.keys().next().value!);
-    this.tokenLengthCache.set(raw, resolved);
+    cacheBounded(this.tokenLengthCache, raw, resolved, 16);
     return resolved;
   }
 

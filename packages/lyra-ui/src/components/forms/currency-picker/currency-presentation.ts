@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import type { LyraCurrencyDisplayEntry, LyraCurrencyEntry } from './currency-types.js';
 import { getDisplayNames, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { isCacheableLocale } from '../../../internal/intl-cache-core.js';
@@ -41,8 +42,7 @@ function presentationFor(
   catch { /* Custom codes retain their identifier. */ }
   const result = [name, resolveSymbol(code, locale, 'symbol'), resolveSymbol(code, locale, 'narrowSymbol')] as const;
   if (!isCacheableLocale(locale)) return result;
-  if (presentations.size >= 1024) presentations.delete(presentations.keys().next().value!);
-  presentations.set(key, result);
+  cacheBounded(presentations, key, result, 1024);
   return result;
 }
 

@@ -158,8 +158,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Olùgbàpadà',
   spanKindEmbedding: 'Ìfìsínú',
   spanKindOther: 'Òmíràn',
-  tokensIn: 'Àwọn tókìnì tí a fi sínú rẹ̀',
-  tokensOut: 'Àwọn tókìnì tó jáde',
   cost: 'Ìnáwó',
   spanWaterfall: 'Ìlà àkókò àwọn apá ìtọpinpin',
   spanStartedAtOffset: 'bẹ̀rẹ̀ ní +{value}',

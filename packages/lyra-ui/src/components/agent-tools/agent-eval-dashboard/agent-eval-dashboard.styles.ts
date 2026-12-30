@@ -1,3 +1,4 @@
+import { loadErrorStyles } from '../../../internal/load-error.styles.js';
 import { forcedColorsInteractiveOutline, forcedColorsPart, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -21,12 +22,7 @@ export const styles = css`
     cursor: pointer;
     transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
   }
-  [part='load-error'] {
-    margin: 0;
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
-  }
+  ${loadErrorStyles}
   [part='metric']:hover { background: var(--lr-color-surface-raised); }
   [part='metric']:where(:not([aria-pressed='true'])):active {
     background: ${activeFill('var(--lr-color-surface-raised)')};

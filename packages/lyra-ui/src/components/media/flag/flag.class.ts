@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -122,8 +123,7 @@ function sharedFlagUrl(resolve: LyraFlagUrlResolver, code: string, fidelity: Lyr
   let request: Promise<string | undefined>;
   try { request = Promise.resolve(resolve(code, fidelity === 'standard' ? undefined : { variant: fidelity })); }
   catch (error) { return Promise.reject(error); }
-  if (pending.size >= 256) pending.delete(pending.keys().next().value!);
-  pending.set(key, request);
+  cacheBounded(pending, key, request);
   const owner = pending;
   const release = () => { if (owner.get(key) === request) owner.delete(key); };
   void request.then(release, release);

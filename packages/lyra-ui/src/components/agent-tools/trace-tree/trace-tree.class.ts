@@ -12,7 +12,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { durationMessageValue } from '../../../internal/duration.js';
+import { shortDurationFormatter } from '../../../internal/duration.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
@@ -23,24 +23,23 @@ import type { LyraLiveRegion } from '../../utility/live-region/live-region.class
 import { announceVia } from '../../../internal/live-region-announcement.js';
 import { styles } from './trace-tree.styles.js';
 import {
-  normalizeLyraSpanKind,
-  normalizeLyraSpanStatus,
   projectLyraSpans,
   type LyraSpan,
 } from '../../../internal/trace-span.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { OuterVirtualWindow } from '../../../internal/outer-virtual-window.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
-import type { LyraHierarchySource, LyraHierarchyQuery, LyraTraceSourceSummary } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
-import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
+import { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { sourceLoadError } from '../source-load-error.js';
+import type { LyraHierarchyQuery, LyraHierarchySource, LyraTraceSourceSummary } from '../../../data-sources.js';
+import type { TraceSourceSummaries } from '../../../internal/hierarchy-summary-source.js';
 import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_cost, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanProjectionLimit, LYRA_DEFAULT_tokensIn, LYRA_DEFAULT_tokensOut, LYRA_DEFAULT_traceTree, LYRA_DEFAULT_traceTreeMetricLabel, LYRA_DEFAULT_traceTreeSpanStatus } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_duration, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_statusUnknown, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cost, LYRA_DEFAULT_item, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanProjectionLimit, LYRA_DEFAULT_traceTree, LYRA_DEFAULT_traceTreeMetricLabel, LYRA_DEFAULT_traceTreeSpanStatus } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_duration, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_noData, LYRA_DEFAULT_open, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_statusUnknown, LYRA_DEFAULT_tokensIn, LYRA_DEFAULT_tokensOut, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const TRACE_TREE_FRAME = literalSetConverter<LyraFrame>(LYRA_FRAME_VALUES, 'plain');
@@ -88,8 +87,8 @@ const EMPTY_HIDDEN_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
 interface RowRenderContext {
   readonly extent: number;
   readonly hasDetail: boolean;
-  readonly msFormat: Intl.NumberFormat;
-  readonly secFormat: Intl.NumberFormat;
+  /** Every duration of one render. */
+  readonly duration: (milliseconds: number) => string;
   readonly intFormat: Intl.NumberFormat;
   compactFormat?: Intl.NumberFormat;
   separator?: string;
@@ -100,8 +99,6 @@ interface RowRenderContext {
   readonly statusLabels: Partial<Record<LyraSpan['status'], string>>;
 }
 
-const MS_DURATION_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 0 });
-const SEC_DURATION_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ maximumFractionDigits: 1 });
 const COMPACT_TOKEN_OPTIONS: Intl.NumberFormatOptions = Object.freeze({ notation: 'compact', maximumFractionDigits: 1 });
 
 function sortSpansByStartMs(list: LyraSpan[]): void {
@@ -238,14 +235,23 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     ...super.defaultStrings,
     accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
     collapse: LYRA_DEFAULT_collapse,
+    copy: LYRA_DEFAULT_copy,
     cost: LYRA_DEFAULT_cost,
+    date: LYRA_DEFAULT_date,
+    details: LYRA_DEFAULT_details,
     duration: LYRA_DEFAULT_duration,
     durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
     durationSeconds: LYRA_DEFAULT_durationSeconds,
     expand: LYRA_DEFAULT_expand,
+    item: LYRA_DEFAULT_item,
     loading: LYRA_DEFAULT_loading,
+    map: LYRA_DEFAULT_map,
+    navigation: LYRA_DEFAULT_navigation,
     noData: LYRA_DEFAULT_noData,
+    open: LYRA_DEFAULT_open,
     retry: LYRA_DEFAULT_retry,
+    search: LYRA_DEFAULT_search,
+    select: LYRA_DEFAULT_select,
     spanKindAgent: LYRA_DEFAULT_spanKindAgent,
     spanKindEmbedding: LYRA_DEFAULT_spanKindEmbedding,
     spanKindLlm: LYRA_DEFAULT_spanKindLlm,
@@ -289,14 +295,14 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   static override styles = [LyraElement.styles, hierarchySourceStyles, styles];
 
   private _treeSource: TraceTreeSource | undefined = undefined;
-  private readonly sourceSummaries = new WeakMap<object, Readonly<LyraTraceSourceSummary> & { readonly current: () => boolean }>();
+  private readonly sourceSummaries: TraceSourceSummaries = new WeakMap();
   private wasSource = false;
   // Source mode loads its provider controller, view and virtualized list on first use.
   /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
    * @renderController HierarchySourceHostController */
   @state() private sourceFailed = false;
   private readonly retrySource = (): void => { this.sourceHost.sync(true); };
-  private readonly sourceHost = new HierarchySourceHostController<LyraSpan, TraceTreeSource>(this, {
+  private readonly sourceHost: HierarchySourceHostController<LyraSpan, TraceTreeSource> = new HierarchySourceHostController(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
     loadFailed: () => {
       this.sourceFailed = true;
@@ -305,9 +311,17 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     query: () => ({ search: '', hiddenKinds: Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS }),
-    wrap: (runtime, source) => this.wrapSource(runtime, source),
-    controller: (_runtime, onChange) => ({
-      normalize: (value, key) => this.normalizeSourceSpan(value, key),
+    wrap: (runtime, source) => runtime.summary.createTraceSource(this, this.sourceHost, source, this.sourceSummaries),
+    controller: (runtime, onChange) => ({
+      normalize: (value, key) => runtime.summary.readTraceSpan(this, this.sourceHost, this.sourceSummaries, value, key, (field, text) => {
+        const tokensIn = field('tokensIn');
+        const tokensOut = field('tokensOut');
+        return {
+          detail: text(field('detail')), costText: text(field('costText')),
+          ...(typeof tokensIn === 'number' && this.validTokenMetric(tokensIn) ? { tokensIn } : {}),
+          ...(typeof tokensOut === 'number' && this.validTokenMetric(tokensOut) ? { tokensOut } : {}),
+        };
+      }),
       payload: { maxUnits: 2_000_000, maxRowUnits: 65_536,
         unitsOf: span => span.id.length + span.name.length + span.detail!.length + span.costText!.length },
       onChange,
@@ -350,45 +364,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   protected override getUpdateComplete(): Promise<boolean> {
     return this.sourceHost.settled(() => super.getUpdateComplete());
-  }
-
-  private wrapSource(runtime: HierarchySourceRuntime, source: TraceTreeSource): LyraHierarchySource<LyraSpan, LyraHierarchyQuery> {
-    return runtime.summary.createHierarchySummarySource(this, source, {
-      captureBinding: () => {
-        const version = this.sourceHost.version;
-        return () => this.sourceHost.isCurrentBinding(source, version);
-      },
-      summary: runtime.summary.traceSourceSummary,
-      accepted: (rows, summary, current) => this.sourceSummaries.set(rows, Object.freeze({ ...summary, current })),
-      changedMessage: 'Trace source changed',
-      rangeChangedMessage: 'Trace range changed',
-      navigationChangedMessage: 'Trace navigation changed',
-    });
-  }
-
-  private normalizeSourceSpan(value: unknown, key: string): LyraSpan {
-    const control = this.sourceControl!;
-    const { controller: { hierarchyKey, hierarchyText }, summary: { hierarchySourceFieldReader, captureHierarchyRowAuthority } } = this.sourceHost.runtime!;
-    const source = this.treeSource, version = this.sourceHost.version, projection = control.projection!;
-    const accepted = this.sourceSummaries.get(projection.rows)!;
-    const field = hierarchySourceFieldReader(value, captureHierarchyRowAuthority(this, control,
-      () => this.sourceHost.isCurrentBinding(source, version), accepted.current), 'Trace source changed');
-    const id = hierarchyKey(field('id'));
-    if (id !== key) throw new TypeError('Trace key mismatch');
-    const startMs = field('startMs');
-    const endMs = field('endMs');
-    if (typeof startMs !== 'number' || !Number.isFinite(startMs) || startMs < 0 ||
-      (endMs !== undefined && (typeof endMs !== 'number' || !Number.isFinite(endMs) || endMs < startMs)))
-      throw new TypeError('Invalid span timing');
-    const tokensIn = field('tokensIn');
-    const tokensOut = field('tokensOut');
-    return Object.freeze({ id, name: hierarchyText(field('name')), detail: hierarchyText(field('detail')),
-      costText: hierarchyText(field('costText')), kind: normalizeLyraSpanKind(field('kind')),
-      status: normalizeLyraSpanStatus(field('status')), startMs,
-      ...(endMs === undefined ? {} : { endMs }),
-      ...(typeof tokensIn === 'number' && this.validTokenMetric(tokensIn) ? { tokensIn } : {}),
-      ...(typeof tokensOut === 'number' && this.validTokenMetric(tokensOut) ? { tokensOut } : {}),
-    });
   }
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
@@ -695,16 +670,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     return finiteNumber(hierarchy.extentEndMs, 0) || 1;
   }
 
-  private formatDuration(ms: number | undefined, ctx?: RowRenderContext): string {
-    if (ms == null) return '';
-    const duration = durationMessageValue(ms);
-    const seconds = duration.key === 'durationSeconds';
-    const formatter = ctx
-      ? (seconds ? ctx.secFormat : ctx.msFormat)
-      : getNumberFormat(this.effectiveLocale, seconds ? SEC_DURATION_OPTIONS : MS_DURATION_OPTIONS);
-    return this.localize(seconds ? 'durationSeconds' : 'durationMilliseconds', undefined, {
-      value: formatter.format(duration.value),
-    });
+  private durationFormatter(): (milliseconds: number) => string {
+    return shortDurationFormatter(this.localize.bind(this), this.effectiveLocale);
+  }
+
+  private formatDuration(ms: number | undefined, format = this.durationFormatter()): string {
+    return ms == null ? '' : format(ms);
   }
 
   /**
@@ -1077,13 +1048,11 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   private buildRowRenderContext(extent: number, hasDetail: boolean): RowRenderContext {
-    const locale = this.effectiveLocale;
     return {
       extent,
       hasDetail,
-      msFormat: getNumberFormat(locale, MS_DURATION_OPTIONS),
-      secFormat: getNumberFormat(locale, SEC_DURATION_OPTIONS),
-      intFormat: getNumberFormat(locale),
+      duration: this.durationFormatter(),
+      intFormat: getNumberFormat(this.effectiveLocale),
       kindLabels: {},
       statusLabels: {},
     };
@@ -1098,7 +1067,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const startPct = span.status === 'running' ? Math.min(99, rawStartPct) : rawStartPct;
     const endMs = span.endMs ?? (span.status === 'running' ? ctx.extent : span.startMs);
     const widthPct = Math.max(span.status === 'running' ? 1 : 0, ((endMs - span.startMs) / ctx.extent) * 100);
-    const durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined, ctx);
+    const durationLabel = this.formatDuration(span.endMs != null ? span.endMs - span.startMs : undefined, ctx.duration);
 
     return html`
       <div

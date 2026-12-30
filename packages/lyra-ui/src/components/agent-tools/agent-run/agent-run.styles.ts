@@ -1,3 +1,4 @@
+import { loadErrorStyles } from '../../../internal/load-error.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
@@ -8,12 +9,7 @@ export const styles = css`
     display: block;
     --_lr-agent-run-spin: var(--lr-duration-ambient) var(--lr-easing-linear);
   }
-  [part='load-error'] {
-    margin: 0;
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
-  }
+  ${loadErrorStyles}
   [part="base"] {
     display: flex;
     flex-direction: column;

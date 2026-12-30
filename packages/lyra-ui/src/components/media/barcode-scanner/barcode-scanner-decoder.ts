@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import type { ComplexAttributeConverter } from 'lit';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 
@@ -368,11 +369,7 @@ export function shouldEmitDetection(
   if (previous !== undefined && nowMs - previous < cooldownMs) {
     return false;
   }
-  lastSeen.delete(key);
-  lastSeen.set(key, nowMs);
-  while (lastSeen.size > MAX_COOLDOWN_ENTRIES) {
-    lastSeen.delete(lastSeen.keys().next().value!);
-  }
+  cacheBounded(lastSeen, key, nowMs, MAX_COOLDOWN_ENTRIES);
   return true;
 }
 

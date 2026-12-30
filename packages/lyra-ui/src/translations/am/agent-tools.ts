@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'መልሶ ማግኛ',
   spanKindEmbedding: 'ኤምቤዲንግ',
   spanKindOther: 'ሌላ',
-  tokensIn: 'የግቤት ቶከኖች',
-  tokensOut: 'የውጤት ቶከኖች',
   cost: 'ወጪ',
   spanWaterfall: 'የክትትል ክፍሎች የጊዜ መስመር',
   spanStartedAtOffset: 'በ+{value} ተጀምሯል',

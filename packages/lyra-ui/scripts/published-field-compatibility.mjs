@@ -214,10 +214,7 @@ export function derivePublishedFieldFacts({ sourceRelease, sourceVersion, packag
   const requiredPacked = [...new Set([
     ...packedClassDtsPaths,
     ...packedRuntimePaths,
-    ...routeSpecs.map(([tag]) => {
-      const route = routeForTag(tag, packageJson);
-      return route.runtimePath.startsWith('components/') ? `package/dist/${route.runtimePath}` : `package/dist/${route.runtimePath}`;
-    }),
+    ...routeSpecs.map(([tag]) => `package/dist/${routeForTag(tag, packageJson).runtimePath}`),
     ...routeSpecs.map(([tag]) => `package/dist/${routeForTag(tag, packageJson).declarationPath}`),
   ])].sort();
   const packed = parseTextFiles(packedFiles, requiredPacked, 'packed');

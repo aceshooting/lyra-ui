@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Ανακτητής',
   spanKindEmbedding: 'Ενσωμάτωση',
   spanKindOther: 'Άλλο',
-  tokensIn: 'Token εισόδου',
-  tokensOut: 'Token εξόδου',
   cost: 'Κόστος',
   spanWaterfall: 'Χρονολόγιο τμημάτων',
   spanStartedAtOffset: 'έναρξη στο +{value}',

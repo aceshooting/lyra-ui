@@ -21,14 +21,14 @@
     "baseArtifactCeiling": 2500,
     "stableTagAliasCount": 367,
     "emittedFilesPerAlias": 1,
-    "measuredEntrypointRemainder": 1324,
+    "measuredEntrypointRemainder": 1339,
     "nextComponentArtifactHeadroom": 5,
-    "entrypointHeadroom": 1329
+    "entrypointHeadroom": 1344
   },
   "maximum": {
     "packedBytes": 9999999,
     "unpackedBytes": 34865152,
-    "fileCount": 4196
+    "fileCount": 4211
   },
   "companions": {
     "@aceshooting/lyra-flags": {

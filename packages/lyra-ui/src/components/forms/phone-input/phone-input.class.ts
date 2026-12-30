@@ -19,7 +19,8 @@ import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage }
 import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { createOptionalPeerLoader } from '../../../internal/optional-peer-capabilities.js';
-import { LyraElement, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { writeDefault } from '../../../internal/early-property-writes.js';
 import { scopeOf } from '../../../internal/definition-registry.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {

@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import {
   getOwnDataDescriptor,
@@ -222,9 +223,7 @@ export class LiteChartStreamBuffer {
       : known.to === to ? known : mergeExtrema(known, this.#scan(seriesIndex, known.to, to));
     if (found !== known) {
       // A window that is still in use moves to the end, so the entry dropped is the least recent one.
-      if (known) this.#extrema.delete(key);
-      else if (this.#extrema.size >= MAX_KNOWN_EXTREMA) this.#extrema.delete(this.#extrema.keys().next().value!);
-      this.#extrema.set(key, { ...found, to });
+      cacheBounded(this.#extrema, key, { ...found, to }, MAX_KNOWN_EXTREMA);
     }
     const offset = shift - this.#dropped;
     return { min: found.min, max: found.max, minIndex: found.minIndex + offset, maxIndex: found.maxIndex + offset,

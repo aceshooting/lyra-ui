@@ -1,3 +1,4 @@
+import { loadErrorStyles } from '../../../internal/load-error.styles.js';
 import { activityRow } from '../activity-row.styles.js';
 import { toolStatusKeyframes } from '../tool-status.styles.js';
 import { containerHost, disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
@@ -16,12 +17,7 @@ export const styles: CSSResultGroup = [css`
     min-inline-size: 0;
     --_lr-tool-call-block-accent: var(--lr-color-text-quiet);
   }
-  [part='load-error'] {
-    margin: 0;
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
-  }
+  ${loadErrorStyles}
   :host(:where([status='running'])) {
     --_lr-tool-call-block-accent: var(--lr-color-brand);
   }

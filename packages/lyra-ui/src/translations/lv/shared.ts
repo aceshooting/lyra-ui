@@ -189,6 +189,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Šajā dokumentā fragments nav atrasts.',
   highlightWithLabel: 'Iezīme: {label}',
   highlightOfTotal: 'Iezīme {index} no {total}',
+  tokensIn: 'Ievades marķieri',
+  tokensOut: 'Izvades marķieri',
   duration: 'Ilgums',
   comparePanel: 'Salīdzinājums',
   treeNodeMoved: '{label} pārvietots uz pozīciju {index} no {total}',

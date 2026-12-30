@@ -108,3 +108,15 @@ export class OwnedFrame extends OwnedSchedule {
     owner.cancelAnimationFrame(handle);
   }
 }
+
+/** Runs `callback` in a microtask of the host's window, unless the host has left its document by then
+ *  or `generation()`, which counts its connections, has another value. */
+export function queueHostMicrotask(host: Element, generation: () => number, callback: () => void): void {
+  const document = host.ownerDocument;
+  const owner = document.defaultView;
+  if (!owner || !host.isConnected) return;
+  const queued = generation();
+  owner.queueMicrotask(() => {
+    if (host.isConnected && host.ownerDocument === document && generation() === queued) callback();
+  });
+}

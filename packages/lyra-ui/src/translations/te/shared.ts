@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'ఈ పత్రంలో ఆ భాగం కనిపించలేదు.',
   highlightWithLabel: 'హైలైట్: {label}',
   highlightOfTotal: '{total}లో {index}వ హైలైట్',
+  tokensIn: 'ఇన్‌పుట్ టోకెన్‌లు',
+  tokensOut: 'అవుట్‌పుట్ టోకెన్‌లు',
   duration: 'వ్యవధి',
   comparePanel: 'పోలిక',
   treeNodeMoved: '{label}ను {total}లో {index}వ స్థానానికి తరలించారు',

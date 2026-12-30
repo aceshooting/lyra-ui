@@ -12,7 +12,7 @@
  * stay cheap too, also with lookarounds. A counted group too large for that matcher, such as
  * `(?:ab){3000}`, is refused.
  */
-import { compileSafePattern } from './safe-pattern.js';
+import { compileSafePattern } from '@aceshooting/lyra-ui/utils/safe-pattern.js';
 
 /** Longest accepted pattern source, in UTF-16 code units. */
 export const SCHEMA_PATTERN_MAX_LENGTH = 256;

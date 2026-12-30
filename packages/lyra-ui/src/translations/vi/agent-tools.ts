@@ -158,8 +158,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Bộ truy xuất',
   spanKindEmbedding: 'Tạo embedding',
   spanKindOther: 'Khác',
-  tokensIn: 'Token đầu vào',
-  tokensOut: 'Token đầu ra',
   cost: 'Chi phí',
   spanWaterfall: 'Dòng thời gian span',
   spanStartedAtOffset: 'bắt đầu lúc +{value}',

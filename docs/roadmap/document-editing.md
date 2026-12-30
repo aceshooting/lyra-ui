@@ -2,8 +2,9 @@
 
 Status: `<lr-docx-editor>` is a public experimental editor in the optional `@aceshooting/lyra-docs`
 companion, built on an engine derived from `@docx-editor.dev/core@2.46.0`. `1.0.0`, with full DOCX
-qualification, comes after Lyra UI `39.0.0`. An experimental spreadsheet editor for the same package is
-planned with [39.0.0](v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation).
+qualification, comes after Lyra UI `39.0.0`. An experimental spreadsheet editor (`<lr-xlsx-editor>`) is
+implemented in the same package for [39.0.0](v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation),
+pending Excel round-trip verification.
 All file viewers, including the lightweight, read-only `lr-docx-viewer`, stay in `@aceshooting/lyra-ui`.
 
 The [package README](../../packages/lyra-docs/README.md) describes what the editor does today and its limits;
@@ -116,9 +117,9 @@ Exit: lifecycle and public API tests pass, with no engine import or initializati
 
 - [ ] (Implemented; qualification partial, synthetic cases only.) Expand qualification of paragraph styles, headings, bold/italic/underline, links, lists,
   alignment and selections through editing, undo/redo, save/reopen and browser interaction. The API validates style
-  membership and safe links; links allow HTTPS, `mailto:` and fragment-only targets, and refuse
-  HTTP. Replace-one is a single undoable edit; replace-all is not supported.
-- [ ] (Implemented and tested for the exercised cases; mixed-value, stale-match and typing-does-not-search checks exist in `scripts/browser-test.mjs`. Left open pending broader input.) Verify formatting-value semantics and on-demand catalogs/search, including mixed or
+  membership and safe links; links allow HTTP(S) without credentials, `mailto:` and fragment-only
+  targets. Replace-one is a single undoable edit; replace-all is not supported.
+- [ ] (Implemented and tested for the exercised cases; mixed-value, stale-match and typing-does-not-search checks exist in `packages/lyra-docs/scripts/browser-test.mjs`. Left open pending broader input.) Verify formatting-value semantics and on-demand catalogs/search, including mixed or
   unavailable values, stale match refusal, result/context bounds, and that typing does not trigger
   catalog reads or searches. Color reads as `null`; see the
   [formatting-values note](../../packages/lyra-docs/README.md#custom-element).
@@ -187,7 +188,7 @@ measured context budget. Core editing commands do not require an Office.js-compa
 
 ### 6. Review and tracked changes
 
-- [ ] (Partial: comments, replies and resolve/reopen/delete are implemented and browser-tested via `scripts/review-browser.mjs`; anchor maintenance and Lyra review-component reuse are not qualified.) Define comment threads, anchored annotations, author identity and resolved states; maintain
+- [ ] (Partial: comments, replies and resolve/reopen/delete are implemented and browser-tested via `packages/lyra-docs/scripts/review-browser.mjs`; anchor maintenance and Lyra review-component reuse are not qualified.) Define comment threads, anchored annotations, author identity and resolved states; maintain
   anchors through edits and undo, and reuse existing Lyra review components where practical.
 - [ ] (Partial: tracking mode and accept/reject for unnested insert/delete wrappers in one body paragraph; formatting, move and paragraph-mark revisions are read-only; no accepted/original/markup views.) Specify insertion/deletion/format revision handling, accepted/original/markup views and
   accept/reject operations, including DOCX interoperability.

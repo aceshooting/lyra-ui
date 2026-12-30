@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { forcedColorsActive } from './chart-forced-colors.js';
@@ -231,16 +232,6 @@ export class LiteChartLabelFit {
     return hasRects;
   }
 
-  #cacheFit(key: string, entry: FitCacheEntry): void {
-    if (this.#fitCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#fitCache.delete(this.#fitCache.keys().next().value!);
-    this.#fitCache.set(key, entry);
-  }
-
-  #cacheWidth(text: string, width: number): void {
-    if (this.#textWidthCache.size >= MAX_LABEL_CACHE_ENTRIES) this.#textWidthCache.delete(this.#textWidthCache.keys().next().value!);
-    this.#textWidthCache.set(text, width);
-  }
-
   #measureCanvas(info: CanvasFontInfo, text: string): number {
     info.context.font = info.font;
     return info.context.measureText(text).width;
@@ -389,7 +380,7 @@ export class LiteChartLabelFit {
         if (cachedFull !== undefined && cachedFull <= bounded) {
           this.#applyFittedTick(tick, text, source, source, false, bandLabels);
           widths[index] = cachedFull;
-          this.#cacheFit(cacheKey, { display: source, width: cachedFull, tooNarrow: false });
+          cacheBounded(this.#fitCache, cacheKey, { display: source, width: cachedFull, tooNarrow: false }, MAX_LABEL_CACHE_ENTRIES);
           continue;
         }
 
@@ -399,7 +390,7 @@ export class LiteChartLabelFit {
           if (widthCeiling(estimated) <= bounded) {
             this.#applyFittedTick(tick, text, source, source, false, bandLabels);
             widths[index] = estimated;
-            this.#cacheFit(cacheKey, { display: source, width: estimated, tooNarrow: false });
+            cacheBounded(this.#fitCache, cacheKey, { display: source, width: estimated, tooNarrow: false }, MAX_LABEL_CACHE_ENTRIES);
             continue;
           }
         }
@@ -425,12 +416,12 @@ export class LiteChartLabelFit {
     const fullWidths = pending.map(item => item.tick.getComputedTextLength());
     pending.forEach((item, index) => {
       const fullWidth = fullWidths[index]!;
-      if (useCache && !bandLabels) this.#cacheWidth(item.source, fullWidth);
+      if (useCache && !bandLabels) cacheBounded(this.#textWidthCache, item.source, fullWidth, MAX_LABEL_CACHE_ENTRIES);
       item.overflow = !!item.text && fullWidth > item.bounded;
       if (!item.overflow) {
         widths[item.resultIndex] = fullWidth;
         this.#applyFittedTick(item.tick, item.text, item.source, item.source, false, bandLabels);
-        if (useCache) this.#cacheFit(item.cacheKey, { display: item.source, width: fullWidth, tooNarrow: false });
+        if (useCache) cacheBounded(this.#fitCache, item.cacheKey, { display: item.source, width: fullWidth, tooNarrow: false }, MAX_LABEL_CACHE_ENTRIES);
       }
     });
 
@@ -473,7 +464,7 @@ export class LiteChartLabelFit {
       const finalWidth = tooNarrow && !bandLabels ? 0 : measured;
       widths[item.resultIndex] = finalWidth;
       if (useCache) {
-        this.#cacheFit(item.cacheKey, { display: tooNarrow && !bandLabels ? '' : display, width: finalWidth, tooNarrow });
+        cacheBounded(this.#fitCache, item.cacheKey, { display: tooNarrow && !bandLabels ? '' : display, width: finalWidth, tooNarrow }, MAX_LABEL_CACHE_ENTRIES);
       }
     });
 

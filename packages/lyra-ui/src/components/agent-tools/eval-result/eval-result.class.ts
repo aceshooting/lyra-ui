@@ -1,4 +1,4 @@
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
@@ -262,9 +262,6 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     }
   }
   private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
-  private loadNotice(): TemplateResult | typeof nothing {
-    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
-  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -580,7 +577,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     const selectionLoading = source && (state.selectionPending || ((this.selectedRunId === null || this.baselineRunId === null) && this.fallbackId === undefined));
     return html`
       <div part="base" tabindex="-1">
-        ${this.loadNotice()}
+        ${renderLoadError(this.lazyParts)}
         <lr-table
           part="grid"
           .columns=${source ? this.sourceColumns() : this.normalizedColumns}

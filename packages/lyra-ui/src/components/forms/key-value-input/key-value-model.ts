@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { snapshotPublicCollection, type CollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import {
@@ -454,11 +455,7 @@ export function compileKeyPattern(pattern: string | null | undefined): SafePatte
     return compiledPatternCache.get(pattern)!;
   }
   const compiled = compileSafePattern(pattern, true);
-  if (compiledPatternCache.size >= MAX_COMPILED_PATTERNS) {
-    const oldest = compiledPatternCache.keys().next().value;
-    if (oldest !== undefined) compiledPatternCache.delete(oldest);
-  }
-  compiledPatternCache.set(pattern, compiled);
+  cacheBounded(compiledPatternCache, pattern, compiled, MAX_COMPILED_PATTERNS);
   return compiled;
 }
 

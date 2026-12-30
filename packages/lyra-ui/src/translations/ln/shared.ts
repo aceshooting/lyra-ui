@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Eteni wana emonani te na mokanda oyo.',
   highlightWithLabel: 'Emoniseli: {label}',
   highlightOfTotal: 'Emoniseli {index} kati na {total}',
+  tokensIn: 'Ba token oyo ekoti',
+  tokensOut: 'Ba token oyo ebimi',
   duration: 'Durée',
   comparePanel: 'Kokokanisa',
   treeNodeMoved: '{label} ekendaki na esika ya {index} kati na {total}',

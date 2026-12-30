@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'በዚህ ሰነድ ውስጥ ክፍሉ አልተገኘም።',
   highlightWithLabel: 'ድምቀት: {label}',
   highlightOfTotal: 'ከ{total} ድምቀቶች {index}ኛ',
+  tokensIn: 'የግቤት ቶከኖች',
+  tokensOut: 'የውጤት ቶከኖች',
   duration: 'ቆይታ',
   comparePanel: 'ንጽጽር',
   treeNodeMoved: '{label} ከ{total} ቦታዎች ወደ {index}ኛ ቦታ ተንቀሳቅሷል',

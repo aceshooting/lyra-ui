@@ -3,7 +3,8 @@ import type {
   LyraSourceRangeRequest, LyraTraceSourceSummary,
 } from '../data-sources.js';
 import { getPlainNumberFormat } from './intl-cache.js';
-import { hierarchyField } from './hierarchy-source-controller.js';
+import { hierarchyField, hierarchyKey, hierarchyText } from './hierarchy-source-controller.js';
+import { normalizeLyraSpanKind, normalizeLyraSpanStatus, type LyraSpan } from './trace-span.js';
 
 /** Locale-formatted counts for a projected hierarchy, ready for the host's summary message. */
 export function hierarchySourceSummary(
@@ -125,6 +126,62 @@ export function traceSourceSummary(value: unknown, check: () => void): LyraTrace
     !Number.isFinite(endMs) || startMs < 0 || endMs < startMs || !Number.isFinite(endMs - startMs))
     throw new TypeError('Invalid trace extent');
   return { startMs, endMs };
+}
+
+type TraceSource = LyraHierarchySource<LyraSpan, LyraHierarchyQuery, LyraTraceSourceSummary>;
+/** The summary accepted with each projection of a trace source. */
+export type TraceSourceSummaries = WeakMap<object, Readonly<LyraTraceSourceSummary> & { readonly current: () => boolean }>;
+interface TraceSourceBinding {
+  readonly version: number;
+  readonly control: (Pick<HierarchyEffectState, 'epoch' | 'loading'> & { readonly projection?: { readonly rows: object } | undefined }) | undefined;
+  isCurrentBinding(source: TraceSource | undefined, version: number): boolean;
+}
+
+/** The provider of a trace view, with the summary of each projection kept in `summaries`. */
+export function createTraceSource(
+  host: Host, binding: TraceSourceBinding, source: TraceSource, summaries: TraceSourceSummaries,
+): LyraHierarchySource<LyraSpan, LyraHierarchyQuery> {
+  return createHierarchySummarySource(host, source, {
+    captureBinding: () => {
+      const { version } = binding;
+      return () => binding.isCurrentBinding(source, version);
+    },
+    summary: traceSourceSummary,
+    accepted: (rows, summary, current) => summaries.set(rows, Object.freeze({ ...summary, current })),
+    changedMessage: 'Trace source changed',
+    rangeChangedMessage: 'Trace range changed',
+    navigationChangedMessage: 'Trace navigation changed',
+  });
+}
+
+/** Checks one provider span; `more` reads the fields that only one of the views shows. */
+export function readTraceSpan(
+  host: Host & { readonly treeSource: TraceSource | undefined },
+  binding: TraceSourceBinding,
+  summaries: TraceSourceSummaries,
+  value: unknown,
+  key: string,
+  more?: (field: (name: string) => unknown, text: (value: unknown) => string) => Partial<LyraSpan>,
+): LyraSpan {
+  const source = host.treeSource;
+  const { version } = binding;
+  const control = binding.control!;
+  const accepted = control.projection ? summaries.get(control.projection.rows) : undefined;
+  const field = hierarchySourceFieldReader(value, captureHierarchyRowAuthority(host, control,
+    () => binding.isCurrentBinding(source, version) && binding.control === control,
+    accepted?.current), 'Trace source changed');
+  const id = hierarchyKey(field('id'));
+  if (id !== key) throw new TypeError('Trace key mismatch');
+  const startMs = field('startMs');
+  const endMs = field('endMs');
+  if (typeof startMs !== 'number' || !Number.isFinite(startMs) || startMs < 0 ||
+    (endMs !== undefined && (typeof endMs !== 'number' || !Number.isFinite(endMs) || endMs < startMs)))
+    throw new TypeError('Invalid span timing');
+  return Object.freeze({
+    id, name: hierarchyText(field('name')), kind: normalizeLyraSpanKind(field('kind')),
+    status: normalizeLyraSpanStatus(field('status')), startMs, ...(endMs === undefined ? {} : { endMs }),
+    ...more?.(field, hierarchyText),
+  });
 }
 
 interface HierarchyEffectState {

@@ -1,4 +1,4 @@
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
@@ -28,7 +28,7 @@ import {
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getPlainDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -49,7 +49,7 @@ import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_activityFeedCompletedSteps, LYRA_DEFAULT_activityFeedInputLimit, LYRA_DEFAULT_activityFeedLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_open, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { ActivityEntry, ActivityEntryKind } from './activity-entry.js';
@@ -224,8 +224,18 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     activityFeedInputLimit: LYRA_DEFAULT_activityFeedInputLimit,
     activityFeedLabel: LYRA_DEFAULT_activityFeedLabel,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    collapse: LYRA_DEFAULT_collapse,
+    copy: LYRA_DEFAULT_copy,
+    date: LYRA_DEFAULT_date,
+    details: LYRA_DEFAULT_details,
     durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
     durationSeconds: LYRA_DEFAULT_durationSeconds,
+    loading: LYRA_DEFAULT_loading,
+    map: LYRA_DEFAULT_map,
+    navigation: LYRA_DEFAULT_navigation,
+    open: LYRA_DEFAULT_open,
+    search: LYRA_DEFAULT_search,
+    select: LYRA_DEFAULT_select,
     statusDenied: LYRA_DEFAULT_statusDenied,
     statusError: LYRA_DEFAULT_statusError,
     statusIncomplete: LYRA_DEFAULT_statusIncomplete,
@@ -358,8 +368,6 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   private normalizedList: readonly ActivityEntry[] = [];
   private normalizedSeen?: Set<string>;
   private normalizedAllClean = false;
-  private timeFormatLocale?: string;
-  private timeFormatter?: Intl.DateTimeFormat;
   /** Captured in `willUpdate()` before an `entries` change re-renders, settled in `updated()`
    *  once it's clear whether the specific row that held focus actually disappeared. The snapshot
    *  already records that row as its `activeElement`, so no parallel node field is kept. */
@@ -546,9 +554,6 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   private readonly loadAnnouncements = new AnnouncementSinkController(this);
   private readonly lazyParts = new LazyPartFailures(this, () => this.loadAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
-  private loadNotice(): TemplateResult | typeof nothing {
-    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
-  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -866,12 +871,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   }
 
   private formatDefaultTimestamp(date: Date): string {
-    const locale = this.effectiveLocale;
-    if (this.timeFormatLocale !== locale || !this.timeFormatter) {
-      this.timeFormatLocale = locale;
-      this.timeFormatter = getDateTimeFormat(locale, ACTIVITY_TIME_FORMAT_OPTIONS);
-    }
-    return this.timeFormatter.format(date);
+    return getPlainDateTimeFormat(this.effectiveLocale, ACTIVITY_TIME_FORMAT_OPTIONS).format(date);
   }
 
   private readonly renderEntry = (item: unknown): TemplateResult =>
@@ -955,7 +955,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
     return html`
       <div part="base">
-        ${this.loadNotice()}
+        ${renderLoadError(this.lazyParts)}
         ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
         <button
           part="header"

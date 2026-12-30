@@ -1,5 +1,6 @@
 import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
 import type { PropertyValues } from 'lit';
+import { AfterRender } from '../../../internal/after-render.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import type { DataGridScrollOptions } from './data-grid-types.js';
@@ -19,6 +20,9 @@ import type { GridHost, DataGridProjection, GridServices, GridScroll } from './d
 /** Visual scrollport height ceiling before coordinate rebasing keeps transform/scroll precision intact. */
 const VIRTUAL_MAX_SCROLL_HEIGHT = 8_000_000;
 
+/** How often one jump may move on to a target that a new measurement took out of the window. */
+const MAX_PENDING_MOVES = 4;
+
 function defer(element: HTMLElement, callback: VoidFunction): void {
   const owner = element.ownerDocument.defaultView;
   if (owner?.queueMicrotask) owner.queueMicrotask(callback);
@@ -32,7 +36,9 @@ export class DataGridViewport<Row> {
     private readonly services: GridServices<Row>,
     private readonly scroll: GridScroll,
     private readonly model: DataGridProjection<Row>,
-  ) {}
+  ) {
+    this.#jump = new AfterRender(host);
+  }
 
   /** Cache block sizes by row/group identity across virtual moves. Unmeasured items use
    * resolvedRowHeight. */
@@ -50,7 +56,9 @@ export class DataGridViewport<Row> {
   #heightsInvalidated = false;
   /** Keep the leading item's identity across reordering and remeasurement. */
   private lastMeasurementAnchor?: DataGridViewportAnchor;
+  /** Border-box width, as the observer reports it: a scrollbar that appears does not change it. */
   measuredBodyWidth: number | undefined;
+  #wholeBodyWidth = false;
   /** Width reserved by a vertical body scrollbar at logical inline end. Header/footer live outside
    * that scrollport, so their inline-end pins need the same inset to share its visible edge. */
   scrollbarGutter = 0;
@@ -73,6 +81,7 @@ export class DataGridViewport<Row> {
   /** Hook invoked on inline scroll for direct header/footer translation without a full Lit render. */
   onInlineScroll?: () => boolean;
   pendingVirtualScroll?: PendingVirtualScroll;
+  readonly #jump: AfterRender;
 
   computedToken(name: string, privateDefault?: string): string {
     if (!this.host.isConnected) return '';
@@ -91,6 +100,10 @@ export class DataGridViewport<Row> {
   }
 
   scrollToIndex(index: number, options: DataGridScrollOptions): void {
+    this.#jump.run(() => this.#jumpTo(index, options));
+  }
+
+  #jumpTo(index: number, options: DataGridScrollOptions): void {
     this.pendingVirtualScroll = undefined;
     // Explicit navigation supersedes a pending measurement anchor.
     this.pendingMeasurementAnchor = undefined;
@@ -122,24 +135,11 @@ export class DataGridViewport<Row> {
           `[part~="row"][data-visible-index="${target}"]`
         );
     const count = this.model.displayCount;
-    const rowHeight = this.displayItemHeight(target, count);
-    const rowTop = this.displayOffset(target);
     const currentTop = finiteRange(body.scrollTop, this.scroll.top, 0);
     const viewportHeight = finiteRange(body.clientHeight, 0, 0);
     const alignment = options.align ?? (rendered ? 'nearest' : 'start');
-    let top = rowTop;
-    if (alignment === 'center') top -= (viewportHeight - rowHeight) / 2;
-    else if (alignment === 'end') top -= viewportHeight - rowHeight;
-    else if (alignment === 'nearest') {
-      const rowBottom = rowTop + rowHeight;
-      if (rowTop >= currentTop && rowBottom <= currentTop + viewportHeight)
-        top = currentTop;
-      else if (rowTop < currentTop) top = rowTop;
-      else top = rowBottom - viewportHeight;
-    }
     const totalHeight = this.displayOffset(count);
-    const maximumTop = Math.max(0, totalHeight - viewportHeight);
-    top = finiteRange(top, 0, 0, maximumTop);
+    let top = this.#alignedOffset(target, count, alignment, currentTop, viewportHeight);
     if (rendered) {
       const delta = this.renderedRowAlignmentDelta(rendered, body, alignment);
       top = finiteRange(
@@ -180,18 +180,77 @@ export class DataGridViewport<Row> {
         itemKey: displayItemKey(targetItem),
         align: alignment,
         indexHint: target,
+        moves: 0,
       });
     const visualTop = this.logicalToVisualScrollTop(top, totalHeight, viewportHeight);
     const previousTop = this.scroll.top;
-    this.#expectedBodyScroll = Object.freeze({ body, top: visualTop });
     this.scroll.setSilent('bodyScrollTop', visualTop);
     body.scrollTo({ top: visualTop });
+    // A body that is still too short stops before the offset.
+    this.#expectedBodyScroll = Object.freeze({ body, top: body.scrollTop });
     if (rowHeightChanged) {
       this.scroll.notifyScroll('bodyScrollTop', previousTop);
       this.services.requestRender();
-    } else if (!this.onFastScroll?.() && previousTop !== visualTop) {
-      this.scroll.notifyScroll('bodyScrollTop', previousTop);
+    } else if (this.onFastScroll?.()) {
+      // Without a move there is no scroll event that ends the jump.
+      if (body.scrollTop === currentTop) this.#finishJump();
+    } else if (previousTop !== visualTop) this.scroll.notifyScroll('bodyScrollTop', previousTop);
+  }
+
+  /** Ends a jump whose row is in place when no render comes that would do it: the row pool shows rows
+   *  without one. A jump left behind would be repeated by the next change of the data. */
+  #finishJump(): void {
+    if (!this.pendingVirtualScroll || this.measuring || this.host.isUpdatePending) return;
+    // In a hidden body every row seems to be in place.
+    if (this.scroll.body?.clientHeight) this.alignPendingVirtualScroll();
+  }
+
+  /** The logical offset that puts the item at the requested edge, within the current total height. */
+  #alignedOffset(
+    index: number,
+    count: number,
+    alignment: PendingVirtualScroll['align'],
+    currentTop: number,
+    viewportHeight: number
+  ): number {
+    const rowHeight = this.displayItemHeight(index, count);
+    const rowTop = this.displayOffset(index);
+    let top = rowTop;
+    if (alignment === 'center') top -= (viewportHeight - rowHeight) / 2;
+    else if (alignment === 'end') top -= viewportHeight - rowHeight;
+    else if (alignment === 'nearest') {
+      const rowBottom = rowTop + rowHeight;
+      if (rowTop >= currentTop && rowBottom <= currentTop + viewportHeight) top = currentTop;
+      else if (rowTop >= currentTop) top = rowBottom - viewportHeight;
     }
+    return finiteRange(top, 0, 0, Math.max(0, this.displayOffset(count) - viewportHeight));
+  }
+
+  /** Moves on to a jump target that is not rendered: the body was too short for the jump, or the rows
+   *  above the target turned out taller than their estimate. */
+  #moveToPendingRow(pending: PendingVirtualScroll, index: number, body: HTMLElement): void {
+    const viewportHeight = finiteRange(body.clientHeight, 0, 0);
+    // A hidden body cannot scroll. The jump goes on when it is shown.
+    if (viewportHeight === 0) return;
+    // Somebody else has scrolled, and the event that ends the jump is still to come.
+    const expected = this.#expectedBodyScroll;
+    if (expected?.body === body && Math.abs(body.scrollTop - expected.top) > 1) return;
+    if (pending.moves >= MAX_PENDING_MOVES) {
+      this.pendingVirtualScroll = undefined;
+      return;
+    }
+    const count = this.model.displayCount;
+    const totalHeight = this.displayOffset(count);
+    const previousTop = body.scrollTop;
+    const currentTop = this.visualToLogicalScrollTop(previousTop, totalHeight, viewportHeight);
+    const top = this.#alignedOffset(index, count, pending.align, currentTop, viewportHeight);
+    this.pendingVirtualScroll = Object.freeze({ ...pending, indexHint: index, moves: pending.moves + 1 });
+    this.lastMeasurementAnchor = this.measurementAnchorAtOffset(top, count);
+    body.scrollTo({ top: this.logicalToVisualScrollTop(top, totalHeight, viewportHeight) });
+    if (body.scrollTop === previousTop) return;
+    this.#expectedBodyScroll = Object.freeze({ body, top: body.scrollTop });
+    this.scroll.setSilent('bodyScrollTop', body.scrollTop);
+    this.queueRemeasure();
   }
 
   static readonly #GEOMETRY_PROPERTIES = [
@@ -353,13 +412,17 @@ export class DataGridViewport<Row> {
     }
   }
 
-  private recordMeasuredBodyWidth(width: unknown): boolean {
+  /** `whole` marks a width that the browser rounded: within one pixel it equals an exact one. */
+  private recordMeasuredBodyWidth(width: unknown, whole = false): boolean {
     if (typeof width !== 'number' || !Number.isFinite(width) || width < 0)
       return false;
     const previous = this.measuredBodyWidth;
+    const same = previous === width ||
+      ((whole || this.#wholeBodyWidth) && previous !== undefined && Math.abs(previous - width) < 1);
+    if (whole && same) return false;
     this.measuredBodyWidth = width;
-    if (previous === undefined || previous === width)
-      return false;
+    this.#wholeBodyWidth = whole;
+    if (previous === undefined || same) return false;
     this.#invalidateHeights();
     return true;
   }
@@ -368,13 +431,14 @@ export class DataGridViewport<Row> {
     const body = this.scroll.body;
     if (!body) return;
     // Read width and height before writing the gutter to share one layout.
-    const width = body.clientWidth;
+    const width = body.offsetWidth;
     const height = finiteRange(body.clientHeight, this.scroll.height, 0);
     if (height > 0 && this.scroll.height !== height) {
       this.scroll.setSilent('viewportHeight', height);
     }
-    this.#syncGutter(body);
-    if (this.recordMeasuredBodyWidth(width))
+    // Another scrollbar width leaves the text another width, though the body keeps its own.
+    const gutterChanged = this.#syncGutter(body);
+    if (this.recordMeasuredBodyWidth(width, true) || (gutterChanged && this.#invalidateHeights()))
       this.queueRemeasure();
   }
 
@@ -416,13 +480,13 @@ export class DataGridViewport<Row> {
 
   /** Mirrors the body's actual vertical-scrollbar reservation onto outer end-pinned tracks without
    * scheduling a nested Lit update from `updated()`. */
-  #syncGutter(body: HTMLElement): void {
+  #syncGutter(body: HTMLElement): boolean {
     const scrollbarGutter = finiteRange(
       body.offsetWidth - body.clientWidth,
       0,
       0
     );
-    if (this.scrollbarGutter === scrollbarGutter) return;
+    if (this.scrollbarGutter === scrollbarGutter) return false;
     this.scrollbarGutter = scrollbarGutter;
     const value = `${scrollbarGutter}px`;
     this.host.renderRoot
@@ -430,6 +494,7 @@ export class DataGridViewport<Row> {
       .forEach((element) =>
         element.style.setProperty('--data-grid-body-inline-end-gutter', value)
       );
+    return true;
   }
 
   /** ResizeObserver and `updated()` may both discover a changed height in one render. Coalesce a
@@ -454,6 +519,7 @@ export class DataGridViewport<Row> {
       const next = finiteRange(body.scrollTop, this.scroll.top, 0);
       if (this.scroll.top !== next) this.scroll.top = next;
       if (!this.#anchorHolds()) this.lastMeasurementAnchor = this.#captureAnchor();
+      this.#finishJump();
     });
   }
 
@@ -978,12 +1044,11 @@ export class DataGridViewport<Row> {
       this.pendingMeasurementAnchor !== undefined
     )
       return;
-    const exists =
-      this.#resolveAnchorIndex(
-        { itemKey: pending.itemKey, offset: 0, indexHint: pending.indexHint },
-        this.model.displayCount,
-      ) >= 0;
-    if (!exists) {
+    const index = this.#resolveAnchorIndex(
+      { itemKey: pending.itemKey, offset: 0, indexHint: pending.indexHint },
+      this.model.displayCount,
+    );
+    if (index < 0) {
       this.pendingVirtualScroll = undefined;
       return;
     }
@@ -991,7 +1056,11 @@ export class DataGridViewport<Row> {
       '[part~="row"][data-virtual-item-key]'
     )].find((element) => element.dataset['virtualItemKey'] === pending.itemKey);
     const body = this.scroll.body;
-    if (!target || !body) return;
+    if (!body) return;
+    if (!target) {
+      this.#moveToPendingRow(pending, index, body);
+      return;
+    }
     const layoutDelta = this.renderedRowAlignmentDelta(target, body, pending.align);
     const precisionDelta = pending.align === 'start'
       ? this.renderedStartPrecisionDelta(target, body)
@@ -1211,8 +1280,10 @@ export class DataGridViewport<Row> {
       // A native scroll after an estimated jump supersedes pending anchors and deferred targets.
       this.pendingMeasurementAnchor = undefined;
       this.pendingVirtualScroll = undefined;
+      this.#jump.cancel();
     }
     this.lastMeasurementAnchor = this.#captureAnchor(this.scroll.top);
+    if (expectedScroll) this.#finishJump();
   };
 
   resume(): void {

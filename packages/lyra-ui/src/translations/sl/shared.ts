@@ -197,6 +197,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Odlomka ni bilo mogoče najti v tem dokumentu.',
   highlightWithLabel: 'Poudarek: {label}',
   highlightOfTotal: 'Poudarek {index} od {total}',
+  tokensIn: 'Vhodni žetoni',
+  tokensOut: 'Izhodni žetoni',
   duration: 'Trajanje',
   comparePanel: 'Primerjava',
   treeNodeMoved: '{label} premaknjeno na položaj {index} od {total}',

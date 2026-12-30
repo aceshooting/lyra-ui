@@ -158,8 +158,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'リトリーバー',
   spanKindEmbedding: '埋め込み',
   spanKindOther: 'その他',
-  tokensIn: '入力トークン',
-  tokensOut: '出力トークン',
   cost: 'コスト',
   spanWaterfall: 'スパンのタイムライン',
   spanStartedAtOffset: '+{value} に開始',

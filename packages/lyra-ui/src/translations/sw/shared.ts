@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Sehemu haikupatikana kwenye waraka huu.',
   highlightWithLabel: 'Sehemu iliyoangaziwa: {label}',
   highlightOfTotal: 'Sehemu iliyoangaziwa {index} kati ya {total}',
+  tokensIn: 'Tokeni zinazoingia',
+  tokensOut: 'Tokeni zinazotoka',
   duration: 'Muda',
   comparePanel: 'Ulinganisho',
   treeNodeMoved: 'Imehamisha {label} hadi nafasi {index} kati ya {total}',

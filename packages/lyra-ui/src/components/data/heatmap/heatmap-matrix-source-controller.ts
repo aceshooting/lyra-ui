@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import type { LyraSourceRevision } from '../../../data-sources.js';
 import type { ReactiveControllerHost } from 'lit';
 import { SourceRequestController, sourceCount, sourceRevision, type SourceRequestLease } from '../../../internal/source-request-controller.js';
@@ -276,9 +277,7 @@ export class HeatmapMatrixSourceController {
         const cell = matrixExactCell(reply, domain);
         if (!lease.isCurrent()) { complete(null); return; }
         const record = Object.freeze({ row, col, ...cell });
-        this.recent.delete(coordinate);
-        this.recent.set(coordinate, record);
-        if (this.recent.size > 64) this.recent.delete(this.recent.keys().next().value!);
+        cacheBounded(this.recent, coordinate, record, 64);
         complete(record);
       } catch { if (lease.isCurrent()) this.failRequest(); complete(null); }
       finally { this.pendingCoordinates.delete(coordinate); this.exactBusy--; this.pumpExact(); }

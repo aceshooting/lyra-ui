@@ -37,7 +37,7 @@ import { LYRA_HEADING_LEVEL_VALUES, resolveHeadingLevel, type LyraHeadingLevel }
 import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedFrame, queueHostMicrotask } from '../../../internal/owned-timer.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import {
@@ -876,7 +876,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       if (!this.collapsed && (this.views.length > 0 || this.slotPresence.has(''))) {
         this.scheduleScrollRegionsSync();
       }
-      this.queueOwnerMicrotask(() => {
+      queueHostMicrotask(this, () => this.ownerRealmGeneration, () => {
         const slot =
           this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]');
         if (slot) this.syncLabelSlot(slot);
@@ -978,23 +978,6 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   private scheduleScrollRegionsSync(): void {
     this.cancelScrollRegions?.();
     this.cancelScrollRegions = scheduleWidgetFrame(this, this.flushScrollRegions);
-  }
-
-  private queueOwnerMicrotask(callback: VoidFunction): void {
-    const ownerDocument = this.ownerDocument;
-    const ownerWindow = ownerDocument.defaultView;
-    if (!ownerWindow || !this.isConnected) return;
-    const generation = this.ownerRealmGeneration;
-    ownerWindow.queueMicrotask(() => {
-      if (
-        this.ownerRealmGeneration !== generation ||
-        !this.isConnected ||
-        this.ownerDocument !== ownerDocument
-      ) {
-        return;
-      }
-      callback();
-    });
   }
 
   /** Document and scrolling-ancestor positions recorded when fullscreen was entered. */

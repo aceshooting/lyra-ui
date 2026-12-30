@@ -1,3 +1,4 @@
+import { cacheBounded } from './bounded-cache.js';
 import { formatIsoDate, localDate, parseIsoDate, utcDate } from './calendar-date.js';
 import { formatISO, parseISO } from './calendar-core.js';
 import { readDateEpochMs } from './dom-guards.js';
@@ -31,16 +32,11 @@ export function offsetReader(zone: string): (timestamp: number) => number {
   const atBoundary = (index: number): number => {
     let offset = known.get(index);
     if (offset !== undefined) {
-      known.delete(index);
-      known.set(index, offset);
+      cacheBounded(known, index, offset, MAX_REMEMBERED_OFFSETS);
       return offset;
     }
     offset = readOffset(formatter, index * HALF_DAY);
-    if (known.size >= MAX_REMEMBERED_OFFSETS) {
-      const oldest = known.keys().next().value;
-      if (oldest !== undefined) known.delete(oldest);
-    }
-    known.set(index, offset);
+    cacheBounded(known, index, offset, MAX_REMEMBERED_OFFSETS);
     return offset;
   };
   return timestamp => {

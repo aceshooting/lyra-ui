@@ -235,7 +235,7 @@ along real data dependencies, so a red check names the phase to reproduce:
    `lint-timing-<lane>` artifacts with `node packages/lyra-ui/scripts/ci-costs.mjs lint <files>`.
    Local `pnpm lint` stays complete and sequential. `pnpm lint:parallel` with `CI_JOBS` set runs CI's
    three-lane partition on one host; without it, every inventory command becomes its own job,
-   longest measured first, on every core but two (`scripts/local-parallelism.mjs`, capped at 2 GiB
+   longest measured first, on every core but two (`packages/lyra-ui/scripts/local-parallelism.mjs`, capped at 2 GiB
    of available memory per worker), printing failing output whole and reporting every failure in
    one pass. No lane needs Playwright or lyra-ui's `dist/`; each CI lane first builds only the map and
    3D companions.
@@ -372,7 +372,7 @@ shards: an imported module cannot supply hits to an idle callback. The pinned ru
 that boundary. The `v8-to-istanbul` patch also retains an observed whole-script counter over its
 single source map's mapped extent when generated helpers or a source-map trailer have unmapped
 endpoints. It preserves the native count and child ranges; it does not create module counters absent
-from a snapshot. `scripts/coverage-realms.test.mjs` verifies these rules with precise V8 execution,
+from a snapshot. `packages/lyra-ui/scripts/coverage-realms.test.mjs` verifies these rules with precise V8 execution,
 real TypeScript transformation, both merge orders and unexecuted callback branches.
 
 The complete UI report combines all ten browser shards with `test:coverage:ssr`. This additional
@@ -487,8 +487,8 @@ qualify a release, because the waits accept dispatched runs only.
 | Job | Fails when | Reports | Locally |
 | --- | --- | --- | --- |
 | flake hunt | a test fails its first attempt in 2 or more of the 3 runs (broken), a run loses a file (the harness crashed), or the tool breaks | Every test of the 40 most expensive files (from `scripts/fixtures/test-file-costs.json`) that fails a first attempt over three Chromium runs with `WTR_RETRIES=0`; a test failing once is flaky and is a `::warning` annotation, not a failure. | `pnpm --filter @aceshooting/lyra-ui exec node scripts/flake-hunt.mjs --runs 3` (`--engine firefox\|webkit`, `--broken-after n`, `--fail-on-failure` to fail on a flake too) |
-| mutation testing | Stryker or its sandbox breaks, or the report is missing, empty or holds no testable mutant | Stryker's score and surviving mutants for `packages/lyra-map`'s own logic modules (`stryker.config.mjs` lists them; the generated renderer and the three code-emitting transforms are out of scope because their mutants only show in a browser, and the scene modules because their 11,000 mutants take hours; test one of those by hand with `--mutate` after a change to it). Every mutant runs (`--force`) and no earlier result is reused, so the run always covers the commit it ran on; the score is a worklist, never a failure. | `pnpm --filter @aceshooting/lyra-map test:mutation` (incremental locally), then `node scripts/mutation-summary.mjs` |
-| bundle composition | the report cannot be built (a missing or unbuildable entry) | Minified and gzip size of representative built entries attributed to the modules that make them up, the modules nearly every component entry shares, and the esbuild metafiles for [esbuild's analyzer](https://esbuild.github.io/analyze/). Complements `check:bundle-size`, which only compares totals with budgets. | `node scripts/bundle-composition-report.mjs` after a build |
+| mutation testing | Stryker or its sandbox breaks, or the report is missing, empty or holds no testable mutant | Stryker's score and surviving mutants for `packages/lyra-map`'s own logic modules (`stryker.config.mjs` lists them; the generated renderer and the three code-emitting transforms are out of scope because their mutants only show in a browser, and the scene modules because their 11,000 mutants take hours; test one of those by hand with `--mutate` after a change to it). Every mutant runs (`--force`) and no earlier result is reused, so the run always covers the commit it ran on; the score is a worklist, never a failure. | `pnpm --filter @aceshooting/lyra-map test:mutation` (incremental locally), then `node packages/lyra-map/scripts/mutation-summary.mjs` |
+| bundle composition | the report cannot be built (a missing or unbuildable entry) | Minified and gzip size of representative built entries attributed to the modules that make them up, the modules nearly every component entry shares, and the esbuild metafiles for [esbuild's analyzer](https://esbuild.github.io/analyze/). Complements `check:bundle-size`, which only compares totals with budgets. | `node packages/lyra-ui/scripts/bundle-composition-report.mjs` after a build |
 | A/B benchmark | the 95% interval of a workload's slowdown lies entirely above 10%, or a workload produced no interval | tachometer (locked in `benchmarks/ab-tools/`, never a workspace dependency) interleaves the built package and the latest published release in one browser session and samples until the interval is bounded within 5% either way or the timeout passes: 1,000 `lr-button`, a 10,000-row `lr-data-grid`, a 10,000-item `lr-virtual-list`. An interval that reaches past 10% but includes smaller values is inconclusive and warns. `benchmarks/` stays the phase-level regression gate; this is the second opinion against the last release. | `pnpm benchmark:ab` on a quiet machine (`--fail-above 10`) |
 
 The A/B launcher installs its tools into the run's own directory from the committed npm lockfile in
@@ -728,7 +728,7 @@ spelled.
 ## `prepack` and editor data
 
 `prepack` (`packages/lyra-ui/package.json#scripts.prepack`; read it for the chain) runs under
-`npm pack`/`npm publish` and determines tarball contents. It starts with `package-metadata` so a
+`npm pack`/`npm publish` and determines tarball contents. It starts with `archive-changelog` and `package-metadata` so a
 version bump cannot pack stale runtime version constants and includes `generate-editor-data`, which
 regenerates `vscode-html-data.json`, `vscode-css-data.json`, `web-types.json` and the slim
 `custom-elements.slim.json` (lyra-ui's own `customElements` target, `scripts/slim-manifest.mjs`) from

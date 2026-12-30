@@ -829,6 +829,7 @@ try {
     write(helper);
   for (const utility of CURATED_UTILITY_MODULES) write(utility);
   write('src/internal/docx-zip-admission.ts');
+  write('src/internal/safe-pattern.ts');
 
   assert.deepEqual(checkPackageExports(fixtureRoot).findings, [
     'package.json still exposes ./components/*',
@@ -869,6 +870,10 @@ try {
   assert.deepEqual(pkg.exports['./utils/docx-zip-admission.js'], {
     types: './dist/internal/docx-zip-admission.d.ts',
     default: './dist/internal/docx-zip-admission.js',
+  });
+  assert.deepEqual(pkg.exports['./utils/safe-pattern.js'], {
+    types: './dist/internal/safe-pattern.d.ts',
+    default: './dist/internal/safe-pattern.js',
   });
   assert.equal(
     pkg.exports['./components/forms/alpha/alpha.class.js'],

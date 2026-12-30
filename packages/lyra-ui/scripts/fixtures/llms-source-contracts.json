@@ -25175,6 +25175,38 @@
       }
     },
     {
+      "module": "src/internal/safe-pattern.ts",
+      "exportName": "SafePattern",
+      "kind": "interface",
+      "fingerprint": "d6aaa2095ccc447f0396",
+      "routes": [
+        "src/internal/safe-pattern.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "utility",
+        "name": "utils-safe-pattern-contracts",
+        "declaration": "SafePattern"
+      }
+    },
+    {
+      "module": "src/internal/safe-pattern.ts",
+      "exportName": "compileSafePattern",
+      "kind": "function",
+      "fingerprint": "10a99e7017885ba89649",
+      "routes": [
+        "src/internal/safe-pattern.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "utility",
+        "name": "utils-safe-pattern-contracts",
+        "declaration": "compileSafePattern"
+      }
+    },
+    {
       "module": "src/internal/score-tiers.ts",
       "exportName": "LyraScoreThresholds",
       "kind": "interface",

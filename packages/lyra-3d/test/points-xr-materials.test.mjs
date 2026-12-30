@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ArrayCamera, PerspectiveCamera, Scene, Vector4, WebGLRenderer } from 'three';
-import { createLineBatch, createPointBatch, configureLineBatchXr, configurePointBatchXr } from '../dist/points/batches.js';
+import { createLineBatch, createPointBatch, configureBatchXr } from '../dist/points/batches.js';
 import { admitPointsData } from '../dist/points/data.js';
 import { resolveLyra3dStyle } from '../dist/core/style.js';
 import { installFakeBrowser } from './fake-browser.mjs';
@@ -44,17 +44,17 @@ test('native point sizing configures only visible uniforms and preserves inline 
   const attributes = { ...batch.mesh.geometry.attributes }, visible = batch.mesh.material, pick = batch.pick.material;
   assert.equal(visible.uniforms.worldUnitsPerSize.value, 0); assert.equal(pick.uniforms.worldUnitsPerSize.value, 0);
   const calls = f.gl.calls.length;
-  configurePointBatchXr(batch.resources, .002);
+  configureBatchXr(batch.resources, .002);
   assert.equal(visible.uniforms.worldUnitsPerSize.value, .002); assert.equal(visible.uniformsNeedUpdate, true);
   assert.equal(pick.uniforms.worldUnitsPerSize.value, 0); assert.equal(f.gl.calls.length, calls);
   for (const [name, attribute] of Object.entries(attributes)) assert.equal(batch.mesh.geometry.getAttribute(name), attribute);
   assert.deepEqual([...batch.mesh.geometry.getAttribute('pointSize').array], [6, 12]);
-  batch.dispose(); assert.throws(() => configurePointBatchXr(batch.resources, .002), { name: 'InvalidStateError' });
+  batch.dispose(); assert.throws(() => configureBatchXr(batch.resources, .002), { name: 'InvalidStateError' });
 });
 
 test('real renderer submits native point material separately through asymmetric canted eye cameras', t => {
   const f = fixture(t), batch = f.own(createPointBatch(data())); batch.resize(1, 1); batch.paint(style(), state());
-  configurePointBatchXr(batch.resources, .002);
+  configureBatchXr(batch.resources, .002);
   const projections = f.eyes.map(eye => eye.projectionMatrix.toArray()), draws = f.draws(), observed = [];
   batch.mesh.onAfterRender = (_renderer, _scene, eye) => observed.push({ eye, modelView: batch.mesh.modelViewMatrix.toArray(), units: batch.mesh.material.uniforms.worldUnitsPerSize.value });
   f.renderer.render(f.scene, f.camera);
@@ -69,12 +69,12 @@ test('native line configuration preserves endpoints and configured width while r
   const f = fixture(t), batch = f.own(createLineBatch(new Float32Array([-.3, -.1, -2, .25, .2, -2.6])));
   batch.update(style(), 640, 480);
   const starts = batch.mesh.geometry.getAttribute('lineStart'), ends = batch.mesh.geometry.getAttribute('lineEnd'), material = batch.mesh.material;
-  assert.equal(material.uniforms.worldUnitsPerSize.value, 0); configureLineBatchXr(batch.resources, .002);
+  assert.equal(material.uniforms.worldUnitsPerSize.value, 0); configureBatchXr(batch.resources, .002);
   assert.equal(material.uniforms.lineWidth.value, 3); assert.equal(material.uniforms.worldUnitsPerSize.value, .002);
   assert.equal(batch.mesh.geometry.getAttribute('lineStart'), starts); assert.equal(batch.mesh.geometry.getAttribute('lineEnd'), ends);
   const seen = [], before = f.draws(); batch.mesh.onAfterRender = (_renderer, _scene, eye) => seen.push(eye);
   f.renderer.render(f.scene, f.camera); assert.equal(f.draws() - before, 2); assert.deepEqual(seen, f.eyes);
-  batch.dispose(); assert.throws(() => configureLineBatchXr(batch.resources, .002), { name: 'InvalidStateError' });
+  batch.dispose(); assert.throws(() => configureBatchXr(batch.resources, .002), { name: 'InvalidStateError' });
 });
 
 test('ordinary point and line resize plus cropped picking keep their CSS mode until explicit native configuration', t => {
@@ -85,7 +85,7 @@ test('ordinary point and line resize plus cropped picking keep their CSS mode un
   assert.equal(point.mesh.material.uniforms.worldUnitsPerSize.value, 0); assert.equal(line.mesh.material.uniforms.worldUnitsPerSize.value, 0);
   const camera = new PerspectiveCamera(); camera.setViewOffset(800, 600, 400, 300, 1, 1);
   point.pick.onBeforeRender(null, null, camera); assert.deepEqual(point.pick.material.uniforms.viewportSize.value.toArray(), [1, 1]);
-  configurePointBatchXr(point.resources, .002); point.pick.onBeforeRender(null, null, camera);
+  configureBatchXr(point.resources, .002); point.pick.onBeforeRender(null, null, camera);
   assert.equal(point.pick.material.uniforms.worldUnitsPerSize.value, 0);
   assert.deepEqual(point.pick.material.uniforms.viewportSize.value.toArray(), [1, 1]);
   camera.clearViewOffset(); point.pick.onBeforeRender(null, null, camera);

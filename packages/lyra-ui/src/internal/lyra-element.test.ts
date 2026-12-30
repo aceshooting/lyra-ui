@@ -1,5 +1,6 @@
 import { collectionTruncationWarningKey } from './collection-snapshot.js';
-import { LyraElement, observeLyraHostAttribute } from './lyra-element.js';
+import { LyraElement } from './lyra-element.js';
+import { observeLyraHostAttribute } from './host-attribute-observer.js';
 import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { expectLocaleFallback } from '../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';

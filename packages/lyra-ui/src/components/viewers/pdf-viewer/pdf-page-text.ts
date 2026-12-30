@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import { buildQuoteAnchor, scopeFromItems, type TextQuoteScope } from '../../../internal/text-quote.js';
 import { TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
@@ -244,11 +245,7 @@ export class PdfPageText {
     };
     if (truncated) scope.truncated = true;
     if (cacheable) {
-      this.#rawIndexes.set(pageNumber, created);
-      if (this.#rawIndexes.size > PAGE_SEARCH_INDEX_CACHE_LIMIT) {
-        const oldest = this.#rawIndexes.keys().next().value;
-        if (oldest !== undefined) this.#rawIndexes.delete(oldest);
-      }
+      cacheBounded(this.#rawIndexes, pageNumber, created, PAGE_SEARCH_INDEX_CACHE_LIMIT);
     }
     return created;
   }

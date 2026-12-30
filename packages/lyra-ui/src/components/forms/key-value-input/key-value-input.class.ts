@@ -31,7 +31,8 @@ import {
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
 import { chevronIcon, closeIcon, eyeIcon, eyeOffIcon, plusIcon } from '../../../internal/icons.js';
-import { LyraElement, isApplyingEarlyValues, noteWrite } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { isApplyingEarlyValues, noteWrite } from '../../../internal/early-property-writes.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import {
   dispatchNativeEvent,

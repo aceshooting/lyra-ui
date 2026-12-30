@@ -8,7 +8,7 @@ import type { XrPreparationLease } from '../xr/coordinator.js';
 import { createThreeXrNativeOwner } from '../xr/three-native-owner.js';
 import { xrEnvironmentOf, xrSystemOf } from '../xr/environment.js';
 import { Lyra3dXrError, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation } from '../xr/types.js';
-import { configureLineBatchXr, configurePointBatchXr } from './batches.js';
+import { configureBatchXr } from './batches.js';
 import { disposeLineBatchResources, disposePointBatchResources, type LineBatchResources, type PointBatchResources } from './resources.js';
 import { createPointsXrPlacement, validatePointsXrPose, type PointsXrProfile } from './xr-profile.js';
 import { disposePointsLabelResources, type PointsLabelResources } from './label-resources.js';
@@ -66,8 +66,8 @@ function entryCommit(entry: PointsXrEntryCell, scene: PointsNativeScene): () => 
     commit(viewport, preparation);
     if (scene.ordinaryLabels?.mesh) { scene.ordinaryLabels.mesh.visible = false; scene.ordinaryLabels.mesh.removeFromParent(); }
     if (scene.labels?.meshes) for (const mesh of scene.labels.meshes) scene.world.add(mesh);
-    if (scene.pointResources) configurePointBatchXr(scene.pointResources, scene.profile.units);
-    for (const line of scene.lineResources) configureLineBatchXr(line, scene.profile.units);
+    if (scene.pointResources) configureBatchXr(scene.pointResources, scene.profile.units);
+    for (const line of scene.lineResources) configureBatchXr(line, scene.profile.units);
     scene.viewportResources.camera.near = scene.profile.near;
     scene.viewportResources.camera.far = scene.profile.far;
   };

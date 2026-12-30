@@ -208,17 +208,9 @@ function createLineBatchColumns(start: Float32Array, end: Float32Array) {
   };
 }
 
-/** Configure only visible resources; the ID pass retains its inline pixel calibration. */
-export function configurePointBatchXr(resources: PointBatchResources, units: number): void {
-  configureWorldSize(resources, units);
-}
-
-/** Native ribbons retain their endpoint attributes and configured relative widths. */
-export function configureLineBatchXr(resources: LineBatchResources, units: number): void {
-  configureWorldSize(resources, units);
-}
-
-function configureWorldSize(resources: PointBatchResources | LineBatchResources, units: number): void {
+/** Configures only visible resources: the ID pass of points keeps its inline pixel calibration, and
+ *  ribbons keep their endpoint attributes and relative widths. */
+export function configureBatchXr(resources: PointBatchResources | LineBatchResources, units: number): void {
   if (resources.disposed || !resources.material) throw new DOMException('The batch is disposed.', 'InvalidStateError');
   if (!Number.isFinite(units) || units <= 0 || !Number.isFinite(Math.fround(units)) || Math.fround(units) === 0) throw new RangeError('Invalid world size units.');
   resources.material.uniforms['worldUnitsPerSize']!.value = units;

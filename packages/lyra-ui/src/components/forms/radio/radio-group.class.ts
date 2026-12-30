@@ -10,7 +10,8 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property } from 'lit/decorators.js';
-import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { noteWrite, writeDefault } from '../../../internal/early-property-writes.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';

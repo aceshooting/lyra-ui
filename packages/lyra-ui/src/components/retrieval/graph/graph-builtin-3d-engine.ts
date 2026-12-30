@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { admittedLinkDash, graphLinkIdentity, ownGraphText, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
 import {
@@ -70,8 +71,7 @@ export class GraphBuiltin3dEngine {
     let width = this.#textWidths.get(text);
     if (width === undefined) {
       width = ctx.measureText(text).width;
-      if (this.#textWidths.size >= 10000) this.#textWidths.delete(this.#textWidths.keys().next().value!);
-      this.#textWidths.set(text, width);
+      cacheBounded(this.#textWidths, text, width, 10000);
     }
     return width;
   }

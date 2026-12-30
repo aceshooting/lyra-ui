@@ -217,7 +217,7 @@ describe('lr-span-waterfall boundaries', () => {
     expect(el.isConnected).to.equal(false);
 
     // 3) Blank durationMilliseconds string exercises startText fallback in both legacy and treeSource modes,
-    //    and revealing before first projection commits hits projection === null in normalizeSourceSpan.
+    //    and revealing before first projection commits hits projection === null while a span is read.
     const frac = await fixture<LyraSpanWaterfall>(html`
       <lr-span-waterfall .spans=${[
         { id: 'f', name: 'Point', kind: 'tool', status: 'success', startMs: 0, endMs: 10 },
@@ -262,7 +262,7 @@ describe('lr-span-waterfall boundaries', () => {
       'source row rendered with blank duration string',
     );
 
-    // A hostile row proxy that detaches the source mid-normalization exercises projection === undefined in normalizeSourceSpan.
+    // A hostile row proxy that detaches the source mid-normalization exercises projection === undefined while a span is read.
     const hostile = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall></lr-span-waterfall>`);
     let tripped = false;
     const proxyRow = new Proxy(srcRow, {

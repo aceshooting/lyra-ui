@@ -1,3 +1,4 @@
+import { loadErrorStyles } from '../../../internal/load-error.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, type CSSResultGroup } from 'lit';
 import { formControlRequiredMarker } from '../../../internal/form-control.styles.js';
@@ -7,12 +8,7 @@ export const styles: CSSResultGroup = [css`
   :host {
     ${blockHost}
   }
-  [part='load-error'] {
-    margin: 0;
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
-  }
+  ${loadErrorStyles}
   :host(:disabled) [part='base'] {
     color: var(--lr-color-text-quiet);
   }

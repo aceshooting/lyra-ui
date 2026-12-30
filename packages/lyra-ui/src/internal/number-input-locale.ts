@@ -12,6 +12,7 @@
  * `en`, where `10,24` is rejected rather than read as one thousand and twenty-four.
  */
 
+import { cacheBounded } from './bounded-cache.js';
 import { getPlainNumberFormat } from './intl-cache.js';
 import { unicodeDigitValue } from './unicode-digits.js';
 
@@ -86,8 +87,7 @@ export function localeNumberSymbols(locale: string): LocaleNumberSymbols {
   const symbols: LocaleNumberSymbols = {
     decimal, groups, primaryGroup: primary, secondaryGroup: secondary, digits, localDigits, negativePrefix,
   };
-  if (symbolCache.size >= SYMBOL_CACHE_LIMIT) symbolCache.delete(symbolCache.keys().next().value!);
-  symbolCache.set(locale, symbols);
+  cacheBounded(symbolCache, locale, symbols, SYMBOL_CACHE_LIMIT);
   return symbols;
 }
 

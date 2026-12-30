@@ -10,7 +10,8 @@ import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type PropertyValues, type ReactiveController, type TemplateResult } from 'lit';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { property } from 'lit/decorators.js';
-import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { noteWrite, writeDefault } from '../../../internal/early-property-writes.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   resolveValidityAnchor,

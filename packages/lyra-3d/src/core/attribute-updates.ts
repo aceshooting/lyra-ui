@@ -15,7 +15,8 @@ function uploadedRanges(attribute: BufferAttribute): void {
   attribute.onUpload(callback);
 }
 
-function mark(attribute: BufferAttribute, ranges: { start: number; count: number }[]): void {
+/** Marks ordered, non-overlapping scalar ranges for the next upload. */
+export function markAttributeRanges(attribute: BufferAttribute, ranges: { start: number; count: number }[]): void {
   if (ranges.length === 0) return;
   uploadedRanges(attribute);
   const pending = attribute.updateRanges.length ? [...attribute.updateRanges, ...ranges].sort((a, b) => a.start - b.start) : ranges;
@@ -36,11 +37,6 @@ function mark(attribute: BufferAttribute, ranges: { start: number; count: number
   attribute.needsUpdate = true;
 }
 
-/** Already ordered, non-overlapping scalar ranges from a dense paint scan. */
-export function markAttributeRanges(attribute: BufferAttribute, ranges: { start: number; count: number }[]): void {
-  mark(attribute, ranges);
-}
-
 /** Marks valid logical rows, coalescing adjacent rows before joining pending upload ranges. */
 export function markAttributeRows(attribute: BufferAttribute, rows: Iterable<number>): void {
   const sorted = [...new Set(rows)].filter(row => Number.isInteger(row) && row >= 0 && row < attribute.count).sort((a, b) => a - b);
@@ -50,7 +46,7 @@ export function markAttributeRows(attribute: BufferAttribute, rows: Iterable<num
     if (previous && previous.start + previous.count === start) previous.count += attribute.itemSize;
     else ranges.push({ start, count: attribute.itemSize });
   }
-  mark(attribute, ranges);
+  markAttributeRanges(attribute, ranges);
 }
 
 export function markAttributeFull(attribute: BufferAttribute): void {

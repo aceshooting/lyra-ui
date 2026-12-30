@@ -829,6 +829,72 @@ export class TextQuoteIndex {
   }
 }
 
+/** The text of a viewer's root and its index. A change of the markup alone, such as the `<mark>` elements
+ *  of the fallback highlighter, keeps the folded text and the occurrences found so far. */
+export class TextScopeCache {
+  scope?: TextQuoteScope | undefined;
+  #index?: TextQuoteIndex | undefined;
+  /** How often the text was read, had other content, and had other nodes. */
+  builds = 0;
+  contentGeneration = 0;
+  nodeGeneration = 0;
+
+  constructor(
+    private readonly build: (root: Element) => TextQuoteScope,
+    private readonly locale: () => string,
+  ) {}
+
+  get scanCount(): number {
+    return this.#index?.scanCount ?? 0;
+  }
+
+  /** Forgets the text without counting a change. */
+  clear(): void {
+    this.scope = undefined;
+    this.#index = undefined;
+  }
+
+  invalidate(): void {
+    this.clear();
+    this.contentGeneration++;
+    this.nodeGeneration++;
+  }
+
+  syncLocale(): void {
+    if (this.#index?.locale !== this.locale()) this.#index = undefined;
+  }
+
+  /** Reads the text of `root` again and returns whether it is another one. */
+  refresh(root: Element): boolean {
+    const previous = this.scope;
+    const next = this.scope = this.build(root);
+    this.builds++;
+    this.nodeGeneration++;
+    if (!previous || previous.text !== next.text || previous.truncated !== next.truncated) {
+      this.#index = undefined;
+      this.contentGeneration++;
+      return true;
+    }
+    if (this.#index && !this.#index.rebindScope(next)) this.#index = undefined;
+    return false;
+  }
+
+  scopeOf(root: Element): TextQuoteScope {
+    if (!this.scope) {
+      this.scope = this.build(root);
+      this.builds++;
+    }
+    return this.scope;
+  }
+
+  indexOf(root: Element): TextQuoteIndex {
+    const scope = this.scopeOf(root);
+    this.syncLocale();
+    if (this.#index?.scope !== scope) this.#index = createTextQuoteIndex(scope, this.locale());
+    return this.#index!;
+  }
+}
+
 export function createTextQuoteIndex(
   scope: TextQuoteScope,
   locale?: string,

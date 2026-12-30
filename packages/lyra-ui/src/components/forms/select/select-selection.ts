@@ -1,4 +1,4 @@
-import { noteWrite, writeDefault } from '../../../internal/lyra-element.js';
+import { noteWrite, writeDefault } from '../../../internal/early-property-writes.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { sameNodes } from '../../../internal/composed-tree.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';

@@ -1,4 +1,4 @@
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
@@ -329,9 +329,6 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   private rendersTagFilter = false;
 
   private readonly lazyParts = new LazyPartFailures(this, () => this.limitAnnouncements, () => this.localize('agentQuestionFormLoadFailed'));
-  private loadNotice(): TemplateResult | typeof nothing {
-    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
-  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -968,7 +965,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
     return html`
       <div part="base" tabindex="-1">
-        ${this.loadNotice()}
+        ${renderLoadError(this.lazyParts)}
         ${this.renderToolbar()}
         ${this.searchable ? this.renderSearch() : nothing}
         ${tags.length > 0 ? this.renderTagFilter(tags) : nothing}

@@ -17,9 +17,7 @@ import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
   getPptxRenderer,
   type PptxFitMode,
-  type PptxSearchHighlightHandle,
   type PptxRendererModule,
-  type PptxTextSearchResult,
   type PptxViewerAdapter,
   type PptxViewerAdapterEvent,
 } from './pptx-loader.js';
@@ -30,7 +28,6 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import type { AnchorResultDetail, LyraAnchor, LyraAnchorKind, TextSelectDetail } from '../../../internal/document-anchors.js';
-import { textQuoteContextScore } from '../../../internal/document-anchors.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { PageViewerSnapshotController } from '../../../internal/page-viewer-snapshot.js';
 import type {
@@ -50,7 +47,6 @@ import { viewerFrameStyles } from '../viewer-frame.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
-import { boundedViewerSearchQuery } from '../viewer-search-limits.js';
 import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { canExitFullscreen, canFullscreenInRealm, rejectNotSupported } from '../../../internal/media-controller.js';
@@ -61,7 +57,7 @@ import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { onScrollInput } from '../../../internal/scroll-input.js';
 import { AnchorIntent, NavigationIntent, type NavigationRequest } from '../../../internal/navigation-intent.js';
-import { acceptedPptxSearchResults } from './pptx-search-results.js';
+import { PptxSearch, slideForTextQuote } from './pptx-search.js';
 import { PptxSlideDriver } from './pptx-slide-driver.js';
 import type { PptxTextRuntime } from './pptx-text-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -347,108 +343,22 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     invalidateLyraLocaleCache(this);
     // A detached viewer neither searches nor reports; its deck is being retired.
     if (!this.isConnected) return 0;
-    const request = this.navigation.begin();
-    const generation = ++this.pptxSearchGeneration;
-    this.endSearchMove();
-    const viewer = this.currentViewer();
-    const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
-    this.pptxSearchQuery = query;
-    this.lastSearchLocale = this.effectiveLocale;
-    this.disposeSearchHighlight();
-    this.clearPeerSearchHighlights(viewer);
-    if (!boundedQuery.accepted) {
-      this.pptxSearchMatches = [];
-      this.pptxSearchMatchCountExact = false;
-      this.pptxSearchActiveIndex = -1;
-      this.emitPptxSearchChange();
-      return 0;
-    }
-    if (!viewer || !boundedQuery.needle) {
-      this.pptxSearchMatches = [];
-      this.pptxSearchMatchCountExact = true;
-      this.pptxSearchActiveIndex = -1;
-      this.emitPptxSearchChange();
-      return 0;
-    }
-    try {
-      const raw = viewer.searchText(query.trim(), { matchCase: false });
-      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) {
-        return 0;
-      }
-      const normalized = acceptedPptxSearchResults(raw, viewer.slideCount);
-      const count = normalized.matches.length;
-      this.pptxSearchMatches = normalized.matches;
-      this.pptxSearchMatchCountExact = normalized.matchCountExact;
-      this.pptxSearchActiveIndex = count > 0 ? 0 : -1;
-      this.emitPptxSearchChange();
-      if (this.pptxSearchActiveIndex >= 0) {
-        await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer, request);
-      }
-      return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer) ? count : 0;
-    } catch (cause) {
-      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return 0;
-      this.pptxSearchMatches = [];
-      this.pptxSearchMatchCountExact = false;
-      this.pptxSearchActiveIndex = -1;
-      this.reportPeerDiagnostic('pptx-search-error', cause);
-      this.emitPptxSearchChange();
-      return 0;
-    }
+    return this.deckSearch.search(query);
   }
 
   /** Advances to the next search match, wrapping to the first after the last. Resolves `false` when no matches are available or the presentation changes mid-navigation. */
   async searchNext(): Promise<boolean> {
-    const viewer = this.isConnected ? this.currentViewer() : undefined;
-    if (!viewer || this.pptxSearchMatches.length === 0) return false;
-    const request = this.navigation.begin();
-    const generation = ++this.pptxSearchGeneration;
-    this.pptxSearchActiveIndex = (this.pptxSearchActiveIndex + 1) % this.pptxSearchMatches.length;
-    this.emitPptxSearchChange();
-    await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer, request);
-    return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
+    return this.deckSearch.step(1);
   }
 
   /** Moves to the previous search match, wrapping to the last before the first. Resolves `false` when no matches are available or the presentation changes mid-navigation. */
   async searchPrevious(): Promise<boolean> {
-    const viewer = this.isConnected ? this.currentViewer() : undefined;
-    if (!viewer || this.pptxSearchMatches.length === 0) return false;
-    const request = this.navigation.begin();
-    const generation = ++this.pptxSearchGeneration;
-    this.pptxSearchActiveIndex = (
-      this.pptxSearchActiveIndex - 1 + this.pptxSearchMatches.length
-    ) % this.pptxSearchMatches.length;
-    this.emitPptxSearchChange();
-    await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer, request);
-    return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
+    return this.deckSearch.step(-1);
   }
 
   /** Clears the active search query, matches, and slide highlights, then emits a reset `lr-search-change`. */
   clearSearch(): void {
-    this.pptxSearchGeneration++;
-    this.endSearchMove();
-    this.pptxSearchQuery = '';
-    this.pptxSearchMatches = [];
-    this.pptxSearchMatchCountExact = true;
-    this.pptxSearchActiveIndex = -1;
-    this.disposeSearchHighlight();
-    this.clearPeerSearchHighlights(this.viewer);
-    this.emitPptxSearchChange();
-  }
-
-  /** Calls off the slide of the latest search if its move still runs. Only once: the way back is no search. */
-  private endSearchMove(): void {
-    const request = this.searchNavigation;
-    this.searchNavigation = undefined;
-    this.slides.stay(request);
-  }
-
-  /** Clears renderer highlights; a throwing peer is reported, never allowed to abort the search. */
-  private clearPeerSearchHighlights(viewer: PptxViewerAdapter | undefined): void {
-    try {
-      viewer?.clearSearchHighlights();
-    } catch (cause) {
-      if (viewer === this.viewer) this.reportPeerDiagnostic('pptx-search-error', cause);
-    }
+    this.deckSearch.clear();
   }
 
   @state() private phase: PptxPhase = 'idle';
@@ -497,16 +407,22 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     // A pending renderer open owns the mounted container, so a same-task move keeps it too.
     retainAcrossMove: () => this.phase !== 'loading',
   });
-  private pptxSearchQuery = '';
-  private lastSearchLocale = '';
-  private pptxSearchMatches: PptxTextSearchResult[] = [];
+  private readonly deckSearch = new PptxSearch({
+    viewer: () => this.viewer,
+    currentViewer: () => this.isConnected ? this.currentViewer() : undefined,
+    locale: () => this.effectiveLocale,
+    begin: () => this.navigation.begin(),
+    stay: (request) => this.slides.stay(request),
+    show: async (viewer, request, index, fail) => {
+      this.scrollInput = false;
+      const newest = await this.slides.drive(viewer, request, index, fail);
+      this.commitRendererSlide(viewer);
+      return newest;
+    },
+    report: (cause, location) => this.reportPeerDiagnostic('pptx-search-error', cause, location),
+    changed: (detail) => { this.emit('lr-search-change', detail); },
+  });
   private pendingSearchResetEvent = false;
-  private pptxSearchMatchCountExact = true;
-  private pptxSearchActiveIndex = -1;
-  private pptxSearchGeneration = 0;
-  /** The request of the last search or step that asked for a slide. */
-  private searchNavigation?: NavigationRequest;
-  private searchHighlight?: PptxSearchHighlightHandle;
   private readonly pageViewerState = new PageViewerSnapshotController();
 
   /** Atomic readonly page/count/lifecycle state; `identity` changes for every load transaction. */
@@ -547,7 +463,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     }
     if (anchor.kind === 'text-quote') {
       // Only nearby slides are mounted: show the cited slide before resolving the quote.
-      const slideIndex = this.slideForTextQuote(viewer, anchor);
+      const slideIndex = slideForTextQuote(viewer, anchor, this.effectiveLocale,
+        (cause) => this.reportPeerDiagnostic('pptx-search-error', cause));
       if (slideIndex >= 0 && slideIndex !== this.currentSlideIndex) {
         if (!await this.navigateToSlide(slideIndex, request) || !this.isCurrentViewer(viewer) || this.currentSlideIndex !== slideIndex) return false;
         await this.updateComplete;
@@ -576,33 +493,6 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (!runtime.applyMountedAnchor(liveRoot, anchor)) return false;
     this.scrollInput = false;
     return this.slides.hold(viewer, request);
-  }
-
-  /** Slide of the quote occurrence best matching its prefix/suffix, or -1. */
-  private slideForTextQuote(
-    viewer: PptxViewerAdapter,
-    anchor: Extract<LyraAnchor, { kind: 'text-quote' }>,
-  ): number {
-    const quote = anchor.quote.trim();
-    const bounded = boundedViewerSearchQuery(quote, this.effectiveLocale);
-    if (!bounded.accepted || !bounded.needle) return -1;
-    let matches: PptxTextSearchResult[];
-    try {
-      matches = acceptedPptxSearchResults(viewer.searchText(quote, { matchCase: false }), viewer.slideCount).matches;
-    } catch (cause) {
-      this.reportPeerDiagnostic('pptx-search-error', cause);
-      return -1;
-    }
-    let best: PptxTextSearchResult | undefined;
-    let bestScore = -1;
-    for (const match of matches) {
-      const score = textQuoteContextScore(match.text, match.matchStart, match.matchEnd, anchor.prefix, anchor.suffix);
-      if (score > bestScore) {
-        best = match;
-        bestScore = score;
-      }
-    }
-    return best?.slideIndex ?? -1;
   }
 
   private readonly onViewerEvent = (event: PptxViewerAdapterEvent): void => {
@@ -638,7 +528,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (sourceChanged) this.scheduleAfterUpdate(() => { void this.mount(); });
     if (sourceChanged && this.pendingSearchResetEvent) {
       this.pendingSearchResetEvent = false;
-      this.emitPptxSearchChange();
+      this.deckSearch.emitChange();
     }
     // Only a committed slide is a page change: a requested page that is still navigating (or
     // whose navigation fails) is announced by commitSlide() once it lands, or never.
@@ -666,14 +556,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       this.scheduleAfterUpdate(() => { void this.applyView(); }, 'view');
     }
     const locale = this.effectiveLocale;
-    if (locale !== this.lastSearchLocale) {
-      const shouldRecompute = this.pptxSearchQuery !== '';
-      this.lastSearchLocale = locale;
-      if (shouldRecompute) {
-        this.scheduleAfterUpdate(() => {
-          void this.search(this.pptxSearchQuery);
-        }, 'search');
-      }
+    if (this.deckSearch.changeLocale(locale)) {
+      this.scheduleAfterUpdate(() => { void this.search(this.deckSearch.query); }, 'search');
     }
     if (this.isConnected) {
       const root = this.textContentRoot();
@@ -707,8 +591,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.focusedPagerPart = captureFocusedButtonPart(this);
     if (changed.has('zoom')) this.zoom = finiteRange(this.zoom, 1, MIN_PPTX_ZOOM, MAX_PPTX_ZOOM);
     if (changed.has('data') || (this.data == null && changed.has('src'))) {
-      this.pendingSearchResetEvent ||= this.hasPptxSearchState();
-      this.resetPptxSearchState();
+      this.pendingSearchResetEvent ||= this.deckSearch.hasState;
+      this.deckSearch.reset();
     }
     if (changed.has('page') || changed.has('slideCount')) {
       this.setOwnPage(this.clampedPage());
@@ -1296,7 +1180,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   }
 
   private teardown(): void {
-    const shouldEmitSearchReset = this.hasPptxSearchState();
+    const shouldEmitSearchReset = this.deckSearch.hasState;
     this.scrollSyncFrame.cancel();
     this.sourceHost.cancel();
     this.generation++;
@@ -1310,80 +1194,12 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.viewApplyingTo = undefined;
     this.viewRequested = false;
     this.resetNotes();
-    this.resetPptxSearchState();
+    this.deckSearch.reset();
     try { unsubscribe?.(); } catch { /* Continue releasing the retired renderer. */ }
     this.documentLinks?.resetPresentation();
     try { viewer?.destroy(); } catch { /* Replacement and disconnect must finish. */ }
     this.containerEl?.replaceChildren();
-    if (shouldEmitSearchReset) this.emitPptxSearchChange();
-  }
-
-  private hasPptxSearchState(): boolean {
-    return this.pptxSearchQuery !== ''
-      || this.pptxSearchMatches.length > 0
-      || !this.pptxSearchMatchCountExact
-      || this.pptxSearchActiveIndex !== -1;
-  }
-
-  private resetPptxSearchState(): void {
-    this.pptxSearchGeneration++;
-    this.disposeSearchHighlight();
-    try { this.viewer?.clearSearchHighlights(); } catch { /* Source replacement retires this viewer. */ }
-    this.pptxSearchQuery = '';
-    this.pptxSearchMatches = [];
-    this.pptxSearchMatchCountExact = true;
-    this.pptxSearchActiveIndex = -1;
-  }
-
-  private async focusPptxSearchMatch(
-    index: number,
-    generation: number,
-    viewer: PptxViewerAdapter,
-    request: NavigationRequest,
-  ): Promise<void> {
-    if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
-    const match = this.pptxSearchMatches[index]!;
-    const report = (cause: unknown): void => {
-      if (generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer)) {
-        this.reportPeerDiagnostic('pptx-search-error', cause, { page: match.slideIndex + 1 });
-      }
-    };
-    this.disposeSearchHighlight();
-    try {
-      viewer.clearSearchHighlights();
-      // The listener of the search event may have chosen another slide, which is newer than this search.
-      if (!request.current) return;
-      this.scrollInput = false;
-      this.endSearchMove();
-      this.searchNavigation = request;
-      const newest = await this.slides.drive(viewer, request, match.slideIndex, report);
-      this.commitRendererSlide(viewer);
-      // A listener of the slide change may have chosen another slide.
-      if (!newest || !request.current || generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
-      const highlight = await viewer.highlightSearchResult(match, { scrollIntoView: false });
-      if (generation !== this.pptxSearchGeneration || !request.current) {
-        highlight?.dispose();
-        return;
-      }
-      this.searchHighlight = highlight ?? undefined;
-    } catch (cause) {
-      report(cause);
-    }
-  }
-
-  private disposeSearchHighlight(): void {
-    const highlight = this.searchHighlight;
-    this.searchHighlight = undefined;
-    try { highlight?.dispose(); } catch { /* A retired highlight cannot block its replacement. */ }
-  }
-
-  private emitPptxSearchChange(): void {
-    this.emit('lr-search-change', {
-      query: this.pptxSearchQuery,
-      matchCount: this.pptxSearchMatches.length,
-      matchCountExact: this.pptxSearchMatchCountExact,
-      activeIndex: this.pptxSearchActiveIndex,
-    });
+    if (shouldEmitSearchReset) this.deckSearch.emitChange();
   }
 
   private reportPeerDiagnostic(

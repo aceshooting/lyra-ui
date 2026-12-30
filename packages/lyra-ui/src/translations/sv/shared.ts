@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Avsnittet hittades inte i det här dokumentet.',
   highlightWithLabel: 'Markering: {label}',
   highlightOfTotal: 'Markering {index} av {total}',
+  tokensIn: 'Token in',
+  tokensOut: 'Token ut',
   duration: 'Varaktighet',
   comparePanel: 'Jämförelse',
   treeNodeMoved: 'Flyttade {label} till position {index} av {total}',

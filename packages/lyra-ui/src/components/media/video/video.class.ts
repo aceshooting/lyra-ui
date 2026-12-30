@@ -1,9 +1,6 @@
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { layoutScale } from '../../../internal/layout-scale.js';
-import { OwnedIntersectionObserver, OwnedResizeObserver, readIntersecting } from '../../../internal/owned-observer.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedIntersectionObserver, readIntersecting } from '../../../internal/owned-observer.js';
 import { PanoramaPropertyState } from '../../../internal/media-panorama-host.js';
 import { panoramaStyles } from '../../../internal/media-panorama.styles.js';
 import { ENGINE_3D_PREFERENCE, type Engine3dPreference, type Engine3dFallbackDetail } from '../../../internal/engine-3d.js';
@@ -48,7 +45,7 @@ export type {
 } from '../../../internal/media-session.js';
 import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
-import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { finiteRange } from '../../../internal/numbers.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayFocusEvent } from '../../../internal/focus-relay.js';
@@ -57,6 +54,7 @@ import { reportFailedSource } from '../../../internal/failed-source.js';
 import { commitFirstUpdate, HeldPlayback } from '../../../internal/held-playback.js';
 import type { ThumbnailCue } from './video-thumbnails.js';
 import { VideoThumbnailLoader } from './video-thumbnail-loader.js';
+import { VideoThumbnailPreview } from './video-thumbnail-preview.js';
 import { styles } from './video.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
@@ -414,21 +412,13 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   @state() private pictureInPicture = false;
   @state() private thumbnailCues: ThumbnailCue[] = [];
   @state() private activeThumbnail?: ThumbnailCue;
-  /** Latest scrub offset as a percentage of the timeline track; updated imperatively without
-   *  re-rendering the host while the pointer stays within the same thumbnail cue. */
-  private thumbnailPosition = 50;
-  private pendingThumbnailClientX?: number;
-  private lastThumbnailAvailable?: number;
-  private thumbnailGeometry?: {
-    readonly trackLeft: number;
-    readonly trackWidth: number;
-    readonly boundsLeft: number;
-    readonly boundsRight: number;
-    readonly scale: number;
-    readonly half: number;
-  };
-  private readonly thumbnailMoveFrame = new OwnedFrame(this);
-  private readonly thumbnailResizeFrame = new OwnedFrame(this);
+  // @renderController VideoThumbnailPreview
+  private readonly thumbnailPreview = new VideoThumbnailPreview(this, {
+    cues: () => this.thumbnailCues,
+    active: () => this.activeThumbnail,
+    activate: (cue) => { this.activeThumbnail = cue; },
+    duration: () => this.duration,
+  });
   private posterHadFocus = false;
 
   @query('[part~="video-wrapper"]') private wrapperEl?: HTMLElement;
@@ -452,8 +442,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[data-control="play"]'));
     }
     this.syncSelectValues();
-    if (this.activeThumbnail || changed.has('activeThumbnail') || this.thumbnailResize.active) {
-      this.positionThumbnail();
+    if (changed.has('activeThumbnail') || this.thumbnailPreview.active) {
+      this.thumbnailPreview.position();
     }
     if (changed.has('playbackRate')) this.mediaSessionController.syncPositionState();
     if (changed.has('mediaSession')) this.mediaSessionController.syncConfig();
@@ -475,106 +465,6 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const captionValue = String(this.captionTracks.findIndex(({ track }) => track.mode !== 'disabled'));
     if (captions && captions.value !== captionValue) captions.value = captionValue;
   }
-
-  /** Keeps the scrub preview inside the player: the timeline sits inset from the player edge,
-   *  and the wrapper clips anything that overhangs it. Coalesced per frame so resize bursts do not
-   *  thrash layout. */
-  private readonly thumbnailResize = new OwnedResizeObserver(this, () => {
-    this.thumbnailGeometry = undefined;
-    if (!this.thumbnailResizeFrame.pending) {
-      this.thumbnailResizeFrame.schedule(() => this.positionThumbnail());
-    }
-  });
-
-  private onThumbnailImageLoad = (): void => {
-    this.thumbnailGeometry = undefined;
-    this.positionThumbnail();
-  };
-
-  private writeThumbnailOffset(
-    thumbnail: HTMLElement,
-    geometry: NonNullable<LyraVideo['thumbnailGeometry']>,
-  ): void {
-    const { trackLeft, trackWidth, boundsLeft, boundsRight, scale, half } = geometry;
-    const centre = trackLeft + (this.thumbnailPosition / 100) * trackWidth;
-    const clamped = Math.min(Math.max(centre, boundsLeft + half), Math.max(boundsLeft + half, boundsRight - half));
-    thumbnail.style.setProperty('inset-inline-start', `${(clamped - trackLeft) / scale}px`);
-  }
-
-  private positionThumbnail = (): void => {
-    const thumbnail = this.renderRoot.querySelector<HTMLElement>('[part="thumbnail"]');
-    const timeline = this.renderRoot.querySelector<HTMLElement>('[part="timeline"]');
-    const wrapper = this.wrapperEl;
-    if (!thumbnail || !timeline || !wrapper) {
-      this.thumbnailResize.clear();
-      this.thumbnailGeometry = undefined;
-      this.lastThumbnailAvailable = undefined;
-      return;
-    }
-    // Phase 1 (read-only): gather all box, style, and transform measurements before any style
-    // mutation so positioning never triggers intermediate forced style/layout flushes.
-    const view = this.ownerDocument?.defaultView;
-    if (!view) return;
-    const available = wrapper.clientWidth;
-    if (available <= 0) return;
-    if (!this.thumbnailResize.active) this.thumbnailResize.observe(wrapper);
-    const cueWidth = this.activeThumbnail?.width;
-    const style = view.getComputedStyle(thumbnail);
-    const parsedMax = parseFloat(style.maxInlineSize);
-    let cap = parsedMax;
-    if (
-      this.lastThumbnailAvailable !== undefined &&
-      available > this.lastThumbnailAvailable &&
-      Number.isFinite(parsedMax) &&
-      parsedMax <= this.lastThumbnailAvailable + 0.5
-    ) {
-      const tokenCap = resolveCssTokenLength(style.getPropertyValue('--lr-size-16rem').trim(), {
-        host: thumbnail,
-      });
-      if (tokenCap !== undefined) cap = tokenCap;
-    }
-    const maximum = Math.min(available, finiteNumber(cap, available));
-    const border =
-      finiteNumber(parseFloat(style.borderInlineStartWidth), 0) +
-      finiteNumber(parseFloat(style.borderInlineEndWidth), 0);
-    const thumbnailScale =
-      cueWidth !== undefined
-        ? Math.min(1, Math.max(0, maximum - border) / cueWidth)
-        : undefined;
-    const width =
-      thumbnailScale !== undefined && cueWidth !== undefined
-        ? cueWidth * thumbnailScale + border
-        : Math.min(thumbnail.offsetWidth, maximum);
-    const track = timeline.getBoundingClientRect();
-    const bounds = wrapper.getBoundingClientRect();
-    const scale = layoutScale(timeline).x;
-
-    // Phase 2 (write-only): apply computed custom properties and clamped inline offset together.
-    const availableCss = `${available}px`;
-    if (this.lastThumbnailAvailable !== available) {
-      thumbnail.style.setProperty('--_lr-video-thumbnail-available-inline-size', availableCss);
-      this.lastThumbnailAvailable = available;
-    }
-    if (thumbnailScale !== undefined) {
-      const scaleCss = String(thumbnailScale);
-      if (thumbnail.style.getPropertyValue('--_lr-video-thumbnail-scale') !== scaleCss) {
-        thumbnail.style.setProperty('--_lr-video-thumbnail-scale', scaleCss);
-      }
-    }
-    if (width <= 0 || track.width <= 0) return;
-    // Rects are visual pixels and offsetWidth/inset are layout pixels: clamp in visual pixels,
-    // then divide the offset by the ancestor scale before writing it.
-    const geometry = {
-      trackLeft: track.left,
-      trackWidth: track.width,
-      boundsLeft: bounds.left,
-      boundsRight: bounds.right,
-      scale,
-      half: (width * scale) / 2,
-    };
-    this.thumbnailGeometry = geometry;
-    this.writeThumbnailOffset(thumbnail, geometry);
-  };
 
   override adoptedCallback(): void {
     this.detached.flush();
@@ -701,12 +591,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   private releaseConnection(): void {
     this.mediaSessionController.release();
-    this.thumbnailMoveFrame.cancel();
-    this.thumbnailResizeFrame.cancel();
-    this.thumbnailGeometry = undefined;
-    this.lastThumbnailAvailable = undefined;
-    this.pendingThumbnailClientX = undefined;
-    this.thumbnailResize.clear();
+    this.thumbnailPreview.release();
     this.panorama.disconnect();
     this.mediaController.disconnect();
     this.thumbnailLoader.cancel();
@@ -1359,76 +1244,6 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     return this.thumbnailLoader.load();
   }
 
-  private onTimelinePointerMove = (event: PointerEvent): void => {
-    // Without thumbnails or a valid duration nothing follows the pointer: skip the layout read
-    // and the render.
-    if (this.thumbnailCues.length === 0 || this.duration <= 0) {
-      this.thumbnailMoveFrame.cancel();
-      this.pendingThumbnailClientX = undefined;
-      if (this.activeThumbnail) {
-        this.thumbnailGeometry = undefined;
-        this.activeThumbnail = undefined;
-      }
-      return;
-    }
-    this.pendingThumbnailClientX = event.clientX;
-    // Entering thumbnail preview resolves immediately so the preview cue renders in the current
-    // update; continuous pointer movement while a preview is open coalesces per animation frame.
-    if (!this.activeThumbnail) {
-      this.thumbnailMoveFrame.cancel();
-      this.applyThumbnailPointerMove();
-      return;
-    }
-    if (!this.thumbnailMoveFrame.pending) {
-      this.thumbnailMoveFrame.schedule(() => this.applyThumbnailPointerMove());
-    }
-  };
-
-  private applyThumbnailPointerMove(): void {
-    const clientX = this.pendingThumbnailClientX;
-    this.pendingThumbnailClientX = undefined;
-    if (clientX === undefined || this.thumbnailCues.length === 0 || this.duration <= 0) {
-      if (this.activeThumbnail) {
-        this.thumbnailGeometry = undefined;
-        this.activeThumbnail = undefined;
-      }
-      return;
-    }
-    const timeline = this.renderRoot.querySelector<HTMLElement>('[part="timeline"]');
-    if (!timeline) return;
-    const cached = this.thumbnailGeometry;
-    const { left: trackLeft, width: trackWidth } = timeline.getBoundingClientRect();
-    if (cached && (cached.trackLeft !== trackLeft || cached.trackWidth !== trackWidth)) {
-      this.thumbnailGeometry = undefined;
-    }
-    if (trackWidth <= 0) {
-      this.thumbnailGeometry = undefined;
-      this.activeThumbnail = undefined;
-      return;
-    }
-    const ratio = finiteRange((clientX - trackLeft) / trackWidth, 0, 0, 1);
-    const time = ratio * this.duration;
-    const nextCue = this.thumbnailCues.find((cue) => time >= cue.start && time < cue.end);
-    this.thumbnailPosition = ratio * 100;
-    if (nextCue !== this.activeThumbnail) {
-      this.thumbnailGeometry = undefined;
-      this.activeThumbnail = nextCue;
-      return;
-    }
-    if (!nextCue) return;
-    const thumbnail = this.renderRoot.querySelector<HTMLElement>('[part="thumbnail"]');
-    if (!thumbnail) return;
-    if (this.thumbnailGeometry) this.writeThumbnailOffset(thumbnail, this.thumbnailGeometry);
-    else this.positionThumbnail();
-  }
-
-  private onTimelinePointerLeave = (): void => {
-    this.thumbnailMoveFrame.cancel();
-    this.pendingThumbnailClientX = undefined;
-    this.thumbnailGeometry = undefined;
-    this.activeThumbnail = undefined;
-  };
-
   private renderIcon(name: string, path: string): TemplateResult {
     return html`<lr-icon library=${this.iconLibrary} name=${name} aria-hidden="true"><path d=${path}></path></lr-icon>`;
   }
@@ -1453,26 +1268,6 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     return html`<slot name="fullscreen-icon" ?hidden=${this.fullscreen}>${this.renderIcon('video-fullscreen', 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}</slot><slot name="exit-fullscreen-icon" ?hidden=${!this.fullscreen}>${this.renderIcon('video-exit-fullscreen', 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5')}</slot>`;
   }
 
-  private renderThumbnail(): TemplateResult | typeof nothing {
-    const cue = this.activeThumbnail;
-    if (!cue) return nothing;
-    const crop = cue.width !== undefined && cue.height !== undefined;
-    const frameStyle = crop
-      ? {
-          width: `calc(${cue.width}px * var(--_lr-video-thumbnail-scale, 1))`,
-          height: `calc(${cue.height}px * var(--_lr-video-thumbnail-scale, 1))`,
-        }
-      : {};
-    const imageStyle = crop
-      ? { transform: `scale(var(--_lr-video-thumbnail-scale, 1)) translate(${-cue.x!}px, ${-cue.y!}px)` }
-      : {};
-    return html`<div
-        part="thumbnail"
-        ?data-sprite=${crop}
-        aria-hidden="true"
-      ><div style=${styleMap(frameStyle)}><img src=${cue.src} alt="" style=${styleMap(imageStyle)} @load=${this.onThumbnailImageLoad}></div></div>`;
-  }
-
   private renderControls(posterActive: boolean): TemplateResult | typeof nothing {
     if (this.controls === 'none') return nothing;
     // The first render happens before ref/query directives populate their targets. Gate the
@@ -1495,8 +1290,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               @blur=${this.onControlBlur}
             ></button>${this.renderDecorativeIconLayer(this.renderPlaySlots())}</span><slot name="controls-after-play"></slot><div
             part="timeline"
-            @pointermove=${this.onTimelinePointerMove}
-            @pointerleave=${this.onTimelinePointerLeave}
+            @pointermove=${this.thumbnailPreview.onPointerMove}
+            @pointerleave=${this.thumbnailPreview.onPointerLeave}
           ><input
               part="progress"
               type="range"
@@ -1510,7 +1305,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               @input=${this.onTimelineInput}
               @focus=${this.onControlFocus}
               @blur=${this.onControlBlur}
-            ><span part="timeline-track"><span part="timeline-indicator" style=${styleMap({ 'inline-size': `${progress}%` })}></span></span><span part="timeline-thumb" style=${styleMap({ 'inset-inline-start': `${progress}%` })}></span>${this.renderThumbnail()}</div>${this.renderTimeReadout()}<span class="icon-button-stack"><button
+            ><span part="timeline-track"><span part="timeline-indicator" style=${styleMap({ 'inline-size': `${progress}%` })}></span></span><span part="timeline-thumb" style=${styleMap({ 'inset-inline-start': `${progress}%` })}></span>${this.thumbnailPreview.render()}</div>${this.renderTimeReadout()}<span class="icon-button-stack"><button
               type="button"
               data-control="mute"
               aria-label=${this.localize(this.mediaController.muted ? 'videoUnmute' : 'videoMute')}

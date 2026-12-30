@@ -8,7 +8,6 @@
  */
 
 import { isPlainDataRecord, readOwnDataValue } from '../internal/data-descriptors.js';
-import type { Rgb } from '../internal/color-math.js';
 import { devWarnOnce, litDevWarnings } from '../internal/dev-warning.js';
 import { brandLyraEvent } from '../internal/lyra-event-brand.js';
 import { finiteRange } from '../internal/numbers.js';
@@ -21,8 +20,11 @@ import type { LyraElevationPresetName } from './options/elevation.js';
 import type { LyraTypographyPresetName } from './options/typography.js';
 import type { LyraContrastPreference, LyraMotionPreference } from './preferences.js';
 import type { LyraMessageKey } from '../internal/localization-types.js';
-import { readStyleOwnership, type StyleOwnership } from './style-ownership.js';
+import { readStyleOwnership } from './style-ownership.js';
 import { resolveStyleStartup } from './startup-resolution.js';
+import { attachStyleMode, styleResolvedMode } from './style-mode.js';
+import { stylePaint } from './style-paint.js';
+import { adoptLegacyOwnership, writeStyleAttributes, writeStyleProperties } from './style-writer.js';
 import { STYLE_DEFAULTS, STYLE_DENSITY, STYLE_FOLLOW, STYLE_REFERENCE_SURFACES, STYLE_CONTRAST_SURFACES, STYLE_GEMSTONES } from './style-model.generated.js';
 
 import {
@@ -31,7 +33,7 @@ import {
   type LyraDensity,
   type LyraMode,
 } from './style-options.js';
-import { type LyraThemeSemanticRole, type LyraThemeAccent, type ResolvedThemeMode, TOKEN_ENTRY_MAX, TOKEN_SYNTHESIZED_MAX, SEMANTIC_ROLES, isLyraThemeTokenName, isSafeLyraThemeTokenValue, normalizeTokens, tokensEqual, normalizeAccentValue, normalizeAccent, accentsEqual, parseResolvedRgb, paintAccent, tokenEntries, floorTokenEntries } from './theme-tokens.js';
+import { type LyraThemeSemanticRole, type LyraThemeAccent, TOKEN_ENTRY_MAX, SEMANTIC_ROLES, isSafeLyraThemeTokenValue, normalizeTokens, tokensEqual, normalizeAccentValue, normalizeAccent, accentsEqual } from './theme-tokens.js';
 import {
   ALL_RAMP_PROPERTIES,
   applyStoredThemeBeforePaint,
@@ -41,9 +43,6 @@ import {
   applyStoredStyleBeforePaint,
   STYLE_STARTUP_DEFAULTS,
   styleTokenAllowed,
-  styleSlot,
-  styleResolvedInput,
-  styleSingleSlot,
 } from './before-paint.js';
 export type {
   LyraThemeSemanticRole,
@@ -167,26 +166,6 @@ function restoreAxes(restore: unknown): readonly LyraStyleAxis[] {
   return axes.length ? axes : STYLE_AXES;
 }
 
-
-
-
-
-/** The ownership list's cap: every map entry plus the on-* partners the floor can synthesize. */
-const TOKEN_OWNERSHIP_MAX = TOKEN_ENTRY_MAX + TOKEN_SYNTHESIZED_MAX;
-/** `Symbol.for` key of the list of token names last written on `<html>`, shared with the bootstrap. */
-const TOKEN_OWNERSHIP_SYMBOL = '@aceshooting/lyra-ui.theme-tokens.v1';
-
-/** Page fallback for unresolved colors; other references come from the selected look's tuple. */
-const MODE_SURFACES: Readonly<Record<ResolvedThemeMode, Rgb>> = {
-  light: [255, 255, 255],
-  dark: [10, 10, 10],
-};
-
-const COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)';
-
-
-
-
 /**
  * `theme.css` keys its light/dark blocks off `data-lr-theme` (and the equivalent `.lr-light`/
  * `.lr-dark` classes). `data-theme` is the generic attribute apps and `ThemeWatcher`
@@ -195,49 +174,6 @@ const COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)';
  * triggers a canvas repaint; writing only one leaves half the library on the old theme.
  */
 const MODE_ATTRIBUTES = ['data-lr-theme', 'data-theme'] as const;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/** The validated ownership list another copy of this runtime (or the bootstrap) left on `<html>`. */
-function readOwnershipList(): string[] {
-  try {
-    const list = (document.documentElement as unknown as Record<symbol, unknown>)[Symbol.for(TOKEN_OWNERSHIP_SYMBOL)];
-    if (!Array.isArray(list)) return [];
-    const names: string[] = [];
-    const length = Math.min(list.length, TOKEN_OWNERSHIP_MAX);
-    for (let index = 0; index < length; index += 1) {
-      const name: unknown = list[index];
-      if (isLyraThemeTokenName(name)) names.push(name);
-    }
-    return names;
-  } catch {
-    return [];
-  }
-}
-
-
-
 
 function writeStyleCookie(storage: LyraStyleCookieStorage, key: string, value: string): void {
   const { domain, path = '/', sameSite = 'Lax', secure = true, maxAge } = storage;
@@ -250,7 +186,6 @@ function writeStyleCookie(storage: LyraStyleCookieStorage, key: string, value: s
     + (secure ? '; Secure' : '') + (maxAge === undefined ? '' : '; Max-Age=' + maxAge);
   if (readStyleCookie(key) !== value) throw new Error('Style cookie write failed');
 }
-
 
 // Built via String.fromCharCode rather than a \uXXXX regex escape so the source bytes are
 // unambiguous regardless of how this file is transmitted/edited.
@@ -455,10 +390,8 @@ declare global {
   interface WindowEventMap extends LyraStyleEventMap {}
 }
 
-
 const LOOK_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LOOK_STAMP = Symbol.for('@aceshooting/lyra-ui.look.v1');
-const STYLE_OWNERSHIP = Symbol.for('@aceshooting/lyra-ui.style-ownership.v1');
 const STYLE_FIELDS: readonly LyraStyleField[] = ['look', 'surface', 'density', 'mode', 'accent', 'accentBackground', 'overrides', 'surfaceOpacity', ...OPTION_KEYS];
 interface StyleState extends LyraStyleOptions {
   look: string;
@@ -509,8 +442,6 @@ let styleModeCleanup: (() => void) | undefined;
 let styleModeRoot: WeakRef<Element> | undefined;
 /** Axes root applies restore, as configured by the latest `startLyraStyle()`; unset means all. */
 let rootStyleAxes: ReadonlySet<LyraStyleAxis> | undefined;
-const styleOwnershipFallback = new WeakMap<Element, StyleOwnership>();
-const detachedStyleOwnership = new WeakMap<Element, { source: unknown; ownership: StyleOwnership }>();
 const scopeModes = new WeakMap<Element, () => void>();
 
 function styleId(value: unknown): value is string {
@@ -663,11 +594,6 @@ function styleRecord(state: StyleState, includeOpacity = state.explicitOpacity |
     ...(state.tokens ? { tokens: state.tokens } : {}), ...(state.overrides ? { overrides: state.overrides } : {}),
     ...(includeOpacity ? { surfaceOpacity: state.surfaceOpacity } : {}) };
 }
-function styleResolvedMode(mode: LyraMode, view?: Window | null): 'light' | 'dark' | null {
-  if (mode === 'unset') return null;
-  if (mode !== 'system') return mode;
-  return view?.matchMedia?.(COLOR_SCHEME_QUERY).matches ? 'dark' : 'light';
-}
 function styleSnapshot(state: StyleState, view?: Window | null): Readonly<LyraStyle> {
   return Object.freeze({ ...styleOptions(state), look: state.look, lookForm: state.tokens ? 'runtime' : 'stylesheet', surface: state.surface,
     density: state.density, mode: state.mode, accent: state.accentName ?? state.accent, accentName: state.accentName,
@@ -721,226 +647,6 @@ function persistStyle(state: StyleState): void {
   catch { stylePersistenceFailed = true; }
   lastStyle = state;
 }
-function publishStyleOwnership(element: Element, ownership: StyleOwnership): boolean {
-  const descriptor = Object.getOwnPropertyDescriptor(element, STYLE_OWNERSHIP);
-  if (descriptor && (!('value' in descriptor) || !descriptor.writable)) return false;
-  // Do not expose the mutable ownership record to application-defined accessor setters.
-  return Reflect.defineProperty(element, STYLE_OWNERSHIP, {
-    value: ownership, writable: true,
-    enumerable: descriptor?.enumerable ?? true, configurable: descriptor?.configurable ?? true,
-  });
-}
-function ownershipFor(element: Element): StyleOwnership {
-  const node = element as unknown as Record<symbol, unknown>;
-  try {
-    const source = node[STYLE_OWNERSHIP];
-    const detached = detachedStyleOwnership.get(element);
-    // A read-only expando cannot hold the validated copy as its attributes and tokens change.
-    if (detached && detached.source === source) return detached.ownership;
-    detachedStyleOwnership.delete(element);
-    const existing = readStyleOwnership(source);
-    if (existing) {
-      styleOwnershipFallback.set(element, existing);
-      try {
-        if (!publishStyleOwnership(element, existing)) detachedStyleOwnership.set(element, { source, ownership: existing });
-      } catch { detachedStyleOwnership.set(element, { source, ownership: existing }); }
-      return existing;
-    }
-  } catch { /* A hostile getter cannot prevent applying or restoring a style. */ }
-  const fallback = styleOwnershipFallback.get(element);
-  if (fallback) return fallback;
-  const record: StyleOwnership = { attributes: new Map(), properties: new Map() };
-  styleOwnershipFallback.set(element, record);
-  try { publishStyleOwnership(element, record); } catch { /* The local weak map retains ownership. */ }
-  return record;
-}
-function writeStyleAttributes(element: Element, desired: Readonly<Record<string, string>>): void {
-  const ownership = ownershipFor(element).attributes;
-  for (const [name, value] of ownership) {
-    if (Object.hasOwn(desired, name)) continue;
-    if (element.getAttribute(name) === value.written) {
-      if (value.before === null) element.removeAttribute(name); else element.setAttribute(name, value.before);
-    }
-    ownership.delete(name);
-  }
-  for (const [name, value] of Object.entries(desired)) {
-    if (!ownership.has(name)) ownership.set(name, { before: element.getAttribute(name), priority: '', written: value });
-    if (element.getAttribute(name) !== value) element.setAttribute(name, value);
-    ownership.get(name)!.written = value;
-  }
-}
-function writeStyleProperties(element: Element, desired: ReadonlyMap<string, string>): void {
-  const style = (element as HTMLElement | SVGElement).style;
-  if (!style) return;
-  const ownership = ownershipFor(element).properties;
-  for (const [name, value] of ownership) {
-    if (desired.has(name)) continue;
-    if (style.getPropertyValue(name) === value.written && style.getPropertyPriority(name) === '') {
-      if (value.before) style.setProperty(name, value.before, value.priority); else style.removeProperty(name);
-    }
-    ownership.delete(name);
-  }
-  for (const [name, value] of desired) {
-    if (!ownership.has(name)) ownership.set(name, { before: style.getPropertyValue(name), priority: style.getPropertyPriority(name), written: null });
-    const record = ownership.get(name)!;
-    if (style.getPropertyPriority(name) !== '' ||
-      (style.getPropertyValue(name) !== value && !(record.requested === value && record.written === style.getPropertyValue(name)))) {
-      // WebKit retains an existing important priority unless the declaration is removed first.
-      if (style.getPropertyPriority(name)) style.removeProperty(name);
-      style.setProperty(name, value, '');
-    }
-    record.requested = value;
-    record.written = style.getPropertyValue(name);
-  }
-}
-function styleFollow(name: string, value: string): boolean {
-  const channel = name.match(/^--lr-theme-color-(?:success|warning|danger|neutral)-((?:fill|border|on)-(?:quiet|normal|loud))$/)?.[1];
-  return Boolean(channel && value === `var(--lr-theme-color-brand-${channel})`);
-}
-function styleReferences(state: StyleState, entries: ReadonlyMap<string, string>, mode: 'light' | 'dark', element: Element, previous?: readonly (string | undefined)[]): { colors: readonly string[]; supplied: readonly (string | undefined)[] } {
-  const look = element.closest('[data-lr-look]')?.getAttribute('data-lr-look') ?? STYLE_DEFAULTS.look;
-  const colors = (Object.hasOwn(STYLE_REFERENCE_SURFACES, look) ? STYLE_REFERENCE_SURFACES[look] : STYLE_REFERENCE_SURFACES['lyra'])![mode];
-  // Custom accents without a token map consume only the page reference.
-  const names = ['color-surface-default', 'color-surface-raised', 'color-text-normal', 'color-overlay-strong'].slice(0, entries.size ? 4 : 1).map(suffix => `--lr-theme-${suffix}`);
-  const supplied = names.map(name => entries.get(name));
-  const background = typeof state.accentBackground === 'string' ? state.accentBackground : state.accentBackground?.[mode];
-  const style = (element as HTMLElement | SVGElement).style;
-  const ownership = ownershipFor(element).properties;
-  const projected = names.flatMap((name, index) => {
-    const slot = styleSlot(name, mode);
-    const owned = ownership.get(slot);
-    const before = style.getPropertyValue(slot);
-    const priority = style.getPropertyPriority(slot);
-    const owns = owned && before === owned.written && !priority;
-    if (supplied[index] !== undefined && previous?.[index] === supplied[index] && owns) return [];
-    if (supplied[index] === undefined && !owns) return [];
-    const value = supplied[index] ?? owned?.before ?? '';
-    // An unsupplied input reaches here only when this runtime owns its slot.
-    const nextPriority = supplied[index] === undefined ? owned!.priority : '';
-    return before === value && priority === nextPriority ? [] : [{ slot, before, priority, value, nextPriority }];
-  });
-  // Project changed inputs and restore removed ones together before resolving cross-reference aliases.
-  try {
-    for (const { slot, value, nextPriority } of projected) {
-      if (style.getPropertyPriority(slot)) style.removeProperty(slot);
-      if (value) style.setProperty(slot, value, nextPriority);
-      else style.removeProperty(slot);
-    }
-    const computed = element.ownerDocument.defaultView?.getComputedStyle(element);
-    return { supplied, colors: names.map((name, index) => (index === 0 ? background : undefined) ?? supplied[index] ?? (computed?.getPropertyValue(styleSlot(name, mode)).trim() || colors[index]!)) };
-  } finally {
-    for (const { slot, before, priority } of projected) {
-      if (style.getPropertyPriority(slot)) style.removeProperty(slot);
-      if (before) style.setProperty(slot, before, priority);
-      else style.removeProperty(slot);
-    }
-  }
-}
-const stylePaintCache = new WeakMap<Element, Map<string, { key: string; supplied: readonly (string | undefined)[]; tokens: Map<string, string>; accent: Map<string, string>; applied: LyraThemeAccent }>>();
-function stylePaint(state: StyleState, element: Element, wholeDocument: boolean): Map<string, string> {
-  const desired = new Map<string, string>();
-  // Generic XML elements accept scoped attributes but have no inline CSS declaration to paint.
-  if (!(element as HTMLElement | SVGElement).style) return desired;
-  const mode = styleResolvedMode(state.mode, element.ownerDocument.defaultView);
-  const tokens = { ...state.tokens, ...state.overrides };
-  if (wholeDocument && mode === null) for (const [name, value] of tokenEntries(tokens, null)) desired.set(name, value);
-  if (!Object.keys(tokens).length && (!state.accent || state.accentName)) {
-    stylePaintCache.delete(element);
-    return desired;
-  }
-  const resolver = element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue('--_lr-style-resolver').trim() === '1';
-  let cache = stylePaintCache.get(element);
-  if (!cache) { cache = new Map(); stylePaintCache.set(element, cache); }
-  let applied = state.accent;
-  for (const branch of ['light', 'dark'] as const) {
-    const entries = tokenEntries(tokens, branch);
-    const { colors: references, supplied } = styleReferences(state, entries, branch, element, cache.get(branch)?.supplied);
-    const reference = references[0];
-    const key = JSON.stringify([tokens, state.accent, state.accentName, references]);
-    let cached = cache.get(branch);
-    if (!cached || cached.key !== key) {
-      const background = reference ? parseResolvedRgb(reference, MODE_SURFACES[branch], element.ownerDocument) ?? MODE_SURFACES[branch] : MODE_SURFACES[branch];
-      const accent = state.accentName ? { applied: state.accent, properties: new Map<string, string>() } : paintAccent(state.accent, branch, background, element.ownerDocument);
-      cached = { key, supplied, tokens: floorTokenEntries(entries, background, element.ownerDocument, references), accent: accent.properties, applied: accent.applied };
-      cache.set(branch, cached);
-    }
-    if (branch === mode) applied = cached.applied;
-    const painted = cached.tokens;
-    for (const [name, value] of painted) {
-      if (STYLE_SLOTTED.includes(name) && styleTokenAllowed(name, value)) {
-        if (styleFollow(name, value)) {
-          desired.set(`--_lr-f${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, ' ');
-          desired.set(`--_lr-o${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, 'initial');
-        } else {
-          if (STYLE_DENSITY.includes(name)) desired.set(styleSlot(name, 'light'), styleSingleSlot(tokens[name as LyraThemeTokenName]) ?? value);
-          else desired.set(styleSlot(name, branch), value);
-          if (STYLE_FOLLOW.includes(name)) {
-            desired.set(`--_lr-f${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, 'initial');
-            desired.set(`--_lr-o${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, ' ');
-          }
-        }
-        // An input with one slot for both modes also takes the value of the only branch a pair has.
-        const token = tokens[name as LyraThemeTokenName];
-        const only = mode && STYLE_DENSITY.includes(name) && typeof token === 'object' && token?.[mode] == null;
-        if (wholeDocument && (branch === mode || only)) desired.set(name, resolver ? styleResolvedInput(name) : value);
-      } else if (wholeDocument ? branch === mode : typeof tokens[name as LyraThemeTokenName] === 'string' && !STYLE_SLOTTED.includes(name)) desired.set(name, value);
-    }
-    // Named accents are stylesheet choices; only custom colors own inline ramp values.
-    if (state.accent && !state.accentName) {
-      for (const [name, value] of cached.accent) {
-        if (name === '--lr-theme-accent') { if (branch === mode) desired.set(name, value); continue; }
-        desired.set(styleSlot(name, branch, true), value);
-        if (wholeDocument && branch === mode) desired.set(name, resolver ? styleResolvedInput(name) : value);
-      }
-    }
-  }
-  state.accent = applied;
-  return desired;
-}
-interface StyleModeSubscription {
-  readonly element: WeakRef<Element>;
-  readonly callback: (element: Element) => void;
-}
-interface StyleModeGroup {
-  readonly query: MediaQueryList;
-  readonly subscriptions: Set<StyleModeSubscription>;
-  readonly detach: () => void;
-}
-const styleModeGroups = new WeakMap<Window, StyleModeGroup>();
-function attachStyleMode(element: Element, callback: (element: Element) => void): () => void {
-  const view = element.ownerDocument.defaultView;
-  if (!view?.matchMedia) return () => {};
-  let group = styleModeGroups.get(view);
-  if (!group) {
-    const query = view.matchMedia(COLOR_SCHEME_QUERY);
-    const subscriptions = new Set<StyleModeSubscription>();
-    const detach = (): void => query.removeEventListener?.('change', listener);
-    const listener = (): void => {
-      for (const subscription of subscriptions) {
-        const node = subscription.element.deref();
-        if (node?.ownerDocument.defaultView === view) subscription.callback(node);
-        else subscriptions.delete(subscription);
-      }
-      if (!subscriptions.size) {
-        detach();
-        styleModeGroups.delete(view);
-      }
-    };
-    group = { query, subscriptions, detach };
-    styleModeGroups.set(view, group);
-    query.addEventListener?.('change', listener);
-  }
-  const subscription = { element: new WeakRef(element), callback };
-  group.subscriptions.add(subscription);
-  const active = group;
-  return () => {
-    active.subscriptions.delete(subscription);
-    if (!active.subscriptions.size) {
-      active.detach();
-      styleModeGroups.delete(view);
-    }
-  };
-}
 function applyStyleState(element: Element, state: StyleState, fields?: ReadonlySet<string>, wholeDocument = !fields): void {
   const snapshot = styleSnapshot(state, element.ownerDocument.defaultView);
   const attributes = { ...lyraStyleAttributes(snapshot) };
@@ -955,7 +661,7 @@ function applyStyleState(element: Element, state: StyleState, fields?: ReadonlyS
   }
   if (state.tokens || state.overrides || (state.accent && !state.accentName)) attributes['data-lr-theme-scope'] = '';
   writeStyleAttributes(element, attributes);
-  const desired = stylePaint(state, element, wholeDocument);
+  const desired = stylePaint(state, element, snapshot.resolvedMode, wholeDocument);
   if ((!fields || fields.has('surface')) && element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue('--_lr-style-resolver').trim() !== '1') {
     styleMaterial(desired, state.surface);
   }
@@ -1223,18 +929,6 @@ function applyRootState(root: Element, state: StyleState): void {
   if (axes.has('surface')) fields.add('surfaceOpacity');
   applyStyleState(root, painted, fields, true);
   if (axes.has('accent')) state.accent = painted.accent;
-}
-function adoptLegacyOwnership(root: HTMLElement): void {
-  // Bootstrap v1 stored only the names it painted. Adopt once before the v2 writer takes over.
-  const symbol = Symbol.for(TOKEN_OWNERSHIP_SYMBOL);
-  const node = root as unknown as Record<symbol, unknown>;
-  try { if (!Array.isArray(node[symbol])) return; } catch { return; }
-  const ownership = ownershipFor(root).properties;
-  for (const name of [...readOwnershipList(), ...ALL_RAMP_PROPERTIES, '--lr-theme-accent']) {
-    if (ownership.has(name) || !root.style.getPropertyValue(name)) continue;
-    ownership.set(name, { before: null, priority: '', written: root.style.getPropertyValue(name) });
-  }
-  try { delete node[symbol]; } catch { /* Ownership remains available on a sealed root. */ }
 }
 /** Exports a versioned JSON preset including runtime look tokens and optional settings. */
 export function exportLyraStyle(): string {

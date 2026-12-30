@@ -1,3 +1,4 @@
+import { cacheBounded } from './internal/bounded-cache.js';
 import { getNumberFormat, resolveIntlLocale } from './internal/intl-cache.js';
 import { snapshotSelectionCatalog, normalizeSelectionValue, type SelectionCatalogRow } from './internal/selection-catalog.js';
 
@@ -81,11 +82,7 @@ function unitNamesFor(safeLocale: string, code: string): readonly [string, strin
     name = part('long');
     symbol = part('short');
   } catch { /* Custom units use supplied display text or their stable identifier. */ }
-  if (unitNames.size >= MAX_UNIT_NAME_ENTRIES) {
-    const oldest = unitNames.keys().next().value;
-    if (oldest !== undefined) unitNames.delete(oldest);
-  }
-  unitNames.set(key, (names = [name, symbol]));
+  cacheBounded(unitNames, key, (names = [name, symbol]), MAX_UNIT_NAME_ENTRIES);
   return names;
 }
 

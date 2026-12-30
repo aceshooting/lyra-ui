@@ -37,7 +37,7 @@ Implemented reductions, none of which changes a public API or the rendering with
   `inherited-context-observer.ts`;
 - production builds carry no development diagnostics;
 - `HOST_TOKEN_CSS` repeats less and keeps its preference arms. The two generated token modules shrank from
-  about 40 to 22 KB, and `document-tokens.ts` from 36 to 16 KB.
+  about 40 to 22 KB, and `document-tokens.ts` from 36 to 19 KB.
 
 Not in scope: requiring a theme stylesheet or an explicit token-adoption call, moving the preference arms to
 document-level rules, and splitting `LyraElement` in a way that changes its public behaviour.

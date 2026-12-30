@@ -205,6 +205,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Is-silta ma nstabitx f’dan id-dokument.',
   highlightWithLabel: 'Enfasi: {label}',
   highlightOfTotal: 'Enfasi {index} minn {total}',
+  tokensIn: 'Tokens deħlin',
+  tokensOut: 'Tokens ħerġin',
   duration: 'Tul',
   comparePanel: 'Tqabbil',
   treeNodeMoved: '{label} imċaqlaq għall-pożizzjoni {index} minn {total}',

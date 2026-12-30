@@ -8,7 +8,8 @@ import { collectComposedFocusTargets, isComposedFocusAvailable, isComposedSubtre
 import { hasIconOnlyDefaultContent } from './icon-only-content.js';
 import { resolveListMove } from './list-navigation.js';
 import { getLyraLocaleDirection, registerLyraLocale } from './localization-runtime.js';
-import { LyraElement, observeLyraHostAttribute } from './lyra-element.js';
+import { LyraElement } from './lyra-element.js';
+import { observeLyraHostAttribute } from './host-attribute-observer.js';
 import { observeReducedMotion } from './motion-observer.js';
 import { RelativeBreakpointUnitObserver } from './relative-breakpoint-unit-observer.js';
 import { suspendLyraModalsFor } from './overlay-manager.js';

@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'ರಿಟ್ರೀವರ್',
   spanKindEmbedding: 'ಎಂಬೆಡಿಂಗ್',
   spanKindOther: 'ಇತರೆ',
-  tokensIn: 'ಇನ್‌ಪುಟ್ ಟೋಕನ್‌ಗಳು',
-  tokensOut: 'ಔಟ್‌ಪುಟ್ ಟೋಕನ್‌ಗಳು',
   cost: 'ವೆಚ್ಚ',
   spanWaterfall: 'ಸ್ಪ್ಯಾನ್ ಕಾಲರೇಖೆ',
   spanStartedAtOffset: '+{value}ರಲ್ಲಿ ಪ್ರಾರಂಭವಾಯಿತು',

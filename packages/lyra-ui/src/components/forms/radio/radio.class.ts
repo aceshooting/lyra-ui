@@ -7,7 +7,9 @@ import { hostDescriptionReferences } from '../../../internal/aria-reflection.js'
 import { describesUnexposedRequired } from '../../../internal/form-control-template.js';
 import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { LyraElement, noteWrite, observeLyraHostAttribute } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { noteWrite } from '../../../internal/early-property-writes.js';
+import { observeLyraHostAttribute } from '../../../internal/host-attribute-observer.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { tag } from '../../../internal/prefix.js';

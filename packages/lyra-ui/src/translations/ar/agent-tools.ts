@@ -168,8 +168,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'مسترجِع',
   spanKindEmbedding: 'تضمين',
   spanKindOther: 'أخرى',
-  tokensIn: 'الرموز الواردة',
-  tokensOut: 'الرموز الصادرة',
   cost: 'التكلفة',
   spanWaterfall: 'المخطط الزمني للفترات',
   spanStartedAtOffset: 'بدأت عند +{value}',

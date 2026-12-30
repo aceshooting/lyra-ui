@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { durationMessageValue, formatShortDuration, safeDurationMs } from './duration.js';
+import { formatShortDuration, safeDurationMs } from './duration.js';
 
 it('omits absent or non-finite durations and clamps finite negative durations to zero', () => {
   expect(safeDurationMs(undefined)).to.equal(null);
@@ -9,12 +9,13 @@ it('omits absent or non-finite durations and clamps finite negative durations to
   expect(safeDurationMs(4)).to.equal(4);
 });
 
-it('normalizes every duration boundary through one side-effect-free value model', () => {
-  expect(durationMessageValue(820)).to.deep.equal({ key: 'durationMilliseconds', value: 820 });
-  expect(durationMessageValue(1500)).to.deep.equal({ key: 'durationSeconds', value: 1.5 });
-  expect(durationMessageValue(2000)).to.deep.equal({ key: 'durationSeconds', value: 2 });
-  expect(durationMessageValue(-20)).to.deep.equal({ key: 'durationMilliseconds', value: 0 });
-  expect(durationMessageValue(Number.NaN)).to.deep.equal({ key: 'durationMilliseconds', value: 0 });
+it('shows milliseconds below one second, rounded seconds above, and never less than zero', () => {
+  const shown = (key: string, _fallback: undefined, values: { value: string }) => `${key} ${values.value}`;
+  expect(formatShortDuration(shown, 'en', 820)).to.equal('durationMilliseconds 820');
+  expect(formatShortDuration(shown, 'en', 1500)).to.equal('durationSeconds 1.5');
+  expect(formatShortDuration(shown, 'en', 2000)).to.equal('durationSeconds 2');
+  expect(formatShortDuration(shown, 'en', -20)).to.equal('durationMilliseconds 0');
+  expect(formatShortDuration(shown, 'en', Number.NaN)).to.equal('durationMilliseconds 0');
 });
 
 it('formats the normalized duration with the caller locale and localization key', () => {

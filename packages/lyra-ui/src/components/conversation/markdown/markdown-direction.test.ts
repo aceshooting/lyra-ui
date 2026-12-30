@@ -350,7 +350,7 @@ describe('Markdown code direction: streaming timeline', () => {
 });
 
 type AnchorInternals = { anchorTimeoutMs: number; anchorRetryIntervalMs: number };
-type HighlightInternals = { resolvedHighlightRanges: unknown[] };
+type HighlightInternals = { quotes: { ranges: unknown[] } };
 type ScannerInternals = { fallbackCode: MarkdownFallbackCodeScanner };
 type DepsInternals = { deps?: { marked: unknown; DOMPurify: unknown }; renderMarkdown(): void };
 
@@ -416,7 +416,7 @@ describe('Markdown code direction: streaming anchors and lifecycle', () => {
           expect(await el.scrollToAnchor(highlights[0]!.anchor), `segmented=${segmented}`).to.equal(true);
           el.highlights = highlights;
           await el.updateComplete;
-          counts.push((el as unknown as HighlightInternals).resolvedHighlightRanges.length);
+          counts.push((el as unknown as HighlightInternals).quotes.ranges.length);
           host.remove();
         } finally {
           MarkdownFallbackCodeScanner.prototype.segments = original;

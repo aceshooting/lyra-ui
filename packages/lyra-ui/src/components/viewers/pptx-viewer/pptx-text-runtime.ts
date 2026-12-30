@@ -6,9 +6,9 @@ import {
   supportsCustomHighlights,
   type HighlightHandle,
 } from '../../../internal/text-highlights.js';
-import { buildQuoteAnchor, rangeFromTextQuoteMatch, scopeFromElement, type TextQuoteScope } from '../../../internal/text-quote.js';
+import { buildQuoteAnchor, rangeFromTextQuoteMatch, scopeFromElement } from '../../../internal/text-quote.js';
 import { fragmentTarget, revealElement, revealTextRange } from '../../../internal/text-reveal.js';
-import { createTextQuoteIndex, type TextQuoteIndex } from '../../../internal/text-quote-index.js';
+import { TextScopeCache } from '../../../internal/text-quote-index.js';
 
 export interface PptxTextRuntimeHost extends HTMLElement {
   readonly highlights: readonly LyraHighlight[];
@@ -21,10 +21,7 @@ export class PptxTextRuntime {
   private observedRoot: Element | null = null;
   private observer?: MutationObserver;
   private observerDocument?: Document;
-  private textScope?: TextQuoteScope;
-  private textIndex?: TextQuoteIndex;
-  private textIndexLocale = '';
-  private observedNodeMappingGeneration = 0;
+  private readonly text: TextScopeCache;
   private highlightHandle?: HighlightHandle;
   private lastPaintRoot: Element | null = null;
   private lastPaintMappingGeneration = -1;
@@ -36,7 +33,9 @@ export class PptxTextRuntime {
   constructor(
     private readonly host: PptxTextRuntimeHost,
     private readonly locale: () => string,
-  ) {}
+  ) {
+    this.text = new TextScopeCache(scopeFromElement, locale);
+  }
 
   syncRoot(root: Element | null): void {
     if (!this.host.isConnected) {
@@ -48,14 +47,12 @@ export class PptxTextRuntime {
       this.observer = undefined;
       this.observerDocument = undefined;
       this.observedRoot = root;
-      this.invalidateTextContent();
+      this.text.invalidate();
       if (root) this.observeTextContent(root);
-    } else if (root && (this.observer ? this.observer.takeRecords().length > 0 : this.textScope)) {
+    } else if (root && (this.observer ? this.observer.takeRecords().length > 0 : this.text.scope)) {
       this.refreshTextScopeAfterMutation(root);
     }
-    if (this.textIndex && this.textIndexLocale !== this.locale()) {
-      this.invalidateTextIndex();
-    }
+    this.text.syncLocale();
     this.paintHighlights(root);
   }
 
@@ -66,13 +63,13 @@ export class PptxTextRuntime {
     this.observer = undefined;
     this.observerDocument = undefined;
     this.observedRoot = null;
-    this.invalidateTextContent();
+    this.text.invalidate();
     this.lastPaintRoot = null;
     this.lastPaintHandle = undefined;
   }
 
   computeSelectionAnchor(root: Element, range: Range): LyraAnchor | null {
-    return buildQuoteAnchor(range, this.cachedTextScope(root));
+    return buildQuoteAnchor(range, this.currentText(root).scopeOf(root));
   }
 
   applyMountedAnchor(root: Element, anchor: LyraAnchor): boolean {
@@ -83,7 +80,7 @@ export class PptxTextRuntime {
     }
     if (anchor.kind !== 'text-quote') return false;
     if (this.highlightHandle?.clearFlash()) this.discardFallbackNodeCache(root);
-    const index = this.cachedTextIndex(root);
+    const index = this.currentText(root).indexOf(root);
     const match = index.resolve(anchor, index.createWorkBudget());
     const range = match ? rangeFromTextQuoteMatch(index.scope, match) : null;
     if (!range) return false;
@@ -106,71 +103,28 @@ export class PptxTextRuntime {
     this.observer.observe(root, { childList: true, characterData: true, subtree: true });
   }
 
-  private invalidateTextIndex(): void {
-    this.textIndex = undefined;
-    this.textIndexLocale = '';
-  }
-
-  private invalidateTextContent(): void {
-    this.textScope = undefined;
-    this.invalidateTextIndex();
-    this.observedNodeMappingGeneration++;
-  }
-
   private refreshTextScopeAfterMutation(root: Element): void {
-    const previous = this.textScope;
-    if (
-      !previous
-      || !this.host.highlights.some((highlight) => highlight.anchor.kind === 'text-quote')
-    ) {
-      this.invalidateTextContent();
-      return;
-    }
-    const next = scopeFromElement(root);
-    this.textScope = next;
-    this.observedNodeMappingGeneration++;
-    if (this.textIndex && !this.textIndex.rebindScope(next)) {
-      this.invalidateTextIndex();
-    }
+    if (this.text.scope && this.host.highlights.some((highlight) => highlight.anchor.kind === 'text-quote')) this.text.refresh(root);
+    else this.text.invalidate();
   }
 
-  private drainTextMutations(): void {
-    const root = this.observedRoot;
-    if (!root || (this.observer?.takeRecords().length ?? 0) === 0) return;
-    this.refreshTextScopeAfterMutation(root);
+  /** The text cache after every change that the observer has not reported yet. */
+  private currentText(root: Element): TextScopeCache {
+    if (this.observedRoot === root && this.observer?.takeRecords().length) this.refreshTextScopeAfterMutation(root);
+    return this.text;
   }
 
-  private cachedTextScope(root: Element): TextQuoteScope {
-    if (this.observedRoot === root) this.drainTextMutations();
-    if (!this.textScope) this.textScope = scopeFromElement(root);
-    return this.textScope;
-  }
-
-  private cachedTextIndex(root: Element): TextQuoteIndex {
-    const scope = this.cachedTextScope(root);
-    const locale = this.locale();
-    if (!this.textIndex || this.textIndex.scope !== scope || this.textIndexLocale !== locale) {
-      this.textIndex = createTextQuoteIndex(scope, locale);
-      this.textIndexLocale = locale;
-    }
-    return this.textIndex;
-  }
-
-  private discardFallbackNodeCache(root: Element): void {
+  private discardFallbackNodeCache(root: Element | null): void {
     if (supportsCustomHighlights(this.host.ownerDocument)) return;
     this.observer?.takeRecords();
-    const next = scopeFromElement(root);
-    this.textScope = next;
-    this.observedNodeMappingGeneration++;
-    if (this.textIndex && !this.textIndex.rebindScope(next)) {
-      this.invalidateTextIndex();
-    }
+    if (root) this.text.refresh(root);
+    else this.text.clear();
   }
 
   private acquireHandle(): HighlightHandle {
     return this.highlightHandle ??= acquireHighlightHandle(this.host, this.host.ownerDocument, {
       onFallbackUnwrap: () => {
-        if (this.host.isConnected) this.discardFallbackNodeCache(this.observedRoot!);
+        if (this.host.isConnected) this.discardFallbackNodeCache(this.observedRoot);
       },
     });
   }
@@ -186,7 +140,7 @@ export class PptxTextRuntime {
     const handle = this.acquireHandle();
     if (
       this.lastPaintRoot === root
-      && this.lastPaintMappingGeneration === this.observedNodeMappingGeneration
+      && this.lastPaintMappingGeneration === this.text.nodeGeneration
       && this.lastPaintHighlights === this.host.highlights
       && this.lastPaintActiveHighlightId === this.host.activeHighlightId
       && this.lastPaintHandle === handle
@@ -194,12 +148,12 @@ export class PptxTextRuntime {
     ) return;
     if (handle.prepareRepaint()) this.discardFallbackNodeCache(root);
     const resolved = hasTextHighlight
-      ? resolveHighlightRanges(this.cachedTextIndex(root), this.host.highlights, this.host.activeHighlightId)
+      ? resolveHighlightRanges(this.currentText(root).indexOf(root), this.host.highlights, this.host.activeHighlightId)
       : { ranges: [], active: null };
     paintHighlightTones(handle, resolved.ranges, resolved.active);
     if (resolved.ranges.length > 0 || resolved.active !== null) this.discardFallbackNodeCache(root);
     this.lastPaintRoot = root;
-    this.lastPaintMappingGeneration = this.observedNodeMappingGeneration;
+    this.lastPaintMappingGeneration = this.text.nodeGeneration;
     this.lastPaintHighlights = this.host.highlights;
     this.lastPaintActiveHighlightId = this.host.activeHighlightId;
     this.lastPaintHandle = handle;

@@ -57,9 +57,6 @@ export function seriesAxisConfig(props: Readonly<Record<string, JsonValue>>): Re
   return { options: { scales: horizontal ? { y: category } : { x: category, y: value } } };
 }
 
-/** Host adapter for a role whose datasets take a `variant`: maps it to the series colour. */
-export const datasetColorProperties = (props: Readonly<Record<string, JsonValue>>): Readonly<Record<string, unknown>> => withDatasetColors(props);
-
 /** Host adapter for `series-chart`: dataset colours plus the axis `config` its gutter and label cap ask for. */
 export function seriesChartProperties(props: Readonly<Record<string, JsonValue>>): Readonly<Record<string, unknown>> {
   const { valueAxisGutter: _gutter, maxLabels: _maxLabels, ...rest } = props;
@@ -97,7 +94,7 @@ const usesTrackerVariant = (props: Readonly<Record<string, JsonValue>> | undefin
  * them exports statically as written.
  */
 export const optionalSeriesAdapters: ReadonlyMap<unknown, (props: Readonly<Record<string, JsonValue>> | undefined) => boolean> = new Map([
-  [datasetColorProperties, usesDatasetVariant],
+  [withDatasetColors, usesDatasetVariant],
   [seriesChartProperties, adaptsSeries],
   [trackerProperties, usesTrackerVariant],
 ]);

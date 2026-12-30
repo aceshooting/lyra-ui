@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Passagen blev ikke fundet i dette dokument.',
   highlightWithLabel: 'Fremhævning: {label}',
   highlightOfTotal: 'Fremhævning {index} af {total}',
+  tokensIn: 'Tokens ind',
+  tokensOut: 'Tokens ud',
   duration: 'Varighed',
   comparePanel: 'Sammenligning',
   treeNodeMoved: 'Flyttede {label} til position {index} af {total}',

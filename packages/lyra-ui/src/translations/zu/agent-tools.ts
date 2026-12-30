@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Isitholi',
   spanKindEmbedding: 'Ukushumeka',
   spanKindOther: 'Okunye',
-  tokensIn: 'Amathokheni angenayo',
-  tokensOut: 'Amathokheni aphumayo',
   cost: 'Izindleko',
   spanWaterfall: 'Umugqa wesikhathi wesigaba',
   spanStartedAtOffset: 'kuqale ngo-+{value}',

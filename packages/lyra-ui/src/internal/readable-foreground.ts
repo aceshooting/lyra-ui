@@ -1,3 +1,4 @@
+import { cacheBounded } from './bounded-cache.js';
 import { readCanvasRgba, resolveCanvasColor, type CanvasRgba } from './canvas-color.js';
 import { contrastRatio, type Rgb } from './color-math.js';
 
@@ -85,17 +86,12 @@ export class ReadableForegroundResolver {
   resolve(background: string): string | undefined {
     if (this.memo.has(background)) {
       const cached = this.memo.get(background);
-      this.memo.delete(background);
-      this.memo.set(background, cached);
+      cacheBounded(this.memo, background, cached, MAX_MEMO_ENTRIES);
       return cached;
     }
     if (!this.scope.isConnected) return undefined;
     const value = this.derive(background);
-    if (this.memo.size >= MAX_MEMO_ENTRIES) {
-      const oldest = this.memo.keys().next();
-      if (!oldest.done) this.memo.delete(oldest.value);
-    }
-    this.memo.set(background, value);
+    cacheBounded(this.memo, background, value, MAX_MEMO_ENTRIES);
     return value;
   }
 

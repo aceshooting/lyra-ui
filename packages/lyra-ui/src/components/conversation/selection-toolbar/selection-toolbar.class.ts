@@ -1,6 +1,6 @@
 import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import { attributeOf, getRootNodeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
@@ -15,7 +15,7 @@ import type { DocumentLocator } from '../../../ai/types.js';
 import { activeFocusFromHost, composedParentElement } from '../../../internal/active-element.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
-import { RovingToolbarController, leaseTabIndex, observeStopChanges, type TabIndexLease } from '../../../internal/roving-toolbar.js';
+import { ManagedToolbarStops, RovingToolbarController, observeStopChanges, stopRoots } from '../../../internal/roving-toolbar.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -226,8 +226,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   private closingWithFocus = false;
   private focusedAction?: ActionFocusRepair;
   private actionObserver?: MutationObserver;
-  private managedActionStops = new Set<HTMLElement>();
-  private actionTabIndexLeases = new WeakMap<HTMLElement, TabIndexLease>();
+  private readonly managedActionStops = new ManagedToolbarStops();
   private readonly rovingToolbar = new RovingToolbarController();
 
   private get effectiveActions(): readonly SelectionAction[] {
@@ -428,7 +427,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     }).elements.filter(
       (button) =>
         (Boolean(isSemanticActionElement(button)) ||
-          this.hasAuthoredActionTabIndex(button)) &&
+          this.managedActionStops.hasAuthored(button)) &&
         !insideComposite(button, toolbar)
     );
   }
@@ -529,62 +528,22 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     return target;
   }
 
-  /** A manager-written tabindex must not turn an otherwise non-action element into a permanent
-   *  authored action after that manager releases it. */
-  private hasAuthoredActionTabIndex(button: HTMLElement): boolean {
-    const lease = this.actionTabIndexLeases.get(button);
-    return lease ? lease.hasAuthored(button) : button.hasAttribute('tabindex');
-  }
-
-  private writeActionTabIndex(
-    button: HTMLElement,
-    tabIndex: 0 | -1,
-  ): void {
-    let lease = this.actionTabIndexLeases.get(button);
-    if (!lease) this.actionTabIndexLeases.set(button, lease = leaseTabIndex());
-    lease.set(button, tabIndex);
-  }
-
-  private releaseActionTabIndex(button: HTMLElement): void {
-    const lease = this.actionTabIndexLeases.get(button);
-    if (!lease) return;
-    lease.release();
-    this.actionTabIndexLeases.delete(button);
-  }
-
   private teardownRovingStops(): void {
     this.rovingGeneration++;
     this.pendingActionFocus = undefined;
     this.focusedAction = undefined;
     this.actionObserver?.disconnect();
     this.actionObserver = undefined;
-    this.releaseManagedActionStops();
-  }
-
-  private releaseManagedActionStops(): void {
-    for (const button of this.managedActionStops) {
-      this.releaseActionTabIndex(button);
-    }
-    this.managedActionStops.clear();
+    this.managedActionStops.release();
   }
 
   private setRovingStops(buttons: HTMLElement[], index: number): void {
     this.actionObserver?.disconnect();
-    const nextStops = new Set(buttons);
-    for (const previous of this.managedActionStops) {
-      if (!nextStops.has(previous)) this.releaseActionTabIndex(previous);
-    }
     this.activeActionIndex =
       buttons.length === 0
         ? 0
         : Math.min(Math.max(0, index), buttons.length - 1);
-    buttons.forEach((button, buttonIndex) => {
-      this.writeActionTabIndex(
-        button,
-        buttonIndex === this.activeActionIndex ? 0 : -1,
-      );
-    });
-    this.managedActionStops = nextStops;
+    this.managedActionStops.assign(buttons, this.activeActionIndex);
     this.observeActionChanges(buttons);
   }
 
@@ -597,16 +556,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       return;
     }
     const observer = new Observer(this.onActionMutations);
-    const roots = new Set<Node>([toolbar, ...this.actionRoots()]);
-    for (const button of buttons) {
-      let current: Element | null = button;
-      while (current && current !== this) {
-        const root = getRootNodeOf(current);
-        if (root.nodeType === 11 && 'host' in root) roots.add(root);
-        current = composedParentElement(current);
-      }
-    }
-    observeStopChanges(observer, roots);
+    observeStopChanges(observer, [toolbar, ...this.actionRoots(), ...stopRoots(this, buttons)]);
     this.actionObserver = observer;
   }
 

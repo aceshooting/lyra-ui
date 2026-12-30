@@ -55,6 +55,7 @@ import {
 import type { HeldServerControls } from './server-control-edits.js';
 import type { CrossDocumentStyleHost } from './lyra-cross-document-styles.js';
 import type { HydratingUpdateContext, HydrationHost, PendingServerDataWrite } from './lyra-element-hydration.js';
+import { endPreUpdateWindow, guardPreUpdateWrite, RepeatedWrite } from './early-property-writes.js';
 import { ownerView } from './composed-tree.js';
 import { WeakList } from './weak-list.js';
 import type { LyraLocaleStrings } from './localization.js';
@@ -420,7 +421,8 @@ export const SEED_FIRST_RENDER_STATE = /* @__PURE__ */ Symbol('lr-seed-first-ren
 /** Internal query used by slot-presence controllers while SSR light DOM is unknowable. */
 export const SLOT_PRESENCE_UNRESOLVED = /* @__PURE__ */ Symbol('lr-slot-presence-unresolved');
 
-const REACTIVE_HOST_ATTRIBUTES: ReadonlySet<string> = /* @__PURE__ */ new Set([
+/** @internal */
+export const REACTIVE_HOST_ATTRIBUTES: ReadonlySet<string> = /* @__PURE__ */ new Set([
   'aria-label',
   'aria-describedby',
   'aria-labelledby',
@@ -437,103 +439,12 @@ const ELEMENT_REFERENCE_HOST_ATTRIBUTES: ReadonlySet<string> = /* @__PURE__ */ n
   'aria-labelledby',
 ]);
 
-// Tree-shakeable host-attribute observer hook: components that never import
-// `observeLyraHostAttribute` drop all observer maps and dispatch helpers cleanly.
 let hostAttributeNotifyHook: ((host: LyraElement<any>, name: string) => void) | undefined;
-let describedByObservers: WeakMap<LyraElement<any>, (() => void) | Set<() => void>> | undefined;
-let labelledByObservers: WeakMap<LyraElement<any>, (() => void) | Set<() => void>> | undefined;
-let otherHostAttributeObservers: WeakMap<LyraElement<any>, Map<string, Set<() => void>>> | undefined;
 
-function observeSingleSlotHostAttribute(
-  map: WeakMap<LyraElement<any>, (() => void) | Set<() => void>>,
-  host: LyraElement<any>,
-  callback: () => void,
-): () => void {
-  const existing = map.get(host);
-  if (!existing) {
-    map.set(host, callback);
-  } else if (typeof existing === 'function') {
-    if (existing !== callback) map.set(host, new Set([existing, callback]));
-  } else {
-    existing.add(callback);
-  }
-  return () => {
-    const current = map.get(host);
-    if (!current) return;
-    if (current === callback) {
-      map.delete(host);
-      return;
-    }
-    if (typeof current !== 'function') {
-      current.delete(callback);
-      if (current.size === 1) map.set(host, current.values().next().value!);
-    }
-  };
-}
-
-function notifyHostAttributeCallbacks(
-  callbacks: (() => void) | Set<() => void> | undefined,
-): void {
-  if (!callbacks) return;
-  if (typeof callbacks === 'function') {
-    callbacks();
-    return;
-  }
-  const errors: unknown[] = [];
-  for (const callback of [...callbacks]) {
-    try {
-      callback();
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  if (errors.length === 1) throw errors[0];
-  if (errors.length > 1) throw new AggregateError(errors, 'Host attribute observers failed');
-}
-
-function dispatchHostAttributeObservers(host: LyraElement<any>, name: string): void {
-  if (name === 'aria-describedby') {
-    notifyHostAttributeCallbacks(describedByObservers?.get(host));
-  } else if (name === 'aria-labelledby') {
-    notifyHostAttributeCallbacks(labelledByObservers?.get(host));
-  } else {
-    notifyHostAttributeCallbacks(otherHostAttributeObservers?.get(host)?.get(name));
-  }
-}
-
-/**
- * @internal Subscribes to `attributeChangedCallback` notifications on a {@link LyraElement} host
- * for an attribute `LyraElement.observedAttributes` already observes (such as `'aria-describedby'`
- * or `'aria-labelledby'`), avoiding a per-instance `MutationObserver`. Returns a release callback,
- * or `undefined` when `host` is not a `LyraElement` or `attribute` is not centrally observed.
- */
-export function observeLyraHostAttribute(
-  host: Element,
-  attribute: string,
-  callback: () => void,
-): (() => void) | undefined {
-  if (!(host instanceof LyraElement) || !REACTIVE_HOST_ATTRIBUTES.has(attribute)) return undefined;
-  hostAttributeNotifyHook = dispatchHostAttributeObservers;
-  if (attribute === 'aria-describedby') {
-    return observeSingleSlotHostAttribute((describedByObservers ??= new WeakMap()), host, callback);
-  }
-  if (attribute === 'aria-labelledby') {
-    return observeSingleSlotHostAttribute((labelledByObservers ??= new WeakMap()), host, callback);
-  }
-  const other = (otherHostAttributeObservers ??= new WeakMap());
-  let byAttribute = other.get(host);
-  if (!byAttribute) other.set(host, (byAttribute = new Map()));
-  let callbacks = byAttribute.get(attribute);
-  if (!callbacks) byAttribute.set(attribute, (callbacks = new Set()));
-  callbacks.add(callback);
-  return () => {
-    const currentByAttribute = other.get(host);
-    const currentCallbacks = currentByAttribute?.get(attribute);
-    if (!currentCallbacks) return;
-    currentCallbacks.delete(callback);
-    if (currentCallbacks.size === 0) currentByAttribute!.delete(attribute);
-    if (currentByAttribute!.size === 0) other.delete(host);
-  };
+/** @internal Installed on the first `observeLyraHostAttribute()` call. Components that never import
+ *  `host-attribute-observer.ts` do not load it. */
+export function registerHostAttributeObservers(notify: NonNullable<typeof hostAttributeNotifyHook>): void {
+  hostAttributeNotifyHook = notify;
 }
 
 /** The shared global attributes observed centrally on every LyraElement host. */
@@ -627,86 +538,6 @@ function hydratingRenderLocale(host: LyraElement<any>, locale: string): string {
   return hydrationMod
     ? hydrationMod.resolveHydratingRenderLocale(host as unknown as HydrationHost, locale)
     : locale;
-}
-
-function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefined): void {
-  if (name === undefined || !(host.constructor as typeof LitElement).elementProperties.has(name)) return;
-  const writes = host._preWrites;
-  if (host._preWin === 'tracking') {
-    if (writes) {
-      // The last write goes last.
-      writes.delete(name);
-      writes.set(name, undefined);
-    } else if (host._preKey === undefined || host._preKey === name) {
-      host._preKey = name;
-    } else {
-      const map = new Map<PropertyKey, unknown>();
-      map.set(host._preKey, undefined);
-      map.set(name, undefined);
-      host._preKey = undefined;
-      host._preWrites = map;
-    }
-  } else if (host._preWin === 'replaying' && (host._preKey === name || writes?.has(name))) {
-    (host._preHits ??= new Set()).add(name);
-  }
-}
-
-/** A write that reading the property cannot reproduce, such as a reset. */
-class RepeatedWrite {
-  constructor(readonly repeat: () => void) {}
-}
-
-/**
- * @internal Records a write of `name` that makes no update request, for example because the value
- * stays the same. A value from before the definition then does not replace it. Call it after the
- * write. `repeat` does the write again when assigning the property would not, as for a form reset.
- */
-export function noteWrite(host: object, name: PropertyKey, repeat?: () => void): void {
-  const element = host as LyraElement<any>;
-  if (element._preWin === undefined) return;
-  guardPreUpdateWrite(element, name);
-  if (repeat && element._preWin === 'tracking') {
-    element._preWrites ??= new Map([[element._preKey!, undefined]]);
-    element._preKey = undefined;
-    element._preWrites.set(name, new RepeatedWrite(repeat));
-  }
-}
-
-/** @internal Whether the values assigned before the definition are being applied. */
-export function isApplyingEarlyValues(host: object): boolean {
-  return (host as LyraElement<any>)._preWin === 'replaying';
-}
-
-/** @internal Runs `write`, which applies a default. Unlike an assignment, it never replaces a live
- *  value or checkedness that the element received before its upgrade. */
-export function writeDefault(host: object, write: () => void): void {
-  const element = host as LyraElement<any>;
-  const tracked = element._preWin;
-  element._preWin = undefined;
-  try {
-    write();
-  } finally {
-    element._preWin = tracked;
-  }
-}
-
-function endPreUpdateWindow(host: LyraElement<any>): void {
-  if (host._preWin !== 'replaying') return;
-  const { _preKey: key, _preVal: value, _preWrites: writes, _preHits: hits } = host;
-  host._preWin = undefined;
-  host._preKey = undefined;
-  host._preVal = undefined;
-  host._preWrites = undefined;
-  host._preHits = undefined;
-  if (!hits) return;
-  // Only now, so that neither a setter still running nor another early value comes after these.
-  const self = host as unknown as Record<PropertyKey, unknown>;
-  if (!writes) self[key!] = value;
-  else for (const [name, newer] of writes) {
-    if (!hits.has(name)) continue;
-    if (newer instanceof RepeatedWrite) newer.repeat();
-    else self[name] = newer;
-  }
 }
 
 /**

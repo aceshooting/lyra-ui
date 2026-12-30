@@ -173,6 +173,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Bagian tersebut tidak ditemukan dalam dokumen ini.',
   highlightWithLabel: 'Sorotan: {label}',
   highlightOfTotal: 'Sorotan {index} dari {total}',
+  tokensIn: 'Token masuk',
+  tokensOut: 'Token keluar',
   duration: 'Durasi',
   comparePanel: 'Perbandingan',
   treeNodeMoved: '{label} dipindahkan ke posisi {index} dari {total}',

@@ -817,7 +817,7 @@ it('releases detached highlight state and avoids detached streaming renders on a
   await aTimeout(0);
   const other = document.implementation.createHTMLDocument('adopted');
   other.adoptNode(el);
-  const seam = el as unknown as { highlightHandle?: unknown; streamingRenderRaf?: number };
-  expect(seam.highlightHandle === undefined).to.equal(true);
+  const seam = el as unknown as { quotes: { handle?: unknown }; streamingRenderRaf?: number };
+  expect(seam.quotes.handle === undefined).to.equal(true);
   expect(seam.streamingRenderRaf === undefined).to.equal(true);
 });

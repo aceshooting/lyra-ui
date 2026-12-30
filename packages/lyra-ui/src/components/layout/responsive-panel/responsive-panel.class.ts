@@ -3,7 +3,7 @@ import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { AllocationObserverController, OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedFrame, queueHostMicrotask } from '../../../internal/owned-timer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-exposure.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
@@ -589,7 +589,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
       activate: () => this.activateOverlayChrome(),
     });
     if (this.hasUpdated) {
-      this.queueOwnerMicrotask(() => this.refreshHeader());
+      queueHostMicrotask(this, () => this.ownerRealmGeneration, () => this.refreshHeader());
     }
   }
 
@@ -652,24 +652,6 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     this.allocationFrame.schedule(() => this.updateBrowserDerivedState(() => {
       if (this.allocationInlineSize === size) this.applyMeasuredInlineSize(size);
     }));
-  }
-
-  private queueOwnerMicrotask(callback: VoidFunction): void {
-    const ownerDocument = this.ownerDocument;
-    const ownerWindow = ownerDocument.defaultView;
-    if (!ownerWindow || !this.isConnected) return;
-    const generation = this.ownerRealmGeneration;
-    const run = (): void => {
-      if (
-        this.ownerRealmGeneration !== generation ||
-        !this.isConnected ||
-        this.ownerDocument !== ownerDocument
-      ) {
-        return;
-      }
-      callback();
-    };
-    ownerWindow.queueMicrotask(run);
   }
 
   private activateOverlayChrome(): void {

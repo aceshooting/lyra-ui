@@ -171,9 +171,9 @@ describe('lr-video boundaries', () => {
       const origRect = timeline.getBoundingClientRect.bind(timeline);
       timeline.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
       try {
-        // Trigger positionThumbnail with track.width === 0 while wrapper has positive width.
+        // Place the preview with track.width === 0 while wrapper has positive width.
         el.shadowRoot!.querySelector<HTMLImageElement>('[part="thumbnail"] img')?.dispatchEvent(new Event('load'));
-        // Trigger applyThumbnailPointerMove with cached geometry cleared and trackWidth === 0.
+        // Move the pointer with the cached geometry cleared and trackWidth === 0.
         timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: 10 }));
         await nextFrame();
         await el.updateComplete;

@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { attributeOf, getRootNodeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, query } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import {
@@ -35,10 +35,10 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
-  leaseTabIndex,
+  ManagedToolbarStops,
   observeStopChanges,
   RovingToolbarController,
-  type TabIndexLease,
+  stopRoots,
 } from '../../../internal/roving-toolbar.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './action-bar.styles.js';
@@ -298,7 +298,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
 
   private overlay?: OverlayHandle;
   private stopObserver?: MutationObserver;
-  private readonly managedStops = new Map<HTMLElement, TabIndexLease>();
+  private readonly managedStops = new ManagedToolbarStops();
   private focusedStop?: StopFocusRepair;
   private activeStopIndex = 0;
   private lifecycleGeneration = 0;
@@ -602,7 +602,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
       includeRoot: false,
     }).elements.filter(
       (element) =>
-        (Boolean(isSemanticActionElement(element)) || this.hasAuthoredTabIndex(element)) &&
+        (Boolean(isSemanticActionElement(element)) || this.managedStops.hasAuthored(element)) &&
         !insideComposite(element, toolbar),
     );
   }
@@ -619,43 +619,19 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     return elements;
   }
 
-  private hasAuthoredTabIndex(element: HTMLElement): boolean {
-    const lease = this.managedStops.get(element);
-    return lease ? lease.hasAuthored(element) : element.hasAttribute('tabindex');
-  }
-
-  private writeStopTabIndex(element: HTMLElement, tabIndex: 0 | -1): void {
-    let lease = this.managedStops.get(element);
-    if (!lease) {
-      lease = leaseTabIndex();
-      this.managedStops.set(element, lease);
-    }
-    lease.set(element, tabIndex);
-  }
-
   private teardownRovingStops(): void {
     this.rovingGeneration += 1;
     this.focusedStop = undefined;
     this.stopObserver?.disconnect();
     this.stopObserver = undefined;
-    for (const lease of this.managedStops.values()) lease.release();
-    this.managedStops.clear();
+    this.managedStops.release();
   }
 
   private setRovingStops(toolbar: HTMLElement, targets: HTMLElement[], index: number): void {
     this.stopObserver?.disconnect();
     const stops = this.toolbarStops(targets);
-    const nextStops = new Set(stops);
-    for (const [previous, lease] of [...this.managedStops]) {
-      if (!nextStops.has(previous)) {
-        lease.release();
-        this.managedStops.delete(previous);
-      }
-    }
     this.activeStopIndex = Math.min(Math.max(0, index), Math.max(0, stops.length - 1));
-    stops.forEach((stop, stopIndex) => {
-      this.writeStopTabIndex(stop, stopIndex === this.activeStopIndex ? 0 : -1);
-    });
+    this.managedStops.assign(stops, this.activeStopIndex);
     this.observeStopMutations(toolbar, targets);
   }
 
@@ -667,16 +643,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
       return;
     }
     const observer = new Observer(this.onStopMutations);
-    const roots = new Set<Node>([toolbar, ...this.slottedElements()]);
-    for (const stop of stops) {
-      let current: Element | null = stop;
-      while (current && current !== this) {
-        const root = getRootNodeOf(current);
-        if (root.nodeType === 11 && 'host' in root) roots.add(root);
-        current = composedParentElement(current);
-      }
-    }
-    observeStopChanges(observer, roots);
+    observeStopChanges(observer, [toolbar, ...this.slottedElements(), ...stopRoots(this, stops)]);
     this.stopObserver = observer;
   }
 

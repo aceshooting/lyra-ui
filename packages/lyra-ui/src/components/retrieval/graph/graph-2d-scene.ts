@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -754,11 +755,7 @@ export class Graph2dScene {
     } else {
       width = text.length * this.core.edgeLabelFontPx() * 0.6;
     }
-    if (this.core.edgeLabelWidthCache.size >= EDGE_LABEL_WIDTH_CACHE_MAX) {
-      const oldest = this.core.edgeLabelWidthCache.keys().next().value;
-      if (oldest !== undefined) this.core.edgeLabelWidthCache.delete(oldest);
-    }
-    this.core.edgeLabelWidthCache.set(text, width);
+    cacheBounded(this.core.edgeLabelWidthCache, text, width, EDGE_LABEL_WIDTH_CACHE_MAX);
     return width;
   }
 

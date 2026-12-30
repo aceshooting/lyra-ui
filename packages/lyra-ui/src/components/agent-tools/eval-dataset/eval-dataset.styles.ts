@@ -1,3 +1,4 @@
+import { loadErrorStyles } from '../../../internal/load-error.styles.js';
 import { css } from 'lit';
 import { forcedColorsInteractiveOutline, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill } from '../../../internal/interactive-control.styles.js';
@@ -7,12 +8,7 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
   }
-  [part='load-error'] {
-    margin: 0;
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
-  }
+  ${loadErrorStyles}
   [part='base'] {
     display: flex;
     flex-direction: column;

@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'இந்த ஆவணத்தில் அந்தப் பகுதி இல்லை.',
   highlightWithLabel: 'தனிப்படுத்தல்: {label}',
   highlightOfTotal: '{total}-இல் {index}-வது தனிப்படுத்தல்',
+  tokensIn: 'உள்ளீட்டு டோக்கன்கள்',
+  tokensOut: 'வெளியீட்டு டோக்கன்கள்',
   duration: 'கால அளவு',
   comparePanel: 'ஒப்பீடு',
   treeNodeMoved: '{label} {total}-இல் {index}-வது இடத்திற்கு நகர்த்தப்பட்டது',

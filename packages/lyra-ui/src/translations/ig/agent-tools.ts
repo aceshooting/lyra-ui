@@ -159,8 +159,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Onye na-eweghachite',
   spanKindEmbedding: 'Ntinye vector',
   spanKindOther: 'Ndị ọzọ',
-  tokensIn: 'Token ndị e tinyere',
-  tokensOut: 'Token ndị e wepụtara',
   cost: 'Ọnụ ahịa',
   spanWaterfall: 'Usoro oge nke nkebi nsuso',
   spanStartedAtOffset: 'malitere na +{value}',

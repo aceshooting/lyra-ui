@@ -1,5 +1,3 @@
-// The schema validator of lyra-gen carries the same file, and a test there compares the two.
-
 /** A compiled pattern whose cost stays proportional to the text it is tested against. */
 export interface SafePattern {
   /** The same pattern for the native engine. Its own methods may backtrack without bound. */

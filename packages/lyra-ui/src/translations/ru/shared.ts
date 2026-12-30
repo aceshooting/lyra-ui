@@ -197,6 +197,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Фрагмент не найден в этом документе.',
   highlightWithLabel: 'Выделение: {label}',
   highlightOfTotal: 'Выделение {index} из {total}',
+  tokensIn: 'Входные токены',
+  tokensOut: 'Выходные токены',
   duration: 'Длительность',
   comparePanel: 'Сравнение',
   treeNodeMoved: '{label} перемещён на позицию {index} из {total}',

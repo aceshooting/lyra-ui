@@ -63,8 +63,7 @@ function reviewedSrc(value: string): boolean {
 /** Internal: host options after one admission. */
 export interface Admitted { readonly acceptsInput: boolean; readonly resources: ReadonlyMap<string, Readonly<Record<string, unknown>>>; readonly inputless: ReadonlySet<string>; readonly descriptions: readonly string[]; readonly tools: readonly string[] }
 /** Admit host options once; the result is deep-frozen so no rendered resource can alter a later render. */
-export function admitMcpAppOptions(options: LyraGenMcpAppOptions): Admitted { return admit(options); }
-function admit(options: LyraGenMcpAppOptions): Admitted {
+export function admitMcpAppOptions(options: LyraGenMcpAppOptions): Admitted {
   const entries = options?.resources && typeof options.resources === 'object' ? Object.entries(options.resources) : [];
   if (entries.length === 0 || entries.length > 32) throw new TypeError('An MCP app catalog needs 1-32 host-reviewed resources.');
   const resources = new Map<string, Readonly<Record<string, unknown>>>();
@@ -123,7 +122,7 @@ function mcpAppComponent(options: LyraGenMcpAppOptions, admitted: Admitted): Lyr
 }
 
 /** The tool-call action definition; empty when the host allowlists no tools. */
-export function mcpAppActions(options: LyraGenMcpAppOptions, admitted: Admitted = admit(options)): Readonly<Record<string, LyraGenActionDefinition>> {
+export function mcpAppActions(options: LyraGenMcpAppOptions, admitted: Admitted = admitMcpAppOptions(options)): Readonly<Record<string, LyraGenActionDefinition>> {
   const { tools } = admitted;
   if (!tools.length) return {};
   return {
@@ -136,7 +135,7 @@ export function mcpAppActions(options: LyraGenMcpAppOptions, admitted: Admitted 
 }
 
 /** Overlay role definitions; throws when the base already defines `mcp-app`. */
-export function mcpAppComponents(base: LyraGenCatalog, options: LyraGenMcpAppOptions, admitted: Admitted = admit(options)): Readonly<Record<string, LyraGenComponent>> {
+export function mcpAppComponents(base: LyraGenCatalog, options: LyraGenMcpAppOptions, admitted: Admitted = admitMcpAppOptions(options)): Readonly<Record<string, LyraGenComponent>> {
   if (Object.hasOwn(base.components, 'mcp-app')) throw new TypeError('The base catalog already defines mcp-app.');
   return { 'mcp-app': mcpAppComponent(options, admitted) };
 }

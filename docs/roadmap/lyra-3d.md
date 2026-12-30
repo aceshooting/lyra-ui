@@ -15,7 +15,8 @@ model is `lr-map`: the tag stays in Lyra UI and its engine loads on demand from 
 - `@aceshooting/lyra-3d` holds WebGL engines only, one
   [entry point](../../packages/lyra-3d/README.md#entry-points) per engine, so an application loads only
   what it uses.
-  Three.js and all 3D code live there and are never reachable from any Lyra UI entry point.
+  All 3D engines live there (with Three.js as an optional peer for the Three.js-backed engines) and
+  are never reachable from any Lyra UI entry point.
 - Components stay Lyra UI tags. An application opts in per element; the component then loads the
   engine on demand. Without the opt-in nothing changes and nothing new is downloaded.
 - Selection, events, getters, the keyboard model, localization, accessibility, loading and error

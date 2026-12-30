@@ -2,7 +2,7 @@ import { numberFormat, numberFormatProblems, numberFormatProperties } from './nu
 import type { LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
 import { array, boolean, choice, documentation, label, number, object, string, variant } from './shared.js';
 import { chordProblems } from './flow-problems.js';
-import { datasetColorProperties, trackerProperties } from './series-colors.js';
+import { withDatasetColors, trackerProperties } from './series-colors.js';
 import { formattedDatasetProperties, formattedHorizontalProperties } from './formatted-series.js';
 
 /**
@@ -159,7 +159,7 @@ export const chartExtraRoles: Readonly<Record<string, LyraGenComponent>> = Objec
   'bubble-chart': {
     tag: 'lr-bubble-chart',
     seriesKey: { property: 'withoutLegend', keep: false, collection: 'datasets' },
-    prepareProperties: datasetColorProperties,
+    prepareProperties: withDatasetColors,
     properties: { ...chartText, datasets: minItems(array(object({ label, points: minItems(array(bubblePoint, 500), 1), variant }, ['label', 'points']), 8), 1), xLabel: string(256), yLabel: string(256), withoutLegend: boolean },
     required: ['label', 'datasets'],
     accessibleName: { required: true, properties: ['label'] },

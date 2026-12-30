@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../internal/bounded-cache.js';
 import { literalSetConverter } from '../../internal/converters.js';
 import { revealInOwnScroller } from '../../internal/reveal-row.js';
 import { bdi } from '../../internal/bidi.js';
@@ -478,7 +479,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     if (!this.highlights.length) return this.highlights;
     const key = `${sheet ?? ''}:${rawRow}`;
     let result = this.rowHighlights.get(key);
-    if (!result) { result = tableHighlightsForRow(this.highlights, rawRow, sheet); this.rowHighlights.set(key, result); if (this.rowHighlights.size > 256) this.rowHighlights.delete(this.rowHighlights.keys().next().value!); }
+    if (!result) cacheBounded(this.rowHighlights, key, result = tableHighlightsForRow(this.highlights, rawRow, sheet));
     return result;
   }
 
@@ -647,8 +648,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
       const existing = rows.get(index);
       if (existing && existing.row === row) return existing.result;
       const result = render(row, index);
-      rows.set(index, { row, result });
-      if (rows.size > 256) rows.delete(rows.keys().next().value!);
+      cacheBounded(rows, index, { row, result });
       return result;
     };
     this.renderers.set(key, { inputs: dependencies, render: memo });

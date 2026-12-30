@@ -1,4 +1,4 @@
-import { writeDefault } from '../../../internal/lyra-element.js';
+import { writeDefault } from '../../../internal/early-property-writes.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
   getOwnDataDescriptor,

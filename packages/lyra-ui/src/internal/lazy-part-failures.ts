@@ -35,7 +35,7 @@ export class LazyPartFailures {
   constructor(
     private readonly host: LazyPartHost,
     private readonly announcements: () => LazyPartAnnouncements,
-    private readonly message: () => string,
+    readonly message: () => string,
     /** Whether the component needs its parts at all, for example only while a document shows. */
     private readonly needed: () => boolean = () => true,
   ) {
@@ -107,4 +107,9 @@ export class LazyPartFailures {
     if (part === 'configuration-error') return html`<div part="configuration-error">${this.message()}</div>`;
     return html`<div part="error">${this.message()}</div>`;
   }
+}
+
+/** The notice of the hosts that document a `load-error` part. */
+export function renderLoadError(parts: LazyPartFailures): TemplateResult | typeof nothing {
+  return parts.any ? html`<p part="load-error">${parts.message()}</p>` : nothing;
 }

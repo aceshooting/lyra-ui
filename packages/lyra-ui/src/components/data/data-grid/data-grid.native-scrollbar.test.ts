@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { expect, html, waitUntil } from '@open-wc/testing';
 
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import '../../lr-data-grid.js';
@@ -312,4 +312,80 @@ it('keeps pinned header, body, and footer columns aligned after a physical horiz
       }
     }
   }
+});
+
+describe('the width of a vertical scrollbar', () => {
+  const many = Array.from({ length: 200 }, (_, id) => ({ id, name: `Name ${id}`, team: 'Runtime', score: id }));
+  const scrollbarStyles = `
+    [part="body"] { overflow-y: scroll !important; }
+    [part="body"]::-webkit-scrollbar { -webkit-appearance: none; display: block; width: 20px; }
+  `;
+  const frames = async (): Promise<void> => {
+    for (let frame = 0; frame < 4; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+  const gutter = (body: HTMLElement): number => body.offsetWidth - body.clientWidth;
+  let element: LyraDataGrid<ScrollbarRow>;
+  let scrollbar: HTMLStyleElement;
+
+  beforeEach(() => {
+    element = document.createElement('lr-data-grid') as unknown as LyraDataGrid<ScrollbarRow>;
+    element.label = 'Grid with a vertical scrollbar';
+    element.style.setProperty('--max-height', '200px');
+    element.rowKey = 'id';
+    element.columns = [{ field: 'name', label: 'Name' }, { field: 'team', label: 'Team' }];
+    element.data = many;
+    scrollbar = document.createElement('style');
+    scrollbar.textContent = scrollbarStyles;
+  });
+  afterEach(() => element.remove());
+
+  // The observer reports fractions of a pixel, `offsetWidth` does not.
+  for (const width of ['300px', '300.5px']) {
+    it(`does not cause a second render after the first display at ${width}`, async () => {
+      const internals = element as unknown as { render(): unknown };
+      const render = internals.render;
+      let renders = 0;
+      internals.render = function (this: unknown) { renders += 1; return render.call(this); };
+      element.style.inlineSize = width;
+      document.body.append(element);
+      element.shadowRoot!.append(scrollbar);
+      await element.updateComplete;
+      await frames();
+      expect(gutter(element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!)).to.be.greaterThan(0);
+      expect(renders).to.equal(1);
+    });
+  }
+
+  it('measures wrapped rows outside the window again when it changes', async () => {
+    const { measuredItemHeights } = (element as unknown as { viewport: { measuredItemHeights: Map<string, number> } }).viewport;
+    // Two boxes that share a line only as long as the cell is wide enough.
+    const half = html`<span style="display:inline-block;inline-size:var(--half, 1px);block-size:30px"></span>`;
+    element.columns = [{ field: 'name', label: 'Name', flex: 1, formatter: () => html`<div class="halves" style="inline-size:100%;line-height:0">${half}${half}</div>` }];
+    element.style.inlineSize = '300px';
+    document.body.append(element);
+    element.shadowRoot!.append(scrollbar);
+    await element.updateComplete;
+    await frames();
+    const root = element.shadowRoot!;
+    const body = root.querySelector<HTMLElement>('[part="body"]')!;
+    const room = root.querySelector<HTMLElement>('.halves')!.getBoundingClientRect().width;
+    expect(room).to.be.within(100, 300);
+    const before = gutter(body);
+    expect(before).to.be.greaterThan(4);
+    element.style.setProperty('--half', `${room / 2 + 1}px`);
+    await waitUntil(() => (measuredItemHeights.get('row:number:0') ?? 0) > 70, 'the first row wraps and is measured');
+    const wrapped = measuredItemHeights.get('row:number:0')!;
+
+    element.scrollToIndex(100);
+    await waitUntil(() => root.querySelector('[data-virtual-item-key="row:number:0"]') === null && body.scrollTop > 0);
+    await frames();
+    expect(measuredItemHeights.get('row:number:0')).to.equal(wrapped);
+
+    scrollbar.textContent = '[part="body"] { scrollbar-width: none !important; } [part="body"]::-webkit-scrollbar { width: 0; }';
+    element.style.setProperty('--max-height', '180px');
+    await waitUntil(() => gutter(body) < before && !measuredItemHeights.has('row:number:0'), 'the old height is dropped');
+    element.scrollToIndex(0);
+    await waitUntil(() => root.querySelector('[data-virtual-item-key="row:number:0"]') !== null);
+    expect(root.querySelector<HTMLElement>('[data-virtual-item-key="row:number:0"]')!.offsetHeight).to.be.lessThan(wrapped);
+  });
 });

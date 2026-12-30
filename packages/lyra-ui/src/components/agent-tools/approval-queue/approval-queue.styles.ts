@@ -1,3 +1,4 @@
+import { loadErrorStyles } from '../../../internal/load-error.styles.js';
 import { forcedColorsInteractiveOutline, forcedColorsPart, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -12,12 +13,7 @@ export const styles = css`
     ${inlineSizeContainer}
   }
 
-  [part='load-error'] {
-    margin: 0;
-    color: var(--lr-color-danger);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
-  }
+  ${loadErrorStyles}
 
   [part='base'] {
     display: flex;

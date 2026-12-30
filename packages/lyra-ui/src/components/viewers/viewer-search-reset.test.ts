@@ -114,11 +114,11 @@ describe('viewer source search resets', () => {
     {
       name: 'PPTX',
       create: () => fixture(html`<lr-pptx-viewer></lr-pptx-viewer>`),
-      seed: (target) => Object.assign(target, {
-        pptxSearchQuery: 'hit',
-        pptxSearchMatches: [{ slideIndex: 0, text: 'hit' }],
-        pptxSearchMatchCountExact: false,
-        pptxSearchActiveIndex: 0,
+      seed: (target) => Object.assign(target['deckSearch'] as object, {
+        query: 'hit',
+        matches: [{ slideIndex: 0, text: 'hit' }],
+        exact: false,
+        activeIndex: 0,
       }),
     },
     {

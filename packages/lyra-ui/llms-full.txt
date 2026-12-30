@@ -1058,14 +1058,16 @@ first arrives are replayed when it does, so pages that never use external labels
   `lr-number-input`, `lr-recurrence-input`, `lr-native-time-input`, `lr-time-input`,
   `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`,
   `lr-code-editor`, `lr-editable`, `lr-key-value-input`, `lr-search-query-input`,
-  `lr-transfer-list`, `lr-tree-select`, `lr-checkbox`, `lr-radio`, `lr-switch`, `lr-otp-input`,
-  `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`, `lr-date-time-input`, `lr-phone-input`,
-  `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`,
-  `lr-model-select`, `lr-voice-picker`, `lr-rating`, `lr-chat-composer`, and `lr-known-date`. Some controls
-  adapt the same mixin for non-string values or markup-derived defaults — `lr-slider` because its value
-  is numeric (and its range submission has two entries), `lr-combobox` because its value
-  can be an array in `multiple` mode, `lr-select` because its default comes from a `selected`
-  `<lr-option>` rather than a `value` attribute. Divergences are documented per component.
+  `lr-transfer-list`, `lr-tree-select`, `lr-checkbox`, `lr-radio`, `lr-radio-button`, `lr-switch`,
+  `lr-otp-input`, `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`, `lr-date-time-input`,
+  `lr-phone-input`, `lr-locale-picker`, `lr-country-picker`, `lr-currency-picker`,
+  `lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`, `lr-voice-picker`, `lr-rating`,
+  `lr-chat-composer`, and `lr-known-date`. Some controls adapt the same mixin for non-string,
+  nullable, structured, or markup-derived values — `lr-slider` (numeric; range submission sends two
+  entries), `lr-combobox` (array in `multiple` mode), `lr-select` (default from a `selected`
+  `<lr-option>`), `lr-checkbox-group`, `lr-radio-group`, `lr-token-input`, `lr-file-input`,
+  `lr-signature-pad`, `lr-graph-query-builder`, `lr-rubric-form`, and `lr-tool-param-form`.
+  Divergences are documented per component.
   `lr-button` is form-associated to act as a submit/reset control: its `value` is sent with its
   `name` only when it is the submitter, and it is invalid only while `required` without a `value` or
   while a custom error is set (`setCustomValidity()`, `custom-error`). `lr-icon-button` is deliberately an action/link primitive rather than a form-associated
@@ -1155,10 +1157,12 @@ For coarse or hover-less pointers, `--lr-form-control-touch-font-size-min` sets 
 font size on editable surfaces (default `16px`). Larger text keeps its authored size.
 Fine pointers with hover keep the regular control font. Set the token to `0px` to opt out.
 
-The floor applies to input, number, recurrence, duration, date, phone, token and OTP inputs,
-textarea, markdown editor, rich text editor, select, combobox, and the text fields of color, emoji
-and locale pickers. It also covers the pagination page jump and page-size select, data-grid search,
-column filter and page-size select, table filter and cell editor, and command-palette search.
+The floor applies to input, number, recurrence, native-time, duration, date (including the date
+field of `lr-date-time-input`), phone, token, OTP, editable, key-value, search-query and known-date
+controls, textarea, markdown editor, rich text editor, select, combobox, tree-select, transfer-list,
+model-select, voice-picker, and the text fields of color, emoji and locale pickers. It also covers
+the pagination page jump and page-size select, data-grid search, column filter, cell editor and
+page-size select, table filter and cell editor, and command-palette search.
 
 ### Enter submits the form
 
@@ -2998,13 +3002,17 @@ for `lr-chat-composer` (plus its `--lr-line-height-normal` textarea line under
 `actions-layout="below"`), and so on.
 
 Covered tags: the chart family, `lr-map`, `lr-flag`, `lr-flow-canvas`, `lr-graph`,
-`lr-knowledge-graph-explorer`, the inline form-control row (`lr-input`, `lr-number-input`,
-`lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-color-picker`, `lr-button`,
-`lr-icon-button`), `lr-checkbox`, `lr-radio`, `lr-radio-button`,
-`lr-progress-bar`, `lr-badge`, `lr-chat-composer`, the vertical flow
-`lr-timeline`/`lr-timeline-item` pair, the tab trio `lr-tab-group`/`lr-tab`/`lr-tab-panel`,
-`lr-card`, `lr-table`, `lr-stat`, `lr-callout`, `lr-empty`, `lr-icon` and `lr-option` (hidden, as in
-a closed list). A card reserves its padding, border and slotted header and footer regions, not
+`lr-knowledge-graph-explorer`, `lr-mind-map`, `lr-video`, `lr-qr-code`, `lr-app-rail`,
+`lr-dock-panel`, `lr-page-rail`, `lr-tree` (when `:empty`), the inline form-control row (`lr-input`,
+`lr-number-input`, `lr-select`, `lr-combobox`, `lr-date-input`, `lr-date-time-input`,
+`lr-phone-input`, `lr-color-picker`, `lr-button`, `lr-export-button`, `lr-icon-button`),
+`lr-checkbox`, `lr-radio`, `lr-radio-button`, `lr-progress-bar`, `lr-badge`, `lr-chat-composer`,
+the vertical flow `lr-timeline`/`lr-timeline-item` pair, the tab trio
+`lr-tab-group`/`lr-tab`/`lr-tab-panel`, `lr-card`, `lr-table`, `lr-stat`, `lr-callout`, `lr-empty`,
+`lr-icon` and `lr-option` (hidden, as in a closed list), plus baseline `display: block` before
+upgrade for `lr-heatmap`, `lr-word-cloud`, `lr-skeleton`, `lr-page`, `lr-widget`, `lr-data-grid`,
+`lr-file-tree`, `lr-source-list`, `lr-source-picker`, `lr-eval-dataset`, `lr-eval-run` and
+`lr-realtime-session`. A card reserves its padding, border and slotted header and footer regions, not
 slotted media. A table reserves its header and one row, because its rows arrive as properties: set
 `min-block-size` on a table that is known to have more.
 A timeline is the one reservation that paints color: its markers and rail, from the
@@ -63261,6 +63269,11 @@ These named interfaces and helper signatures are available to typed integrations
   `DocxZipEntry { name: string; size: number; packed: number; crc: number; method: number; flags: number; offset: number; start: number; end: number }`
   `inspectDocxZip(bytes: Uint8Array, signal?: AbortSignal, requireParts?: boolean): DocxZipEntry[]`
   `validDocxZipName(name: string): boolean`
+
+- **`utils-safe-pattern-contracts`** — A pattern matcher whose cost stays proportional to the text.
+  Import: `@aceshooting/lyra-ui/utils/safe-pattern.js`.
+  `SafePattern { readonly native: RegExp; test(text: string): boolean; starts(text: string): Uint8Array }`
+  `compileSafePattern(pattern: unknown, whole?: boolean, ignoreCase?: boolean): SafePattern | null`
 
 - **`components-viewers-docx-viewer-docx-loader-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-docx-viewer.js`.

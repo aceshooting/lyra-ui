@@ -158,8 +158,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: '리트리버',
   spanKindEmbedding: '임베딩',
   spanKindOther: '기타',
-  tokensIn: '입력 토큰',
-  tokensOut: '출력 토큰',
   cost: '비용',
   spanWaterfall: '스팬 타임라인',
   spanStartedAtOffset: '+{value}에 시작됨',

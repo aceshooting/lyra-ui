@@ -2,7 +2,8 @@ import { readPersistedState, writePersistedState } from '../../../internal/persi
 import { html, type ComplexAttributeConverter, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
-import { LyraElement, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { writeDefault } from '../../../internal/early-property-writes.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';

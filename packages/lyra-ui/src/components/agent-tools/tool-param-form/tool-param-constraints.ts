@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { isValidIsoDate } from '../../../internal/calendar-date.js';
 import {
   MAX_ENUM_OPTIONS,
@@ -61,11 +62,7 @@ export function isRepeatableArrayProperty(property: ToolParamFormProperty): bool
 function compiledPattern(pattern: string): SafePattern | null {
   if (patternCache.has(pattern)) return patternCache.get(pattern)!;
   const compiled = compileSafePattern(pattern);
-  if (patternCache.size >= MAX_COMPILED_PATTERNS) {
-    const oldest = patternCache.keys().next().value;
-    if (oldest !== undefined) patternCache.delete(oldest);
-  }
-  patternCache.set(pattern, compiled);
+  cacheBounded(patternCache, pattern, compiled, MAX_COMPILED_PATTERNS);
   return compiled;
 }
 

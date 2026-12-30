@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Kirejeshi',
   spanKindEmbedding: 'Uwakilishaji wa vekta',
   spanKindOther: 'Nyingine',
-  tokensIn: 'Tokeni zinazoingia',
-  tokensOut: 'Tokeni zinazotoka',
   cost: 'Gharama',
   spanWaterfall: 'Ratiba ya vipindi',
   spanStartedAtOffset: 'ilianza baada ya +{value}',

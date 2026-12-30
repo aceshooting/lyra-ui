@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { html, nothing, svg, type PropertyValues, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -795,11 +796,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
         labels: series.labels,
         datasets: [{ label: column.label ?? column.id, data: series.values }],
       };
-      if (this.chartInputs.size >= 12) {
-        const oldest = this.chartInputs.keys().next().value;
-        if (oldest !== undefined) this.chartInputs.delete(oldest);
-      }
-      this.chartInputs.set(key, cached);
+      cacheBounded(this.chartInputs, key, cached, 12);
     }
     return cached;
   }

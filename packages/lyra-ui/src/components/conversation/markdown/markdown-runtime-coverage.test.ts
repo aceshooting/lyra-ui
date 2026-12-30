@@ -290,7 +290,7 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
       content: 'Plain paragraph with [a link](https://example.com) and needle.',
       highlights: [{ id: 'h-needle', anchor: { kind: 'text-quote', quote: 'needle' } }],
     });
-    await waitUntil(() => (el as unknown as { resolvedHighlightRanges: unknown[] }).resolvedHighlightRanges.length === 1);
+    await waitUntil(() => (el as unknown as { quotes: { ranges: unknown[] } }).quotes.ranges.length === 1);
 
     // Coordinate-less click on a non-anchor <p> hits keyboardHighlightIdFrom's !anchor branch.
     let activated = 0;
@@ -307,7 +307,7 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
     }));
     expect(activated).to.equal(0);
 
-    // Deferred fence renderer with active textQuoteIndexCache dirties mapping on settlement,
+    // Deferred fence renderer with an active quote index dirties mapping on settlement,
     // and a closed fence inside a still-open list preview stays plain until settled.
     let finishFence!: (value: ReturnType<typeof html>) => void;
     const fenceEl = await mountCore({
@@ -556,7 +556,7 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
     }
 
     // 3. Failed/frozen progressive session falls back to streamingTail text in syncTail()
-    //    and with an active highlight also covers markdownTextScope's streamingTail !== null arm (L1577).
+    //    and with an active highlight also covers the streamingTail !== null arm.
     const failStream = await mountCore({
       withoutSyntaxHighlighting: true,
       content: 'Ready',
@@ -575,7 +575,7 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
     failStream.streaming = true;
     failStream.content = '# First\n\nSafe paragraph\n\nFAIL_NOW\n\nfinal tail';
     await waitUntil(() => rootOf(failStream).querySelector('[part="streaming-tail"]')?.textContent?.includes('final tail') === true);
-    await waitUntil(() => (failStream as unknown as { highlightRepaintTimer?: unknown }).highlightRepaintTimer === undefined);
+    await waitUntil(() => (failStream as unknown as { quotes: { repaintTimer?: unknown } }).quotes.repaintTimer === undefined);
     expect(rootOf(failStream).querySelector('[part="streaming-tail"]')?.textContent).to.include('final tail');
 
     // 4. Grammar normalization lookup (languages keyed by 'js', fence tagged '.js' so exact lookup misses
@@ -610,7 +610,7 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
     // 1. Progressive streaming with highlights:
     //    - provisional tail (liveView.provisional)
     //    - empty tail (trailing newline only -> null provisional/tail)
-    //    - transition to non-progressive disconnects incremental quoteScope
+    //    - transition to non-progressive disconnects the incremental quote scope
     const hl = await mountCore({
       withoutSyntaxHighlighting: true,
       streaming: true,
@@ -619,39 +619,39 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
       content: '# Alpha\n\nBody text\n\nProvisional',
     });
     await waitUntil(() => rootOf(hl).querySelector('h1') !== null);
-    await waitUntil(() => (hl as unknown as { highlightRepaintTimer?: unknown }).highlightRepaintTimer === undefined);
+    await waitUntil(() => (hl as unknown as { quotes: { repaintTimer?: unknown } }).quotes.repaintTimer === undefined);
 
-    // Settle with no tail at all so markdownTextScope hits the `null` provisional/tail arm,
-    // and re-binding to a replacement content root disconnects the prior quoteScope (L1572).
+    // Settle with no tail at all so the quote scope hits the `null` provisional/tail arm,
+    // and re-binding to a replacement content root disconnects the prior quote scope.
     hl.content = '# Alpha\n\nBody text\n\n';
     await hl.updateComplete;
-    await waitUntil(() => (hl as unknown as { highlightRepaintTimer?: unknown }).highlightRepaintTimer === undefined);
+    await waitUntil(() => (hl as unknown as { quotes: { repaintTimer?: unknown } }).quotes.repaintTimer === undefined);
     const quoteMod = await import('./markdown-quote-runtime.js');
     const altRoot = document.createElement('div');
     altRoot.textContent = 'Alpha';
-    (hl as unknown as { markdownTextScope(r: Element, runtime: typeof quoteMod): unknown }).markdownTextScope(altRoot, quoteMod);
+    (hl as unknown as { quotes: { scope(r: Element, runtime: typeof quoteMod): unknown } }).quotes.scope(altRoot, quoteMod);
 
-    // Switch to plain rendering while highlights are active -> disconnects quoteScope.
+    // Switch to plain rendering while highlights are active -> disconnects the quote scope.
     hl.streamingRender = 'plain';
     hl.streaming = false;
     await hl.updateComplete;
     expect(rootOf(hl).textContent).to.include('Alpha');
 
-    // 2. Windowless document scheduleHighlightRepaint (!view) runs repaintHighlights synchronously.
+    // 2. Windowless document (!view) repaints synchronously.
     const doc = document.implementation.createHTMLDocument('windowless');
     const detached = document.createElement('lr-markdown-core') as LyraMarkdownCore;
     detached.withoutSyntaxHighlighting = true;
     detached.highlights = [{ id: 'w1', anchor: { kind: 'text-quote', quote: 'Hello' } }];
     doc.adoptNode(detached);
     doc.body.append(detached);
-    const detachedSeam = detached as unknown as { scheduleHighlightRepaint(): void };
-    detachedSeam.scheduleHighlightRepaint();
+    const detachedSeam = (detached as unknown as { quotes: { scheduleRepaint(): void } }).quotes;
+    detachedSeam.scheduleRepaint();
     expect(detached.ownerDocument.defaultView === null).to.equal(true);
     detached.remove();
 
     // 3. Without Custom Highlight API: adopt a progressive session, paint <mark> highlights so both
-    //    highlightHandle and textQuoteIndexCache exist, then re-enter streaming = true so repaintHighlights
-    //    runs highlightHandle.prepareRepaint() && textQuoteIndexCache -> sets mappingDirty = true.
+    //    the highlight handle and quote index exist, then re-enter streaming = true so the repaint
+    //    unwraps the marks and marks the index mapping as dirty.
     Object.defineProperty(window, 'Highlight', { configurable: true, value: undefined });
     const markEl = await mountCore({
       withoutSyntaxHighlighting: true,
@@ -665,7 +665,7 @@ describe('MarkdownRuntimeBase lazy loaders and edge states', () => {
     markEl.highlights = [{ id: 'm1', anchor: { kind: 'text-quote', quote: 'brown fox' } }];
     await waitUntil(() => rootOf(markEl).querySelectorAll('mark').length === 1);
 
-    // Re-enter streaming while progressiveSession is still present so textQuoteIndexCache is preserved.
+    // Re-enter streaming while progressiveSession is still present so the quote index is preserved.
     markEl.streaming = true;
     markEl.content += 'Still growing';
     await waitUntil(() => rootOf(markEl).querySelectorAll('mark').length === 0);

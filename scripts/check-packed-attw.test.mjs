@@ -22,7 +22,7 @@ const manifest = JSON.parse(
 
 test('checks every live typed export while preserving blocked retired routes', () => {
   const entrypoints = attwEntrypoints(manifest);
-  assert.equal(entrypoints.length, 899, 'reviewed live typed exports, with locale catalogs published separately');
+  assert.equal(entrypoints.length, 900, 'reviewed live typed exports, with locale catalogs published separately');
   assert.ok(entrypoints.includes('.'));
   for (const plugin of ['./vite/hydration.js', './vite/theme-bootstrap.js']) {
     assert.ok(entrypoints.includes(plugin), 'the Node-only Vite plugin types are checked');

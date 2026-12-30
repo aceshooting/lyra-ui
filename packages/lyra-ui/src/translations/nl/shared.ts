@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Passage niet gevonden in dit document.',
   highlightWithLabel: 'Markering: {label}',
   highlightOfTotal: 'Markering {index} van {total}',
+  tokensIn: 'Invoertokens',
+  tokensOut: 'Uitvoertokens',
   duration: 'Duur',
   comparePanel: 'Vergelijking',
   treeNodeMoved: '{label} verplaatst naar positie {index} van {total}',

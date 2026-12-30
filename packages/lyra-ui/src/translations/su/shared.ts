@@ -173,6 +173,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Bagéan ieu teu kapanggih dina dokumén.',
   highlightWithLabel: 'Sorotan: {label}',
   highlightOfTotal: 'Sorotan {index} tina {total}',
+  tokensIn: 'Token asup',
+  tokensOut: 'Token kaluar',
   duration: 'Lilana',
   comparePanel: 'Babandingan',
   treeNodeMoved: '{label} dipindahkeun ka posisi {index} tina {total}',

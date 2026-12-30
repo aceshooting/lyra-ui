@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Δεν βρέθηκε απόσπασμα σε αυτό το έγγραφο.',
   highlightWithLabel: 'Επισήμανση: {label}',
   highlightOfTotal: 'Επισήμανση {index} από {total}',
+  tokensIn: 'Token εισόδου',
+  tokensOut: 'Token εξόδου',
   duration: 'Διάρκεια',
   comparePanel: 'Σύγκριση',
   treeNodeMoved: 'Το {label} μετακινήθηκε στη θέση {index} από {total}',

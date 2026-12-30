@@ -1,3 +1,4 @@
+import { countLines } from '../../../internal/text-lines.js';
 import { reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { hasAttributeOf, localNameOf, nodeTypeOf, parentNodeOf, textContentOf } from '../../../internal/safe-dom-read.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -29,7 +30,6 @@ import {
   clampCodeBlockFocusedLine,
   codeBlockActiveHighlightLineSet,
   codeBlockLineHasFocus,
-  codeBlockLineCount,
   codeBlockLineHighlightSet,
   renderCodeBlockPlainCode,
   renderCodeBlockShell,
@@ -552,7 +552,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     const code = this.sourceCode;
     if (code !== this.countedCode) {
       this.countedCode = code;
-      this.countedLines = codeBlockLineCount(code);
+      this.countedLines = countLines(code);
     }
     return this.countedLines;
   }

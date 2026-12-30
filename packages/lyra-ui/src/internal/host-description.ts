@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit';
 import type { HostDescriptionController } from './aria-controls.js';
-import { observeLyraHostAttribute } from './lyra-element.js';
+import { observeLyraHostAttribute } from './host-attribute-observer.js';
 import { getRootNodeOf } from './safe-dom-read.js';
 
 let Bridge: typeof HostDescriptionController | undefined;

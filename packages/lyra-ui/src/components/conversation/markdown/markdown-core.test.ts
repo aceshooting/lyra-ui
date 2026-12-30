@@ -438,8 +438,8 @@ describe("scrollToAnchor / highlights (text-quote)", () => {
     expect(el.shadowRoot!.querySelector('[part="content"]') === null).to.equal(
       true
     );
-    (el as unknown as { repaintHighlights(): void }).repaintHighlights();
-    // No throw -- repaintHighlights() must bail out cleanly with nothing to paint into yet.
+    (el as unknown as { quotes: { repaint(): void } }).quotes.repaint();
+    // No throw -- repainting must bail out cleanly with nothing to paint into yet.
   });
 });
 

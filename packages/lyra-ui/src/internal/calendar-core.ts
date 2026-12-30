@@ -1,3 +1,4 @@
+import { cacheBounded } from './bounded-cache.js';
 import { getDateTimeFormat } from './intl-cache.js';
 import { formatIsoDate, localDate, parseIsoDate } from './calendar-date.js';
 
@@ -121,16 +122,6 @@ function readBoundedLru<K, V>(cache: Map<K, V>, key: K): V | undefined {
   return value;
 }
 
-function writeBoundedLru<K, V>(cache: Map<K, V>, key: K, value: V, limit: number): void {
-  if (cache.has(key)) {
-    cache.delete(key);
-  } else if (cache.size >= limit) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
-  cache.set(key, value);
-}
-
 function syncDateTimeFormatCache(): void {
   const ctor = Intl.DateTimeFormat;
   if (ctor !== cachedDateTimeFormatCtor) {
@@ -160,7 +151,7 @@ export function weekdayLabels(firstDayOfWeek = 0, format: WeekdayFormat = 'short
     }
     base = Object.freeze(computed);
     if (cacheKey.length <= 512) {
-      writeBoundedLru(weekdayLabelsMemo, cacheKey, base, WEEKDAY_LABELS_CACHE_LIMIT);
+      cacheBounded(weekdayLabelsMemo, cacheKey, base, WEEKDAY_LABELS_CACHE_LIMIT);
     }
   }
   return start === 0 ? [...base] : [...base.slice(start), ...base.slice(0, start)];
@@ -176,7 +167,7 @@ export function monthTitle(year: number, month: number, locale?: string): string
   if (cached !== undefined) return cached;
   const formatted = dateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(date);
   if (key.length <= 512) {
-    writeBoundedLru(monthTitleMemo, key, formatted, MONTH_TITLE_CACHE_LIMIT);
+    cacheBounded(monthTitleMemo, key, formatted, MONTH_TITLE_CACHE_LIMIT);
   }
   return formatted;
 }
@@ -265,7 +256,7 @@ function resolveLocaleWeekInfo(locale: string): LocaleWeekInfoEntry {
     entry = Object.freeze({ firstDay, weekend });
   } catch { /* fall through to default */ }
   if (locale.length <= 512) {
-    writeBoundedLru(weekInfoMemo, locale, entry, WEEK_INFO_CACHE_LIMIT);
+    cacheBounded(weekInfoMemo, locale, entry, WEEK_INFO_CACHE_LIMIT);
   }
   return entry;
 }

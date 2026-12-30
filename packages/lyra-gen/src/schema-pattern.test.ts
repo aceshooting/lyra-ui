@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createCatalog } from './catalog.js';
 import { schemaHint } from './diagnostic-hints.js';
@@ -67,11 +66,6 @@ test('lookarounds and large counts never reach the backtracking engine', () => {
     assert.ok(user + system < 1_500_000, pattern);
   }
   assert.equal(compileSchemaPattern('(?:ab){3000}'), undefined, 'a counted group too large for the matcher is refused');
-});
-
-test('the pattern matcher is the one of the component library', async () => {
-  const [own, shared] = await Promise.all(['src/safe-pattern.ts', '../lyra-ui/src/internal/safe-pattern.ts'].map(file => readFile(file, 'utf8')));
-  assert.equal(own, shared);
 });
 
 test('a frozen schema compiles its pattern once across validations', () => {

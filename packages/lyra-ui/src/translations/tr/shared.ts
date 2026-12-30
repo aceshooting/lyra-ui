@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'Bu belgede bölüm bulunamadı.',
   highlightWithLabel: 'Vurgu: {label}',
   highlightOfTotal: '{total} vurgudan {index}.',
+  tokensIn: 'Girdi belirteçleri',
+  tokensOut: 'Çıktı belirteçleri',
   duration: 'Süre',
   comparePanel: 'Karşılaştırma',
   treeNodeMoved: '{label}, {total} öğe içinden {index}. sıraya taşındı',

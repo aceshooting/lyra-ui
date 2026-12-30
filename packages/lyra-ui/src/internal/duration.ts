@@ -1,7 +1,7 @@
-import { getNumberFormat } from './intl-cache.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 
 /** Localization key plus normalized numeric value for a short elapsed duration. */
-export interface LyraDurationMessageValue {
+interface LyraDurationMessageValue {
   readonly key: 'durationMilliseconds' | 'durationSeconds';
   readonly value: number;
 }
@@ -16,7 +16,7 @@ export function safeDurationMs(milliseconds: number | null | undefined): number 
  * locale-aware numeric formatting and message interpolation, so this helper is side-effect-free
  * and importing one granular component never pulls another component into its graph.
  */
-export function durationMessageValue(milliseconds: number): LyraDurationMessageValue {
+function durationMessageValue(milliseconds: number): LyraDurationMessageValue {
   const safeMilliseconds = Number.isFinite(milliseconds) ? Math.max(0, milliseconds) : 0;
   if (safeMilliseconds < 1000) {
     return {
@@ -30,14 +30,19 @@ export function durationMessageValue(milliseconds: number): LyraDurationMessageV
   };
 }
 
+type LocalizeDuration = (key: string, fallback: undefined, values: { value: string }) => string;
+
+/** {@link formatShortDuration} for many rows of one render: each number format is looked up once. */
+export function shortDurationFormatter(localize: LocalizeDuration, locale: string): (milliseconds: number) => string {
+  const formats: { [key in LyraDurationMessageValue['key']]?: Intl.NumberFormat } = {};
+  return (milliseconds) => {
+    const { key, value } = durationMessageValue(milliseconds);
+    const format = formats[key] ??= getPlainNumberFormat(locale, { maximumFractionDigits: key === 'durationSeconds' ? 1 : 0 });
+    return localize(key, undefined, { value: format.format(value) });
+  };
+}
+
 /** The localized short duration ("850 ms" / "1.2 s"), through the caller's `localize` and locale. */
-export function formatShortDuration(
-  localize: (key: string, fallback: undefined, values: { value: string }) => string,
-  locale: string,
-  milliseconds: number,
-): string {
-  const duration = durationMessageValue(milliseconds);
-  const seconds = duration.key === 'durationSeconds';
-  const value = getNumberFormat(locale, { maximumFractionDigits: seconds ? 1 : 0 }).format(duration.value);
-  return localize(seconds ? 'durationSeconds' : 'durationMilliseconds', undefined, { value });
+export function formatShortDuration(localize: LocalizeDuration, locale: string, milliseconds: number): string {
+  return shortDurationFormatter(localize, locale)(milliseconds);
 }

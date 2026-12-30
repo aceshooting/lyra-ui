@@ -181,6 +181,8 @@ const strings: LyraLocaleStrings = {
   anchorNotFound: 'A rész nem található ebben a dokumentumban.',
   highlightWithLabel: 'Kiemelés: {label}',
   highlightOfTotal: '{index}/{total}. kiemelés',
+  tokensIn: 'Bemeneti tokenek',
+  tokensOut: 'Kimeneti tokenek',
   duration: 'Időtartam',
   comparePanel: 'Összehasonlítás',
   treeNodeMoved: 'Áthelyezve: {label}, új pozíció: {index}/{total}',

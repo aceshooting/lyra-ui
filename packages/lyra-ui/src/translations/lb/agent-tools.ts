@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Ofruffkomponent',
   spanKindEmbedding: 'Abettung',
   spanKindOther: 'Aner',
-  tokensIn: 'Agab-Tokens',
-  tokensOut: 'Ausgab-Tokens',
   cost: 'Käschten',
   spanWaterfall: 'Span-Zäitlinn',
   spanStartedAtOffset: 'gestart bei +{value}',

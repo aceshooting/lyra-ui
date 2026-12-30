@@ -11,7 +11,8 @@ import {
 } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
-import { LyraElement, noteWrite, writeDefault } from '../../../internal/lyra-element.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { noteWrite, writeDefault } from '../../../internal/early-property-writes.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {

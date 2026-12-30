@@ -12,6 +12,7 @@
  * `getDefaultPluralRules` tree-shake the full option vocabularies and unused formatter families
  * cleanly.
  */
+import { cacheBounded } from './bounded-cache.js';
 import {
   createFormatterCache,
   getCached,
@@ -180,11 +181,7 @@ export function languageNativeName(tag: string): string {
       return cached;
     }
     const name = getDisplayNames(tag, { type: 'language' }).of(tag) ?? tag;
-    if (cache.size >= MAX_NATIVE_NAME_ENTRIES) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
-    cache.set(tag, name);
+    cacheBounded(cache, tag, name, MAX_NATIVE_NAME_ENTRIES);
     return name;
   } catch {
     return tag;

@@ -1,5 +1,6 @@
 import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { expectDevWarning } from '../../../test/expected-dev-warnings.js';
+import '../lr-data-grid.js';
 import '../lr-flow-canvas.js';
 import '../lr-gantt.js';
 import '../lr-graph.js';
@@ -8,6 +9,7 @@ import '../lr-knowledge-graph-explorer.js';
 import '../lr-org-chart.js';
 import '../lr-table.js';
 import '../lr-virtual-list.js';
+import type { LyraDataGrid } from '../lr-data-grid.js';
 import type { LyraFlowCanvas } from '../lr-flow-canvas.js';
 import type { LyraGantt } from '../lr-gantt.js';
 import type { LyraGraph } from '../lr-graph.js';
@@ -138,6 +140,35 @@ describe('methods called in the task that changes the data', () => {
         expect(el.scrollContainer!.scrollTop).to.be.closeTo(top, 1);
       });
     }
+  });
+
+  describe('data grid scrollToIndex', () => {
+    const create = () => {
+      const el = make<LyraDataGrid>('lr-data-grid', {
+        label: 'Rows', data: rows(3), columns: [{ field: 'name', label: 'Name' }],
+      });
+      el.style.blockSize = '240px';
+      return el;
+    };
+    inTheTaskOf(create, (el) => {
+      el.data = rows(1000);
+      el.scrollToIndex(500);
+    }, (el) => waitUntil(() => el.shadowRoot!.querySelector('[data-visible-index="500"]') !== null, 'row 500 is rendered'));
+
+    it('gives a waiting jump up for a scroll', async () => {
+      const el = await fixture<LyraDataGrid>(create());
+      el.data = rows(1000);
+      await el.updateComplete;
+      await nextFrame();
+      await nextFrame();
+      const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      el.data = rows(900);
+      el.scrollToIndex(500);
+      body.scrollTop = 300;
+      body.dispatchEvent(new Event('scroll'));
+      for (let frame = 0; frame < 4; frame++) await nextFrame();
+      expect(body.scrollTop).to.be.closeTo(300, 40);
+    });
   });
 
   describe('gantt', () => {

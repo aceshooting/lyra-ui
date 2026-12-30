@@ -1,4 +1,4 @@
-import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
+import { LazyPartFailures, renderLoadError } from '../../../internal/lazy-part-failures.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { TOOL_CALL_STATUSES } from '../tool-status.js';
 import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
@@ -196,9 +196,6 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   }
 
   private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
-  private loadNotice(): TemplateResult | typeof nothing {
-    return this.lazyParts.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing;
-  }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
@@ -330,7 +327,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     const state = this.renderState;
     return html`
       <div part="base" aria-busy=${state.kind === 'loading' ? 'true' : 'false'}>
-        ${this.loadNotice()}
+        ${renderLoadError(this.lazyParts)}
         ${state.kind === 'loading'
           ? html`
               <span class="sr-only">${this.localize('loading')}</span>

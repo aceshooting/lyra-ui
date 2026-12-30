@@ -1,4 +1,4 @@
-import { noteWrite } from '../../../internal/lyra-element.js';
+import { noteWrite } from '../../../internal/early-property-writes.js';
 import { requestFromComposite } from '../../../internal/request-commit.js';
 import type { PropertyValues, ReactiveControllerHost } from 'lit';
 import { nextId } from '../../../internal/a11y.js';

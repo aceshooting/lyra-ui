@@ -7,6 +7,7 @@
  * against a bare detached `<canvas>`.
  */
 
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, shapeHalfSide } from './graph-model.js';
 
@@ -177,16 +178,11 @@ export function measuredLabelWidth(
   const key = `${font}\0${text}`;
   const cached = labelWidthCache.get(key);
   if (cached !== undefined) {
-    labelWidthCache.delete(key);
-    labelWidthCache.set(key, cached);
+    cacheBounded(labelWidthCache, key, cached, LABEL_WIDTH_CACHE_MAX);
     return cached;
   }
   const width = ctx.measureText(text).width;
-  if (labelWidthCache.size >= LABEL_WIDTH_CACHE_MAX) {
-    const oldest = labelWidthCache.keys().next().value;
-    if (oldest !== undefined) labelWidthCache.delete(oldest);
-  }
-  labelWidthCache.set(key, width);
+  cacheBounded(labelWidthCache, key, width, LABEL_WIDTH_CACHE_MAX);
   return width;
 }
 

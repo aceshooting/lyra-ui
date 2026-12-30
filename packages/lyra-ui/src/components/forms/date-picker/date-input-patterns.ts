@@ -1,3 +1,4 @@
+import { cacheBounded } from '../../../internal/bounded-cache.js';
 import { formatIsoDate } from '../../../internal/calendar-date.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { stripBidiFormattingMarks, type LocaleDateField } from '../../../internal/locale-date.js';
@@ -67,16 +68,11 @@ const MAX_LOCALE_DATE_PATTERNS = 64;
 export function localeDatePatterns(locale: string): LocaleDatePatterns {
   const cached = localeDatePatternCache.get(locale);
   if (cached) {
-    localeDatePatternCache.delete(locale);
-    localeDatePatternCache.set(locale, cached);
+    cacheBounded(localeDatePatternCache, locale, cached, MAX_LOCALE_DATE_PATTERNS);
     return cached;
   }
   const patterns = compileLocaleDatePatterns(locale);
-  if (localeDatePatternCache.size >= MAX_LOCALE_DATE_PATTERNS) {
-    const oldest = localeDatePatternCache.keys().next().value;
-    if (oldest !== undefined) localeDatePatternCache.delete(oldest);
-  }
-  localeDatePatternCache.set(locale, patterns);
+  cacheBounded(localeDatePatternCache, locale, patterns, MAX_LOCALE_DATE_PATTERNS);
   return patterns;
 }
 

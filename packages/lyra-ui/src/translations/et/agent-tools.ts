@@ -160,8 +160,6 @@ const strings: LyraLocaleStrings = {
   spanKindRetriever: 'Otsija',
   spanKindEmbedding: 'Vektoresitus',
   spanKindOther: 'Muu',
-  tokensIn: 'Sisendtokenid',
-  tokensOut: 'Väljundtokenid',
   cost: 'Kulu',
   spanWaterfall: 'Vahemike ajajoon',
   spanStartedAtOffset: 'algas +{value}',
