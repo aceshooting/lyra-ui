@@ -84,6 +84,24 @@ test('validation rejects a recipe that relies on the unstable family directory',
   }
 });
 
+test('validation rejects a recipe that imports only the type of an element it renders', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'lyra-framework-recipe-test-'));
+  try {
+    await cp(new URL('examples/frameworks/', root), workspace, {
+      recursive: true,
+      filter: (path) => !path.includes('node_modules'),
+    });
+    const app = join(workspace, 'react/src/main.tsx');
+    const source = await readFile(app, 'utf8');
+    const registration = "import '@aceshooting/lyra-ui/components/lr-table.js';\n";
+    assert.ok(source.includes(registration));
+    await writeFile(app, source.replace(registration, ''));
+    await assert.rejects(validateFrameworkRecipes(workspace), /react recipe: register lr-table/u);
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
+
 test('validation rejects a Vue property binding that keeps the hyphens in the property name', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'lyra-framework-recipe-test-'));
   try {

@@ -626,9 +626,9 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
 
   /** The part token list for a band or legend row. `::part(segment)[data-selected]` is invalid
    *  CSS, so every state a consumer may need to style has to live in the part name itself. */
-  private segmentPart(base: string, index: number, segment: Readonly<ContextMeterSegment>): string {
+  private segmentPart(base: string, segment: Readonly<ContextMeterSegment>, isSelected: boolean): string {
     return statePart(base, {
-      selected: this.isSelected(index),
+      selected: isSelected,
       empty: this.normalizedSegmentValue(segment) === 0,
       disabled: segment.disabled === true,
     });
@@ -681,7 +681,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
           aria-hidden=${this.interactive ? nothing : 'true'}>
           ${ratios.map(({ segment, value, ratio }, index) => {
             const title = this.segmentTitle(segment, value, ratio);
-            const selected = this.isSelected(index);
+            const selected = this.interactive && this.isSelected(index);
             const color = this.segmentColor(segment);
             const style: StyleInfo = {
               flexBasis: `${(ratio * 100).toFixed(4)}%`,
@@ -693,7 +693,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
             // `withLegend`.
             return this.interactive
               ? html`<button
-                  part=${this.segmentPart('segment', index, segment)}
+                  part=${this.segmentPart('segment', segment, selected)}
                   type="button"
                   data-tone=${segment.tone ?? this.fallbackTone}
                   ?data-empty=${ratio === 0}
@@ -724,7 +724,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       const dashoffset = -cumulative * CIRCUMFERENCE;
       cumulative += ratio;
       const title = this.segmentTitle(segment, value, ratio);
-      const selected = this.isSelected(index);
+      const selected = this.interactive && this.isSelected(index);
       const color = this.segmentColor(segment);
       const pattern = forcedColorsArcPattern(segment.tone ?? this.fallbackTone);
       const arcStyle: StyleInfo = {
@@ -735,7 +735,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       // tab stop and its own Enter/Space handling -- the same shape `<lr-lite-chart>`'s marks use.
       return svg`
         <circle
-          part=${this.interactive ? this.segmentPart('segment', index, segment) : 'segment'}
+          part=${this.interactive ? this.segmentPart('segment', segment, selected) : 'segment'}
           data-tone=${segment.tone ?? this.fallbackTone}
           role=${this.interactive ? 'button' : nothing}
           tabindex=${this.interactive && !segment.disabled ? '0' : nothing}
@@ -788,7 +788,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
       <div part="legend" aria-hidden=${this.interactive ? nothing : 'true'}>
         ${this.effectiveSegments.map((segment, index) => {
           const color = this.segmentColor(segment);
-          const selected = this.isSelected(index);
+          const selected = this.interactive && this.isSelected(index);
           const share = ratios[index]?.ratio ?? 0;
           const swatch = html`<span
             part="legend-swatch"
@@ -813,7 +813,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
               : nothing}`;
           return this.interactive
             ? html`<button
-                part=${this.segmentPart('legend-item', index, segment)}
+                part=${this.segmentPart('legend-item', segment, selected)}
                 type="button"
                 ?disabled=${segment.disabled === true}
                 aria-pressed=${selected ? 'true' : 'false'}

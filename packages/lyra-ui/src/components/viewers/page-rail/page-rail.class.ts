@@ -217,8 +217,12 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   private viewerSnapshotIdentity?: number;
   private viewerSnapshotStatus?: LyraPageViewerStatus;
 
+  private acceptsLegacyEvent(event: Event): boolean {
+    return event.target === this.boundViewer && this.viewerSnapshotStatus === undefined && !this.boundViewer?.pageViewerSnapshot;
+  }
+
   private readonly onViewerLoad = (e: Event): void => {
-    if (this.viewerSnapshotStatus !== undefined || this.boundViewer?.pageViewerSnapshot) return;
+    if (!this.acceptsLegacyEvent(e)) return;
     this.resolvedPageCount = finiteCount(
       (e as CustomEvent<{ pageCount: number }>).detail?.pageCount ?? 0,
       0,
@@ -230,7 +234,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   };
 
   private readonly onViewerPageChange = (e: Event): void => {
-    if (this.viewerSnapshotStatus !== undefined || this.boundViewer?.pageViewerSnapshot) return;
+    if (!this.acceptsLegacyEvent(e)) return;
     const page = (e as CustomEvent<{ page?: unknown } | null | undefined>).detail?.page;
     this.page = finiteInteger(typeof page === 'number' ? page : Number.NaN, this.page, 1);
   };
@@ -782,19 +786,20 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   private renderPageItem = (pageNumber: unknown): TemplateResult => {
     const number = pageNumber as number;
     const numberFormat = getNumberFormat(this.effectiveLocale);
-    const tones = this.pageTones.get(number) ?? [];
-    const count = tones.length;
+    const page = numberFormat.format(number);
+    const tones = this.pageTones.get(number);
+    const count = tones?.length ?? 0;
     const thumbState = this.thumbnailStates.get(number);
     const name =
       count === 0
-        ? this.localize('pageRailPage', undefined, { page: numberFormat.format(number) })
+        ? this.localize('pageRailPage', undefined, { page })
         : this.localize('pageRailPageHighlighted', undefined, {
-            page: numberFormat.format(number),
+            page,
             count: numberFormat.format(count),
             pluralCount: count,
           });
-    const shownTones = tones.slice(0, 3);
-    const overflow = tones.length - shownTones.length;
+    const shownTones = tones?.slice(0, 3);
+    const overflow = count - (shownTones?.length ?? 0);
     const isCurrent = this.safePage === number;
     const isTabStop = this.effectiveRovingPage === number;
     return html`
@@ -808,10 +813,8 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
         @click=${() => this.onPageActivate(number)}
       >
         <span part="thumbnail" ${ref(this.thumbnailRowRef(number))}>
-          ${this.boundViewer
-            ? thumbState === 'unavailable'
-              ? html`<lr-file-icon decorative .strings=${this.strings}></lr-file-icon>`
-              : html`${keyed(
+          ${this.boundViewer && thumbState !== 'unavailable'
+            ? html`${keyed(
                   `${this.thumbnailGeneration}:${number}`,
                   this.boundViewer.renderPageThumbnailToContainer
                     ? html`<div part="thumbnail-target" aria-hidden="true" ${ref(this.thumbnailRef(number))}></div>`
@@ -820,10 +823,10 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
                   style=${styleMap(SKELETON_OVERLAY)}></lr-skeleton>` : nothing}`
             : html`<lr-file-icon decorative .strings=${this.strings}></lr-file-icon>`}
         </span>
-        <span part=${isCurrent ? 'page-number page-number-current' : 'page-number'} aria-hidden="true">${numberFormat.format(number)}</span>
+        <span part=${isCurrent ? 'page-number page-number-current' : 'page-number'} aria-hidden="true">${page}</span>
         ${count > 0
           ? html`<span part="heat" aria-hidden="true">
-              ${shownTones.map((tone) => html`<span part="heat-dot heat-dot-${tone}" data-tone=${tone}></span>`)}
+              ${shownTones?.map((tone) => html`<span part="heat-dot heat-dot-${tone}" data-tone=${tone}></span>`)}
               ${overflow > 0 ? html`<span part=${isCurrent ? 'heat-dot heat-dot-overflow heat-dot-overflow-current' : 'heat-dot heat-dot-overflow'} data-overflow="true">${getNumberFormat(this.effectiveLocale, { signDisplay: 'always' }).format(overflow)}</span>` : nothing}
             </span>`
           : nothing}

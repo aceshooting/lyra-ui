@@ -68,9 +68,11 @@ export function findVirtualRow(list: LyraVirtualList, target: ChatViewportMessag
     const row = [...list.renderedRows, ...list.projectedRows].find(each => isInTranscript([each], target as HTMLElement));
     return row && valid(Number(row.getAttribute('data-row-index')));
   }
-  // The keys of an indexed source can be numbers.
+  // Array keys are compared as text. Only an indexed source can need a numeric lookup.
+  const row = rowOfKey(list, target);
+  if (row !== undefined || Array.isArray(list.source ?? list.items)) return row;
   const number = Number(target);
-  return rowOfKey(list, target) ?? (Number.isFinite(number) && String(number) === target ? rowOfKey(list, number) : undefined);
+  return Number.isFinite(number) && String(number) === target ? rowOfKey(list, number) : undefined;
 }
 
 /** The scroll offset that puts `message` at the start or end edge of `scroller`. */

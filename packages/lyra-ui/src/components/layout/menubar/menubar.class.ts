@@ -116,7 +116,14 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   private readonly typeBuffer = new TypeAheadBuffer(this, foldSearchText);
   private readonly typeAheadLabels: TypeAheadMemo = new WeakMap();
   private focusedItem: LyraMenubarItem | null = null;
+  // Only detaching the focused title can require focus repair on a surviving title.
+  private detachedTitle: HTMLElement | null = null;
   private readonly owner: MenubarItemOwner = {
+    itemDisconnected: item => { if (item === this.focusedItem) this.detachedTitle = item; },
+    itemWillBlur: item => {
+      const focused = this.focusedItem;
+      if (focused === item && activeFocusFromHost(this) === item && this.canHoldStop(focused)) this.focusedItem = null;
+    },
     menuStateChanged: (item, open) => this.menuStateChanged(item as LyraMenubarItem, open),
     itemStateChanged: () => this.syncItemState(),
   };
@@ -148,8 +155,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (next) { this.focusedItem = null; return; }
     queueMicrotask(() => {
       if (this.focusedItem !== item || !item.isConnected || !this.isNavigable(item)) return;
-      const active = activeFocusFromHost(this);
-      if (!active || !composedContains(this, active)) this.focusedItem = null;
+      if (item !== this.detachedTitle && !composedContains(this, activeFocusFromHost(this))) this.focusedItem = null;
     });
   };
 
@@ -168,6 +174,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     this.itemObserver.clear();
     for (const item of this.items) item[menubarItemOwner](null, this.owner);
     this.focusedItem = null;
+    this.detachedTitle = null;
     this.lastExpandedItem = null;
     super.disconnectedCallback();
   }
@@ -205,17 +212,20 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     const assigned = slot.assignedElements({ flatten: true }).filter(
       (element): element is LyraMenubarItem => element.localName === tag('menubar-item'),
     );
-    if (assigned.length === this.items.length && assigned.every((item, index) => item === this.items[index])) return;
     const previous = this.items[this.activeIndex];
+    const moved = previous === this.detachedTitle;
+    this.detachedTitle = null;
+    if (!moved && assigned.length === this.items.length && assigned.every((item, index) => item === this.items[index])) return;
     const oldIndex = this.activeIndex;
-    const heldFocus = !!previous && this.heldFocus(previous);
+    const focused = previous ? activeFocusFromHost(this) : null;
     const assignedItems = new Set(assigned);
     for (const item of this.items) if (!assignedItems.has(item)) item[menubarItemOwner](null, this.owner);
     this.items = assigned;
     for (const item of this.items) item[menubarItemOwner](this.owner);
     this.observeItems();
-    if (previous && assignedItems.has(previous) && this.canHoldStop(previous)) this.setActive(previous);
-    else this.rehome(oldIndex, heldFocus);
+    if (previous && assignedItems.has(previous) && this.canHoldStop(previous)) {
+      this.setActive(previous, moved && this.lostFocus(previous, focused));
+    } else this.rehome(oldIndex, !!previous && this.heldFocus(previous, focused));
     if (this.lastExpandedItem && !assignedItems.has(this.lastExpandedItem)) this.lastExpandedItem = null;
     if (this.expandedItem && !assignedItems.has(this.expandedItem)) this.collapse();
   };
@@ -233,12 +243,12 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (isHtmlElement(active) && composedContains(this, active)) active.blur();
   }
 
-  /** Whether `item` held focus a moment ago: it still contains focus, or focus has dropped to the
-   *  document after this item last took it (see `focusedItem`). */
-  private heldFocus(item: LyraMenubarItem): boolean {
-    const focused = activeFocusFromHost(this);
-    if (focused === item || (!!focused && composedContains(item, focused))) return true;
+  private lostFocus(item: LyraMenubarItem, focused: Element | null): boolean {
     return this.focusedItem === item && (!focused || focused === this.ownerDocument.body);
+  }
+
+  private heldFocus(item: LyraMenubarItem, focused = activeFocusFromHost(this)): boolean {
+    return composedContains(item, focused) || this.lostFocus(item, focused);
   }
 
   private syncItemState(): void {
@@ -295,24 +305,17 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   }
 
   private open(item: LyraMenubarItem, focus: MenuFocusTarget): void {
+    this.claimMenu(item);
+    void item.openMenu(focus);
+  }
+
+  private claimMenu(item: LyraMenubarItem): void {
     const previous = this.expandedItem;
     // Publish the successor before closing the previous menu so its callback cannot collapse it.
     this.expandedItem = item;
     this.lastExpandedItem = item;
     if (previous && previous !== item) void previous.closeMenu();
     this.registerOverlay();
-    void item.openMenu(focus);
-  }
-
-  private carry(item: LyraMenubarItem): void {
-    const previous = this.expandedItem;
-    this.setActive(item, true);
-    if (item.hasMenu && this.isNavigable(item)) {
-      this.expandedItem = item;
-      this.lastExpandedItem = item;
-      if (previous && previous !== item) void previous.closeMenu();
-      void item.openMenu('none');
-    } else this.collapse();
   }
 
   private collapse(): void {
@@ -332,12 +335,8 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
 
   private menuStateChanged(item: LyraMenubarItem, open: boolean): void {
     if (!this.items.includes(item)) return;
-    if (open && item !== this.expandedItem) {
-      const previous = this.expandedItem; this.expandedItem = item;
-      this.lastExpandedItem = item;
-      if (previous) void previous.closeMenu();
-      this.registerOverlay();
-    } else if (!open && item === this.expandedItem) this.collapse();
+    if (open && item !== this.expandedItem) this.claimMenu(item);
+    else if (!open && item === this.expandedItem) this.collapse();
   }
 
   private onDocumentFocus = (): void => {
@@ -345,12 +344,12 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (!active || !composedContains(this, active)) { this.focusedItem = null; this.collapse(); }
   };
 
-  private eventItem(event: Event): { item: LyraMenubarItem; path: EventTarget[]; inMenu: boolean } | undefined {
+  private eventItem(event: Event): { item: LyraMenubarItem; inMenu: boolean } | undefined {
     const path = event.composedPath();
     const item = path.find(target => this.items.includes(target as LyraMenubarItem)) as LyraMenubarItem | undefined;
     if (!item || !this.isNavigable(item)) return;
     const preceding = path.slice(0, path.indexOf(item));
-    return { item, path: preceding, inMenu: preceding.some(node => isHtmlElement(node) && node.localName === tag('menu')) };
+    return { item, inMenu: preceding.some(node => isHtmlElement(node) && node.localName === tag('menu')) };
   }
 
   private onClick = (event: MouseEvent): void => {
@@ -359,18 +358,21 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     const { item } = found; this.setActive(item, true);
     if (!item.hasMenu) { if (this.expandedItem) this.collapse(); return; }
     if (this.expandedItem === item) this.collapse();
-    else if (this.expandedItem) this.carry(item);
-    else this.open(item, 'none');
+    else if (this.isNavigable(item)) this.open(item, 'none');
+    else if (this.expandedItem) this.collapse();
   };
 
   private onPointerOver = (event: PointerEvent): void => {
     if (!this.expandedItem || event.pointerType === 'touch') return;
     const found = this.eventItem(event);
-    if (found && !found.inMenu && found.item.hasMenu && found.item !== this.expandedItem) this.carry(found.item);
+    if (found && !found.inMenu && found.item.hasMenu && found.item !== this.expandedItem) this.move(found.item);
   };
 
   private move(item: LyraMenubarItem): void {
-    if (this.expandedItem) this.carry(item); else this.setActive(item, true);
+    this.setActive(item, true);
+    if (!this.expandedItem) return;
+    if (item.hasMenu && this.isNavigable(item)) this.open(item, 'none');
+    else this.collapse();
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
@@ -383,22 +385,21 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
       if (keyEventOwnedByInnerControl(event, { container: event.target })) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     } else if (event.target !== item || keyEventOwnedByInnerControl(event, { container: item })) return;
-    const navigable = this.items.filter(candidate => this.isNavigable(candidate));
-    if (!navigable.length) return;
-    const index = navigable.indexOf(item);
+    const available = (candidate: LyraMenubarItem) => this.isNavigable(candidate) && this.canHoldStop(candidate);
+    const index = this.items.indexOf(item);
     let next: LyraMenubarItem | undefined;
     const nextIndex = resolveListMove(event, {
-      count: navigable.length,
+      count: this.items.length,
       current: index,
       orientation: 'horizontal',
-      isAvailable: (candidate) => this.canHoldStop(navigable[candidate]!),
+      isAvailable: (candidate) => available(this.items[candidate]!),
       // The titles lay out in the rendered direction, which a `dir` attribute alone may not set.
       // Only the inline arrows need it, so other keys never pay for the style read.
       direction: event.key === 'ArrowLeft' || event.key === 'ArrowRight'
         ? (isRtl(this) ? 'rtl' : 'ltr')
         : this.effectiveDirection,
     });
-    if (nextIndex !== null) next = navigable[nextIndex];
+    if (nextIndex !== null) next = this.items[nextIndex];
     else if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
       const openWithArrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
       if (!item.hasMenu && openWithArrow) return;
@@ -410,14 +411,14 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     } else if (this.typeBuffer.accepts(event)) {
       this.typeBuffer.add(event.key, this.effectiveLocale);
       const match = this.typeBuffer.match(
-        navigable,
+        this.items,
         index,
         (candidate) => candidate.textLabel,
         this.effectiveLocale,
-        (candidate) => this.canHoldStop(candidate),
+        available,
         this.typeAheadLabels,
       );
-      if (match !== null) next = navigable[match];
+      if (match !== null) next = this.items[match];
     }
     if (next) { event.preventDefault(); this.move(next); }
   };

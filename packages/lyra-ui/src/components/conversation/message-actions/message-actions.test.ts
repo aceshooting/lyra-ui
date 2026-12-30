@@ -742,3 +742,21 @@ describe('forwarded feedback detail configuration', () => {
     expect(leaked).to.equal(0);
   });
 });
+
+it('ignores edit and regenerate removed by a capture listener before the click reaches them', async () => {
+  const el = await fixture<LyraMessageActions>(html`
+    <lr-message-actions .controls=${['edit', 'regenerate']}></lr-message-actions>
+  `);
+  const actions: string[] = [];
+  el.addEventListener('lr-edit', () => actions.push('edit'));
+  el.addEventListener('lr-regenerate', () => actions.push('regenerate'));
+  const click = (action: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>(`[part="${action}-button"]`)!.click();
+
+  el.addEventListener('click', () => { el.controls = ['regenerate']; }, { capture: true, once: true });
+  click('edit');
+  click('regenerate');
+  el.addEventListener('click', () => { el.controls = []; }, { capture: true, once: true });
+  click('regenerate');
+  expect(actions).to.deep.equal(['regenerate']);
+});

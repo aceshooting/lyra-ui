@@ -1,27 +1,29 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-flow-minimap.js';
+import '../../lr-flow-canvas.js';
 import type { LyraFlowMinimap } from '../../lr-flow-minimap.js';
 import type { FlowStructureSnapshot } from '../../../internal/flow-types.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
 interface Work {
   snapshot: FlowStructureSnapshot;
-  canvasEl: { readonly: boolean; setViewport(value: unknown): void };
   onViewportPointerDown(event: PointerEvent): void;
   onViewportPointerMove(event: PointerEvent): void;
   onViewportPointerUp(event: PointerEvent): void;
 }
 async function mount() {
-  const minimap = await fixture<LyraFlowMinimap>(html`<lr-flow-minimap></lr-flow-minimap>`);
+  const canvas = await fixture<HTMLElementTagNameMap['lr-flow-canvas']>(html`<lr-flow-canvas id="static-flow" hidden></lr-flow-canvas>`);
+  canvas.registerCompanion = () => () => {};
+  canvas.setViewport = () => {};
+  const minimap = await fixture<LyraFlowMinimap>(html`<lr-flow-minimap for="static-flow"></lr-flow-minimap>`);
   const work = minimap as unknown as Work;
-  work.canvasEl = { readonly: false, setViewport() {} };
   work.snapshot = {
     nodes: Array.from({ length: 1000 }, (_, i) => ({ id: `n${i}`, x: i * 100, y: 0, width: 80, height: 40 })),
     edges: [], viewport: { x: 0, y: 0, zoom: 1, width: 400, height: 300, minZoom: 0.1, maxZoom: 4 }, locked: false,
     orientation: 'horizontal', layerGap: 80, nodeGap: 40,
   };
   await minimap.updateComplete;
-  return { minimap, work };
+  return { minimap, work, canvas };
 }
 
 describe('flow minimap measured work', () => {
@@ -68,10 +70,10 @@ describe('flow minimap measured work', () => {
 
 for (const geometryChange of ['allocation', 'viewBox'] as const) {
 it(`refreshes cached gesture geometry after the minimap ${geometryChange} changes`, async () => {
-  const { minimap, work } = await mount();
+  const { minimap, work, canvas } = await mount();
   minimap.style.cssText = 'width:200px;height:140px';
   let latest = { x: 0, y: 0, zoom: 1 };
-  work.canvasEl.setViewport = value => { latest = value as typeof latest; };
+  canvas.setViewport = value => { latest = value; };
   const hit = minimap.shadowRoot!.querySelector<SVGElement>('[part="viewport-hit-area"]')!;
   const capture = hit.setPointerCapture; hit.setPointerCapture = () => {};
   try {

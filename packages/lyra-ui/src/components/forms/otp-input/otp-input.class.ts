@@ -10,7 +10,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import { FormAssociated, isBarredFromValidation, isEditEcho, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { finiteInteger } from '../../../internal/numbers.js';
@@ -470,15 +470,20 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   }
 
   override set value(next: string | null) {
-    // Controlled inputs may echo the edit while handling lr-input.
-    if (next !== super.value) this.autosubmitToken += 1;
-    this.rawValue = next == null ? '' : String(next);
-    const normalized = this.sanitize(this.rawValue);
-    this.packSegmentValues(normalized);
-    super.value = normalized;
-    // A write that restores the last rendered value (a listener rejecting an edit) is invisible to
-    // the template binding, so the native text follows here rather than on the next render.
-    if (this.control && this.control.value !== normalized) this.control.value = normalized;
+    // The compact value cannot represent gaps. A controlled echo must keep the user's cells and caret.
+    if (isEditEcho(this, next, this.segmentEditPendingChange)) return;
+    this.segmentEditPendingChange = false;
+    const raw = next == null ? '' : String(next);
+    this.writePacked(this.sanitize(raw), raw);
+  }
+
+  private writePacked(value: string, raw = value): void {
+    if (raw !== super.value) this.autosubmitToken += 1;
+    this.rawValue = raw;
+    this.packSegmentValues(value);
+    super.value = value;
+    const control = this.control;
+    if (control && control.value !== value) control.value = value;
   }
 
   /** The reset default uses the same sanitizer when it becomes live; changing it also retires a
@@ -567,11 +572,6 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.writtenCaret = undefined;
   }
 
-  private get filledSegmentCount(): number {
-    if (!Array.isArray(this.segmentValues)) return this.value.length;
-    return this.segmentValues.reduce((count, value) => count + (value ? 1 : 0), 0);
-  }
-
   private normalizedSegmentValues(values = this.segmentValues): string[] {
     return Array.from({ length: this.renderedSegmentCount }, (_, index) => values[index] ?? '');
   }
@@ -604,12 +604,11 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   private publishEdit(previousFilled: number, committed: string, inputType: string, data: string | null, event?: Event): void {
     const count = this.renderedSegmentCount;
     const token = this.autosubmitToken;
-    const completes = previousFilled < count && this.filledSegmentCount === count;
+    const completes = previousFilled < count && committed.length === count;
     if (event?.type === 'input') relayNativeEvent(this, event);
     else dispatchNativeInputEvent(this, { data, inputType });
     this.emit('lr-input', { value: committed });
-    if (!completes || token !== this.autosubmitToken || count !== this.renderedSegmentCount ||
-        this.filledSegmentCount !== count || this.value !== committed) return;
+    if (!completes || token !== this.autosubmitToken || count !== this.renderedSegmentCount || this.value !== committed) return;
     const completeEvent = this.emit('lr-complete', { value: committed }, { cancelable: true });
     if (!this.autosubmit || token !== this.autosubmitToken) return;
     // One task later, not synchronously: `lr-complete` is a real veto point, and a listener that
@@ -619,7 +618,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.autosubmitTimer.schedule(0, () => {
       if (token !== this.autosubmitToken || completeEvent.defaultPrevented) return;
       if (!this.isConnected || !this.autosubmit || isLiveDisabled(this) || this.readonly) return;
-      if (this.value !== committed || count !== this.renderedSegmentCount || this.filledSegmentCount !== count) return;
+      if (this.value !== committed || count !== this.renderedSegmentCount) return;
       this.submitOwningForm();
     });
   }
@@ -628,7 +627,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
    *  listener that rewrites the value or selection keeps the last word. */
   private commitSegmentEdit(values: string[], inputType: string, data: string | null, nextActive: number): void {
     this.autosubmitToken += 1;
-    const previousFilled = this.filledSegmentCount;
+    const previousFilled = this.value.length;
     this.segmentValues = this.normalizedSegmentValues(values);
     const nextValue = this.segmentValues.join('');
     this.rawValue = nextValue;
@@ -774,17 +773,15 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     const selectionDirection = control.selectionDirection!;
     const normalized = this.sanitize(raw);
 
-    this.value = normalized;
-    control.value = normalized;
+    this.segmentEditPendingChange = false;
+    this.writePacked(normalized);
     control.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
     this.syncActiveSegmentFromSelection();
   }
   /** Clear the code (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
   clear(): void {
     if (!this.value || isLiveDisabled(this) || this.readonly) return;
-    this.segmentEditPendingChange = false;
     this.value = '';
-    if (this.control) this.control.value = '';
     dispatchNativeInputEvent(this, { inputType: 'deleteContentBackward' });
     this.emit('lr-input', { value: '' });
     emitValueEvents(this, 'change', { value: '' }, (detail) => this.emit('lr-change', detail));
@@ -884,8 +881,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       if (next !== this.value) {
         // Re-sanitizing is not a value write: a pristine control keeps following its default.
         const { dirty } = this.captureLiveValueCheckpoint();
-        this.value = next;
-        this.restoreLiveValueCheckpoint({ value: this.value, dirty });
+        this.writePacked(next);
+        this.restoreLiveValueCheckpoint({ value: next, dirty });
       } else this.packSegmentValues(next);
     }
     if (
@@ -903,7 +900,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   private syncOtpStates(): void {
     setCustomState(this.internals, 'blank', this.value.length === 0);
     setCustomState(this.internals, '--blank', this.value.length === 0);
-    setCustomState(this.internals, '--filled', this.filledSegmentCount === this.renderedSegmentCount);
+    setCustomState(this.internals, '--filled', this.value.length === this.renderedSegmentCount);
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
     setCustomState(this.internals, 'readonly', this.readonly);
   }
@@ -918,7 +915,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       return;
     }
     const total = this.renderedSegmentCount;
-    const filled = this.filledSegmentCount;
+    const filled = this.value.length;
     const complete = filled === total;
     if (this.required && filled === 0) {
       this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('fieldRequired'));
@@ -953,18 +950,14 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     }
     const raw = (event.target as HTMLInputElement).value;
     const next = this.sanitize(raw);
-    const previousFilled = this.filledSegmentCount;
-    const packed = Array.from({ length: this.renderedSegmentCount }, (_, index) => next[index] ?? '');
-    const layoutChanged = packed.some((value, index) => value !== this.segmentValues[index]);
-    // Keep the real input in step even when sanitizing rejected characters, or the caret walks
-    // past text that was never accepted.
-    if (this.control && this.control.value !== next) this.control.value = next;
-    if (next === this.value && !layoutChanged) {
+    const previousFilled = this.value.length;
+    if (next === this.value && this.segmentValues.every((value, i) => value === (next[i] ?? ''))) {
+      if (raw !== next && this.control) this.control.value = next;
       event.stopImmediatePropagation();
       return;
     }
     this.touched = true;
-    this.value = next;
+    this.writePacked(next);
     // Sanitizing rewrites the native value, which can suppress the platform's own `change`, so the
     // edit is committed by Enter or blur like a fixed-cell edit.
     this.segmentEditPendingChange = true;

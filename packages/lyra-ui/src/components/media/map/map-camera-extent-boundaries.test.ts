@@ -78,6 +78,15 @@ describe('map camera extent extraction boundaries', () => {
     expect(extentToBounds(extent)).to.deep.equal([[1, 2], [5, 6]]);
   });
 
+  it('skips revoked coordinate arrays and retains neighboring positions', () => {
+    const { proxy, revoke } = Proxy.revocable([], {});
+    revoke();
+    const extent = emptyExtent();
+    extendExtentWithGeoJson(extent, { type: 'LineString', coordinates: proxy });
+    extendExtentWithGeoJson(extent, { type: 'MultiPoint', coordinates: [[2, 3], proxy, [4, 5]] });
+    expect(extentToBounds(extent)).to.deep.equal([[2, 3], [4, 5]]);
+  });
+
   it('handles nested and throwing Point coordinate payloads', () => {
     const throwingPointCoords = new Proxy([10, 20], {
       get(target, key, receiver) {

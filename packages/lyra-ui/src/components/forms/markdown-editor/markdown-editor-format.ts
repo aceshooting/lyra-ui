@@ -118,21 +118,16 @@ function formatCode(value: string, start: number, end: number): MarkdownEdit {
 function formatLink(value: string, start: number, end: number): MarkdownEdit {
   const selected = value.slice(start, end);
   const trimmed = selected.trim();
-  if (trimmed !== '' && URL_LIKE.test(trimmed)) {
-    // A URL becomes the destination; the caret lands in the empty link text.
-    const text = `[](${trimmed})`;
-    return { from: start, to: end, text, selectionStart: start + 1, selectionEnd: start + 1 };
-  }
-  const destination = 'https://';
-  // Surrounding whitespace stays outside the brackets, like the inline markers.
+  // Keep surrounding whitespace outside the link, even when the selection is a URL.
   const lead = /^\s*/.exec(selected)![0];
-  const trail = trimmed === '' ? '' : selected.slice(lead.length + trimmed.length);
-  const text = `${lead}[${trimmed}](${destination})${trail}`;
-  if (trimmed === '') {
-    return { from: start, to: end, text, selectionStart: start + lead.length + 1, selectionEnd: start + lead.length + 1 };
-  }
-  const urlStart = start + lead.length + trimmed.length + 3;
-  return { from: start, to: end, text, selectionStart: urlStart, selectionEnd: urlStart + destination.length };
+  const trail = selected.slice(lead.length + trimmed.length);
+  const url = URL_LIKE.test(trimmed);
+  const label = url ? '' : trimmed;
+  const destination = url ? trimmed : 'https://';
+  const text = `${lead}[${label}](${destination})${trail}`;
+  const selectionStart = start + lead.length + (label ? label.length + 3 : 1);
+  const selectionEnd = selectionStart + (label ? destination.length : 0);
+  return { from: start, to: end, text, selectionStart, selectionEnd };
 }
 
 function lineBounds(value: string, start: number, end: number): [number, number] {
@@ -162,8 +157,12 @@ function formatLines(
   let outer = Infinity;
   if (list) for (const line of lines) if (!blank(line)) outer = Math.min(outer, indent(line));
   const nested = (line: string): boolean => list && !blank(line) && indent(line) > outer;
-  const content = lines.filter(line => !blank(line) && !nested(line));
-  const remove = content.length > 0 && content.every(line => pattern.test(line));
+  let remove = false;
+  for (const line of lines) {
+    if (blank(line) || nested(line)) continue;
+    remove = pattern.test(line);
+    if (!remove) break;
+  }
   let counter = 0;
   const next = lines.map((line) => {
     if (nested(line)) return line;
@@ -171,9 +170,8 @@ function formatLines(
     if (blank(line) && lines.length > 1) return action === 'quote' ? '>' : line;
     if (action === 'heading') return HEADING_PREFIX + line.replace(ATX_HEADING, '');
     if (action === 'quote') return `> ${line}`;
-    if (action === 'bulleted-list') return `- ${line.replace(NUMBER_PREFIX, '')}`;
-    counter += 1;
-    return `${counter}. ${line.replace(BULLET_PREFIX, '')}`;
+    const item = line.replace(BULLET_PREFIX.test(line) ? BULLET_PREFIX : NUMBER_PREFIX, '');
+    return action === 'bulleted-list' ? `- ${item}` : `${++counter}. ${item}`;
   });
   const text = next.join('\n');
   if (start === end && lines.length === 1) {

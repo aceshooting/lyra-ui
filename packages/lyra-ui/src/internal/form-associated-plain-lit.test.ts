@@ -52,3 +52,30 @@ it('applies a constraint derived in willUpdate without reentering the update on 
   await field.updateComplete;
   expect([field.pattern, field.updates - before]).to.deep.equal(['x', 1]);
 });
+
+it('relays invalid on plain Lit and lets the form suppress native validation UI', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form></form>`);
+  const field = new PlainField();
+  field.required = true;
+  form.append(field);
+  await field.updateComplete;
+
+  const aliases: Event[] = [];
+  const prevented: boolean[] = [];
+  form.addEventListener('lr-invalid', (event) => {
+    aliases.push(event);
+    event.preventDefault();
+  });
+  field.addEventListener('invalid', (event) => prevented.push(event.defaultPrevented));
+
+  expect(field.checkValidity()).to.equal(false);
+  expect(aliases.length).to.equal(1);
+  expect(aliases[0]?.composed).to.equal(true);
+  expect(prevented).to.deep.equal([true]);
+  expect(field.matches(':state(user-invalid)')).to.equal(false);
+
+  expect(form.reportValidity()).to.equal(false);
+  expect(aliases.length).to.equal(2);
+  expect(prevented).to.deep.equal([true, true]);
+  expect(field.matches(':state(user-invalid)')).to.equal(true);
+});

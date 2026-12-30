@@ -35,7 +35,6 @@ import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahea
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import {
-  buildSelectOptionIndex,
   computeAddedCatalogSelection,
   computeInitialCatalogDecision,
   extractCandidateOptions,
@@ -46,7 +45,6 @@ import {
   resolveSelectOccurrenceSlots,
   resolveSelectOccurrences,
   syncSelectUnknownOptionCache,
-  type SelectOptionIndex,
   type VirtualSelectProjection,
 } from './select-catalog.js';
 import { NO_CUSTOM_TAG } from './select-types.js';
@@ -130,9 +128,8 @@ export class SelectSelectionController {
     this.selectedWrites = new SelectedWriteQueue<LyraOption>((writes) => this.flushSelectedWrites(writes));
   }
 
-  get optionIndex(): SelectOptionIndex {
-    const options = this.bind.options();
-    return this.memo.get('index', [options], () => buildSelectOptionIndex(options));
+  get optionIndex() {
+    return this.memo.index(this.bind.options());
   }
 
   get selectedSlots(): ReadonlyArray<LyraOption | undefined> {
@@ -538,7 +535,7 @@ export class SelectSelectionController {
 
   private flushSelectedWrites(writes: ReadonlyArray<readonly [LyraOption, { selected: boolean; value: string }]>): void {
     if (!this.host.isConnected) return;
-    const members = this.optionIndex.members;
+    const members = this.optionIndex.positions;
     if (!this.host.multiple) {
       const { value, option } = resolveSingleSelectedWrite(
         { value: this.selected[0], option: this.selectedOptions[0] },
@@ -572,7 +569,7 @@ export class SelectSelectionController {
   readonly onOptionChange = (e: Event): void => {
     e.stopPropagation();
     const option = isLyraOptionElement(e.target) ? e.target : e.composedPath().find(isLyraOptionElement);
-    if (isOptionSelectedWrite(e) && isLyraOptionElement(option) && this.optionIndex.members.has(option)) {
+    if (isOptionSelectedWrite(e) && isLyraOptionElement(option) && this.optionIndex.positions.has(option)) {
       markVetoGuardWrite(this.selectionWriteGuard);
       this.valueDirty = true;
       this.restoredStateActive = false;

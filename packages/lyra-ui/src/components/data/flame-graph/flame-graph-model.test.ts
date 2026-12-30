@@ -63,6 +63,26 @@ describe('flame-graph-model', () => {
     expect(view.focusEnd).to.be.greaterThan(view.focusStart);
   });
 
+  it('leaves rounded-to-zero frames out of navigation, search totals and the visible table', () => {
+    const tree = buildFlameTree({
+      name: 'root', value: 1, children: [
+        { id: 'first', name: 'first', value: 0.5 },
+        { id: 'tiny', name: 'tiny', value: 1e-20 },
+        { id: 'last', name: 'last', value: 0.5 },
+      ],
+    }).tree!;
+    const view = buildFlameZoomView(tree, undefined, 'tiny');
+    const first = tree.byId.get('first')!;
+    const tiny = tree.byId.get('tiny')!;
+    const last = tree.byId.get('last')!;
+    expect(tree.frames[tiny]!.start).to.equal(tree.frames[tiny]!.end);
+    expect(hitTestFlameFrame(tree, view, 250, FLAME_ROW_PITCH + 5, 500, 'icicle', false)).to.equal(last);
+    expect(navigateFlameTree(tree, view, first, 'ArrowRight', 'flame', false)).to.equal(last);
+    expect(navigateFlameTree(tree, view, last, 'ArrowRight', 'flame', true)).to.equal(first);
+    expect(view.matchCount).to.equal(0);
+    expect(buildSummaryTableRows(tree, view).rows.map(({ id }) => id)).not.to.include('tiny');
+  });
+
   it('reserves explicit IDs before generating defaults or resolving duplicates', () => {
     const tree = buildFlameTree({
       name: 'root', value: 3, children: [

@@ -141,6 +141,25 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     expect(el.shadowRoot!.querySelector('.reply-banner') === null).to.equal(true);
   });
 
+  it('keeps focus in a non-modal dialog opened by the host during Edit', async () => {
+    const host = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-comment-thread .comments=${THREAD_COMMENTS}></lr-comment-thread>
+        <dialog><input aria-label="Note" /></dialog>
+      </div>
+    `);
+    const thread = host.querySelector('lr-comment-thread')!;
+    const dialog = host.querySelector('dialog')!;
+    const edit = thread.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="edit"]')!;
+    await focusByKeyboard(edit);
+    thread.addEventListener('click', () => dialog.show(), { once: true });
+    edit.click();
+    expect(deepActiveElementIn(document) === dialog.querySelector('input')).to.equal(true);
+    await thread.updateComplete;
+    expect(thread.shadowRoot!.querySelector<HTMLTextAreaElement>('.edit-input')?.value).to.equal(THREAD_COMMENTS[0]!.body);
+    expect(deepActiveElementIn(document) === dialog.querySelector('input')).to.equal(true);
+  });
+
   it('handles inline Edit with live(), Escape cancel focus restoration, Mod+Enter save, and outside-focus preservation', async () => {
     const el = await fixture<LyraCommentThread>(html`
       <div>

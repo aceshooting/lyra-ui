@@ -1,7 +1,7 @@
 import { elementUpdated, expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { withClipboard } from '../../../../test/clipboard.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
-import type { LyraLogCopyDetail, LyraLogEntry, LyraLogSelectDetail, LyraLogViewer } from './log-viewer.class.js';
+import type { LyraLogCopyDetail, LyraLogExportDetail, LyraLogEntry, LyraLogSelectDetail, LyraLogViewer } from './log-viewer.class.js';
 import { extractFieldRows } from './log-viewer-model.js';
 import '../../lr-log-viewer.js';
 
@@ -48,6 +48,19 @@ describe('<lr-log-viewer> controls that can be left out', () => {
     });
     expect(events).to.deep.equal([]);
     expect(has(el, 'export-button', 'copy-button')).to.deep.equal([false, false]);
+  });
+
+  it('reports the same rows in export content and count after query and cap change', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer .entries=${ENTRIES}></lr-log-viewer>`);
+    el.query = 'Started';
+    el.maxEntries = 1;
+    const pending = oneEvent(el, 'lr-export-request');
+    el.addEventListener('lr-export-request', (event) => event.preventDefault(), { once: true });
+    part(el, 'export-button')!.click();
+    const { content, count } = (await pending).detail as LyraLogExportDetail;
+    expect(content).to.equal(el.exportJsonl());
+    expect(content).to.include('"message":"Started"');
+    expect(count).to.equal(1);
   });
 
   it('leaves out the toolbar without taking "/" or clearing a search the application set', async () => {

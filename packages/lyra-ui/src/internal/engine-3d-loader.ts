@@ -1,4 +1,4 @@
-import { devWarnOnce } from './dev-warning.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-warning.js';
 import { createOptionalPeerLoader, hasPeerMethods, type OptionalPeerLoader } from './optional-peer-capabilities.js';
 import { isObjectLike as isPeerObject } from './object-guards.js';
 
@@ -9,7 +9,7 @@ import { isObjectLike as isPeerObject } from './object-guards.js';
  */
 export type Engine3dEntryPoint = 'graph' | 'graph-gl2' | 'points' | 'panorama' | 'model';
 
-/** The engine contract version this library speaks. */
+/** @internal The engine contract version this library speaks. */
 export const ENGINE_3D_CONTRACT = 1;
 
 /** @internal Keyboard modifiers and click count the engine reports with an activation. */
@@ -72,7 +72,7 @@ export interface Engine3dInstance {
   dispose(): void;
 }
 
-/** What every engine entry point exports. */
+/** @internal What every engine entry point exports. */
 export interface Engine3dModule {
   createEngine(): unknown;
 }
@@ -80,7 +80,7 @@ export interface Engine3dModule {
 const REQUIRED_METHODS = ['mount', 'setData', 'setStyle', 'setCamera', 'resize', 'dispose'] as const;
 const OPTIONAL_METHODS = ['setState', 'fit', 'focus', 'pick', 'project', 'positionOf', 'prepareXrPresentation'] as const;
 
-/** Whether a loaded entry point exposes a callable `createEngine`. */
+/** @internal Whether a loaded entry point exposes a callable `createEngine`. */
 export function isEngine3dModule(candidate: unknown): candidate is Engine3dModule {
   return hasPeerMethods(candidate, 'createEngine');
 }
@@ -88,6 +88,7 @@ export function isEngine3dModule(candidate: unknown): candidate is Engine3dModul
 /**
  * The first contract violation of a created engine, or `undefined` when it speaks this library's
  * contract version and every required method (and every present optional one) is callable.
+ * @internal
  */
 export function engine3dContractViolation(candidate: unknown): string | undefined {
   if (!isPeerObject(candidate)) return 'engine object';
@@ -104,8 +105,8 @@ export function engine3dContractViolation(candidate: unknown): string | undefine
 
 export interface Engine3dLoaderOptions {
   readonly entry: Engine3dEntryPoint;
-  /** The requesting element's tag name, from `tag()`, for the development diagnostic. */
-  readonly tag: string;
+  /** The requesting tag, or all possible tags for a loader shared by several components. */
+  readonly tag: string | readonly string[];
   /**
    * Imports the entry point. Each component writes its own literal
    * `() => import('@aceshooting/lyra-3d/<entry>')` so bundlers split it into a lazy chunk and an
@@ -121,7 +122,7 @@ export interface Engine3dLoader extends OptionalPeerLoader<Engine3dModule> {
    * and creates a validated engine. Resolves `null` when the companion is missing, the entry
    * point lacks `createEngine`, creation throws, or the engine speaks another contract version.
    */
-  create(): Promise<Engine3dInstance | null>;
+  create(hostTag?: string): Promise<Engine3dInstance | null>;
 }
 
 /**
@@ -132,18 +133,30 @@ export interface Engine3dLoader extends OptionalPeerLoader<Engine3dModule> {
  */
 export function createEngine3dLoader(options: Engine3dLoaderOptions): Engine3dLoader {
   const specifier = `@aceshooting/lyra-3d/${options.entry}`;
+  const { tag } = options;
+  const multipleHosts = typeof tag !== 'string';
+  const fallback = multipleHosts ? tag.join('> / <') : tag;
+  const warningKey = `lyra-3d-${options.entry}-unavailable`;
+  const unavailable = (host = fallback) =>
+    `<${host}> could not load its optional \`${specifier}\` engine — install it with ` +
+    `\`pnpm add @aceshooting/lyra-3d${options.entry === 'graph-gl2' ? '' : ' three'}\`.`;
   const peer = createOptionalPeerLoader<Engine3dModule>({
     load: options.load,
     isCapability: isEngine3dModule,
-    warningKey: `lyra-3d-${options.entry}-unavailable`,
-    warning:
-      `<${options.tag}> could not load its optional \`${specifier}\` engine — install it with ` +
-      `\`pnpm add @aceshooting/lyra-3d${options.entry === 'graph-gl2' ? '' : ' three'}\`.`,
+    warningKey,
+    warning: unavailable(),
+    sharedDiagnostics: !multipleHosts,
   });
-  const incompatible = () =>
+  // Shared imports report the tag of the requesting component, once it is known.
+  const get = multipleHosts ? async () => {
+    const module = await peer.get();
+    if (DEV_DIAGNOSTICS && !module) devWarnOnce(warningKey, unavailable());
+    return module;
+  } : peer.get;
+  const incompatible = (host = fallback) =>
     devWarnOnce(
       `lyra-3d-${options.entry}-incompatible`,
-      `<${options.tag}> cannot use the installed \`${specifier}\` engine: it does not implement ` +
+      `<${host}> cannot use the installed \`${specifier}\` engine: it does not implement ` +
         `engine contract ${ENGINE_3D_CONTRACT}. Install a matching @aceshooting/lyra-3d version.`,
     );
   let generation = 0;
@@ -152,17 +165,23 @@ export function createEngine3dLoader(options: Engine3dLoaderOptions): Engine3dLo
     peer.clear();
   };
   return {
-    ...peer,
+    loadWith: peer.loadWith,
+    get,
+    load: get,
     clear,
+    reset: clear,
     override(importer) {
       generation += 1;
       peer.override(importer);
     },
     entry: options.entry,
-    async create() {
+    async create(hostTag) {
       const owner = generation;
       const module = await peer.get();
-      if (!module) return null;
+      if (!module) {
+        if (DEV_DIAGNOSTICS && multipleHosts) devWarnOnce(warningKey, unavailable(hostTag));
+        return null;
+      }
       try {
         const engine = module.createEngine();
         if (engine3dContractViolation(engine) === undefined) return engine as Engine3dInstance;
@@ -170,7 +189,7 @@ export function createEngine3dLoader(options: Engine3dLoaderOptions): Engine3dLo
         // A factory or a contract member getter can fail before an engine is usable.
       }
       if (owner === generation) clear();
-      incompatible();
+      incompatible(hostTag);
       return null;
     },
   };

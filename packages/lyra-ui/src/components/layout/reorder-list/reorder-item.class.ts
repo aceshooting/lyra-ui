@@ -19,6 +19,18 @@ export interface LyraReorderItemEventMap {
   'lr-move-request': CustomEvent<{ direction: 'up' | 'down' }>;
 }
 
+const STANDALONE: ReorderOwnerState = Object.freeze({
+  atStart: false,
+  atEnd: false,
+  listDisabled: false,
+  pending: false,
+  busy: false,
+  validIdentity: false,
+  upBlocked: false,
+  downBlocked: false,
+  controlsHidden: false,
+});
+
 function isReorderOwnerState(value: unknown): value is ReorderOwnerState {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Partial<Record<keyof ReorderOwnerState, unknown>>;
@@ -99,17 +111,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
   private readonly moveDownLabelId = nextId('reorder-move-down');
   private readonly itemLabelId = nextId('reorder-item-label');
   private owner: object | null = null;
-  private ownerState: ReorderOwnerState = {
-    atStart: false,
-    atEnd: false,
-    listDisabled: false,
-    pending: false,
-    busy: false,
-    validIdentity: false,
-    upBlocked: false,
-    downBlocked: false,
-    controlsHidden: false,
-  };
+  private ownerState = STANDALONE;
   private readonly contentObserver = new OwnedMutationObserver(this, () => {
     this.contentLabel = undefined;
     this.requestUpdate();
@@ -175,17 +177,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
     if (!isReorderOwnerState(state)) {
       if (this.owner === owner) {
         this.owner = null;
-        this.setOwnerState({
-          atStart: false,
-          atEnd: false,
-          listDisabled: false,
-          pending: false,
-          busy: false,
-          validIdentity: false,
-          upBlocked: false,
-          downBlocked: false,
-          controlsHidden: false,
-        }, true);
+        this.setOwnerState(STANDALONE, true);
       }
       return;
     }
@@ -229,33 +221,15 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
     this.requestUpdate('ownerState', previous);
   }
 
-  private get moveUpDisabled(): boolean {
-    const hasValidIdentity =
-      this.owner === null
-        ? (this.value ?? '').trim().length > 0
-        : this.ownerState.validIdentity;
+  private moveDisabled(direction: 'up' | 'down'): boolean {
+    const { busy, validIdentity, upBlocked, downBlocked } = this.ownerState;
     return (
       this.disabled ||
       this.listDisabled ||
-      this.ownerState.busy ||
+      busy ||
       this.locked ||
-      !hasValidIdentity ||
-      this.ownerState.upBlocked
-    );
-  }
-
-  private get moveDownDisabled(): boolean {
-    const hasValidIdentity =
-      this.owner === null
-        ? (this.value ?? '').trim().length > 0
-        : this.ownerState.validIdentity;
-    return (
-      this.disabled ||
-      this.listDisabled ||
-      this.ownerState.busy ||
-      this.locked ||
-      !hasValidIdentity ||
-      this.ownerState.downBlocked
+      (this.owner === null ? !(this.value ?? '').trim() : !validIdentity) ||
+      (direction === 'up' ? upBlocked : downBlocked)
     );
   }
 
@@ -269,8 +243,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
    *  move controls are composed `<lr-icon-button>`s, which expose `disabled` and `focus()` but are
    *  not `HTMLButtonElement`s; read both structurally. */
   focusMoveButton(direction: 'up' | 'down'): boolean {
-    const disabled = direction === 'up' ? this.moveUpDisabled : this.moveDownDisabled;
-    if (disabled) return false;
+    if (this.moveDisabled(direction)) return false;
     const part = direction === 'up' ? 'move-up-button' : 'move-down-button';
     const button = this.shadowRoot?.querySelector(`[part='${part}']`) as
       | (HTMLElement & { disabled?: boolean })
@@ -346,12 +319,12 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
   }
 
   private onMoveUpClick = (): void => {
-    if (this.moveUpDisabled) return;
+    if (this.moveDisabled('up')) return;
     this.emit('lr-move-request', { direction: 'up' });
   };
 
   private onMoveDownClick = (): void => {
-    if (this.moveDownDisabled) return;
+    if (this.moveDisabled('down')) return;
     this.emit('lr-move-request', { direction: 'down' });
   };
 
@@ -394,7 +367,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
           exportparts="button:move-up-button-control"
           .label=${this.localize('moveUp')}
           aria-labelledby=${`${this.moveUpLabelId} ${this.itemLabelId}`}
-          ?disabled=${this.moveUpDisabled}
+          ?disabled=${this.moveDisabled('up')}
           @click=${this.onMoveUpClick}
         >
           ${chevronIcon()}
@@ -405,7 +378,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
           exportparts="button:move-down-button-control"
           .label=${this.localize('moveDown')}
           aria-labelledby=${`${this.moveDownLabelId} ${this.itemLabelId}`}
-          ?disabled=${this.moveDownDisabled}
+          ?disabled=${this.moveDisabled('down')}
           @click=${this.onMoveDownClick}
         >
           ${chevronIcon()}

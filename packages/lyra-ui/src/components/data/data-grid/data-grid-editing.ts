@@ -253,16 +253,16 @@ export class DataGridEditingController<Row> {
 
   // ---- Eligibility and conversion -------------------------------------------------------------
 
-  private rowsCache?: { readonly data: readonly Row[]; readonly rowKey: unknown; readonly rows: ReadonlyMap<string, Row> };
+  private rowsCache?: { readonly data: readonly Row[]; readonly rowKey: unknown; readonly rows: ReadonlyMap<DataGridKey, Row> };
 
   /** Root rows by typed identity; only these rows are editable (nested tree rows stay read-only). */
-  private get editableRows(): ReadonlyMap<string, Row> {
+  private get editableRows(): ReadonlyMap<DataGridKey, Row> {
     const { data, rowKey } = this.host;
     if (this.rowsCache?.data === data && this.rowsCache.rowKey === rowKey) return this.rowsCache.rows;
-    const rows = new Map<string, Row>();
+    const rows = new Map<DataGridKey, Row>();
     for (const row of data) {
       const key = this.access.rowIdentity(row);
-      if (key !== undefined && !rows.has(this.kit.typedKey(key))) rows.set(this.kit.typedKey(key), row);
+      if (key !== undefined && !rows.has(key)) rows.set(key, row);
     }
     this.rowsCache = { data, rowKey, rows };
     return rows;
@@ -316,7 +316,7 @@ export class DataGridEditingController<Row> {
   private rootRowForKey(key: DataGridKey): Row | undefined {
     const flat = this.access.flatRootRow?.(key);
     if (flat !== undefined) return flat ?? undefined;
-    return this.editableRows.get(this.kit.typedKey(key));
+    return this.editableRows.get(key);
   }
 
   /** Resolve the original key first-wins. A later duplicate can have the same raw key. */

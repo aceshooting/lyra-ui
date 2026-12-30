@@ -1,19 +1,17 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import type { TemplateResult } from 'lit';
 import '../../lr-filter-bar.js';
-import type { LyraFilterBar, LyraFilterBarCheckboxMenuDefinition, LyraFilterBarFieldValue, LyraFilterBarFilterDefinition } from '../../lr-filter-bar.js';
+import type { LyraFilterBar, LyraFilterBarCheckboxMenuDefinition, LyraFilterBarFieldValue } from '../../lr-filter-bar.js';
+import { formatFilterDisplayValue } from './filter-bar-value.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { measureArrayMembership } from '../../../../test/array-membership-cost.js';
 
 type ChoiceRendering = {
-  effectiveLocale: string;
-  displayValueFor(definition: LyraFilterBarFilterDefinition, value: LyraFilterBarFieldValue): string;
   renderCheckboxMenu(definition: LyraFilterBarCheckboxMenuDefinition, value: LyraFilterBarFieldValue, error: string): TemplateResult;
 };
 
-it('resolves a multiple-choice summary with linear option reads in selected order', async () => {
-  const bar = await fixture<LyraFilterBar>(html`<lr-filter-bar></lr-filter-bar>`);
-  const internal = bar as unknown as ChoiceRendering;
+it('resolves a multiple-choice summary with linear option reads in selected order', () => {
+  const locale = 'en-US';
   const values = Array.from({ length: 128 }, (_, index) => `summary-cost-${index}`);
   let reads = 0;
   const definition: LyraFilterBarCheckboxMenuDefinition = {
@@ -24,25 +22,24 @@ it('resolves a multiple-choice summary with linear option reads in selected orde
     })),
   };
   const selected = [...values].reverse();
-  const result = internal.displayValueFor(definition, selected);
-  const expected = getListFormat(internal.effectiveLocale, { style: 'long', type: 'conjunction' })
+  const result = formatFilterDisplayValue(definition, selected, locale);
+  const expected = getListFormat(locale, { style: 'long', type: 'conjunction' })
     .format(values.map((_value, index) => `Choice ${index}`).reverse());
   expect(result).to.equal(expected);
-  expect(reads).to.be.at.most(values.length * 2);
+  expect(reads).to.be.within(values.length, values.length * 2);
 });
 
-it('keeps first option labels, repeated selections and unmatched raw values in summaries', async () => {
-  const bar = await fixture<LyraFilterBar>(html`<lr-filter-bar></lr-filter-bar>`);
-  const internal = bar as unknown as ChoiceRendering;
+it('keeps first option labels, repeated selections and unmatched raw values in summaries', () => {
+  const locale = 'en-US';
   const definition: LyraFilterBarCheckboxMenuDefinition = {
     filterId: 'choices', label: 'Choices', type: 'checkbox-menu',
     options: [{ value: 'same', label: 'First' }, { value: 'same', label: 'Later' }, { value: '', label: 'Empty' }],
   };
-  const expected = getListFormat(internal.effectiveLocale, { style: 'long', type: 'conjunction' })
+  const expected = getListFormat(locale, { style: 'long', type: 'conjunction' })
     .format(['First', 'missing', 'First', 'Empty']);
-  expect(internal.displayValueFor(definition, ['same', 'missing', 'same', ''])).to.equal(expected);
-  expect(internal.displayValueFor(definition, 'same')).to.equal('First');
-  expect(internal.displayValueFor(definition, [])).to.equal('');
+  expect(formatFilterDisplayValue(definition, ['same', 'missing', 'same', ''], locale)).to.equal(expected);
+  expect(formatFilterDisplayValue(definition, 'same', locale)).to.equal('First');
+  expect(formatFilterDisplayValue(definition, [], locale)).to.equal('');
 });
 
 it('projects checkbox-menu selection without searching the selected list per option', async () => {

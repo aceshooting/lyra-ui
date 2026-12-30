@@ -162,13 +162,13 @@ export function computePagedWindowStart(
 
 /** Splits and deduplicates draft candidates against existing values and available capacity. */
 export function partitionDraftCandidates(
-  draft: string,
+  draft: string | readonly string[],
   delimiter: string | null,
   existing: readonly string[],
   allowDuplicates: boolean,
   capacity: number,
 ): { readonly added: string[]; readonly overflow: string[] } {
-  const candidates = splitDelimited(draft, delimiter);
+  const candidates = typeof draft === 'string' ? splitDelimited(draft, delimiter) : draft;
   const seen = allowDuplicates ? null : new Set(existing);
   const added: string[] = [];
   const overflow: string[] = [];
@@ -183,26 +183,4 @@ export function partitionDraftCandidates(
     added.push(token);
   }
   return { added, overflow };
-}
-
-/** Re-validates candidate tokens against live value/limit state after cancelable request events. */
-export function filterLiveAddedTokens(
-  added: readonly string[],
-  existing: readonly string[],
-  allowDuplicates: boolean,
-  maxLimit: number | null,
-): { readonly live: string[]; readonly rejected: string[] } {
-  const live = [...existing];
-  const liveSeen = allowDuplicates ? null : new Set(live);
-  const rejected: string[] = [];
-  for (const token of added) {
-    if (liveSeen?.has(token)) continue;
-    if (maxLimit !== null && live.length >= maxLimit) {
-      rejected.push(token);
-      continue;
-    }
-    liveSeen?.add(token);
-    live.push(token);
-  }
-  return { live, rejected };
 }

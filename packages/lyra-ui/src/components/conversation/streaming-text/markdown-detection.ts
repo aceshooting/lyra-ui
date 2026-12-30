@@ -60,8 +60,7 @@ const WORD = /\w/;
 class MarkdownSignal {
   private readonly edges: Array<Array<readonly [CharacterTest, number]>> = [[]];
   private readonly closures: readonly number[];
-  private readonly accepting: number;
-  private active = 0;
+  readonly accepting: number;
   constructor(atoms: readonly Atom[], readonly start: SignalStart = 'any') {
     const epsilon: number[][] = [[]];
     const addState = (): number => {
@@ -97,11 +96,7 @@ class MarkdownSignal {
     });
     this.accepting = 1 << (this.edges.length - 1);
   }
-  reset(): void {
-    this.active = 0;
-  }
-  step(input: string, lineStart: boolean, wordBoundary: boolean): boolean {
-    let current = this.active;
+  step(current: number, input: string, lineStart: boolean, wordBoundary: boolean): number {
     if (this.start === 'any' || (this.start === 'line' ? lineStart : wordBoundary)) current |= this.closures[0]!;
     let next = 0;
     for (let state = 0; current !== 0; state++, current >>>= 1) {
@@ -110,8 +105,7 @@ class MarkdownSignal {
         if ((next & (1 << target)) === 0 && test(input)) next |= this.closures[target]!;
       }
     }
-    this.active = next;
-    return (next & this.accepting) !== 0;
+    return next;
   }
 }
 function markdownSignals(): MarkdownSignal[] {
@@ -130,35 +124,39 @@ function markdownSignals(): MarkdownSignal[] {
   ];
 }
 
+// Build the transition tables once, on first use. Only the active state masks vary per reply.
+let compiledSignals: readonly MarkdownSignal[] | undefined;
+
 /** Append-only equivalent of looksLikeMarkdown; arbitrary replacements reset the finite state. */
 export class IncrementalMarkdownDetector {
   private source = '';
-  private readonly signals = markdownSignals();
+  private readonly signals = compiledSignals ??= markdownSignals();
+  private readonly active = new Uint32Array(this.signals.length);
   private permanent = false;
   private boundaryPending = false;
-  private previous?: string;
   scannedCodeUnits = 0;
   update(source: string): boolean {
     if (!extendsText(source, this.source)) {
       this.source = '';
-      for (const signal of this.signals) signal.reset();
+      this.active.fill(0);
       this.permanent = false;
       this.boundaryPending = false;
-      this.previous = undefined;
     }
     if (!this.permanent) for (let index = this.source.length; index < source.length; index++) {
       const input = source[index]!; this.scannedCodeUnits++;
       if (this.boundaryPending && !WORD.test(input)) this.permanent = true;
       this.boundaryPending = false;
-      const previous = this.previous;
+      const previous = source[index - 1];
       const lineStart = previous === undefined || LINE_BREAK.test(previous);
       const wordBoundary = previous === undefined || !WORD.test(previous);
       for (let signal = 0; signal < this.signals.length; signal++) {
-        if (!this.signals[signal]!.step(input, lineStart, wordBoundary)) continue;
+        const matcher = this.signals[signal]!;
+        const next = matcher.step(this.active[signal]!, input, lineStart, wordBoundary);
+        this.active[signal] = next;
+        if ((next & matcher.accepting) === 0) continue;
         if (signal === this.signals.length - 1) this.boundaryPending = true;
         else this.permanent = true;
       }
-      this.previous = input;
       if (this.permanent) break;
     }
     this.source = source;

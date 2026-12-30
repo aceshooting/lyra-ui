@@ -1034,6 +1034,16 @@ test('leaves events alone that come from inside the element or from the applicat
   );
 });
 
+test('distinguishes interpolation in an unquoted Svelte value from the next shorthand', (t) => {
+  const findings = usageOf(t, {
+    'field.svelte': '<lr-input id=field-{rowIndex} {labelx}></lr-input>',
+  });
+  assert.deepEqual(
+    findings.map(({ rule, attribute }) => [rule, attribute]),
+    [['unknown-attribute', 'labelx']],
+  );
+});
+
 test('checks bound properties without reporting what the platform or a framework owns', (t) => {
   assert.deepEqual(usageOf(t, {
     'a.ts': 'html`<lr-card .innerHTML=${a} .className=${b} .hidden=${c} .ariaLabel=${d} .onclick=${e}></lr-card>`',

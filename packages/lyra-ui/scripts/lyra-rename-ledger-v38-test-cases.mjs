@@ -659,12 +659,30 @@ test('kept names, re-export lists, removed slots and reported defaults are valid
   assert.match(reference, /gantt\.class\.js#GanttColumn`, `\.\/components\/data`, `\.\/components\/lr-gantt\.js`/);
 });
 
+test('braces inside a value neither supply a default nor bind a renamed attribute', () => {
+  const contract = buildMigrationContract(checkedInventory, {
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  });
+  const source = [
+    '<lr-html-viewer data-template=prefix{links}></lr-html-viewer>',
+    '<lr-action-bar id=item-{escapeClears} escape-clears="false"></lr-action-bar>',
+  ].join('\n');
+  const result = migrateText(source, contract, { file: 'app.html', origin: ORIGIN });
+  assert.equal(result.content, [
+    '<lr-html-viewer data-template=prefix{links} links="off"></lr-html-viewer>',
+    '<lr-action-bar id=item-{escapeClears} without-escape-clears></lr-action-bar>',
+  ].join('\n'));
+  assert.deepEqual(result.warnings, []);
+});
+
 test('inserted streaming defaults preserve the surrounding string and skip split opening tags', () => {
   const contract = buildMigrationContract(checkedInventory, {
     renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
   });
   const tag = '<lr-streaming-text-core streaming></lr-streaming-text-core>';
   const migrate = (input, file = 'app.ts') => migrateText(input, contract, { origin: ORIGIN, file });
+  const literal = '<lr-streaming-text-core data-template=prefix{user.name}></lr-streaming-text-core>';
+  assert.equal(migrate(literal, 'app.html').content, literal);
   for (const [source, quote] of [
     [`const example = "${tag}";`, "'"],
     [`const example = '${tag}';`, '"'],
@@ -759,6 +777,10 @@ test('v38 imports and companion members receive advice, and an edit where the el
     review('app.js', `createLocaleLoader(${loaders});`, ['createLocaleLoader']);
   }
   review('app.js', "// registerLyraLocale('no', messages);\n// import '@aceshooting/lyra-ui/all.js';", []);
+  review('app.html', '<lr-live-chat data-template=prefix{hideHistory}></lr-live-chat>', []);
+  review('app.svelte', '<lr-live-chat data-template=prefix{hideHistory} />', []);
+  review('app.svelte', '<lr-live-chat id=item-{hideHistory} {hideUsage} {...options} />', ['hideUsage', 'lr-live-chat']);
+  review('app.svelte', '<lr-live-chat id=row-{n / 2} {hideUsage} {...options} />', ['hideUsage', 'lr-live-chat']);
   review('app.svelte', '<lr-live-chat {hideHistory} {hideUsage} {showMetrics} />', ['hideHistory', 'hideUsage', 'showMetrics']);
   review('app.svelte', '<lr-docx-editor {readOnly} />', ['readOnly']);
   review('app.svelte', '<lr-live-chat {withoutHistory} {withMetrics} value={hideUsage} />', []);

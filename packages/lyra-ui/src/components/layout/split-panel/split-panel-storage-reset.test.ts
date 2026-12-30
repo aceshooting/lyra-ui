@@ -94,6 +94,39 @@ describe('divider storage and reset', () => {
   });
 
   for (const gesture of ['Enter', 'ArrowRight']) {
+    for (const phase of ['lr-resize-request', 'lr-resize', 'lr-reposition'] as const) {
+      it(`does not save ${gesture} to another view selected during ${phase}`, async () => {
+        const saved = JSON.stringify({ version: 1, primary: null, value: 77 });
+        localStorage.setItem(key, saved);
+        const split = await fixture<LyraSplitPanel>(html`<lr-split-panel default-position="30"
+          style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+        split.position = 60;
+        const events: string[] = [];
+        for (const type of ['lr-resize-change', 'lr-reset'] as const) split.addEventListener(type, () => events.push(type));
+        split.addEventListener(phase, () => { split.storageKey = name; }, { once: true });
+        keydown(split, gesture);
+        expect(split.storageKey).to.equal(name);
+        expect(localStorage.getItem(key)).to.equal(saved);
+        expect(events).to.deep.equal([]);
+      });
+    }
+
+    it(`does not settle ${gesture} across a disconnect during lr-resize`, async () => {
+      const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} default-position="30"
+        style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+      split.position = 60;
+      const events: string[] = [];
+      for (const type of ['lr-resize-change', 'lr-reset'] as const) split.addEventListener(type, () => events.push(type));
+      split.addEventListener('lr-resize', () => {
+        const parent = split.parentNode!;
+        split.remove();
+        if (gesture === 'Enter') parent.appendChild(split);
+      });
+      keydown(split, gesture);
+      expect(events).to.deep.equal([]);
+      expect(localStorage.getItem(key)).to.equal(null);
+    });
+
     it(`leaves a position that an lr-resize listener writes on ${gesture} unreported and unstored`, async () => {
       const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} default-position="30"
         style="inline-size:400px;block-size:100px"></lr-split-panel>`);

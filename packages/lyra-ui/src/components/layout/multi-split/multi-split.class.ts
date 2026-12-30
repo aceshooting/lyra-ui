@@ -583,6 +583,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     emitToggle: (expanded) => { this.emit('lr-toggle', { expanded }); },
   });
   readonly #sizing = new MultiSplitSizingEngine(this, {
+    connectionSerial: () => this.#connectionSerial,
     baseEl: () => this.baseEl,
     getContainerSize: () => this.getContainerSize(),
     persist: () => this.persist(),

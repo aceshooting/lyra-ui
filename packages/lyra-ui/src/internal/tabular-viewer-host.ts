@@ -30,7 +30,7 @@ export function tabularMaxRowColumns(rows: readonly unknown[][]): number {
 
 /** Wraps a large body slice (`rows[offset..]`) as an indexed virtual-list source without copying. */
 export function createLargeTabularIndexedRows(
-  rows: readonly unknown[][],
+  rows: readonly unknown[],
   offset = 0,
 ): TabularIndexedRows | undefined {
   const bodyLength = Math.max(0, rows.length - offset);
@@ -353,13 +353,16 @@ export async function jumpTabularCell(options: {
   return isCurrent();
 }
 
-function readOwnCellRangeAnchor(anchor: unknown): { readonly range: string; readonly sheet?: string } | undefined {
-  if (anchor === null || typeof anchor !== 'object') return undefined;
-  if (readOwnDataValue(anchor, 'kind') !== 'cell-range') return undefined;
+/** Parse jumps and highlights alike. Only a workbook can resolve a sheet name in either form. */
+export function parseTabularAnchor(anchor: unknown, allowSheet = false): ParsedCellRange | null {
+  if (anchor === null || typeof anchor !== 'object' || readOwnDataValue(anchor, 'kind') !== 'cell-range') return null;
   const range = readOwnDataValue(anchor, 'range');
   const sheet = readOwnDataValue(anchor, 'sheet');
-  if (typeof range !== 'string' || (sheet !== undefined && typeof sheet !== 'string')) return undefined;
-  return sheet === undefined ? { range } : { range, sheet };
+  if (typeof range !== 'string' || (sheet !== undefined && typeof sheet !== 'string')) return null;
+  const parsed = parseCellRange(range);
+  if (!parsed || (!allowSheet && (sheet || parsed.sheet))) return null;
+  if (sheet !== undefined) parsed.sheet = sheet;
+  return parsed;
 }
 
 /** Shared `applyAnchor()` dispatcher handling `dataSource` delegation and own `cell-range` parsing. */
@@ -373,11 +376,8 @@ export async function applyTabularCellRangeAnchor(options: {
   onParsed(parsed: ParsedCellRange, sheet: string | undefined): Promise<boolean>;
 }): Promise<boolean> {
   if (options.dataSource !== undefined) return options.provider.revealAnchor(options.anchor, options.wanted);
-  const cellRange = readOwnCellRangeAnchor(options.anchor);
-  if (!cellRange || (!options.allowSheet && cellRange.sheet)) return false;
-  const parsed = parseCellRange(cellRange.range);
-  if (!parsed) return false;
-  return options.onParsed(parsed, cellRange.sheet);
+  const parsed = parseTabularAnchor(options.anchor, options.allowSheet);
+  return parsed ? options.onParsed(parsed, parsed.sheet) : false;
 }
 
 /** Advances or wraps tabular search matches across either `dataSource` or legacy loaded content. */

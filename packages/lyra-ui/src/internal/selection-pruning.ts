@@ -39,6 +39,10 @@ export function pruneOwnedSelection<Key extends string>(
   // Let every subscriber finish the first report before sending the new selection.
   const after = fields[key];
   queueMicrotask(() => {
-    if (host.isConnected && fields[key] === after && rows() === replacement) report(further);
+    if (!host.isConnected || fields[key] !== after) return;
+    const current = rows();
+    // Normalization only removes ids. A refresh that retains them all will not
+    // report again on the next update, so deliver this change with current rows.
+    if (current && (current === replacement || normalize().length === further.length)) report(further);
   });
 }

@@ -399,6 +399,35 @@ describe('lr-condition-builder v9 contract', () => {
     expect(ev.detail.value.conditions[0].value).to.equal('acme');
   });
 
+  it('ignores edits from controls whose condition and group were removed before render', async () => {
+    const value: ConditionBuilderValue = {
+      combinator: 'and',
+      conditions: [],
+      groups: [{
+        id: 'old', combinator: 'and',
+        conditions: [{ id: 'c1', field: 'name', operator: 'contains', value: '' }],
+      }],
+    };
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder max-depth="1" .fields=${FIELDS} .value=${value}></lr-condition-builder>
+    `);
+    await el.updateComplete;
+    const row = conditionRow(el, 0);
+    const combinator = el.shadowRoot!.querySelector<LyraSelect>('[part="group"] [part="combinator"]')!;
+    let edits = 0;
+    el.addEventListener('lr-input', () => { edits++; });
+
+    el.value = { combinator: 'and', conditions: [], groups: [{ id: 'new', combinator: 'and', conditions: [] }] };
+    const replacement = el.value;
+    setAndDispatch(row.querySelector<LyraInput>('[part="value"]')!, 'value', 'late', 'lr-input');
+    setAndDispatch(row.querySelector<LyraSelect>('[part="operator-select"]')!, 'value', 'eq', 'change');
+    setAndDispatch(row.querySelector<LyraSelect>('[part="field-select"]')!, 'value', 'age', 'change');
+    setAndDispatch(combinator, 'value', 'or', 'change');
+    await el.updateComplete;
+    expect(edits).to.equal(0);
+    expect(el.value).to.equal(replacement);
+  });
+
   it('emits exactly one aggregate lr-input for one real nested text keystroke', async () => {
     const value: ConditionBuilderValue = {
       combinator: 'and',

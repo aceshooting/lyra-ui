@@ -1044,12 +1044,13 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   private renderAggregations(chips: readonly Chip[]): TemplateResult | typeof nothing {
     const backed = chips.filter((chip) => chip.measure?.field);
     if (backed.length === 0) return nothing;
+    const counts = new Map<string, number>();
+    for (const { field } of backed) counts.set(field!, (counts.get(field!) ?? 0) + 1);
     return html`<div part="aggregations">${repeat(backed, (chip) => chip.id, (chip) => {
       const measure = chip.measure!;
       const field = measure.field!;
       // Several measures of one field would share a name, so those carry their own label.
-      const shared = backed.filter((entry) => entry.field === field.id).length > 1;
-      const label = shared ? chip.label : this.fieldLabel(field);
+      const label = counts.get(field.id) === 1 ? this.fieldLabel(field) : chip.label;
       const options = field.type === 'number' ? NUMERIC_AGGREGATIONS : TEXT_AGGREGATIONS;
       const choices = options.includes(measure.aggregation) ? options : [measure.aggregation, ...options];
       // The selected attribute sets the server default. The select's live value restores a vetoed choice.
@@ -1088,7 +1089,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     if (!id) return;
     const model = this.model;
     const chips = this.chips(model);
-    const chip = ZONES.flatMap((zone) => chips.get(zone)!).find((entry) => entry.id === id);
+    const all = ZONES.flatMap((zone) => chips.get(zone)!);
+    const chip = all.find((entry) => entry.id === id);
     if (!chip) return;
     const list = chips.get(chip.zone)!;
     const index = list.indexOf(chip);
@@ -1124,10 +1126,10 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
         this.proposeMove(model, chip, 'fields', 0);
         return;
       case 'Home':
-        next = ZONES.flatMap((zone) => chips.get(zone)!)[0];
+        next = all[0];
         break;
       case 'End':
-        next = ZONES.flatMap((zone) => chips.get(zone)!).at(-1);
+        next = all.at(-1);
         break;
       case 'ArrowUp':
       case 'ArrowDown': {
@@ -1169,26 +1171,19 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     const measures = model.configuredMeasures.map((measure) => measure.source!);
     const insert = <T>(list: T[], value: T): void => { list.splice(Math.max(0, Math.min(index, list.length)), 0, value); };
     let moved: { zone: LyraPivotZone; id: string } | null = null;
+    const field = chip.field;
     if (chip.measure) {
       const source = chip.measure.source!;
-      const at = measures.indexOf(source);
-      measures.splice(at, 1);
+      measures.splice(measures.indexOf(source), 1);
       if (zone === 'values') {
         insert(measures, source);
-        // The admitted id: a caller's object may no longer be readable.
-        moved = { zone, id: `v:${chip.measure.id}` };
-      } else if (zone === 'rows' || zone === 'columns') {
-        const field = chip.measure.field?.id;
-        if (field === undefined) return;
-        for (const list of [rows, columns]) {
-          const existing = list.indexOf(field);
-          if (existing >= 0) list.splice(existing, 1);
-        }
-        insert(zone === 'rows' ? rows : columns, field);
-        moved = { zone, id: `${zone === 'rows' ? 'r' : 'c'}:${field}` };
+        moved = { zone, id: chip.id };
       }
-    } else {
-      const field = chip.field!;
+    }
+    // A measure can share its field with a dimension. Only moving it onto an axis
+    // should displace that dimension.
+    if (!chip.measure || zone === 'rows' || zone === 'columns') {
+      if (field === undefined) return;
       for (const list of [rows, columns]) {
         const existing = list.indexOf(field);
         if (existing >= 0) list.splice(existing, 1);
@@ -1197,8 +1192,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
         insert(zone === 'rows' ? rows : columns, field);
         moved = { zone, id: `${zone === 'rows' ? 'r' : 'c'}:${field}` };
       } else if (zone === 'values') {
-        const info = model.fields.get(field)!;
-        const aggregation: LyraPivotAggregation = info.type === 'number' ? 'sum' : 'count';
+        const aggregation = model.fields.get(field)!.type === 'number' ? 'sum' : 'count';
         const measure: LyraPivotMeasure = Object.freeze({ id: this.uniqueMeasureId(model, `${field}:${aggregation}`), field, aggregation });
         insert(measures, measure);
         moved = { zone, id: `v:${measure.id}` };
@@ -1225,6 +1219,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     const source = measure.source;
     if (!source || !Object.hasOwn(AGGREGATION_LABEL_KEYS, value) || value === measure.aggregation) return;
     const model = this.model;
+    const chip = this.chipAt(model, `v:${measure.id}`);
+    if (chip?.measure?.source !== source) return;
     const aggregation = value as LyraPivotAggregation;
     let own: Partial<LyraPivotMeasure> = {};
     try {
@@ -1240,8 +1236,6 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       ...(measure.format && { format: measure.format }),
     });
     const measures = model.configuredMeasures.map((entry) => (entry.source === source ? updated : entry.source!));
-    const chip = this.chipAt(model, `v:${measure.id}`);
-    if (!chip) return;
     this.commitConfig(Object.freeze({
       rows: Object.freeze(model.rowFields.map((field) => field.id)),
       columns: Object.freeze(model.columnFields.map((field) => field.id)),
@@ -1257,6 +1251,14 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     const sortBefore = this.sort;
     const generation = ++this.configGeneration;
     const previous = this.model;
+    let bySource: Map<LyraPivotMeasure, PivotMeasureInfo> | undefined;
+    const admitted = (source: LyraPivotMeasure): PivotMeasureInfo | undefined => {
+      if (!bySource) {
+        bySource = new Map();
+        for (const info of previous.configuredMeasures) bySource.set(info.source!, info);
+      }
+      return bySource.get(source);
+    };
     const position = this.chips(previous).get(chip.zone)!.findIndex((entry) => entry.id === chip.id);
     let committed = false;
     requestThenCommit({
@@ -1272,7 +1274,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
         // A sort on a measure this change removed has nothing left to order by. Ids are the admitted
         // ones where the table knows the measure, so a caller getter is not read again.
         const idOf = (entry: LyraPivotMeasure): unknown =>
-          previous.configuredMeasures.find((info) => info.source === entry)?.id ?? readKey(entry, 'id');
+          admitted(entry)?.id ?? readKey(entry, 'id');
         const unsorted = previous.sort !== null && this.sort === sortBefore &&
           !detail.measures.some((entry) => idOf(entry) === previous.sort!.measure);
         if (unsorted) this.sort = null;
@@ -1291,7 +1293,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
           const proposed = detail.measures[index]!;
           if (entry === proposed) return true;
           // Admitted values again, so an unreadable proposal never equals an unreadable entry.
-          const info = previous.configuredMeasures.find((measure) => measure.source === proposed);
+          const info = admitted(proposed);
           const { id, aggregation, field } = info ? { ...info, field: info.field?.id } : proposed;
           return readKey(entry, 'id') === id && readKey(entry, 'aggregation') === aggregation && readKey(entry, 'field') === field;
         });

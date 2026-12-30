@@ -344,6 +344,21 @@ describe('<lr-masonry>', () => {
     expect(detached.isConnected).to.be.false;
   });
 
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`places cards by the ${dir} container even when a card has its own direction`, async () => {
+      const el = await fixture<LyraMasonry>(html`
+        <lr-masonry dir=${dir} columns="2" gap="10px" style="inline-size: 310px;">
+          <div dir=${dir === 'ltr' ? 'rtl' : 'ltr'}>First</div>
+          <div>Second</div>
+        </lr-masonry>
+      `);
+      el.relayout();
+      const left = el.getBoundingClientRect().left;
+      const offsets = [...el.children].map(card => Math.round(card.getBoundingClientRect().left - left));
+      expect(offsets).to.deep.equal(dir === 'ltr' ? [0, 160] : [160, 0]);
+    });
+  }
+
   it('mirrors column order under RTL and reflows automatically when ancestor dir changes', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`
       <div dir="rtl" style="inline-size: 620px;">

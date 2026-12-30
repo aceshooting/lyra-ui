@@ -26,7 +26,7 @@ import {
   targetCollapsedPanelIds,
   type LyraMultiSplitPanelCollapseChangeDetail,
 } from './multi-split-panel-layout.js';
-import { KEYBOARD_STEP } from './multi-split-resize.js';
+import { KEYBOARD_STEP, samePanelSizes } from './multi-split-resize.js';
 
 export interface MultiSplitSizingElement extends HTMLElement {
   readonly orientation: LyraOrientation;
@@ -41,6 +41,7 @@ export interface MultiSplitSizingElement extends HTMLElement {
 }
 
 export interface MultiSplitSizingHooks {
+  readonly connectionSerial: () => number;
   readonly baseEl: () => HTMLElement | undefined;
   readonly getContainerSize: () => number;
   readonly persist: () => void;
@@ -446,14 +447,19 @@ export class MultiSplitSizingEngine {
     );
   }
 
-  requestResize(next: number[], commit: boolean, index: number): boolean {
-    if (
-      next.length === this.host.sizes.length &&
-      next.every((size, i) => Math.abs(size - this.host.sizes[i]!) <= 1e-9)
-    ) {
+  #sameView(connection: number, storageKey?: string): boolean {
+    if (this.host.storageKey !== storageKey) {
+      this.hooks.endDragGestures();
       return false;
     }
+    return this.host.isConnected && this.hooks.connectionSerial() === connection;
+  }
+
+  requestResize(next: number[], commit: boolean, index: number): boolean {
     const before = this.host.sizes;
+    if (samePanelSizes(next, before)) return false;
+    const connection = this.hooks.connectionSerial();
+    const storageKey = this.host.storageKey;
     const constraints = this.host.panelConstraints;
     const minimum = this.host.min;
     const collapsed = this.host.collapsedPanels;
@@ -463,8 +469,8 @@ export class MultiSplitSizingEngine {
     const direction = this.hooks.effectiveDirection();
     const request = this.hooks.emitResizeRequest([...next]);
     if (
+      !this.#sameView(connection, storageKey) ||
       request.defaultPrevented ||
-      !this.host.isConnected ||
       this.host.sizes !== before ||
       this.host.panelConstraints !== constraints ||
       this.host.min !== minimum ||
@@ -480,7 +486,9 @@ export class MultiSplitSizingEngine {
       return false;
     }
     this.host.sizes = next;
-    this.hooks.emitResize([...this.host.sizes]);
+    const accepted = this.host.sizes;
+    this.hooks.emitResize([...accepted]);
+    if (!this.#sameView(connection, storageKey) || !samePanelSizes(accepted, this.host.sizes)) return false;
     if (commit) this.settle();
     return true;
   }

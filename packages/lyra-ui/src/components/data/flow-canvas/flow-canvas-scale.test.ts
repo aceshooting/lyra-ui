@@ -153,3 +153,20 @@ it('looks up the focused node without scanning the model on each focus request',
     Array.prototype.find = original;
   }
 });
+
+it('reuses the complete ordered scene across cursor moves when everything is visible', async () => {
+  const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas style="width:800px;height:400px"
+    .nodes=${[{ id: 'b', position: { x: 300, y: 0 } }, { id: 'a', position: { x: 0, y: 0 } }]}
+    .edges=${[{ id: 'ab', source: 'a', target: 'b' }]}></lr-flow-canvas>`);
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  canvas.setViewport({ x: 0, y: 0, zoom: 1 });
+  await canvas.updateComplete;
+  const work = canvas as unknown as { activeItemIndex: number; model: { renderedNodes: unknown; renderedEdges: unknown } };
+  const { renderedNodes, renderedEdges } = work.model;
+  work.activeItemIndex = 1;
+  await canvas.updateComplete;
+  expect(Array.from(canvas.shadowRoot!.querySelectorAll('[data-node-id]'), el => el.getAttribute('data-node-id')))
+    .to.deep.equal(['b', 'a']);
+  expect(work.model.renderedNodes === renderedNodes).to.equal(true);
+  expect(work.model.renderedEdges === renderedEdges).to.equal(true);
+});

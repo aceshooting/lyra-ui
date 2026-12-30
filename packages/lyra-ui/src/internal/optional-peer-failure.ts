@@ -15,7 +15,12 @@ const UNRESOLVED_MODULE =
  */
 export function classifyOptionalPeerImportError(error: unknown): OptionalPeerFailure {
   if (typeof error !== 'object' || error === null) return 'failed';
-  const { code, message } = error as { code?: unknown; message?: unknown };
-  if (typeof code === 'string' && MODULE_NOT_FOUND_CODES.has(code)) return 'missing';
-  return typeof message === 'string' && UNRESOLVED_MODULE.test(message) ? 'missing' : 'failed';
+  try {
+    const { code, message } = error as { code?: unknown; message?: unknown };
+    if (typeof code === 'string' && MODULE_NOT_FOUND_CODES.has(code)) return 'missing';
+    return typeof message === 'string' && UNRESOLVED_MODULE.test(message) ? 'missing' : 'failed';
+  } catch {
+    // An unreadable rejection reason still represents a failed import.
+    return 'failed';
+  }
 }

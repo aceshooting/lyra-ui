@@ -3,6 +3,7 @@ import { FormControlController } from './form-control-controller.js';
 import { reflectAttribute, reflectFormName } from './form-control-controller-core.js';
 import type { ComplexAttributeConverter, LitElement, PropertyValues } from 'lit';
 import { FLAG_IN_PERFORM, type LyraElement, type LyraEventMap } from './lyra-element.js';
+import { createLyraEvent } from './lyra-event.js';
 import { noteWrite, writeDefault } from './early-property-writes.js';
 import { LYRA_DEFAULT_fieldRequired } from './default-strings/shared.generated.js';
 import { resolveLyraString } from './localization-runtime.js';
@@ -678,9 +679,16 @@ export function FormAssociated<
       super(...args);
       const markInteracted = (): void => this.setInteracted(true);
       this.validityController = new FormControlController(this, {
-        invalid: () => (this as unknown as {
-          emit(name: string, detail?: null, options?: { cancelable: true }): CustomEvent<null>;
-        }).emit('lr-invalid', null, { cancelable: true }),
+        invalid: (init) => {
+          const host = this as unknown as {
+            emit?(name: string, detail: null, options: { cancelable: true }): CustomEvent<null>;
+          };
+          if (typeof host.emit === 'function') return host.emit('lr-invalid', null, init);
+          // A plain LitElement has no Lyra emitter. Keep the same event brand and veto semantics.
+          const event = createLyraEvent(this.ownerDocument.defaultView?.CustomEvent ?? CustomEvent, 'lr-invalid', null, init);
+          this.dispatchEvent(event);
+          return event;
+        },
         interacted: () => {
           markInteracted();
           this.onInvalidInteraction();

@@ -1,3 +1,4 @@
+import { withClipboard } from '../../../../test/clipboard.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { captureDeprecationWarnings, expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -356,6 +357,28 @@ describe('<lr-diagram-viewer> interactions, a11y, theming & RTL', () => {
       expect([el.withSource, el.showSource]).to.deep.equal([false, false]);
     });
     expect(aliasWarnings).to.have.length(1);
+  });
+
+  it('returns only the outcome of the current copy when a previous write finishes later', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>`);
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    await withClipboard({ writeText: (text: string) => text === FLOW_CODE ? pending : Promise.resolve() }, async () => {
+      const first = el.copySource();
+      el.code = 'flowchart TD\nA --> B';
+      const second = await el.copySource();
+      finish();
+      expect(await first).to.equal(undefined);
+      expect(second).to.deep.equal({ ok: true, text: el.code });
+    });
+  });
+
+  it('returns the copy outcome even when a listener stops event delivery', async () => {
+    const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer .code=${FLOW_CODE}></lr-diagram-viewer>`);
+    el.addEventListener('lr-copy', event => event.stopImmediatePropagation());
+    await withClipboard({ writeText: () => Promise.resolve() }, async () => {
+      expect(await el.copySource()).to.deep.equal({ ok: true, text: FLOW_CODE });
+    });
   });
 
   it('copies diagram source and reports both clipboard success and clipboard failure outcomes', async () => {

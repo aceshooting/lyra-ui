@@ -139,7 +139,6 @@ type PendingSubmissionSettlement = 'finalize' | 'revert';
 interface PendingMessageFeedbackSubmission {
   readonly kind: 'submit' | 'withdraw';
   readonly submissionId: string;
-  readonly sequence: number;
   readonly lifecycleGeneration: number;
   readonly rating: MessageFeedbackValue;
   readonly detail: MessageFeedbackDetailConfiguration | undefined;
@@ -293,14 +292,6 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     installServerControlSupport();
   }
 
-  private emitFeedbackSubmitRequest(detail: LyraMessageFeedbackEventMap['lr-feedback-submit-request']['detail']): CustomEvent {
-    const request = this.emit('lr-feedback-submit-request', Object.freeze(detail), { cancelable: true });
-    return request;
-  }
-
-  private emitFeedbackWithdrawRequest(detail: LyraMessageFeedbackEventMap['lr-feedback-withdraw-request']['detail']): CustomEvent {
-    return this.emit('lr-feedback-withdraw-request', Object.freeze(detail), { cancelable: true });
-  }
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['detail', 'detailByRating', 'reasonIds']);
@@ -425,9 +416,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   private reasonDraftDirty = false;
   private readonly detailProjections = new WeakMap<object, FeedbackDetailProjection>();
   private pendingInternalRating: { rating: MessageFeedbackValue } | undefined;
-  private submissionSequence = 0;
   private submissionCount = 0;
-  private legacyNoArgumentSettlementInvalidated = false;
   private lifecycleGeneration = 0;
   private focusGeneration = 0;
   private settingPending = false;
@@ -748,73 +737,36 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   }
 
   private activateThumb(next: MessageFeedbackRating): void {
-    if (this.disabled || this.pending) return;
+    if (this.submissionRequestDispatching || this.disabled || this.pending) return;
     const previousRating = this.rating;
     const previousPanelOpen = this.panelOpen;
-    const previousReasonIds = [...this.selectedReasonIds];
-    const previousReasonDraftDirty = this.reasonDraftDirty;
-    const previousCommentDraft = this.commentDraft;
-    if (this.rating === next) {
-      if (this.panelOpen) {
-        if (this.withdrawable) {
-          this.requestWithdraw();
-          return;
-        }
-        this.setRatingFromInteraction(null);
-        this.panelOpen = false;
-        this.reasonDraftDirty = true;
-        this.selectedReasonIds = [];
-        this.commentDraft = '';
-        this.emit('lr-feedback-change', { rating: null });
-        if (!this.feedbackIsCurrent(null)) return;
-        this.requestSubmission(
-          { rating: null, reasonIds: [], comment: '', ...this.submitStage('rating') },
-          previousRating,
-          true,
-          previousReasonIds,
-          previousReasonDraftDirty,
-          previousCommentDraft,
-        );
-        return;
-      }
-      if (this.expands(next)) {
-        // Panel was closed (Escape, or a prior submit) without clearing `rating` -- re-open it
-        // showing whatever draft survived. Nothing about `rating` changed, so no change event.
-        this.panelOpen = true;
-        return;
-      }
-      if (this.withdrawable) {
-        this.requestWithdraw();
-        return;
-      }
-      this.setRatingFromInteraction(null);
-      this.reasonDraftDirty = true;
-      this.selectedReasonIds = [];
-      this.commentDraft = '';
-      this.emit('lr-feedback-change', { rating: null });
-      if (!this.feedbackIsCurrent(null)) return;
-      this.requestSubmission(
-        { rating: null, reasonIds: [], comment: '', ...this.submitStage('rating') },
-        previousRating,
-        false,
-        previousReasonIds,
-        previousReasonDraftDirty,
-        previousCommentDraft,
-      );
+    const clearing = previousRating === next;
+    if (clearing && !previousPanelOpen && this.expands(next)) {
+      // Reopen the surviving draft without reporting a rating change.
+      this.panelOpen = true;
       return;
     }
-    if (!this.keepComment) {
+    if (clearing && this.withdrawable) {
+      this.requestSubmission({ rating: next });
+      return;
+    }
+
+    const previousReasonIds = this.selectedReasonIds;
+    const previousReasonDraftDirty = this.reasonDraftDirty;
+    const previousCommentDraft = this.commentDraft;
+    if (clearing || !this.keepComment) {
       this.reasonDraftDirty = true;
       this.selectedReasonIds = [];
       this.commentDraft = '';
     }
-    this.setRatingFromInteraction(next);
-    this.panelOpen = this.expands(next);
+    const rating = clearing ? null : next;
+    this.setRatingFromInteraction(rating);
+    this.panelOpen = !clearing && this.expands(next);
     if (this.keepComment && this.panelOpen) this.reconcileReasons();
-    this.emit('lr-feedback-change', { rating: next });
-    if ((!this.panelOpen || this.immediateRating) && this.feedbackIsCurrent(next)) {
+    this.emit('lr-feedback-change', { rating });
+    if ((clearing || !this.panelOpen || this.immediateRating) && this.feedbackIsCurrent(rating)) {
       this.requestSubmission(
-        { rating: next, reasonIds: [], comment: '', ...this.submitStage('rating') },
+        { rating, reasonIds: [], comment: '', ...this.submitStage('rating') },
         previousRating,
         previousPanelOpen,
         previousReasonIds,
@@ -954,7 +906,6 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     if (this.dispatchingSubmission === transaction) {
       this.dispatchingSubmission = undefined;
     }
-    this.legacyNoArgumentSettlementInvalidated = true;
     this.focusGeneration += 1;
     this.setPending(false);
   }
@@ -976,16 +927,6 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     }
     if (this.pendingSubmission === transaction) this.invalidatePendingSubmission();
     return false;
-  }
-
-  private canSettleWithoutSubmissionId(
-    transaction: PendingMessageFeedbackSubmission,
-  ): boolean {
-    return (
-      !this.legacyNoArgumentSettlementInvalidated &&
-      this.submissionCount === 1 &&
-      transaction.sequence === 1
-    );
   }
 
   private scheduleSettlementFocus(
@@ -1023,7 +964,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     const transaction = this.pendingSubmission;
     if (!transaction || !this.isCurrentPendingSubmission(transaction)) return false;
     if (submissionId === undefined) {
-      if (!this.canSettleWithoutSubmissionId(transaction)) return false;
+      if (this.submissionCount !== 1) return false;
     } else if (submissionId !== transaction.submissionId) {
       return false;
     }
@@ -1045,7 +986,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   ): void {
     if (!this.isCurrentPendingSubmission(transaction)) return;
     // Never the dispatching transaction: settlements arriving during dispatch are only recorded,
-    // and both request paths release it before committing.
+    // and the request releases it before committing.
     this.pendingSubmission = undefined;
     this.setPending(false);
     if (settlement === 'finalize') {
@@ -1089,31 +1030,31 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
 
   private submissionRequestDispatching = false;
   private requestSubmission(
-    detail: Omit<MessageFeedbackSubmitDetail, 'submissionId'>,
-    previousRating: MessageFeedbackValue,
-    panelWasOpen: boolean,
-    previousReasonIds: readonly string[],
-    previousReasonDraftDirty: boolean,
-    previousCommentDraft: string,
+    detail: Omit<MessageFeedbackSubmitDetail, 'submissionId'> | Omit<MessageFeedbackWithdrawDetail, 'submissionId'>,
+    previousRating = this.rating,
+    panelWasOpen = this.panelOpen,
+    previousReasonIds = this.selectedReasonIds,
+    previousReasonDraftDirty = this.reasonDraftDirty,
+    previousCommentDraft = this.commentDraft,
   ): void {
     if (this.submissionRequestDispatching) return;
     this.submissionRequestDispatching = true;
     try {
       this.focusGeneration += 1;
-      const sequence = ++this.submissionSequence;
+      const submissionId = nextId('message-feedback-submission');
+      const submitting = 'reasonIds' in detail;
       this.submissionCount += 1;
       const transaction: PendingMessageFeedbackSubmission = {
-        kind: 'submit',
-        submissionId: nextId('message-feedback-submission'),
-        sequence,
+        kind: submitting ? 'submit' : 'withdraw',
+        submissionId,
         lifecycleGeneration: this.lifecycleGeneration,
         rating: this.rating,
         detail: this.detail,
         detailByRating: this.detailByRating,
         detailFor: this.detailFor,
-        keepsPanel: detail.stage === 'rating' && this.panelOpen,
+        keepsPanel: submitting && detail.stage === 'rating' && this.panelOpen,
         previousRating,
-        previousReasonIds: [...previousReasonIds],
+        previousReasonIds,
         previousReasonDraftDirty,
         previousCommentDraft,
         panelWasOpen,
@@ -1122,58 +1063,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       this.pendingSubmission = transaction;
       this.setPending(true);
       this.dispatchingSubmission = transaction;
-      const event = this.emitFeedbackSubmitRequest({ ...detail, submissionId: transaction.submissionId });
-      if (this.dispatchingSubmission === transaction) {
-        this.dispatchingSubmission = undefined;
-      }
-      if (!this.isCurrentPendingSubmission(transaction)) return;
-      if (transaction.settlement) {
-        this.commitSettlement(transaction, transaction.settlement);
-        return;
-      }
-      if (!event.defaultPrevented) this.commitSettlement(transaction, 'finalize');
-    } finally {
-      this.submissionRequestDispatching = false;
-    }
-  }
-
-  private requestWithdraw(): void {
-    if (this.submissionRequestDispatching || this.disabled || this.pending || !this.withdrawable || !this.rating) {
-      return;
-    }
-    const activeRating = this.rating;
-    const panelWasOpen = this.panelOpen;
-    const previousReasonIds = [...this.selectedReasonIds];
-    const previousReasonDraftDirty = this.reasonDraftDirty;
-    const previousCommentDraft = this.commentDraft;
-    this.submissionRequestDispatching = true;
-    try {
-      this.focusGeneration += 1;
-      const sequence = ++this.submissionSequence;
-      this.submissionCount += 1;
-      const transaction: PendingMessageFeedbackSubmission = {
-        kind: 'withdraw',
-        submissionId: nextId('message-feedback-submission'),
-        sequence,
-        lifecycleGeneration: this.lifecycleGeneration,
-        rating: activeRating,
-        detail: this.detail,
-        detailByRating: this.detailByRating,
-        detailFor: this.detailFor,
-        keepsPanel: false,
-        previousRating: activeRating,
-        previousReasonIds,
-        previousReasonDraftDirty,
-        previousCommentDraft,
-        panelWasOpen,
-      };
-      this.pendingSubmission = transaction;
-      this.setPending(true);
-      this.dispatchingSubmission = transaction;
-      const event = this.emitFeedbackWithdrawRequest({
-        rating: activeRating,
-        submissionId: transaction.submissionId,
-      });
+      const event = submitting
+        ? this.emit('lr-feedback-submit-request', Object.freeze({ ...detail, submissionId }), { cancelable: true })
+        : this.emit('lr-feedback-withdraw-request', Object.freeze({ ...detail, submissionId }), { cancelable: true });
       if (this.dispatchingSubmission === transaction) {
         this.dispatchingSubmission = undefined;
       }
@@ -1189,7 +1081,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   }
 
   private onWithdraw = (): void => {
-    this.requestWithdraw();
+    if (this.disabled || this.pending || !this.withdrawable || !this.rating) return;
+    this.requestSubmission({ rating: this.rating });
   };
 
   private onSubmit = (): void => {
@@ -1200,20 +1093,12 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       return;
     }
     this.reconcileReasons();
-    const reasonIds = [...this.selectedReasonIds];
-    this.requestSubmission(
-      {
-        rating: this.rating,
-        reasonIds,
-        comment: this.detailCommentable ? this.commentDraft.trim() : '',
-        ...this.submitStage('details'),
-      },
-      this.rating,
-      true,
-      reasonIds,
-      this.reasonDraftDirty,
-      this.commentDraft,
-    );
+    this.requestSubmission({
+      rating: this.rating,
+      reasonIds: [...this.selectedReasonIds],
+      comment: this.detailCommentable ? this.commentDraft.trim() : '',
+      ...this.submitStage('details'),
+    });
   };
 
   private renderThumb(direction: MessageFeedbackRating, hasError: boolean): TemplateResult {

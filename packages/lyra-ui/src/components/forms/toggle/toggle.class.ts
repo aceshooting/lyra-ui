@@ -229,7 +229,10 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     // happened, not that a value differs.
     markVetoGuardWrite(this.pressGuard);
     this.requestUpdate('pressed', old);
-    this.groupLink?.pressedWritten(this);
+    // A connected toggle can be pressed before the group's membership observer links it.
+    // Initial attributes during upgrade precede connection and still seed the group's first sync.
+    if (this.groupLink) this.groupLink.pressedWritten(this);
+    else if (this.isConnected && this.renderRoot) this.owningGroup?.pressedWritten?.(this);
   }
 
   /** Disables the toggle. An owning group's `disabled` is projected without changing this. */
@@ -421,7 +424,7 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     // An owning group raises the request itself: dispatching here too would give a capture-phase
     // listener outside the group two requests with one name for one activation.
     const mark = this.pressGuard.open();
-    const groupAnswer = this.requestFromOwningGroup(next);
+    const groupAnswer = this.owningGroup?.requestToggle?.(this, next);
     if (groupAnswer !== undefined) {
       if (groupAnswer && !this.pressGuard.touchedSince(mark)) commit(true);
       return;
@@ -435,17 +438,12 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     });
   };
 
-  /** Asks the nearest group rather than `groupLink`: a toggle added in this task is owned before the
-   *  group has linked it. `undefined` means no group owns this toggle. */
-  private requestFromOwningGroup(pressed: boolean): boolean | undefined {
-    return this.owningGroup?.requestToggle?.(this, pressed);
-  }
-
   private get owningGroup(): (HTMLElement & {
+    pressedWritten?: (toggle: LyraToggle) => void;
     requestToggle?: (toggle: LyraToggle, pressed: boolean) => boolean | undefined;
     commitToggle?: (toggle: LyraToggle) => void;
   }) | null {
-    return this.closest(tag('toggle-group'));
+    return this.closest?.(tag('toggle-group')) ?? null;
   }
 
   private onFocus = (event: FocusEvent): void => {

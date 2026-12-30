@@ -155,7 +155,7 @@ describe('engine-3d-loader', () => {
   });
 
   it('keeps a newer import when an older engine fails after clear or override', async () => {
-    for (const reset of ['clear', 'override'] as const) {
+    for (const reset of ['clear', 'reset', 'override'] as const) {
       let resolveOld!: (module: Engine3dModule) => void;
       let resolveNew!: (module: Engine3dModule) => void;
       const oldModule = new Promise<Engine3dModule>((resolve) => { resolveOld = resolve; });
@@ -170,8 +170,8 @@ describe('engine-3d-loader', () => {
       });
       await devWarnings(async () => {
         const oldCreation = loader.create();
-        if (reset === 'clear') loader.clear();
-        else loader.override(loadNew);
+        if (reset === 'override') loader.override(loadNew);
+        else loader[reset]();
         const newCreation = loader.create();
         resolveOld({ createEngine: () => fakeEngine({ contract: 2 }) });
         expect((await oldCreation) === null).to.equal(true);

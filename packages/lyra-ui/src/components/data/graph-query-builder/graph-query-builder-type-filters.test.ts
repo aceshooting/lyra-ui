@@ -291,3 +291,18 @@ for (const [part, option, key] of [
     await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('value') === 'extra', 'the new chip has no focus');
   }).timeout(20_000);
 }
+
+it('ignores removal of stale chips after a same-task query replacement', async () => {
+  const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder
+    .value=${query({ relationshipTypes: ['works_for'], nodeTypes: ['person'] })}
+  ></lr-graph-query-builder>`);
+  const chips = el.shadowRoot!.querySelectorAll('lr-chip');
+  expect(chips.length).to.equal(2);
+  const events: string[] = [];
+  for (const name of ['input', 'lr-input', 'change', 'lr-change']) el.addEventListener(name, () => events.push(name));
+  el.value = query({ nodeTypes: ['company'] });
+  for (const chip of chips) chip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(events).to.deep.equal([]);
+  expect(el.value.nodeTypes).to.deep.equal(['company']);
+});

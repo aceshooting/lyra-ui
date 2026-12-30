@@ -320,23 +320,20 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** Which built-ins render, in display order. Duplicate names normalize first-wins. */
   @property({ attribute: false }) controls: readonly MessageActionControl[] = [];
 
+  private controlsMemo?: { source: readonly MessageActionControl[]; value: readonly MessageActionControl[] };
+
   private get effectiveControls(): readonly MessageActionControl[] {
-    const seen = new Set<MessageActionControl>();
-    const controls: MessageActionControl[] = [];
-    if (!Array.isArray(this.controls)) return controls;
-    for (const value of this.controls as readonly unknown[]) {
-      if (
-        typeof value !== 'string' ||
-        !MESSAGE_ACTION_CONTROLS.includes(value as MessageActionControl) ||
-        seen.has(value as MessageActionControl)
-      ) {
-        continue;
+    const source = this.controls;
+    if (this.controlsMemo && this.controlsMemo.source === source) return this.controlsMemo.value;
+    const value: MessageActionControl[] = [];
+    if (Array.isArray(source)) {
+      for (const control of source) {
+        if (MESSAGE_ACTION_CONTROLS.includes(control) && !value.includes(control)) value.push(control);
+        if (value.length === MESSAGE_ACTION_CONTROLS.length) break;
       }
-      const control = value as MessageActionControl;
-      seen.add(control);
-      controls.push(control);
     }
-    return controls;
+    this.controlsMemo = { source, value };
+    return value;
   }
 
   /** What the `copy` built-in copies. Required for it to render at all -- this component never
@@ -629,9 +626,13 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.syncActionChildren(changed.has('controls') || changed.has('disabled'));
+  }
+
+  private syncActionChildren(updateStops: boolean): void {
     this.ensureLazyActionChildren();
     this.syncWatchedFeedback();
-    if (changed.has('controls') || changed.has('disabled')) {
+    if (updateStops) {
       const stops = this.logicalActions();
       this.setActiveStop(
         stops,
@@ -1006,14 +1007,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   }
 
   private onSlotChange = (): void => {
-    this.ensureLazyActionChildren();
-    this.syncWatchedFeedback();
-    const stops = this.logicalActions();
-    this.setActiveStop(
-      stops,
-      Math.min(this.activeStopIndex, Math.max(0, stops.length - 1))
-    );
-    void this.reconcileStopsAfterChildren();
+    this.syncActionChildren(true);
   };
 
   private onToolbarActionsChange = (event: Event): void => {
@@ -1045,11 +1039,11 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   };
 
   private onRegenerateClick = (): void => {
-    if (!this.disabled) this.emit('lr-regenerate', null);
+    if (!this.disabled && this.effectiveControls.includes('regenerate')) this.emit('lr-regenerate', null);
   };
 
   private onEditClick = (): void => {
-    if (!this.disabled) this.emit('lr-edit', null);
+    if (!this.disabled && this.effectiveControls.includes('edit')) this.emit('lr-edit', null);
   };
 
   private renderControl(type: MessageActionControl) {

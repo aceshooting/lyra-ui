@@ -436,6 +436,29 @@ it('gives a short event its own length, and one slot only to an event without a 
   expect(eventButton(el, 'id:e0').querySelector('[part="event-time"]')!.textContent!.replace(/\s/gu, ' ')).to.equal('11:00 – 11:10 AM');
 });
 
+it('resizes from the second occurrence of a repeated hour without moving the start', async () => {
+  const date = '2026-10-25T02:00+01:00';
+  const event = { id: 'call', title: 'Call', date, end: '2026-10-25T02:10+01:00' };
+  const el = await mount({ editable: true, timeZone: 'Europe/Paris', viewDate: '2026-10-25', events: [event] });
+  await pickUp(el, 'id:call');
+  await sendKeys({ press: 'Shift+ArrowDown' });
+  const resized = oneEvent(el, 'lr-event-resize-request');
+  await sendKeys({ press: 'Enter' });
+  const { detail } = await resized as CustomEvent<SchedulerChangeDetail>;
+  expect([detail.start.getTime(), detail.end.getTime()]).to.deep.equal([Date.parse(date), Date.parse('2026-10-25T02:40+01:00')]);
+});
+
+it('reports the original slot duration when resizing an event without an end', async () => {
+  const event = { id: 'call', title: 'Call', date: '2026-03-11T09:00Z' };
+  const el = await mount({ editable: true, slotDuration: 20, events: [event] });
+  await pickUp(el, 'id:call');
+  await sendKeys({ press: 'Shift+ArrowDown' });
+  const resized = oneEvent(el, 'lr-event-resize-request');
+  await sendKeys({ press: 'Enter' });
+  const { detail } = await resized as CustomEvent<SchedulerChangeDetail>;
+  expect(detail.previousEnd.getTime() - detail.previousStart.getTime()).to.equal(20 * 60_000);
+});
+
 it('keeps short and repeated-hour spans through pick-up, refresh and move', async () => {
   for (const [timeZone, date, end, minutes] of [
     ['UTC', '2026-10-20T09:10Z', '2026-10-20T09:20Z', 10],

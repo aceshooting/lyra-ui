@@ -654,7 +654,7 @@ export function acquireAnnouncementSink(
   const ownMessages = new Set<HTMLElement>();
   let released = false;
   let deferredTimer: number | undefined;
-  let deferredMessages: string[] = [];
+  let deferredMessages: Array<() => void> = [];
 
   const releaseRecord = (): void => {
     for (const message of [...ownMessages]) {
@@ -683,7 +683,7 @@ export function acquireAnnouncementSink(
     return true;
   };
 
-  const deliver = (text: string, modal: HTMLDialogElement | null): boolean => {
+  const deliver = (text: string, modal: HTMLDialogElement | null, isCurrent?: () => boolean): boolean => {
     if (released || text === '') return false;
     const parent = modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
     if (!parent) return false;
@@ -699,11 +699,12 @@ export function acquireAnnouncementSink(
         deferredTimer = undefined;
         const messages = deferredMessages;
         deferredMessages = [];
-        for (const message of messages) sink.announce(message);
+        for (const message of messages) message();
       }, 0);
     }
     if (deferredTimer !== undefined) {
-      deferredMessages.push(text);
+      // The source can change between accepting the batch and mounting a new modal sink.
+      deferredMessages.push(() => announce(text, isCurrent));
       if (deferredMessages.length > MAX_PENDING_MESSAGES_PER_HANDLE) deferredMessages.shift();
       return true;
     }
@@ -744,27 +745,30 @@ export function acquireAnnouncementSink(
     return true;
   };
 
+  const announce = (text: string, isCurrent?: () => boolean): boolean => {
+    if (!released && text !== '') {
+      for (let pass = 0; pass < 4 && pendingAnnouncementBatches.has(doc); pass += 1) {
+        flushBatchedAnnouncements(doc);
+      }
+    }
+    if (
+      released ||
+      text === '' ||
+      isCurrent?.() === false ||
+      (options.source && !isSourceAccessibilityVisible(options.source, doc))
+    ) {
+      return false;
+    }
+    const modal = getActiveNativeModal(doc, modalAncestor(options.source ?? null));
+    if (modal && options.source && !isInNativeModalContext(options.source, modal)) return false;
+    return deliver(text, modal, isCurrent);
+  };
+
   const sink: AnnouncementSink = {
     get element() { return record.element; },
     politeness,
     messageTtlMs: finiteDuration(options.messageTtlMs ?? DEFAULT_MESSAGE_TTL_MS, DEFAULT_MESSAGE_TTL_MS),
-    announce(text: string): boolean {
-      if (!released && text !== '') {
-        for (let pass = 0; pass < 4 && pendingAnnouncementBatches.has(doc); pass += 1) {
-          flushBatchedAnnouncements(doc);
-        }
-      }
-      if (
-        released ||
-        text === '' ||
-        (options.source && !isSourceAccessibilityVisible(options.source, doc))
-      ) {
-        return false;
-      }
-      const modal = getActiveNativeModal(doc, modalAncestor(options.source ?? null));
-      if (modal && options.source && !isInNativeModalContext(options.source, modal)) return false;
-      return deliver(text, modal);
-    },
+    announce: (text) => announce(text),
     release(): void {
       if (released) return;
       released = true;
@@ -778,7 +782,7 @@ export function acquireAnnouncementSink(
     enqueueBatchedAnnouncement(doc, {
       source: options.source,
       canDeliver: (modal) => (isCurrent ? isCurrent() : true) && canDeliver(text, modal),
-      deliver: (modal) => deliver(text, modal),
+      deliver: (modal) => deliver(text, modal, isCurrent),
       onResult,
     });
   });

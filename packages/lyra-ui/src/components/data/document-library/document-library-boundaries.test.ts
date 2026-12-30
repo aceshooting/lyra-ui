@@ -144,3 +144,17 @@ for (const sortKey of ['version', 'updatedAt'] as const) {
     expect(element.documents.map(record => record.id)).to.deep.equal(['missing-first', 'newer', 'older', 'missing-last']);
   });
 }
+
+it('keeps the assigned update date when a local filter edits its input date', async () => {
+  const updatedAt = new Date('2026-01-01T00:00:00Z');
+  const filter = (document: LibraryDocument): boolean => {
+    if (document.updatedAt instanceof Date) document.updatedAt.setUTCFullYear(2040);
+    return true;
+  };
+  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library query="recent"
+    .documents=${[{ id: 'record', name: 'Record', updatedAt }]} .filter=${filter}
+  ></lr-document-library>`);
+  await waitUntil(() => names(element).length === 1);
+  const retained = element.documents[0]?.updatedAt;
+  expect(retained instanceof Date ? retained.getTime() : retained).to.equal(updatedAt.getTime());
+});

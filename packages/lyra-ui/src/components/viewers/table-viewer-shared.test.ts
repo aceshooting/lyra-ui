@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
-import { collectTableSearchMatches, formatTabularSourceCell, TableViewerController, TableViewerScrollController, tableHighlightsForColumn, tableHighlightsForRow } from './table-viewer-shared.js';
+import { formatTabularSourceCell, TableViewerController, TableViewerScrollController, tableHighlightsForColumn, tableHighlightsForRow } from './table-viewer-shared.js';
 import type { LyraHighlight } from '../../internal/document-anchors.js';
 import { VIEWER_SEARCH_QUERY_LIMIT, VIEWER_SEARCH_WORK_LIMIT } from './viewer-search-limits.js';
 import { focusByKeyboard } from '../../../test/wtr-focus.js';
@@ -136,42 +136,72 @@ describe('TableViewerScrollController', () => {
   });
 });
 
-describe('collectTableSearchMatches', () => {
+type Match = { row: number; col: number };
+const setup = async () => {
+  const host = Object.assign(await fixture<HTMLElement>(html`<div></div>`), { src: '', hasUpdated: true, requestUpdate: () => {}, updateComplete: Promise.resolve(true) });
+  const events: unknown[] = [];
+  const jumps: Match[] = [];
+  const scheduled: Array<[() => void, string | undefined]> = [];
+  let loads = 0;
+  let locale = 'en';
+  let superseded: string[] = [];
+  const table = new TableViewerController<Match>(host as never, {
+    repaint: () => {},
+    emitSearch: (detail) => events.push(detail),
+    emitActivate: (id) => events.push(id),
+    localize: (key) => key,
+    locale: () => locale,
+    schedule: (callback, key) => scheduled.push([callback, key]),
+    load: async () => { loads++; },
+    research: async () => 0,
+    jump: async (match) => { jumps.push(match); },
+    teardown: () => {},
+    supersededInputs: () => superseded,
+  });
+  return { host, table, events, jumps, scheduled, loads: () => loads, setLocale: (next: string) => { locale = next; }, supersede: (keys: string[]) => { superseded = keys; } };
+};
+
+describe('TableViewerController search limits', () => {
+  const collect = async (query: string, enabled: boolean, scan: (visit: (text: string, row: number) => boolean) => void) => {
+    const { table } = await setup();
+    await table.runSearch(query, enabled, visit => scan((text, row) => visit(text, { row, col: 0 })));
+    return { matches: table.search.matches.map(match => match.row), exact: table.search.exact };
+  };
   const cells = ['Alpha', 'beta', 'ALPHA'];
   const scan = (visit: (text: string, match: number) => boolean) => {
     for (let i = 0; i < cells.length; i++) if (!visit(cells[i]!, i)) return;
   };
 
-  it('collects locale-folded matches in scan order', () => {
-    expect(collectTableSearchMatches('alpha', 'en', true, scan)).to.deep.equal({ matches: [0, 2], exact: true });
+  it('collects locale-folded matches in scan order', async () => {
+    expect(await collect('alpha', true, scan)).to.deep.equal({ matches: [0, 2], exact: true });
   });
 
-  it('returns nothing for a blank query or a disabled scan', () => {
-    expect(collectTableSearchMatches('  ', 'en', true, scan).matches).to.have.lengthOf(0);
-    expect(collectTableSearchMatches('alpha', 'en', false, scan).matches).to.have.lengthOf(0);
+  it('returns nothing for a blank query or a disabled scan', async () => {
+    expect((await collect('  ', true, scan)).matches).to.have.lengthOf(0);
+    expect((await collect('alpha', false, scan)).matches).to.have.lengthOf(0);
   });
 
-  it('caps retained matches and reports a lower bound', () => {
+  it('caps retained matches and reports a lower bound', async () => {
     const many = (visit: (text: string, match: number) => boolean) => {
       for (let i = 0; i < 1_500; i++) if (!visit('x', i)) return;
     };
-    const result = collectTableSearchMatches('x', 'en', true, many);
+    const result = await collect('x', true, many);
     expect(result.matches).to.have.lengthOf(1_000);
     expect(result.exact).to.equal(false);
   });
 
-  it('rejects an oversized query without consulting the table', () => {
+  it('rejects an oversized query without consulting the table', async () => {
     let scans = 0;
-    const result = collectTableSearchMatches('x'.repeat(VIEWER_SEARCH_QUERY_LIMIT + 1), 'en', true, () => { scans++; });
+    const result = await collect('x'.repeat(VIEWER_SEARCH_QUERY_LIMIT + 1), true, () => { scans++; });
     expect(result).to.deep.equal({ matches: [], exact: false });
     expect(scans).to.equal(0);
   });
 
   for (const text of ['x', '\u0130']) {
-    it(`keeps earlier matches and stops reading when a ${text === 'x' ? 'large ASCII' : 'locale-expanding'} cell exceeds the search budget`, () => {
+    it(`keeps earlier matches and stops reading when a ${text === 'x' ? 'large ASCII' : 'locale-expanding'} cell exceeds the search budget`, async () => {
       const cells = ['hit', text.repeat(VIEWER_SEARCH_WORK_LIMIT), 'hit'];
       const visited: number[] = [];
-      const result = collectTableSearchMatches('hit', 'en', true, visit => {
+      const result = await collect('hit', true, visit => {
         for (let index = 0; index < cells.length; index++) {
           visited.push(index);
           if (!visit(cells[index]!, index)) break;
@@ -179,15 +209,15 @@ describe('collectTableSearchMatches', () => {
       });
       expect(result).to.deep.equal({ matches: [0], exact: false });
       expect(visited).to.deep.equal([0, 1]);
-      expect(collectTableSearchMatches('alpha', 'en', true, scan)).to.deep.equal({ matches: [0, 2], exact: true });
+      expect(await collect('alpha', true, scan)).to.deep.equal({ matches: [0, 2], exact: true });
     });
   }
 
   for (const hasTail of [false, true]) {
-    it(`reports ${hasTail ? 'a lower bound when another cell remains' : 'an exact result at the work boundary'}`, () => {
+    it(`reports ${hasTail ? 'a lower bound when another cell remains' : 'an exact result at the work boundary'}`, async () => {
       const cells = ['x'.repeat(VIEWER_SEARCH_WORK_LIMIT / 2), ...(hasTail ? ['x', 'x'] : [])];
       const visited: number[] = [];
-      const result = collectTableSearchMatches('x', 'en', true, visit => {
+      const result = await collect('x', true, visit => {
         for (let index = 0; index < cells.length; index++) {
           visited.push(index);
           if (!visit(cells[index]!, index)) break;
@@ -200,30 +230,6 @@ describe('collectTableSearchMatches', () => {
 });
 
 describe('TableViewerController', () => {
-  type Match = { row: number; col: number };
-  const setup = async () => {
-    const host = Object.assign(await fixture<HTMLElement>(html`<div></div>`), { src: '', hasUpdated: true, requestUpdate: () => {}, updateComplete: Promise.resolve(true) });
-    const events: unknown[] = [];
-    const jumps: Match[] = [];
-    const scheduled: Array<[() => void, string | undefined]> = [];
-    let loads = 0;
-    let locale = 'en';
-    let superseded: string[] = [];
-    const table = new TableViewerController<Match>(host as never, {
-      repaint: () => {},
-      emitSearch: (detail) => events.push(detail),
-      emitActivate: (id) => events.push(id),
-      localize: (key) => key,
-      locale: () => locale,
-      schedule: (callback, key) => scheduled.push([callback, key]),
-      load: async () => { loads++; },
-      research: async () => 0,
-      jump: async (match) => { jumps.push(match); },
-      teardown: () => {},
-      supersededInputs: () => superseded,
-    });
-    return { host, table, events, jumps, scheduled, loads: () => loads, setLocale: (next: string) => { locale = next; }, supersede: (keys: string[]) => { superseded = keys; } };
-  };
   const cells = ['Ada', 'Grace', 'ada'];
   const scan = (visit: (text: string, match: Match) => boolean) => {
     for (let i = 0; i < cells.length; i++) if (!visit(cells[i]!, { row: i + 1, col: 0 })) return;
@@ -302,11 +308,12 @@ describe('TableViewerController', () => {
     const highlights = [
       { id: 'a', anchor: { kind: 'cell-range', range: 'B2', sheet: 'Two' } },
       { id: 'b', anchor: { kind: 'cell-range', range: 'A1' } },
+      { id: 'c', anchor: { kind: 'cell-range', range: 'Two!C3' } },
     ] as unknown as LyraHighlight[];
     table.willUpdate(new Map([['highlights', []]]), highlights, null, false);
     expect(table.highlights.map((entry) => entry.highlight.id)).to.deep.equal(['b']);
     table.willUpdate(new Map([['highlights', []]]), highlights, null, true);
-    expect(table.highlights.map((entry) => [entry.highlight.id, entry.sheet])).to.deep.equal([['a', 'Two'], ['b', undefined]]);
+    expect(table.highlights.map((entry) => [entry.highlight.id, entry.sheet])).to.deep.equal([['a', 'Two'], ['b', undefined], ['c', 'Two']]);
   });
 
   it('renders a highlighted cell with a native action that reports its highlight', async () => {

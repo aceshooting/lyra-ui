@@ -1,7 +1,8 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import type { RovingItemStates } from './accessibility-exposure.js';
+import { hasAuthoredExclusion, type RovingItemStates } from './accessibility-exposure.js';
 import { FirstStopCheck } from './first-stop-check.js';
 import { isRovingTargetAvailable, isRovingTargetEnabled, isRovingTargetFocusable, resolveListMove } from './list-navigation.js';
+import { OwnedMutationObserver } from './owned-observer.js';
 
 /** What a host hands {@linkcode RovingListController}. */
 export interface RovingListOptions {
@@ -22,6 +23,7 @@ export interface RovingListOptions {
 export class RovingListController implements ReactiveController {
   private current?: HTMLElement;
   private currentIndex = 0;
+  private reveal?: OwnedMutationObserver;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
@@ -37,11 +39,13 @@ export class RovingListController implements ReactiveController {
 
   hostConnected(): void {
     this.host.addEventListener('focusin', this.onFocusIn);
-    if (this.current) this.firstStop.request(this.host.ownerDocument);
+    if (this.reveal) this.sync();
+    else if (this.current) this.firstStop.request(this.host.ownerDocument);
   }
 
   hostDisconnected(): void {
     this.host.removeEventListener('focusin', this.onFocusIn);
+    this.reveal?.disconnect();
   }
 
   hostUpdated(): void {
@@ -56,6 +60,14 @@ export class RovingListController implements ReactiveController {
     if (index >= 0 && this.isEnabled(items[index]!)) this.currentIndex = index;
     else if (this.current) this.current = this.rehome(items);
     else this.current = this.rehome(items, (item) => this.isEnabled(item));
+    // A modal can make the host itself inert. Lifting that exclusion need not render the list.
+    if (!this.current && items.length && hasAuthoredExclusion(this.host)) {
+      this.reveal ??= new OwnedMutationObserver(this.host, () => this.sync());
+      if (!this.reveal.active) this.reveal.observe(this.host, { attributeFilter: ['hidden', 'inert', 'aria-hidden'] });
+    } else if (this.reveal) {
+      this.reveal.clear();
+      this.reveal = undefined;
+    }
     // A list filled again after it was empty starts anew.
     if (this.current) this.firstStop.request(this.host.ownerDocument, empty);
     for (const item of items) {

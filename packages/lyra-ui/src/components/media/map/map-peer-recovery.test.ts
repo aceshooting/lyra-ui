@@ -139,6 +139,48 @@ it('omits a revoked legend icon without losing the named row or its color swatch
   expect(el.shadowRoot!.querySelectorAll('[part="legend-swatch"]').length).to.equal(1);
 });
 
+it('scans the peer container once when a map is constructed without controls', async () => {
+  const { el, restore } = await recoveryMap();
+  try {
+    el.remove();
+    await Promise.resolve();
+    el.controls = { attribution: false };
+    el.label = 'Places';
+    const chrome = el['session'].chrome;
+    const scan = chrome.syncPeerChromeParts.bind(chrome);
+    let scans = 0;
+    chrome.syncPeerChromeParts = root => {
+      if (el.map) scans++;
+      scan(root);
+    };
+    document.body.append(el);
+    await waitUntil(() => el.map !== undefined);
+    expect((el.map as unknown as RecoveryMap).canvas.getAttribute('aria-label')).to.equal('Places');
+    expect(scans).to.equal(1);
+  } finally { el.remove(); restore(); }
+});
+
+it('removes a candidate once when its canvas becomes unavailable after publication', async () => {
+  const { el, restore } = await recoveryMap();
+  let removals = 0;
+  class FailingMap extends RecoveryMap {
+    override getCanvas(): HTMLCanvasElement {
+      if (el.map) throw new Error('canvas unavailable');
+      return this.canvas;
+    }
+    override remove(): void { removals += 1; }
+  }
+  try {
+    el.remove();
+    await Promise.resolve();
+    (el as unknown as { loadLibrary(): Promise<unknown> }).loadLibrary = async () => ({ Map: FailingMap });
+    document.body.append(el);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null);
+    expect(el.map).to.equal(undefined);
+    expect(removals).to.equal(1);
+  } finally { el.remove(); restore(); }
+});
+
 it('contains teardown failure from a candidate that never finishes setup on reconnect', async () => {
   const { el, restore } = await recoveryMap();
   let failedRemovals = 0;

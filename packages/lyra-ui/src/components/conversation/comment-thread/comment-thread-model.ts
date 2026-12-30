@@ -271,11 +271,9 @@ export function buildCommentTree(
   if (comments.length === 0) return Object.freeze([]);
   const safeMaxDepth = finiteInteger(maxDepth, DEFAULT_MAX_DEPTH, 0, MAX_THREAD_DEPTH);
 
-  const byId = new Map<string, NormalizedComment>();
   const indexById = new Map<string, number>();
   for (let index = 0; index < comments.length; index += 1) {
     const comment = comments[index]!;
-    byId.set(comment.id, comment);
     indexById.set(comment.id, index);
   }
 
@@ -284,7 +282,7 @@ export function buildCommentTree(
     const validParent =
       comment.parentId !== null &&
       comment.parentId !== comment.id &&
-      byId.has(comment.parentId)
+      indexById.has(comment.parentId)
         ? comment.parentId
         : null;
     attachedParent.set(comment.id, validParent);
@@ -295,14 +293,14 @@ export function buildCommentTree(
   for (const comment of comments) {
     if (visitState.get(comment.id) === 2) continue;
     const path: string[] = [];
-    const pathPosition = new Map<string, number>();
     let cursor: string | null = comment.id;
 
     while (cursor !== null) {
       const state = visitState.get(cursor) ?? 0;
       if (state === 2) break;
       if (state === 1) {
-        const cycleStart = pathPosition.get(cursor)!;
+        // Only a cycle needs this lookup, once per disjoint path.
+        const cycleStart = path.indexOf(cursor);
         let earliestId = path[cycleStart]!;
         let earliestIndex = indexById.get(earliestId)!;
         for (let pos = cycleStart + 1; pos < path.length; pos += 1) {
@@ -317,7 +315,6 @@ export function buildCommentTree(
         break;
       }
       visitState.set(cursor, 1);
-      pathPosition.set(cursor, path.length);
       path.push(cursor);
       cursor = attachedParent.get(cursor) ?? null;
     }

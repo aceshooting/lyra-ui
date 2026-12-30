@@ -145,16 +145,32 @@ function cloneRubricValue(value: RubricValue): RubricValue {
   );
 }
 
-function projectRubricStringArray(value: unknown): readonly string[] | undefined {
+// Match each occurrence once, both when accepting answers and when checking their boxes.
+function categoryMatcher(entries: readonly (string | RubricKeyOption)[]): (value: string) => boolean {
+  const remaining = new Map<string, number>();
+  for (const entry of entries) {
+    const value = typeof entry === 'string' ? entry : entry.value;
+    remaining.set(value, (remaining.get(value) ?? 0) + 1);
+  }
+  return value => {
+    const count = remaining.get(value) ?? 0;
+    if (!count) return false;
+    remaining.set(value, count - 1);
+    return true;
+  };
+}
+
+function projectCategoryAnswers(value: unknown, options: readonly RubricKeyOption[]): readonly string[] | undefined {
   try {
     if (!Array.isArray(value)) return undefined;
     const length = readOwnArrayLength(value);
     if (length === undefined) return undefined;
+    const allowed = categoryMatcher(options);
     const values: string[] = [];
     for (let index = 0; index < Math.min(length, MAX_RUBRIC_COLLECTION_ENTRIES); index += 1) {
       const entry = getOwnDataDescriptor(value, String(index));
       if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-      if (typeof entry.value === 'string') values.push(entry.value);
+      if (typeof entry.value === 'string' && allowed(entry.value)) values.push(entry.value);
     }
     return Object.freeze(values);
   } catch {
@@ -373,21 +389,11 @@ function normalizeRubricValue(value: unknown, keys: readonly RubricKey[]): Rubri
       if (score !== undefined) normalized[key.key] = score;
     } else if (key.type === 'category') {
       if (!hasEntry) continue;
-      const allowed = key.options!.map((option) => option.value);
+      const options = key.options!;
       if (key.multiple) {
-        const entries = projectRubricStringArray(entry);
-        if (!entries) continue;
-        const remaining = new Map<string, number>();
-        for (const option of allowed) remaining.set(option, (remaining.get(option) ?? 0) + 1);
-        const selected: string[] = [];
-        for (const candidate of entries) {
-          const count = remaining.get(candidate) ?? 0;
-          if (count <= 0) continue;
-          selected.push(candidate);
-          remaining.set(candidate, count - 1);
-        }
-        normalized[key.key] = selected;
-      } else if (typeof entry === 'string' && entry !== '' && allowed.includes(entry)) {
+        const selected = projectCategoryAnswers(entry, options);
+        if (selected) normalized[key.key] = selected;
+      } else if (typeof entry === 'string' && entry !== '' && options.some(option => option.value === entry)) {
         normalized[key.key] = entry;
       }
     } else if (key.type === 'comment' && hasEntry && typeof entry === 'string') {
@@ -893,12 +899,8 @@ export class LyraRubricForm extends FormAssociated(
     );
   }
 
-  private isSegmentedScore(k: ScoreRubricKey): boolean {
-    return isSegmentedScoreKey(k);
-  }
-
   private scoreValues(k: ScoreRubricKey): number[] {
-    if (!this.isSegmentedScore(k)) return [];
+    if (!isSegmentedScoreKey(k)) return [];
     const { min, max, step } = scoreDomain(k);
     const count = Math.round((max - min) / step);
     return Array.from({ length: count + 1 }, (_, index) =>
@@ -1202,7 +1204,7 @@ export class LyraRubricForm extends FormAssociated(
       const trimmed = stripTrailingStops(acc);
       return `${trimmed}${separator}${part}`;
     }, '');
-    if (this.isSegmentedScore(k)) {
+    if (isSegmentedScoreKey(k)) {
       const locale = this.effectiveLocale;
       const value = typeof current === 'number' ? String(current) : '';
       return html`<lr-segmented .strings=${this.strings}
@@ -1255,14 +1257,7 @@ export class LyraRubricForm extends FormAssociated(
     if (k.multiple) {
       const selected: readonly string[] = Array.isArray(current) ? (current as string[])
         : [];
-      const remaining = new Map<string, number>();
-      for (const value of selected) remaining.set(value, (remaining.get(value) ?? 0) + 1);
-      const checked = (value: string): boolean => {
-        const count = remaining.get(value) ?? 0;
-        if (count === 0) return false;
-        remaining.set(value, count - 1);
-        return true;
-      };
+      const checked = categoryMatcher(selected);
       return html`<lr-checkbox-group .strings=${this.strings}
         id=${fieldId}
         class="control"
@@ -1361,7 +1356,7 @@ export class LyraRubricForm extends FormAssociated(
       >
         ${!ownsFieldLabel
           ? nothing
-          : k.type === 'score' && !this.isSegmentedScore(k)
+          : k.type === 'score' && !isSegmentedScoreKey(k)
             ? html`<label part="label" for=${fieldId}>${label}</label>`
             : html`<span part="label">${label}</span>`}
         ${control} ${k.type === 'score' && k.description ? html`<p part="description">${k.description}</p>` : nothing}

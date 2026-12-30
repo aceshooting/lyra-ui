@@ -537,6 +537,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   }
 
   private commit(next: ConditionBuilderValue): void {
+    if (next === this._value) return;
     this.assignedValue = undefined;
     this.valueSnapshot.assign(this, 'value', next);
     this.emit('lr-input', Object.freeze({ value: this._value }));
@@ -658,11 +659,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   private setCombinator(combinator: ConditionBuilderCombinator, groupId?: string): void {
     if (this.disabled || this.fixedCombinator) return;
-    if (groupId === undefined) {
-      if (combinator === this._value.combinator) return;
-      this.commit({ ...this._value, combinator });
-      return;
-    }
+    if (groupId === undefined && combinator === this._value.combinator) return;
     this.commit(updateTreeCombinator(this._value, combinator, groupId));
   }
 

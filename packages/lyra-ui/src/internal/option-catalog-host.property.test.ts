@@ -1,9 +1,24 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { resolveMultipleSelectedWrites, resolveOccurrences } from './option-catalog-host.js';
+import { OptionCatalogMemo, resolveMultipleSelectedWrites, resolveOccurrences } from './option-catalog-host.js';
 
 const value = fc.constantFrom('a', 'b', 'c');
+
+it('indexes the first option per value and each distinct element by its position', async () => {
+  await fc.assert(fc.property(fc.array(value, { maxLength: 12 }), values => {
+    const options = values.map(key => ({ value: key }));
+    const memo = new OptionCatalogMemo();
+    const index = memo.index(options);
+    options.forEach((option, position) => {
+      expect(index.values.get(option.value)).to.equal(options[values.indexOf(option.value)]);
+      expect(index.positions.get(option)).to.equal(position);
+      expect(index.positions.has({ ...option })).to.equal(false);
+    });
+    expect(memo.index(options)).to.equal(index);
+    expect(memo.index([]).positions.size).to.equal(0);
+  }), propertyRuns());
+});
 
 it('resolveOccurrences hands each value the next unused row carrying it, in source order', async () => {
   await fc.assert(fc.property(fc.array(value, { maxLength: 12 }), fc.array(value, { maxLength: 12 }), (values, rowValues) => {

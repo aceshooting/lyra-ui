@@ -434,17 +434,20 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
     }
     const normalizedLabel = normalizeLabel(this.label);
     const hostName = hostAriaLabel(this);
-    const accessibleName = hostName ?? (normalizedLabel || this.pickerLabel);
+    const hasLabelSlot = this.slots.has('label');
+    const usesLabelSlot = hostName === null && this.slots.hasResolved('label');
+    const accessibleName = hostName ?? normalizedLabel ?? this.pickerLabel;
     const currentLabel = this.currentCompactValueLabel;
-    const tooltip = accessibleName && currentLabel
-      ? `${accessibleName}: ${currentLabel}`
-      : (currentLabel || accessibleName || nothing);
+    const tooltipName = usesLabelSlot ? '' : accessibleName;
+    const tooltip = tooltipName && currentLabel ? `${tooltipName}: ${currentLabel}` : currentLabel || tooltipName;
     const hasErrorSlot = this.slots.has('error');
     const hasHintSlot = this.slots.has('hint');
+    const hasResolvedErrorSlot = this.slots.hasResolved('error');
+    const hasResolvedHintSlot = this.slots.hasResolved('hint');
     const hasError = hasErrorSlot || Boolean(this.errorText);
     const hasHint = hasHintSlot || Boolean(this.hint);
     const requiredCue = this.required && this.localize('fieldRequired');
-    const requiredTextId = describesUnexposedRequired(requiredCue, this.errorText) ? 'compact-required' : '';
+    const requiredTextId = describesUnexposedRequired(requiredCue, hasResolvedErrorSlot ? undefined : this.errorText) ? 'compact-required' : '';
     const describedBy = [
       currentLabel ? 'compact-value' : '',
       hasError ? 'compact-error' : '',
@@ -456,22 +459,25 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
       part="compact-trigger"
       type="button"
       aria-label=${accessibleName}
+      aria-labelledby=${usesLabelSlot ? 'compact-label' : nothing}
       aria-describedby=${describedBy || nothing}
       aria-invalid=${invalid ? 'true' : 'false'}
       aria-expanded="false"
       aria-haspopup="listbox"
-      title=${tooltip}
+      title=${tooltip || nothing}
       ?disabled=${this.effectiveDisabled}
       @click=${this.onCompactTriggerClick}
       @keydown=${this.onCompactTriggerKeyDown}
       @focus=${this.onCompactTriggerFocus}
       @blur=${this.onCompactTriggerBlur}
-    ><span part="compact-icon" aria-hidden="true"><slot name="compact-icon">${timeZoneGlobeIcon()}</slot></span></button>${currentLabel
+    ><span part="compact-icon" aria-hidden="true"><slot name="compact-icon">${timeZoneGlobeIcon()}</slot></span></button>${hostName === null && hasLabelSlot
+      ? html`<span id="compact-label" hidden><slot name="label"></slot></span>`
+      : nothing}${currentLabel
       ? html`<span id="compact-value" class="sr-only">${currentLabel}</span>`
       : nothing}${hasError
-      ? html`<span id="compact-error" class="sr-only">${this.errorText}${hasErrorSlot ? html`<slot name="error"></slot>` : nothing}</span>`
+      ? html`<span id="compact-error" class="sr-only"><slot name="error">${hasResolvedErrorSlot ? nothing : this.errorText}</slot></span>`
       : nothing}${hasHint
-      ? html`<span id="compact-hint" class="sr-only">${this.hint}${hasHintSlot ? html`<slot name="hint"></slot>` : nothing}</span>`
+      ? html`<span id="compact-hint" class="sr-only"><slot name="hint">${hasResolvedHintSlot ? nothing : this.hint}</slot></span>`
       : nothing}${requiredTextId
       ? html`<span id=${requiredTextId} class="sr-only">${requiredCue}</span>`
       : nothing}`;

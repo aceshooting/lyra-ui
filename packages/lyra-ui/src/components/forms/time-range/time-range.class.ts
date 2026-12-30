@@ -677,46 +677,18 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     else (this.renderRoot?.querySelector('[part="handle-start"]') as HTMLElement | null)?.blur();
   }
 
-  // Both percentOf() and clamp() key off this same lo/hi pair — willUpdate()
-  // already normalizes a caller-supplied `min > max` domain this way, so
-  // rendering and interactive dragging must agree with it instead of
-  // indexing off this.min/this.max directly (which inverts the visuals and
-  // locks dragging to a fixed value when min > max).
+  /** Rendering, keyboard steps and dragging all use the same normalized domain. */
   private domain(): { lo: number; hi: number } {
-    // A caller-supplied min/max that fails Number attribute conversion (e.g.
-    // `min="not-a-number"`) arrives here as NaN; Math.min/Math.max would
-    // otherwise propagate that NaN into `lo`/`hi` and poison every
-    // percentOf()/clamp() caller.
     const min = finiteNumber(this.min, 0);
     const max = finiteNumber(this.max, 100);
     return { lo: Math.min(min, max), hi: Math.max(min, max) };
   }
 
-  private percentOf(value: number, fallback: number): number {
-    // A NaN `start`/`end` (e.g. an invalid `start` attribute) must not reach
-    // the rendered `inset-inline-start:NaN%` — that's an invalid CSS value
-    // the browser silently drops, leaving the handle stuck with no visible
-    // recovery. Each handle falls back to the domain bound it starts at (the
-    // same fallback reachableBounds() uses), so a non-finite end never
-    // renders left of its start.
+  /** A non-finite endpoint falls back to its domain edge for layout and for the sibling's
+   *  reachable bound. Its own aria-valuenow stays absent until it has a finite value. */
+  private boundedRange(): { lo: number; hi: number; start: number; end: number } {
     const { lo, hi } = this.domain();
-    const safeValue = finiteRange(value, fallback, lo, hi);
-    return finiteRatio(safeValue, lo, hi) * 100;
-  }
-
-  /** Each handle's actual reachable sub-range, bounded by its sibling
-   *  handle's current value the same way clamp() already enforces it — used
-   *  both for aria-valuemin/aria-valuemax and for Home/End's jump targets,
-   *  instead of reporting/jumping to the component's full [min, max] domain
-   *  which the sibling handle may make partially unreachable. */
-  private reachableBounds(handle: TimeRangeHandle): { min: number; max: number } {
-    const { lo, hi } = this.domain();
-    // A NaN sibling value (e.g. an invalid `end` attribute) must not leak
-    // into the *other* handle's aria-valuemin/aria-valuemax as a literal
-    // "NaN" — fall back to the domain bound it would otherwise report.
-    const start = finiteRange(this.start, lo, lo, hi);
-    const end = finiteRange(this.end, hi, lo, hi);
-    return handle === 'start' ? { min: lo, max: end } : { min: start, max: hi };
+    return { lo, hi, start: finiteRange(this.start, lo, lo, hi), end: finiteRange(this.end, hi, lo, hi) };
   }
 
   private clamp(handle: TimeRangeHandle, value: number): number {
@@ -812,16 +784,14 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     if (action === undefined) return;
     e.preventDefault();
     if (action !== 'min' && action !== 'max' && !(Number.isFinite(this.step) && this.step > 0)) return;
-    const { lo, hi } = this.domain();
-    const bounds = this.reachableBounds(handle);
-    const current = handle === 'start' ? finiteRange(this.start, lo, lo, hi) : finiteRange(this.end, hi, lo, hi);
+    const { lo, hi, start, end } = this.boundedRange();
     const next = resolveTimeRangeKeyboardTarget({
       action,
-      current,
+      current: handle === 'start' ? start : end,
       lo,
       hi,
-      reachableMin: bounds.min,
-      reachableMax: bounds.max,
+      reachableMin: handle === 'start' ? lo : start,
+      reachableMax: handle === 'start' ? end : hi,
       step: this.step,
     });
     if (next === undefined) return;
@@ -888,9 +858,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  (including both handles resting on the same value) go to the handle that can actually travel
    *  toward the click — mirrors `lr-slider`'s `nearestHandle()` exactly. */
   private nearestHandle(target: number): TimeRangeHandle {
-    const { lo, hi } = this.domain();
-    const start = finiteRange(this.start, lo, lo, hi);
-    const end = finiteRange(this.end, hi, lo, hi);
+    const { start, end } = this.boundedRange();
     return nearestRangeEnd(target, start, end) === 0 ? 'start' : 'end';
   }
 
@@ -970,7 +938,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       // Clamp both handles into the current [min, max] domain first — a
       // caller narrowing the domain after mount (e.g. zooming the time
       // axis via `el.max = 50`) must not leave a handle rendered outside
-      // the track, since percentOf() would otherwise produce <0%/>100%.
+      // the track or submitted outside the domain.
       // Guard against a caller passing min > max so the bounds themselves
       // stay well-formed.
       const { lo, hi } = this.domain();
@@ -1013,19 +981,13 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   }
 
   override render(): TemplateResult {
-    const { lo, hi } = this.domain();
-    const startPct = this.percentOf(this.start, lo);
-    const endPct = this.percentOf(this.end, hi);
-    const startBounds = this.reachableBounds('start');
-    const endBounds = this.reachableBounds('end');
+    const { lo, hi, start, end } = this.boundedRange();
+    const startPct = finiteRatio(start, lo, hi) * 100;
+    const endPct = finiteRatio(end, lo, hi) * 100;
     // A barred control (disabled, inside a disabled fieldset) is never invalid, even with a custom error.
     const invalid = !isBarredFromValidation(this, this.internals) && !this.internals.validity.valid;
-    const startValue = Number.isFinite(this.start)
-      ? finiteRange(this.start, startBounds.min, startBounds.min, startBounds.max)
-      : undefined;
-    const endValue = Number.isFinite(this.end)
-      ? finiteRange(this.end, endBounds.min, endBounds.min, endBounds.max)
-      : undefined;
+    const startValue = Number.isFinite(this.start) ? Math.min(start, end) : undefined;
+    const endValue = Number.isFinite(this.end) ? Math.max(start, end) : undefined;
     const startValueText =
       startValue === undefined ? undefined : callerFormattedOptionalText(this.valueFormatter, [startValue, 'start'], () => undefined);
     const endValueText =
@@ -1066,14 +1028,14 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-label=${this.startLabel === '' ? '' : normalizeLabel(this.startLabel) ?? this.localize('rangeStart')}
           aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
           aria-invalid=${invalid ? 'true' : 'false'}
-          aria-valuemin=${startBounds.min}
-          aria-valuemax=${startBounds.max}
+          aria-valuemin=${lo}
+          aria-valuemax=${end}
           aria-valuenow=${startValue ?? nothing}
           aria-valuetext=${startValueText ?? nothing}
           style=${styleMap({ 'inset-inline-start': `${startPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('start', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('start', e)}
-          @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}
+          @keyup=${this.onKeyUp}
           @focus=${this.onHandleFocus}
           @blur=${this.onHandleBlur}
         ></div>
@@ -1084,14 +1046,14 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-label=${this.endLabel === '' ? '' : normalizeLabel(this.endLabel) ?? this.localize('rangeEnd')}
           aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
           aria-invalid=${invalid ? 'true' : 'false'}
-          aria-valuemin=${endBounds.min}
-          aria-valuemax=${endBounds.max}
+          aria-valuemin=${start}
+          aria-valuemax=${hi}
           aria-valuenow=${endValue ?? nothing}
           aria-valuetext=${endValueText ?? nothing}
           style=${styleMap({ 'inset-inline-start': `${endPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('end', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('end', e)}
-          @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}
+          @keyup=${this.onKeyUp}
           @focus=${this.onHandleFocus}
           @blur=${this.onHandleBlur}
         ></div>

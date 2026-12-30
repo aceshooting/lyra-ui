@@ -670,7 +670,7 @@ export class LyraSparkline extends LyraElement {
     return (this.#gradientId ??= nextId('sparkline-gradient'));
   }
 
-  private valuesMemo?: { data: string; values: readonly number[]; result: readonly number[]; positions: readonly number[] | undefined; count: number; min: number; max: number };
+  private valuesMemo?: { data: string; values: readonly number[]; sample: SparklineSample };
   private pointsMemo?: { values: readonly number[]; min: number | undefined; max: number | undefined; direction: string; result: ReadonlyArray<readonly [number, number]> };
   private barPathMemo?: { points: ReadonlyArray<readonly [number, number]>; d: string };
   private coordinateText?: CoordinateText;
@@ -701,17 +701,9 @@ export class LyraSparkline extends LyraElement {
 
   private plotSample(): SparklineSample {
     const data = typeof this.data === 'string' ? this.data : '';
-    if (this.valuesMemo?.data === data && this.valuesMemo.values === this.values) {
-      return {
-        values: this.valuesMemo.result,
-        positions: this.valuesMemo.positions,
-        count: this.valuesMemo.count,
-        min: this.valuesMemo.min,
-        max: this.valuesMemo.max,
-      };
-    }
+    if (this.valuesMemo?.data === data && this.valuesMemo.values === this.values) return this.valuesMemo.sample;
     const sample = sampleValues(data, this.values);
-    this.valuesMemo = { data, values: this.values, result: sample.values, positions: sample.positions, count: sample.count, min: sample.min, max: sample.max };
+    this.valuesMemo = { data, values: this.values, sample };
     return sample;
   }
 
@@ -725,7 +717,7 @@ export class LyraSparkline extends LyraElement {
     const direction = this.resolvedDirection();
     const memo = this.pointsMemo;
     if (memo && memo.values === values && Object.is(memo.min, this.min) && Object.is(memo.max, this.max) && memo.direction === direction) return memo.result;
-    const sample = this.preparedActive ? undefined : this.valuesMemo;
+    const sample = this.preparedActive ? undefined : this.valuesMemo?.sample;
     const autoLo = this.preparedSeries?.yDomain?.min ?? sample?.min ?? 0;
     const autoHi = this.preparedSeries?.yDomain?.max ?? sample?.max ?? 0;
     let lo = finiteNumber(this.min ?? autoLo, autoLo);

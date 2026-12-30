@@ -302,9 +302,9 @@ describe('diagnoseLyraHydration', () => {
     expect(await diagnoseLyraHydration(root)).to.deep.equal([]);
   });
 
-  it('reads a form whose control is named like a query method', async () => {
+  it('reads a form whose controls are named querySelectorAll and shadowRoot', async () => {
     const form = document.createElement('form');
-    form.innerHTML = '<input name="querySelectorAll"><lr-button>Save</lr-button>';
+    form.innerHTML = '<input name="querySelectorAll"><input name="shadowRoot"><input name="shadowRoot"><lr-button>Save</lr-button>';
     document.body.append(form);
     try {
       expect((await diagnoseLyraHydration(form)).map(({ tag }) => tag)).to.deep.equal(['lr-button']);

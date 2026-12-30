@@ -142,11 +142,10 @@ export class LyraFlowRunStatus extends LyraElement {
     this,
     () => this.renderRoot?.querySelector<HTMLElement>('[part~="base"]') ?? null,
   );
-  private canvasEl?: FlowCanvasLike;
   private readonly companionController = new FlowCanvasCompanionController<FlowCanvasLike>(
     this,
     isFlowCanvasLike,
-    (next) => this.attachCanvas(next),
+    (_, previous) => this.attachCanvas(previous),
   );
   /** The exact `FlowRunDecorations` object reference this element itself last wrote into the
    *  canvas -- lets `applyDecorations()`/`disconnectedCallback()` tell "still ours" from "someone
@@ -199,25 +198,25 @@ export class LyraFlowRunStatus extends LyraElement {
     }
   }
 
-  private attachCanvas(next: FlowCanvasLike | null): void {
-    if (this.canvasEl && this.canvasEl.decorations === this.lastWrittenDecorations) {
-      this.canvasEl.decorations = null;
+  private attachCanvas(previous: FlowCanvasLike | null): void {
+    if (previous && previous.decorations === this.lastWrittenDecorations) {
+      previous.decorations = null;
     }
-    this.canvasEl = next ?? undefined;
     this.lastWrittenDecorations = null;
     this.applyDecorations();
   }
 
   private applyDecorations(): void {
-    if (!this.canvasEl) return;
-    const current = this.canvasEl.decorations;
+    const canvas = this.companionController.currentTarget;
+    if (!canvas) return;
+    const current = canvas.decorations;
     if (this.lastWrittenDecorations !== null && current !== null && current !== this.lastWrittenDecorations) {
       devWarnOnce(DECORATIONS_OWNERSHIP_WARNING_KEY, DECORATIONS_OWNERSHIP_WARNING);
     }
-    this.canvasEl.decorations = this.decorations;
+    canvas.decorations = this.decorations;
     // Canvas snapshots inputs again at its own ownership boundary; track that settled public
     // reference, not this component's source snapshot, for identity-safe release/overwrite checks.
-    this.lastWrittenDecorations = this.canvasEl.decorations;
+    this.lastWrittenDecorations = canvas.decorations;
   }
 
   /** A decoration's spoken and visible state name: its host `statusLabel`, else the built-in one. */
@@ -279,7 +278,7 @@ export class LyraFlowRunStatus extends LyraElement {
   private stepLabels(ids: readonly string[]): Map<string, string> {
     const labels = new Map<string, string>();
     const wanted = new Set(ids);
-    for (const node of this.canvasEl?.nodes ?? []) {
+    for (const node of this.companionController.currentTarget?.nodes ?? []) {
       if (wanted.size === 0) break;
       if (!wanted.delete(node.id)) continue;
       const label = normalizeLabel(node.accessibleLabel) ?? normalizeLabel(node.data?.['label']);
@@ -288,18 +287,8 @@ export class LyraFlowRunStatus extends LyraElement {
     return labels;
   }
 
-  // The tally runs directly over `this.decorations` (this element's own pushed-in state, matching
-  // the class's "pure pushed state" contract) rather than filtering to node ids read fresh off
-  // `this.canvasEl.nodes` at render time. Nothing re-renders *this* element when only the
-  // *canvas's* `nodes` array changes (unlike a `registerCompanion()`-based sibling such as
-  // `lr-flow-minimap`, which trades an extra rAF of latency for exactly that reactivity), and
-  // `<lr-flow-run-status>`/`<lr-flow-canvas>` are independent custom elements with no
-  // upgrade-ordering guarantee -- a canvas-membership filter would leave the summary permanently
-  // stuck at whatever `nodes` happened to resolve to at this element's own first render (typically
-  // `[]`, i.e. "0 of 0"), never updating again. `announceTransitions()` above still reads
-  // `canvasEl.nodes` for its node-label lookup, which is safe because that one is read live at the
-  // moment of an actual `decorations` change on *this* element (this element's own update cycle),
-  // not cached from a possibly-long-past render.
+  // The canvas can upgrade or change its nodes without triggering a status update. Count all
+  // pushed decorations here and read canvas labels only when announcing actual transitions.
   private summary(): { done: number; total: number; groups: StatusGroup[] } {
     const builtIn = new Map<string, StatusGroup>();
     const variants = new Map<string, StatusGroup>();

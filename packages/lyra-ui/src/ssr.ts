@@ -3,6 +3,7 @@ import {
   ROOT_BARREL_TAGS,
 } from './internal/root-registration-allowlist.js';
 import { ownRegistry } from './internal/definition-registry.js';
+import { safeNodeType } from './internal/safe-dom-read.js';
 import { isHtmlNamespace } from './internal/rendered-tree-traversal.js';
 import { escapeHtml } from './internal/escape-html.js';
 import { tag } from './internal/prefix.js';
@@ -1118,9 +1119,9 @@ function collectLyraHosts(root: ParentNode): Element[] {
         seenHosts.add(element);
         hosts.push(element);
       }
-      if (element.shadowRoot && !seenRoots.has(element.shadowRoot)) {
-        pendingRoots.push(element.shadowRoot);
-      }
+      // A form can return a named control or a list of controls for shadowRoot.
+      const shadow = element.shadowRoot;
+      if (shadow && safeNodeType(shadow) === 11) pendingRoots.push(shadow);
     }
   }
 

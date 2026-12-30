@@ -197,6 +197,32 @@ describe('lr-pdf-viewer coverage backfill', () => {
     expect(await viewer.goToPage(0)).to.equal(false);
   });
 
+  it('keeps paint and hit order when the last overlapping highlight is active', async () => {
+    const viewer = await mountMockViewer(createMockPdf({ pageCount: 1 }).doc);
+    viewer.highlights = [
+      { id: 'background', anchor: { kind: 'page', page: 1 } },
+      { id: 'citation', anchor: { kind: 'region', page: 1, rect: { x: 25, y: 25, width: 50, height: 50 } } },
+    ];
+    viewer.activeHighlightId = 'citation';
+    const rows = () => viewer.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot;
+    await waitUntil(() => rows()?.querySelector('lr-highlight-layer')?.items?.length === 2);
+    const page = rows()!.querySelector<HTMLElement>('[part="page"]')!;
+    const rect = page.querySelector('canvas')!.getBoundingClientRect();
+    const activations: string[] = [];
+    viewer.addEventListener('lr-highlight-activate', (event) => activations.push(event.detail.highlightId));
+    page.dispatchEvent(new MouseEvent('click', {
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+      bubbles: true,
+    }));
+    expect(activations).to.deep.equal(['citation']);
+    const order = () => page.querySelector('lr-highlight-layer')!.items.map(({ id }) => id);
+    expect(order()).to.deep.equal(['background', 'citation']);
+    viewer.activeHighlightId = 'background';
+    await viewer.updateComplete;
+    expect(order()).to.deep.equal(['background', 'citation']);
+  });
+
   it('paints page, region, and text-quote highlights, prioritizes activeHighlightId, and emits lr-highlight-activate on page click', async () => {
     const { doc } = createMockPdf({ pageCount: 3 });
     const viewer = await mountMockViewer(doc);

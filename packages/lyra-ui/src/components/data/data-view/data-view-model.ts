@@ -128,7 +128,6 @@ export interface DataViewBaseModel {
 interface ColumnScanState {
   readonly column: LyraDataViewColumn;
   readonly needNumericCheck: boolean;
-  hasPresent: boolean;
   disqualified: boolean;
   finite: boolean;
   negative: boolean;
@@ -151,7 +150,6 @@ export function resolveDataViewBaseModel(
     const state: ColumnScanState = {
       column,
       needNumericCheck: column.type !== 'number',
-      hasPresent: false,
       disqualified: false,
       finite: false,
       negative: false,
@@ -168,7 +166,6 @@ export function resolveDataViewBaseModel(
       const state = active[c]!;
       const value = readOwnDataValue(row, state.column.id);
       if (isFiniteCell(value)) {
-        state.hasPresent = true;
         state.finite = true;
         if (value < 0) state.negative = true;
         else state.total += value;
@@ -180,18 +177,17 @@ export function resolveDataViewBaseModel(
     }
   }
   const allNumericColumns: LyraDataViewColumn[] = [];
-  const numeric = new Set<LyraDataViewColumn>();
+  let firstNonNumeric: LyraDataViewColumn | undefined;
   for (let i = 0; i < columns.length; i += 1) {
     const column = columns[i]!;
     const state = states.get(column);
-    if (!state) continue;
-    if (!state.needNumericCheck || (!state.disqualified && state.hasPresent)) {
+    if (state && (!state.needNumericCheck || (!state.disqualified && state.finite))) {
       allNumericColumns.push(column);
-      numeric.add(column);
+    } else {
+      firstNonNumeric ??= column;
     }
   }
-  const labelColumn = columns.find((column) => column.id === labelColumnId) ??
-    columns.find((column) => !numeric.has(column));
+  const labelColumn = columns.find((column) => column.id === labelColumnId) ?? firstNonNumeric;
   const numericColumns = labelColumn ? allNumericColumns.filter((column) => column !== labelColumn) : [];
   const barColumns: LyraDataViewColumn[] = [];
   const pieColumns: LyraDataViewColumn[] = [];

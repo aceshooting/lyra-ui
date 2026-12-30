@@ -77,7 +77,8 @@ const COLUMNS_CONVERTER = Object.freeze({
 const MANAGED_ITEM_PROPERTIES = [
   'position',
   'inset-block-start',
-  'inset-inline-start',
+  'left',
+  'right',
   'inline-size',
   'box-sizing',
   'transform',
@@ -87,7 +88,6 @@ type ManagedItemProperty = (typeof MANAGED_ITEM_PROPERTIES)[number];
 
 interface ManagedItemRecord {
   ownership: MasonryItemOwnership;
-  positioned: boolean;
   lastWidth: number;
   lastHeight: number;
   lastTransform: string;
@@ -281,18 +281,21 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
 
   private teardownLayoutState(): void {
     this.layoutFrame.cancel();
-    this.animateFrame.cancel();
     this.containerObserver.clear();
     this.itemObserver.clear();
     this.observedItems.clear();
     this.tokenLengthCache.clear();
     this.tokenLengthFontKey = '';
     this.restoreAllItemStyles();
-    this.ready = false;
     this.lastObservedInlineSize = undefined;
     this.lastDirection = undefined;
     this.lastLayoutDetail = undefined;
-    const base = this.baseElement;
+    this.resetGrid(this.baseElement);
+  }
+
+  private resetGrid(base: HTMLElement | undefined): void {
+    this.animateFrame.cancel();
+    this.ready = false;
     if (base) {
       base.removeAttribute('data-ready');
       base.removeAttribute('data-animated');
@@ -386,23 +389,21 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     }
     let record = this.managedItems.get(item);
     // Another owner wrote or restored the inline styles since this record was made.
-    const reclaimed = shared.owner !== this || record?.ownership !== shared;
-    shared.owner = this;
-    if (!record) {
+    if (!record || record.ownership !== shared || shared.owner !== this) {
+      shared.owner = this;
       record = {
         ownership: shared,
-        positioned: false,
         lastWidth: -1,
         lastHeight: -1,
         lastTransform: '',
       };
       this.managedItems.set(item, record);
-    } else if (reclaimed) {
-      record.ownership = shared;
-      record.positioned = false;
-      record.lastWidth = -1;
-      record.lastHeight = -1;
-      record.lastTransform = '';
+      item.style.setProperty('position', 'absolute');
+      item.style.setProperty('inset-block-start', '0');
+      // The solver mirrors physical x coordinates for the container. A card can have its own dir.
+      item.style.setProperty('left', '0');
+      item.style.setProperty('right', 'auto');
+      item.style.setProperty('box-sizing', 'border-box');
     }
     return record;
   }
@@ -575,12 +576,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     );
 
     if (visibleItems.length === 0) {
-      this.animateFrame.cancel();
-      this.ready = false;
-      base.removeAttribute('data-ready');
-      base.removeAttribute('data-animated');
-      base.style.removeProperty('--_lr-masonry-height');
-      base.style.removeProperty('--_lr-masonry-intrinsic-inline-size');
+      this.resetGrid(base);
       this.emitLayoutIfChanged(colCount, 0, 0);
       return;
     }
@@ -600,13 +596,6 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     }
     for (const item of visibleItems) {
       const record = this.ensureManagedItem(item);
-      if (!record.positioned) {
-        item.style.setProperty('position', 'absolute');
-        item.style.setProperty('inset-block-start', '0');
-        item.style.setProperty('inset-inline-start', '0');
-        item.style.setProperty('box-sizing', 'border-box');
-        record.positioned = true;
-      }
       if (record.lastWidth !== targetColumnWidth) {
         item.style.setProperty('inline-size', targetWidthCss);
         record.lastWidth = targetColumnWidth;
@@ -635,13 +624,11 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     });
 
     // Phase 5 (Batch Write): apply GPU-composited transforms and total block-size.
-    const stride = layout.columnWidth + columnGap;
     for (let index = 0; index < layout.items.length; index += 1) {
       const placement = layout.items[index]!;
       const item = visibleItems[placement.index]!;
       const record = this.managedItems.get(item)!;
-      const translateX = rtl ? -(placement.column * stride) : placement.column * stride;
-      const transform = `translate3d(${translateX}px, ${placement.y}px, 0)`;
+      const transform = `translate3d(${placement.x}px, ${placement.y}px, 0)`;
       if (record.lastTransform !== transform) {
         item.style.setProperty('transform', transform);
         record.lastTransform = transform;

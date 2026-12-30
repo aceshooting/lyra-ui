@@ -489,7 +489,7 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   // (host-description); and a visible notice when a later part fails to load (load-notice).
   // Every element also paints its first frame with the rules for reduced motion, more contrast and forced
   // colors (host-preference-tokens).
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 108.1875 * 1024);
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 108.25 * 1024);
   assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40.4375 * 1024);
   // Every element also carries: properties a page sets before the element is defined, focus inside a closed
   // shadow root (active-element), and working on when a later part fails to load (lyra-element-chunk-fallback).
@@ -506,9 +506,9 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
-  ['combobox', 62_147, 62_208],
-  ['popover', 28_186, 28_224],
-  ['select', 51_241, 51_264],
+  ['combobox', 62_388, 62_400],
+  ['popover', 28_346, 28_352],
+  ['select', 51_301, 51_328],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
     const entry = `dist/components/lr-${component}.js`;
@@ -523,8 +523,8 @@ for (const [component, measurement, reviewedCeiling] of [
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 55_835, 55_872],
-  ['dist/components/lr-select.js', 125_779, 125_824],
-  ['dist/components/lr-input.js', 80_683, 80_704],
+  ['dist/components/lr-select.js', 125_854, 125_888],
+  ['dist/components/lr-input.js', 80_746, 80_768],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);

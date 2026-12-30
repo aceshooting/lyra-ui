@@ -1,7 +1,6 @@
 import { parseIsoDate as parseIsoDateParts, utcDate } from '../../../internal/calendar-date.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
-import { minMax } from './heatmap-scale.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 
 export interface CalendarDay {
@@ -72,18 +71,23 @@ export function buildCalendarGrid(
   const rawLength = own(days, 'length');
   const length = finiteCount(typeof rawLength === 'number' ? rawLength : 0, 0);
   const inputWasTruncated = length > limit;
-  const parsedByDate = new Map<string, CalendarDay & { dateObj: Date }>();
+  const parsedByDate = new Map<string, { value: number; time: number }>();
+  let earliest = Infinity;
+  let latest = -Infinity;
   for (let index = 0; index < Math.min(length, limit); index++) {
     const day = own(days, String(index));
     const date = own(day, 'date');
     const value = own(day, 'value');
     if (typeof date !== 'string' || typeof value !== 'number' || parsedByDate.has(date)) continue;
     const parts = parseIsoDateParts(date);
-    if (parts) parsedByDate.set(date, { date, value, dateObj: utcDate(parts.y, parts.m - 1, parts.d) });
+    if (!parts) continue;
+    const time = utcDate(parts.y, parts.m - 1, parts.d).getTime();
+    parsedByDate.set(date, { value, time });
+    earliest = Math.min(earliest, time);
+    latest = Math.max(latest, time);
   }
-  const parsed = [...parsedByDate.values()];
 
-  if (parsed.length === 0) {
+  if (parsedByDate.size === 0) {
     return {
       cells: [],
       weekCount: 0,
@@ -93,31 +97,25 @@ export function buildCalendarGrid(
     };
   }
 
-  const timeBounds = minMax(parsed.map((d) => d.dateObj.getTime()))!;
-  const min = new Date(timeBounds[0]);
-  const daysBackToAnchor = (min.getUTCDay() - firstDayOfWeek + 7) % 7;
-  const firstWeekStart = utcDate(min.getUTCFullYear(), min.getUTCMonth(), min.getUTCDate() - daysBackToAnchor);
-
-  const projectedCells: CalendarCell[] = parsed.map((d) => {
-    const weekday = (d.dateObj.getUTCDay() - firstDayOfWeek + 7) % 7;
-    const daysSinceStart = Math.round((d.dateObj.getTime() - firstWeekStart.getTime()) / MS_PER_DAY);
-    const week = Math.floor(daysSinceStart / 7);
-    return { date: d.date, value: d.value, week, weekday };
-  });
-  const naturalWeekCount = minMax(projectedCells.map((c) => c.week))![1] + 1;
-  const spanWasTruncated = naturalWeekCount > weekLimit;
+  const daysBackToAnchor = (new Date(earliest).getUTCDay() - firstDayOfWeek + 7) % 7;
+  const start = earliest - daysBackToAnchor * MS_PER_DAY;
+  const daysSinceStart = (time: number) => Math.round((time - start) / MS_PER_DAY);
+  const naturalWeekCount = Math.floor(daysSinceStart(latest) / 7) + 1;
   const weekCount = Math.min(naturalWeekCount, weekLimit);
   const offset = newestWeeksFirst ? naturalWeekCount - weekCount : 0;
-  const cells = offset
-    ? projectedCells.filter(cell => cell.week >= offset).map(cell => ({ ...cell, week: cell.week - offset }))
-    : projectedCells.filter(cell => cell.week < weekCount);
+  const cells: CalendarCell[] = [];
+  for (const [date, { value, time }] of parsedByDate) {
+    const day = daysSinceStart(time);
+    const week = Math.floor(day / 7) - offset;
+    if (week >= 0 && week < weekCount) cells.push({ date, value, week, weekday: day % 7 });
+  }
 
   return {
     cells,
     weekCount,
-    firstWeekStart: offset ? new Date(firstWeekStart.getTime() + offset * 7 * MS_PER_DAY) : firstWeekStart,
+    firstWeekStart: new Date(start + offset * 7 * MS_PER_DAY),
     monthLabels: calendarMonthLabels(cells, monthLabelText, locale),
-    truncated: inputWasTruncated || spanWasTruncated,
+    truncated: inputWasTruncated || naturalWeekCount > weekLimit,
   };
 }
 

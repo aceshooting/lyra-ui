@@ -26,7 +26,6 @@ import {
   isKey,
   keysEqual,
   safeText,
-  typedKey,
 } from './data-grid-support.js';
 import type { DataGridCellAddress, DataGridCellRange, DataGridKey } from './data-grid-types.js';
 
@@ -55,7 +54,6 @@ const DATA_GRID_EDITING_KIT: DataGridEditingKit = Object.freeze({
   localeDecimalMark,
   keysEqual,
   safeText,
-  typedKey,
   nestedInteractiveSelector: NESTED_INTERACTIVE_SELECTOR,
   unsafeLeading: UNSAFE_LEADING,
 });

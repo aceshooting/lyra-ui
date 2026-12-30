@@ -16,6 +16,9 @@ row/column into view via the virtualized list's `active-item-id`. `highlights` p
 `part="cell-highlight"`. A jump whose document is replaced by a concurrent `src`, `rows`, or
 `dataSource` reassignment mid-flight reports `found: false` rather than a phantom success.
 
+Use unqualified ranges such as `A1:B3`. A named `sheet` or a prefix such as `Two!A1`
+makes a jump return `false` and prevents the highlight from painting.
+
 **Properties:** `src: string = ''` and `name: string = ''`. `withoutHeaderRow: boolean = false`
 (attribute `without-header-row`) renders the first parsed row as an ordinary data row instead of the
 persistent header above the scrolling rows.

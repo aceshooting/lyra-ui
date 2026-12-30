@@ -26,6 +26,17 @@ it('preserves every vertex of a long playback track and bounds admission', () =>
   expect(admitPlaybackTrack(beyondLimit)).to.deep.equal([]);
 });
 
+it('keeps the completed trail on the same semicircle as the moving head for a 180° leg', () => {
+  const track = admitPlaybackTrack([
+    { time: 0, longitude: 30, latitude: 0 },
+    { time: 2, longitude: -150, latitude: 0 },
+  ]);
+  const midpoint = trackPosition(track, { time: 1, index: 0 }, false);
+  const trail = trackOverlay(track, 1, [-150, 0]).sources[0]!.source.data.features[0]!.geometry.coordinates;
+  expect(midpoint).to.deep.equal([-60, 0]);
+  expect(trail).to.deep.equal([[30, 0], [-150, 0]]);
+});
+
 it('bounds paint and reads only own data fields', () => {
   const paint = projectTrackPlaybackPaint({
     trailColor: 'red', trailWidth: 1000, trailOpacity: -1, headColor: 'url(bad)',

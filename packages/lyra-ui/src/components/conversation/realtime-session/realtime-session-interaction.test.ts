@@ -46,6 +46,40 @@ it('configures recording and transcript controls and restores their defaults', a
   expect(values()).to.deep.equal(defaults);
 });
 
+it('reapplies follow on a new transcript options object while preserving scrolling across session updates', async () => {
+  const entries = Array.from({ length: 30 }, (_, index) => ({ id: String(index), text: `Line ${index}` }));
+  const el = await fixture<HTMLElementTagNameMap['lr-realtime-session']>(html`
+    <lr-realtime-session .transcriptOptions=${{ follow: true }}></lr-realtime-session>
+  `);
+  const feed = el.shadowRoot!.querySelector('lr-transcript-feed')!;
+  feed.style.blockSize = '160px';
+  // Populate after sizing so the feed pins to the tail of an overflowing scrollport.
+  el.entries = entries;
+  await el.updateComplete;
+  await feed.updateComplete;
+  const scrollport = feed.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const distanceFromTail = () => scrollport.scrollHeight - scrollport.scrollTop - scrollport.clientHeight;
+  expect(scrollport.scrollTop, 'starts at a scrollable tail').to.be.greaterThan(100);
+  expect(distanceFromTail()).to.be.lessThan(2);
+
+  scrollport.scrollTop = 0;
+  await waitUntil(() => !feed.follow, 'a native scroll event releases following');
+  await feed.updateComplete;
+  expect(distanceFromTail()).to.be.greaterThan(100);
+
+  el.level = 0.5;
+  await el.updateComplete;
+  await feed.updateComplete;
+  expect(feed.follow, 'a level update preserves manual scrolling').to.equal(false);
+  expect(scrollport.scrollTop).to.equal(0);
+
+  el.transcriptOptions = { follow: true };
+  await el.updateComplete;
+  await feed.updateComplete;
+  expect(feed.follow, 'an explicit options replacement restores following').to.equal(true);
+  expect(distanceFromTail()).to.be.lessThan(2);
+});
+
 it('disables all built-in session actions in every connection state', async () => {
   const el = await fixture<HTMLElementTagNameMap['lr-realtime-session']>(html`<lr-realtime-session>
     <button slot="controls">Help</button></lr-realtime-session>`);

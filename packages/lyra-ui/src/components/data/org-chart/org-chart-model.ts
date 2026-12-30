@@ -605,26 +605,6 @@ export function collectVisibleEntries(
   return visible;
 }
 
-function firstNavigableInList(
-  entries: readonly OrgChartEntry[],
-  isNavigable: (id: string) => boolean,
-): string | null {
-  for (let i = 0; i < entries.length; i += 1) {
-    if (isNavigable(entries[i]!.id)) return entries[i]!.id;
-  }
-  return null;
-}
-
-function lastNavigableInList(
-  entries: readonly OrgChartEntry[],
-  isNavigable: (id: string) => boolean,
-): string | null {
-  for (let i = entries.length - 1; i >= 0; i -= 1) {
-    if (isNavigable(entries[i]!.id)) return entries[i]!.id;
-  }
-  return null;
-}
-
 /** The ids one keyboard level steps through: an open entry that cannot take focus stands for its children. */
 function navigableLevel(
   entries: readonly OrgChartEntry[],
@@ -658,92 +638,61 @@ export function resolveOrgChartTreeKey(params: {
   readonly isRtl: boolean;
   readonly model: OrgChartModel;
   readonly collapsed: ReadonlySet<string>;
-  readonly visible: readonly OrgChartEntry[];
+  readonly visible?: readonly OrgChartEntry[];
   readonly isNavigable: (id: string) => boolean;
 }): OrgChartTreeKeyAction | null {
-  const { key, currentId, orientation, isRtl, model, collapsed, visible, isNavigable } = params;
+  const { key, currentId, orientation, isRtl, model, collapsed, isNavigable } = params;
   const current = model.byId.get(currentId);
   if (!current) return null;
 
-  if (key === 'Home') {
-    const first = firstNavigableInList(visible, isNavigable);
-    return first ? { type: 'focus', id: first } : null;
-  }
-  if (key === 'End') {
-    const last = lastNavigableInList(visible, isNavigable);
-    return last ? { type: 'focus', id: last } : null;
+  if (key === 'Home' || key === 'End') {
+    const visible = params.visible ?? collectVisibleEntries(model, collapsed);
+    const step = key === 'Home' ? 1 : -1;
+    for (let i = step === 1 ? 0 : visible.length - 1; i >= 0 && i < visible.length; i += step) {
+      const { id } = visible[i]!;
+      if (isNavigable(id)) return { type: 'focus', id };
+    }
+    return null;
   }
   if (key === 'Enter' || key === ' ') {
     return isNavigable(currentId) ? { type: 'select', id: currentId } : null;
   }
 
-  const siblings = current.parentId ? model.byId.get(current.parentId)!.children : model.roots;
-
   if (key === '*') {
+    const siblings = current.parentId ? model.byId.get(current.parentId)!.children : model.roots;
     const ids = siblings
       .filter((sibling) => sibling.children.length > 0 && collapsed.has(sibling.id) && isNavigable(sibling.id))
       .map((sibling) => sibling.id);
     return ids.length > 0 ? { type: 'expand-siblings', ids } : null;
   }
 
-  const adjacent = (delta: 1 | -1): string | undefined => {
-    const parent = nearestNavigableAncestor(model, current, isNavigable);
-    const level = navigableLevel(
-      parent ? model.byId.get(parent)!.children : model.roots, collapsed, (id) => id === currentId || isNavigable(id),
-    );
-    return level[level.indexOf(currentId) + delta];
-  };
+  const vertical = orientation === 'vertical';
+  const inlineEnd = isRtl ? 'ArrowLeft' : 'ArrowRight';
+  const inlineStart = isRtl ? 'ArrowRight' : 'ArrowLeft';
   const hasChildren = current.children.length > 0;
-  const isCollapsed = collapsed.has(current.id);
 
-  if (orientation === 'vertical') {
-    if (key === 'ArrowDown') {
-      if (hasChildren && isCollapsed) return { type: 'expand', id: current.id };
-      if (hasChildren) {
-        const child = navigableLevel(current.children, collapsed, isNavigable)[0];
-        return child ? { type: 'focus', id: child } : null;
-      }
-      return null;
-    }
-    if (key === 'ArrowUp') {
-      const parent = nearestNavigableAncestor(model, current, isNavigable);
-      return parent ? { type: 'focus', id: parent } : null;
-    }
-    if (key === 'Backspace') {
-      if (hasChildren && !isCollapsed) return { type: 'collapse', id: current.id };
-      const parent = nearestNavigableAncestor(model, current, isNavigable);
-      return parent ? { type: 'focus', id: parent } : null;
-    }
-    if (key === 'ArrowRight' || key === 'ArrowLeft') {
-      const delta: 1 | -1 = key === (isRtl ? 'ArrowLeft' : 'ArrowRight') ? 1 : -1;
-      const target = adjacent(delta);
-      return target ? { type: 'focus', id: target } : null;
-    }
-    return null;
+  if (key === (vertical ? 'ArrowDown' : inlineEnd)) {
+    if (!hasChildren) return null;
+    if (collapsed.has(currentId)) return { type: 'expand', id: currentId };
+    const child = navigableLevel(current.children, collapsed, isNavigable)[0];
+    return child ? { type: 'focus', id: child } : null;
   }
 
-  // Horizontal orientation: inline arrows move between parent and child (mirrored in RTL),
-  // block arrows move between siblings.
-  const towardChildren = isRtl ? 'ArrowLeft' : 'ArrowRight';
-  const towardParent = isRtl ? 'ArrowRight' : 'ArrowLeft';
-
-  if (key === towardChildren) {
-    if (hasChildren && isCollapsed) return { type: 'expand', id: current.id };
-    if (hasChildren) {
-      const child = navigableLevel(current.children, collapsed, isNavigable)[0];
-      return child ? { type: 'focus', id: child } : null;
-    }
-    return null;
-  }
-  if (key === towardParent) {
-    if (hasChildren && !isCollapsed) return { type: 'collapse', id: current.id };
+  // Vertical ArrowUp goes directly to the parent. Backspace and horizontal
+  // inline-start close an open branch before moving to its parent.
+  const close = key === (vertical ? 'Backspace' : inlineStart);
+  if (close || (vertical && key === 'ArrowUp')) {
+    if (close && hasChildren && !collapsed.has(currentId)) return { type: 'collapse', id: currentId };
     const parent = nearestNavigableAncestor(model, current, isNavigable);
     return parent ? { type: 'focus', id: parent } : null;
   }
-  if (key === 'ArrowDown' || key === 'ArrowUp') {
-    const delta: 1 | -1 = key === 'ArrowDown' ? 1 : -1;
-    const target = adjacent(delta);
-    return target ? { type: 'focus', id: target } : null;
-  }
-  return null;
+
+  const next = key === (vertical ? inlineEnd : 'ArrowDown');
+  if (!next && key !== (vertical ? inlineStart : 'ArrowUp')) return null;
+  const parent = nearestNavigableAncestor(model, current, isNavigable);
+  const level = navigableLevel(
+    parent ? model.byId.get(parent)!.children : model.roots, collapsed, (id) => id === currentId || isNavigable(id),
+  );
+  const target = level[level.indexOf(currentId) + (next ? 1 : -1)];
+  return target ? { type: 'focus', id: target } : null;
 }

@@ -160,22 +160,24 @@ export class DateInputTypedEntry {
     ) {
       return;
     }
-    this.enterCommittedText = null;
+    this.commitEdit(raw, source);
+  }
+
+  private commitEdit(raw: string, source?: Event): void {
     const previousValue = this.host.value;
-    const committed = this.applyTypedText(raw);
-    if (committed) {
-      const value = this.host.value;
-      if (!this.inputRelayedSinceCommit) {
-        dispatchNativeInputEvent(this.host, { inputType: 'insertReplacementText' });
-        this.hooks.emitInput({ value, previousValue });
-      }
+    if (!this.applyTypedText(raw)) {
       this.inputRelayedSinceCommit = false;
-      if (source) relayNativeEvent(this.host, source);
-      else dispatchNativeEvent(this.host, 'change');
-      this.hooks.emitChange({ value, previousValue });
-    } else {
-      this.inputRelayedSinceCommit = false;
+      return;
     }
+    const value = this.host.value;
+    if (!this.inputRelayedSinceCommit) {
+      dispatchNativeInputEvent(this.host, { inputType: 'insertReplacementText' });
+      this.hooks.emitInput({ value, previousValue });
+    }
+    this.inputRelayedSinceCommit = false;
+    if (source) relayNativeEvent(this.host, source);
+    else dispatchNativeEvent(this.host, 'change');
+    this.hooks.emitChange({ value, previousValue });
   }
 
   onInput = (event: InputEvent): void => {
@@ -208,19 +210,7 @@ export class DateInputTypedEntry {
     const input = this.hooks.getInputElement();
     if (input && input.value !== this.hooks.getDisplayText()) {
       const raw = input.value;
-      const previousValue = this.host.value;
-      if (this.applyTypedText(raw)) {
-        const value = this.host.value;
-        if (!this.inputRelayedSinceCommit) {
-          dispatchNativeInputEvent(this.host, { inputType: 'insertReplacementText' });
-          this.hooks.emitInput({ value, previousValue });
-        }
-        this.inputRelayedSinceCommit = false;
-        dispatchNativeEvent(this.host, 'change');
-        this.hooks.emitChange({ value, previousValue });
-      } else {
-        this.inputRelayedSinceCommit = false;
-      }
+      this.commitEdit(raw);
       // Set after the commit, since `applyTypedText()` clears the token itself.
       this.enterCommittedText = raw;
     }

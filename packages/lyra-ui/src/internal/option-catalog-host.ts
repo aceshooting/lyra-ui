@@ -20,6 +20,20 @@ export class OptionCatalogMemo {
     return value;
   }
 
+  /** First option per value and position per element. The position map also answers membership. */
+  index<T extends { readonly value: string }>(options: readonly T[]) {
+    return this.get('index', [options], () => {
+      const values = new Map<string, T>();
+      const positions = new Map<T, number>();
+      options.forEach((option, index) => {
+        positions.set(option, index);
+        const { value } = option;
+        if (!values.has(value)) values.set(value, option);
+      });
+      return { values, positions };
+    });
+  }
+
   clear(): void {
     this.entries.clear();
   }

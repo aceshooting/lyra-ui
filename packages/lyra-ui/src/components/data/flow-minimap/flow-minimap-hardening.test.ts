@@ -135,3 +135,36 @@ it('follows a described target through removal and adoption into another documen
   await waitUntil(() => described(foreign), 'the new document did not supply the description');
   expect(described(replacement), 'the previous document let go').to.equal(false);
 });
+
+it('stops a viewport drag immediately when for no longer names its canvas', async () => {
+  const { minimap, canvas, hit } = await mounted();
+  const start = { ...canvas.viewport };
+  hit.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 31, clientX: 20, clientY: 20, bubbles: true }));
+  minimap.for = 'missing-flow';
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 31, clientX: 40, clientY: 20 }));
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 31 }));
+  expect(canvas.viewport).to.deep.equal(start);
+});
+
+it('does not complete a partial wheel notch on a different canvas', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <lr-flow-canvas id="wheel-a" .nodes=${nodes}></lr-flow-canvas>
+    <lr-flow-canvas id="wheel-b" .nodes=${nodes}></lr-flow-canvas>
+    <lr-flow-minimap for="wheel-a"></lr-flow-minimap>
+  </div>`);
+  const minimap = root.querySelector('lr-flow-minimap')!;
+  const canvas = root.querySelector<LyraFlowCanvas>('#wheel-b')!;
+  let zooms = 0;
+  canvas.zoomIn = () => { zooms++; };
+  const map = () => minimap.shadowRoot!.querySelector('[part="map"]');
+  const wheel = (deltaY: number) => map()!.dispatchEvent(new WheelEvent('wheel', { deltaY, cancelable: true }));
+  await waitUntil(() => !!map());
+  expect(wheel(-90)).to.equal(false);
+  minimap.for = canvas.id;
+  await minimap.updateComplete;
+  await waitUntil(() => !!map());
+  expect(wheel(-10)).to.equal(false);
+  expect(zooms).to.equal(0);
+  wheel(-90);
+  expect(zooms).to.equal(1);
+});

@@ -39,20 +39,19 @@ export class AggregateFileLimitTracker {
     this.size = finiteCount(baselineTotalSize, 0);
   }
 
-  /**
-   * Evaluates one candidate file against `limits` and this tracker's running totals. Returns the
-   * rejection reason and leaves the running totals unchanged, or returns `null` and records the
-   * acceptance -- incrementing both running totals. A non-finite `file.size` (e.g. a synthetic
-   * dragenter-preview item, which has none) contributes `0` to the running byte total, and can
-   * never itself trigger a `'maxTotalSize'` rejection: `this.size + undefined` is `NaN`, and every
-   * comparison against `NaN` is `false`.
-   */
-  evaluate(file: File, limits: AggregateFileLimits): 'maxFiles' | 'maxTotalSize' | null {
+  /** Size takes precedence over count, then total bytes. Keep one size reading for all
+   *  checks and the running total. Drag previews with no size contribute zero bytes. */
+  evaluate(file: File, limits: AggregateFileLimits, maxFileSize: number | null = null, atCapacity = false):
+    'size' | 'maxFiles' | 'maxTotalSize' | null {
     const { maxFiles, maxTotalSize } = limits;
-    if (maxFiles !== null && this.count + 1 > maxFiles) return 'maxFiles';
-    if (maxTotalSize !== null && this.size + file.size > maxTotalSize) return 'maxTotalSize';
+    const full = atCapacity || (maxFiles !== null && this.count + 1 > maxFiles);
+    if (full && maxFileSize === null) return 'maxFiles';
+    const size = file.size;
+    if (maxFileSize !== null && size > maxFileSize) return 'size';
+    if (full) return 'maxFiles';
+    if (maxTotalSize !== null && this.size + size > maxTotalSize) return 'maxTotalSize';
     this.count += 1;
-    this.size += Number.isFinite(file.size) ? file.size : 0;
+    this.size += Number.isFinite(size) ? size : 0;
     return null;
   }
 

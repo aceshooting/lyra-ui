@@ -659,8 +659,9 @@ export class LyraAudioVisualizer extends LyraElement {
       ctx.stroke();
     } else {
       const n = amplitudes.length;
-      const gap = n > 1 ? Math.max(0, Math.min(4, (w - n * 2) / (n - 1))) : 0;
-      const barWidth = Math.max(2, (w - gap * (n - 1)) / n);
+      const minBarWidth = Math.min(2, w / (2 * n - 1));
+      const gap = n > 1 ? Math.min(4, (w - n * minBarWidth) / (n - 1)) : 0;
+      const barWidth = (w - gap * (n - 1)) / n;
       amplitudes.forEach((amp, i) => {
         const barH = Math.max(2, clampAmplitudeProduct(amp, gain, 0, 1) * h);
         const x = i * (barWidth + gap);

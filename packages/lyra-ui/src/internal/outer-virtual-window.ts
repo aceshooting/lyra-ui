@@ -1,6 +1,7 @@
 import type { ReactiveElement } from 'lit';
 import { composedParentElement } from './active-element.js';
 import { isHtmlElement } from './dom-guards.js';
+import { layoutAxisExtent } from './layout-scale.js';
 import { MeasuredRows } from './measured-rows.js';
 import { motionScrollBehavior } from './motion.js';
 import { OwnedResizeObserver } from './owned-observer.js';
@@ -93,7 +94,7 @@ export class OuterVirtualWindow<T> {
     const goal = this.#goal;
     this.#dropGoal();
     // Far from there, somebody else has scrolled.
-    if (!goal || Math.abs(this.#scrollTop() - goal.offset) > this.#viewportHeight) return;
+    if (!goal || Math.abs(Math.max(0, this.#viewport().position) - goal.offset) > this.#viewportHeight) return;
     if (!this.reveal(this.#indexOf(goal.key))) this.#show(goal.key);
   };
 
@@ -134,17 +135,15 @@ export class OuterVirtualWindow<T> {
   }
 
   /** Notes the first row in view, before an update mounts others in front of it. */
-  #hold(): void {
+  #hold(top: number, scrolled: number): void {
     this.#held = null;
     // A write would end the smooth scroll, which corrects its end itself.
     if (this.#goal || this.#revealing) return;
-    const target = this.#target!;
-    const top = isHtmlElement(target) ? target.getBoundingClientRect().top : 0;
     for (const row of this.#mounted()) {
       const { top: place, bottom } = row.getBoundingClientRect();
       if (bottom <= top) continue;
       const key = row.dataset[this.options.rowKey];
-      if (key !== undefined) this.#held = { key, place, scrolled: this.#position() };
+      if (key !== undefined) this.#held = { key, place, scrolled };
       return;
     }
   }
@@ -152,18 +151,19 @@ export class OuterVirtualWindow<T> {
   #keepHeld(): void {
     const held = this.#held;
     if (!held || this.#revealing) return;
-    if (Math.abs(this.#position() - held.scrolled) >= 1) {
+    const { position, scale } = this.#viewport();
+    if (Math.abs(position - held.scrolled) >= 1) {
       // Somebody has scrolled since.
       this.#held = null;
       return;
     }
     const rows = [...this.#mounted()].filter((row) => row.dataset[this.options.rowKey] === held.key);
     // Rows with the same key cannot be told apart.
-    const moved = rows.length === 1 ? rows[0]!.getBoundingClientRect().top - held.place : 0;
+    const moved = rows.length === 1 ? (rows[0]!.getBoundingClientRect().top - held.place) / scale : 0;
     if (Math.abs(moved) < 1) return;
     this.#target!.scrollBy({ top: moved, behavior: 'instant' });
-    held.scrolled = this.#position();
-    this.#top = this.#scrollTop();
+    held.scrolled = this.#viewport().position;
+    this.#top = Math.max(0, held.scrolled);
   }
 
   /** New heights move a revealed row away from the place that the window was moved to. */
@@ -207,9 +207,10 @@ export class OuterVirtualWindow<T> {
       target.addEventListener('scroll', this.#onScroll, { passive: true });
       if (isHtmlElement(target)) this.#resizes.observe(target);
       else target.addEventListener('resize', this.#schedule);
-      this.#readViewport();
+      const { position, height } = this.#viewport();
+      this.#viewportHeight = height;
       // The list can start in the middle of something already scrolled, or `reveal()` came first.
-      this.#top = this.#scrollTop() || this.#top;
+      this.#top = Math.max(0, position) || this.#top;
     }
     const content = this.#mounted()[0]?.parentElement ?? null;
     if (content === this.#content) return;
@@ -243,24 +244,29 @@ export class OuterVirtualWindow<T> {
     return view;
   }
 
-  #readViewport(): void {
-    const target = this.#target!;
-    // Not `innerHeight`: Firefox throws there for the window of a frame that has been replaced.
-    const viewport = isHtmlElement(target) ? target : this.host.ownerDocument.scrollingElement;
-    this.#viewportHeight = viewport?.clientHeight || DEFAULT_VIEWPORT_HEIGHT;
-  }
-
-  #scrollTop(): number {
-    return Math.max(0, this.#position());
-  }
-
-  /** How far the start of the host is above the view; negative while it is below. */
-  #position(): number {
+  /** The window uses host layout pixels. Row rects use visual pixels and scrollBy uses the scroller's layout pixels. */
+  #viewport(): { top: number; scale: number; position: number; height: number } {
     const { host } = this;
     const target = this.#target!;
-    return target === host
-      ? host.scrollTop
-      : (isHtmlElement(target) ? target.getBoundingClientRect().top : 0) - host.getBoundingClientRect().top;
+    const bounds = host.getBoundingClientRect();
+    const hostScale = layoutAxisExtent(host, 'height', bounds).scale;
+    let top = 0;
+    let scale = 1;
+    let height: number;
+    if (isHtmlElement(target)) {
+      const box = target === host ? bounds : target.getBoundingClientRect();
+      scale = target === host ? hostScale : layoutAxisExtent(target, 'height', box).scale;
+      top = box.top + target.clientTop * scale;
+      height = target.clientHeight;
+    } else {
+      // Firefox throws on innerHeight for the window of a frame that has been replaced.
+      height = host.ownerDocument.scrollingElement?.clientHeight ?? 0;
+    }
+    return {
+      top, scale,
+      position: target === host ? host.scrollTop : (top - bounds.top) / hostScale,
+      height: height * scale / hostScale || DEFAULT_VIEWPORT_HEIGHT,
+    };
   }
 
   readonly #onScroll = (): void => {
@@ -273,14 +279,15 @@ export class OuterVirtualWindow<T> {
     if (this.#frame.pending || !this.host.ownerDocument.defaultView?.requestAnimationFrame) return;
     this.#frame.schedule(() => {
       if (!this.#target || this.options.rows().length === 0) return;
+      const { top, position, height } = this.#viewport();
       const stale = this.#settle(() => {
-        this.#readViewport();
+        this.#viewportHeight = height;
         // A resize alone leaves the window at the row that navigation has just moved it to.
-        if (this.#scrolled) this.#top = this.#scrollTop();
+        if (this.#scrolled) this.#top = Math.max(0, position);
         this.#scrolled = false;
       });
       if (!stale) return;
-      this.#hold();
+      this.#hold(top, position);
       this.host.requestUpdate('virtualWindow', null);
     });
   };

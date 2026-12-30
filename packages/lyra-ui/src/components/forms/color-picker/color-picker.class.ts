@@ -835,10 +835,14 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // An abandoned half-typed or rejected entry must not reappear the next time the panel opens.
     if (changed.has('open') && !this.open) this.clearDraftInput();
     if (!this.valueNeedsParse && !formatChanged) return;
-    this.color = this.liveColor;
+    const parsed = parseColor(super.value, this.ownerDocument);
+    if (this.valueNeedsParse) {
+      if (parsed) this.color = parsed;
+      else if (super.value === '') this.color = hsva(0, 0, 0, 1);
+    }
     this.valueNeedsParse = false;
     // Preserve invalid consumer strings.
-    if (parseColor(super.value, this.ownerDocument) !== null) this.writeSerializedValue(true);
+    if (parsed) this.writeSerializedValue(true);
   }
 
   protected override updated(changed: PropertyValues): void {

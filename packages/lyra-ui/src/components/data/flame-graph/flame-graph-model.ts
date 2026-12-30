@@ -447,6 +447,11 @@ export function buildFlameTree(data: unknown, limits?: FlameBuildLimits): FlameP
   return Object.freeze({ tree, truncated, invalid });
 }
 
+/** Whether a frame has positive width inside the current zoom interval. */
+export function intersectsFlameInterval(frame: FlameFrame, start: number, end: number): boolean {
+  return frame.end > frame.start && frame.end > start && frame.start < end;
+}
+
 /** Projects zoom focus, ancestor breadcrumbs, and non-overlapping search match share onto `tree`. */
 export function buildFlameZoomView(
   tree: FlameTree,
@@ -478,12 +483,13 @@ export function buildFlameZoomView(
 
   const query = foldCase(search.trim());
   const matches = new Set<number>();
-  let matchedFraction = 0;
   let matchCount = 0;
-  let matchedValue = 0;
+  let mergedSpan = 0;
+  let currentStart = focusStart;
+  let currentEnd = focusStart;
 
   if (query.length > 0) {
-    const intervals: Array<readonly [number, number]> = [];
+    // Preorder flattening visits increasing start coordinates with parents before children.
     for (const frame of tree.frames) {
       if (
         frame.nameLower.includes(query) ||
@@ -491,30 +497,20 @@ export function buildFlameZoomView(
         frame.detailLower.includes(query)
       ) {
         matches.add(frame.index);
-        if (frame.depth >= focusFrame.depth && frame.end > focusStart && frame.start < focusEnd) {
-          intervals.push([Math.max(frame.start, focusStart), Math.min(frame.end, focusEnd)]);
+        if (frame.depth >= focusFrame.depth && intersectsFlameInterval(frame, focusStart, focusEnd)) {
+          matchCount += 1;
+          const start = Math.max(frame.start, focusStart);
+          if (start >= currentEnd) {
+            mergedSpan += currentEnd - currentStart;
+            currentStart = start;
+          }
+          currentEnd = Math.max(currentEnd, Math.min(frame.end, focusEnd));
         }
       }
-    }
-    matchCount = intervals.length;
-    if (matchCount > 0) {
-      intervals.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-      let mergedSpan = 0;
-      let currentStart = intervals[0]![0];
-      let currentEnd = intervals[0]![1];
-      for (let i = 1; i < intervals.length; i += 1) {
-        const [nextStart, nextEnd] = intervals[i]!;
-        if (nextStart >= currentEnd) {
-          mergedSpan += currentEnd - currentStart;
-          currentStart = nextStart;
-          currentEnd = nextEnd;
-        }
-      }
-      mergedSpan += currentEnd - currentStart;
-      matchedFraction = Math.min(1, Math.max(0, mergedSpan / focusSpan));
-      matchedValue = matchedFraction * focusFrame.value;
     }
   }
+  mergedSpan += currentEnd - currentStart;
+  const matchedFraction = Math.min(1, Math.max(0, mergedSpan / focusSpan));
 
   return Object.freeze({
     focusIndex,
@@ -526,7 +522,7 @@ export function buildFlameZoomView(
     ancestorSet,
     query,
     matches,
-    matchedValue,
+    matchedValue: matchedFraction * focusFrame.value,
     matchedFraction,
     matchCount,
   });
@@ -545,7 +541,7 @@ export function frameHorizontalBounds(
   }
   const focusDepth = treeFocusDepth(view);
   if (frame.depth < focusDepth) return null;
-  if (frame.end <= view.focusStart || frame.start >= view.focusEnd) return null;
+  if (!intersectsFlameInterval(frame, view.focusStart, view.focusEnd)) return null;
 
   const u0 = Math.max(0, Math.min(1, (frame.start - view.focusStart) / view.focusSpan));
   const u1 = Math.max(0, Math.min(1, (frame.end - view.focusStart) / view.focusSpan));
@@ -624,7 +620,7 @@ function visibleRowFrames(tree: FlameTree, view: FlameZoomView, depth: number): 
   const visible: number[] = [];
   for (const idx of row) {
     const frame = tree.frames[idx]!;
-    if (frame.end > view.focusStart && frame.start < view.focusEnd) {
+    if (intersectsFlameInterval(frame, view.focusStart, view.focusEnd)) {
       visible.push(idx);
     }
   }
@@ -654,7 +650,7 @@ export function navigateFlameTree(
     }
     for (const childIndex of current.childIndices) {
       const child = tree.frames[childIndex]!;
-      if (child.end > view.focusStart && child.start < view.focusEnd) {
+      if (intersectsFlameInterval(child, view.focusStart, view.focusEnd)) {
         return childIndex;
       }
     }
@@ -717,7 +713,7 @@ export function buildSummaryTableRows(
 
   for (const frame of tree.frames) {
     if (frame.depth < focusFrame.depth) continue;
-    if (frame.end <= view.focusStart || frame.start >= view.focusEnd) continue;
+    if (!intersectsFlameInterval(frame, view.focusStart, view.focusEnd)) continue;
     visible.push(frame);
   }
 

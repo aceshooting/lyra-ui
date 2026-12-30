@@ -96,6 +96,38 @@ describe('segmented select request', () => {
     });
   }
 
+  it('keeps focus on the requested value when the request listener changes its position', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+    const first = segment(el, 0);
+    await focusByKeyboard(first);
+    el.addEventListener('lr-change-request', () => { el.items = [items[0]!, items[2]!, items[1]!]; });
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(el.value).to.equal('b');
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-value')).to.equal('b');
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-value')).to.equal('b');
+  });
+
+  it('still activates the selected value when the change listener replaces its label', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+    const activated: string[] = [];
+    el.addEventListener('lr-change', () => { el.items = [{ value: 'b', label: 'Selected B' }]; });
+    el.addEventListener('lr-activate', (event) => activated.push(event.detail.value));
+    segment(el, 1).click();
+    expect(activated).to.deep.equal(['b']);
+    await el.updateComplete;
+    expect(segment(el, 0).getAttribute('aria-checked')).to.equal('true');
+  });
+
+  it('does not activate a segment disabled in the change listener', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+    const activated: string[] = [];
+    el.addEventListener('lr-change', () => { el.items = [{ value: 'b', label: 'B', disabled: true }]; });
+    el.addEventListener('lr-activate', (event) => activated.push(event.detail.value));
+    segment(el, 1).click();
+    expect(activated).to.deep.equal([]);
+  });
+
   it('commits an equivalent segment and emits lr-activate when a request listener re-assigns identical items', async () => {
     const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
     const log: string[] = [];

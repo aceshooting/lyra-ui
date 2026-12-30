@@ -24,6 +24,7 @@ import {
   buildSummaryTableRows,
   flameGraphModeConverter,
   hitTestFlameFrame,
+  intersectsFlameInterval,
   navigateFlameTree,
   toFrameDetail,
   type FlameFrame,
@@ -398,8 +399,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       this.activeIndex >= tree.frames.length ||
       (!view.ancestorSet.has(this.activeIndex) &&
         (tree.frames[this.activeIndex]!.depth < tree.frames[view.focusIndex]!.depth ||
-          tree.frames[this.activeIndex]!.end <= view.focusStart ||
-          tree.frames[this.activeIndex]!.start >= view.focusEnd))
+          !intersectsFlameInterval(tree.frames[this.activeIndex]!, view.focusStart, view.focusEnd)))
     ) {
       this.activeIndex = view.focusIndex;
     }

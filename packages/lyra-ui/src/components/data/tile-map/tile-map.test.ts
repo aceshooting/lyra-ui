@@ -24,6 +24,24 @@ it('renders equal squares, negative values and a localized ranked table without 
   await expect(map).to.be.accessible();
 });
 
+it('reuses each formatted region value in its tile, legend and table', async () => {
+  const calls: number[] = [];
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map locale="en"
+    .regions=${[{ code: 'JP', value: 100 }, { code: 'FR', value: 3 }, { code: 'DE', value: 7 }]}
+    .valueFormatter=${(value: number) => {
+      calls.push(value);
+      return `Sample ${calls.length}`;
+    }}></lr-tile-map>`);
+  const root = map.shadowRoot!;
+  expect(calls).to.deep.equal([100, 3, 7]);
+  expect([...root.querySelectorAll('tbody td')].map(cell => cell.textContent))
+    .to.deep.equal(['Sample 1', 'Sample 3', 'Sample 2']);
+  expect([...root.querySelectorAll('[part="legend"] bdi')].map(label => label.textContent))
+    .to.deep.equal(['Sample 2', 'Sample 3']);
+  expect(root.querySelector('[data-code="DE"]')!.parentElement!.querySelector('title')!.textContent)
+    .to.equal('Germany: Sample 3');
+});
+
 it('supports world, state and caller-defined positions and preserves rows without a tile', async () => {
   const map = await fixture<LyraTileMap>(html`<lr-tile-map layout="world" label="Counts"
     .regions=${[{ code: 'JP', value: 5 }]}>

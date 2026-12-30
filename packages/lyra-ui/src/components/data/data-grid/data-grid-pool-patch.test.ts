@@ -884,3 +884,47 @@ it('clears pending patches on fresh data replacement and updates cached display 
   await grid.updateComplete;
   expect(grid.shadowRoot!.querySelector('[part="body"]')!.textContent).to.contain('Row 1');
 });
+
+describe('updateCells with callbacks that read another field', () => {
+  async function mount(column: DataGridColumn<PoolRow>): Promise<LyraDataGrid<PoolRow>> {
+    const columns = [{ field: 'name', ...column }, { field: 'score' }];
+    return fixture<LyraDataGrid<PoolRow>>(html`<lr-data-grid label="Scores" row-key="id"
+      .columns=${columns} .data=${makePoolRows(2)}></lr-data-grid>`);
+  }
+
+  async function raiseScore(grid: LyraDataGrid<PoolRow>): Promise<void> {
+    expect(grid.updateCells([{ rowKey: 1, columnId: 'score', value: 30 }])).to.equal(1);
+    await grid.updateComplete;
+  }
+
+  function names(grid: LyraDataGrid<PoolRow>): string[] {
+    return Array.from(grid.shadowRoot!.querySelectorAll('[part="body"] [data-column-id="name"]'),
+      cell => cell.textContent!.trim());
+  }
+
+  it('moves a row when the comparator uses the patched field', async () => {
+    const grid = await mount({ comparator: (_a, _b, a, b) => a.score - b.score });
+    grid.sort = [{ id: 'name', desc: false }];
+    await grid.updateComplete;
+    expect(names(grid)).to.deep.equal(['Row 1', 'Row 2']);
+    await raiseScore(grid);
+    expect(names(grid)).to.deep.equal(['Row 2', 'Row 1']);
+  });
+
+  it('admits a previously filtered row when a custom predicate starts matching', async () => {
+    const grid = await mount({ filterFn: (_value, threshold, row) => row.score >= Number(threshold) });
+    grid.filters = [{ id: 'name', value: 20 }];
+    await grid.updateComplete;
+    expect(names(grid)).to.deep.equal(['Row 2']);
+    await raiseScore(grid);
+    expect(names(grid)).to.deep.equal(['Row 1', 'Row 2']);
+  });
+
+  it('refreshes a total in another column', async () => {
+    const grid = await mount({ footer: rows => rows.reduce((total, row) => total + row.score, 0) });
+    const total = () => grid.shadowRoot!.querySelector('[part="footer-cell"][data-column-id="name"]')?.textContent?.trim();
+    expect(total()).to.equal('30');
+    await raiseScore(grid);
+    expect(total()).to.equal('50');
+  });
+});

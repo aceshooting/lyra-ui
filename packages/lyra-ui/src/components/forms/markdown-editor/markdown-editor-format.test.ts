@@ -40,6 +40,19 @@ describe('markdown editor formatting', () => {
     expect(run('', 0, 0, 'link').value).to.equal('[](https://)');
   });
 
+  it('keeps spaces and line breaks around a selected URL and puts the caret in the label', () => {
+    const source = 'see https://example.com\nnext';
+    const edit = formatMarkdown(source, 3, source.indexOf('next'), 'link');
+    expect(applyMarkdownEdit(source, edit)).to.equal('see [](https://example.com)\nnext');
+    expect([edit.selectionStart, edit.selectionEnd]).to.deep.equal([5, 5]);
+  });
+
+  it('uses one marker per outer item when only some lines are already list items', () => {
+    const source = '* one\n  - nested\n2) two\nthree';
+    expect(run(source, 0, source.length, 'bulleted-list').value).to.equal('- one\n  - nested\n- two\n- three');
+    expect(run(source, 0, source.length, 'numbered-list').value).to.equal('1. one\n  - nested\n2. two\n3. three');
+  });
+
   it('toggles line prefixes over every touched line', () => {
     expect(run('one\ntwo', 0, 7, 'bulleted-list').value).to.equal('- one\n- two');
     expect(run('- one\n- two', 0, 11, 'bulleted-list').value).to.equal('one\ntwo');

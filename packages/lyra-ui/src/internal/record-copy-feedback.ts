@@ -70,7 +70,7 @@ export class RecordCopyFeedback implements ReactiveController {
     this.host.requestUpdate?.();
   }
 
-  async write(text: string): Promise<void> {
+  async write(text: string, onResult?: (outcome: LyraClipboardWriteOutcome) => void): Promise<void> {
     this.reset();
     const owner = this.host.ownerDocument.defaultView;
     if (!owner || !this.host.isConnected) return;
@@ -83,6 +83,7 @@ export class RecordCopyFeedback implements ReactiveController {
     request.timer = owner.setTimeout(() => {
       if (this.current === request) this.reset();
     }, this.durationMs);
+    onResult?.(outcome);
     this.settled(outcome);
   }
 }

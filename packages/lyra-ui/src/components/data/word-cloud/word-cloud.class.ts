@@ -592,6 +592,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   @query('[part="svg"]') private svgEl?: SVGSVGElement;
 
   private cachedLayout: WordCloudLayoutResult = { placed: [], skipped: [], skippedCount: 0, width: 0, height: 0 };
+  private floorStyle: Record<string, string> = {};
   /** Keyboard tab order: declaration order, independent of the weight-sorted placement order. */
   private order: PlacedWord[] = [];
   /** Word fills (parallel to `placed`) and legend entries with resolved swatches; dropped when the layout, palette or legend changes. */
@@ -774,54 +775,25 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
       preserveInteraction && this.focusedIndex !== null ? this.order[this.focusedIndex]?.originalIndex : undefined;
     const priorLiveText = this.liveText;
     const sourceWords = this.preparedActive ? this.preparedSnapshot?.words ?? [] : this.words;
-    if (sourceWords.length === 0) {
-      this.committedPrepared = this.preparedSnapshot;
-      this.cachedLayout = layoutWordCloud([], {
-        minFontSize: DEFAULT_MIN_FONT_SIZE,
-        maxFontSize: DEFAULT_MAX_FONT_SIZE,
-        domain: this.domain,
-        scale: this.scale,
-        wordRotation: this.wordRotation,
-        measureText: () => 0,
-      });
-      this.hitRects = new WeakMap();
-      this.order = [];
-      this.paint = undefined;
-      const skippedCount = this.preparedActive ? 0 : this.inputDroppedCount;
-      if (skippedCount > 0) warnSkippedWords(skippedCount, this.warnedSkipCounts);
-      this.focusedIndex = null;
-      this.liveText = '';
-      this.hoveredOriginalIndex = null;
-      this.dropPress();
-      return;
-    }
-    const { fontWeight, fontFamily } = this.fontMetrics();
-    // The typography a later theme invalidation compares against is the one actually measured.
-    this.typographyThemeSignature = `${fontWeight}\u0000${fontFamily}`;
-    const ctx = getScratchCtx(this.ownerDocument ?? null);
-    const measureText = (text: string, fontSize: number): number => {
-      if (!ctx) return text.length * fontSize * 0.6;
-      ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-      return ctx.measureText(text).width;
-    };
-    const minFontSize = finiteRange(this.minFontSize, DEFAULT_MIN_FONT_SIZE, MIN_SANE_FONT_SIZE, MAX_FONT_SIZE_PX);
-    const maxFontSize = finiteRange(this.maxFontSize, DEFAULT_MAX_FONT_SIZE, MIN_SANE_FONT_SIZE, MAX_FONT_SIZE_PX);
     this.committedPrepared = this.preparedSnapshot;
-    this.cachedLayout = layoutWordCloud(sourceWords, {
-      minFontSize,
-      maxFontSize,
-      domain: this.domain,
-      scale: this.scale,
-      wordRotation: this.wordRotation,
-      measureText,
-    });
-    this.hitRects = new WeakMap(this.cachedLayout.placed.map(word => [word, this.focusRingRect(word)]));
+    this.cachedLayout = sourceWords.length
+      ? this.layoutWords(sourceWords)
+      : { placed: [], skipped: [], skippedCount: 0, width: 0, height: 0 };
+    this.hitRects = new WeakMap();
+    let smallestFont = Infinity;
+    for (const word of this.cachedLayout.placed) {
+      this.hitRects.set(word, this.focusRingRect(word));
+      smallestFont = Math.min(smallestFont, word.fontSize);
+    }
+    const { width } = this.cachedLayout;
+    // The legibility floor depends only on the natural layout, including the smallest word.
+    this.floorStyle = Number.isFinite(smallestFont) && smallestFont > 0 && width > 0
+      ? { '--_lr-word-cloud-natural-width': `${width}px`, '--_lr-word-cloud-floor-scale': String(width / smallestFont) }
+      : {};
     this.order = [...this.cachedLayout.placed].sort((a, b) => a.originalIndex - b.originalIndex);
     this.paint = undefined;
     const skippedCount = (this.preparedActive ? 0 : this.inputDroppedCount) + this.cachedLayout.skippedCount;
-    if (skippedCount > 0) {
-      warnSkippedWords(skippedCount, this.warnedSkipCounts);
-    }
+    if (skippedCount > 0) warnSkippedWords(skippedCount, this.warnedSkipCounts);
     // The previous focus cursor may no longer address a real word once the
     // data changes out from under it.
     if (focusedOriginalIndex !== undefined) {
@@ -839,6 +811,28 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     // delivering pointerleave. Never let the new word at the same original index inherit the old
     // word's visual hover state; the next real pointermove will establish a fresh hit.
     this.hoveredOriginalIndex = null;
+  }
+
+  private layoutWords(sourceWords: readonly WordCloudWord[]): WordCloudLayoutResult {
+    const { fontWeight, fontFamily } = this.fontMetrics();
+    // The typography a later theme invalidation compares against is the one actually measured.
+    this.typographyThemeSignature = `${fontWeight}\u0000${fontFamily}`;
+    const ctx = getScratchCtx(this.ownerDocument ?? null);
+    const measureText = (text: string, fontSize: number): number => {
+      if (!ctx) return text.length * fontSize * 0.6;
+      ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+      return ctx.measureText(text).width;
+    };
+    const minFontSize = finiteRange(this.minFontSize, DEFAULT_MIN_FONT_SIZE, MIN_SANE_FONT_SIZE, MAX_FONT_SIZE_PX);
+    const maxFontSize = finiteRange(this.maxFontSize, DEFAULT_MAX_FONT_SIZE, MIN_SANE_FONT_SIZE, MAX_FONT_SIZE_PX);
+    return layoutWordCloud(sourceWords, {
+      minFontSize,
+      maxFontSize,
+      domain: this.domain,
+      scale: this.scale,
+      wordRotation: this.wordRotation,
+      measureText,
+    });
   }
 
   /** Forces a relayout so the font-family theme token (`--lr-font`) is
@@ -1126,19 +1120,12 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     const { fills, legend } = (this.paint ??= this.resolvePaint());
     const order = this.order;
     const focused = this.focusedIndex !== null && !this.ringHidden ? order[this.focusedIndex] : undefined;
-    const ring = focused ? this.focusRingRect(focused) : undefined;
+    const ring = focused ? this.hitRects.get(focused) : undefined;
     const generatedLabel = this.localize('wordCloud', undefined, {
       count: this.formatLocaleNumber(layout.placed.length),
       pluralCount: layout.placed.length,
     });
     const accessibleLabel = hostAriaLabel(this) ?? generatedLabel;
-    // Legibility floor: the cloud is laid out once in fixed units and scaled to the host, so the
-    // stylesheet needs the natural width and how many floor-widths of it the smallest word spans.
-    const smallestFont = layout.placed.reduce((least, word) => Math.min(least, word.fontSize), Infinity);
-    const floorStyle = Number.isFinite(smallestFont) && smallestFont > 0 && layout.width > 0
-      ? { '--_lr-word-cloud-natural-width': `${layout.width}px`, '--_lr-word-cloud-floor-scale': String(layout.width / smallestFont) }
-      : {};
-
     return html`
       <div part="base">
         ${preparedSummary}
@@ -1148,7 +1135,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
           aria-label=${accessibleLabel}
           tabindex="0"
           viewBox="0 0 ${layout.width} ${layout.height}"
-          style=${styleMap(floorStyle)}
+          style=${styleMap(this.floorStyle)}
           @focus=${this.onSvgFocus}
           @blur=${this.onSvgBlur}
           @keydown=${this.onKeyDown}

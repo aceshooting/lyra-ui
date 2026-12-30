@@ -696,7 +696,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     }
     this.xmlState = { kind: 'loaded', doc };
     if (this.treeSource !== undefined) return;
-    const next = this.computeSearch(doc);
+    const unseen = this.expandedOverrides.size ? new Set(this.expandedOverrides.keys()) : undefined;
+    const next = computeXmlSearch(doc, this.searchQuery, this.effectiveLocale, unseen);
+    if (unseen?.size) {
+      const pruned = new Map(this.expandedOverrides);
+      for (const key of unseen) pruned.delete(key);
+      this.expandedOverrides = pruned;
+    }
     this.searchState = next;
     if (this.searchQuery.trim()) {
       this.activeSearchIndex = next.ordered.length
@@ -704,20 +710,10 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         : -1;
       this.emitSearchChange();
     }
-    if (this.expandedOverrides.size) {
-      let pruned: Map<string, boolean> | null = null;
-      for (const key of this.expandedOverrides.keys()) {
-        if (!next.paths.has(key)) {
-          pruned ??= new Map(this.expandedOverrides);
-          pruned.delete(key);
-        }
-      }
-      if (pruned) this.expandedOverrides = pruned;
-    }
   }
 
   private computeSearch(doc: Document): SearchState {
-    return computeXmlSearch(doc, this.searchQuery, this.effectiveLocale, this.expandedOverrides.size > 0);
+    return computeXmlSearch(doc, this.searchQuery, this.effectiveLocale);
   }
 
   private async revealVirtualRow(rowIndex: number, isCurrent: () => boolean): Promise<boolean> {
@@ -800,6 +796,10 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   async search(query: string): Promise<number> {
     query = typeof query === 'string' ? query : '';
     if (this.treeSource !== undefined) return this.sourceController.search(query);
+    if (query.length <= VIEWER_SEARCH_QUERY_LIMIT && !query.trim()) {
+      this.clearSearch();
+      return 0;
+    }
     this.searchQuery = query;
     this.searchState = this.xmlState.kind === 'loaded' ? this.computeSearch(this.xmlState.doc) : EMPTY_SEARCH;
     this.activeSearchIndex = this.searchState.ordered.length ? 0 : -1;
@@ -837,7 +837,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       return;
     }
     this.searchQuery = '';
-    this.searchState = this.xmlState.kind === 'loaded' ? this.computeSearch(this.xmlState.doc) : EMPTY_SEARCH;
+    this.searchState = EMPTY_SEARCH;
     this.activeSearchIndex = -1;
     this.requestUpdate();
     this.emitSearchChange();

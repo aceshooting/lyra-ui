@@ -366,3 +366,17 @@ it('keeps the sort on a measure whose aggregation changes, and falls back when a
   expect(headers[0]).to.contain('North');
   expect(headers[1]).to.contain('2024');
 });
+
+it('ignores a stale aggregation select after a different measure takes its id', async () => {
+  const el = await mount();
+  const seen = requests(el);
+  const select = root(el).querySelector<HTMLSelectElement>('select')!;
+  const replacement = [{ ...sum, field: 'year' }];
+  el.measures = replacement;
+  select.value = 'avg';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await el.updateComplete;
+  expect(seen.length).to.equal(0);
+  expect(el.measures === replacement).to.equal(true);
+  expect(root(el).querySelector<HTMLSelectElement>('select')!.value).to.equal('sum');
+});

@@ -172,13 +172,10 @@ export class LyraFlowMinimap extends LyraElement {
   @state() private snapshot: FlowStructureSnapshot | null = null;
   @state() private liveText = '';
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
-  private canvasEl?: FlowCanvasLike;
   private mirrored = false;
   private unsubscribe?: () => void;
   private companionGeneration = 0;
   private dragState?: {
-    canvas: FlowCanvasLike;
-    generation: number;
     pointerId: number;
     startClientX: number;
     startClientY: number;
@@ -302,13 +299,13 @@ export class LyraFlowMinimap extends LyraElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.resetWheelRemainder();
-    this.announceNextSnapshot = false;
-    this.liveText = '';
-    this.clearClickSuppression();
     this.companionController.disconnect();
-    this.geometryFrame.cancel();
     this.geometryObserver.disconnect();
+    this.resetGeometry();
+  }
+
+  private resetGeometry(): void {
+    this.geometryFrame.cancel();
     this.observedClientSize = '';
     this.observedWidth = undefined;
     this.observedHeight = undefined;
@@ -318,12 +315,7 @@ export class LyraFlowMinimap extends LyraElement {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.geometryFrame.cancel();
-    this.observedClientSize = '';
-    this.observedWidth = undefined;
-    this.observedHeight = undefined;
-    this.pendingObservedBox = undefined;
-    this.metricsResolved = false;
+    this.resetGeometry();
     this.announcements.adopted();
     this.hostDescription.adopted();
     this.companionController.adopt();
@@ -363,14 +355,15 @@ export class LyraFlowMinimap extends LyraElement {
 
   private attachCanvas(canvas: FlowCanvasLike | null): void {
     const generation = ++this.companionGeneration;
+    this.resetWheelRemainder();
+    this.liveText = '';
     this.cancelViewportDrag();
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.snapshot = null;
-    this.canvasEl = canvas ?? undefined;
     if (!canvas) return;
     this.unsubscribe = canvas.registerCompanion((snapshot) => {
-      if (!this.isConnected || this.canvasEl !== canvas || generation !== this.companionGeneration) return;
+      if (!this.isConnected || this.companionController.target !== canvas || generation !== this.companionGeneration) return;
       const mirrored = snapshot.orientation === 'horizontal' && canvas.matches(':dir(rtl)');
       if (mirrored !== this.mirrored || !sameSourceBounds(this.snapshot, snapshot)) this.cancelViewportDrag();
       this.mirrored = mirrored;
@@ -495,11 +488,11 @@ export class LyraFlowMinimap extends LyraElement {
   }
 
   private captureInteraction(event?: Event): CanvasInteraction | undefined {
-    const canvas = this.canvasEl;
+    const canvas = this.companionController.currentTarget;
     const snapshot = this.snapshot;
     const generation = this.companionGeneration;
     if (!canvas || !snapshot) return undefined;
-    const current = () => this.isConnected && this.canvasEl === canvas &&
+    const current = () => this.isConnected && this.companionController.target === canvas &&
       this.companionGeneration === generation && this.snapshot === snapshot && (!event || this.ownsEvent(event));
     if (!current()) return undefined;
     const locked = canvas.readonly;
@@ -515,7 +508,7 @@ export class LyraFlowMinimap extends LyraElement {
   ): void {
     if (!action.current()) return;
     const callback = action.canvas[method];
-    if (!action.current() || typeof callback !== 'function') return;
+    if (!action.current() || typeof callback !== 'function' || action.canvas !== this.companionController.candidate()) return;
     if (announce) this.announceNextSnapshot = true;
     Reflect.apply(callback, action.canvas, args);
   }
@@ -532,7 +525,7 @@ export class LyraFlowMinimap extends LyraElement {
   };
 
   /** Wheel motion not yet worth a whole zoom step; trackpad deltas accumulate into notches. A
-   *  remainder belongs to one gesture: leaving the minimap or disconnecting drops it. */
+   *  remainder belongs to one gesture: leaving the minimap or changing targets drops it. */
   private wheelRemainder = 0;
   private readonly resetWheelRemainder = (): void => { this.wheelRemainder = 0; };
 
@@ -580,8 +573,6 @@ export class LyraFlowMinimap extends LyraElement {
     }
     e.stopPropagation();
     this.dragState = {
-      canvas: action.canvas,
-      generation: this.companionGeneration,
       pointerId: e.pointerId,
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -608,7 +599,7 @@ export class LyraFlowMinimap extends LyraElement {
     const drag = this.dragState;
     if (!drag || e.pointerId !== drag.pointerId) return;
     const action = this.captureInteraction();
-    if (!action || this.dragState !== drag || action.canvas !== drag.canvas || this.companionGeneration !== drag.generation) {
+    if (!action || this.dragState !== drag) {
       if (this.dragState === drag) this.cancelViewportDrag();
       return;
     }
@@ -635,7 +626,7 @@ export class LyraFlowMinimap extends LyraElement {
     const drag = this.dragState;
     if (!drag || e.pointerId !== drag.pointerId) return;
     const action = this.captureInteraction();
-    if (!action || this.dragState !== drag || action.canvas !== drag.canvas || this.companionGeneration !== drag.generation) {
+    if (!action || this.dragState !== drag) {
       if (this.dragState === drag) this.cancelViewportDrag();
       return;
     }
@@ -715,7 +706,8 @@ export class LyraFlowMinimap extends LyraElement {
   override render(): TemplateResult {
     const host = hostAriaLabel(this);
     const label = host === '' ? '' : resolveAccessibleName(this, this.label, this.localize('flowMinimapLabel')) ?? '';
-    if (!this.canvasEl || !this.snapshot) {
+    const canvas = this.companionController.target;
+    if (!canvas || !this.snapshot) {
       return html`<div part="base" aria-hidden="true"></div>`;
     }
     const bounds = this.contentBounds();
@@ -727,7 +719,7 @@ export class LyraFlowMinimap extends LyraElement {
     const vbH = source ? source.worldBounds.height || 1 : Math.max(1, bounds.maxY - bounds.minY + padding * 2);
     const viewportRect = this.viewportRectContent(vbW, vbH, 0);
     const viewportHitRect = this.viewportRectContent(vbW, vbH);
-    const locked = this.snapshot.locked || this.canvasEl.readonly;
+    const locked = this.snapshot.locked || canvas.readonly;
     return html`<div
       part="base"
       role="region"

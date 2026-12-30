@@ -544,8 +544,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private filteredForCommands?: readonly CanonicalCommand[];
   private filteredForQuery = '';
   private filteredForLocale = '';
-  private readonly emptyResults: CanonicalCommand[] = [];
-  private filteredRows: CanonicalCommand[] = [];
+  private filteredRows: readonly CanonicalCommand[] = EMPTY_CANONICAL_COMMANDS;
   private normalizedForCommands?: readonly LyraCommand[];
   private normalizedRows: readonly CanonicalCommand[] = EMPTY_CANONICAL_COMMANDS;
   private resultModelFor?: readonly CanonicalCommand[];
@@ -591,14 +590,6 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     return this.normalizedRows;
   }
 
-  /** One folded (case- and accent-insensitive) searchable string per command, index-aligned
-   *  with `commands`. `filtered` runs on every keystroke, so the corpus is memoized per command
-   *  view and locale rather than re-folded per call. */
-  private get searchHaystacks(): readonly string[] {
-    return commandHaystacks(this.effectiveCommands, this.effectiveLocale);
-  }
-
-  private activeLookup?: { rows: CanonicalCommand[]; indexes: Map<string, number> };
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const queryChanged = changed.has('query');
@@ -629,12 +620,11 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       this.pendingManualQueryResults = true;
     }
     const rows = this.filtered;
-    if (this.activeLookup?.rows !== rows) {
-      const indexes = new Map<string, number>();
-      for (let index = 0; index < rows.length; index++) indexes.set(rows[index]!.commandId, index);
-      this.activeLookup = { rows, indexes };
-    }
-    let nextIndex = this.activeCommandId ? this.activeLookup.indexes.get(this.activeCommandId) ?? -1 : -1;
+    // Only a displaced command needs a search. Query resets and arrow moves already set both.
+    const id = this.activeCommandId;
+    let nextIndex = this.activeIndex;
+    if (!id) nextIndex = -1;
+    else if (rows[nextIndex]?.commandId !== id) nextIndex = rows.findIndex(row => row.commandId === id);
     if (nextIndex < 0 || rows[nextIndex]?.disabled) {
       const start = Math.min(
         Math.max(this.activeIndex, 0),
@@ -643,9 +633,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       nextIndex = this.seekEnabled(rows, start, 1);
       if (nextIndex === -1) nextIndex = this.seekEnabled(rows, start - 1, -1);
     }
-    this.activeIndex = nextIndex;
-    this.activeCommandId =
-      nextIndex >= 0 ? rows[nextIndex]!.commandId : undefined;
+    this.setActiveIndex(rows, nextIndex);
   }
 
   // Runs after render so the manager can resolve the rendered [part="dialog"] panel.
@@ -959,8 +947,8 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       isAccessibilityVisible(this);
   }
 
-  private get filtered(): CanonicalCommand[] {
-    if (this.remotePending) return this.emptyResults;
+  private get filtered(): readonly CanonicalCommand[] {
+    if (this.remotePending) return EMPTY_CANONICAL_COMMANDS;
     const locale = this.effectiveLocale;
     const query = this.manualFilter ? '' : prepareNeedle(this.query, locale);
     const commands = this.effectiveCommands;
@@ -973,9 +961,9 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       this.filteredForQuery = query;
       this.filteredForLocale = locale;
       if (!query) {
-        this.filteredRows = [...commands];
+        this.filteredRows = commands;
       } else {
-        const haystacks = this.searchHaystacks;
+        const haystacks = commandHaystacks(commands, locale);
         this.filteredRows = commands.filter((_, index) =>
           haystacks[index]!.includes(query)
         );

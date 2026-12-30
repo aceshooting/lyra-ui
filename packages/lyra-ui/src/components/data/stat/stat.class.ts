@@ -1,13 +1,12 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { decimalPlaces, finiteNumber } from '../../../internal/numbers.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
@@ -413,17 +412,6 @@ export class LyraStat extends LyraElement {
   private readonly labelId = 'stat-label';
   private readonly valueId = `${this.labelId}-value`;
   private readonly unitId = `${this.labelId}-unit`;
-  // One id per `rows` entry, regenerated only when the `rows` array itself is
-  // reassigned (not on every render) so `aria-labelledby` references stay
-  // stable across unrelated re-renders.
-  @state() private rowLabelIds: string[] = [];
-
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    if (changed.has('rows')) {
-      this.rowLabelIds = this.rows.map(() => nextId('stat-row-label'));
-    }
-  }
 
   /** @internal */
   get [OWNS_CONTENT_PRESS](): boolean {
@@ -610,7 +598,7 @@ export class LyraStat extends LyraElement {
       ${notice ? html`<div part="limit">${notice}</div>` : nothing}
       <div part="rows" ?hidden=${this.rows.length === 0}>
         ${this.rows.map((row, i) => {
-          const rowLabelId = this.rowLabelIds[i];
+          const rowLabelId = `stat-row-label-${i}`;
           const rowValueId = `${rowLabelId}-value`;
           const rowExactId = row.exactValue ? `${rowValueId}-exact` : undefined;
           return html`

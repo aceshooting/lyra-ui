@@ -1,9 +1,7 @@
 import { property } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
 import { formatPlainList } from '../../../internal/intl-cache.js';
 import { writeCatalogProperty, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
-import { styles } from '../catalog-picker-base.styles.js';
 import { DEFAULT_CURRENCY_ENTRIES, normalizeCurrencyCatalog, normalizeCurrencyValue } from './currency-catalog.js';
 import { resolveCurrencyPresentation } from './currency-presentation.js';
 import type { LyraCurrencyCatalog } from './currency-types.js';
@@ -113,7 +111,6 @@ export class LyraCurrencyPicker extends LyraCatalogPickerBase {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
   private _currencies?: readonly SelectionCatalogEntry[];
   /** Clone-owned, bounded catalog snapshot. Undefined/null restores defaults; [] stays empty. */
   @property({ attribute: false })

@@ -47,11 +47,7 @@ import {
   snapshotLyraHighlightAnchorKind,
   snapshotLyraHighlights,
 } from '../../../internal/highlight-collection.js';
-import {
-  getOwnDataDescriptor,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { guard } from 'lit/directives/guard.js';
 import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
@@ -134,30 +130,10 @@ function projectRegionAnchor(
 ): ProjectedRegionAnchor | undefined {
   try {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-    if (!knownRegionKind) {
-      const kind = getOwnDataDescriptor(value, 'kind');
-      if (
-        kind === MISSING_OWN_DATA_DESCRIPTOR ||
-        kind === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        kind.value !== 'region'
-      )
-        return undefined;
-    }
-    const rectDescriptor = getOwnDataDescriptor(value, 'rect');
-    if (
-      rectDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      rectDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-    )
-      return undefined;
-    const rect = sanitizePercentRect(rectDescriptor.value);
+    if (!knownRegionKind && readOwnDataValue(value, 'kind') !== 'region') return undefined;
+    const rect = sanitizePercentRect(readOwnDataValue(value, 'rect'));
     if (!rect) return undefined;
-
-    const pageDescriptor = getOwnDataDescriptor(value, 'page');
-    const page =
-      pageDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      pageDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-        ? undefined
-        : pageDescriptor.value;
+    const page = readOwnDataValue(value, 'page');
     return Object.freeze({
       rect,
       ...(typeof page === 'number' && Number.isFinite(page) ? { page } : {}),

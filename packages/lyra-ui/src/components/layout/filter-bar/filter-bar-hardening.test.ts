@@ -1,6 +1,7 @@
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-filter-bar.js';
 import type { LyraFilterBar, LyraFilterBarFilterDefinition } from './filter-bar.class.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 type Control = HTMLElement & { value: unknown; updateComplete: Promise<unknown> };
@@ -64,6 +65,83 @@ describe('lr-filter-bar external value writes and pending debounces', () => {
     el.value = { s: 'a' };
     await waitUntil(() => el.value['q'] === 'draft', 'the unrelated draft still commits', { timeout: 2000 });
     expect(el.value).to.deep.equal({ s: 'a', q: 'draft' });
+  });
+});
+
+describe('lr-filter-bar reset notifications and chip removal', () => {
+  it('reports the reset value in both events even if the input listener writes a new value', async () => {
+    const filters: LyraFilterBarFilterDefinition[] = [
+      { filterId: 'q', label: 'Search', type: 'text', defaultValue: 'default' },
+    ];
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters} .value=${{ q: 'editing' }}></lr-filter-bar>`);
+    const events: Array<[string, unknown]> = [];
+    el.addEventListener('lr-input', (event) => {
+      events.push([event.type, event.detail.value]);
+      el.value = { q: 'listener' };
+    });
+    el.addEventListener('lr-reset', (event) => events.push([event.type, event.detail.value]));
+
+    el.reset();
+
+    expect(events).to.deep.equal([
+      ['lr-input', { q: 'default' }],
+      ['lr-reset', { q: 'default' }],
+    ]);
+    expect(el.value).to.deep.equal({ q: 'listener' });
+  });
+
+  for (const mode of ['all', 'changed'] as const) {
+    it(`focuses the next chip when an earlier chip disappears before rendering (${mode})`, async () => {
+      let formats = 0;
+      const filters = ['a', 'b', 'c', 'd'].map((filterId): LyraFilterBarFilterDefinition => ({
+        filterId, label: filterId, type: 'chip', defaultValue: 'default',
+        formatValue: () => { formats += 1; return filterId; },
+      }));
+      const el = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters}
+        .value=${{ a: '1', b: '2', c: '3', d: '4' }}></lr-filter-bar>`);
+      if (mode === 'changed') el.activeFiltersDisplay = mode;
+      await settle(el);
+      const chip = el.shadowRoot!.querySelector<HTMLElement>('[part="chip"][value="b"]')!;
+      await focusByKeyboard(chip);
+      expect(focusedPart(el)).to.equal('chip');
+      const before = formats;
+      el.value = mode === 'changed' ? { a: 'default', b: '2', c: '3', d: '4' } : { b: '2', c: '3', d: '4' };
+      chip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true }));
+      expect(formats).to.equal(before);
+      await settle(el);
+      expect(el.shadowRoot!.activeElement?.getAttribute('value')).to.equal('c');
+    });
+  }
+
+  it('falls back to the last remaining chip when earlier defaults become active before removal', async () => {
+    const filters = ['a', 'b', 'c'].map(filterId => ({ filterId, label: filterId, type: 'chip' as const, defaultValue: 'default' }));
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters} .value=${{ c: '3' }}></lr-filter-bar>`);
+    await settle(el);
+    const chip = el.shadowRoot!.querySelector<HTMLElement>('[part="chip"][value="c"]')!;
+    await focusByKeyboard(chip);
+    el.value = { a: 'default', b: 'default', c: '3' };
+    chip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true }));
+    await settle(el);
+    expect(el.shadowRoot!.activeElement?.getAttribute('value')).to.equal('b');
+  });
+
+  it('removes a rendered chip without formatting the discarded row again', async () => {
+    let formats = 0;
+    const filters: LyraFilterBarFilterDefinition[] = [
+      { filterId: 'one', label: 'First', type: 'chip', formatValue: () => { formats += 1; return 'One'; } },
+      { filterId: 'two', label: 'Second', type: 'chip', formatValue: () => { formats += 1; return 'Two'; } },
+    ];
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters}
+      .value=${{ one: '1', two: '2' }}></lr-filter-bar>`);
+    const chip = el.shadowRoot!.querySelector('[part="chip"][value="one"]')!;
+    const before = formats;
+
+    chip.dispatchEvent(new CustomEvent('lr-remove', { bubbles: true, composed: true }));
+
+    expect(el.value).to.deep.equal({ two: '2' });
+    expect(formats).to.equal(before);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="chip"]')).to.have.length(1);
   });
 });
 

@@ -107,6 +107,13 @@ it('follows only its own viewer, and its snapshot rather than page events', asyn
   const change = (page: number): boolean => viewer.dispatchEvent(new CustomEvent('lr-page-change', { detail: { page } }));
   change(3);
   expect(el.page).to.equal(3);
+  viewer.dispatchEvent(new CustomEvent('lr-load', { detail: { pageCount: 6 } }));
+  await waitUntil(() => rows(el).length === 6);
+  inner.dispatchEvent(new CustomEvent('lr-page-change', { bubbles: true, detail: { page: 5 } }));
+  inner.dispatchEvent(new CustomEvent('lr-load', { bubbles: true, detail: { pageCount: 1 } }));
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector('lr-virtual-list')!.updateComplete;
+  expect([el.page, rows(el).length], 'nested legacy events').to.deep.equal([3, 6]);
   const nested: LyraPageViewerSnapshot = { identity: 9, status: 'ready', page: 5, pageCount: 6 };
   inner.dispatchEvent(new CustomEvent('lr-page-viewer-state-change', { bubbles: true, detail: { snapshot: nested } }));
   expect(el.page, 'a viewer inside the viewer').to.equal(3);

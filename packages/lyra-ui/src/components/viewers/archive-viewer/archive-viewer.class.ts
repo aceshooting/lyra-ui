@@ -171,6 +171,12 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   override async search(query: string): Promise<number> {
     const mark = this.anchorMark();
     const run = ++this.archiveSearchRun;
+    if (this.isUpdatePending && this.isConnected && !this.sourceHost.isSourceCurrent()) {
+      // Let the pending source change retire the old listing before recording this query.
+      const src = this.src;
+      await this.updateComplete;
+      if (!this.isConnected || run !== this.archiveSearchRun || this.src !== src) return 0;
+    }
     this.archiveSearchQuery = typeof query === 'string' ? query : '';
     this.lastSearchLocale = this.effectiveLocale;
     this.recomputeArchiveSearch();
@@ -180,26 +186,21 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   }
 
   /** Moves to the next path match, wrapping from the last to the first; resolves `false` when there are no matches. */
-  override async searchNext(): Promise<boolean> {
-    if (!this.archiveSearchMatches.length) return false;
-    const mark = this.anchorMark();
-    const run = ++this.archiveSearchRun;
-    this.archiveSearchActiveIndex =
-      (this.archiveSearchActiveIndex + 1) % this.archiveSearchMatches.length;
-    this.emitArchiveSearchChange();
-    await this.updateComplete;
-    this.scrollActiveArchiveMatch(mark, run);
-    return true;
+  override searchNext(): Promise<boolean> {
+    return this.stepArchiveSearch(1);
   }
 
   /** Moves to the previous path match, wrapping from the first to the last; resolves `false` when there are no matches. */
-  override async searchPrevious(): Promise<boolean> {
-    if (!this.archiveSearchMatches.length) return false;
+  override searchPrevious(): Promise<boolean> {
+    return this.stepArchiveSearch(-1);
+  }
+
+  private async stepArchiveSearch(delta: 1 | -1): Promise<boolean> {
+    const count = this.archiveSearchMatches.length;
+    if (!count || !this.sourceHost.isSourceCurrent()) return false;
     const mark = this.anchorMark();
     const run = ++this.archiveSearchRun;
-    this.archiveSearchActiveIndex =
-      (this.archiveSearchActiveIndex - 1 + this.archiveSearchMatches.length)
-      % this.archiveSearchMatches.length;
+    this.archiveSearchActiveIndex = (this.archiveSearchActiveIndex + delta + count) % count;
     this.emitArchiveSearchChange();
     await this.updateComplete;
     this.scrollActiveArchiveMatch(mark, run);
@@ -208,6 +209,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
 
   /** Clears the search query and matches and emits the search-change event. */
   override clearSearch(): void {
+    this.archiveSearchRun++;
     this.archiveSearchQuery = '';
     this.archiveSearchMatches = [];
     this.archiveSearchMatchCountExact = true;
@@ -330,6 +332,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   }
 
   override disconnectedCallback(): void {
+    this.archiveSearchRun++;
     this.sourceHost.disconnect();
     super.disconnectedCallback();
     this.sourceHost.scheduleDetach();

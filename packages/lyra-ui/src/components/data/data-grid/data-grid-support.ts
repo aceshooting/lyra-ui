@@ -576,16 +576,11 @@ export function keysEqual(left: DataGridKey, right: DataGridKey): boolean {
   return typeof left === typeof right && left === right;
 }
 
-/** A key's membership form: `keysEqual()` compares type and value, so the type is part of it. */
-export function typedKey(key: DataGridKey): string {
-  return `${typeof key}:${String(key)}`;
-}
-
 /** Whether two key lists select the same rows, regardless of order. */
 export function sameKeySet(left: readonly DataGridKey[], right: readonly DataGridKey[]): boolean {
   if (left.length !== right.length) return false;
-  const known = new Set(left.map(typedKey));
-  return known.size === left.length && right.every((key) => known.has(typedKey(key)));
+  const known = new Set(left);
+  return known.size === left.length && right.every((key) => known.has(key));
 }
 
 /** Membership sets for the frozen key snapshots this grid holds (`selectedRowKeys`,

@@ -336,23 +336,9 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     return indexes;
   }
 
-  private tabStopIndex(renderedIndexes: readonly number[]): number {
-    if (this.focusedId !== null) {
-      const focusedIndex = this.items.findIndex((item) => item.id === this.focusedId);
-      if (renderedIndexes.includes(focusedIndex)) return focusedIndex;
-    }
-    if (this.activeHighlightId) {
-      const activeIndex = this.items.findIndex(
-        (item) => item.id === this.activeHighlightId && item.rects.length > 0,
-      );
-      if (activeIndex >= 0) return activeIndex;
-    }
-    return renderedIndexes[0]!;
-  }
-
   /** `items` may have changed since the pressed target was painted. */
   private activate(id: string): void {
-    if (!this.items.some((item) => item.id === id && item.rects.length > 0)) return;
+    if (this.withoutInteraction || !this.items.some((item) => item.id === id && item.rects.length > 0)) return;
     this.emit('lr-highlight-activate', { highlightId: id });
   }
 
@@ -373,7 +359,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   }
 
   private onRectKeyDown(e: KeyboardEvent, itemId: string): void {
-    if (isInertInComposedTree(this)) return;
+    if (this.withoutInteraction || isInertInComposedTree(this)) return;
     if (e.key === 'Enter' || e.key === ' ') {
       if (shouldIgnoreActivationKey(e)) return;
       e.preventDefault();
@@ -414,12 +400,13 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
       viewerSemanticRole(this, null);
       return nothing;
     }
-    const tabStop = this.tabStopIndex(renderedIndexes);
     const activeIndex = this.activeHighlightId
-      ? this.items.findIndex(
-          (item) => item.id === this.activeHighlightId && item.rects.length > 0,
-        )
-      : -1;
+      ? renderedIndexes.find(index => this.items[index]!.id === this.activeHighlightId)
+      : undefined;
+    const focusedIndex = this.focusedId === null
+      ? undefined
+      : renderedIndexes.find(index => this.items[index]!.id === this.focusedId);
+    const tabStop = focusedIndex ?? activeIndex ?? renderedIndexes[0];
     let position = -1;
     const interactive = !this.withoutInteraction;
     const useActionList = interactive && this.actionList;

@@ -100,10 +100,9 @@ export interface SchedulerPreview extends SchedulerProposal {
   readonly focusDay?: number;
 }
 
-export interface SchedulerSegment {
+interface SchedulerSegment {
   readonly item: SchedulerItem;
   readonly key: string;
-  readonly dayIndex: number;
   readonly startMinute: number;
   readonly endMinute: number;
   readonly continuesBefore: boolean;
@@ -140,7 +139,9 @@ export interface VisibleSchedulerItem extends SchedulerDisplayItem {
 }
 
 export interface SchedulerLayoutResult {
-  readonly segments: SchedulerSegment[];
+  readonly byDay: SchedulerSegment[][];
+  readonly itemsByKey: ReadonlyMap<string, SchedulerItem>;
+  readonly order: SchedulerOrderEntry[];
   readonly bars: SchedulerBar[];
   /** Events past the render cap. */
   readonly hidden: number;
@@ -214,17 +215,6 @@ export function projectSchedulerItems(values: readonly unknown[], offset: ZoneOf
   ));
 }
 
-/** Segments grouped by day in one pass, keeping their order within each day. */
-export function segmentsByDay<T extends { readonly dayIndex: number }>(segments: readonly T[]): Map<number, T[]> {
-  const byDay = new Map<number, T[]>();
-  for (const segment of segments) {
-    const list = byDay.get(segment.dayIndex);
-    if (list) list.push(segment);
-    else byDay.set(segment.dayIndex, [segment]);
-  }
-  return byDay;
-}
-
 /** Resolve timed proposals consistently for the preview, announcement and request. */
 export function schedulerProposalTimes(
   { start, end, allDay, kind, item }: SchedulerProposal,
@@ -232,7 +222,9 @@ export function schedulerProposalTimes(
   slotMinutes: number,
 ): { start: number; end: number } {
   if (allDay) return { start, end };
-  const instant = wallToInstant(start, offset);
+  // An unchanged start may be the second occurrence of a repeated hour. Keep that
+  // instant and the same offset for an end that still falls within that hour.
+  const instant = item && wallOf(item.start, offset) === start ? item.start : wallToInstant(start, offset);
   const span = end - start;
   const slot = slotMinutes * MINUTE_MS;
   // Short moves and the repeated-hour fallback in timedWallEnd carry their own duration.
@@ -241,7 +233,9 @@ export function schedulerProposalTimes(
     return { start: instant, end: instant + span };
   }
   // Even a slot across a skipped hour must advance.
-  return { start: instant, end: Math.max(wallToInstant(end, offset), instant + slot) };
+  const elapsedEnd = instant + span;
+  const resolvedEnd = wallOf(elapsedEnd, offset) === end ? elapsedEnd : wallToInstant(end, offset);
+  return { start: instant, end: Math.max(resolvedEnd, instant + slot) };
 }
 
 /** The items that pending and previewed proposals change, with the change applied, plus proposed new events. */
@@ -332,6 +326,7 @@ export function computeSchedulerLayout(
   visible: VisibleSchedulerItem[],
   days: readonly number[],
   [rangeStart, rangeEnd]: readonly [number, number],
+  allDayExpanded: boolean,
 ): SchedulerLayoutResult {
   const dayCount = days.length;
   const rangeStartMs = rangeStart * MINUTE_MS;
@@ -341,10 +336,12 @@ export function computeSchedulerLayout(
   const kept = visible.length <= MAX_RENDERED_EVENTS
     ? visible
     : visible.filter((entry, index) => index < MAX_RENDERED_EVENTS || entry.preview || entry.pending);
-  const segments: SchedulerSegment[] = [];
+  const byDay = Array.from({ length: dayCount }, (): SchedulerSegment[] => []);
+  const itemsByKey = new Map<string, SchedulerItem>();
   const bars: SchedulerBar[] = [];
   for (let i = 0; i < kept.length; i += 1) {
     const { item, preview, pending, wallStart, wallEnd } = kept[i]!;
+    itemsByKey.set(item.key, item);
     if (item.allDay) {
       let first = -1;
       let last = -1;
@@ -364,18 +361,16 @@ export function computeSchedulerLayout(
       const startMinute = Math.max((wallStart - base) / MINUTE_MS, rangeStart);
       const endMinute = Math.min((wallEnd - base) / MINUTE_MS, rangeEnd);
       if (endMinute <= startMinute) continue;
-      segments.push({
-        item, key: item.key, dayIndex, startMinute, endMinute, preview, pending,
+      byDay[dayIndex]!.push({
+        item, key: item.key, startMinute, endMinute, preview, pending,
         continuesBefore: wallStart < base + rangeStartMs,
         continuesAfter: wallEnd > base + rangeEndMs,
         column: 0, span: 1, columns: 1,
       });
     }
   }
-  const byDay = segmentsByDay(segments);
-  for (let dayIndex = 0; dayIndex < dayCount; dayIndex += 1) {
-    const daySegments = byDay.get(dayIndex);
-    if (!daySegments || daySegments.length === 0) continue;
+  for (const daySegments of byDay) {
+    if (!daySegments.length) continue;
     const placed = layoutOverlaps(daySegments.map(segment => ({ start: segment.startMinute, end: segment.endMinute })));
     for (let i = 0; i < daySegments.length; i += 1) Object.assign(daySegments[i]!, placed[i]);
   }
@@ -383,13 +378,19 @@ export function computeSchedulerLayout(
     const lanes = packLanes(bars.map(bar => ({ start: bar.first, end: bar.last + 1 })));
     for (let i = 0; i < bars.length; i += 1) bars[i]!.lane = lanes[i]!;
   }
-  return { segments, bars, hidden: visible.length - kept.length, total: visible.length };
+  const order = orderedSchedulerKeys(byDay, bars, allDayExpanded);
+  return { byDay, bars, order, itemsByKey, hidden: visible.length - kept.length, total: visible.length };
 }
 
 const SCHEDULER_TIME_FORMAT_CACHE_LIMIT = 4096;
 const schedulerTimeFormatCache = new Map<string, string>();
 let lastDateTimeFormatCtor: unknown = Intl.DateTimeFormat;
 let lastFormatRangeFn: unknown = Intl.DateTimeFormat.prototype.formatRange;
+
+/** Timed events without a positive duration occupy a slot. */
+export function schedulerEffectiveEnd(item: SchedulerItem, slotMinutes: number): number {
+  return item.allDay || item.end > item.start ? item.end : item.start + slotMinutes * MINUTE_MS;
+}
 
 /** Spoken and visible time text of an item, e.g. "Tuesday, March 3, 9:00 – 9:30 AM". */
 export function formatSchedulerItemTime(
@@ -407,7 +408,7 @@ export function formatSchedulerItemTime(
     lastDateTimeFormatCtor = ctor;
     lastFormatRangeFn = formatRangeFn;
   }
-  const effectiveEnd = item.allDay || item.end > item.start ? item.end : item.start + slotMinutes * MINUTE_MS;
+  const effectiveEnd = schedulerEffectiveEnd(item, slotMinutes);
   let key: string;
   if (!item.allDay && !withDate && offset) {
     const wallStart = wallOf(item.start, offset);
@@ -527,18 +528,19 @@ export function rebaseSchedulerPreview(
 }
 
 /** Navigable events in reading order. All-day bars in collapsed lanes are left out. */
-export function orderedSchedulerKeys(
-  segments: readonly SchedulerSegment[],
+function orderedSchedulerKeys(
+  byDay: SchedulerSegment[][],
   bars: readonly SchedulerBar[],
   allDayExpanded: boolean,
 ): SchedulerOrderEntry[] {
-  const entries = [
-    ...bars.filter(bar => allDayExpanded || bar.lane < MAX_ALL_DAY_LANES)
-      .map(bar => ({ key: bar.key, dayIndex: bar.first, lastIndex: bar.last, minute: -1, column: bar.lane })),
-    ...segments.map(segment => ({ key: segment.key, dayIndex: segment.dayIndex, lastIndex: segment.dayIndex, minute: segment.startMinute, column: segment.column })),
-  ].sort((a, b) => a.dayIndex - b.dayIndex || a.minute - b.minute || a.column - b.column);
-  const seen = new Set<string>();
-  return entries.filter(entry => !seen.has(`${entry.key}@${entry.dayIndex}`) && seen.add(`${entry.key}@${entry.dayIndex}`));
+  const entries = bars.filter(bar => allDayExpanded || bar.lane < MAX_ALL_DAY_LANES)
+    .map(bar => ({ key: bar.key, dayIndex: bar.first, lastIndex: bar.last, minute: -1, column: bar.lane }));
+  byDay.forEach((segments, dayIndex) => {
+    for (const { key, startMinute, column } of segments) {
+      entries.push({ key, dayIndex, lastIndex: dayIndex, minute: startMinute, column });
+    }
+  });
+  return entries.sort((a, b) => a.dayIndex - b.dayIndex || a.minute - b.minute || a.column - b.column);
 }
 
 /** The events' single tab stop, preferring the active event on the shown day. */

@@ -13,6 +13,8 @@ import { ref } from 'lit/directives/ref.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
+import { live } from 'lit/directives/live.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
@@ -454,6 +456,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     const safeLevel = this.level == null ? null : finiteRange(this.level, 0, 0, 1);
     const capture = this.projectedCaptureOptions;
     const transcript = this.projectedTranscriptOptions;
+    // The feed manages follow while reading. Reapply it only when the host replaces its options.
     return html`
       <section
         ${ref(this.labelRegion)} part="base"
@@ -523,7 +526,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
         ${this.inputNotice ? html`<p part="input-limit" role="note">${this.inputNotice}</p>` : nothing}
         <lr-transcript-feed .strings=${this.strings}
           part="transcript"
-          .follow=${transcript.follow}
+          .follow=${guard([this.transcriptOptions], () => live(transcript.follow))}
           .withTimestamps=${transcript.withTimestamps}
           .formatTimestamp=${transcript.formatTimestamp}
           .maxRenderedEntries=${transcript.maxRenderedEntries}

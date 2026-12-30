@@ -12,6 +12,39 @@ function press(target: Element, key: string, init: KeyboardEventInit = {}): Keyb
 }
 
 describe('lr-token-input request listeners', () => {
+  it('leaves the reset value and submission intact when an add listener resets the form', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form><lr-token-input name="tags" value="default"></lr-token-input></form>
+    `);
+    const el = form.querySelector<LyraTokenInput>('lr-token-input')!;
+    el.value = ['edited'];
+    el.inputValue = 'pending';
+    let changes = 0;
+    el.addEventListener('lr-change', () => { changes++; });
+    el.addEventListener('lr-token-add-request', () => form.reset());
+    press(draftOf(el), 'Enter');
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(['default']);
+    expect(new FormData(form).getAll('tags')).to.deep.equal(['default']);
+    expect(el.inputValue).to.equal('');
+    expect(changes).to.equal(0);
+  });
+
+  it('stops creating candidates when a listener replaces the draft', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input></lr-token-input>`);
+    const seen: string[] = [];
+    el.addEventListener('lr-create', event => {
+      seen.push(event.detail.inputValue);
+      el.inputValue = 'replacement';
+    });
+    el.inputValue = 'first,second';
+    press(draftOf(el), 'Enter');
+    await el.updateComplete;
+    expect(seen).to.deep.equal(['first']);
+    expect(el.value).to.deep.equal([]);
+    expect(draftOf(el).value).to.equal('replacement');
+  });
+
   it('keeps a controlled write made by an add-request listener', async () => {
     const el = await fixture<LyraTokenInput>(html`<lr-token-input .value=${['a']}></lr-token-input>`);
     el.addEventListener('lr-token-add-request', () => {

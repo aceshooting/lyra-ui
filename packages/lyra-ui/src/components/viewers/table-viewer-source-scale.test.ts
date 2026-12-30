@@ -102,13 +102,15 @@ it('uses separate labels when CSV headers are hidden and refreshes a mutable sou
 });
 
 it('loads only the active workbook sheet and reveals global hits by stable sheet key', async () => {
+  let keyReads = 0;
   const reads = [0, 0];
   const sheet = (which: number): LyraTabularSource => ({ revision: 1, rowCount: 1000000, columnCount: 3, columnAt: i => ({ key: String(i), label: `Header ${i}` }), cellAt: (r, c) => { reads[which] = reads[which]! + 1; return `SHEET ${which} ${r}:${c}`; } });
   const source: LyraWorkbookSource = { revision: 1, sheets: [{ key: 'one', name: 'First', data: sheet(0) }, { key: 'two', name: 'Second', data: sheet(1) }],
-    search: async () => ({ hits: [{ sheetKey: 'two', row: 999999, column: 2 }], total: 1, exhaustive: true }) };
+    search: async () => ({ hits: [{ get sheetKey() { keyReads++; return 'two'; }, row: 999999, column: 2 }], total: 1, exhaustive: true }) };
   const viewer = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer .dataSource=${source}></lr-spreadsheet-viewer>`);
   await nextFrame(); expect(reads[1]).to.equal(0);
   expect(await viewer.search('final')).to.equal(1);
+  expect(keyReads).to.equal(1);
   expect(viewer.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.textContent).to.include('SHEET 1 999999:2');
   expect(reads[1]).to.be.at.most(768);
   expect(await viewer.scrollToAnchor({ kind: 'cell-range', sheet: 'First', range: 'B500002' })).to.equal(true);

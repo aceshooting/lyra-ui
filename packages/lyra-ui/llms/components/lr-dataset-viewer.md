@@ -44,6 +44,9 @@ whose document is replaced by a concurrent `src`, `table`, or `dataSource` reass
 rather than a phantom success, and a header-row target scrolls with the same
 `prefers-reduced-motion`-gated smooth behavior every other row uses.
 
+Use unqualified ranges such as `A1:B3`. A named `sheet` or a prefix such as `Two!A1`
+makes a jump return `false` and prevents the highlight from painting.
+
 **Properties:** `src: string = ''`, `name: string = ''`, `maxHeight: string = ''` (attribute
 `max-height`), and `scrollMode: DatasetViewerScrollMode = 'self'` (attribute `scroll-mode`,
 reflected). Invalid CSS `max-height` values, declaration breaks, and `url()` are ignored.

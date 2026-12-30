@@ -70,6 +70,23 @@ describe('lr-document-compare hardening', () => {
     expect(previews.map((preview) => preview.strings['anchorNotFound'])).to.deep.equal(['Nowhere', 'Nowhere']);
   });
 
+  it('does not forward a queued search to a replacement diff', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view="side-by-side"
+      .newVersion=${{ id: 'a', name: 'A', text: 'first' }}></lr-document-compare>`);
+    const queries: string[] = [];
+    el.addEventListener('lr-search-change', event => queries.push(event.detail.query));
+    const panes = el.search('first');
+    el.view = 'diff';
+    expect(await panes).to.equal(0);
+    const previous = el.search('second');
+    el.newVersion = { id: 'b', name: 'B', text: 'second' };
+    expect(await previous).to.equal(0);
+    expect(queries).to.deep.equal([]);
+    el.oldVersion = { id: 'c', name: 'C', text: 'third' };
+    expect(await el.search('third')).to.equal(1);
+    expect(queries).to.deep.equal(['third']);
+  });
+
   it('treats a non-string search query as an empty search', async () => {
     const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare
       .oldVersion=${{ id: 'a', name: 'Old', text: '42\nalpha' }} .newVersion=${{ id: 'b', name: 'New', text: '42\nbeta' }}></lr-document-compare>`);

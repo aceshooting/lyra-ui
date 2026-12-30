@@ -14,6 +14,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
   readOwnArrayLength,
+  readOwnDataValue,
 } from '../../../internal/data-descriptors.js';
 import { Slugger } from '../../../internal/slugger.js';
 import {
@@ -89,27 +90,19 @@ interface NormalizedDocxConversion {
  */
 function normalizeDocxConversion(value: unknown): NormalizedDocxConversion | null {
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return null;
-  const markup = getOwnDataDescriptor(value, 'value');
-  const diagnostics = getOwnDataDescriptor(value, 'messages');
-  if (
-    markup === MISSING_OWN_DATA_DESCRIPTOR
-    || markup === UNSAFE_OWN_DATA_DESCRIPTOR
-    || diagnostics === MISSING_OWN_DATA_DESCRIPTOR
-    || diagnostics === UNSAFE_OWN_DATA_DESCRIPTOR
-    || typeof markup.value !== 'string'
-    || !isRuntimeArray(diagnostics.value)
-  )
-    return null;
-  const length = readOwnArrayLength(diagnostics.value);
+  const markup = readOwnDataValue(value, 'value');
+  const diagnostics = readOwnDataValue(value, 'messages');
+  if (typeof markup !== 'string' || !isRuntimeArray(diagnostics)) return null;
+  const length = readOwnArrayLength(diagnostics);
   if (length === undefined) return null;
   const messages: unknown[] = [];
   const count = Math.min(length, MAX_DOCX_CONVERSION_MESSAGES);
   for (let index = 0; index < count; index += 1) {
-    const entry = getOwnDataDescriptor(diagnostics.value, String(index));
+    const entry = getOwnDataDescriptor(diagnostics, String(index));
     if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
     messages.push(entry.value);
   }
-  return Object.freeze({ value: markup.value, messages: Object.freeze(messages) });
+  return Object.freeze({ value: markup, messages: Object.freeze(messages) });
 }
 
 export interface LyraDocxViewerEventMap extends LyraAnchorTargetEventMap {

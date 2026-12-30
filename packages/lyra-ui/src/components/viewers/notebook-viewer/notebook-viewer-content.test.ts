@@ -49,6 +49,48 @@ describe('lr-notebook-viewer content remediation', () => {
     expect(rows(el).querySelectorAll('lr-json-viewer').length).to.equal(1);
   });
 
+  it('searches the rendered plain text across split ANSI changes and skips invalid text payloads', async () => {
+    const el = await mount(doc([
+      { output_type: 'execute_result', data: { 'text/plain': ['fore\x1b[3', '1mcast\x1b[0m'] } },
+      { output_type: 'display_data', data: { 'text/plain': ['invisible', 4] } },
+    ]));
+    expect(rows(el).textContent).to.include('forecast');
+    expect(rows(el).textContent).not.to.include('invisible');
+    expect(await el.search('forecast')).to.equal(1);
+    expect(await el.search('[31m')).to.equal(0);
+    expect(await el.search('invisible')).to.equal(0);
+  });
+
+  it('charges each empty plain-text entry against the search budget without adding separators', async () => {
+    // The source and its folded copy leave 20 units. The output and its folded copy need 16.
+    const source = 'x'.repeat(1_999_990);
+    for (const [parts, count] of [
+      [['nee', '', '', '', '', 'dle'], 1],
+      [[...Array<string>(32).fill(''), 'needle'], 0],
+    ] as const) {
+      const el = document.createElement('lr-notebook-viewer');
+      el.notebook = doc([{ output_type: 'display_data', data: { 'text/plain': parts } }], { source });
+      const changed = oneEvent(el, 'lr-search-change');
+      expect(await el.search('needle')).to.equal(count);
+      expect((await changed).detail).to.deep.include({ matchCount: count, matchCountExact: count === 1 });
+    }
+  });
+
+  it('keeps the collapse boundary for trailing empty lines and a disabled limit', async () => {
+    const el = await mount(doc([{ output_type: 'stream', text: 'one\ntwo\n' }]));
+    const toggle = () => rows(el).querySelector('[part="output-toggle"]');
+    el.outputCollapseLines = 2;
+    await el.updateComplete;
+    expect(toggle()?.getAttribute('aria-expanded')).to.equal('false');
+    expect(rows(el).querySelector('[part~="output"] span')?.textContent).to.equal('one\ntwo');
+    for (const limit of [3, 0]) {
+      el.outputCollapseLines = limit;
+      await el.updateComplete;
+      expect(toggle() === null).to.equal(true);
+      expect(rows(el).querySelector('[part~="output"] span')?.textContent).to.equal('one\ntwo\n');
+    }
+  });
+
   it('searches JSON object outputs by key and value', async () => {
     const el = await mount(doc([{ output_type: 'execute_result', data: { 'application/json': { needleKey: ['deep value'] } } }]));
     expect(await el.search('needlekey')).to.equal(1);

@@ -4,9 +4,7 @@ import { snapshotPublicCollection } from './collection-snapshot.js';
 import { isObjectValue, readOwnDataValue } from './data-descriptors.js';
 import { finiteRange } from './numbers.js';
 import { shouldIgnoreNavigationKey } from './key-guards.js';
-import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-warning.js';
-import { ENGINE_3D_CONTRACT, engine3dContractViolation, isEngine3dModule, type Engine3dInstance, type Engine3dLoader, type Engine3dModule } from './engine-3d-loader.js';
-import { createOptionalPeerLoader } from './optional-peer-capabilities.js';
+import { createEngine3dLoader, type Engine3dInstance } from './engine-3d-loader.js';
 import { Engine3dSelection, ENGINE_3D_REASON_MESSAGE, ENGINE_3D_SHOWING_MESSAGE, engine3dFailureReason, webgl2Available, type Engine3dFallbackDetail, type Engine3dFallbackReason } from './engine-3d.js';
 import { AnnouncementSinkController } from './announcer.js';
 import { observeAdmission } from './engine-admission.js';
@@ -20,85 +18,13 @@ export interface LyraPanoramaHotspot { readonly id: string; readonly yaw: number
 export interface LyraPanoramaHotspotSelectDetail { readonly hotspot: LyraPanoramaHotspot; readonly id: string; readonly index: number }
 export const PANORAMA_PROJECTION = literalSetConverter<LyraMediaProjection>(['flat', 'equirectangular'], 'flat');
 export const PANORAMA_DEFAULT_CAMERA: LyraPanoramaCamera = Object.freeze({ yaw: 0, pitch: 0, fieldOfView: 75 });
-const PANORAMA_SPECIFIER = '@aceshooting/lyra-3d/panorama';
-
-function panoramaHostLabel(hostTag?: string): string {
-  return hostTag ? `<${hostTag}>` : `<${tag('image-viewer')}> / <${tag('video')}>`;
-}
-
-function warnPanoramaUnavailable(hostTag?: string): void {
-  if (DEV_DIAGNOSTICS) {
-    devWarnOnce(
-      'lyra-3d-panorama-unavailable',
-      `${panoramaHostLabel(hostTag)} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
-        '`pnpm add @aceshooting/lyra-3d three`.',
-    );
-  }
-}
-
-function warnPanoramaIncompatible(hostTag?: string): void {
-  if (DEV_DIAGNOSTICS) {
-    devWarnOnce(
-      'lyra-3d-panorama-incompatible',
-      `${panoramaHostLabel(hostTag)} cannot use the installed \`${PANORAMA_SPECIFIER}\` engine: it does not implement ` +
-        `engine contract ${ENGINE_3D_CONTRACT}. Install a matching @aceshooting/lyra-3d version.`,
-    );
-  }
-}
-
-function createPanoramaLoader(): Engine3dLoader & { create(hostTag?: string): Promise<Engine3dInstance | null> } {
-  const peer = createOptionalPeerLoader<Engine3dModule>({
-    load: () => import('@aceshooting/lyra-3d/panorama'),
-    isCapability: isEngine3dModule,
-    warningKey: 'lyra-3d-panorama-unavailable',
-    warning:
-      `${panoramaHostLabel()} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
-      '`pnpm add @aceshooting/lyra-3d three`.',
-    sharedDiagnostics: false,
-  });
-  let generation = 0;
-  const clear = () => {
-    generation += 1;
-    peer.clear();
-  };
-  const get = async (): Promise<Engine3dModule | null> => {
-    const module = await peer.get();
-    if (!module) warnPanoramaUnavailable();
-    return module;
-  };
-  return {
-    loadWith: peer.loadWith,
-    get,
-    load: get,
-    clear,
-    reset: clear,
-    override(importer) {
-      generation += 1;
-      peer.override(importer);
-    },
-    entry: 'panorama',
-    async create(hostTag?: string) {
-      const owner = generation;
-      const module = await peer.get();
-      if (!module) {
-        warnPanoramaUnavailable(hostTag);
-        return null;
-      }
-      try {
-        const engine = module.createEngine();
-        if (engine3dContractViolation(engine) === undefined) return engine as Engine3dInstance;
-      } catch {
-        // A factory or a contract member getter can fail before an engine is usable.
-      }
-      if (owner === generation) clear();
-      warnPanoramaIncompatible(hostTag);
-      return null;
-    },
-  };
-}
 
 /** @internal */
-export const panoramaLoader = createPanoramaLoader();
+export const panoramaLoader = createEngine3dLoader({
+  entry: 'panorama',
+  tag: [tag('image-viewer'), tag('video')],
+  load: () => import('@aceshooting/lyra-3d/panorama'),
+});
 /** @internal */
 export const panoramaEnvironment = { available: (owner: Document) => webgl2Available(() => owner.createElement('canvas')) };
 

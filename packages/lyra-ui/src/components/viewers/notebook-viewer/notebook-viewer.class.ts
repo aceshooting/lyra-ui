@@ -247,10 +247,7 @@ function isDenseArray(value: readonly unknown[]): boolean {
 }
 
 function joinText(text: unknown): string {
-  if (typeof text === 'string') return text;
-  return Array.isArray(text) && isDenseArray(text) && text.every((item) => typeof item === 'string')
-    ? text.join('')
-    : '';
+  return isTextValue(text) ? joinSource(text) : '';
 }
 
 /** A traceback as lines; a single string (accepted by validation) is one line, not characters. */
@@ -323,15 +320,6 @@ function* jsonSearchParts(value: unknown, budget: ViewerSearchWorkBudget, inspec
   }
 }
 
-function* notebookSearchTextParts(text: unknown): Generator<string> {
-  if (typeof text === 'string') {
-    yield text;
-    return;
-  }
-  if (!Array.isArray(text) || !isDenseArray(text)) return;
-  for (const part of text) if (typeof part === 'string') yield part;
-}
-
 const OUTPUT_BLOCKS = new Set([
   'address', 'article', 'aside', 'blockquote', 'br', 'caption', 'dd', 'div', 'dl', 'dt', 'figcaption',
   'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol',
@@ -379,34 +367,40 @@ function* notebookOutputSearchParts(
   markupText: (output: NotebookOutput, text: string, mime: string, truncated: boolean) => string,
 ): Generator<string> {
   for (const output of outputs) {
-    if (output.output_type === 'stream' || output.output_type === 'error') {
-      const parser = createAnsiParser();
-      const parts = output.output_type === 'stream'
-        ? notebookSearchTextParts(output.text)
-        : [`${output.ename ?? ''}: ${output.evalue ?? ''}`, ...tracebackLines(output.traceback)];
+    const error = output.output_type === 'error';
+    const stream = output.output_type === 'stream';
+    const data = error || stream ? undefined : output.data;
+    const plain = data && Object.prototype.hasOwnProperty.call(data, 'text/plain') ? data['text/plain'] : undefined;
+    const content = error
+      ? [`${output.ename ?? ''}: ${output.evalue ?? ''}`, ...tracebackLines(output.traceback)]
+      : stream ? output.text : plain;
+    if (isTextValue(content)) {
+      let parser: ReturnType<typeof createAnsiParser> | undefined;
       let first = true;
-      for (const part of parts) {
-        if (!first && output.output_type === 'error') yield '\n';
+      for (const part of typeof content === 'string' ? [content] : content) {
+        if (!first && error) yield '\n';
         first = false;
+        // An empty MIME entry still costs one search unit, but has no chunks to yield.
+        if (data && part === '') yield '';
         for (let offset = 0; offset < part.length; offset += 4096) {
-          // Escape sequences are stripped before the joined text is charged, so charge the raw input.
           const chunk = part.slice(offset, offset + 4096);
-          if (!inspection.consume(chunk)) {
+          // Keep the parser across chunks once an escape starts, even across MIME array entries.
+          if (!parser && chunk.includes('\x1b')) parser = createAnsiParser();
+          if ((!data || parser) && !inspection.consume(chunk)) {
             budget.complete = false;
             return;
+          }
+          if (!parser) {
+            yield chunk;
+            continue;
           }
           for (const segment of parser.push(chunk)) yield segment.text;
         }
       }
       yield ' ';
-      continue;
     }
-    const data = output.data;
-    if (data && Object.prototype.hasOwnProperty.call(data, 'text/plain')) {
-      yield* notebookSearchTextParts(data['text/plain']);
-      yield ' ';
-    }
-    if (data && !hasMimeText(data, 'image/png') && !hasMimeText(data, 'image/jpeg')) {
+    if (!data) continue;
+    if (!hasMimeText(data, 'image/png') && !hasMimeText(data, 'image/jpeg')) {
       const mime = hasMimeText(data, 'image/svg+xml')
         ? 'image/svg+xml'
         : hasMimeText(data, 'text/html') ? 'text/html' : '';
@@ -838,14 +832,6 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   #oversizedOutputReported = false;
   #sourceLoadScheduled = false;
 
-  /** `outputCollapseLines`, normalized to a finite non-negative integer (falling back to the
-   *  property's own default of `40`) -- a raw `NaN` (e.g. an invalid `output-collapse-lines`
-   *  attribute) would otherwise make `lines.length > outputCollapseLines` always false, silently
-   *  disabling collapsing instead of falling back to the default threshold. */
-  get #effectiveOutputCollapseLines(): number {
-    return finiteCount(this.outputCollapseLines, 40);
-  }
-
   #ensureNotebookCellChildren(): void {
     const list = this.renderRoot.querySelector<Element & { updateComplete?: Promise<unknown> }>(tag('virtual-list'));
     if (!list) return;
@@ -1264,11 +1250,16 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   /** The label, ANSI text and collapse toggle of a text output, without its own output wrapper --
    *  a rich output's plain-text fallback renders inside that output's existing wrapper. */
   #renderTextOutputBody(index: string, text: string, tone?: 'danger'): TemplateResult {
-    const lines = text.split('\n');
-    const outputCollapseLines = this.#effectiveOutputCollapseLines;
-    const collapsible = outputCollapseLines > 0 && lines.length > outputCollapseLines;
-    const expanded = this.expandedOutputs.has(index) || !collapsible;
-    const shown = expanded ? text : lines.slice(0, outputCollapseLines).join('\n');
+    // Stop at the first hidden line instead of allocating every line in a long output.
+    const limit = finiteCount(this.outputCollapseLines, 40);
+    let end = -1;
+    for (let line = 0; line < limit; line++) {
+      end = text.indexOf('\n', end + 1);
+      if (end < 0) break;
+    }
+    const collapsible = end >= 0;
+    const expanded = !collapsible || this.expandedOutputs.has(index);
+    const shown = expanded ? text : text.slice(0, end);
     return html`${tone === 'danger' ? html`<span part="output-stream-label">${this.localize('notebookViewerErrorOutput')}</span>` : nothing}${this.#renderAnsiText(shown)}${collapsible
         ? html`<button
             part="output-toggle"
@@ -1294,32 +1285,31 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       >`;
     }
     const data = output.data ?? {};
-    const mediaName =
-      joinText(data['text/plain']) ||
-      this.localize('notebookViewerCodeCell', undefined, {
-        index: getNumberFormat(this.effectiveLocale).format(cellIndex + 1),
-      });
+    const plain = mimeText(data, 'text/plain');
+    const mediaName = () => plain || this.localize('notebookViewerCodeCell', undefined, {
+      index: getNumberFormat(this.effectiveLocale).format(cellIndex + 1),
+    });
     // MIME payloads are chosen by their own non-empty text, so a wrong-typed or empty payload
     // falls through to the next representation instead of rendering a broken one.
     const png = mimeText(data, 'image/png');
     if (png) {
-      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/png;base64,${png}" alt=${mediaName} /></div>`;
+      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/png;base64,${png}" alt=${mediaName()} /></div>`;
     }
     const jpeg = mimeText(data, 'image/jpeg');
     if (jpeg) {
-      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/jpeg;base64,${jpeg}" alt=${mediaName} /></div>`;
+      return html`<div part="output" data-output-type=${output.output_type}><img part="output-image" src="data:image/jpeg;base64,${jpeg}" alt=${mediaName()} /></div>`;
     }
     if (hasMimeText(data, 'image/svg+xml')) {
       // Name the sanitized image while keeping loading and fallback text readable.
-      const svg = this.#renderSanitized(output, data['image/svg+xml'], 'svg', key, joinText(data['text/plain']));
+      const svg = this.#renderSanitized(output, data['image/svg+xml'], 'svg', key, plain);
       const cachedSvg = this.#sanitizedOutputCache.get(output);
       const named = typeof cachedSvg === 'object' && cachedSvg.content.hasChildNodes();
       return named
-        ? html`<div part="output" data-output-type=${output.output_type} role=${cachedSvg.content.querySelector('a') ? 'group' : 'img'} aria-label=${mediaName} ${this.documentLinks.surface('output')}>${svg}</div>`
+        ? html`<div part="output" data-output-type=${output.output_type} role=${cachedSvg.content.querySelector('a') ? 'group' : 'img'} aria-label=${mediaName()} ${this.documentLinks.surface('output')}>${svg}</div>`
         : html`<div part="output" data-output-type=${output.output_type}>${svg}</div>`;
     }
     if (hasMimeText(data, 'text/html')) {
-      return html`<div part="output" data-output-type=${output.output_type} ${this.documentLinks.surface('output')}>${this.#renderSanitized(output, data['text/html'], 'html', key, joinText(data['text/plain']))}</div>`;
+      return html`<div part="output" data-output-type=${output.output_type} ${this.documentLinks.surface('output')}>${this.#renderSanitized(output, data['text/html'], 'html', key, plain)}</div>`;
     }
     if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
       const parsed = typeof data['application/json'] === 'string' ? this.#parsedJsonOutput(output, data['application/json']) : data['application/json'];
@@ -1333,7 +1323,6 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         @lr-search-change=${this.#stopOwnedEvent}
       ></lr-json-viewer></div>`;
     }
-    const plain = mimeText(data, 'text/plain');
     if (plain) return this.#renderTextOutput(key, plain);
     return html`<div part="output" data-output-type=${output.output_type}>${this.localize('notebookViewerUnrenderedOutput')}</div>`;
   }

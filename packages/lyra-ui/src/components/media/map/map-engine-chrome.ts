@@ -249,7 +249,7 @@ export class MapEngineChrome {
     if (!container) return;
     syncMapControlRows(container, () => host.isConnected && view.containerEl === container);
     if (!host.isConnected || view.containerEl !== container) return;
-    this.syncPeerChromeParts(container);
+    this.syncMapSemantics();
     this.#syncPeerAttributionExpansion(container);
     if (this.#observedPeerContainer === container && this.#peerChromeObserver) return;
     this.stopObservingPeerChrome();

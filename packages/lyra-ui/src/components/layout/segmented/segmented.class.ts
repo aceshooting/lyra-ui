@@ -484,8 +484,6 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     this.requestUpdate('size', undefined);
   }
 
-  @state() private selectedItem?: Readonly<LyraSegmentedItem>;
-
   private rehomeSegmentFocus = false;
 
   private readonly overflowHost: ReactiveControllerHost = {
@@ -529,53 +527,38 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   /** Returns false when a `lr-change-request` listener refused or redirected it. */
   private select(item: Readonly<LyraSegmentedItem>): boolean {
     if (item.disabled || this.disabled) return false;
-    let committedItem = item;
-    // The live value decides: a write in the same task has not updated `selectedItem` yet.
-    if (item.value === this.value) this.selectedItem = item;
-    else {
+    const { value } = item;
+    if (value !== this.value) {
+      // Only a new snapshot can remove or disable this value during either event.
+      const items = this.items;
       const connected = this.isConnected;
-      let committed = false;
+      const selectable = (): boolean => !this.disabled && this.isConnected === connected &&
+        (items === this.items || this.items.some((candidate) => candidate.value === value && !candidate.disabled));
       const request = requestThenCommit({
-        requestDetail: { value: item.value, previousValue: this.value },
+        requestDetail: { value, previousValue: this.value },
         emitRequest: (detail, init: { cancelable: true }) =>
           this.emit('lr-change-request', detail, init),
         guard: this.selectGuard,
         commit: () => {
-          // A listener may have replaced `items` (removing or disabling this segment) or moved
-          // the control out of the document; commit only a segment that is still selectable.
-          const current = this.items.find((candidate) => candidate.value === item.value);
-          if (!current || current.disabled || this.disabled || this.isConnected !== connected) return;
-          committed = true;
-          committedItem = current;
-          this.selectedItem = current;
-          this.value = current.value;
-          this.emit('lr-change', { value: current.value });
+          if (!selectable()) return;
+          this.value = value;
+          this.emit('lr-change', { value });
         },
       });
-      if (this.value !== item.value) return false;
-      if (!committed) {
-        // The listener resolved the request itself by writing the proposed value: the same
-        // selection, provided the segment is still selectable. Any other outcome stays refused.
-        const current = this.items.find((candidate) => candidate.value === item.value);
-        if (!current || current.disabled || this.disabled || this.isConnected !== connected) return false;
-        committedItem = current;
-        this.selectedItem = current;
-        // A listener that also prevented the request made the change on its own terms: the segment
-        // is selected, so focus follows, but the refused activation is not announced.
-        if (request.defaultPrevented) return true;
-      }
+      if (this.value !== value || !selectable()) return false;
+      // A listener that both prevented and accepted the request owns the change. Focus follows
+      // the selection, but the refused activation stays silent.
+      if (request.defaultPrevented) return true;
     }
-    if (this.isConnected && !this.disabled && this.value === item.value && this.items.includes(committedItem)) {
-      this.emit('lr-activate', { value: item.value });
-    }
+    if (this.isConnected) this.emit('lr-activate', { value });
     return true;
   }
 
-  private segmentButtonAt(index: number): HTMLElement | null {
-    // A segment whose item was just removed has index -1 too, so a missing item must not match it.
-    if (index < 0) return null;
-    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="segment"]')]
-      .find((segment) => this.renderedItemIndex(segment) === index) ?? null;
+  private segmentButton(value: string): HTMLElement | undefined {
+    for (const button of this.renderRoot.querySelectorAll<HTMLElement>('[part="segment"]')) {
+      if (button.dataset['value'] === value) return button;
+    }
+    return undefined;
   }
 
   /** The index in `items` of the item a rendered segment shows, or -1. `items` may already hold a
@@ -608,12 +591,6 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     this.tabbableSegment()?.click();
   }
 
-  private focusItem(index: number): void {
-    // Keyboard nav already reveals the focused segment implicitly (native focus() scrolls it into
-    // view). scrollToValue below closes the equivalent gap for programmatic `value` changes.
-    this.segmentButtonAt(index)?.focus();
-  }
-
   /** Scroll the segment with the given `value` into view within the (possibly overflowing) track.
    *  Public so a consumer can reveal a segment without selecting it. Scrolls only the track. */
   scrollToValue(value: string): void {
@@ -635,8 +612,9 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   private readonly endReveal = { handleEvent: () => this.#reveal.cancel(), passive: true };
 
   private revealValue(value: string): void {
+    if (!this.items.some((item) => item.value === value)) return;
     const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    const segment = this.segmentButtonAt(this.items.findIndex((item) => item.value === value));
+    const segment = this.segmentButton(value);
     if (!base || !segment) return;
     const track = base.getBoundingClientRect();
     const rect = segment.getBoundingClientRect();
@@ -682,7 +660,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     }
     // Reveal a programmatically-changed selection. Guard the first render so an initial mount
     // never scrolls an ancestor page to the selected segment. Keyboard-driven changes already
-    // reveal via focusItem()'s focus(), and re-scrolling there is harmless/idempotent.
+    // reveal via focus(), and re-scrolling there is harmless/idempotent.
     if (
       changed.has('value') &&
       changed.get('value') !== undefined &&
@@ -702,18 +680,11 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     ) {
       this.rehomeSegmentFocus = true;
     }
-    if (
-      changed.has('value') ||
-      (changed.has('items') &&
-        (!this.selectedItem ||
-          !this.items.includes(this.selectedItem) ||
-          this.selectedItem.value !== this.value ||
-          this.selectedItem.disabled))
-    ) {
-      this.selectedItem = this.items.find(
-        (item) => item.value === this.value && !item.disabled
-      );
-    }
+  }
+
+  private get selectedIndex(): number {
+    const value = this.value;
+    return this.items.findIndex((item) => item.value === value && !item.disabled);
   }
 
   /** Resolves the physical occurrence that originated keyboard input before consulting controlled
@@ -744,45 +715,38 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     const button = element?.closest<HTMLButtonElement>('[part="segment"]');
     if (!button || button.getRootNode() !== this.renderRoot) return;
     const item = this.items[this.renderedItemIndex(button)];
-    if (!item || item.disabled || this.disabled) return;
-    this.select(item);
+    if (item) this.select(item);
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (this.disabled || e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
-    const navigable = this.items
-      .map((item, index) => ({ item, index }))
-      .filter(({ item }) => !item.disabled);
-    if (navigable.length === 0) return;
+    if (this.disabled || shouldIgnoreNavigationKey(e)) return;
     const focusedIndex = this.keyboardOriginIndex(e);
-    let selectedIndex = this.items.indexOf(this.selectedItem!);
-    // Replaced items that have not rendered yet: the selection is still known by its value.
-    if (selectedIndex < 0) selectedIndex = this.items.findIndex((item) => item.value === this.value && !item.disabled);
+    const selectedIndex = this.selectedIndex;
     const originIndex = focusedIndex >= 0 ? focusedIndex : selectedIndex;
+    const origin = this.items[originIndex];
     // A fresh group deliberately makes its first available item the sequential entry point. Its
     // first arrow press selects that entry (the long-standing APG behavior); a consumer that has
     // explicitly moved focus to a different `tabindex=-1` occurrence has supplied a real origin
     // and must advance from there instead.
-    const currentIndex =
-      selectedIndex < 0 && this.segmentButtonAt(originIndex)?.tabIndex === 0
-        ? -1
-        : navigable.findIndex(({ index }) => index === originIndex);
+    const currentIndex = !origin || origin.disabled ||
+      (selectedIndex < 0 && this.segmentButton(origin.value)?.tabIndex === 0) ? -1 : originIndex;
     // The track's CSS direction determines the physical order of its segments.
     const track = e.currentTarget as HTMLElement;
     const direction = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
       ? track.ownerDocument.defaultView?.getComputedStyle?.(track).direction
       : undefined;
     const targetIndex = resolveListMove(e, {
-      count: navigable.length,
+      count: this.items.length,
+      isAvailable: (index) => !this.items[index]!.disabled,
       current: currentIndex,
       orientation: 'both',
       direction: direction === 'ltr' || direction === 'rtl' ? direction : this.effectiveDirection,
     });
     if (targetIndex === null) return;
     e.preventDefault();
-    const target = navigable[targetIndex]!;
+    const target = this.items[targetIndex]!;
     const retainsFocus = captureFocusContinuity(this);
-    if (this.select(target.item) && retainsFocus()) this.focusItem(target.index);
+    if (this.select(target) && retainsFocus()) this.segmentButton(target.value)?.focus();
   };
 
   override adoptedCallback(): void {
@@ -815,16 +779,10 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     // would then match nothing and drop every button out of the tab order, so
     // fall back to the first non-disabled item when nothing is selected (or the
     // selected value doesn't match a current, non-disabled item).
-    const selectedIndex = this.items.indexOf(this.selectedItem!);
-    const fallbackSelectedIndex =
-      selectedIndex >= 0
-        ? selectedIndex
-        : this.items.findIndex(
-            (item) => item.value === this.value && !item.disabled
-          );
+    const selectedIndex = this.selectedIndex;
     const tabbableIndex =
-      fallbackSelectedIndex !== -1
-        ? fallbackSelectedIndex
+      selectedIndex !== -1
+        ? selectedIndex
         : this.items.findIndex((item) => !item.disabled);
     return html`
       <div part="form-control">
@@ -852,7 +810,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
               data-value=${item.value}
               data-index=${index}
               role="radio"
-              aria-checked=${index === fallbackSelectedIndex ? 'true' : 'false'}
+              aria-checked=${index === selectedIndex ? 'true' : 'false'}
               aria-disabled=${item.disabled || this.disabled ? 'true' : 'false'}
               tabindex=${!this.disabled && index === tabbableIndex ? '0' : '-1'}
               aria-label=${item.ariaLabel ?? nothing}

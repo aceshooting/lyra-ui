@@ -582,7 +582,7 @@ describe('lr-pptx-viewer load and search races', () => {
       expect(await el.searchNext()).to.equal(false);
       await replacement;
       expect(fake.calls.goToSlide - navigations).to.equal(1);
-      expect(fake.calls.clearSearchHighlights - clears).to.equal(2);
+      expect(fake.calls.clearSearchHighlights - clears).to.equal(1);
     } finally { restore(); }
   });
 

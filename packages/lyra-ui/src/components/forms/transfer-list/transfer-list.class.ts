@@ -812,22 +812,15 @@ export class LyraTransferList extends FormAssociated(
       }
       return;
     }
-    const movedSet = new Set(moved);
-    if (direction === 'to-selected') {
-      const remaining = new Set<string>();
-      for (const val of this._availableChecked) {
-        if (!movedSet.has(val)) remaining.add(val);
-      }
-      this._availableChecked = remaining.size === 0 ? EMPTY_CHECKED_SET : remaining;
-      this._availableAnchor = undefined;
-    } else {
-      const remaining = new Set<string>();
-      for (const val of this._selectedChecked) {
-        if (!movedSet.has(val)) remaining.add(val);
-      }
-      this._selectedChecked = remaining.size === 0 ? EMPTY_CHECKED_SET : remaining;
-      this._selectedAnchor = undefined;
+    const pane = direction === 'to-selected' ? 'available' : 'selected';
+    const checked = pane === 'available' ? this._availableChecked : this._selectedChecked;
+    if (checked.size) {
+      const remaining = new Set(checked);
+      for (const value of moved) remaining.delete(value);
+      this.setPaneChecked(pane, remaining.size ? remaining : EMPTY_CHECKED_SET);
     }
+    if (pane === 'available') this._availableAnchor = undefined;
+    else this._selectedAnchor = undefined;
 
     this.commitUserValue(nextValue, { direction, moved });
     this.announceTransfer(moved.length, direction);
@@ -841,7 +834,7 @@ export class LyraTransferList extends FormAssociated(
     const result = reorderSelectedValues(this.value, this._catalog, targets, direction);
     if (!result.changed) return;
 
-    const { selected } = partitionTransferItems(this._catalog, result.value);
+    const { selected } = this.partition(this._catalog, this.value);
     this._selectedActiveIndex = result.firstMovedIndex;
     this.revealIndexInPane('selected', result.firstMovedIndex, selected.length);
 
@@ -1012,7 +1005,7 @@ export class LyraTransferList extends FormAssociated(
   private resolveListItemFromEvent(
     pane: TransferPaneId,
     event: MouseEvent,
-  ): { index: number; item: NormalizedTransferItem } | undefined {
+  ): { index: number; visible: readonly NormalizedTransferItem[] } | undefined {
     const rawTarget = event.target as Partial<Node> | null;
     const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
     const row = element?.closest<HTMLElement>('[part="item"]');
@@ -1023,47 +1016,35 @@ export class LyraTransferList extends FormAssociated(
     if (!Number.isInteger(index) || index < 0 || index >= visible.length) return undefined;
     const item = visible[index]!;
     if (row.dataset['value'] !== item.value) return undefined;
-    return { index, item };
+    return { index, visible };
   }
 
   private handleListClick(pane: TransferPaneId, event: MouseEvent): void {
-    const resolved = this.resolveListItemFromEvent(pane, event);
-    if (!resolved) return;
-    this.handleItemClick(pane, resolved.index, resolved.item, event);
-  }
-
-  private handleListDoubleClick(pane: TransferPaneId, event: MouseEvent): void {
-    const resolved = this.resolveListItemFromEvent(pane, event);
-    if (!resolved) return;
-    this.handleItemDoubleClick(pane, resolved.item, event);
-  }
-
-  /** Position of the row a Shift selection starts from, or -1: rows above it may come and go. */
-  private anchorIndex(pane: TransferPaneId, visible: readonly NormalizedTransferItem[]): number {
-    const anchor = pane === 'available' ? this._availableAnchor : this._selectedAnchor;
-    return visible.findIndex((item) => item.value === anchor);
-  }
-
-  private handleItemClick(
-    pane: TransferPaneId,
-    index: number,
-    item: NormalizedTransferItem,
-    event: MouseEvent,
-  ): void {
     if (isLiveDisabled(this)) return;
-    const { visibleAvailable, visibleSelected } = this.currentPartitions();
-    const visible = pane === 'available' ? visibleAvailable : visibleSelected;
+    const resolved = this.resolveListItemFromEvent(pane, event);
+    if (!resolved) return;
+    const { index, visible } = resolved;
     this.setPaneActive(pane, index, visible.length);
     this.listElementFor(pane)?.focus();
+    this.toggleItem(pane, visible, index, event.shiftKey);
+  }
 
-    if (this._readonly || item.disabled) return;
+  private toggleItem(
+    pane: TransferPaneId,
+    visible: readonly NormalizedTransferItem[],
+    index: number,
+    extend: boolean,
+  ): void {
+    const item = visible[index];
+    if (this.isInteractionBlocked() || !item || item.disabled) return;
     const currentChecked = pane === 'available' ? this._availableChecked : this._selectedChecked;
-    const anchor = this.anchorIndex(pane, visible);
-
-    if (event.shiftKey && anchor >= 0) {
-      const next = applyRangeSelection(visible, currentChecked, anchor, index);
-      this.setPaneChecked(pane, next);
-      return;
+    if (extend) {
+      const anchor = pane === 'available' ? this._availableAnchor : this._selectedAnchor;
+      const start = visible.findIndex(row => row.value === anchor);
+      if (start >= 0) {
+        this.setPaneChecked(pane, applyRangeSelection(visible, currentChecked, start, index));
+        return;
+      }
     }
 
     const next = new Set(currentChecked);
@@ -1074,11 +1055,10 @@ export class LyraTransferList extends FormAssociated(
     else this._selectedAnchor = item.value;
   }
 
-  private handleItemDoubleClick(
-    pane: TransferPaneId,
-    item: NormalizedTransferItem,
-    event: MouseEvent,
-  ): void {
+  private handleListDoubleClick(pane: TransferPaneId, event: MouseEvent): void {
+    const resolved = this.resolveListItemFromEvent(pane, event);
+    if (!resolved) return;
+    const item = resolved.visible[resolved.index]!;
     event.preventDefault();
     if (this.isInteractionBlocked() || item.disabled) return;
     this.performTransfer(pane === 'available' ? 'to-selected' : 'to-available', [item.value]);
@@ -1140,20 +1120,7 @@ export class LyraTransferList extends FormAssociated(
     if (event.key === ' ') {
       event.preventDefault();
       if (this._readonly || this.revealUnrenderedRow(pane, activeIndex, visible.length)) return;
-      const item = visible[activeIndex];
-      if (!item || item.disabled) return;
-      const currentChecked = pane === 'available' ? this._availableChecked : this._selectedChecked;
-      const anchor = this.anchorIndex(pane, visible);
-      if (event.shiftKey && anchor >= 0) {
-        this.setPaneChecked(pane, applyRangeSelection(visible, currentChecked, anchor, activeIndex));
-        return;
-      }
-      const next = new Set(currentChecked);
-      if (next.has(item.value)) next.delete(item.value);
-      else next.add(item.value);
-      this.setPaneChecked(pane, next.size === 0 ? EMPTY_CHECKED_SET : next);
-      if (pane === 'available') this._availableAnchor = item.value;
-      else this._selectedAnchor = item.value;
+      this.toggleItem(pane, visible, activeIndex, event.shiftKey);
       return;
     }
     if (event.key === 'Enter') {

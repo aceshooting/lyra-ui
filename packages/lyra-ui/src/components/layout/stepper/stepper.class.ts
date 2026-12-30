@@ -1179,9 +1179,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     setCustomState(this.stepperInternals, 'stacked', this.effectiveOrientation === 'vertical');
   }
 
-  /** The visible step `active` resolves to: the one it names, else the first. */
-  private resolveActiveStep(steps: readonly LyraStep[]): LyraStep | undefined {
-    return steps.find((step) => stepName(step) === this.active) ?? steps[0];
+  /** An unmatched name resolves to the first visible step. */
+  private activeStepIndex(steps: readonly LyraStep[]): number {
+    return Math.max(0, steps.findIndex((step) => stepName(step) === this.active));
   }
 
   /** When the rendered current step was just hidden, the move to the next reachable visible step
@@ -1190,7 +1190,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const previous = this.currentChildStep;
     const at = previous ? this.childSteps.indexOf(previous) : -1;
     if (!this.hasUpdated || !this.childMode || at < 0 || !previous!.hasAttribute('hidden')) return undefined;
-    const reachable = (step: LyraStep) => visible.includes(step) && this.isReachable(step, visible);
+    const boundary = this.linearBoundary(visible);
+    const reachable = (step: LyraStep) => this.isReachable(step, visible.indexOf(step), boundary);
     const target = this.childSteps.slice(at + 1).find(reachable) ??
       this.childSteps.slice(0, at).reverse().find(reachable);
     return target
@@ -1200,32 +1201,36 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   /** In `linear` mode the 0-based index of the last step that may be reached. */
   private linearBoundary(steps: readonly LyraStep[]): number {
+    if (!this.linear) return steps.length - 1;
     const firstIncomplete = steps.findIndex((step) => !stepFlag(step, 'completed'));
     return firstIncomplete === -1 ? steps.length - 1 : firstIncomplete;
   }
 
-  private isReachable(step: LyraStep, steps: readonly LyraStep[]): boolean {
-    if (stepFlag(step, 'disabled') || step.hasAttribute('hidden')) return false;
-    if (!this.linear) return true;
-    return steps.indexOf(step) <= this.linearBoundary(steps);
+  private isReachable(step: LyraStep, index: number, boundary: number): boolean {
+    return index >= 0 && index <= boundary && !stepFlag(step, 'disabled');
   }
 
-  /** Whether a step can hold the roving tab stop or be reached with the arrow keys: reachable and
-   *  not `inert`, whose button can take no focus. */
-  private isFocusable(step: LyraStep, steps: readonly LyraStep[]): boolean {
-    return !step.hasAttribute('inert') && this.isReachable(step, steps);
+  private reachableStep(steps: readonly LyraStep[], name: string): LyraStep | undefined {
+    const index = steps.findIndex((step) => stepName(step) === name);
+    const step = steps[index];
+    return step && this.isReachable(step, index, this.linearBoundary(steps)) ? step : undefined;
+  }
+
+  /** An inert step can be selected by name but cannot take focus. */
+  private isFocusable(step: LyraStep, index: number, boundary: number): boolean {
+    return !step.hasAttribute('inert') && this.isReachable(step, index, boundary);
   }
 
   private applyChildState(steps = this.visibleChildSteps): LyraStep | undefined {
     if (!this.childMode) return;
-    const activeStep = this.resolveActiveStep(steps);
+    this.activeIndex = this.activeStepIndex(steps);
+    const activeStep = steps[this.activeIndex];
     this.currentChildStep = activeStep;
     const boundary = this.linearBoundary(steps);
-    this.activeIndex = activeStep ? steps.indexOf(activeStep) : 0;
     const stop =
-      activeStep && this.isFocusable(activeStep, steps)
+      activeStep && this.isFocusable(activeStep, this.activeIndex, boundary)
         ? activeStep
-        : steps.find((step) => this.isFocusable(step, steps));
+        : steps.find((step, index) => this.isFocusable(step, index, boundary));
     const vertical = this.effectiveOrientation === 'vertical';
     for (const step of this.childSteps) {
       if (!step.hasAttribute('hidden')) continue;
@@ -1235,7 +1240,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     steps.forEach((step, index) => {
       step.position = index + 1;
       step.active = step === activeStep;
-      step.locked = this.linear && index > boundary;
+      step.locked = index > boundary;
       step.clickable = this.clickable;
       step.vertical = vertical;
       step.first = index === 0;
@@ -1255,10 +1260,10 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   goTo(name: string): void {
     if (this.steps.length > 0) return;
     const steps = this.liveVisibleChildSteps();
-    const target = steps.find((step) => stepName(step) === name);
-    if (!target || !this.isReachable(target, steps)) return;
+    const target = this.reachableStep(steps, name);
+    if (!target) return;
     // The visible steps include the target, so some step always resolves as the current one.
-    const previousStep = this.resolveActiveStep(steps)!;
+    const previousStep = steps[this.activeStepIndex(steps)]!;
     if (target === previousStep) return;
     const active = this.active;
     const version = this.stepChangeVersion;
@@ -1271,13 +1276,13 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     };
     if (this.emit('lr-before-step-change', detail, { cancelable: true }).defaultPrevented) return;
     const canCommit = (children: readonly LyraStep[]): boolean =>
-      this.steps.length === 0 && children.find((step) => stepName(step) === name) === target &&
-      this.isReachable(target, children);
-    if (this.active !== active || this.stepChangeVersion !== version ||
-        !canCommit(this.liveVisibleChildSteps())) return;
+      this.steps.length === 0 && this.reachableStep(children, name) === target;
+    if (this.active !== active || this.stepChangeVersion !== version) return;
     const live = this.readChildSteps();
+    const liveVisible = live.filter((step) => !step.hasAttribute('hidden'));
+    if (!canCommit(liveVisible)) return;
     this.childSteps = live;
-    this.childCount = this.visibleChildSteps.length;
+    this.childCount = liveVisible.length;
     this.active = name;
     const committedVersion = ++this.stepChangeVersion;
     void this.updateComplete.then(() => {
@@ -1304,17 +1309,15 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  they are at the call, so a step appended or shown in the same turn counts. */
   next(): void {
     const steps = this.liveVisibleChildSteps();
-    const index = steps.findIndex((step) => step === this.resolveActiveStep(steps));
-    const target = steps[index + 1];
-    if (index >= 0 && target) this.goTo(stepName(target));
+    const target = steps[this.activeStepIndex(steps) + 1];
+    if (target) this.goTo(stepName(target));
   }
 
   /** Child mode: goes back to the visible step before the current one, if any. Reads the children
    *  as they are at the call. */
   previous(): void {
     const steps = this.liveVisibleChildSteps();
-    const index = steps.findIndex((step) => step === this.resolveActiveStep(steps));
-    const target = index > 0 ? steps[index - 1] : undefined;
+    const target = steps[this.activeStepIndex(steps) - 1];
     if (target) this.goTo(stepName(target));
   }
 
@@ -1350,7 +1353,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   /** Whether `step` is still a visible child that can keep focus. */
   private isFocusableChild(step: LyraStep, visible: readonly LyraStep[]): boolean {
-    return this.childMode && this.clickable && step.parentNode === this && visible.includes(step) && this.isFocusable(step, visible);
+    return this.childMode && this.clickable && step.parentNode === this &&
+      this.isFocusable(step, visible.indexOf(step), this.linearBoundary(visible));
   }
 
   private readonly onChildClick = (event: MouseEvent): void => {
@@ -1364,7 +1368,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const current = this.ownStepOf(event);
     if (!current) return;
     const steps = this.visibleChildSteps;
-    const navigable = steps.filter((step) => this.isFocusable(step, steps));
+    const boundary = this.linearBoundary(steps);
+    const navigable = steps.filter((step, index) => this.isFocusable(step, index, boundary));
     const target = resolveListMove(event, {
       count: navigable.length,
       current: navigable.indexOf(current),

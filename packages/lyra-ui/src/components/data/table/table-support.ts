@@ -895,29 +895,26 @@ function isAsciiLowerSafeLocale(locale: string): boolean {
   return !((primary === 'tr' || primary === 'az') && (Number.isNaN(third) || third === 45));
 }
 
-/** Zero-allocation ASCII case-insensitive substring check with automatic fallback to full
- *  locale-aware NFKD folding whenever a non-ASCII code unit is encountered. */
+// A query without JSON punctuation can still match part of an escape, such as the n in a newline.
+function foldJsonString(text: string, locale: string): string {
+  return foldSearchText(needsJsonStringEscape(text) ? JSON.stringify(text) : text, locale);
+}
+
+/** Match plain ASCII in place, falling back to folded JSON for controls and non-ASCII text. */
 function asciiCaseInsensitiveIncludes(haystack: string, needle: string, locale: string): boolean {
   const nLen = needle.length;
   const hLen = haystack.length;
-  if (nLen === 0) return true;
-  if (hLen < nLen) {
-    for (let index = 0; index < hLen; index += 1) {
-      if (haystack.charCodeAt(index) > 0x7f) return foldSearchText(haystack, locale).includes(needle);
-    }
-    return false;
-  }
   const firstLower = needle.charCodeAt(0);
   const firstUpper = firstLower >= 97 && firstLower <= 122 ? firstLower - 32 : firstLower;
   const limit = hLen - nLen;
   for (let index = 0; index < hLen; index += 1) {
     const code = haystack.charCodeAt(index);
-    if (code > 0x7f) return foldSearchText(haystack, locale).includes(needle);
+    if (code < 0x20 || code > 0x7f) return foldJsonString(haystack, locale).includes(needle);
     if (index <= limit && (code === firstLower || code === firstUpper)) {
       let offset = 1;
       for (; offset < nLen; offset += 1) {
         let hCode = haystack.charCodeAt(index + offset);
-        if (hCode > 0x7f) return foldSearchText(haystack, locale).includes(needle);
+        if (hCode < 0x20 || hCode > 0x7f) return foldJsonString(haystack, locale).includes(needle);
         if (hCode >= 65 && hCode <= 90) hCode += 32;
         if (hCode !== needle.charCodeAt(offset)) break;
       }
@@ -946,7 +943,7 @@ export function createRowFilterMatcher(
   const nameMatches = (key: string): boolean => {
     let hit = keyMatches.get(key);
     if (hit === undefined) {
-      hit = foldSearchText(key, locale).includes(normalizedNeedle);
+      hit = foldJsonString(key, locale).includes(normalizedNeedle);
       keyMatches.set(key, hit);
     }
     return hit;
@@ -957,7 +954,7 @@ export function createRowFilterMatcher(
       if (!isPlainRecordWithoutToJson(row)) {
         return foldSearchText(stringify(row), locale).includes(normalizedNeedle);
       }
-      let matched = false;
+      let matched = normalizedNeedle === '';
       let seen: Set<object> | undefined;
       for (const key in row) {
         if (!Object.hasOwn(row, key)) continue;
@@ -982,7 +979,7 @@ export function createRowFilterMatcher(
         if (type === 'string') {
           const hit = useAsciiFastPath
             ? asciiCaseInsensitiveIncludes(value as string, normalizedNeedle, locale)
-            : foldSearchText(value as string, locale).includes(normalizedNeedle);
+            : foldJsonString(value as string, locale).includes(normalizedNeedle);
           if (hit) matched = true;
         } else if (type === 'number') {
           if (canMatchNumber) {

@@ -58,3 +58,15 @@ for (const [columnCount, laneCount, shown] of [[10_000, 10_000, 1], [100, 101, 1
       .to.deep.equal([shown, columnCount * shown, laneCount > shown]);
   });
 }
+
+it('keeps a card identified and labelled by class getters after a move', () => {
+  class Card {
+    get id() { return 'a'; }
+    get label() { return 'Alpha'; }
+    column = 'todo';
+  }
+  const source = [new Card()];
+  const moved = applyKanbanMove(source, buildKanbanModel(columns, [], source), 'a', to);
+  const placed = buildKanbanModel(columns, [], moved).placements.get('a');
+  expect([placed?.column, placed?.card.label]).to.deep.equal(['done', 'Alpha']);
+});

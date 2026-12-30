@@ -3,7 +3,7 @@ import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { isRtl } from '../../../internal/rtl.js';
-import { layoutScale } from '../../../internal/layout-scale.js';
+import { measurePitch, previewGesture, requestedGeometry, type CellGesture } from './dashboard-gesture.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import {
@@ -41,16 +41,13 @@ import {
 import { styles } from './dashboard-grid.styles.js';
 import type { LyraDashboardCell, LyraDashboardCollisionPolicy } from './layout.js';
 import {
-  clampDashboardCandidate,
   createDashboardSpatialIndex,
-  findDashboardCollisions,
   normalizeLyraDashboardCollisionPolicy,
   projectDashboardLayout,
   resolveDashboardPlacement,
   snapshotDashboardLayout,
   sortDashboardSpatial,
   type DashboardAuthoredCellSnapshot,
-  type DashboardSpatialIndex,
 } from './layout-internal.js';
 import {
   createWidgetDocument,
@@ -98,58 +95,6 @@ function sameGeometry(a: readonly LyraDashboardCell[], b: readonly LyraDashboard
 const UNMATCHED_AUTHORED_CELL_WARNING_KEY = 'lyra-dashboard-grid-unmatched-authored-cell';
 const UNMATCHED_AUTHORED_CELL_WARNING =
   '<lr-dashboard-grid>: an authored child has a cell-id that matches no layout entry and will not render.';
-
-interface CellDragState {
-  pointerId: number;
-  captureTried?: boolean;
-  cellId: string;
-  startClientX: number;
-  startClientY: number;
-  startX: number;
-  startY: number;
-  w: number;
-  h: number;
-  colPitch: number;
-  rowPitch: number;
-  wrapper: HTMLElement;
-  ownerWindow: Window;
-  rtlFlip: number;
-  layout: readonly LyraDashboardCell[];
-  spatialIndex: DashboardSpatialIndex;
-  previewFrame: OwnedFrame;
-  releaseListeners: () => void;
-  pendingClientX?: number;
-  pendingClientY?: number;
-  moved?: boolean;
-  currentX?: number;
-  currentY?: number;
-}
-
-interface CellResizeState {
-  pointerId: number;
-  cellId: string;
-  startClientX: number;
-  startClientY: number;
-  startW: number;
-  startH: number;
-  x: number;
-  y: number;
-  colPitch: number;
-  rowPitch: number;
-  wrapper: HTMLElement;
-  captureTarget: HTMLElement;
-  ownerWindow: Window;
-  rtlFlip: number;
-  layout: readonly LyraDashboardCell[];
-  spatialIndex: DashboardSpatialIndex;
-  previewFrame: OwnedFrame;
-  releaseListeners: () => void;
-  pendingClientX?: number;
-  pendingClientY?: number;
-  moved?: boolean;
-  currentW?: number;
-  currentH?: number;
-}
 
 interface PendingPlacementAnnouncement {
   readonly cellId: string;
@@ -422,8 +367,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   @state() private activeCellIndex = 0;
   @state() private activeCellId = '';
 
-  private cellDrag?: CellDragState;
-  private cellResize?: CellResizeState;
+  private gesture?: CellGesture;
   private pendingCellFocusRepair: ComposedFocusRepairSnapshot | null = null;
   private readonly childObserver = new OwnedMutationObserver(this, (records) => this.onChildMutation(records));
   private defaultCellSyncQueued = false;
@@ -449,8 +393,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     this.restoreManagedAuthoredSlots();
     this.clearSuppressedClick();
     this.pendingPlacementAnnouncement = undefined;
-    this.cancelCellDrag();
-    this.cancelCellResize();
+    this.endGesture();
     super.disconnectedCallback();
   }
 
@@ -533,27 +476,9 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (changed.has('strings')) {
       this.syncDefaultCellStrings();
     }
-    if (
-      this.cellDrag &&
-      (!sameGeometry(this.cellDrag.layout, this.effectiveLayout) ||
-        changed.has('columns') ||
-        changed.has('rowHeight') ||
-        changed.has('gap') ||
-        ((changed.has('cellsDraggable') || changed.has('readonly')) &&
-          !this.canDragCell(this.cellDrag.cellId)))
-    ) {
-      this.cancelCellDrag();
-    }
-    if (
-      this.cellResize &&
-      (!sameGeometry(this.cellResize.layout, this.effectiveLayout) ||
-        changed.has('columns') ||
-        changed.has('rowHeight') ||
-        changed.has('gap') ||
-        ((changed.has('cellsResizable') || changed.has('readonly')) &&
-          !this.canResizeCell(this.cellResize.cellId)))
-    ) {
-      this.cancelCellResize();
+    if (this.gesture && (changed.has('columns') || changed.has('rowHeight') ||
+      changed.has('gap') || !this.canContinue(this.gesture))) {
+      this.endGesture();
     }
   }
 
@@ -837,10 +762,13 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (isMod && !e.altKey && isArrowKey(e.key)) {
       // An earlier listener of this key can have replaced the cell this render shows.
       const live = this.effectiveLayout.find((candidate) => candidate.cellId === cell.cellId);
-      const handled = live !== undefined && (e.shiftKey
-        ? this.keyboardResize(live, e.key)
-        : this.keyboardMove(live, e.key));
-      if (handled) e.preventDefault();
+      const kind = e.shiftKey ? 'resize' : 'move';
+      if (!live || live.locked || !this.canEdit(kind)) return;
+      // The arrow pointing toward inline-end widens the cell or moves it forward.
+      const forward = this.gridRtl ? -1 : 1;
+      const dx = e.key === 'ArrowRight' ? forward : e.key === 'ArrowLeft' ? -forward : 0;
+      const dy = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (this.commitPlacement(cell.cellId, requestedGeometry(live, kind, dx, dy), kind)) e.preventDefault();
       return;
     }
     if (e.altKey || isMod || e.shiftKey) return;
@@ -864,38 +792,8 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     }
   }
 
-  private keyboardMove(cell: LyraDashboardCell, key: string): boolean {
-    if (!this.cellsDraggable || this.readonly || cell.locked) return false;
-    const rtlFlip = this.gridRtl ? -1 : 1;
-    let dx = 0;
-    let dy = 0;
-    if (key === 'ArrowRight') dx = rtlFlip;
-    else if (key === 'ArrowLeft') dx = -rtlFlip;
-    else if (key === 'ArrowDown') dy = 1;
-    else dy = -1; // ArrowUp: the only caller passes arrow keys (isArrowKey)
-    return this.commitPlacement(
-      cell.cellId,
-      { x: cell.x + dx, y: cell.y + dy, w: cell.w, h: cell.h },
-      'move'
-    );
-  }
-
-  private keyboardResize(cell: LyraDashboardCell, key: string): boolean {
-    if (!this.cellsResizable || this.readonly || cell.locked) return false;
-    // Visual contract, matching keyboardMove(): the arrow pointing toward the growing inline-end
-    // edge widens the cell, so under RTL ArrowLeft widens and ArrowRight narrows.
-    const rtlFlip = this.gridRtl ? -1 : 1;
-    let dw = 0;
-    let dh = 0;
-    if (key === 'ArrowRight') dw = rtlFlip;
-    else if (key === 'ArrowLeft') dw = -rtlFlip;
-    else if (key === 'ArrowDown') dh = 1;
-    else dh = -1; // ArrowUp: the only caller passes arrow keys (isArrowKey)
-    return this.commitPlacement(
-      cell.cellId,
-      { x: cell.x, y: cell.y, w: cell.w + dw, h: cell.h + dh },
-      'resize'
-    );
+  private canEdit(kind: CellGesture['kind']): boolean {
+    return !this.readonly && (kind === 'move' ? this.cellsDraggable : this.cellsResizable);
   }
 
   // ---------------------------------------------------------------------
@@ -1028,7 +926,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   }
 
   // ---------------------------------------------------------------------
-  // Pointer drag (move)
+  // Pointer move and resize
   // ---------------------------------------------------------------------
 
   private cellStyle(cell: LyraDashboardCell): {
@@ -1038,43 +936,6 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     return {
       'grid-column': `${cell.x + 1} / span ${cell.w}`,
       'grid-row': `${cell.y + 1} / span ${cell.h}`,
-    };
-  }
-
-  /** Column/row pixel pitch, measured once per gesture (not re-measured on every pointermove). */
-  private measurePitch(ownerWindow: Window): { colPitch: number; rowPitch: number } {
-    const baseEl = this.renderRoot.querySelector<HTMLElement>('[part="base"]')!;
-    const rect = baseEl.getBoundingClientRect();
-    const scale = layoutScale(baseEl);
-    const computed = ownerWindow.getComputedStyle(baseEl);
-    const columns = this.safeColumns;
-    const contentWidth = rect.width / scale.x - finiteRange(Number.parseFloat(computed.borderLeftWidth), 0, 0)
-      - finiteRange(Number.parseFloat(computed.borderRightWidth), 0, 0)
-      - finiteRange(Number.parseFloat(computed.paddingLeft), 0, 0)
-      - finiteRange(Number.parseFloat(computed.paddingRight), 0, 0);
-    const contentHeight = rect.height / scale.y - finiteRange(Number.parseFloat(computed.borderTopWidth), 0, 0)
-      - finiteRange(Number.parseFloat(computed.borderBottomWidth), 0, 0)
-      - finiteRange(Number.parseFloat(computed.paddingTop), 0, 0)
-      - finiteRange(Number.parseFloat(computed.paddingBottom), 0, 0);
-    const resolveGap = (value: string, basis: number): number => {
-      if (value === 'normal') return 0;
-      const magnitude = Number.parseFloat(value);
-      return finiteRange(value.endsWith('%') ? magnitude * basis / 100 : magnitude, this.safeGap, 0);
-    };
-    const columnGap = resolveGap(computed.columnGap, contentWidth);
-    const rowGap = resolveGap(computed.rowGap, contentHeight);
-    // Grid's resolved track list contains the used pixel widths, including CSS column overrides.
-    const columnWidth = finiteRange(
-      Number.parseFloat(computed.gridTemplateColumns),
-      Math.max(0, (contentWidth - columnGap * (columns - 1)) / columns),
-      0
-    );
-    const rowHeight = finiteRange(Number.parseFloat(computed.gridAutoRows), this.safeRowHeight, 0);
-    const colPitch = (columnWidth + columnGap) * scale.x;
-    const rowPitch = (rowHeight + rowGap) * scale.y;
-    return {
-      colPitch: colPitch > 0 ? colPitch : 1,
-      rowPitch: rowPitch > 0 ? rowPitch : 1,
     };
   }
 
@@ -1090,48 +951,39 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     }
   }
 
-  private canDragCell(cellId: string): boolean {
-    const cell = this.layout.find((candidate) => candidate.cellId === cellId);
-    return (
-      this.cellsDraggable && !this.readonly && cell !== undefined && !cell.locked
-    );
+  private canContinue(gesture: CellGesture): boolean {
+    if (!this.canEdit(gesture.kind)) return false;
+    // A replacement may precede the release in the same task, before willUpdate can cancel.
+    if (!sameGeometry(gesture.layout, this.effectiveLayout)) return false;
+    gesture.layout = this.effectiveLayout;
+    return true;
   }
 
-  private canResizeCell(cellId: string): boolean {
-    const cell = this.layout.find((candidate) => candidate.cellId === cellId);
-    return (
-      this.cellsResizable && !this.readonly && cell !== undefined && !cell.locked
-    );
+  private endGesture(commit = false): void {
+    const gesture = this.gesture;
+    if (!gesture) return;
+    this.gesture = undefined;
+    const { kind, cell, wrapper, captureTarget, pointerId } = gesture;
+    gesture.previewFrame.cancel();
+    if (commit) previewGesture(gesture, this.collision !== 'overlap');
+    releasePointer(captureTarget, pointerId);
+    wrapper.removeAttribute(kind === 'move' ? 'data-dragging' : 'data-resizing');
+    gesture.releaseListeners();
+    if (commit) {
+      const next = gesture.current;
+      if (next && (next.x !== cell.x || next.y !== cell.y || next.w !== cell.w || next.h !== cell.h)) {
+        this.commitPlacement(cell.cellId, next, kind);
+      }
+      if (gesture.moved) this.armClickSuppression(cell.cellId, gesture.ownerWindow);
+      this.requestUpdate();
+    }
+    this.resetCellInlineStyle(cell.cellId, wrapper);
   }
 
-  private cancelCellDrag(): void {
-    const drag = this.cellDrag;
-    if (!drag) return;
-    this.cellDrag = undefined;
-    drag.previewFrame.cancel();
-    releasePointer(drag.wrapper, drag.pointerId);
-    drag.wrapper.removeAttribute('data-dragging');
-    this.resetCellInlineStyle(drag.cellId, drag.wrapper);
-    drag.releaseListeners();
-  }
-
-  /** Without capture the release may never arrive once the window loses focus, so the gesture ends
-   *  there instead of following the pointer after it returns. */
+  /** Without capture the window may never receive the release after losing focus. */
   private onWindowBlur(): void {
-    const { cellDrag: drag, cellResize: resize } = this;
-    if (drag && !drag.wrapper.hasPointerCapture?.(drag.pointerId)) this.cancelCellDrag();
-    if (resize && !resize.captureTarget.hasPointerCapture?.(resize.pointerId)) this.cancelCellResize();
-  }
-
-  private cancelCellResize(): void {
-    const resize = this.cellResize;
-    if (!resize) return;
-    this.cellResize = undefined;
-    resize.previewFrame.cancel();
-    releasePointer(resize.captureTarget, resize.pointerId);
-    resize.wrapper.removeAttribute('data-resizing');
-    this.resetCellInlineStyle(resize.cellId, resize.wrapper);
-    resize.releaseListeners();
+    const gesture = this.gesture;
+    if (gesture && !gesture.captureTarget.hasPointerCapture?.(gesture.pointerId)) this.endGesture();
   }
 
   /** Whether the pointer landed on an interactive control inside `wrapper` rather than on the
@@ -1151,41 +1003,28 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     return false;
   }
 
-  private onCellPointerDown(e: PointerEvent, cell: LyraDashboardCell): void {
-    if (
-      !this.cellsDraggable ||
-      this.readonly ||
-      cell.locked ||
-      this.cellDrag ||
-      this.cellResize ||
-      handledPointerDowns.has(e) ||
-      !e.isPrimary ||
-      e.button !== 0
-    )
-      return;
-    const wrapper = e.currentTarget as HTMLElement;
-    // Walk the *composed* path, not `closest()` + `contains()`: cell content is slotted light DOM
-    // while `wrapper` lives in this shadow root, so `wrapper.contains(slottedControl)` is always
-    // false (`contains()` walks the node tree, not the flat tree) and the guard never fired.
-    // `composedPath()` crosses both the slot and any nested shadow root, and truncating it at
-    // `wrapper` bounds the search to what is actually inside this cell.
-    if (this.hasInteractiveTarget(e, wrapper)) return;
+  private onCellPointerDown(e: PointerEvent, cell: LyraDashboardCell, kind: CellGesture['kind']): void {
+    const resizing = kind === 'resize';
+    if (!this.canEdit(kind) || cell.locked || this.gesture || handledPointerDowns.has(e) ||
+      !e.isPrimary || e.button !== 0) return;
+    const captureTarget = e.currentTarget as HTMLElement;
+    const wrapper = resizing ? captureTarget.closest<HTMLElement>('[part="cell"]') : captureTarget;
+    if (!wrapper || (!resizing && this.hasInteractiveTarget(e, wrapper))) return;
     const ownerWindow = wrapper.ownerDocument.defaultView;
     if (!ownerWindow) return;
-    const pitch = this.measurePitch(ownerWindow);
     const layout = this.effectiveLayout;
+    const spatialIndex = createDashboardSpatialIndex(layout, this.safeColumns);
+    const live = spatialIndex.byId.get(cell.cellId);
+    if (!live || !sameCellGeometry(live, cell)) return;
+    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]')!;
     handledPointerDowns.add(e);
-    this.cellDrag = {
+    this.gesture = {
+      kind, cell, wrapper, captureTarget, ownerWindow, layout, spatialIndex,
       pointerId: e.pointerId,
-      cellId: cell.cellId,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      startX: cell.x,
-      startY: cell.y,
-      w: cell.w,
-      h: cell.h,
-      ...pitch,
-      wrapper,
+      ...measurePitch(base, ownerWindow, spatialIndex.columns, this.safeGap, this.safeRowHeight),
+      rtlFlip: this.gridRtl ? -1 : 1,
       previewFrame: new OwnedFrame(this),
       releaseListeners: listenUntilPointerEnd(ownerWindow, this.onCellPointerUp, {
         // Slotted content may stop the release from bubbling.
@@ -1196,260 +1035,37 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
           blur: () => this.onWindowBlur(),
         },
       }),
-      ownerWindow,
-      rtlFlip: this.gridRtl ? -1 : 1,
-      layout,
-      spatialIndex: createDashboardSpatialIndex(layout, this.safeColumns),
     };
-    wrapper.setAttribute('data-dragging', '');
-
+    if (resizing) capturePointer(captureTarget, e.pointerId);
+    wrapper.setAttribute(resizing ? 'data-resizing' : 'data-dragging', '');
   }
 
-  private onCellPointerMove = (e: PointerEvent): void => {
-    const drag = this.cellDrag;
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    if (isReleasedMouse(e) || !this.canDragCell(drag.cellId)) {
-      this.cancelCellDrag();
+  private onCellPointerMove(e: PointerEvent): void {
+    const gesture = this.gesture;
+    if (!gesture || e.pointerId !== gesture.pointerId) return;
+    if (isReleasedMouse(e) || !this.canContinue(gesture)) {
+      this.endGesture();
       return;
     }
-    // Not on pointerdown: capture would take the click from the cell's own content.
-    if (!drag.captureTried && isDragDistance(e.clientX - drag.startClientX, e.clientY - drag.startClientY)) {
-      drag.captureTried = true;
-      capturePointer(drag.wrapper, drag.pointerId);
+    // Capturing on pointerdown would take the click from the cell's own content.
+    if (gesture.kind === 'move' && !gesture.captureTried &&
+      isDragDistance(e.clientX - gesture.startClientX, e.clientY - gesture.startClientY)) {
+      gesture.captureTried = true;
+      capturePointer(gesture.captureTarget, gesture.pointerId);
     }
-    drag.pendingClientX = e.clientX;
-    drag.pendingClientY = e.clientY;
-    if (drag.previewFrame.pending) return;
-    drag.previewFrame.schedule(() => {
-      if (this.cellDrag === drag) this.applyDragPreview(drag);
+    gesture.pendingClientX = e.clientX;
+    gesture.pendingClientY = e.clientY;
+    if (gesture.previewFrame.pending) return;
+    gesture.previewFrame.schedule(() => {
+      if (this.gesture === gesture) previewGesture(gesture, this.collision !== 'overlap');
     });
-  };
-
-  private applyDragPreview(drag: CellDragState): void {
-    if (
-      drag.pendingClientX === undefined ||
-      drag.pendingClientY === undefined
-    ) {
-      return;
-    }
-    const clientX = drag.pendingClientX;
-    const clientY = drag.pendingClientY;
-    drag.pendingClientX = undefined;
-    drag.pendingClientY = undefined;
-    const dxUnits = Math.round(
-      ((clientX - drag.startClientX) * drag.rtlFlip) / drag.colPitch
-    );
-    const dyUnits = Math.round((clientY - drag.startClientY) / drag.rowPitch);
-    const { x, y } = clampDashboardCandidate(
-      {},
-      {
-        x: drag.startX + dxUnits,
-        y: drag.startY + dyUnits,
-        w: drag.w,
-        h: drag.h,
-      },
-      drag.spatialIndex.columns
-    );
-    drag.wrapper.style.gridColumn = `${x + 1} / span ${drag.w}`;
-    drag.wrapper.style.gridRow = `${y + 1} / span ${drag.h}`;
-    if (this.collision !== 'overlap') {
-      const collides =
-        findDashboardCollisions(drag.spatialIndex, {
-          cellId: drag.cellId,
-          x,
-          y,
-          w: drag.w,
-          h: drag.h,
-        }).length > 0;
-      drag.wrapper.toggleAttribute('data-collision', collides);
-    } else {
-      drag.wrapper.removeAttribute('data-collision');
-    }
-    drag.currentX = x;
-    drag.currentY = y;
-    if (x !== drag.startX || y !== drag.startY) drag.moved = true;
   }
 
-  private flushDragPreview(drag: CellDragState): void {
-    drag.previewFrame.cancel();
-    this.applyDragPreview(drag);
-  }
-
-  private onCellPointerUp = (e: PointerEvent): void => {
-    const drag = this.cellDrag;
-    if (!drag || e.pointerId !== drag.pointerId || isCaptureHandover(e, drag.wrapper)) return;
-    if (e.type !== 'pointerup' || !this.canDragCell(drag.cellId)) {
-      this.cancelCellDrag();
-      return;
-    }
-    this.flushDragPreview(drag);
-    this.cellDrag = undefined;
-    releasePointer(drag.wrapper, drag.pointerId);
-    drag.wrapper.removeAttribute('data-dragging');
-    drag.releaseListeners();
-    const x = drag.currentX ?? drag.startX;
-    const y = drag.currentY ?? drag.startY;
-    if (x !== drag.startX || y !== drag.startY) {
-      this.commitPlacement(drag.cellId, { x, y, w: drag.w, h: drag.h }, 'move');
-    }
-    if (drag.moved) this.armClickSuppression(drag.cellId, drag.ownerWindow);
-    this.resetCellInlineStyle(drag.cellId, drag.wrapper);
-    this.requestUpdate();
-  };
-
-  // ---------------------------------------------------------------------
-  // Pointer resize
-  // ---------------------------------------------------------------------
-
-  private onResizeHandlePointerDown(
-    e: PointerEvent,
-    cell: LyraDashboardCell
-  ): void {
-    if (
-      !this.cellsResizable ||
-      this.readonly ||
-      cell.locked ||
-      this.cellResize ||
-      this.cellDrag ||
-      !e.isPrimary ||
-      e.button !== 0
-    )
-      return;
-    const wrapper = (e.currentTarget as HTMLElement).closest(
-      '[part="cell"]'
-    ) as HTMLElement | null;
-    if (!wrapper) return;
-    const ownerWindow = wrapper.ownerDocument.defaultView;
-    if (!ownerWindow) return;
-    const pitch = this.measurePitch(ownerWindow);
-    const layout = this.effectiveLayout;
-    handledPointerDowns.add(e);
-    const captureTarget = e.currentTarget as HTMLElement;
-    this.cellResize = {
-      pointerId: e.pointerId,
-      cellId: cell.cellId,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      startW: cell.w,
-      startH: cell.h,
-      x: cell.x,
-      y: cell.y,
-      ...pitch,
-      wrapper,
-      captureTarget,
-      previewFrame: new OwnedFrame(this),
-      releaseListeners: listenUntilPointerEnd(ownerWindow, this.onResizeHandlePointerUp, {
-        // Slotted content may stop the release from bubbling.
-        capture: 'end',
-        lostCapture: true,
-        extra: {
-          pointermove: (event) => this.onResizeHandlePointerMove(event as PointerEvent),
-          blur: () => this.onWindowBlur(),
-        },
-      }),
-      ownerWindow,
-      rtlFlip: this.gridRtl ? -1 : 1,
-      layout,
-      spatialIndex: createDashboardSpatialIndex(layout, this.safeColumns),
-    };
-    capturePointer(captureTarget, e.pointerId);
-    wrapper.setAttribute('data-resizing', '');
-
-  }
-
-  private onResizeHandlePointerMove = (e: PointerEvent): void => {
-    const resize = this.cellResize;
-    if (!resize || e.pointerId !== resize.pointerId) return;
-    if (isReleasedMouse(e) || !this.canResizeCell(resize.cellId)) {
-      this.cancelCellResize();
-      return;
-    }
-    resize.pendingClientX = e.clientX;
-    resize.pendingClientY = e.clientY;
-    if (resize.previewFrame.pending) return;
-    resize.previewFrame.schedule(() => {
-      if (this.cellResize === resize) this.applyResizePreview(resize);
-    });
-  };
-
-  private applyResizePreview(resize: CellResizeState): void {
-    if (
-      resize.pendingClientX === undefined ||
-      resize.pendingClientY === undefined
-    ) {
-      return;
-    }
-    const clientX = resize.pendingClientX;
-    const clientY = resize.pendingClientY;
-    resize.pendingClientX = undefined;
-    resize.pendingClientY = undefined;
-    const dwUnits = Math.round(
-      ((clientX - resize.startClientX) * resize.rtlFlip) / resize.colPitch
-    );
-    const dhUnits = Math.round(
-      (clientY - resize.startClientY) / resize.rowPitch
-    );
-    const { w, h } = clampDashboardCandidate(
-      resize.spatialIndex.byId.get(resize.cellId) ?? {},
-      {
-        x: resize.x,
-        y: resize.y,
-        w: resize.startW + dwUnits,
-        h: resize.startH + dhUnits,
-      },
-      resize.spatialIndex.columns
-    );
-    resize.wrapper.style.gridColumn = `${resize.x + 1} / span ${w}`;
-    resize.wrapper.style.gridRow = `${resize.y + 1} / span ${h}`;
-    if (this.collision !== 'overlap') {
-      const collides =
-        findDashboardCollisions(resize.spatialIndex, {
-          cellId: resize.cellId,
-          x: resize.x,
-          y: resize.y,
-          w,
-          h,
-        }).length > 0;
-      resize.wrapper.toggleAttribute('data-collision', collides);
-    } else {
-      resize.wrapper.removeAttribute('data-collision');
-    }
-    resize.currentW = w;
-    resize.currentH = h;
-    if (w !== resize.startW || h !== resize.startH) resize.moved = true;
-  }
-
-  private flushResizePreview(resize: CellResizeState): void {
-    resize.previewFrame.cancel();
-    this.applyResizePreview(resize);
-  }
-
-  private onResizeHandlePointerUp = (e: PointerEvent): void => {
-    const resize = this.cellResize;
-    if (!resize || e.pointerId !== resize.pointerId) return;
-    if (e.type !== 'pointerup' || !this.canResizeCell(resize.cellId)) {
-      this.cancelCellResize();
-      return;
-    }
-    this.flushResizePreview(resize);
-    this.cellResize = undefined;
-    releasePointer(resize.captureTarget, resize.pointerId);
-    resize.wrapper.removeAttribute('data-resizing');
-    resize.releaseListeners();
-    const w = resize.currentW ?? resize.startW;
-    const h = resize.currentH ?? resize.startH;
-    if (w !== resize.startW || h !== resize.startH) {
-      this.commitPlacement(
-        resize.cellId,
-        { x: resize.x, y: resize.y, w, h },
-        'resize'
-      );
-    }
-    if (resize.moved) {
-      this.armClickSuppression(resize.cellId, resize.ownerWindow);
-    }
-    this.resetCellInlineStyle(resize.cellId, resize.wrapper);
-    this.requestUpdate();
+  private readonly onCellPointerUp = (e: PointerEvent): void => {
+    const gesture = this.gesture;
+    if (!gesture || e.pointerId !== gesture.pointerId ||
+      (gesture.kind === 'move' && isCaptureHandover(e, gesture.captureTarget))) return;
+    this.endGesture(e.type === 'pointerup' && this.canContinue(gesture));
   };
 
   // ---------------------------------------------------------------------
@@ -1486,7 +1102,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       style=${styleMap(this.cellStyle(cell))}
       @keydown=${(e: KeyboardEvent) => this.onCellKeyDown(e, cell)}
       @focus=${() => this.onCellFocus(cell.cellId)}
-      @pointerdown=${(e: PointerEvent) => this.onCellPointerDown(e, cell)}
+      @pointerdown=${(e: PointerEvent) => this.onCellPointerDown(e, cell, 'move')}
       @click=${(e: MouseEvent) => this.onCellClick(e, cell.cellId)}
     >
       <slot name=${`cell-${cell.cellId}`}></slot>
@@ -1500,7 +1116,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
             tabindex="-1"
             aria-hidden="true"
             @pointerdown=${(e: PointerEvent) =>
-              this.onResizeHandlePointerDown(e, cell)}
+              this.onCellPointerDown(e, cell, 'resize')}
           ></button>`
         : nothing}
     </div>`;

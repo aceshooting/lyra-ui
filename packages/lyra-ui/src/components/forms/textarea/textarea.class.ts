@@ -733,21 +733,16 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       this.updateValidity();
     }
     this.syncInvalidPresentation();
-    if (changed.has('resize')) {
-      if (this.resize === 'auto') {
-        this.widthObserver.observe(this.textareaEl);
-      } else if (changed.get('resize') === 'auto') {
-        this.widthObserver.disconnect();
-        clearTextareaFit(this.textareaEl);
-      }
-    }
     if (this.resize === 'auto') {
-      this.widthObserver.observe(this.textareaEl);
+      if (!this.widthObserver.active) this.widthObserver.observe(this.textareaEl);
       // `size` and `wrap` change the content height without changing the observed width.
       if (['rows', 'resize', 'size', 'wrap'].some((key) => changed.has(key)) ||
           (changed.has('value') && this.fittedInputValue !== this.value))
         this.fitToContent();
       this.fittedInputValue = undefined;
+    } else if (changed.get('resize') === 'auto') {
+      this.widthObserver.disconnect();
+      clearTextareaFit(this.textareaEl);
     }
   }
 

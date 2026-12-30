@@ -23,3 +23,15 @@ it('matches existing detection at every boundary, including long unresolved deli
     expect(detector.scannedCodeUnits).at.most(source.length + 40);
   }
 });
+
+it('shares compiled signals but keeps partial matches independent across replies', () => {
+  const first = new IncrementalMarkdownDetector();
+  const second = new IncrementalMarkdownDetector();
+  const signals = (detector: IncrementalMarkdownDetector) => (detector as unknown as { signals: unknown }).signals;
+  expect(Boolean(signals(first)) && signals(first) === signals(second)).to.equal(true);
+  expect(first.update('**par')).to.equal(false);
+  expect(second.update('plain**')).to.equal(false);
+  expect(second.update('replacement')).to.equal(false);
+  expect(first.update('**partial**')).to.equal(true);
+  expect(second.update('replacement text')).to.equal(false);
+});

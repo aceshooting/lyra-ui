@@ -55,7 +55,6 @@ export interface SearchState {
   attrMatches: Set<string>;
   textMatches: Set<string>;
   forceExpand: Set<string>;
-  paths: Set<string>;
   ordered: string[];
   matchCountExact: boolean;
 }
@@ -72,21 +71,20 @@ export const EMPTY_SEARCH: SearchState = {
   attrMatches: new Set(),
   textMatches: new Set(),
   forceExpand: new Set(),
-  paths: new Set(),
   ordered: [],
   matchCountExact: true,
 };
 
-/** Walks the parsed XML document once for tag, attribute, and own-text matches plus override-pruning paths. */
+/** Removes visited paths from the optional set of expansion overrides while collecting matches. */
 export function computeXmlSearch(
   doc: Document,
   searchQuery: string,
   locale: string,
-  tracksPaths: boolean,
+  unseenOverrides?: Set<string>,
 ): SearchState {
   const boundedQuery = boundedViewerSearchQuery(searchQuery, locale);
   const query = boundedQuery.needle;
-  if (!query && !tracksPaths && boundedQuery.accepted) return EMPTY_SEARCH;
+  if (!query && !unseenOverrides?.size && boundedQuery.accepted) return EMPTY_SEARCH;
   const budget = new ViewerSearchWorkBudget();
   const asciiSafe = isAsciiLowerSafeLocale(locale);
   const tagCache = asciiSafe ? new Map<string, boolean>() : undefined;
@@ -96,14 +94,13 @@ export function computeXmlSearch(
   const attrMatches = new Set<string>();
   const textMatches = new Set<string>();
   const forceExpand = new Set<string>();
-  const paths = new Set<string>();
   const ordered: string[] = [];
   let matchCountExact = boundedQuery.accepted;
 
   const ancestors: string[] = [];
+  const more = () => Boolean(unseenOverrides?.size || (query && matchCountExact));
   const walk = (el: Element, pathKey: string): void => {
-    if (!tracksPaths && !(query && matchCountExact)) return;
-    if (tracksPaths) paths.add(pathKey);
+    unseenOverrides?.delete(pathKey);
     if (query && matchCountExact) {
       let hit = false;
       if (budgetIncludesFast(budget, el.tagName, query, locale, asciiSafe, tagCache)) {
@@ -173,12 +170,13 @@ export function computeXmlSearch(
         }
       }
     }
+    if (!more()) return;
     let child = el.firstElementChild;
     if (child) {
       ancestors.push(pathKey);
       const prefix = pathKey === '[]' ? '[' : `${pathKey.slice(0, -1)},`;
       let index = 0;
-      for (; child; child = child.nextElementSibling) {
+      for (; child && more(); child = child.nextElementSibling) {
         walk(child, `${prefix}${index++}]`);
       }
       ancestors.pop();
@@ -186,7 +184,7 @@ export function computeXmlSearch(
   };
 
   if (doc.documentElement) walk(doc.documentElement, '[]');
-  return { matches, tagMatches, attrMatches, textMatches, forceExpand, paths, ordered, matchCountExact };
+  return { matches, tagMatches, attrMatches, textMatches, forceExpand, ordered, matchCountExact };
 }
 
 function addHighlight(byPath: Map<string, ResolvedXmlHighlight[]>, key: string, entry: ResolvedXmlHighlight): void {

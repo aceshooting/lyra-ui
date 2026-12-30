@@ -852,13 +852,14 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const oldPosition = this.position;
     const oldPixels = this.positionInPixels;
     const primaryPixels = this.resolvePrimaryPixels(requestedPixels, useSnap, oldPixels, bounds);
-    const primaryPercent = (primaryPixels / this.availableSize) * 100;
-    const position = primaryPercent;
+    const position = (primaryPixels / this.availableSize) * 100;
     if (nearlyEqual(oldPosition, position) && nearlyEqual(oldPixels, primaryPixels)) return false;
 
     const detail = Object.freeze({ position, positionInPixels: primaryPixels });
     const snapshot = {
       drag: this.drag,
+      generation: this.lifecycleGeneration,
+      storageKey: this.storageKey,
       disabled: this.disabled,
       primary: this.primary,
       orientation: this.effectiveOrientation,
@@ -874,7 +875,9 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const currentBounds = this.constraintBounds();
     if (
       !this.isConnected || this.drag !== snapshot.drag ||
+      this.lifecycleGeneration !== snapshot.generation ||
       this.resizeRequestSequence !== requestSequence ||
+      this.storageKey !== snapshot.storageKey ||
       this.disabled || this.disabled !== snapshot.disabled ||
       this.primary !== snapshot.primary ||
       this.effectiveOrientation !== snapshot.orientation ||
@@ -905,9 +908,10 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const accepted = Object.freeze({ position: this.position, positionInPixels: this.positionInPixels });
     this.emit('lr-resize', accepted);
     this.emit('lr-reposition', null);
-    // A listener that moved the divider elsewhere wins: its position is not the user's, so it is
-    // neither stored nor reported as the settled resize.
-    const stands = nearlyEqual(this.position, accepted.position) &&
+    // A listener can move the divider or switch views. Neither replacement belongs to this step.
+    const stands = this.lifecycleGeneration === snapshot.generation &&
+      this.storageKey === snapshot.storageKey &&
+      nearlyEqual(this.position, accepted.position) &&
       nearlyEqual(this.positionInPixels, accepted.positionInPixels);
     if (!stands && this.drag) this.drag.accepted = undefined;
     return stands;

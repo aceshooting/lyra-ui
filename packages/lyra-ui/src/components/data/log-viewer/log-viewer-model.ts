@@ -1065,11 +1065,11 @@ function serializeRecordToJson(record: NormalizedLogRecord): string {
 }
 
 /** Serializes filtered log records into newline-delimited JSON (JSONL). */
-export function exportRecordsToJsonl(records: readonly NormalizedLogRecord[]): string {
-  if (records.length === 0) return '';
-  const lines = new Array<string>(records.length);
-  for (let index = 0; index < records.length; index += 1) {
-    lines[index] = serializeRecordToJson(records[index]!);
+export function exportRecordsToJsonl(records: readonly NormalizedLogRecord[], head = 0): string {
+  if (records.length === head) return '';
+  const lines = new Array<string>(records.length - head);
+  for (let index = head; index < records.length; index += 1) {
+    lines[index - head] = serializeRecordToJson(records[index]!);
   }
   return lines.join('\n');
 }

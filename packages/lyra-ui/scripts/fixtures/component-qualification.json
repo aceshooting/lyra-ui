@@ -6737,7 +6737,7 @@
           "evidence": [
             {
               "file": "src/components/media/barcode-scanner/barcode-scanner.class.ts",
-              "line": 588,
+              "line": 590,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15205,7 +15205,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1247,
+              "line": 1251,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15766,7 +15766,7 @@
           "evidence": [
             {
               "file": "src/components/layout/command-palette/command-palette.class.ts",
-              "line": 802,
+              "line": 790,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15802,6 +15802,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/command-palette/command-palette-active-identity.test.ts",
           "src/components/layout/command-palette/command-palette-collection-shapes.test.ts",
           "src/components/layout/command-palette/command-palette-command-records.test.ts",
           "src/components/layout/command-palette/command-palette-contrast.test.ts",
@@ -19533,7 +19534,7 @@
           "evidence": [
             {
               "file": "src/components/layout/dashboard-grid/dashboard-grid.class.ts",
-              "line": 818,
+              "line": 743,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20104,7 +20105,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 667,
+              "line": 669,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22738,7 +22739,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 529,
+              "line": 487,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28702,7 +28703,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree-source-values.test.ts",
-              "test": "names ${name === undefined ? 'an omitted' : 'an empty'} display name from the file path",
+              "test": "names ${kind} display name from the file path",
               "target": "element",
               "state": "populated"
             },
@@ -28818,7 +28819,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 833,
+              "line": 839,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30058,7 +30059,7 @@
           "evidence": [
             {
               "file": "src/components/data/flow-minimap/flow-minimap.class.ts",
-              "line": 373,
+              "line": 366,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32945,7 +32946,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 999,
+              "line": 944,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37645,7 +37646,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 588,
+              "line": 593,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40874,7 +40875,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1276,
+              "line": 1287,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -42749,7 +42750,7 @@
           "evidence": [
             {
               "file": "src/components/layout/masonry/masonry.test.ts",
-              "test": "mirrors column order under RTL and reflows automatically when ancestor dir changes",
+              "line": 347,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -44599,7 +44600,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 116,
+              "line": 122,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44651,6 +44652,7 @@
           "src/components/layout/menubar/menubar-item.test.ts",
           "src/components/layout/menubar/menubar-modal-focus-return.test.ts",
           "src/components/layout/menubar/menubar-reconcile-cost.test.ts",
+          "src/components/layout/menubar/menubar-reorder-focus.test.ts",
           "src/components/layout/menubar/menubar-scale.test.ts",
           "src/components/layout/menubar/menubar.test.ts"
         ],
@@ -44809,7 +44811,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 116,
+              "line": 122,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44861,6 +44863,7 @@
           "src/components/layout/menubar/menubar-item.test.ts",
           "src/components/layout/menubar/menubar-modal-focus-return.test.ts",
           "src/components/layout/menubar/menubar-reconcile-cost.test.ts",
+          "src/components/layout/menubar/menubar-reorder-focus.test.ts",
           "src/components/layout/menubar/menubar-scale.test.ts",
           "src/components/layout/menubar/menubar.test.ts"
         ],
@@ -45012,7 +45015,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 970,
+              "line": 971,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46638,6 +46641,7 @@
           "src/components/layout/multi-split/multi-split-persisted-edges.test.ts",
           "src/components/layout/multi-split/multi-split-reconnect-edges.test.ts",
           "src/components/layout/multi-split/multi-split-remediation.test.ts",
+          "src/components/layout/multi-split/multi-split-settlement.test.ts",
           "src/components/layout/multi-split/multi-split-sizes-orientation.test.ts",
           "src/components/layout/multi-split/multi-split-trigger.test.ts",
           "src/components/layout/multi-split/multi-split-vertical-drag.test.ts",
@@ -49609,7 +49613,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 476,
+              "line": 477,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50032,7 +50036,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail.class.ts",
-              "line": 540,
+              "line": 544,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53848,7 +53852,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-search.ts",
-              "line": 159,
+              "line": 132,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55178,7 +55182,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/push-to-talk/push-to-talk.class.ts",
-              "line": 402,
+              "line": 421,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58170,7 +58174,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 628,
+              "line": 627,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58397,7 +58401,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 628,
+              "line": 627,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70491,7 +70495,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 814,
+              "line": 809,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71642,7 +71646,7 @@
           "evidence": [
             {
               "file": "src/components/forms/time-range/time-range.class.ts",
-              "line": 784,
+              "line": 756,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73527,7 +73531,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 581,
+              "line": 580,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73723,7 +73727,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input.class.ts",
-              "line": 1258,
+              "line": 1244,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -78791,7 +78795,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist-qualification.test.ts",
-              "line": 11,
+              "line": 12,
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -78803,7 +78807,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist.class.ts",
-              "line": 582,
+              "line": 580,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

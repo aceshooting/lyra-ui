@@ -58,7 +58,7 @@ default `'display'`), `triggerDisplay` (`trigger-display`, `'full' | 'compact'`,
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),
 `enterKeyHint` (`enterkeyhint`), `spellcheck`, `autocapitalize`, `autocorrect`, and readonly `input`.
 With `trigger-display="compact"`, the control collapses to an accessible icon-only
-`compact-trigger` button named by host `aria-label`, `label`, or the localized
+`compact-trigger` button named by host `aria-label`, the `label` slot, the `label` property, or the localized
 `timeZonePickerLabel` string (describing the committed zone via a visually hidden node). Activating
 it (click, Enter, Space, ArrowDown, or ArrowUp) expands the display-input (`:state(expanded)`) and
 opens the listbox; selecting a zone or pressing Escape collapses back and returns focus to

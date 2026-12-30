@@ -109,7 +109,7 @@ export function classifyFiles(
   const maxFileSize = limit(options.maxFileSize, DEFAULT_MAX_FILE_SIZE_BYTES);
   const tracker = new AggregateFileLimitTracker(
     retained.length + finiteCount(options.heldFileCount ?? 0, 0),
-    retained.reduce((total, file) => total + (Number.isFinite(file.size) ? file.size : 0), 0) +
+    retained.reduce((total, { size }) => total + (Number.isFinite(size) ? size : 0), 0) +
       finiteCount(options.heldTotalSize ?? 0, 0),
   );
   if (!multiple && fileList.length > 1) {
@@ -125,11 +125,7 @@ export function classifyFiles(
     // Extension patterns can't be evaluated while previewing, so they count as a possible match.
     const reason = !typeAllowed(file) || (options.accept && !matchesAccept(file, options.accept, isPreview))
       ? 'type'
-      : maxFileSize !== null && file.size > maxFileSize
-        ? 'size'
-        : retained.length + files.length >= capacity
-          ? 'maxFiles'
-          : tracker.evaluate(file, limits);
+      : tracker.evaluate(file, limits, maxFileSize, retained.length + files.length >= capacity);
     if (reason) rejected.push({ file, reason });
     else files.push(file);
   }

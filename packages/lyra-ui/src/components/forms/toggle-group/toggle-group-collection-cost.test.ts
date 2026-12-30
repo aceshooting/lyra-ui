@@ -101,10 +101,13 @@ it('matches long requested values linearly without adding scans to empty or one-
   expect([...group.value]).to.deep.equal([]);
   const singleReads = assignWithMatchingReads(group, ['choice-0']);
   expect([...group.value]).to.deep.equal(['choice-0']);
+  const lastReads = assignWithMatchingReads(group, [`choice-${count - 1}`]);
+  expect([...group.value]).to.deep.equal([`choice-${count - 1}`]);
   expect(changes).to.equal(0);
   // Scope excludes the separate sync diagnostic: these are matching reads from the actual setter.
   expect(emptyReads).to.equal(0);
   expect(singleReads).to.be.at.most(2);
+  expect(lastReads).to.be.at.most(count);
   expect(longReads).to.be.at.most(count * 4);
 });
 

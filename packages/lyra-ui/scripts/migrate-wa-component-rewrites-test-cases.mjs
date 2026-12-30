@@ -60,6 +60,7 @@ test('a renamed framework shorthand keeps its variable, and a property binding g
   for (const [file, form, expected] of [
     ['a.svelte', 'bind:appearance', 'bind:fillStyle={appearance}'], ['a.svelte', 'bind:appearance={look}', 'bind:fillStyle={look}'],
     ['a.svelte', '{appearance}', 'fill-style={appearance}'], ['a.vue', ':appearance', ':fill-style="appearance"'],
+    ['a.svelte', 'id=plot-{appearance} {appearance}', 'id=plot-{appearance} fill-style={appearance}'],
     ['a.vue', 'v-bind:appearance', 'v-bind:fill-style="appearance"'], ['a.vue', ':appearance.prop', ':fillStyle.prop="appearance"'],
     ['a.vue', '.appearance', '.fillStyle="appearance"'], ['a.vue', ':appearance="look"', ':fill-style="look"'],
     ['a.ts', '.appearance=${look}', '.fillStyle=${look}'], ['a.jsx', 'appearance={look}', 'fill-style={look}'],
@@ -1187,6 +1188,7 @@ test('a write of anchor on wa-popover is reported, because a virtual element bel
     ['app.html', `<sl-button onclick="p['anchor'] = v">Move</sl-button><wa-popover anchor></wa-popover>`, 1],
     ['app.vue', '<wa-popover :anchor /><wa-popover v-bind:anchor /><wa-popover .anchor />', 3],
     ['app.svelte', '<wa-popover bind:anchor /><wa-popover {anchor} />', 2],
+    ['app.svelte', '<wa-popover id=popup-{anchor} />', 0],
     ['app.html', '<wa-popover anchor></wa-popover>', 0],
     ['app.ts', 'html`<wa-popover ?anchor=${flag}></wa-popover>`;', 0],
     ['app.vue', '<template><wa-popover :anchor="point"></wa-popover></template>', 1],

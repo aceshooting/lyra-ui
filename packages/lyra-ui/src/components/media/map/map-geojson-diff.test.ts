@@ -130,6 +130,16 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
     expect(buildProjectedGeoJsonPropertyDiff(previous, projectGeoJson(added)), 'every feature replaced').to.equal(null);
   });
 
+  it('replaces a shrinking source when even the removal ids outweigh the remaining data', () => {
+    const rows = Array.from({ length: 1_002 }, (_, id) => feature(id, point(0)));
+    const previous = projectGeoJson(collection(...rows));
+    const shrink = (count: number) =>
+      buildProjectedGeoJsonPropertyDiff(previous, projectGeoJson(collection(...rows.slice(0, count))));
+    expect(shrink(0)).to.equal(null);
+    expect(shrink(1)).to.equal(null);
+    expect(shrink(2)?.remove).to.have.length(1_000);
+  });
+
   it('copies a large collection for the comparison only when it reuses most of its features', () => {
     const cache = createGeoJsonProjectionCache();
     let reads = 0;

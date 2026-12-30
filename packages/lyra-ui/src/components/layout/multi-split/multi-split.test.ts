@@ -1131,3 +1131,39 @@ describe('multi-split reflection, drag cancellation, pixel constraints, and coll
     expect(document.activeElement?.id).to.equal('alternate');
   });
 });
+
+for (const phase of ['lr-resize-request', 'lr-resize', 'before release', 'before move'] as const) {
+  it(`keeps another view's saved multi-split sizes when storage-key changes ${phase}`, async () => {
+    const name = 'multi-split-storage-switch';
+    const key = `lr-multi-split:${name}:panels`;
+    const previous = localStorage.getItem(key);
+    try {
+      localStorage.removeItem(key);
+      const el = await fixture<LyraMultiSplit>(html`
+        <lr-multi-split style="inline-size:500px;block-size:200px">
+          <div panel-id="a">A</div><div panel-id="b">B</div>
+        </lr-multi-split>`);
+      await elementUpdated(el);
+      const divider = el.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!;
+      let settled = 0;
+      el.addEventListener('lr-resize-change', () => { settled++; });
+      if (phase === 'before release' || phase === 'before move') {
+        pointerDown(divider, 95, 250);
+        if (phase === 'before move') el.storageKey = name;
+        pointerMove(95, 300);
+        if (phase === 'before release') el.storageKey = name;
+        window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 95 }));
+        expect(el.sizes[0]! > 50).to.equal(phase === 'before release');
+      } else {
+        el.addEventListener(phase, () => { el.storageKey = name; }, { once: true });
+        divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      }
+      expect(el.storageKey).to.equal(name);
+      expect(localStorage.getItem(key)).to.equal(null);
+      expect(settled).to.equal(0);
+    } finally {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+    }
+  });
+}

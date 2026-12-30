@@ -74,6 +74,19 @@ describe('search', () => {
     expect(el.shadowRoot!.querySelector('[data-active-match]')).to.exist;
   });
 
+  it('clears whitespace queries without retaining them for locale changes', async () => {
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${SIMPLE_XML}></lr-xml-viewer>`);
+    await el.search('item');
+    const changes: string[] = [];
+    el.addEventListener('lr-search-change', ({ detail }) => changes.push(detail.query));
+    expect(await el.search('   ')).to.equal(0);
+    await el.updateComplete;
+    el.locale = 'fr';
+    await el.updateComplete;
+    expect(changes).to.deep.equal(['']);
+    expect(el.shadowRoot!.querySelectorAll('[data-match]').length).to.equal(0);
+  });
+
   it('emits a canonical empty search reset when the document is replaced', async () => {
     const el = await fixture<LyraXmlViewer>(html`
       <lr-xml-viewer .xml=${'<root><item/><item/><item/></root>'}></lr-xml-viewer>

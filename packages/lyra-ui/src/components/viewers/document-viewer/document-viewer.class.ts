@@ -59,7 +59,7 @@ import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerErrorStyles } from '../viewer-frame.js';
 import { EMPTY_HIGHLIGHTS, snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_download, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -744,10 +744,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     if (!anchors || anchors.length === 0) return false;
     if (typeof anchor === 'string') return true; // highlight id -- any declared anchor kind implies highlight support
     // Anchors are caller-owned identities: read the discriminator as own data, never via a getter.
-    const descriptor = getOwnDataDescriptor(anchor, 'kind');
-    const kind = descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-      ? undefined
-      : descriptor.value;
+    const kind = readOwnDataValue(anchor, 'kind');
     return typeof kind === 'string' && (anchors as readonly string[]).includes(kind);
   }
 

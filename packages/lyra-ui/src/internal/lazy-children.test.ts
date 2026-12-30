@@ -46,6 +46,17 @@ describe('loadLazyChildren', () => {
     root.remove();
   });
 
+  it('resolves false even when a registration error cannot be formatted', async () => {
+    const name = 'lazy-child-unreadable';
+    const root = document.createElement('div');
+    root.append(document.createElement(tag(name)));
+    const failure = Object.defineProperty(new Error(), 'message', { get() { throw new Error('unreadable'); } });
+    const calls = await captureConsoleWarnings(async () => {
+      expect(await loadLazyChildren({ [name]: () => Promise.reject(failure) }, root)).to.equal(false);
+    });
+    expect(calls).to.have.length(1);
+  });
+
   it('settles each root own children when another root started the shared load', async () => {
     const name = `lazy-child-shared-${Math.random().toString(36).slice(2)}`;
     class SlowChild extends HTMLElement {

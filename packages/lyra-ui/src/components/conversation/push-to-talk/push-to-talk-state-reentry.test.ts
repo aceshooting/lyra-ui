@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { FakeAudioContext } from '../../../../test/push-to-talk-fixtures.js';
 import '../../lr-push-to-talk.js';
 import type { LyraPushToTalk } from '../../lr-push-to-talk.js';
 
@@ -178,7 +179,7 @@ describe('push-to-talk lifecycle changes during state notifications', () => {
     }
   });
 
-  for (const terminalAction of ['cancel', 'stop'] as const) {
+  for (const terminalAction of ['cancel', 'stop', 'disable', 'brief disable'] as const) {
     it(`does not publish an obsolete record-start after ${terminalAction} during the recording notification`, async () => {
       const capture = stubCapture();
       let element: LyraPushToTalk | undefined;
@@ -199,12 +200,22 @@ describe('push-to-talk lifecycle changes during state notifications', () => {
           if (event.detail.state !== 'recording') return;
           host.removeEventListener('lr-record-state-change', retire);
           retired++;
-          host[terminalAction]();
+          if (terminalAction === 'cancel' || terminalAction === 'stop') {
+            host[terminalAction]();
+          } else {
+            if (terminalAction === 'brief disable') queueMicrotask(() => { host.disabled = false; });
+            host.disabled = true;
+          }
         };
         host.addEventListener('lr-record-state-change', retire);
-        const terminal = oneEvent(host, terminalAction === 'cancel' ? 'lr-record-cancel' : 'lr-record-stop');
+        const terminal = oneEvent(host, terminalAction === 'stop' ? 'lr-record-stop' : 'lr-record-cancel');
 
         await host.start();
+        await host.updateComplete;
+        if (terminalAction === 'brief disable') {
+          expect(host.disabled).to.equal(false);
+          expect(capture.recorders[0]!.stopCalls).to.equal(1);
+        }
         const event = await terminal;
         expect(retired).to.equal(1);
         expect(host.isConnected).to.equal(true);
@@ -217,21 +228,23 @@ describe('push-to-talk lifecycle changes during state notifications', () => {
         expect({ starts, stops, cancellations, errors }).to.deep.equal({
           starts: 0,
           stops: terminalAction === 'stop' ? 1 : 0,
-          cancellations: terminalAction === 'cancel' ? 1 : 0,
+          cancellations: terminalAction === 'stop' ? 0 : 1,
           errors: 0,
         });
-        if (terminalAction === 'cancel') {
+        if (terminalAction !== 'stop') {
           expect(event.detail).to.equal(null);
         } else {
           expect(await (event.detail.blob as Blob).text()).to.equal('voice');
           expect(event.detail.durationMs).to.be.at.least(0);
         }
 
+        host.disabled = false;
+        await host.updateComplete;
         await expectFreshTake(host, capture);
         expect({ starts, stops, cancellations, errors }).to.deep.equal({
           starts: 1,
           stops: terminalAction === 'stop' ? 2 : 1,
-          cancellations: terminalAction === 'cancel' ? 1 : 0,
+          cancellations: terminalAction === 'stop' ? 0 : 1,
           errors: 0,
         });
         expect(capture.streams[0]!.track.stopCalls).to.equal(1);
@@ -308,8 +321,54 @@ describe('push-to-talk level sampling guards', () => {
     }
   });
 
-  for (const action of ['stop', 'remove'] as const) {
-    it(`does not schedule another animation frame when an lr-level listener calls ${action}()`, async () => {
+  it('cancels a settled recording when a level listener briefly disables capture', async () => {
+    const capture = stubCapture();
+    const audioDescriptor = Object.getOwnPropertyDescriptor(window, 'AudioContext');
+    let element: LyraPushToTalk | undefined;
+    try {
+      Object.defineProperty(window, 'AudioContext', {
+        configurable: true,
+        writable: true,
+        value: FakeAudioContext,
+      });
+      const host = await fixture<LyraPushToTalk>(html`<lr-push-to-talk level-events></lr-push-to-talk>`);
+      element = host;
+      const cancellations: boolean[] = [];
+      const stops: boolean[] = [];
+      let levels = 0;
+      host.addEventListener('lr-record-cancel', () => cancellations.push(true));
+      host.addEventListener('lr-record-stop', () => stops.push(true));
+      host.addEventListener('lr-level', () => {
+        if (++levels !== 2) return;
+        queueMicrotask(() => { host.disabled = false; });
+        host.disabled = true;
+      });
+
+      expect(await host.start()).to.equal(true);
+      await host.updateComplete;
+      expect(host.state).to.equal('recording');
+      await waitUntil(() => levels >= 2, 'the settled take samples a second audio level');
+      await host.updateComplete;
+
+      expect(host.disabled).to.equal(false);
+      expect(capture.recorders[0]!.stopCalls).to.equal(1);
+      expect(capture.streams[0]!.track.stopCalls).to.equal(1);
+      expect(host.state).to.equal('idle');
+      expect(levels).to.equal(2);
+      expect(cancellations).to.deep.equal([true]);
+      expect(stops).to.deep.equal([]);
+
+      await expectFreshTake(host, capture);
+    } finally {
+      element?.remove();
+      if (audioDescriptor) Object.defineProperty(window, 'AudioContext', audioDescriptor);
+      else Reflect.deleteProperty(window, 'AudioContext');
+      capture.restore();
+    }
+  });
+
+  for (const action of ['stop', 'remove', 'disable'] as const) {
+    it(`does not schedule another animation frame after an lr-level listener requests ${action}`, async () => {
       const capture = stubCapture();
       const audioDescriptor = Object.getOwnPropertyDescriptor(window, 'AudioContext');
       const originalRaf = window.requestAnimationFrame;
@@ -338,7 +397,8 @@ describe('push-to-talk level sampling guards', () => {
         host.addEventListener('lr-level', () => {
           levels += 1;
           if (action === 'stop') host.stop();
-          else host.remove();
+          else if (action === 'remove') host.remove();
+          else host.disabled = true;
         }, { once: true });
         window.requestAnimationFrame = ((cb: FrameRequestCallback): number => {
           rafCalls += 1;

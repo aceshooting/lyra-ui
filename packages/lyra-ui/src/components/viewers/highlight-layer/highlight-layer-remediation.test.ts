@@ -161,6 +161,21 @@ describe('lr-highlight-layer remediation', () => {
     expect(event.defaultPrevented).to.be.false;
   });
 
+  it('disables activation immediately when switched to pure paint', async () => {
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
+    const target = targets(el)[0]!;
+    let activations = 0;
+    el.addEventListener('lr-highlight-activate', () => activations++);
+    el.withoutInteraction = true;
+    target.click();
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    expect(activations).to.equal(0);
+    expect(event.defaultPrevented).to.equal(false);
+    await el.updateComplete;
+    expect(targets(el).length).to.equal(0);
+  });
+
   it('still activates on a plain Enter', async () => {
     const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
     await focusByKeyboard(targets(el)[0]!);

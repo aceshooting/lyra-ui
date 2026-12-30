@@ -142,7 +142,8 @@ export class ComboboxOptionCatalog {
       : this.optionIndex.values.has('');
     if (matched) return this.requested;
     if (!this.host.multiple) return NO_SELECTION;
-    return this.requested.filter((value) => value !== '');
+    // Keep the committed array stable for occurrence lookup while the empty key is unmatched.
+    return this.#memo.get('withoutEmpty', [this.requested], () => this.requested.filter(value => value !== ''));
   }
   preferences: readonly (ComboboxOccurrence | undefined)[] = [];
   singleOption?: LyraOption;
@@ -257,12 +258,19 @@ export class ComboboxOptionCatalog {
   }
 
   get selectedRows(): ComboboxSourceRow[] {
-    return this.rowSlots()
-      .filter((row): row is ComboboxSourceRow => row != null)
-      .map((row) => {
-        const option = this.optionByRow.get(row);
-        return { ...row, ...(option ? this.adornments.get(option) : {}) };
-      });
+    return this.#snapshots();
+  }
+
+  #snapshots(fallback?: ReadonlyMap<string, ComboboxSourceRow>): ComboboxSourceRow[] {
+    const values = this.committed;
+    const rows: ComboboxSourceRow[] = [];
+    this.rowSlots(values).forEach((slot, index) => {
+      const row = slot ?? fallback?.get(values[index]!);
+      if (!row) return;
+      const option = this.optionByRow.get(row);
+      rows.push({ ...row, ...(option ? this.adornments.get(option) : {}) });
+    });
+    return rows;
   }
 
   /** Same lookup as `selectedRows`, but keeps one slot per `selected` entry -- `undefined` where
@@ -346,16 +354,7 @@ export class ComboboxOptionCatalog {
   }
 
   get selectedOptions(): ComboboxSourceRow[] {
-    const resolved = new Map<string, ComboboxSourceRow>();
-    for (const row of this.selectedRows) {
-      if (!resolved.has(row.value)) resolved.set(row.value, row);
-    }
-    const rows: ComboboxSourceRow[] = [];
-    for (const value of this.committed) {
-      const matched = resolved.get(value) ?? this.preselectedOptionsByValue.get(value);
-      if (matched) rows.push({ ...matched });
-    }
-    return rows;
+    return this.#snapshots(this.preselectedOptionsByValue);
   }
 
   /** Seeds pre-selected row snapshots (e.g. for async `source` controls) using bounded own-descriptor reads. */
@@ -581,7 +580,7 @@ export class ComboboxOptionCatalog {
 
   readonly #selectedWrites = new SelectedWriteQueue<LyraOption>(writes => {
     if (!this.host.isConnected) return;
-    const members: ReadonlySet<ComboboxOccurrence> = this.optionIndex.members;
+    const members: ReadonlyMap<ComboboxOccurrence, number> = this.optionIndex.positions;
     if (this.host.multiple) {
       const next = resolveMultipleSelectedWrites(this.selected, this.occurrences, writes, option => members.has(option));
       this.setValue(next.values, true, undefined, next.occurrences);
@@ -601,7 +600,7 @@ export class ComboboxOptionCatalog {
   onOptionChange = (e: Event): void => {
     e.stopPropagation();
     const option = isLyraOptionElement(e.target) ? e.target : e.composedPath().find(isLyraOptionElement);
-    if (isOptionSelectedWrite(e) && isLyraOptionElement(option) && this.optionIndex.members.has(option)) {
+    if (isOptionSelectedWrite(e) && isLyraOptionElement(option) && this.optionIndex.positions.has(option)) {
       this.#dirty = true; this.restored = false;
       this.#optionsTouchedByWrite.add(option);
       markVetoGuardWrite(this.guard);
@@ -631,10 +630,10 @@ export class ComboboxOptionCatalog {
     const options = this.bindings.options();
     const value = this.selected[0];
     const first = this.preferences[0];
-    if (!this.host.multiple && isLyraOptionElement(first) && first.value === value && this.optionIndex.members.has(first)) {
+    if (!this.host.multiple && isLyraOptionElement(first) && first.value === value && this.optionIndex.positions.has(first)) {
       this.singleOption = first;
     }
-    if (!this.singleOption || !this.optionIndex.members.has(this.singleOption) || this.singleOption.value !== value) {
+    if (!this.singleOption || !this.optionIndex.positions.has(this.singleOption) || this.singleOption.value !== value) {
       this.singleOption = value === undefined ? undefined : this.optionIndex.values.get(value);
     }
     if (this.#reflectedCatalog === options && !this.host.multiple) {
@@ -674,17 +673,7 @@ export class ComboboxOptionCatalog {
   }
 
   get optionIndex() {
-    return this.#memo.get('index', [this.bindings.options()], () => {
-      const options = this.bindings.options();
-      const values = new Map<string, LyraOption>();
-      const positions = new Map<LyraOption, number>();
-      for (let index = 0; index < options.length; index += 1) {
-        const option = options[index]!;
-        positions.set(option, index);
-        if (!values.has(option.value)) values.set(option.value, option);
-      }
-      return { values, positions, members: new Set(options) };
-    });
+    return this.#memo.index(this.bindings.options());
   }
   get #asyncIndex() {
     return this.#memo.get('asyncIndex', [this.bindings.rows()], () => {

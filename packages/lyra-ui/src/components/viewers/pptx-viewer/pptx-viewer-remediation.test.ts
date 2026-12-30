@@ -201,6 +201,60 @@ describe('lr-pptx-viewer navigation remediation', () => {
     expect(await el.search('reentrant')).to.equal(0);
   });
 
+  for (const action of ['remove', 'reset src']) {
+    for (const query of ['', 'needle']) {
+      it(`stops a search for "${query}" when a highlight diagnostic causes ${action}`, async () => {
+        const viewer = fakeViewer();
+        const el = await loaded(viewer);
+        let searches = 0;
+        viewer.searchText = () => { searches++; return [match(0)]; };
+        viewer.clearSearchHighlights = () => { throw new Error('clear failed'); };
+        const changes: string[] = [];
+        el.addEventListener('lr-search-change', event => changes.push(event.detail.query));
+        el.addEventListener('lr-viewer-diagnostic', () => {
+          if (action === 'remove') el.remove();
+          else el.src = '';
+        }, { once: true });
+        const pending = el.search(query);
+        // Later teardown may publish its own reset. The retired search must not publish one.
+        expect(action === 'remove' ? !el.isConnected : el.src === '').to.equal(true);
+        expect(changes).to.deep.equal([]);
+        expect(await pending).to.equal(0);
+        expect(searches).to.equal(0);
+      });
+    }
+  }
+
+  for (const action of ['empty query', 'clear', 'failed search']) {
+    it(`keeps replacement matches when a diagnostic during ${action} starts a search`, async () => {
+      const viewer = fakeViewer(2, [match(0), match(1)]);
+      const el = await loaded(viewer);
+      const counts: number[] = [];
+      el.addEventListener('lr-search-change', event => counts.push(event.detail.matchCount));
+      let replacement: Promise<number> | undefined;
+      el.addEventListener('lr-viewer-diagnostic', () => { replacement = el.search('needle'); }, { once: true });
+      if (action === 'failed search') {
+        const search = viewer.searchText;
+        viewer.searchText = () => {
+          viewer.searchText = search;
+          throw new Error('search failed');
+        };
+        expect(await el.search('old')).to.equal(0);
+      } else {
+        viewer.clearSearchHighlights = () => {
+          viewer.clearSearchHighlights = () => {};
+          throw new Error('clear failed');
+        };
+        if (action === 'clear') el.clearSearch();
+        else expect(await el.search('')).to.equal(0);
+      }
+      expect(await replacement).to.equal(2);
+      expect(counts).to.deep.equal([2]);
+      expect(await el.searchNext()).to.equal(true);
+      expect(viewer.currentSlideIndex).to.equal(1);
+    });
+  }
+
   it('reports a throwing highlight clear as a search error instead of rejecting', async () => {
     const viewer = fakeViewer(2, [match(0)]);
     const el = await loaded(viewer);

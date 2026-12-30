@@ -105,3 +105,51 @@ it('keeps a captured cell drag when the window loses focus', async () => {
     await resetMouse();
   }
 });
+
+it('previews the same collision as the drop when a wider cell must shift inside the grid', async () => {
+  const { grid } = await mount();
+  grid.cellsResizable = true;
+  grid.columns = 4;
+  grid.gap = 0;
+  grid.layout = [
+    { cellId: 'a', x: 3, y: 0, w: 1, h: 1 },
+    { cellId: 'b', x: 2, y: 0, w: 1, h: 1 },
+  ];
+  await grid.updateComplete;
+  const cell = grid.shadowRoot!.querySelector<HTMLElement>('[data-cell-id="a"]')!;
+  const handle = cell.querySelector<HTMLElement>('[part="resize-handle"]')!;
+  const collisions: string[] = [];
+  grid.addEventListener('lr-collision', event => collisions.push(...event.detail.collidedCellIds));
+  handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 74, isPrimary: true }));
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 74, clientX: 180 }));
+  await nextFrame();
+  const preview = [cell.style.gridColumn, cell.hasAttribute('data-collision')];
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 74, clientX: 180 }));
+  expect(collisions).to.deep.equal(['b']);
+  expect(preview).to.deep.equal(['3 / span 2', true]);
+  expect(cell.style.gridColumn).to.equal('4 / span 1');
+});
+
+it('discards a pending move or resize when the host repositions the cell just before release', async () => {
+  const { grid, cell } = await mount();
+  grid.cellsResizable = true;
+  await grid.updateComplete;
+  const proposals: string[] = [];
+  grid.addEventListener('lr-layout-change', () => proposals.push('layout'));
+  for (const target of [cell, cell.querySelector<HTMLElement>('[part="resize-handle"]')!]) {
+    target.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 75, isPrimary: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 75, clientY: 88 }));
+    const current = grid.layout[0]!;
+    grid.layout = [{ ...current, x: current.x + 1 }];
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 75, clientY: 88 }));
+    await grid.updateComplete;
+  }
+  expect(proposals).to.deep.equal([]);
+});
+
+it('ignores a press on a cell awaiting its replacement geometry', async () => {
+  const { grid, cell } = await mount();
+  grid.layout = [{ ...grid.layout[0]!, x: 2 }];
+  cell.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 76, isPrimary: true }));
+  expect(cell.hasAttribute('data-dragging')).to.equal(false);
+});

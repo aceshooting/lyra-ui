@@ -585,23 +585,13 @@ export class PdfSearch {
       this.#setHighlightsCut(0, 0);
       return;
     }
+    const active = candidates[0]!.id === this.host.activeHighlightId ? candidates[0] : undefined;
+    const activePage = active && this.#highlightPage(active.anchor);
     const pages = [...this.pages.canvases.keys()]
       .filter((pageNumber) => this.pages.layers.has(pageNumber))
-      .sort((left, right) => left - right);
-    const active = this.host.activeHighlightId
-      ? candidates.find((highlight) => highlight.id === this.host.activeHighlightId)
-      : undefined;
-    const activePage = active && this.#highlightPage(active.anchor);
-    if (activePage !== undefined) {
-      pages.sort((left, right) =>
-        Number(right === activePage) - Number(left === activePage));
-    }
-    for (const layer of this.#layers.values()) {
-      if (layer.items.length > 0) layer.items = [];
-    }
+      .sort((left, right) => Number(right === activePage) - Number(left === activePage) || left - right);
     this.highlights.clear();
-    const results = new Map<number, HighlightLayerItem[]>();
-    for (const pageNumber of pages) results.set(pageNumber, []);
+    for (const pageNumber of pages) this.highlights.set(pageNumber, []);
     const textIndexes = new Map<number, PdfPageTextIndex>();
     const searchPaintPages = new Set<number>();
     const budget: PdfHighlightPaintBudget = {
@@ -675,7 +665,14 @@ export class PdfSearch {
       }
     }
     let omitted = 0;
-    candidateLoop: for (const { highlight, options } of plans) {
+    // The active entry gets first claim on the budget, but painting and hit tests keep caller order.
+    let pending: { items: HighlightLayerItem[]; item: HighlightLayerItem; index: number } | undefined;
+    candidateLoop: for (let index = 0; index < plans.length; index++) {
+      if (pending && index > pending.index) {
+        pending.items.push(pending.item);
+        pending = undefined;
+      }
+      const { highlight, options } = plans[index]!;
       let cut = false;
       for (const { pageNumber, pageRect, range, region } of options) {
         if (highlight.anchor.kind === 'text-quote' && (!range || !(pageRect.width > 0 && pageRect.height > 0))) continue;
@@ -690,12 +687,11 @@ export class PdfSearch {
         );
         if (!rects) { cut = true; continue; }
         if (rects.length === 0) continue;
-        results.get(pageNumber)!.push({
-          id: highlight.id,
-          rects,
-          label: highlight.label,
-          tone: highlight.tone,
-        });
+        const { id, label, tone } = highlight;
+        const items = this.highlights.get(pageNumber)!;
+        const item = { id, label, tone, rects };
+        if (highlight === active) pending = { items, item, index: this.host.highlights.indexOf(active) };
+        else items.push(item);
         budget.remainingItems--;
         // Admit each highlight once, including quotes that could match multiple pages.
         continue candidateLoop;
@@ -705,10 +701,10 @@ export class PdfSearch {
     }
     const shown = VIEWER_PAINTED_HIGHLIGHT_LIMIT - budget.remainingItems;
     this.#setHighlightsCut(shown, incomplete && pages.length ? Infinity : shown + omitted);
-    for (const [pageNumber, pageItems] of results) {
-      this.highlights.set(pageNumber, pageItems);
-      const layer = this.#layers.get(pageNumber);
-      if (layer && (pageItems.length > 0 || layer.items.length > 0)) layer.items = pageItems;
+    if (pending) pending.items.push(pending.item);
+    for (const [pageNumber, layer] of this.#layers) {
+      const items = this.highlights.get(pageNumber);
+      if (items?.length || layer.items.length) layer.items = items ?? [];
     }
     const searchPage = this.#activeSearchPage();
     if (searchPage !== undefined && searchPaintPages.has(searchPage)) this.#repaintMountedSearchPages(searchPage);

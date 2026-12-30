@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
+import { countCalls } from '../../../../test/scale-budgets.js';
 import { propertyRuns } from '../../../../test/property-options.js';
 import { DAY_MS } from '../../../internal/calendar-event-time.js';
 import {
@@ -135,6 +136,20 @@ describe('gantt model examples', () => {
     const deep = normalizeTasks(chain, utc);
     expect(Math.max(...[...deep.nodes.values()].map(node => node.depth))).to.equal(GANTT_MAX_DEPTH - 1);
     expect(deep.reRooted).to.equal(40 - GANTT_MAX_DEPTH);
+  });
+
+  it('caps a leaf-first chain without repeatedly walking its ancestors', () => {
+    const chain = Array.from({ length: 512 }, (_, index) => ({ id: String(index), parent: String(index - 1) })).reverse();
+    const lookups = countCalls(Map.prototype, 'get');
+    let model: GanttModel;
+    try {
+      model = normalizeTasks(chain, utc);
+    } finally {
+      lookups.restore();
+    }
+    expect(model.reRooted).to.equal(chain.length - GANTT_MAX_DEPTH);
+    expect(model.nodes.get('511')!.parent).to.equal(String(GANTT_MAX_DEPTH - 2));
+    expect(lookups.calls).to.be.lessThan(chain.length * 20);
   });
 
   it('weights summary progress by leaf duration and ignores milestones', () => {

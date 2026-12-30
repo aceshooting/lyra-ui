@@ -303,7 +303,7 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
     if (this.eligibleAvatarCount !== eligible.length)
       this.eligibleAvatarCount = eligible.length;
     if (!this.sameAvatars(this.overflowHiddenAvatars, hidden)) {
-      this.overflowHiddenAvatars = Object.freeze([...hidden]);
+      this.overflowHiddenAvatars = Object.freeze(hidden);
     }
   }
 

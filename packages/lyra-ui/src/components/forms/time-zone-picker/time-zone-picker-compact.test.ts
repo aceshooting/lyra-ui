@@ -90,6 +90,30 @@ describe('<lr-time-zone-picker> compact icon-only expandable display-input mode'
     expect(getComputedStyle(englishEl.shadowRoot!.querySelector('[part="compact-trigger"]')!).borderTopLeftRadius).to.equal('8px');
   });
 
+  it('uses the label, hint and error slots on the collapsed trigger', async () => {
+    const el = await fixture<LyraTimeZonePicker>(html`
+      <lr-time-zone-picker trigger-display="compact" label="Zone" hint="Fallback hint"
+        error-text="Fallback error" .timeZones=${ZONES}
+      ><span slot="label">Meeting zone</span><span slot="hint">Used for scheduling</span
+        ><span slot="error">Choose a working zone</span></lr-time-zone-picker>
+    `);
+    const root = el.shadowRoot!;
+    const trigger = root.querySelector<HTMLButtonElement>('[part="compact-trigger"]')!;
+    const label = root.getElementById(trigger.getAttribute('aria-labelledby') ?? '');
+    expect(label?.querySelector('slot')?.assignedElements()[0]?.textContent).to.equal('Meeting zone');
+
+    const descriptions = (trigger.getAttribute('aria-describedby') ?? '').split(' ')
+      .map((id) => root.getElementById(id));
+    expect(descriptions.map((node) => node?.querySelector('slot')?.assignedElements()[0]?.textContent))
+      .to.deep.equal(['Choose a working zone', 'Used for scheduling']);
+    expect(descriptions.map((node) => node?.textContent?.trim())).to.deep.equal(['', '']);
+
+    el.setAttribute('aria-label', 'Billing zone');
+    await el.updateComplete;
+    expect(trigger.getAttribute('aria-labelledby')).to.equal(null);
+    expect(trigger.getAttribute('aria-label')).to.equal('Billing zone');
+  });
+
   it('expands on click or keyboard activation, commits selection, and returns focus to compact-trigger', async () => {
     const form = await fixture<HTMLFormElement>(html`<form>
       <lr-time-zone-picker trigger-display="compact" name="zone" value="UTC" .timeZones=${ZONES}></lr-time-zone-picker>

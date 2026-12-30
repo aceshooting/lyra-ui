@@ -344,8 +344,9 @@ describe('theme validation and document ownership boundaries', () => {
       window.matchMedia = () => media;
       const scope = document.createElement('section');
       const sibling = document.createElement('section');
+      const fresh = document.createElement('section');
       scope.setAttribute('data-theme', 'application');
-      document.body.append(scope, sibling);
+      document.body.append(scope, sibling, fresh);
       const otherDocument = document.implementation.createHTMLDocument('Other application');
       try {
         applyLyraStyleScope(scope, { mode: 'system' });
@@ -366,23 +367,30 @@ describe('theme validation and document ownership boundaries', () => {
           expect(removals).to.equal(1);
         }
 
+        applyLyraStyleScope(fresh, { mode: 'system' });
         document.body.append(document.adoptNode(scope));
         applyLyraStyleScope(scope, { mode: 'system' });
         expect(additions).to.equal(2);
+        expect(listeners.size).to.equal(1);
         expect(scope.getAttribute('data-lr-theme')).to.equal('dark');
         matches = false;
         for (const listener of [...listeners]) listener();
         expect(scope.getAttribute('data-lr-theme')).to.equal('light');
+        expect(fresh.getAttribute('data-lr-theme')).to.equal('light');
         applyLyraStyleScope(scope, null);
         expect(scope.getAttribute('data-theme')).to.equal('application');
         expect(scope.hasAttribute('data-lr-theme')).to.equal(false);
+        expect(listeners.size).to.equal(1);
+        applyLyraStyleScope(fresh, null);
         expect(listeners.size).to.equal(0);
-        expect(removals).to.be.at.least(2);
+        expect(removals).to.equal(2);
       } finally {
         applyLyraStyleScope(scope, null);
         applyLyraStyleScope(sibling, null);
         scope.remove();
         sibling.remove();
+        applyLyraStyleScope(fresh, null);
+        fresh.remove();
         window.matchMedia = originalMatchMedia;
       }
     });

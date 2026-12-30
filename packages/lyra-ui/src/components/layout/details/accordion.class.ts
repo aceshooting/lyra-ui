@@ -325,7 +325,6 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
       (element): element is LyraAccordionItem => element.localName === itemTag
     );
     const previousOrder = [...this.panels];
-    const previous = new Set(previousOrder);
     this.panels.clear();
     for (const panel of next) this.panels.add(panel);
     // The focused item left the group and took focus with it: hand focus to its nearest surviving
@@ -336,7 +335,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
       !this.panels.has(lastFocused) &&
       !this.#focusLeftGroup &&
       this.#focusLost();
-    for (const panel of previous) {
+    for (const panel of previousOrder) {
       if (this.panels.has(panel)) continue;
       releaseAccordionItemOwner(panel, this);
       // A released item is no longer part of this group's roving model.
@@ -384,7 +383,13 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   /** Whether more than one item is open, with `source` counted as open. A listener of a close can
    *  open an item that the pass closing the others has already visited. */
   #hasSecondExpandedPanel(source?: LyraAccordionItem): boolean {
-    return [...this.panels].filter((panel) => panel === source || (panel.expanded && this.#isLiveMember(panel))).length > 1;
+    let found = false;
+    for (const panel of this.panels) {
+      if (panel !== source && (!panel.expanded || !this.#isLiveMember(panel))) continue;
+      if (found) return true;
+      found = true;
+    }
+    return false;
   }
 
   #reconcileExpandedPanels(silent = false, mode = this.mode, write?: number): boolean {
@@ -422,9 +427,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   }
 
   #syncRovingTabIndex(
-    preferred?: LyraAccordionItem
+    preferred?: LyraAccordionItem,
+    items = this.#navigableItems()
   ): LyraAccordionItem | undefined {
-    const items = this.#navigableItems();
     const active =
       preferred && items.includes(preferred)
         ? preferred
@@ -434,17 +439,6 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     if (active) this.#rovingItem = active;
     for (const panel of this.panels) panel.isTabbable = panel === active;
     return active;
-  }
-
-  #nextNavigableItem(
-    displaced: LyraAccordionItem
-  ): LyraAccordionItem | undefined {
-    const items = [...this.panels];
-    const index = items.indexOf(displaced);
-    if (index < 0) return this.#navigableItems()[0];
-    const states: RovingItemStates = new Map();
-    const available = (item: LyraAccordionItem): boolean => this.#isNavigableItem(item, states);
-    return items.slice(index + 1).find(available) ?? items.slice(0, index).reverse().find(available);
   }
 
   #reconcileRovingFocus(displaced = this.#lastFocusedItem): void {
@@ -461,7 +455,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
         focused === displaced ||
         (focused !== null && displaced?.shadowRoot?.contains(focused)));
     const active = this.#syncRovingTabIndex(
-      unavailable ? this.#nextNavigableItem(displaced!) : undefined
+      unavailable ? this.#survivingNeighbour([...this.panels], displaced!) : undefined
     );
     if (!unavailable || !active || !wasFocused) return;
     active.focus();
@@ -606,11 +600,12 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
 
   private handleFocusIn = (event: FocusEvent): void => {
     const item = this.#itemFor(event);
-    if (!item || !this.#isNavigableItem(item)) return;
-    if (event.composedPath()[0] !== item && !this.#itemTriggerOwnsEvent(item, event)) return;
+    if (!item || (event.composedPath()[0] !== item && !this.#itemTriggerOwnsEvent(item, event))) return;
+    const items = this.#navigableItems();
+    if (!items.includes(item)) return;
     this.#lastFocusedItem = item;
     this.#focusLeftGroup = false;
-    this.#syncRovingTabIndex(item);
+    this.#syncRovingTabIndex(item, items);
   };
 
   /** Records that the user moved focus out of the group (or onto nothing) while the last focused
@@ -658,7 +653,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     event.preventDefault();
     event.stopPropagation();
     const next = items[nextIndex]!;
-    this.#syncRovingTabIndex(next);
+    this.#syncRovingTabIndex(next, items);
     next.focus();
   };
 

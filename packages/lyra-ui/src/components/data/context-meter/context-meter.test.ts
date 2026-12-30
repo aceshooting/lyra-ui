@@ -952,37 +952,60 @@ it('paints the ring track from the shared track token', async () => {
   expect(getComputedStyle(el.shadowRoot!.querySelector('[part="track"]')!).stroke).to.equal('rgb(1, 2, 3)');
 });
 
-it('canonicalizes the selection once per render, not per band', async () => {
-  const el = await fixture<LyraContextMeter>(html`<lr-context-meter interactive with-legend total="100"></lr-context-meter>`);
-  el.segments = Array.from({ length: 20 }, (_, index) => ({ label: `s${index}`, value: 1 }));
-  el.selectedIndices = [3, 1];
-  await el.updateComplete;
+it('canonicalizes selection only for interactive rendering and reuses it until its inputs change', async () => {
+  const el = await fixture<LyraContextMeter>(html`
+    <lr-context-meter with-legend total="10000" .segments=${SEGMENTS}></lr-context-meter>
+  `);
   const target = el as unknown as { canonicalSelectedIndices: () => number[] };
   const original = target.canonicalSelectedIndices;
   let calls = 0;
-  target.canonicalSelectedIndices = function (this: unknown) { calls += 1; return original.call(this); };
+  target.canonicalSelectedIndices = () => {
+    calls += 1;
+    return original.call(el);
+  };
+  const pressedParts = () => [...el.shadowRoot!.querySelectorAll('[aria-pressed]')].map((node) =>
+    [node.getAttribute('part'), node.getAttribute('aria-pressed')]);
   try {
-    el.total = 200;
+    el.selectedIndices = [2, 3];
     await el.updateComplete;
+    expect(calls, 'static bands and legend do not read selection').to.equal(0);
+    expect(pressedParts()).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelectorAll('[part~="segment-selected"], [part~="legend-item-selected"]').length)
+      .to.equal(0);
+
+    el.interactive = true;
+    await el.updateComplete;
+    expect(calls, 'bands and legend share one canonical selection').to.equal(1);
+    expect(pressedParts()).to.deep.equal([
+      ['segment', 'false'], ['segment', 'false'], ['segment segment-selected', 'true'],
+      ['legend-item', 'false'], ['legend-item', 'false'], ['legend-item legend-item-selected', 'true'],
+    ]);
+
+    for (const total of [11000, 12000, 13000]) {
+      el.total = total;
+      await el.updateComplete;
+    }
+    expect(calls, 'capacity changes keep the cached selection').to.equal(1);
+
+    el.selectedIndices = [1, 3];
+    await el.updateComplete;
+    expect(calls, 'new selection replaces the cache once').to.equal(2);
+    expect(pressedParts()).to.deep.equal([
+      ['segment', 'false'], ['segment segment-selected', 'true'], ['segment', 'false'],
+      ['legend-item', 'false'], ['legend-item legend-item-selected', 'true'], ['legend-item', 'false'],
+    ]);
+
+    el.segments = [...SEGMENTS, { label: 'New segment', value: 100 }];
+    await el.updateComplete;
+    expect(calls, 'a segment-count change rebuilds the cache once').to.equal(3);
+    expect(pressedParts()).to.deep.equal([
+      ['segment', 'false'], ['segment segment-selected', 'true'], ['segment', 'false'], ['segment segment-selected', 'true'],
+      ['legend-item', 'false'], ['legend-item legend-item-selected', 'true'], ['legend-item', 'false'],
+      ['legend-item legend-item-selected', 'true'],
+    ]);
   } finally {
     delete (target as Partial<typeof target>).canonicalSelectedIndices;
   }
-  expect(calls).to.equal(0);
-});
-
-it('canonicalizes the selection once across renders until the selection or segment count changes', async () => {
-  const el = (await fixture(html`<lr-context-meter total="100" .segments=${SEGMENTS} .selectedIndices=${[1]}></lr-context-meter>`)) as LyraContextMeter;
-  let calls = 0;
-  const original = Reflect.get(el, 'canonicalSelectedIndices') as () => number[];
-  Reflect.set(el, 'canonicalSelectedIndices', function (this: unknown) { calls += 1; return original.call(el); });
-  for (const total of [200, 300, 400]) {
-    el.total = total;
-    await el.updateComplete;
-  }
-  expect(calls).to.equal(0);
-  el.selectedIndices = [2];
-  await el.updateComplete;
-  expect(calls).to.equal(1);
 });
 
 it('isolates caller legend labels under an RTL host', async () => {

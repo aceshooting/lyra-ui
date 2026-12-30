@@ -73,6 +73,42 @@ describe('createOptionalPeerLoader', () => {
     expect(messages).to.deep.equal(['test peer unavailable']);
   });
 
+  it('keeps a replacement started synchronously by the first importer', async () => {
+    const replacement = { greet: () => 'second' };
+    let next!: Promise<Greeter | null>;
+    const loader = createOptionalPeerLoader<Greeter>({
+      load: () => {
+        loader.override(() => Promise.resolve(replacement));
+        next = loader.get();
+        return Promise.resolve(greeter);
+      },
+      isCapability: isGreeter,
+      warningKey: 'lyra-test-peer-replaced',
+      warning: 'test peer unavailable',
+    });
+    expect((await loader.get()) === greeter).to.equal(true);
+    expect(loader.get() === next).to.equal(true);
+    expect((await next) === replacement).to.equal(true);
+  });
+
+  it('retries when the rejection reason has an unreadable diagnostic', async () => {
+    let imports = 0;
+    const failure = Object.defineProperty(new Error(), 'message', { get() { throw new Error('unreadable'); } });
+    const loader = createOptionalPeerLoader({
+      load: () => (++imports === 1 ? Promise.reject(failure) : Promise.resolve(greeter)),
+      isCapability: isGreeter,
+      warningKey: 'lyra-test-peer-unreadable',
+      warning: 'install the peer',
+      failedWarning: 'the peer failed to load',
+    });
+    const messages = await devWarnings(async () => {
+      expect(await loader.get()).to.equal(null);
+      expect((await loader.get()) === greeter).to.equal(true);
+    });
+    expect(messages).to.deep.equal(['the peer failed to load']);
+    expect(imports).to.equal(2);
+  });
+
   it('leaves a shared-load failure to the consumer when shared diagnostics are off, while loadWith still reports', async () => {
     const make = (load: () => Promise<unknown>) => createOptionalPeerLoader({
       load,

@@ -492,21 +492,8 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     const source = this.effectiveCode;
     if (!source.trim()) return undefined;
     let settled: LyraClipboardWriteOutcome | undefined;
-    const onCopy = (event: CustomEvent<LyraClipboardWriteSuccess>): void => {
-      settled = event.detail;
-    };
-    const onError = (event: CustomEvent<LyraClipboardWriteFailure>): void => {
-      settled = event.detail;
-    };
-    this.addEventListener('lr-copy', onCopy as EventListener, { once: true });
-    this.addEventListener('lr-copy-error', onError as EventListener, { once: true });
-    try {
-      await this.copyFeedback.write(source);
-      return settled;
-    } finally {
-      this.removeEventListener('lr-copy', onCopy as EventListener);
-      this.removeEventListener('lr-copy-error', onError as EventListener);
-    }
+    await this.copyFeedback.write(source, outcome => { settled = outcome; });
+    return settled;
   }
 
   private applyZoom(next: number): void {

@@ -604,9 +604,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (generatedPage) this.setAttribute('data-generated-page', String(this.page));
     setCustomState(this.internals, 'disabled', this.disabled);
     if (changed.has('page') || changed.has('pageSize') || changed.has('total')) {
-      this.draftPage = this.hasPages ? String(this.currentPage) : '';
-      this.invalidDraft = false;
-      this.announcedInvalidDraft = null;
+      this.resetDraft();
     } else if ((changed.has('hasNext') || changed.has('maxPage')) && this.indeterminate && this.draftPage !== '') {
       // The limit moved under a typed draft. Empty and unparseable text stay as they were judged.
       this.invalidDraft = this.validRequestedPage(this.draftPage) === null;
@@ -701,6 +699,12 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     this.primaryControl?.focus();
   }
 
+  private resetDraft(): void {
+    this.draftPage = this.hasPages ? String(this.currentPage) : '';
+    this.invalidDraft = false;
+    this.announcedInvalidDraft = null;
+  }
+
   private validRequestedPage(value: string): number | null {
     if (value.trim() === '') return null;
     const page = Number(value);
@@ -712,11 +716,6 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (this.controlsDisabled || page < 1 || page > this.maxRequestablePage) {
       return;
     }
-    // Indeterminate mode has no upper page bound, so `hasNext` is the only thing standing between
-    // an accepted request and a page past the caller's known last one.
-    if (this.indeterminate && page > this.currentPage && !this.hasNext) {
-      return;
-    }
     if (page !== this.currentPage) {
       const previousPage = this.page;
       const focusOrigin = activeFocusFromHost(this);
@@ -726,19 +725,15 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       // A listener may also have disabled or detached the control; the accepted request no longer
       // applies. (A listener may still change `pageSize`: the request reports what was proposed.)
       if (vetoed || !this.isConnected || this.controlsDisabled || this.page !== previousPage ||
-        page > this.maxRequestablePage || (fromField && this.validRequestedPage(String(page)) === null) || (this.indeterminate && page > this.currentPage && !this.hasNext)) {
-        this.draftPage = this.hasPages ? String(this.currentPage) : '';
-        this.invalidDraft = false;
-        this.announcedInvalidDraft = null;
+        page > this.maxRequestablePage || (fromField && this.validRequestedPage(String(page)) === null)) {
+        this.resetDraft();
         return;
       }
       this.pendingFocusPage = page;
       this.pendingFocusOrigin = focusOrigin;
       this.emit('lr-page-change', detail());
       // A controlled input reflects the applied property again after a request.
-      this.draftPage = this.hasPages ? String(this.currentPage) : '';
-      this.invalidDraft = false;
-      this.announcedInvalidDraft = null;
+      this.resetDraft();
     }
     // Every accepted request reports, including the re-request of the current page that
     // `lr-page-change` is defined to stay silent for. See the class doc's `lr-activate` entry.
@@ -875,20 +870,19 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  glyph, and it mirrors under RTL through the wrapping part rather than the icon itself. */
   private renderStepButton(step: 'first' | 'previous' | 'next' | 'last'): TemplateResult {
     const current = this.currentPage;
-    const total = this.calculatedTotalPages;
+    const last = this.maxRequestablePage;
     const label = normalizeLabel(this[`${step}Label`]) ?? (
       step === 'first' ? this.localize('paginationFirstPage')
       : step === 'previous' ? this.localize('previous')
       : step === 'next' ? this.localize('next')
       : this.localize('paginationLastPage')
     );
-    const spent = step === 'first' || step === 'previous' ? current <= 1
-      : step === 'next' && this.indeterminate ? !this.hasNext : current >= total;
+    const spent = step === 'first' || step === 'previous' ? current <= 1 : current >= last;
     const chevrons = step === 'first' || step === 'last' ? html`${chevronIcon()}${chevronIcon()}` : chevronIcon();
     return this.renderControl({
       ...STEP_PARTS[step],
       label,
-      target: step === 'first' ? 1 : step === 'previous' ? current - 1 : step === 'next' ? current + 1 : total,
+      target: step === 'first' ? 1 : step === 'previous' ? current - 1 : step === 'next' ? current + 1 : last,
       disabled: this.controlsDisabled || spent,
       content: html`<span part=${step === 'first' ? 'first-icon' : step === 'previous' ? 'previous-icon' : step === 'next' ? 'next-icon' : 'last-icon'}
         aria-hidden="true"><slot name=${`${step}-icon`}>${chevrons}</slot></span>`,

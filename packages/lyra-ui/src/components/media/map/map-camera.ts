@@ -164,26 +164,21 @@ function firstVisit(walk: FitWalk, node: unknown): node is object {
 /** Directly scans a coordinate array tree without per-ring cursor allocation for standard depths,
  *  spending the same budget and preserving cycle protection on container arrays. */
 function scanCoordinates(extent: CoordinateExtent, coordinates: unknown, walk: FitWalk, depth: number): void {
-  if (walk.remaining <= 0 || !Array.isArray(coordinates)) return;
-  let length: number;
-  try {
-    length = coordinates.length;
-  } catch {
-    return;
-  }
-  if (!Number.isSafeInteger(length) || length <= 0) return;
-  if (walk.seen.has(coordinates)) return;
+  if (walk.remaining <= 0) return;
+  const length = readLength(coordinates);
+  const array = coordinates as readonly unknown[];
+  if (!length || walk.seen.has(array)) return;
   let first: unknown;
   try {
-    first = coordinates[0];
+    first = array[0];
   } catch {
     return;
   }
   if (typeof first === 'number') {
     // Leaf coordinate tuple: reading two numbers cannot cycle.
-    walk.seen.add(coordinates);
+    walk.seen.add(array);
     let second: unknown;
-    try { second = coordinates[1]; } catch { return; }
+    try { second = array[1]; } catch { return; }
     extendExtent(extent, first, second);
     return;
   }
@@ -191,12 +186,12 @@ function scanCoordinates(extent: CoordinateExtent, coordinates: unknown, walk: F
     extendExtentWithCoordinates(extent, coordinates, walk);
     return;
   }
-  walk.seen.add(coordinates);
+  walk.seen.add(array);
   for (let index = 0; index < length && walk.remaining > 0; index += 1) {
     walk.remaining -= 1;
     let entry: unknown;
-    try { entry = coordinates[index]; } catch { continue; }
-    if (Array.isArray(entry)) scanCoordinates(extent, entry, walk, depth + 1);
+    try { entry = array[index]; } catch { continue; }
+    scanCoordinates(extent, entry, walk, depth + 1);
   }
 }
 

@@ -1,3 +1,4 @@
+import { settle, stubPlayback } from '../../../../test/video-playlist-fixtures.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
 import { __setDompurifyImporterForTesting, clearDompurifyCache } from '../../../internal/dompurify-loader.js';
@@ -70,4 +71,43 @@ it('starts no further video when an ended listener removes the playlist', async 
   } finally {
     host.remove();
   }
+});
+
+it('advances to the next surviving video when an ended listener removes a queued item', async () => {
+  const playlist = await fixture<LyraVideoPlaylist>(html`<lr-video-playlist></lr-video-playlist>`);
+  const first = document.createElement('lr-video');
+  const removed = document.createElement('lr-video');
+  const next = document.createElement('lr-video');
+  removed.title = 'Removed';
+  next.title = 'Next';
+  first.addEventListener('ended', () => removed.remove(), { once: true });
+  playlist.append(first, removed, next);
+  await settle(playlist);
+
+  const playback = stubPlayback(next);
+  const selected: (string | undefined)[] = [];
+  playlist.addEventListener('lr-video-change', (event) => {
+    selected.push(event.detail.video?.title);
+  });
+  first.dispatchEvent(new Event('ended'));
+
+  expect(selected).to.deep.equal(['Next']);
+  expect(playback.playCalls).to.equal(1);
+  expect(next.hidden).to.be.false;
+});
+
+it('pauses the outgoing video once during synchronous child reconciliation', async () => {
+  const playlist = await fixture<LyraVideoPlaylist>(html`
+    <lr-video-playlist><lr-video></lr-video><lr-video></lr-video></lr-video-playlist>
+  `);
+  await settle(playlist);
+
+  const first = playlist.querySelector('lr-video')!;
+  const playback = stubPlayback(first);
+  first.inert = true;
+  // Force the public navigation entry point to reconcile in this task.
+  playlist.append(document.createElement('lr-video'));
+  playlist.goTo(1);
+
+  expect(playback.pauseCalls).to.equal(1);
 });

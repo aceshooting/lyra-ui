@@ -98,6 +98,12 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
 
   override click(): void { if (!this.disabled) super.click(); }
 
+  /** @internal A browser dropping focus during removal can send the same focusout as blur(). */
+  override blur(): void {
+    this.owner?.itemWillBlur(this);
+    super.blur();
+  }
+
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     // The computed name lives on the host role and never feeds the template, so writing it needs
     // no reactive update. An author's aria-label still invalidates, and the menu follows it.
@@ -119,6 +125,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.owner?.itemDisconnected(this);
     ++this.generation;
     ++this.inertGeneration;
     this.cancelPendingFocusout();

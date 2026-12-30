@@ -77,22 +77,6 @@ function isBuiltInSet(value: LyraFilterBarFieldValue): boolean {
   return Array.isArray(value) ? value.length > 0 : value !== '';
 }
 
-export function filterValueEqualsDefault(
-  value: LyraFilterBarFieldValue,
-  defaultValue: LyraFilterBarFieldValue,
-): boolean {
-  const valueIsArray = Array.isArray(value);
-  const defaultIsArray = Array.isArray(defaultValue);
-  if (valueIsArray || defaultIsArray) {
-    if (!valueIsArray || !defaultIsArray) return false;
-    return (
-      value.length === defaultValue.length &&
-      value.every((entry, index) => entry === defaultValue[index])
-    );
-  }
-  return Object.is(value, defaultValue);
-}
-
 /** The declared default as `value` would admit it, or `undefined` where the control of this filter
  *  could not show it: a list for a single value, or the reverse. */
 export function admittedDefault(

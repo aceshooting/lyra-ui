@@ -119,7 +119,6 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   @state() private atMinZoom = false;
   @state() private atMaxZoom = false;
   @state() private canvasReadonly = false;
-  private canvasEl?: FlowCanvasLike;
   private unsubscribe?: () => void;
   private readonly companionController = new FlowCanvasCompanionController<FlowCanvasLike>(
     this,
@@ -166,7 +165,7 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   /** The resolved canvas only while it is not locked. The companion snapshot that disables these
    *  buttons arrives a frame later, so each viewport action re-reads the live lock first. */
   private unlockedCanvas(): FlowCanvasLike | undefined {
-    const canvas = this.canvasEl;
+    const canvas = this.companionController.currentTarget;
     if (!canvas || this.canvasReadonly) return undefined;
     try {
       return canvas.readonly === false ? canvas : undefined;
@@ -180,12 +179,11 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
     this.unsubscribe = undefined;
     this.atMinZoom = this.atMaxZoom = false;
     this.canvasReadonly = false;
-    this.canvasEl = canvas ?? undefined;
     this.requestUpdate();
     if (!canvas) return;
     this.canvasReadonly = canvas.readonly;
     this.unsubscribe = canvas.registerCompanion(({ viewport, locked }) => {
-      if (!this.isConnected || this.canvasEl !== canvas) return;
+      if (!this.isConnected || this.companionController.target !== canvas) return;
       this.atMinZoom = viewport.zoom <= viewport.minZoom;
       this.atMaxZoom = viewport.zoom >= viewport.maxZoom;
       this.canvasReadonly = locked;
@@ -193,19 +191,19 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
   }
 
   private toggleLock = (): void => {
-    const canvas = this.canvasEl;
-    if (!canvas) return;
+    const canvas = this.companionController.currentTarget;
+    if (!canvas || this.withoutLock) return;
     const nextReadonly = !canvas.readonly;
     canvas.readonly = nextReadonly;
     this.emit('lr-readonly-change', Object.freeze({ readonly: nextReadonly }));
     // The authoritative snapshot follows on the canvas's next coalesced frame. Reflect the
     // canvas's state now so aria-pressed never lags a click by a frame, including a listener that
     // reverted the lock; a listener that retargeted this cluster already reset it.
-    if (this.canvasEl === canvas) this.canvasReadonly = canvas.readonly;
+    if (this.companionController.target === canvas) this.canvasReadonly = canvas.readonly;
   };
 
   override render(): TemplateResult {
-    const disabled = !this.canvasEl;
+    const disabled = !this.companionController.target;
     return html`<div
       part="base"
       role="group"

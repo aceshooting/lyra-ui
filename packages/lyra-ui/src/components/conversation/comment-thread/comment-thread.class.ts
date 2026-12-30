@@ -285,7 +285,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   @state() private replyToCommentId: string | null = null;
   @state() private editingCommentId: string | null = null;
   @state() private editDraft = '';
-  @state() private failedAvatars: ReadonlySet<string> = new Set();
+  private readonly failedAvatars = new Set<string>();
 
   @query('[part="base"]') private baseEl?: HTMLElement;
   @query('[part="composer-input"]') private composerInputEl?: HTMLTextAreaElement;
@@ -338,10 +338,6 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     return title
       ? this.localize('conversationActionWithTitle', undefined, { action, title })
       : action;
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
   }
 
   override disconnectedCallback(): void {
@@ -407,9 +403,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     ) {
       this.replyToCommentId = null;
     }
-    if (changed.has('comments') && this.failedAvatars.size > 0) {
-      this.failedAvatars = new Set();
-    }
+    if (changed.has('comments')) this.failedAvatars.clear();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -503,9 +497,8 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   private onAvatarError(commentId: string, src: string): void {
     const key = `${commentId}\u0000${src}`;
     if (this.failedAvatars.has(key)) return;
-    const next = new Set(this.failedAvatars);
-    next.add(key);
-    this.failedAvatars = next;
+    this.failedAvatars.add(key);
+    this.requestUpdate();
   }
 
   private onToggleResolvedCollapsed = (): void => {
@@ -600,11 +593,13 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     this.editDraft = comment.body;
     const targetId = comment.id;
     const generation = this.lifecycleGeneration;
+    const mayFocus = captureFocusContinuity(this);
     this.scheduleAfterUpdate(() => {
       if (this.lifecycleGeneration !== generation || this.disabled || this.editingCommentId !== targetId) {
         return;
       }
       const textarea = this.renderRoot.querySelector<HTMLTextAreaElement>('[part="edit-form"] .edit-input')!;
+      if (!mayFocus() && activeFocusFromHost(this) !== textarea) return;
       textarea.focus();
       const end = textarea.value.length;
       textarea.setSelectionRange(end, end);
@@ -629,11 +624,16 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     }
   };
 
-  private cancelEdit = (): void => {
-    const editedId = this.editingCommentId!;
+  private cancelEdit = (): void => this.finishEdit(this.editingCommentId!);
+
+  private finishEdit(editedId: string, body?: string): void {
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
     this.editingCommentId = null;
     this.editDraft = '';
+    if (body !== undefined) {
+      this.emit('lr-comment-edit', { commentId: editedId, body });
+      this.announcements.announcePolite(this.localize('commentThreadCommentEdited'));
+    }
     this.scheduleFocusRepair(
       repair,
       () => [
@@ -644,7 +644,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       ],
       'edit-focus-repair',
     );
-  };
+  }
 
   /** A request listener can move the thread, lock it or collapse its body. */
   private canChangeComments(generation: number): boolean {
@@ -663,21 +663,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     if (!canSave()) return;
     if (this.emit('lr-comment-edit-request', { commentId, body }, { cancelable: true }).defaultPrevented) return;
     if (!canSave()) return;
-    const repair = captureComposedFocusRepair(this, () => this.baseEl!);
-    this.editingCommentId = null;
-    this.editDraft = '';
-    this.emit('lr-comment-edit', { commentId, body });
-    this.announcements.announcePolite(this.localize('commentThreadCommentEdited'));
-    this.scheduleFocusRepair(
-      repair,
-      () => [
-        this.findCommentEditButton(commentId),
-        this.findCommentElement(commentId),
-        this.composerInputEl,
-        this.baseEl,
-      ],
-      'edit-focus-repair',
-    );
+    this.finishEdit(commentId, body);
   };
 
   private onDeleteClick(commentId: string): void {

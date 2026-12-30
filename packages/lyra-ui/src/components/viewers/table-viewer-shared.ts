@@ -14,7 +14,7 @@ import { tag } from '../../internal/prefix.js';
 import { resolveCssTokenLength } from '../../internal/css-token-length.js';
 import { styleMap, type StyleInfo } from '../../internal/style-map.js';
 import { html, nothing, type ReactiveController, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
-import { parseCellRange, type ParsedCellRange } from '../../internal/cell-range.js';
+import type { ParsedCellRange } from '../../internal/cell-range.js';
 import { prioritizedHighlightCandidates } from '../../internal/anchor-target-base.js';
 import { motionScrollBehavior } from '../../internal/motion.js';
 import { OwnerAnimationFrameWaiter } from '../../internal/owner-animation-frame.js';
@@ -25,48 +25,12 @@ import type { LyraHighlight } from '../../internal/document-anchors.js';
 import { getPlainNumberFormat } from '../../internal/intl-cache.js';
 import { ViewerAnnouncementController } from './viewer-announcements.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from './viewer-search-limits.js';
-import { readOwnDataValue } from '../../internal/data-descriptors.js';
-
-/** A caller anchor's `cell-range` fields, read as own data so an accessor cannot throw into an
- *  update or answer differently on each read; `undefined` for any other or malformed anchor. */
-function ownCellRangeAnchor(anchor: unknown): { range: string; sheet?: string } | undefined {
-  if (anchor === null || typeof anchor !== 'object') return undefined;
-  // Each descriptor read contains a hostile proxy's trap, so nothing here can throw.
-  if (readOwnDataValue(anchor, 'kind') !== 'cell-range') return undefined;
-  const range = readOwnDataValue(anchor, 'range');
-  const sheet = readOwnDataValue(anchor, 'sheet');
-  if (typeof range !== 'string' || (sheet !== undefined && typeof sheet !== 'string')) return undefined;
-  return sheet === undefined ? { range } : { range, sheet };
-}
+import { createLargeTabularIndexedRows, parseTabularAnchor, TABULAR_INDEXED_ROW_THRESHOLD, type TabularIndexedRows } from '../../internal/tabular-viewer-host.js';
 
 export type TableViewerScrollMode = 'self' | 'page';
 export const tableViewerScrollMode = literalSetConverter<TableViewerScrollMode>(['self', 'page'], 'self');
 
 const MAX_TABLE_SEARCH_MATCHES = 1_000;
-
-/** @internal Runs a bounded cell search; `scan` calls `visit(text, match)` per cell in order and stops when it returns false. */
-export function collectTableSearchMatches<M>(
-  query: string,
-  locale: string,
-  enabled: boolean,
-  scan: (visit: (text: string, match: M) => boolean) => void,
-): { matches: M[]; exact: boolean } {
-  const bounded = boundedViewerSearchQuery(query, locale);
-  const matches: M[] = [];
-  let exact = bounded.accepted;
-  if (bounded.accepted && bounded.needle && enabled) {
-    const budget = new ViewerSearchWorkBudget();
-    scan((text, match) => {
-      if (budget.includes(text, bounded.needle, locale)) {
-        if (matches.length === MAX_TABLE_SEARCH_MATCHES) { exact = false; return false; }
-        matches.push(match);
-      }
-      if (!budget.complete) { exact = false; return false; }
-      return true;
-    });
-  }
-  return { matches, exact };
-}
 
 interface CellHighlightRange {
   parsed: { startRow: number; endRow: number; startCol: number; endCol: number };
@@ -177,14 +141,13 @@ export class TableViewerController<M extends { row: number; col: number }> {
   /** The virtualized body row last scrolled into view -- bound to `<lr-virtual-list>`'s `active-item-id`. */
   activeRowKey: number | '' = '';
   lastLoadSrc = '';
-  private readonly sources = new WeakMap<readonly unknown[], { count: number; itemAt(index: number): unknown; keyAt(index: number): number; indexOfKey(key: string | number): number }>();
-  indexedSource(rows: readonly unknown[]): { count: number; itemAt(index: number): unknown; keyAt(index: number): number; indexOfKey(key: string | number): number } | undefined {
-    if (rows.length <= 10000) return undefined;
-    let source = this.sources.get(rows);
-    if (!source) {
-      source = Object.freeze({ count: rows.length, itemAt: (index: number) => rows[index], keyAt: (index: number) => index, indexOfKey: (key: string | number) => typeof key === 'number' ? key : -1 });
-      this.sources.set(rows, source);
-    }
+  private readonly sources = new WeakMap<readonly unknown[], TabularIndexedRows>();
+  indexedSource(rows: readonly unknown[]): TabularIndexedRows | undefined {
+    if (rows.length <= TABULAR_INDEXED_ROW_THRESHOLD) return undefined;
+    const cached = this.sources.get(rows);
+    if (cached) return cached;
+    const source = createLargeTabularIndexedRows(rows);
+    if (source) this.sources.set(rows, source);
     return source;
   }
   private readonly rowHighlights = new Map<string, ResolvedCellHighlight[]>();
@@ -403,11 +366,8 @@ export class TableViewerController<M extends { row: number; col: number }> {
     if (changed.has('highlights') || changed.has('activeHighlightId')) {
       this.rowHighlights.clear();
       this.highlights = prioritizedHighlightCandidates(highlights, activeHighlightId).flatMap((highlight) => {
-        const anchor = ownCellRangeAnchor(highlight.anchor);
-        if (!anchor || (!sheets && anchor.sheet)) return [];
-        const parsed = parseCellRange(anchor.range);
-        if (!parsed) return [];
-        return [sheets ? { highlight, parsed, sheet: anchor.sheet ?? parsed.sheet } : { highlight, parsed }];
+        const parsed = parseTabularAnchor(highlight.anchor, sheets);
+        return parsed ? [{ highlight, parsed, sheet: parsed.sheet }] : [];
       });
     }
   }
@@ -800,6 +760,7 @@ export class TableViewerSourceController implements ReactiveController {
   private sheetIntent = 0;
   private theme?: ThemeWatcher;
   private sheets: readonly SourceSheet[] = [];
+  private sheetIndices?: Map<string, number>;
   private sheetIndex = 0;
   private sheet?: SourceSheet;
   private sheetRevision?: string | number;
@@ -896,15 +857,17 @@ export class TableViewerSourceController implements ReactiveController {
       if (this.searchState.dirty) this.searchState.clear();
       if (source === undefined) {
         if (this.theme) { this.theme.hostDisconnected(); this.host.removeController(this.theme); this.theme = undefined; }
-        this.sheets = []; this.sheet = undefined; return;
+        this.sheets = []; this.sheetIndices = undefined; this.sheet = undefined; return;
       }
       this.theme ??= new ThemeWatcher(this.host, () => { this.chrome.invalidateGeometry(); this.notify(); });
       let sheets: SourceSheet[];
+      let keys: Map<string, number> | undefined;
       if (this.hooks.workbook) {
         const raw = (source as LyraWorkbookSource).sheets;
         if (!Array.isArray(raw)) throw new TypeError('Invalid source sheets');
         if (raw.length > 256) throw new LyraResourceLimitError();
-        const keys = new Set<string>(), names = new Set<string>();
+        keys = new Map();
+        const names = new Set<string>();
         sheets = [];
         for (let index = 0; index < raw.length; index++) {
           // Each descriptor field is read once, so an accessor cannot answer validation and use differently.
@@ -913,7 +876,7 @@ export class TableViewerSourceController implements ReactiveController {
           const { key, name, data } = entry as { key: unknown; name: unknown; data: unknown };
           if (typeof key !== 'string' || !key || typeof name !== 'string' || !name || keys.has(key) || names.has(name)) throw new TypeError('Invalid source sheet');
           if (key.length > 65536 || name.length > 65536) throw new LyraResourceLimitError();
-          keys.add(key); names.add(name);
+          keys.set(key, index); names.add(name);
           sheets.push(Object.freeze({ key, name, data: data as LyraTabularSource }));
         }
       } else sheets = [{ key: '', name: '', data: source as LyraTabularSource }];
@@ -921,7 +884,8 @@ export class TableViewerSourceController implements ReactiveController {
       // The tabs bring a panel with its own scrollport, and take it away again.
       if ((sheets.length > 1) !== (this.sheets.length > 1)) this.chrome.forgetColumns(this);
       this.sheets = Object.freeze(sheets);
-      this.selectSheet(Math.max(0, sheets.findIndex(sheet => sheet.key === openSheet)));
+      this.sheetIndices = keys;
+      this.selectSheet(openSheet ? keys?.get(openSheet) ?? 0 : 0);
     } catch (error) {
       if (this.hooks.source() !== source) return;
       this.bound = source; this.locale = locale; this.limit = limit; this.dirty = false;
@@ -1157,12 +1121,9 @@ export class TableViewerSourceController implements ReactiveController {
   }
 
   async revealAnchor(target: LyraAnchor, wanted: () => boolean): Promise<boolean> {
-    const anchor = ownCellRangeAnchor(target);
-    if (!anchor) return false;
-    const range = parseCellRange(anchor.range);
+    const range = parseTabularAnchor(target, this.hooks.workbook);
     if (!range) return false;
-    const name = anchor.sheet ?? range.sheet;
-    if (!this.hooks.workbook && name) return false;
+    const name = range.sheet;
     const index = name ? this.sheets.findIndex(sheet => sheet.name === name) : this.sheetIndex;
     return this.reveal(index, range.startRow - Number(this.hooks.header()), range.startCol, wanted);
   }
@@ -1254,7 +1215,7 @@ export class TableViewerSourceController implements ReactiveController {
           let exact = result.exhaustive;
           const hits: Array<{ sheetIndex: number; row: number; col: number }> = [];
           for (const hit of result.hits) {
-            const index = this.hooks.workbook ? this.sheets.findIndex(sheet => sheet.key === (hit as LyraWorkbookHit).sheetKey) : 0;
+            const index = this.hooks.workbook ? this.sheetIndices?.get((hit as LyraWorkbookHit).sheetKey) ?? -1 : 0;
             if (index < 0 || !Number.isSafeInteger(hit.row) || hit.row < -1 || !Number.isSafeInteger(hit.column) || hit.column < 0) throw new TypeError('Invalid source search hit');
             const data = this.sheets[index]!.data;
             if (hit.row >= sourceCount(data.rowCount) || hit.column >= sourceCount(data.columnCount) || hit.column >= this.limit) throw new TypeError('Source search hit is out of bounds');

@@ -1141,7 +1141,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.searchActiveIndex = -1;
       this.leaveOpeningMatch();
     }
-    this.searchQuery = query;
+    this.searchQuery = boundedQuery.accepted && !boundedQuery.needle ? '' : query;
     this.lastSearchLocale = this.effectiveLocale;
     this.clearSearchAnnotation();
     if (generation !== this.searchGeneration) return 0;
@@ -1150,6 +1150,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       return 0;
     }
     const matches: EbookSearchMatch[] = [];
+    const term = query.trim();
+    const stale = () => generation !== this.searchGeneration
+      || this.ownerDocument.defaultView !== ownerView || !this.isConnected || this.book !== book;
     let matchCountExact = true;
     let matchCeilingExceeded = false;
     const work = new ViewerSearchWorkBudget();
@@ -1157,12 +1160,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     if (!spine.exact) matchCountExact = false;
     for (const item of spine.items) {
       if (!request.owned) return 0;
-      if (
-        generation !== this.searchGeneration
-        || this.ownerDocument.defaultView !== ownerView
-        || !this.isConnected
-      )
-        return this.searchMatches.length;
+      if (stale()) return this.searchMatches.length;
       if (!work.consume('')) {
         matchCountExact = false;
         break;
@@ -1172,31 +1170,14 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         await awaitPeerResult(item.load(book.load));
         loaded = true;
         if (!request.owned) return 0;
-        if (
-          generation !== this.searchGeneration
-          || this.ownerDocument.defaultView !== ownerView
-          || !this.isConnected
-          || this.book !== book
-        )
-          return this.searchMatches.length;
-        const { value: rawResults } = await awaitPeerResult(item.find(query.trim()));
-        const results = projectFindResults(rawResults, work);
+        if (stale()) return this.searchMatches.length;
+        const { value: rawResults } = await awaitPeerResult(item.find(term));
         if (!request.owned) return 0;
-        if (
-          generation !== this.searchGeneration
-          || this.ownerDocument.defaultView !== ownerView
-          || !this.isConnected
-          || this.book !== book
-        )
-          return this.searchMatches.length;
+        if (stale()) return this.searchMatches.length;
+        const results = projectFindResults(rawResults, work);
         if (!results.exact) matchCountExact = false;
         for (const r of results.matches) {
-          if (!work.consume('')) {
-            matchCountExact = false;
-            matchCeilingExceeded = true;
-            break;
-          }
-          if (matches.length === VIEWER_SEARCH_MATCH_LIMIT) {
+          if (!work.consume('') || matches.length === VIEWER_SEARCH_MATCH_LIMIT) {
             matchCountExact = false;
             matchCeilingExceeded = true;
             break;
@@ -1218,13 +1199,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       if (matchCeilingExceeded) break;
     }
     if (!request.owned) return 0;
-    if (
-      generation !== this.searchGeneration
-      || this.ownerDocument.defaultView !== ownerView
-      || !this.isConnected
-      || this.book !== book
-    )
-      return this.searchMatches.length;
+    if (stale()) return this.searchMatches.length;
     this.searchMatches = matches;
     this.searchMatchCountExact = matchCountExact;
     this.searchActiveIndex = matches.length > 0 ? 0 : -1;

@@ -743,7 +743,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     }
     if (this.sourceMode) { this.pageSource.filterEvent = true; return; }
     const tags = Object.freeze([...this.tagFilter]);
-    const matchCount = this.local.matchingDocuments.length;
+    const matchCount = this.local.sortedDocuments.length;
     this.announcements.announcePolite(
       this.localize('viewerSearchMatchCount', undefined, {
         count: this.formatLocaleNumber(matchCount),

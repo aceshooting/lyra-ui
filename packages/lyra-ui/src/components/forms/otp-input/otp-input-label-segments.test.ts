@@ -72,8 +72,24 @@ it('clear() empties the value with input, change, then lr-clear, and leaves focu
   expect(order, 'a blank field has nothing to clear').to.have.lengthOf(3);
 });
 
+it('preserves the empty cell and next digit when a controlled field echoes each edit', async () => {
+  const el = await fixture<LyraOtpInput>(html`<lr-otp-input label="Code" length="4" value="1234"></lr-otp-input>`);
+  const changes: string[] = [];
+  el.addEventListener('lr-input', event => { el.value = event.detail.value; });
+  el.addEventListener('lr-change', event => changes.push(event.detail.value));
+  await focusByKeyboard(controlOf(el));
+  el.setSelectionRange(1, 1);
+  key(el, 'Delete');
+  await el.updateComplete;
+  expect(segmentsOf(el).map(cell => cell.textContent)).to.deep.equal(['1', '', '3', '4']);
+  expect(activeIndexOf(el)).to.equal(1);
+  key(el, '9');
+  controlOf(el).blur();
+  expect(changes).to.deep.equal(['1934']);
+});
+
 for (const reentrant of [false, true]) {
-  for (const action of ['clear', 'restore'] as const) {
+  for (const action of ['clear', 'restore', 'assignment', 'range'] as const) {
     it(`retires an uncommitted key edit on ${action} ${reentrant ? 'from the input listener' : 'before blur'}`, async () => {
       const el = await fixture<LyraOtpInput>(html`<lr-otp-input label="Code"></lr-otp-input>`);
       await focusByKeyboard(controlOf(el));
@@ -83,6 +99,8 @@ for (const reentrant of [false, true]) {
       el.addEventListener('lr-change', event => changes.push(event.detail.value));
       const replace = () => {
         if (action === 'clear') el.clear();
+        else if (action === 'assignment') el.value = '456';
+        else if (action === 'range') el.setRangeText('456', 0, 1);
         else el.formStateRestoreCallback('456', 'restore');
       };
 

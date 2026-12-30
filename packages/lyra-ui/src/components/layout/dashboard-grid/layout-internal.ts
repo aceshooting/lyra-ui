@@ -310,6 +310,7 @@ export function createDashboardSpatialIndex(
   });
 }
 
+/** @internal Ids of the cells a candidate overlaps, in layout order. */
 export function findDashboardCollisions(
   index: DashboardSpatialIndex,
   candidate: DashboardCellRect,

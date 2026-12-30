@@ -12,6 +12,12 @@ import type { LyraOrientation } from '../../../internal/shared-unions.js';
 
 export const KEYBOARD_STEP = 2;
 
+// A controlled layout can echo the event's sizes as a fresh array.
+export function samePanelSizes(expected: readonly number[], actual: readonly number[]): boolean {
+  return expected === actual || (expected.length === actual.length &&
+    expected.every((size, i) => Math.abs(size - actual[i]!) <= 1e-9));
+}
+
 interface DragState {
   index: number;
   startPos: number;
@@ -19,7 +25,8 @@ interface DragState {
   rtl: boolean;
   scale: number;
   appliedDelta: number;
-  acceptedResize: boolean;
+  acceptedSizes?: readonly number[];
+  storageKey: string | undefined;
 }
 
 export interface MultiSplitResizeDeps {
@@ -45,14 +52,13 @@ export interface MultiSplitResizeDeps {
  * Owns pointer-driven and keyboard divider resize interactions for `<lr-multi-split>`.
  */
 export class MultiSplitResizeController {
-  private readonly host: HTMLElement & ReactiveControllerHost;
-  private readonly deps: MultiSplitResizeDeps;
   private readonly drags = new Map<number, DragState>();
   private readonly dragController: SeparatorDragController;
 
-  constructor(host: HTMLElement & ReactiveControllerHost, deps: MultiSplitResizeDeps) {
-    this.host = host;
-    this.deps = deps;
+  constructor(
+    private readonly host: HTMLElement & ReactiveControllerHost & { readonly storageKey?: string },
+    private readonly deps: MultiSplitResizeDeps,
+  ) {
     this.dragController = new SeparatorDragController(
       host,
       (event) => this.onPointerMove(event),
@@ -79,7 +85,7 @@ export class MultiSplitResizeController {
       rtl: !vertical && isRtl(this.host),
       scale: layoutAxisExtent(base, vertical ? 'height' : 'width').scale,
       appliedDelta: 0,
-      acceptedResize: false,
+      storageKey: this.host.storageKey,
     });
   };
 
@@ -111,6 +117,12 @@ export class MultiSplitResizeController {
   private onPointerMove(e: PointerEvent): void {
     // The controller only reports pointers whose drag is still recorded.
     const drag = this.drags.get(e.pointerId)!;
+    // A pointer from the previous view cannot resize the new one.
+    if (this.host.storageKey !== drag.storageKey) {
+      this.drags.delete(e.pointerId);
+      this.dragController.end(e.pointerId);
+      return;
+    }
     // A forced or responsive collapse can disable the divider mid-drag.
     if (this.deps.isDividerDisabled(drag.index)) {
       this.endAll();
@@ -142,14 +154,16 @@ export class MultiSplitResizeController {
     if (priorValue === undefined) return;
     const paired = this.deps.clampPair(sizes, leading, trailing, incremental, total);
     const pairedA = paired[leading];
-    const pairedB = paired[trailing];
-    if (pairedA === undefined || pairedB === undefined) return;
-    const next = [...sizes];
-    next[leading] = pairedA;
-    next[trailing] = pairedB;
-    if (!this.deps.requestResize(next, false, drag.index)) return;
+    if (pairedA === undefined || paired[trailing] === undefined) return;
+    if (!this.deps.requestResize(paired, false, drag.index)) return;
     drag.appliedDelta += pairedA - priorValue;
-    drag.acceptedResize = true;
+    const accepted = this.deps.sizes();
+    // Adjacent drags compose. Advance only snapshots that still owned the previous layout.
+    for (const active of this.drags.values()) {
+      if (active === drag || (active.acceptedSizes && samePanelSizes(active.acceptedSizes, sizes))) {
+        active.acceptedSizes = accepted;
+      }
+    }
   }
 
   private onPointerUp(e: PointerEvent): void {
@@ -157,7 +171,8 @@ export class MultiSplitResizeController {
     this.drags.delete(e.pointerId);
     if (
       e.type === 'pointerup' &&
-      drag.acceptedResize &&
+      drag.acceptedSizes && samePanelSizes(drag.acceptedSizes, this.deps.sizes()) &&
+      this.host.storageKey === drag.storageKey &&
       this.host.isConnected &&
       !this.deps.isDividerDisabled(drag.index) &&
       !(this.deps.effectiveOrientation() === 'horizontal' && isRtl(this.host) !== drag.rtl)

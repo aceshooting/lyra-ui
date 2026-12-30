@@ -5,4 +5,6 @@ export const menubarItemOwner = Symbol('lyra-menubar-item-owner');
 export interface MenubarItemOwner {
   menuStateChanged(item: HTMLElement, open: boolean): void;
   itemStateChanged(item: HTMLElement): void;
+  itemDisconnected(item: HTMLElement): void;
+  itemWillBlur(item: HTMLElement): void;
 }

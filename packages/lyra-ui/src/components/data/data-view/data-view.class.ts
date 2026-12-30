@@ -454,7 +454,6 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     this.sink.adopted();
   }
 
-  private mountedViews = new Set<LyraDataViewKind>();
   private lastTableView?: {
     readonly ariaLabel: string | undefined;
     readonly columns: readonly TableColumn<LyraDataViewRow>[];
@@ -478,7 +477,6 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     super.disconnectedCallback();
     this.exportGeneration += 1;
     this.exportFailed = false;
-    this.mountedViews.clear();
     this.lastTableView = undefined;
     this.lastChartView = {};
     this.chartInputs.clear();
@@ -571,7 +569,11 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     event.stopPropagation();
     const column = event.detail.value;
     const view = this.activeView;
-    const previousColumn = this.chartColumn(view)?.id ?? '';
+    if (view === 'table') {
+      event.preventDefault();
+      return;
+    }
+    const previousColumn = this.chartColumn(view)!.id;
     const choices = view === 'pie' ? this.model.pieColumns : this.model.barColumns;
     if (typeof column !== 'string' || column === previousColumn || !choices.some((choice) => choice.id === column)) {
       event.preventDefault();
@@ -843,7 +845,6 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   ): TemplateResult | typeof nothing {
     const active = activeView === kind;
     if (active) {
-      this.mountedViews.add(kind);
       const column = this.chartColumn(kind)!;
       const input = this.chartInput(kind, model);
       const name = [resolveAccessibleName(this, this.label), this.viewName(kind)]
@@ -856,8 +857,6 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
         datasets: input.datasets,
         formatter: this.chartFormatter(column),
       };
-    } else if (!this.mountedViews.has(kind)) {
-      return nothing;
     }
     const snapshot = this.lastChartView[kind];
     if (!snapshot) return nothing;
@@ -878,14 +877,13 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     const showEmptySlot = view === 'table' && !model.rows.length && this.slots.hasResolved('empty');
     const tableActive = view === 'table' && !showEmptySlot;
     if (tableActive) {
-      this.mountedViews.add('table');
       this.lastTableView = {
         ariaLabel: resolveAccessibleName(this, this.label, this.viewName('table')),
         columns: this.tableColumns(model),
         rows: model.rows,
       };
     }
-    const tableSnapshot = this.mountedViews.has('table') ? this.lastTableView : undefined;
+    const tableSnapshot = this.lastTableView;
     return html`${view === 'bar' || view === 'pie' ? this.renderPicker(view, model) : nothing}${showEmptySlot
       ? html`<slot name="empty" part="empty"></slot>`
       : nothing}${tableSnapshot

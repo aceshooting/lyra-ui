@@ -299,6 +299,25 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     );
   }
 
+  private isRunningTake(active: ActiveCapture | undefined): active is ActiveCapture {
+    return active !== undefined &&
+      this.activeCapture === active &&
+      this._state === 'recording' &&
+      !this.disabled &&
+      !this.recorderStopRequested &&
+      this.ownsCurrentLifecycle(active.owner);
+  }
+
+  private continueAfterRecordingEvent(active: ActiveCapture): boolean {
+    // A listener can re-enable capture before the scheduled update sees the disable.
+    // Once this take observes it, finish cancellation even if that write is coalesced.
+    if (this.disabled && this.activeCapture === active && !this.recorderStopRequested) {
+      this.requestRecorderStop(true);
+      return false;
+    }
+    return this.isRunningTake(active);
+  }
+
   private isCurrentRealm(owner: CaptureOwner): boolean {
     return this.ownerDocument === owner.document && this.ownerWindow === owner.window;
   }
@@ -684,18 +703,10 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       this.elapsedMs = 0;
       this.setState('recording');
       // Native recording began even if a state listener has already retired this take.
-      if (
-        this.activeCapture !== active ||
-        !this.ownsCurrentLifecycle(active.owner) ||
-        this.recorderStopRequested
-      ) return true;
+      if (!this.continueAfterRecordingEvent(active)) return true;
       this.emit('lr-record-start', { stream });
       // An lr-record-start listener may retire this take; then nothing further is armed.
-      if (
-        this.activeCapture !== active ||
-        !this.ownsCurrentLifecycle(active.owner) ||
-        this.recorderStopRequested
-      ) return true;
+      if (!this.continueAfterRecordingEvent(active)) return true;
       this.announce(this.localize('pushToTalkStarted'));
       this.syncLevelMeter(owner);
       this.syncMaxDurationTimer(owner, true);
@@ -828,11 +839,8 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     const active = this.activeCapture;
     if (
       this.withoutTimer ||
-      this._state !== 'recording' ||
-      this.recorderStopRequested ||
-      !active ||
-      active.owner.window !== owner ||
-      !this.ownsCurrentLifecycle(active.owner)
+      !this.isRunningTake(active) ||
+      active.owner.window !== owner
     ) {
       return;
     }
@@ -848,11 +856,8 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     const active = this.activeCapture;
     if (
       !(this.maxDurationMs > 0) ||
-      this._state !== 'recording' ||
-      this.recorderStopRequested ||
-      !active ||
-      active.owner.window !== owner ||
-      !this.ownsCurrentLifecycle(active.owner)
+      !this.isRunningTake(active) ||
+      active.owner.window !== owner
     ) {
       return;
     }
@@ -867,11 +872,8 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     const active = this.activeCapture;
     if (
       !this.levelEvents ||
-      this._state !== 'recording' ||
-      this.recorderStopRequested ||
-      !active ||
+      !this.isRunningTake(active) ||
       active.owner.window !== owner ||
-      !this.ownsCurrentLifecycle(active.owner) ||
       !this._stream
     ) {
       this.stopLevelMeter();
@@ -905,11 +907,8 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     if (
       !this.analyser ||
       !this.levelData ||
-      this._state !== 'recording' ||
-      this.recorderStopRequested ||
-      !active ||
-      active.owner.window !== owner ||
-      !this.ownsCurrentLifecycle(active.owner)
+      !this.isRunningTake(active) ||
+      active.owner.window !== owner
     ) {
       return;
     }
@@ -921,18 +920,9 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     }
     const rms = this.levelData.length > 0 ? Math.sqrt(sumSquares / this.levelData.length) : 0;
     this.emit('lr-level', { level: Math.min(1, rms) });
-    if (
-      !this.analyser ||
-      this.activeCapture !== active ||
-      this.recorderStopRequested ||
-      !this.ownsCurrentLifecycle(active.owner)
-    ) {
-      return;
-    }
+    if (!this.continueAfterRecordingEvent(active) || !this.analyser) return;
     this.levelFrame.schedule(() => {
-      if (this.activeCapture !== active || this.recorderStopRequested) return;
-      if (!this.ownsCurrentLifecycle(active.owner)) return;
-      this.sampleLevel(owner);
+      if (this.isRunningTake(active)) this.sampleLevel(owner);
     });
   }
 

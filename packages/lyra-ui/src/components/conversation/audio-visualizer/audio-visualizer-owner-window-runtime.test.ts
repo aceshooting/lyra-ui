@@ -667,7 +667,7 @@ describe('draw() defensive branches', () => {
     expect(canvas.width).to.be.greaterThan(0);
   });
 
-  it('fits all 64 supported bars inside a 320px drawing surface', async () => {
+  it('fits all 64 supported bars in wide and compact drawing surfaces', async () => {
     const el = (await fixture(
       html`<lr-audio-visualizer bar-count="64" level="0.5"></lr-audio-visualizer>`,
     )) as LyraAudioVisualizer;
@@ -675,8 +675,6 @@ describe('draw() defensive branches', () => {
       hostSize?: { width: number; height: number };
       draw: (nowMs: number) => void;
     };
-    priv.hostSize = { width: 320, height: 48 };
-
     const canvas = el.shadowRoot!.querySelector('canvas') as HTMLCanvasElement;
     const ctx = canvas.getContext('2d')!;
     const originalFillRect = ctx.fillRect.bind(ctx);
@@ -686,10 +684,18 @@ describe('draw() defensive branches', () => {
       originalFillRect(x, y, width, height);
     }) as typeof ctx.fillRect;
 
-    priv.draw(0);
-
-    expect(rects).to.have.length(64);
-    expect(Math.max(...rects.map((rect) => rect.x + rect.width))).to.be.at.most(320);
+    try {
+      for (const width of [320, 80]) {
+        priv.hostSize = { width, height: 48 };
+        rects.length = 0;
+        priv.draw(0);
+        expect(rects, `${width}px`).to.have.length(64);
+        expect(Math.max(...rects.map((rect) => rect.x + rect.width))).to.be.closeTo(width, 0.01);
+        expect(rects[1]!.x - rects[0]!.width).to.be.greaterThan(0);
+      }
+    } finally {
+      ctx.fillRect = originalFillRect;
+    }
   });
 
   it('uses the active color while thinking', async () => {

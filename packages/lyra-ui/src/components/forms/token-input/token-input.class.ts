@@ -1,3 +1,4 @@
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { AutocorrectState, installNativeInputModeAliases, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
@@ -50,7 +51,6 @@ import {
   computePagedWindowStart,
   delimiterConverter,
   delimiterSet,
-  filterLiveAddedTokens,
   normalizeStringArray,
   normalizeTagLimit,
   normalizeVisibleTokenLimit,
@@ -503,8 +503,13 @@ export class LyraTokenInput extends FormAssociated(
   get inputValue(): string { return this.draft; }
   set inputValue(next: string) {
     const text = next == null ? '' : String(next);
+    this.writeDraft(text);
+    const input = this.inputEl;
+    if (input) input.value = text;
+  }
+  private writeDraft(text: string): void {
     this.draft = text;
-    if (this.inputEl) this.inputEl.value = text;
+    markVetoGuardWrite(this.draftWrites);
   }
   private authoredTokenLimit: number | null = null;
   /** Maximum mounted tokens. Fractional counts of at least 1 truncate to a whole number; values
@@ -614,6 +619,7 @@ export class LyraTokenInput extends FormAssociated(
     const index = this.tokenEventIndex(event); if (index >= 0) this.onTokenKeyDown(event, index);
   };
 
+  private readonly draftWrites = new VetoWriteGuard();
   @state() private draft = '';
   /** Index of the token whose inline editor is open, or `-1` when none is. */
   @state() private editingIndex = -1;
@@ -861,7 +867,7 @@ export class LyraTokenInput extends FormAssociated(
     const input = this.inputEl;
     if (!input) return;
     setNativeRangeText(input, replacement, start, end, selectMode);
-    this.draft = input.value;
+    this.writeDraft(input.value);
   }
   protected override get validityFollowsRender(): boolean {
     return false;
@@ -926,12 +932,10 @@ export class LyraTokenInput extends FormAssociated(
   private submittedName?: string;
   private submittedValue?: readonly string[];
   private updateValue(next: readonly string[]): void {
-    const previousValue = Object.freeze([...this.value]);
+    const previousValue = this._tokens;
     this.value = next;
-    // Freeze the gesture snapshot so listener writes
-    // cannot change the matching input and change details.
-    const detail: Readonly<{ value: readonly string[]; previousValue: readonly string[] }> =
-      Object.freeze({ value: Object.freeze([...this.value]), previousValue });
+    // Both arrays are frozen on assignment, so listener writes cannot change this snapshot.
+    const detail = Object.freeze({ value: this._tokens, previousValue });
     dispatchNativeInputEvent(this);
     this.emit('lr-input', detail);
     dispatchNativeEvent(this, 'change');
@@ -944,47 +948,32 @@ export class LyraTokenInput extends FormAssociated(
   }
   private addDraft(): void {
     if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
-    const partitioned = partitionDraftCandidates(
-      this.draft,
-      this.delimiter,
-      this.value,
-      this.allowDuplicates,
-      this.tokenCapacity,
-    );
-    let added = partitioned.added;
-    const overflow = partitioned.overflow;
-    // At the `max-tags` limit nothing commits and the text stays put for the user to correct.
-    if (added.length === 0 && overflow.length > 0) return;
-    // Through the accessor, so the native text follows before this task's next range edit.
-    if (added.length === 0) {
-      this.inputValue = '';
+    const { value, allowDuplicates, tokenCapacity } = this;
+    const { added, overflow } = partitionDraftCandidates(this.draft, this.delimiter, value, allowDuplicates, tokenCapacity);
+    if (!added.length) {
+      if (!overflow.length) this.inputValue = '';
       return;
     }
-    // Individual candidate vetoes leave the survivors for the batch
-    // request. Preserve the draft if every candidate is rejected.
+    // A listener can reset the form or supply a new draft while considering the old one.
+    const mark = this.draftWrites.open();
+    const stale = () => this.draftWrites.touchedSince(mark) || !this.isConnected || isLiveDisabled(this) || this.readonly;
     const created: string[] = [];
     for (const token of added) {
-      if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
       if (!this.emit('lr-create', { inputValue: token }, { cancelable: true }).defaultPrevented) {
         created.push(token);
       }
+      if (stale()) return;
     }
-    added = created;
-    if (added.length === 0 || !this.isConnected || isLiveDisabled(this) || this.readonly) return;
-    const detail = Object.freeze({ value: added[added.length - 1]!, values: Object.freeze(added) });
-    const request = this.emit('lr-token-add-request', detail, { cancelable: true });
-    if (request.defaultPrevented) return;
-    if (!this.isConnected || isLiveDisabled(this) || this.readonly) return;
+    if (!created.length) return;
+    const detail = Object.freeze({ value: created[created.length - 1]!, values: Object.freeze(created) });
+    if (this.emit('lr-token-add-request', detail, { cancelable: true }).defaultPrevented || stale()) return;
 
-    // Creation and add-request listeners can change the list or its constraints.
-    const { live, rejected } = filterLiveAddedTokens(
-      added,
-      this.value,
-      this.allowDuplicates,
-      this.maxTagLimit,
-    );
-    this.inputValue = [...rejected, ...overflow].join(Array.from(this.delimiter || ',')[0]);
-    if (live.length > this.value.length) this.updateValue(live);
+    // Recheck the surviving candidates only if a listener changed the list or its constraints.
+    const live = value === this.value && allowDuplicates === this.allowDuplicates && tokenCapacity === this.tokenCapacity
+      ? { added: created, overflow: [] }
+      : partitionDraftCandidates(created, this.delimiter, this.value, this.allowDuplicates, this.tokenCapacity);
+    this.inputValue = [...live.overflow, ...overflow].join(Array.from(this.delimiter || ',')[0]);
+    if (live.added.length) this.updateValue([...this.value, ...live.added]);
   }
 
   /** Removes every token the `lr-token-remove-request` listeners do not protect. */
@@ -1028,10 +1017,7 @@ export class LyraTokenInput extends FormAssociated(
     this.editDraft = '';
     this.focusEditorPending = false;
     this.focusTokenPending = -1;
-    if (clearDraft) {
-      this.draft = '';
-      if (this.inputEl) this.inputEl.value = '';
-    }
+    if (clearDraft) this.inputValue = '';
   }
 
   /** Retire every focus/edit surface when own or fieldset disablement becomes effective. */
@@ -1271,7 +1257,7 @@ export class LyraTokenInput extends FormAssociated(
   private onInput = (event: Event): void => {
     event.stopPropagation();
     if (isLiveDisabled(this) || this.readonly) return;
-    this.draft = (event.target as HTMLInputElement).value;
+    this.writeDraft((event.target as HTMLInputElement).value);
   };
   private onKeyDown = (event: KeyboardEvent): void => {
     if (isHandledOrComposingKey(event)) return;

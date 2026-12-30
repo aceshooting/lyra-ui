@@ -77,3 +77,40 @@ it('forwards a host aria-describedby onto the semantic group', async function ()
   await waitUntil(() => described(foreign), 'the new document did not supply the description');
   expect(described(replacement), 'the previous document let go').to.equal(false);
 });
+
+it('stops driving the old canvas immediately when its id changes or for is reassigned', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <lr-flow-canvas id="first-flow"></lr-flow-canvas>
+    <lr-flow-controls for="first-flow"></lr-flow-controls>
+  </div>`);
+  const canvas = root.querySelector('lr-flow-canvas')!;
+  const controls = root.querySelector('lr-flow-controls')!;
+  await controls.updateComplete;
+  const zoom = button(controls, 'zoom-in');
+  expect(zoom.disabled).to.equal(false);
+  let changes = 0;
+  controls.addEventListener('lr-readonly-change', () => changes++);
+  const start = canvas.viewport.zoom;
+  canvas.id = 'renamed-flow';
+  zoom.click();
+  controls.for = 'missing-flow';
+  button(controls, 'lock').click();
+  expect([canvas.viewport.zoom, canvas.readonly, changes]).to.deep.equal([start, false, 0]);
+  controls.for = canvas.id;
+  await controls.updateComplete;
+  button(controls, 'lock').click();
+  expect([canvas.readonly, changes]).to.deep.equal([true, 1]);
+});
+
+it('ignores a lock button that is being removed', async () => {
+  const canvas = await fixture<LyraFlowCanvas>(html`
+    <lr-flow-canvas><lr-flow-controls slot="bottom-start"></lr-flow-controls></lr-flow-canvas>
+  `);
+  const controls = canvas.querySelector('lr-flow-controls')!;
+  await controls.updateComplete;
+  const lock = button(controls, 'lock');
+  expect(lock.disabled).to.equal(false);
+  controls.withoutLock = true;
+  lock.click();
+  expect(canvas.readonly).to.equal(false);
+});

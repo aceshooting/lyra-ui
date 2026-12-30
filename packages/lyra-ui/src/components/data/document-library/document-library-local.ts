@@ -252,7 +252,15 @@ export class DocumentLibraryLocalProjection {
       _refresh: number,
     ): LibraryDocument[] => {
       if (query === '' && tags.length === 0) return sorted as LibraryDocument[];
-      if (filter) return sorted.filter((doc) => (query === '' || filter(doc, query)) && this.matchesTagFilter(doc));
+      if (filter && query !== '') {
+        return sorted.filter((doc) => {
+          // A Date remains mutable inside a frozen document record.
+          const input = doc.updatedAt instanceof Date
+            ? Object.freeze({ ...doc, updatedAt: new Date(doc.updatedAt.getTime()) })
+            : doc;
+          return filter(input, query) && this.matchesTagFilter(doc);
+        });
+      }
       const hasTags = tags.length > 0;
       if (query === '') return sorted.filter((doc) => this.matchesTagFilter(doc));
       const locale = this.readLocale();
@@ -289,10 +297,6 @@ export class DocumentLibraryLocalProjection {
       intlLocale,
       this.host.filter ? this.readExplicitRefresh() : 0,
     );
-  }
-
-  get matchingDocuments(): LibraryDocument[] {
-    return this.sortedDocuments;
   }
 
   private readonly documentIdSetMemo = createInputMemo((documents: readonly LibraryDocument[]) => {

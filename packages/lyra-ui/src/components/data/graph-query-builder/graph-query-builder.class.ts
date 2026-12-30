@@ -196,6 +196,9 @@ function normalizeTypeOptions(value: unknown, cut: (limit: number) => void): rea
   return options;
 }
 
+const filterKeys = { relationship: 'relationshipTypes', 'node-type': 'nodeTypes' } as const;
+type FilterKind = keyof typeof filterKeys;
+
 /** The saved-query row actions that can own focus when their row is removed. */
 type SavedQueryAction = 'saved-load-button' | 'saved-delete-button';
 
@@ -604,7 +607,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     | {
         kind: 'chip';
         retainsFocus: () => boolean;
-        group: 'relationship' | 'node-type';
+        group: FilterKind;
         targetValue?: string;
       }
     | { kind: 'saved'; action: SavedQueryAction; targetId?: string; retainsFocus: () => boolean };
@@ -851,64 +854,6 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     if (!isLiveDisabled(this)) emitValueEvents(this, 'change', Object.freeze({ value: this.currentQuery }), detail => this.emit('lr-change', detail));
   };
 
-  private addRelationshipType(type: string): void {
-    const { relationshipTypes } = this.currentQuery;
-    if (!type || relationshipTypes.length >= MAX_TYPES || relationshipTypes.includes(type)) return;
-    this.captureFullPickerFocus('relationship', type, relationshipTypes.length + 1);
-    this.setValue({
-      ...this.currentQuery,
-      relationshipTypes: [...relationshipTypes, type],
-    });
-  }
-  private removeRelationshipType(type: string): void {
-    if (isLiveDisabled(this)) return;
-    this.captureChipRemovalFocus('relationship', type, this.currentQuery.relationshipTypes);
-    this.setValue({
-      ...this.currentQuery,
-      relationshipTypes: this.currentQuery.relationshipTypes.filter((t) => t !== type),
-    });
-  }
-  private addNodeType(type: string): void {
-    const { nodeTypes } = this.currentQuery;
-    if (!type || nodeTypes.length >= MAX_TYPES || nodeTypes.includes(type)) return;
-    this.captureFullPickerFocus('node-type', type, nodeTypes.length + 1);
-    this.setValue({
-      ...this.currentQuery,
-      nodeTypes: [...nodeTypes, type],
-    });
-  }
-  private removeNodeType(type: string): void {
-    if (isLiveDisabled(this)) return;
-    this.captureChipRemovalFocus('node-type', type, this.currentQuery.nodeTypes);
-    this.setValue({
-      ...this.currentQuery,
-      nodeTypes: this.currentQuery.nodeTypes.filter((t) => t !== type),
-    });
-  }
-
-  /** The last type that fits disables the picker, so a focused picker hands its focus to the new chip. */
-  private captureFullPickerFocus(group: 'relationship' | 'node-type', targetValue: string, count: number): void {
-    if (count < MAX_TYPES || shadowFocusTarget(this)?.getAttribute('part') !== `${group}-picker`) return;
-    this.pendingRemovalFocus = { kind: 'chip', group, targetValue, retainsFocus: captureFocusContinuity(this) };
-    this.removalFocusGeneration++;
-  }
-
-  private captureChipRemovalFocus(group: 'relationship' | 'node-type', value: string, selected: readonly string[]): void {
-    const active = shadowFocusTarget(this) as HTMLElement | null;
-    const expectedPart = group === 'relationship' ? 'relationship-chips' : 'node-type-chips';
-    if (
-      active?.localName !== tag('chip') ||
-      active.getAttribute('value') !== value ||
-      active.closest<HTMLElement>(tag('chip-group'))?.getAttribute('part') !== expectedPart
-    )
-      return;
-    const index = selected.indexOf(value);
-    const survivors = selected.filter((candidate) => candidate !== value);
-    const targetValue = survivors[Math.min(Math.max(index, 0), survivors.length - 1)];
-    this.pendingRemovalFocus = { kind: 'chip', group, targetValue, retainsFocus: captureFocusContinuity(this) };
-    this.removalFocusGeneration++;
-  }
-
   private markTouched(part: string): void {
     // A disabling `<fieldset>` blurs the focused field before `formDisabledCallback()` can run;
     // that blur is not user interaction and must not reveal errors once the builder is re-enabled.
@@ -1080,11 +1025,10 @@ export class LyraGraphQueryBuilder extends FormAssociated(
   }
 
   private readonly typeFilterMemo = new Map<
-    'relationship' | 'node-type',
+    FilterKind,
     {
       options: readonly GraphQueryTypeOption[];
       selected: readonly string[];
-      selectedValues: ReadonlySet<string>;
       available: readonly GraphQueryTypeOption[];
       selectedLabels: ReadonlyMap<string, string | undefined>;
     }
@@ -1173,44 +1117,49 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     else this.deleteQuery(item);
   };
 
-  private readonly onRelationshipPickerChange = (event: Event): void => {
-    event.stopPropagation();
-    const el = event.target as LyraSelect;
-    // `value` widened to `string | string[]` when `<lr-select>` gained `multiple`; this
-    // picker is single-select, so take the first entry rather than stringifying an array.
-    this.addRelationshipType(Array.isArray(el.value) ? el.value[0] ?? '' : el.value);
-    el.value = '';
-  };
-
-  private readonly onNodeTypePickerChange = (event: Event): void => {
-    event.stopPropagation();
-    const el = event.target as LyraSelect;
-    this.addNodeType(Array.isArray(el.value) ? el.value[0] ?? '' : el.value);
-    el.value = '';
-  };
-
-  private chipValueFromRemoveEvent(event: Event): string | null {
-    const rawTarget = event.target as Partial<Node> | null;
-    const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
-    const chip = element?.closest<HTMLElement>(tag('chip'));
-    if (!chip || chip.getRootNode() !== this.renderRoot || chip.hasAttribute('disabled')) return null;
-    return chip.getAttribute('value');
+  private typeFilterHandlers(kind: FilterKind) {
+    const key = filterKeys[kind];
+    return {
+      onSelectChange: (event: Event): void => {
+        event.stopPropagation();
+        const picker = event.currentTarget as LyraSelect;
+        const value = Array.isArray(picker.value) ? picker.value[0] : picker.value;
+        const selected = this.currentQuery[key];
+        if (value && !isLiveDisabled(this) && selected.length < MAX_TYPES && !selected.includes(value)) {
+          // A full picker becomes disabled. Hand focus to the new chip.
+          if (selected.length + 1 === MAX_TYPES && shadowFocusTarget(this) === picker) {
+            this.pendingRemovalFocus = { kind: 'chip', group: kind, targetValue: value, retainsFocus: captureFocusContinuity(this) };
+            this.removalFocusGeneration++;
+          }
+          this.setValue({ ...this.currentQuery, [key]: [...selected, value] });
+        }
+        picker.value = '';
+      },
+      onRemove: (event: Event): void => {
+        event.stopPropagation();
+        const target = event.target as Partial<Node> | null;
+        const element = isElementNode(target) ? target : target?.parentElement;
+        const chip = element?.closest<HTMLElement>(tag('chip'));
+        if (!chip || chip.getRootNode() !== this.renderRoot || chip.hasAttribute('disabled') || isLiveDisabled(this)) return;
+        const value = chip.getAttribute('value');
+        const selected = this.currentQuery[key];
+        const index = value ? selected.indexOf(value) : -1;
+        if (index < 0) return;
+        if (shadowFocusTarget(this) === chip) {
+          const targetValue = selected[index + 1] ?? selected[index - 1];
+          this.pendingRemovalFocus = { kind: 'chip', group: kind, targetValue, retainsFocus: captureFocusContinuity(this) };
+          this.removalFocusGeneration++;
+        }
+        this.setValue({ ...this.currentQuery, [key]: selected.filter((item) => item !== value) });
+      },
+    };
   }
 
-  private readonly onRelationshipChipRemove = (event: Event): void => {
-    event.stopPropagation();
-    const value = this.chipValueFromRemoveEvent(event);
-    if (value) this.removeRelationshipType(value);
-  };
-
-  private readonly onNodeTypeChipRemove = (event: Event): void => {
-    event.stopPropagation();
-    const value = this.chipValueFromRemoveEvent(event);
-    if (value) this.removeNodeType(value);
-  };
+  private readonly relationshipHandlers = this.typeFilterHandlers('relationship');
+  private readonly nodeTypeHandlers = this.typeFilterHandlers('node-type');
 
   private renderTypeFilter(
-    kind: 'relationship' | 'node-type',
+    kind: FilterKind,
     options: readonly GraphQueryTypeOption[],
     selected: readonly string[],
     disabled: boolean,
@@ -1239,12 +1188,11 @@ export class LyraGraphQueryBuilder extends FormAssociated(
         if (!selectedLabels.has(value)) selectedLabels.set(value, option.label);
         return false;
       });
-      memo = { options, selected, selectedValues, available, selectedLabels };
+      memo = { options, selected, available, selectedLabels };
       this.typeFilterMemo.set(kind, memo);
     }
-    const { selectedValues, available, selectedLabels } = memo;
-    const onSelectChange = kind === 'relationship' ? this.onRelationshipPickerChange : this.onNodeTypePickerChange;
-    const onRemove = kind === 'relationship' ? this.onRelationshipChipRemove : this.onNodeTypeChipRemove;
+    const { available, selectedLabels } = memo;
+    const { onSelectChange, onRemove } = kind === 'relationship' ? this.relationshipHandlers : this.nodeTypeHandlers;
     return html`<div part="filter-group" data-kind=${kind}><lr-select
           .strings=${this.strings}
           part=${pickerPart}
@@ -1253,9 +1201,9 @@ export class LyraGraphQueryBuilder extends FormAssociated(
           .value=${live('')}
           ?disabled=${disabled || selected.length >= MAX_TYPES}
           @change=${onSelectChange}
-        >${available.map((o) => html`<lr-option value=${o.value}>${o.label ?? o.value}</lr-option>`)}</lr-select>${selectedValues.size > 0
+        >${available.map((o) => html`<lr-option value=${o.value}>${o.label ?? o.value}</lr-option>`)}</lr-select>${selected.length > 0
           ? html`<lr-chip-group .strings=${this.strings} part=${chipsPart} @lr-remove=${onRemove}>${repeat(
-              selectedValues,
+              selected,
               (t) => t,
               (t) => html`<lr-chip
                 .strings=${this.strings}

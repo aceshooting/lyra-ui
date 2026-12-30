@@ -396,13 +396,7 @@ export class MapEngineConnection {
     session.readiness.fail();
     session.controlsReadiness.fail();
     this.initializationFailedControls = true;
-    try {
-      if (partialMap) session.peerEvents.clear(partialMap);
-      partialMap?.remove();
-    } catch {
-      // A partially-created peer instance may not have completed enough setup to remove cleanly.
-    }
-    this.disposeMap(false);
+    this.disposeMap(false, partialMap);
     if (session.connection === connection && view.activeMapStyle !== style && !session.map) {
       // The style was replaced while the failed renderer was still attached, so its update kept this
       // failure; the replacement is a fresh attempt.
@@ -430,7 +424,7 @@ export class MapEngineConnection {
     }, 'map-style-required');
   }
 
-  private disposeMap(cancelReadiness = true): void {
+  private disposeMap(cancelReadiness = true, partialMap?: MapLibreMapCapability): void {
     this.#lossNotice.cancel();
     this.#lostContext = undefined;
     this.#hasCommittedStyle = false;
@@ -473,8 +467,10 @@ export class MapEngineConnection {
     controls.setControlOutlines([]);
     symbols.pointImages?.clear();
     symbols.pointImages = undefined;
+    // Setup can fail either side of publishing the candidate. Retire the peer only once.
+    const map = this.session.map ?? partialMap;
+    if (map) this.session.peerEvents.clear(map);
     if (this.session.map) {
-      this.session.peerEvents.clear(this.session.map);
       try {
         (this.session.map.getCanvas?.() as HTMLElement | undefined)?.removeAttribute('aria-describedby');
       } catch {
@@ -482,7 +478,7 @@ export class MapEngineConnection {
       }
     }
     try {
-      this.session.map?.remove();
+      map?.remove();
     } catch {
       // Teardown is best-effort for a peer instance that failed partway through initialization.
     }
@@ -686,11 +682,10 @@ export class MapEngineConnection {
       if (canvas) pointer.observeMapInteractions(canvas);
       this.beginStyleReadiness(candidate, true);
       if (!host.isConnected || this.session.map !== candidate) return;
-      chrome.syncMapSemantics();
+      chrome.observePeerChrome();
       this.observeMapAllocation(candidate, view.containerEl);
       this.session.scene.syncRender();
       if (!host.isConnected || this.session.map !== candidate) return;
-      chrome.observePeerChrome();
       view.failure = undefined;
     } catch {
       this.failInitialization('initialization-failed', candidate);

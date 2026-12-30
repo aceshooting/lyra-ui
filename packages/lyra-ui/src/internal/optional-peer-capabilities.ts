@@ -137,17 +137,16 @@ export function createOptionalPeerLoader<Capability>(
   const loadWith = async (importer = importerOverride ?? options.load): Promise<Capability | null> =>
     (await attempt(importer)).capability;
   const get = (): Promise<Capability | null> => {
-    if (!shared) {
-      const started = generation;
-      const pending = attempt(importerOverride ?? options.load, options.sharedDiagnostics !== false);
-      const result = pending.then((outcome) => outcome.capability);
-      shared = result;
-      void pending.then((outcome) => {
-        const keep = outcome.capability !== null || (keepInvalid && !outcome.transient);
-        if (!keep && shared === result && generation === started) shared = undefined;
-      });
-    }
-    return shared;
+    if (shared) return shared;
+    const started = generation;
+    const pending = attempt(importerOverride ?? options.load, options.sharedDiagnostics !== false);
+    const result: Promise<Capability | null> = pending.then(({ capability, transient }) => {
+      if (capability === null && (!keepInvalid || transient) && shared === result) shared = undefined;
+      return capability;
+    });
+    // The importer can synchronously reset the loader or start a replacement.
+    if (generation === started && !shared) shared = result;
+    return result;
   };
   const clear = () => {
     generation += 1;

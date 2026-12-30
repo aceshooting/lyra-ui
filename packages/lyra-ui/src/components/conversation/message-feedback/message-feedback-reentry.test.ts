@@ -23,13 +23,13 @@ it('retires a transaction that its own request listener makes obsolete', async (
       id = (event as CustomEvent<{ submissionId: string }>).detail.submissionId;
       // A second activation inside the request is ignored while this one is dispatching.
       el.pending = false;
-      up(el).click();
+      button(el, 'down-button').click();
       el.rating = 'down';
     });
     up(el).click();
     expect(el.pending).to.equal(false);
     expect(el.finalizePendingSubmit(id)).to.equal(false);
-    expect(changes).to.be.lessThan(3);
+    expect(changes).to.equal(withdrawable ? 0 : 1);
   }
 });
 

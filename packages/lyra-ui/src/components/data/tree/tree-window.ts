@@ -424,7 +424,7 @@ export class TreeWindow {
     if (!Observer || element.parentNode === this.host || this.watched.has(element)) return element;
     this.watched.add(element);
     this.exclusions ??= new Observer((records) => {
-      if (records.filter((record) => this.relevant(record)).length > 0) this.deps.onExclusion?.();
+      if (records.some((record) => this.relevant(record))) this.deps.onExclusion?.();
     });
     this.exclusions.observe(element, { attributes: true, attributeFilter: ['inert', 'hidden', 'aria-hidden'] });
     return element;

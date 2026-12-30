@@ -623,7 +623,7 @@ describe('lr-menubar focus repair, naming and typeahead', () => {
   it('moves focus on when the focused title drops focus as it is hidden or inerted', async () => {
     const bar = await sample();
     const edit = item(bar, 'edit');
-    for (const change of ['hidden', 'inert'] as const) {
+    for (const change of ['hidden', 'inert', 'disabled'] as const) {
       await focusByKeyboard(edit);
       await waitUntil(() => active() === 'edit');
       edit[change] = true;

@@ -86,6 +86,7 @@ export class PptxSearch {
     this.query = query;
     this.disposeHighlight();
     this.clearPeerHighlights(viewer);
+    if (!this.isCurrent(generation, viewer)) return 0;
     if (!viewer || !boundedQuery.accepted || !boundedQuery.needle) {
       this.setMatches([], boundedQuery.accepted);
       this.emitChange();
@@ -98,13 +99,13 @@ export class PptxSearch {
       const count = normalized.matches.length;
       this.setMatches(normalized.matches, normalized.matchCountExact);
       this.emitChange();
-      if (this.activeIndex >= 0) await this.focusMatch(this.activeIndex, generation, viewer, request);
+      if (count > 0) await this.focusMatch(generation, viewer, request, false);
       return this.isCurrent(generation, viewer) ? count : 0;
     } catch (cause) {
       if (!this.isCurrent(generation, viewer)) return 0;
       this.setMatches([], false);
       host.report(cause);
-      this.emitChange();
+      if (this.isCurrent(generation, viewer)) this.emitChange();
       return 0;
     }
   }
@@ -117,18 +118,18 @@ export class PptxSearch {
     const generation = ++this.generation;
     this.activeIndex = (this.activeIndex + delta + this.matches.length) % this.matches.length;
     this.emitChange();
-    await this.focusMatch(this.activeIndex, generation, viewer, request);
+    await this.focusMatch(generation, viewer, request, true);
     return this.isCurrent(generation, viewer);
   }
 
   clear(): void {
-    this.generation++;
+    const generation = ++this.generation;
     this.endMove();
     this.query = '';
     this.setMatches([], true);
     this.disposeHighlight();
     this.clearPeerHighlights(this.host.viewer());
-    this.emitChange();
+    if (generation === this.generation) this.emitChange();
   }
 
   /** Forgets the search of a replaced source, without an event. */
@@ -155,7 +156,7 @@ export class PptxSearch {
     this.activeIndex = matches.length > 0 ? 0 : -1;
   }
 
-  private isCurrent(generation: number, viewer: PptxViewerAdapter): boolean {
+  private isCurrent(generation: number, viewer: PptxViewerAdapter | undefined): boolean {
     return generation === this.generation && this.host.currentViewer() === viewer;
   }
 
@@ -176,19 +177,22 @@ export class PptxSearch {
   }
 
   private async focusMatch(
-    index: number,
     generation: number,
     viewer: PptxViewerAdapter,
     request: NavigationRequest,
+    stepping: boolean,
   ): Promise<void> {
     if (!this.isCurrent(generation, viewer)) return;
-    const match = this.matches[index]!;
+    const match = this.matches[this.activeIndex]!;
     const report = (cause: unknown): void => {
       if (this.isCurrent(generation, viewer)) this.host.report(cause, { page: match.slideIndex + 1 });
     };
-    this.disposeHighlight();
     try {
-      viewer.clearSearchHighlights();
+      // A new query already cleared the previous result before searching.
+      if (stepping) {
+        this.disposeHighlight();
+        viewer.clearSearchHighlights();
+      }
       // The listener of the search event may have chosen another slide, which is newer than this search.
       if (!request.current) return;
       this.endMove();

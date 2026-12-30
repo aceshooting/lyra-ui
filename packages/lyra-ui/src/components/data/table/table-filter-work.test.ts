@@ -152,6 +152,19 @@ describe('search text reuse by row mutability', () => {
     expect(opaque.reads, 'a record that cannot be inspected is read again').to.be.greaterThan(before.opaque);
   });
 
+  it('matches JSON escapes in keys and values the same way for mutable and frozen records', async () => {
+    const row = { id: 'a', name: 'first\nsecond', 'one\ttwo': 1 };
+    const el = await table([row, Object.freeze({ ...row, id: 'b' })]);
+    for (const query of ['nsecond', 'ttwo']) {
+      el.query = query;
+      await el.updateComplete;
+      expect(el.viewRows.map(item => item.id), query).to.deep.equal(['a', 'b']);
+    }
+    el.query = 'first\nsecond';
+    await el.updateComplete;
+    expect(el.viewRows).to.have.length(0);
+  });
+
   it('matches plain-record numbers, booleans, null, BigInt, escaped strings and JSON punctuation queries', async () => {
     const el = await table([
       { id: 'n1', name: 'Quote "yes"', data: 42 },

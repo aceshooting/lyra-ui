@@ -77,8 +77,8 @@ export class FlowModelIndex {
   edgeViewportIndex?: FlowViewportIndex<FlowEdge>;
   #baseVisibleNodes: readonly FlowNode[] = [];
   #baseVisibleEdges: readonly FlowEdge[] = [];
-  renderedNodes: FlowNode[] = [];
-  renderedEdges: FlowEdge[] = [];
+  renderedNodes: readonly FlowNode[] = [];
+  renderedEdges: readonly FlowEdge[] = [];
   rovingCache?: { items: RovingItem[]; nodeIndex: Map<string, number>; edgeIndex: Map<string, number> };
   readonly nodeIncidentEdges = new Map<string, string[]>();
   #indexedNodes?: readonly FlowNode[];
@@ -238,6 +238,12 @@ export class FlowModelIndex {
       const bounds = { left, top, right: left + width / camera.zoom, bottom: top + height / camera.zoom };
       this.#baseVisibleNodes = width && height ? this.nodeViewportIndex!.query(bounds) : this.inputs.nodes();
       this.#baseVisibleEdges = width && height ? this.edgeViewportIndex!.query(bounds) : this.inputs.edges();
+    }
+    // Queries already return model order. Reservations cannot add anything to a complete scene.
+    if (this.#baseVisibleNodes.length === this.nodesById.size && this.#baseVisibleEdges.length === this.edgesById.size) {
+      this.renderedNodes = this.#baseVisibleNodes;
+      this.renderedEdges = this.#baseVisibleEdges;
+      return;
     }
     const nodeIds = new Set(this.#baseVisibleNodes.map(node => node.id));
     const edgeIds = new Set(this.#baseVisibleEdges.map(edge => edge.id));

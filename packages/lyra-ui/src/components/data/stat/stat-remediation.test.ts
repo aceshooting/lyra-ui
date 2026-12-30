@@ -117,13 +117,17 @@ it('keeps a named target and its relation unchanged during ordinary delegated ac
   } finally { await resetMouse(); }
 });
 
-it('keeps row label ids when the same rows array is re-assigned', async () => {
+it('keeps row label ids across repeated assignments and value changes', async () => {
   const rows = [{ label: 'North', value: '4' }, { label: 'South', value: '7' }];
   const el = await fixture<LyraStat>(html`<lr-stat label="Revenue" value="11" .rows=${rows}></lr-stat>`);
   const ids = () => [...el.shadowRoot!.querySelectorAll('[aria-labelledby]')].map((node) => node.getAttribute('aria-labelledby'));
   const before = ids();
   el.rows = rows;
   await el.updateComplete;
+  expect(ids()).to.deep.equal(before);
+  el.rows = [{ label: 'North', value: '5' }, rows[1]!];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="row-value"]')!.textContent).to.equal('5');
   expect(ids()).to.deep.equal(before);
 });
 

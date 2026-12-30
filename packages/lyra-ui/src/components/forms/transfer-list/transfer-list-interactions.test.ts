@@ -28,6 +28,18 @@ const ITEMS: readonly LyraTransferItem[] = [
 ];
 
 describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual contracts', () => {
+  it('does not check a clicked item when focusing its pane disables the control', async () => {
+    const el = await fixture<LyraTransferList>(html`<lr-transfer-list .items=${ITEMS}></lr-transfer-list>`);
+    const row = el.shadowRoot!.querySelector<HTMLElement>('[data-value="beta"]')!;
+    el.addEventListener('focus', () => { el.disabled = true; }, { once: true });
+    row.click();
+    await el.updateComplete;
+    expect(el.disabled).to.equal(true);
+    el.disabled = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-value="beta"]')?.getAttribute('aria-selected')).to.equal('false');
+  });
+
   it('moves and submits only the remaining capacity, keeping rejected rows checked until space opens', async () => {
     const old = Array.from({ length: 9999 }, (_, i) => String(i));
     const form = await fixture<HTMLFormElement>(html`

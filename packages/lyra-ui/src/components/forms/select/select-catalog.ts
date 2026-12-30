@@ -22,13 +22,6 @@ export const VIRTUAL_DEFAULT_VIEWPORT_HEIGHT = 280;
 /** Number of extra virtualized rows mounted above and below the visible scrollport. */
 const VIRTUAL_OVERSCAN = 6;
 
-/** Lookup tables built once per option-catalog generation. */
-export interface SelectOptionIndex {
-  readonly values: Map<string, LyraOption>;
-  readonly positions: Map<LyraOption, number>;
-  readonly members: Set<LyraOption>;
-}
-
 /** One entry in the flat virtualized listbox projection. */
 type VirtualSelectEntry =
   | { readonly kind: 'group'; readonly label: string; readonly groupIndex: number }
@@ -46,17 +39,6 @@ export interface VirtualSelectWindow {
   readonly end: number;
   readonly topSpacerPx: number;
   readonly bottomSpacerPx: number;
-}
-
-/** Indexes options by first value occurrence, catalog position, and element membership. */
-export function buildSelectOptionIndex(options: readonly LyraOption[]): SelectOptionIndex {
-  const values = new Map<string, LyraOption>();
-  const positions = new Map<LyraOption, number>();
-  options.forEach((option, index) => {
-    positions.set(option, index);
-    if (!values.has(option.value)) values.set(option.value, option);
-  });
-  return { values, positions, members: new Set(options) };
 }
 
 /** Resolves each committed value onto one live `<lr-option>` slot (`undefined` where unmatched). */

@@ -35,6 +35,23 @@ describe('lr-date-time-input date drafts', () => {
     expect(el.validity.valid).to.equal(true);
   });
 
+  it('keeps the later repeated hour when an unfinished edit returns to the original date', async () => {
+    const { el, date, type } = await editors(html`
+      <lr-date-time-input label="When" locale="en-GB" time-zone="America/New_York"
+        value="2024-11-03T01:30-05:00"></lr-date-time-input>`);
+    const changes: string[] = [];
+    el.addEventListener('lr-change', event => changes.push(event.detail.value));
+    await focusByKeyboard(date.input!);
+    type('03/11/');
+    expect(el.value).to.equal('');
+    type('03/11/2024');
+    expect(el.value).to.equal('2024-11-03T06:30:00.000Z');
+    date.input!.blur();
+    await el.updateComplete;
+    expect(el.value).to.equal('2024-11-03T06:30:00.000Z');
+    expect(changes).to.deep.equal([]);
+  });
+
   it('leaves an empty field empty when an abandoned draft is dropped', async () => {
     const { el, date, type } = await editors(html`<lr-date-time-input label="When" locale="en-GB"></lr-date-time-input>`);
     await focusByKeyboard(date.input!);

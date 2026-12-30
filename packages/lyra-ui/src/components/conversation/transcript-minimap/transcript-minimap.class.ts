@@ -153,6 +153,8 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
 
   /** The usable turns with their position in the assigned array. */
   private turns: readonly { readonly item: TranscriptMinimapItem; readonly position: number }[] = [];
+  private renderedItems?: readonly TranscriptMinimapItem[];
+  private selection = 0;
   private rows: readonly number[] = [];
   private range: { start: number; end: number } | null = null;
   private attached: MinimapViewport | null = null;
@@ -215,6 +217,7 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
     if (changed.has('items')) {
       if (!Array.isArray(this.items)) this.items = [];
       const { items } = this;
+      this.renderedItems = items;
       const left = (publicCollectionTruncation(this, 'items')?.source ?? items.length) - items.length;
       // An entry that cannot be copied leaves a hole.
       this.turns = items.flatMap((item, index) => item && typeof item === 'object' ? { item, position: left + index } : []);
@@ -291,13 +294,19 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   };
 
   private readonly onClick = (event: MouseEvent): void => {
+    const { items } = this;
+    if (event.defaultPrevented || this.renderedItems !== items) return;
     const tick = this.tickOf(event);
     if (tick < 0) return;
     const turn = firstTurnOf(tick, this.ticks, this.turns.length);
     const { item, position } = this.turns[turn]!;
-    const row = this.rows[turn]!;
+    const viewport = this.attached;
+    const selection = ++this.selection;
     const allowed = this.emit('lr-turn-select', { id: item.id, index: position }, { cancelable: true });
-    if (!allowed.defaultPrevented) this.attached?.scrollToMessage(row);
+    // A listener can select another turn or replace the transcript before the next update.
+    if (allowed.defaultPrevented || selection !== this.selection || items !== this.items ||
+        !viewport?.isConnected || viewport !== this.attached || viewport !== (this.viewport ?? this.target.candidate())) return;
+    viewport.scrollToMessage(this.rows[turn]!);
   };
 
   /** The preview is an internal part: its events are not this component's. */

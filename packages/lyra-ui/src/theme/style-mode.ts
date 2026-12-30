@@ -48,7 +48,8 @@ export function attachStyleMode(element: Element, callback: (element: Element) =
   group.subscriptions.add(subscription);
   const active = group;
   return () => {
-    active.subscriptions.delete(subscription);
+    // A media change can already have pruned the subscription and retired this group.
+    if (!active.subscriptions.delete(subscription)) return;
     if (!active.subscriptions.size) {
       active.detach();
       styleModeGroups.delete(view);

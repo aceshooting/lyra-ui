@@ -40,6 +40,7 @@ for (const locale of ['tr', 'tr-TR', 'az']) {
 
 it('keeps every row for a needle made only of marks that folding removes', () => {
   // Trimming keeps a lone combining accent, and folding then leaves an empty needle.
+  expect(matches('', 'en', {})).to.equal(true);
   expect(matches('', 'en', { city: 'Lyon' })).to.equal(true);
   expect(matches('', 'en', { count: 3 })).to.equal(true);
 });

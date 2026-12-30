@@ -18236,7 +18236,7 @@ default `'display'`), `triggerDisplay` (`trigger-display`, `'full' | 'compact'`,
 `positioningStrategy` (`positioning-strategy`), `autocomplete`, `inputMode` (`inputmode`),
 `enterKeyHint` (`enterkeyhint`), `spellcheck`, `autocapitalize`, `autocorrect`, and readonly `input`.
 With `trigger-display="compact"`, the control collapses to an accessible icon-only
-`compact-trigger` button named by host `aria-label`, `label`, or the localized
+`compact-trigger` button named by host `aria-label`, the `label` slot, the `label` property, or the localized
 `timeZonePickerLabel` string (describing the committed zone via a visually hidden node). Activating
 it (click, Enter, Space, ArrowDown, or ArrowUp) expands the display-input (`:state(expanded)`) and
 opens the listbox; selecting a zone or pressing Escape collapses back and returns focus to
@@ -60779,6 +60779,9 @@ whose document is replaced by a concurrent `src`, `table`, or `dataSource` reass
 rather than a phantom success, and a header-row target scrolls with the same
 `prefers-reduced-motion`-gated smooth behavior every other row uses.
 
+Use unqualified ranges such as `A1:B3`. A named `sheet` or a prefix such as `Two!A1`
+makes a jump return `false` and prevents the highlight from painting.
+
 **Properties:** `src: string = ''`, `name: string = ''`, `maxHeight: string = ''` (attribute
 `max-height`), and `scrollMode: DatasetViewerScrollMode = 'self'` (attribute `scroll-mode`,
 reflected). Invalid CSS `max-height` values, declaration breaks, and `url()` are ignored.
@@ -61670,6 +61673,9 @@ header row included unless `without-header-row` is set; `scrollToAnchor()` scrol
 row/column into view via the virtualized list's `active-item-id`. `highlights` paint as a focusable
 `part="cell-highlight"`. A jump whose document is replaced by a concurrent `src`, `rows`, or
 `dataSource` reassignment mid-flight reports `found: false` rather than a phantom success.
+
+Use unqualified ranges such as `A1:B3`. A named `sheet` or a prefix such as `Two!A1`
+makes a jump return `false` and prevents the highlight from painting.
 
 **Properties:** `src: string = ''` and `name: string = ''`. `withoutHeaderRow: boolean = false`
 (attribute `without-header-row`) renders the first parsed row as an ordinary data row instead of the
@@ -64340,17 +64346,23 @@ after that lazy load resolves; each instance owns its configuration. Call `rende
 </script>
 ```
 
-Markdown renders while it streams. The code header is opt-in; the following adds a source language
-label plus localized copy button to code blocks:
+Markdown renders while it streams. Set `code-block-header` to add a source language label and a
+localized copy button. In this example, **Finish streaming** switches the live preview to its
+final render.
 
 ````html
 <lr-markdown id="reply" streaming code-block-header></lr-markdown>
+<button type="button" id="finish-reply">Finish streaming</button>
 <script type="module">
   import "@aceshooting/lyra-ui/components/lr-markdown.js";
 
   const reply = document.querySelector("#reply");
   reply.content = ['A settled paragraph.', '', '```js', 'const answer = 42;', '```'].join('\n');
-  reply.streaming = false;
+  const finish = document.querySelector("#finish-reply");
+  finish.addEventListener("click", () => {
+    reply.streaming = false;
+    finish.disabled = true;
+  });
 </script>
 ````
 

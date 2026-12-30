@@ -24,8 +24,10 @@ it('does not reparse the shortcut during 100 key checks', async () => {
  finally {String.prototype.split=original;}
 });
 it('uses a keyed active command lookup on unrelated updates of 1,000 rows', async () => {
- const el=await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${Array.from({length:1000},(_,i)=>({commandId:`${i}`,label:`Command ${i}`}))}></lr-command-palette>`);
+ const el=await fixture<LyraCommandPalette>(html`<lr-command-palette open query="Command" .commands=${Array.from({length:1000},(_,i)=>({commandId:`${i}`,label:`Command ${i}`}))}></lr-command-palette>`);
  const seam=el as unknown as {filtered: unknown[]};const rows=seam.filtered;
+ expect(rows.length).to.equal(1000);
+ expect(el.shadowRoot!.querySelector('[aria-selected="true"] [part="label"]')?.textContent).to.equal('Command 0');
  const original=rows.findIndex;let scans=0;
  rows.findIndex=function(...args:Parameters<typeof original>) {scans++;return Reflect.apply(original,this,args);};
  try {for(let i=0;i<3;i++){el.requestUpdate();await el.updateComplete;}recordScaleMeasurement('lr-command-palette','active-lookup@1000',{scans});expect(scans).to.equal(0);}

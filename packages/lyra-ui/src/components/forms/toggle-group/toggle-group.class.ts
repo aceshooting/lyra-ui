@@ -216,7 +216,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   private readonly groupGuard = new VetoWriteGuard();
   private readonly link: LyraToggleGroupLink = {
     owns: (toggle) => this.isConnected && this.ownsToggle(toggle),
-    pressedWritten: (toggle) => this.onPressedWritten(toggle),
+    pressedWritten: (toggle) => this.pressedWritten(toggle),
     valueWritten: (toggle) => this.onValueWritten(toggle),
   };
 
@@ -493,9 +493,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       for (const toggle of this.linked) {
         if (!current.has(toggle)) toggle.leaveGroup(this.link);
       }
-      for (const toggle of toggles) {
-        if (!this.linked.has(toggle)) toggle.joinGroup(this.link);
-      }
+      // A toggle may have released its link on a move out and back between observer runs.
+      for (const toggle of toggles) toggle.joinGroup(this.link);
       this.linked = current;
       if (!this.awaitingMode && this.selectionMode === 'single') this.keepOnePressed(toggles);
       if (this.pendingValue !== undefined && toggles.length > 0) {
@@ -507,7 +506,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       this.syncing = false;
     }
     this.warnOnAmbiguousValues(toggles);
-    this.observeSizes(toggles);
+    this.runs.observe(toggles);
     this.project(toggles);
     this.runs.schedule();
   }
@@ -526,10 +525,9 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     try {
       if (this.selectionMode === 'single') {
         let chosen: LyraToggle | undefined;
-        if (requested.length <= 1) {
-          const wanted = requested.find((value) => toggles.some((toggle) => toggle.value === value));
-          chosen = wanted === undefined ? undefined : toggles.find((toggle) => toggle.value === wanted);
-        } else {
+        if (requested.length === 1) {
+          chosen = toggles.find((toggle) => toggle.value === requested[0]);
+        } else if (requested.length > 1) {
           const firstByValue = new Map<string, LyraToggle>();
           for (const toggle of toggles) {
             const value = toggle.value;
@@ -556,7 +554,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     }
   }
 
-  private onPressedWritten(toggle: LyraToggle): void {
+  /** @internal Reconciles an owned press, including one before the membership observer runs. */
+  pressedWritten(toggle: LyraToggle): void {
     if (this.syncing || !this.isConnected || !this.ownsToggle(toggle)) return;
     // An explicit press supersedes a value still waiting for its toggle.
     this.pendingValue = undefined;
@@ -697,10 +696,6 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
         if (group?.generation === generation && group.isConnected) group.sync();
       });
     }
-  }
-
-  private observeSizes(toggles: readonly LyraToggle[]): void {
-    this.runs.observe(toggles);
   }
 
   /**

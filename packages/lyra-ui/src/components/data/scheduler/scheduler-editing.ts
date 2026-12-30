@@ -175,7 +175,7 @@ export class SchedulerEditing {
         // Focus follows the moved segment's day.
         focusDay = days.indexOf((days[focusDay] ?? current) + delta);
         if (focusDay === -1) focusDay = days.indexOf(next);
-        this.access.showDay(next);
+        this.access.showDay(days[focusDay]);
         break;
       }
       default: return;

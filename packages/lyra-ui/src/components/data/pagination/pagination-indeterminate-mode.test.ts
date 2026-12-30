@@ -74,6 +74,15 @@ describe("indeterminate mode (total=\"-1\")", () => {
     expect(nextButton.disabled).to.equal(false);
   });
 
+  it('disables next at the highest requestable page even with an unknown total', async () => {
+    const el = await pagination(html`<lr-pagination total="-1" .page=${Number.MAX_SAFE_INTEGER}></lr-pagination>`);
+    const next = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="next-button"]')!;
+    expect(next().disabled).to.equal(true);
+    el.page = Number.MAX_SAFE_INTEGER - 1;
+    await el.updateComplete;
+    expect(next().disabled).to.equal(false);
+  });
+
   it("disables next once the caller reports has-next false", async () => {
     const el = await pagination(
       html`<lr-pagination total="-1" page="4" .hasNext=${false}></lr-pagination>`

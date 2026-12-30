@@ -126,9 +126,12 @@ async function validateRecipe(root, framework) {
     `import the ${contract.declaration} declaration entry`,
   );
 
-  const runtimeImports = source.match(
-    /@aceshooting\/lyra-ui\/components\/lr-[a-z0-9-]+\.js/gu,
-  ) ?? [];
+  // The recipes use explicit side-effect imports to register elements. Type-only
+  // imports of the same paths disappear from the Vite bundle.
+  const runtimeImports = Array.from(
+    source.matchAll(/^[ \t]*import[ \t]+(['"])(@aceshooting\/lyra-ui\/components\/lr-[a-z0-9-]+\.js)\1/gmu),
+    (match) => match[2],
+  );
   assertRecipe(
     runtimeImports.includes('@aceshooting/lyra-ui/components/lr-input.js'),
     framework,

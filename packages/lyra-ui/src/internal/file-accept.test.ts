@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
-import { matchesAccept, mimeTypeFilter } from './file-accept.js';
+import { classifyFiles, matchesAccept, mimeTypeFilter } from './file-accept.js';
 
 const file = (name: string, type: string) => new File(['x'], name, { type });
 
@@ -103,4 +103,27 @@ it('matches by extension when a file reports a type that is not text', () => {
   const file = new File([''], 'a.png');
   Object.defineProperty(file, 'type', { value: 7 });
   expect([matchesAccept(file, '.png'), matchesAccept(file, 'image/jpeg')]).to.deep.equal([true, false]);
+});
+
+it('uses one size per file for admission and the remaining byte allowance', () => {
+  const retained = file('previous', 'text/plain');
+  const incoming = file('next', 'text/plain');
+  let previousReads = 0;
+  let nextReads = 0;
+  Object.defineProperty(retained, 'size', { get: () => ++previousReads === 1 ? 2 : 8 });
+  Object.defineProperty(incoming, 'size', { get: () => ++nextReads === 1 ? 3 : 9 });
+
+  const result = classifyFiles({ maxFileSize: 3, maxTotalSize: 5 }, [incoming], true, [retained]);
+  expect(result.files).to.have.length(1);
+  expect(result.remainingTotalSize).to.equal(0);
+  expect([previousReads, nextReads]).to.deep.equal([1, 1]);
+});
+
+it('checks file size before capacity and skips sizes for type rejections', () => {
+  const wrongType = file('a.csv', 'text/csv');
+  Object.defineProperty(wrongType, 'size', { get: () => { throw new Error('unexpected size read'); } });
+  const result = classifyFiles({ accept: '.txt', maxFileSize: 1 }, [
+    wrongType, new File(['xx'], 'big.txt'), file('small.txt', 'text/plain'),
+  ], true, [], false, undefined, 0);
+  expect(result.rejected.map(({ reason }) => reason)).to.deep.equal(['type', 'size', 'maxFiles']);
 });

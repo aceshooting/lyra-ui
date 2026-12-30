@@ -94,8 +94,8 @@ export function trackPosition(points: readonly LyraMapTrackPoint[], { time, inde
 }
 
 function trailCoordinate(longitude: number, latitude: number, previous: TrackCoordinate | undefined): TrackCoordinate {
-  // Keep successive trail vertices in the same world copy across the antimeridian.
-  return Object.freeze([!previous ? longitude : longitude + 360 * Math.round((previous[0] - longitude) / 360), latitude]);
+  // Match trackPosition at the 180° tie by choosing the western copy.
+  return Object.freeze([!previous ? longitude : longitude - 360 * Math.round((longitude - previous[0]) / 360), latitude]);
 }
 
 export function trackOverlay(points: readonly LyraMapTrackPoint[], index: number, position: [number, number],

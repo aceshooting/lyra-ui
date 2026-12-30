@@ -55,6 +55,7 @@ const slotForms = {
     ['a.ts', ['slot=${\'other\'}', '${ref(this.box)}']],
     ['a.vue', [':slot="\'other\'"', '#other', 'v-slot', ':slot.prop="\'other\'"', '.slot="\'other\'"']],
     ['a.html', ['[slot]="\'other\'"']],
+    ['a.html', ['data-template=prefix{slot}', 'data-template=prefix{...rest}']],
     ['a.svelte', ["slot={'other'}"]],
   ],
 };

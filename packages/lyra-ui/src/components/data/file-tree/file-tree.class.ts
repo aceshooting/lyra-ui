@@ -105,7 +105,7 @@ function normalizeFileTreeSnapshot(value: unknown): {
       stack.pop();
       continue;
     }
-    if (drafts.length >= MAX_FILE_TREE_NODES || inspected >= MAX_FILE_TREE_NODES) {
+    if (inspected >= MAX_FILE_TREE_NODES) {
       truncated = true;
       limitReached = true;
       break;
@@ -209,13 +209,17 @@ function baseName(path: string): string {
   return segments[segments.length - 1] ?? path;
 }
 
+function sourceDisplayName(node: FileTreeNode): string {
+  return node.name?.trim() ? node.name : node.path;
+}
+
 function isDirectory(node: FileTreeNode): boolean {
   return node.kind === 'directory' || node.children !== undefined || node.hasChildren === true;
 }
 
 /** True for a directory whose children haven't loaded yet (hasChildren, but no children array). */
 function isLazyUnloaded(node: FileTreeNode): boolean {
-  return isDirectory(node) && node.hasChildren === true && node.children === undefined;
+  return node.hasChildren === true && node.children === undefined;
 }
 
 /** Provider-owned immutable preorder used when treeSource is defined. */
@@ -367,7 +371,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     const status = hierarchyField(value, 'gitStatus');
     const additions = hierarchyField(value, 'additions');
     const deletions = hierarchyField(value, 'deletions');
-    const name = hierarchyText(hierarchyField(value, 'name'), baseName(path));
+    const rawName = hierarchyField(value, 'name');
+    const name = typeof rawName === 'string' ? hierarchyText(rawName) : baseName(path);
     const mimeType = hierarchyText(hierarchyField(value, 'mimeType'));
     if (name.length + mimeType.length > 65_536) throw new RangeError('Hierarchy display value exceeds its row budget');
     return Object.freeze({ path, name,
@@ -517,12 +522,13 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
 
   /** Source-row name: the display name followed by the visible diff summary and status labels. */
   private rowName(node: FileTreeNode): string {
-    return [node.name || node.path, this.rowDescription(node), ...this.rowBadges(node).map((badge) => badge.label)]
+    return [sourceDisplayName(node), this.rowDescription(node), ...this.rowBadges(node).map((badge) => badge.label)]
       .filter((text) => text?.trim())
       .join(' ');
   }
 
   private toTreeItem(node: FileTreeNode): LyraTreeNodeData {
+    const label = node.name ?? baseName(node.path);
     const badges = this.rowBadges(node);
     const description = this.rowDescription(node);
     let children: LyraTreeNodeData[] | undefined;
@@ -539,13 +545,13 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
     }
     return {
       id: node.path,
-      label: node.name ?? baseName(node.path),
+      label,
       selected: this.selectedPath === node.path,
       ...(lazy ? { lazy } : {}),
       children,
       badges: badges.length > 0 ? badges : undefined,
       description,
-      icon: isDirectory(node) ? undefined : this.fileIcon(node, node.name ?? baseName(node.path)),
+      icon: isDirectory(node) ? undefined : this.fileIcon(node, label),
     };
   }
 
@@ -556,7 +562,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   /** Source-row display: the same name, diff summary and status labels `rowName()` announces, as
    *  separate flex items, with each status letter named as an image by its localized label. */
   private sourceRowContent(node: FileTreeNode): TemplateResult {
-    const name = node.name || node.path;
+    const name = sourceDisplayName(node);
     const description = this.rowDescription(node);
     return html`${isDirectory(node) ? nothing : this.fileIcon(node, name)}<span>${bdi(name)}</span>${description ? html` <span>${bdi(description)}</span>` : nothing}${this.rowBadges(node).map(badge => {
       const label = normalizeLabel(badge.label);

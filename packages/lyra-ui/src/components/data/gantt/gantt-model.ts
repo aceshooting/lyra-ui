@@ -168,7 +168,7 @@ export function normalizeTasks(values: readonly unknown[], offset: ZoneOffset): 
       title: readOwnString(value, 'title') ?? '',
       order,
       parent: parent && parent !== id ? parent : undefined,
-      depth: 0,
+      depth: -1,
       children: [],
       ...readSpan(value, offset),
       ownProgress: typeof progress === 'number' ? finiteRange(progress, 0, 0, 1) : undefined,
@@ -198,42 +198,40 @@ export function normalizeTasks(values: readonly unknown[], offset: ZoneOffset): 
     }
     for (const entry of path) state.set(entry.id, 2);
   }
-  // Depths from each chain's root; a task deeper than the cap attaches to its ancestor one level
-  // above the cap, so the deepest rendered level is the cap.
-  const ordered = [...drafts.values()];
-  const depths = new Map<string, number>();
-  for (const draft of ordered) {
-    const chain: Draft[] = [];
-    let current: Draft | undefined = draft;
-    while (current && !depths.has(current.id)) {
-      chain.push(current);
-      current = current.parent === undefined ? undefined : drafts.get(current.parent);
-    }
-    let depth = current ? depths.get(current.id)! : -1;
-    for (let index = chain.length - 1; index >= 0; index -= 1) {
-      depth += 1;
-      depths.set(chain[index]!.id, depth);
-      chain[index]!.depth = depth;
-    }
-  }
+  // Set depths parent first. Once a parent is on the last level, its children
+  // become its siblings, even when the input lists the deepest descendant first.
+  const parentsFirst: Draft[] = [];
   let reRooted = 0;
-  for (const draft of ordered) {
-    if (draft.depth < GANTT_MAX_DEPTH) continue;
-    let ancestor = drafts.get(draft.parent!)!;
-    while (ancestor.depth >= GANTT_MAX_DEPTH - 1) ancestor = drafts.get(ancestor.parent!)!;
-    draft.parent = ancestor.id;
-    draft.depth = ancestor.depth + 1;
-    reRooted += 1;
+  for (const draft of drafts.values()) {
+    if (draft.depth >= 0) continue;
+    const chain: Draft[] = [];
+    let parent: Draft | undefined = draft;
+    while (parent && parent.depth < 0) {
+      chain.push(parent);
+      parent = parent.parent === undefined ? undefined : drafts.get(parent.parent);
+    }
+    for (let index = chain.length - 1; index >= 0; index--) {
+      const node = chain[index]!;
+      if (parent?.depth === GANTT_MAX_DEPTH - 1) {
+        node.parent = parent.parent;
+        node.depth = parent.depth;
+        reRooted++;
+      } else {
+        node.depth = parent ? parent.depth + 1 : 0;
+      }
+      parentsFirst.push(node);
+      parent = node;
+    }
   }
   const roots: string[] = [];
-  for (const draft of ordered) {
+  for (const draft of drafts.values()) {
     if (draft.parent === undefined) roots.push(draft.id);
     else drafts.get(draft.parent)!.children.push(draft.id);
   }
-  // Roll-ups, deepest first: a summary without its own dates spans its scheduled children;
+  // Roll-ups, children first: a summary without its own dates spans its scheduled children;
   // progress without its own value is weighted by leaf duration (milestones weigh nothing).
   const weights = new Map<string, { weight: number; done: number; count: number; sum: number }>();
-  for (const draft of [...ordered].sort((a, b) => b.depth - a.depth)) {
+  for (const draft of parentsFirst.reverse()) {
     if (draft.children.length) {
       const own = draft.start !== undefined && !draft.milestone;
       let start = Infinity;
@@ -273,7 +271,7 @@ export function normalizeTasks(values: readonly unknown[], offset: ZoneOffset): 
   const nodes = new Map<string, GanttNode>();
   let min: number | undefined;
   let max: number | undefined;
-  for (const draft of ordered) {
+  for (const draft of drafts.values()) {
     delete draft.ownProgress;
     nodes.set(draft.id, Object.freeze({ ...draft, rebindKey: `id:${draft.id}`, children: Object.freeze(draft.children) }));
     if (draft.start !== undefined) {

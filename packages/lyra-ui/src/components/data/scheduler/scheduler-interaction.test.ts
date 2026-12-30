@@ -84,6 +84,19 @@ describe('<lr-scheduler> collapsed layout', () => {
     expect(selected).to.have.length(0);
   });
 
+  it('shows the moved continuation when a later segment is picked up in a narrow week', async () => {
+    const el = await mount([{ id: 'night', title: 'Night', date: '2026-03-10T22:00', end: '2026-03-11T04:00' }],
+      { editable: true, width: '320px' });
+    await waitUntil(() => root(el).querySelector('[part~="day-header"]')!.hasAttribute('aria-pressed'));
+    await focusByKeyboard(tabStops(el, '[data-event-key]')[0]!);
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    const stop = tabStops(el, '[data-event-key]')[0]!;
+    expect([stop.dataset['dayIndex'], stop.dataset['preview'], visible(stop), root(el).activeElement === stop])
+      .to.deep.equal(['3', 'true', true, true]);
+  });
+
   it('exposes aria-pressed on the day headers only while collapsed', async () => {
     const wide = await mount();
     expect(root(wide).querySelector('[part~="day-header"]')!.hasAttribute('aria-pressed')).to.equal(false);
@@ -133,6 +146,44 @@ describe('<lr-scheduler> change details and data changes', () => {
     const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
     expect(detail.allDay).to.equal(true);
     expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-12', '2026-03-14']);
+  });
+
+  for (const [from, to] of [['standup', 'offsite'], ['offsite', 'standup']] as const) {
+    it(`abandons a drop when ${from} changes between timed and all-day before render`, async () => {
+      const el = await mount(EVENTS, { editable: true });
+      const requests = countEvents(el, ['lr-event-move-request', 'lr-event-resize-request']);
+      await focusByKeyboard(eventButton(el, from));
+      await sendKeys({ press: 'Space' });
+      await sendKeys({ press: 'ArrowRight' });
+      const button = eventButton(el, from);
+      expect(button.dataset['preview']).to.equal('true');
+      el.events = [{ ...EVENTS.find(item => item.id === to)!, id: from }];
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await el.updateComplete;
+      expect(requests).to.have.length(0);
+      expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
+    });
+  }
+
+  it('drops a drag relative to a new placement supplied just before pointerup', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move-request']);
+    const start = point(el, 3, 14 * 60 + 10);
+    const target = point(el, 3, 15 * 60 + 10);
+    pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
+    pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
+    await el.updateComplete;
+    const button = eventButton(el, 'thu');
+    const fresh = { ...EVENTS[2]!, date: '2026-03-12T10:00', end: '2026-03-12T11:00' };
+    el.events = [fresh];
+    pointer(button, 'pointerup', target.x, target.y);
+    expect(requests).to.have.length(1);
+    const { detail } = requests[0] as CustomEvent<SchedulerChangeDetail>;
+    expect(detail.event).to.equal(fresh);
+    expect(detail.previousStart.toISOString()).to.equal('2026-03-12T10:00:00.000Z');
+    expect(detail.start.toISOString()).to.equal('2026-03-12T11:00:00.000Z');
+    await el.updateComplete;
+    expect(eventButton(el, 'thu').dataset['pending']).to.equal('true');
   });
 
   it('abandons a pick-up whose event disappears from new data', async () => {

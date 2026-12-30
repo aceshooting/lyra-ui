@@ -1052,6 +1052,55 @@ it("cancel() leaves the target reverted, not re-frozen on the first keyframe by 
   expect(getComputedStyle(target).opacity).to.equal("1");
 });
 
+it('uses the new forward rate when restarting a canceled infinite animation in the same update', async () => {
+  const el = await fixture<LyraAnimation>(html`
+    <lr-animation name="fade-in" play ignore-reduced-motion><p>content</p></lr-animation>
+  `);
+  const animation = firstAnimation(el.querySelector('p')!);
+  const canceled = oneEvent(el, 'lr-cancel');
+  el.cancel();
+  await canceled;
+  el.playbackRate = -1;
+  await el.updateComplete;
+  expect([animation.playState, animation.playbackRate]).to.deep.equal(['idle', -1]);
+
+  const rates: number[] = [];
+  el.addEventListener('lr-start', () => rates.push(animation.playbackRate));
+  el.playbackRate = 1;
+  el.start();
+  await el.updateComplete;
+  expect(rates).to.deep.equal([1]);
+  expect([el.play, animation.playState]).to.deep.equal([true, 'running']);
+});
+
+it('replays the same animation after cancellation and honors a fresh cancel on restart', async () => {
+  const el = await fixture<LyraAnimation>(html`
+    <lr-animation name="fade-in" play ignore-reduced-motion><p>content</p></lr-animation>
+  `);
+  const animation = firstAnimation(el.querySelector('p')!);
+  const canceled = oneEvent(el, 'lr-cancel');
+  el.cancel();
+  await canceled;
+  await el.updateComplete;
+  expect(animation.playState).to.equal('idle');
+
+  let starts = 0;
+  el.addEventListener('lr-start', () => starts++);
+  el.start();
+  await el.updateComplete;
+  expect([starts, animation.playState]).to.deep.equal([1, 'running']);
+
+  const stopped = oneEvent(el, 'lr-cancel');
+  el.cancel();
+  await stopped;
+  el.addEventListener('lr-start', () => el.cancel(), { once: true });
+  const vetoed = oneEvent(el, 'lr-cancel');
+  el.start();
+  await vetoed;
+  await el.updateComplete;
+  expect([starts, animation.playState, el.play]).to.deep.equal([2, 'idle', false]);
+});
+
 it("finish() forwards to the underlying Animation, whose native finish event surfaces as lr-finish and resets `play`", async () => {
   const el = (await fixture(html`
     <lr-animation name="fade-in" iterations="1">
@@ -1439,6 +1488,33 @@ it("play-on-visible: observes the slotted target and starts playback once it int
       latest.disconnected,
       "a single-shot observer disconnects itself after the first intersect"
     ).to.be.true;
+  } finally {
+    io.restore();
+  }
+});
+
+it('observes once per target and ignores a second child after the first intersection', async () => {
+  const io = stubIntersectionObserver();
+  try {
+    const el = await fixture<LyraAnimation>(html`
+      <lr-animation name="fade-in" play-on-visible ignore-reduced-motion><p>content</p></lr-animation>
+    `);
+    await aTimeout(0);
+    const observer = io.instances.at(-1)!;
+    observer.callback([{ isIntersecting: true } as IntersectionObserverEntry], observer as unknown as IntersectionObserver);
+    await el.updateComplete;
+    el.pause();
+    await el.updateComplete;
+    expect(observer.disconnected).to.equal(true);
+
+    el.append(document.createElement('span'));
+    await aTimeout(0);
+    expect(io.observedTargets.length).to.equal(1);
+
+    const replacement = document.createElement('div');
+    el.replaceChildren(replacement);
+    await aTimeout(0);
+    expect([io.observedTargets.length, io.observedTargets.at(-1) === replacement]).to.deep.equal([2, true]);
   } finally {
     io.restore();
   }

@@ -597,7 +597,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         this.filteredRecords.push(record);
         appendedMatches += 1;
       }
-      overrun ||= performance.now() > deadline;
+      overrun ||= deadline !== Infinity && performance.now() > deadline;
     }
 
     const excess = this.retainedCount - cap;
@@ -688,10 +688,18 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   /** Serializes the currently filtered log entries into newline-delimited JSON (JSONL). */
   exportJsonl(): string {
-    // A cap or filter set since the last update counts here, and is applied only by that update.
-    return exportRecordsToJsonl(this.retainedCount === this.admittedCount && !this.filterChanged
-      ? this.filteredRecords.slice(this.filteredHead)
-      : this.selectRecords(new Set(normalizeLogLevels(this.levels)), this.nextMatcher(), this.records.length - this.admittedCount)[0]);
+    const [records, head] = this.recordsForExport();
+    return exportRecordsToJsonl(records, head);
+  }
+
+  private recordsForExport(): readonly [readonly NormalizedLogRecord[], number] {
+    // Read pending cap and filter changes without updating the rendered rows.
+    const count = this.admittedCount;
+    if (this.retainedCount === count && !this.filterChanged) return [this.filteredRecords, this.filteredHead];
+    const [records] = this.selectRecords(
+      new Set(normalizeLogLevels(this.levels)), this.nextMatcher(), this.records.length - count,
+    );
+    return [records, 0];
   }
 
   override disconnectedCallback(): void {
@@ -870,7 +878,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     for (let index = narrowed ? this.filteredHead : head; index < source.length; index += 1) {
       const record = source[index]!;
       if (matchesLogRecord(record, levels, matcher)) next.push(record);
-      if (performance.now() > deadline) return this.selectRecords(levels, literalFallbackMatcher(matcher.query), head);
+      if (deadline !== Infinity && performance.now() > deadline) {
+        return this.selectRecords(levels, literalFallbackMatcher(matcher.query), head);
+      }
     }
     return [next, matcher];
   }
@@ -1046,10 +1056,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private readonly onExportClick = (): void => {
     if (this.withoutExport) return;
-    const content = this.exportJsonl();
+    const [records, head] = this.recordsForExport();
+    const content = exportRecordsToJsonl(records, head);
     const detail: LyraLogExportDetail = {
       format: 'jsonl',
-      count: this.filteredCount,
+      count: records.length - head,
       content,
     };
     const event = this.emit('lr-export-request', detail, { cancelable: true });

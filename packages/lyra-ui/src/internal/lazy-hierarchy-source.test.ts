@@ -95,6 +95,15 @@ describe('HierarchySourceRuntimeGate', () => {
     expect(attempts).to.equal(2);
   });
 
+  it('settles a failed registration even if the diagnostic cannot read the error', async () => {
+    const failure = Object.defineProperty(new Error(), 'message', { get() { throw new Error('unreadable'); } });
+    const gate = new HierarchySourceRuntimeGate(gateHost(), () => Promise.reject(failure));
+    const calls = await captureConsoleWarnings(async () => {
+      expect(await gate.ensure(() => true)).to.equal(undefined);
+    });
+    expect(calls).to.have.length(1);
+  });
+
   it('gates reveal() on the runtime resolved by ensure(), skipping disconnected, adopted, unbound and failed loads', async () => {
     const unboundHost = gateHost();
     let loads = 0;

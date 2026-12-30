@@ -219,6 +219,29 @@ export function validatePackageBudgets(budgets) {
   return budgets;
 }
 
+function checkDevelopmentFiles(paths, findings, packageName) {
+  let maps = 0, sources = 0, fixtures = 0, tests = 0, stories = 0;
+  for (const file of paths) {
+    if (file.endsWith('.map')) maps++;
+    if (file.startsWith('src/')) sources++;
+    // Both live starter templates intentionally include their smoke test.
+    if (TEST_PATH.test(file) && !(packageName === '@aceshooting/lyra-live' &&
+        (file === 'bin/templates/browser-smoke/tests/smoke.spec.ts' ||
+         file === 'bin/templates/scripted-smoke/tests/smoke.spec.ts'))) tests++;
+    if (STORY_PATH.test(file)) stories++;
+    if (!FIXTURE_PATH.test(file)) continue;
+    // The CLI examples and the live protocol corpus are published inputs.
+    if (packageName === '@aceshooting/lyra-gen' && REQUIRED_GEN_FILES.includes(file)) continue;
+    if (packageName === '@aceshooting/lyra-live' && file.startsWith('protocol/fixtures/')) continue;
+    fixtures++;
+  }
+  if (maps) findings.push(`published tarball contains ${maps} source map(s)`);
+  if (sources) findings.push(`published tarball contains ${sources} source file(s)`);
+  if (fixtures) findings.push(`published tarball contains ${fixtures} build-only fixture path(s)`);
+  if (tests) findings.push(`published tarball contains ${tests} test path(s)`);
+  if (stories) findings.push(`published tarball contains ${stories} story path(s)`);
+}
+
 export function packageBudgetFindings(metrics, budgets) {
   validatePackageBudgets(budgets);
   const findings = [];
@@ -250,26 +273,7 @@ export function packageBudgetFindings(metrics, budgets) {
       );
     }
   }
-  const maps = packagePaths.filter((file) => /(?:\.js|\.d\.ts)\.map$/.test(file));
-  if (maps.length > 0) {
-    findings.push(`published tarball contains ${maps.length} dangling JavaScript/declaration map(s)`);
-  }
-  const sources = packagePaths.filter((file) => /^src\/.*\.(?:[cm]?ts|tsx)$/.test(file));
-  if (sources.length > 0) {
-    findings.push(`published tarball contains ${sources.length} unnecessary TypeScript source file(s)`);
-  }
-  const fixtures = packagePaths.filter((file) => FIXTURE_PATH.test(file));
-  if (fixtures.length > 0) {
-    findings.push(`published tarball contains ${fixtures.length} build-only fixture path(s)`);
-  }
-  const tests = packagePaths.filter((file) => TEST_PATH.test(file));
-  if (tests.length > 0) {
-    findings.push(`published tarball contains ${tests.length} test path(s)`);
-  }
-  const stories = packagePaths.filter((file) => STORY_PATH.test(file));
-  if (stories.length > 0) {
-    findings.push(`published tarball contains ${stories.length} story path(s)`);
-  }
+  checkDevelopmentFiles(packagePaths, findings);
   return findings;
 }
 
@@ -293,8 +297,7 @@ export function companionBudgetFindings(metrics, packageName, budgets) {
       findings.push(`${metric} ${metrics[metric].toLocaleString('en')} exceeds hard budget ${maximum[metric].toLocaleString('en')}`);
     }
   }
-  const stray = [...packagePaths].filter((file) => /(?:\.map$|^src\/|(?:^|\/)[^/]*\.test\.[^/]+$)/u.test(file));
-  if (stray.length > 0) findings.push(`published tarball contains ${stray.length} source map, source or test file(s)`);
+  checkDevelopmentFiles(packagePaths, findings, packageName);
   return findings;
 }
 

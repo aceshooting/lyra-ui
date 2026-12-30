@@ -889,6 +889,8 @@ describe('lr-csv-viewer', () => {
             range: 'A2',
           })
         ).to.be.false;
+        expect(await el.scrollToAnchor({ kind: 'cell-range', range: "'Other sheet'!A1" })).to.be.false;
+        expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'A1' })).to.be.true;
       } finally {
         restore();
       }

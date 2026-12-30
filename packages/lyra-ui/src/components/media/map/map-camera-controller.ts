@@ -587,7 +587,7 @@ export class MapCameraController {
   fitToData(options: LyraMapFitBoundsOptions = {}): boolean {
     const { model } = this.session;
     const extent = emptyExtent();
-    for (const marker of model.canonicalMarkers) extendExtent(extent, marker.lngLat[0], marker.lngLat[1]);
+    for (const marker of model.canonicalMarkers) extendExtent(extent, wrapLongitude(marker.lngLat[0]), marker.lngLat[1]);
     const extendGeoJson = loadedLayerEngine()?.extendExtentWithGeoJson;
     if (extendGeoJson) {
       for (const layer of model.canonicalDataLayers) extendGeoJson(extent, layer.geojson);

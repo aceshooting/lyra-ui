@@ -566,6 +566,20 @@ describe('chat viewport: scrolling to a place', () => {
     expect(el.follow).to.equal(true);
   });
 
+  it('checks array keys at most once for a missing numeric message id', async () => {
+    const { el, list } = await virtual();
+    let calls = 0;
+    list.keyFunction = (_, index) => {
+      calls++;
+      return index;
+    };
+    await list.updateComplete;
+    calls = 0;
+    expect(el.scrollToMessage('999')).to.equal(false);
+    expect(calls).to.be.at.most(list.items.length);
+    expect(el.scrollToMessage('50', auto)).to.equal(true);
+  });
+
   it('works on the rows of a virtual list, rendered or not', async () => {
     const { el, list, view } = await virtual();
     el.scrollToTop(auto);

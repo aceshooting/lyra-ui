@@ -408,6 +408,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   private animationTarget?: Element;
   private hasStarted = false;
   private visibilityObserver?: IntersectionObserver;
+  private visibilityTarget?: Element;
   private stopMotionWatch?: () => void;
   private lastTextDirection?: 'ltr' | 'rtl';
   /** The current animation was built for reduced motion, so playing it snaps to the end. */
@@ -522,12 +523,14 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
         this.lastTextDirection !== textDirection;
       this.lastTextDirection = textDirection;
     }
-    if (REBUILD_KEYS.some((key) => changed.has(key)) || textDirectionChanged)
+    if (REBUILD_KEYS.some((key) => changed.has(key)) || textDirectionChanged) {
       this.createAnimation();
-    else if (changed.has('play')) this.applyPlayState();
-    if (changed.has('playbackRate') && this.animation)
-      this.animation.playbackRate = this.safePlaybackRate;
+    } else if (this.animation) {
+      if (changed.has('playbackRate')) this.animation.playbackRate = this.safePlaybackRate;
+      if (changed.has('play')) this.applyPlayState();
+    }
     if (VISIBILITY_KEYS.some((key) => changed.has(key))) {
+      this.disconnectVisibilityObserver();
       this.scheduleAfterUpdate(this.syncVisibilityObserver, 'visibility');
     }
   }
@@ -575,10 +578,12 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   }
 
   private syncVisibilityObserver = (): void => {
+    const target = this.isConnected && this.playOnVisible ? this.currentTarget() : undefined;
+    // Keep the target after a one-shot intersection. An unrelated slot change must not replay it.
+    if (target === this.visibilityTarget) return;
     this.disconnectVisibilityObserver();
-    if (!this.isConnected || !this.playOnVisible) return;
-    const target = this.currentTarget();
     if (!target) return;
+    this.visibilityTarget = target;
     const owner = this.ownerDocument.defaultView;
     const Observer = owner?.IntersectionObserver;
     if (!owner || !Observer) {
@@ -646,6 +651,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   private disconnectVisibilityObserver(): void {
     this.visibilityObserver?.disconnect();
     this.visibilityObserver = undefined;
+    this.visibilityTarget = undefined;
   }
 
   // Listeners are removed before `.cancel()` is called, not after. This
@@ -743,57 +749,35 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     this.animation.playbackRate = this.safePlaybackRate;
     this.animation.addEventListener('cancel', this.onAnimationCancel);
     this.animation.addEventListener('finish', this.onAnimationFinish);
-    if (this.play) {
-      const animation = this.animation;
+    this.applyPlayState(true);
+  };
+
+  private applyPlayState(created = false): void {
+    const animation = this.animation;
+    if (!animation) return;
+    if (!this.play) {
+      // Pausing an idle timeline would undo cancel() and freeze the target on its first frame.
+      if (animation.playState !== 'idle') animation.pause();
+      return;
+    }
+    if (!this.hasStarted) {
+      // Re-arm a canceled timeline before dispatch so a listener can cancel this start too.
+      if (animation.playState === 'idle') {
+        // An infinite timeline has no end from which to start in reverse.
+        if (animation.playbackRate < 0 && animation.effect?.getComputedTiming().endTime === Infinity) {
+          this.play = false;
+          return;
+        }
+        animation.pause();
+      }
       this.hasStarted = true;
       this.emit('lr-start', null);
-      // An lr-start listener may cancel, pause, rebuild or detach; its decision stands.
-      if (!this.startStillWanted(animation)) return;
-      if (this.instantFinish) finishInstantly(animation);
-    } else {
-      this.animation.pause();
+      if (!this.isConnected || this.animation !== animation || !this.play || animation.playState === 'idle') return;
     }
-  };
-
-  // Guards against double-emitting lr-start when both a rebuild-triggering
-  // property and `play` change in the same update batch (e.g. the element's
-  // very first update, where every property is "changed"): createAnimation()
-  // already handles the emit and sets hasStarted in that case, so this path
-  // (only reached when a rebuild did NOT also happen) never runs redundantly
-  // for that same transition.
-  private applyPlayState = (): void => {
-    if (!this.animation) return;
-    if (this.play) {
-      const animation = this.animation;
-      if (!this.hasStarted) {
-        this.hasStarted = true;
-        this.emit('lr-start', null);
-        // An lr-start listener may cancel, pause, rebuild or detach; its decision stands.
-        if (!this.startStillWanted(animation)) return;
-      }
-      // A replay started by an `lr-finish` listener reaches a still finished animation. Pausing
-      // leaves that state, without which an instant snap or a zero duration fires no second finish.
-      if (animation.playState === 'finished') animation.pause();
-      // Built for reduced motion: a later start snaps to the end exactly like a playing mount.
-      if (this.instantFinish) finishInstantly(animation);
-      else animation.play();
-    } else if (this.animation.playState !== 'idle') {
-      // An idle (canceled) animation is already "not playing", and pause() is not a no-op for it:
-      // per the Web Animations API, pausing an idle animation with a non-negative playback rate
-      // seeks it to time zero and un-cancels it into 'paused', re-applying the effect's first
-      // keyframe. Since the public cancel() deliberately lets the native `cancel` event through,
-      // and that handler sets `play = false`, this branch would otherwise resurrect every
-      // canceled animation on the very next update -- freezing the target on keyframe zero
-      // instead of reverting it. `finished` needs no such guard: its currentTime is already
-      // resolved, so pause() there really is inert.
-      this.animation.pause();
-    }
-  };
-
-  /** Whether playback should still begin after `lr-start` listeners ran. A canceled animation
-   *  stays canceled: playing it would undo the listener's `cancel()`. */
-  private startStillWanted(animation: Animation): boolean {
-    return this.isConnected && this.animation === animation && this.play && animation.playState !== 'idle';
+    // A replay from lr-finish needs to leave the finished state to fire a second instant finish.
+    if (!created && animation.playState === 'finished') animation.pause();
+    if (this.instantFinish) finishInstantly(animation);
+    else if (!created) animation.play();
   }
 
   private onAnimationFinish = (): void => {

@@ -98,6 +98,24 @@ it('adopts a late target and transfers owned decorations when for changes', asyn
   expect(second.decorations).to.deep.equal({ fetch: { status: 'running' } });
 });
 
+it('leaves a renamed canvas alone before its target observer runs', async () => {
+  const host = await fixture<HTMLElement>(html`<div>
+    <lr-flow-canvas id="first-flow" .nodes=${nodes}></lr-flow-canvas>
+    <lr-flow-run-status for="first-flow" .decorations=${{ fetch: { status: 'running' } }}></lr-flow-run-status>
+  </div>`);
+  const canvas = host.querySelector('lr-flow-canvas')!;
+  const status = host.querySelector('lr-flow-run-status')!;
+  await status.updateComplete;
+  expect(canvas.decorations?.['fetch']?.status).to.equal('running');
+  status.decorations = { fetch: { status: 'success' } };
+  canvas.id = 'renamed-flow';
+  canvas.decorations = { fetch: { status: 'error' } };
+  await status.updateComplete;
+  await canvas.updateComplete;
+  expect(canvas.decorations?.['fetch']?.status).to.equal('error');
+  expect(status.shadowRoot!.querySelector('[part="live-region"]')!.textContent).to.equal('fetch: Success');
+});
+
 it('adopts a same-id replacement target and releases the removed canvas', async () => {
   const host = (await fixture(html`<div>
     <lr-flow-canvas id="target"></lr-flow-canvas>

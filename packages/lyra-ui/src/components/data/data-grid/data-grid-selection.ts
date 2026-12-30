@@ -2,7 +2,6 @@ import type { DataGridKey } from './data-grid-types.js';
 import {
   DATA_GRID_TREE_DEPTH_LIMIT,
   freezeSnapshot,
-  typedKey,
   sameKeySet,
   arrayHasKey,
   type DataDisplayRow,
@@ -78,61 +77,33 @@ export class DataGridSelection<Row> {
     row: Row;
     key: DataGridKey;
   }> {
+    const rows = this.model.pageRows;
     const result: Array<{ row: Row; key: DataGridKey }> = [];
-    if (!this.host.childRows) {
-      const rows = this.model.pageRows;
+    if (this.host.childRows) {
+      this.#visitSelectable(rows, 0, (key, row) => result.push({ row, key }));
+    } else {
       const limit = Math.min(rows.length, this.services.rowLimit);
       for (let index = 0; index < limit; index += 1) {
         const row = rows[index]!;
-        const key = this.model.keyForRow(row);
-        if (this.canSelect(row)) result.push({ row, key });
-      }
-      return result;
-    }
-    const visited = new Set<unknown>();
-    const stack = [...this.model.pageRows]
-      .reverse()
-      .map((row) => ({ row, depth: 0 }));
-    let inspected = 0;
-    while (stack.length > 0 && inspected < this.services.rowLimit) {
-      const current = stack.pop()!;
-      const trackIdentity =
-        (typeof current.row === 'object' && current.row !== null) ||
-        typeof current.row === 'function';
-      if (trackIdentity && visited.has(current.row)) continue;
-      if (trackIdentity) visited.add(current.row);
-      inspected += 1;
-      const key = this.model.keyForRow(current.row);
-      if (this.canSelect(current.row))
-        result.push({ row: current.row, key });
-      if (current.depth >= DATA_GRID_TREE_DEPTH_LIMIT) continue;
-      const children = this.model.canonicalMembers(this.model.childrenFor(current.row));
-      for (
-        let childIndex = children.length - 1;
-        childIndex >= 0;
-        childIndex -= 1
-      ) {
-        const child = children[childIndex]!;
-        stack.push({ row: child, depth: current.depth + 1 });
+        if (this.canSelect(row)) result.push({ row, key: this.model.keyForRow(row) });
       }
     }
     return result;
   }
 
-  #descendantRows(row: Row): Row[] {
-    const result: Row[] = [];
-    const visited = new Set<unknown>();
-    const stack = this.model.canonicalMembers(this.model.childrenFor(row))
-      .reverse()
-      .map((child) => ({ row: child, depth: 1 }));
-    while (stack.length > 0 && result.length < this.services.rowLimit) {
+  #visitDescendants(row: Row, visit: (key: DataGridKey) => void): void {
+    this.#visitSelectable(this.model.canonicalMembers(this.model.childrenFor(row)), 1, visit);
+  }
+
+  /** Traverse canonical rows once, preserving source order even for shared or cyclic children. */
+  #visitSelectable(roots: readonly Row[], depth: number, visit: (key: DataGridKey, row: Row) => void): void {
+    const visited = new Set<Row>();
+    const stack = roots.map(row => ({ row, depth })).reverse();
+    while (stack.length > 0 && visited.size < this.services.rowLimit) {
       const current = stack.pop()!;
-      const trackIdentity =
-        (typeof current.row === 'object' && current.row !== null) ||
-        typeof current.row === 'function';
-      if (trackIdentity && visited.has(current.row)) continue;
-      if (trackIdentity) visited.add(current.row);
-      result.push(current.row);
+      if (visited.has(current.row)) continue;
+      visited.add(current.row);
+      if (this.canSelect(current.row)) visit(this.model.keyForRow(current.row), current.row);
       if (current.depth >= DATA_GRID_TREE_DEPTH_LIMIT) continue;
       const children = this.model.canonicalMembers(this.model.childrenFor(current.row));
       for (let index = children.length - 1; index >= 0; index -= 1) {
@@ -140,7 +111,6 @@ export class DataGridSelection<Row> {
         stack.push({ row: child, depth: current.depth + 1 });
       }
     }
-    return result;
   }
 
   setRowSelected(
@@ -180,37 +150,31 @@ export class DataGridSelection<Row> {
         }
       }
     }
-    const descendants =
-      this.host.selectionMode === 'multiple' && this.host.childRows !== null
-        ? affected
-            .flatMap((candidate) => this.#descendantRows(candidate.row))
-            .filter((row) => this.canSelect(row))
-        : [];
-    const keys = [
-      ...affected.map((candidate) => candidate.key),
-      ...descendants.map((row) => this.model.keyForRow(row)),
-    ];
     // Remove affected keys in one pass. When selecting, append them in last-occurrence order.
-    const ordered = new Map<string, DataGridKey>();
-    for (const key of keys) {
-      const typed = typedKey(key);
-      ordered.delete(typed);
-      ordered.set(typed, key);
+    const ordered = new Map<DataGridKey, DataGridKey>();
+    const include = (key: DataGridKey): void => {
+      ordered.delete(key);
+      ordered.set(key, key);
+    };
+    for (const candidate of affected) include(candidate.key);
+    if (this.host.selectionMode === 'multiple' && this.host.childRows) {
+      for (const candidate of affected) this.#visitDescendants(candidate.row, include);
     }
-    const next =
-      this.host.selectionMode === 'single'
-        ? []
-        : this.host.selectedKeys.filter((candidate) => !ordered.has(typedKey(candidate)));
+    const next = this.host.selectionMode === 'single'
+      ? []
+      : this.host.selectedKeys.filter(key => !ordered.has(key));
     if (selected) next.push(...ordered.values());
     if (this.#commitSelection(next)) this.lastSelectedKey = item.key;
   }
 
   selectCurrentPage(selected: boolean): void {
-    const pageKeys = this.pageSelection.map((item) => item.key);
-    const pageKeySet = new Set(pageKeys.map(typedKey));
-    let next = this.host.selectedKeys.filter((key) => !pageKeySet.has(typedKey(key)));
-    if (selected) next = [...next, ...pageKeys];
-    this.#commitSelection(next);
+    this.#selectKeys(this.pageSelection.map(item => item.key), selected);
+  }
+
+  #selectKeys(keys: DataGridKey[], selected: boolean): void {
+    const affected = new Set(keys);
+    const retained = this.host.selectedKeys.filter(key => !affected.has(key));
+    this.#commitSelection(selected ? [...retained, ...keys] : retained);
   }
 
   #commitSelection(next: DataGridKey[]): boolean {
@@ -285,16 +249,15 @@ export class DataGridSelection<Row> {
     indeterminate: boolean;
   } {
     const own = arrayHasKey(this.host.selectedKeys, item.key);
-    if (this.host.selectionMode !== 'multiple')
+    if (!this.host.childRows || this.host.selectionMode !== 'multiple')
       return { checked: own, indeterminate: false };
-    const descendants = this.#descendantRows(item.row).filter((row) =>
-      this.canSelect(row)
-    );
-    if (descendants.length === 0) return { checked: own, indeterminate: false };
-    const selected = descendants.filter((row) =>
-      arrayHasKey(this.host.selectedKeys, this.model.keyForRow(row))
-    ).length;
-    const checked = own && selected === descendants.length;
+    let count = 0;
+    let selected = 0;
+    this.#visitDescendants(item.row, key => {
+      count += 1;
+      if (arrayHasKey(this.host.selectedKeys, key)) selected += 1;
+    });
+    const checked = own && selected === count;
     return {
       checked,
       indeterminate: !checked && (own || selected > 0),
@@ -345,10 +308,6 @@ export class DataGridSelection<Row> {
     selected: boolean
   ): void {
     const eligible = group.rows.filter((row) => this.canSelect(row));
-    const groupKeys = eligible.map((row) => this.model.keyForRow(row));
-    const groupKeySet = new Set(groupKeys.map(typedKey));
-    let next = this.host.selectedKeys.filter((key) => !groupKeySet.has(typedKey(key)));
-    if (selected) next = [...next, ...groupKeys];
-    this.#commitSelection(next);
+    this.#selectKeys(eligible.map(row => this.model.keyForRow(row)), selected);
   }
 }

@@ -2,7 +2,7 @@ import type { ReactiveControllerHost } from 'lit';
 import { sharedBrowserRegistry } from './browser-registry.js';
 import { missingInScope, isDefinedForRoot, registryForRoot, scopeOf, warnMissingInPlainScope, type LyraDefinitionRoot } from './definition-registry.js';
 import { tag } from './prefix.js';
-import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
+import { DEV_DIAGNOSTICS, devWarn, diagnosticText } from './dev-warning.js';
 
 /** Registration imports keyed by unprefixed child tag name (`'select'`, `'date-input'`). */
 export type LazyChildLoaders = Readonly<Record<string, () => Promise<unknown>>>;
@@ -121,7 +121,7 @@ export function loadLazyChildren(
       .then(() => true, (error: unknown) => {
         state.remaining.set(name, load);
         state.selector = undefined;
-        if (DEV_DIAGNOSTICS) devWarn(`Lyra: <${tag(name)}> could not be registered; it is retried when its host next updates. ${String(error)}`);
+        if (DEV_DIAGNOSTICS) devWarn(`Lyra: <${tag(name)}> could not be registered; it is retried when its host next updates. ${diagnosticText(error)}`);
         return false;
       })
       .finally(() => {

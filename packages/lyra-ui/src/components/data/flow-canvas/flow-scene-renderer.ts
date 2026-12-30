@@ -99,10 +99,7 @@ export function renderFlowEdges(options: FlowEdgesRenderOptions): SVGTemplateRes
   const selectedEdges = new Set(selectedEdgeIds);
   const ownerWindow = host.ownerDocument?.defaultView;
   const reducedMotion = !ownerWindow || prefersReducedMotion(host);
-  const counterMirrorLabels =
-    orientation === 'horizontal' &&
-    renderedEdges.some((edge) => normalizeLabel(edge.label) !== undefined) &&
-    effectiveDirection === 'rtl';
+  const counterMirrorLabels = orientation === 'horizontal' && effectiveDirection === 'rtl';
 
   return svg`${repeat(
     renderedEdges,
@@ -137,14 +134,14 @@ export function renderFlowEdges(options: FlowEdgesRenderOptions): SVGTemplateRes
           const targetPt = flowHandlePoint(targetResolved, 'input', edge.targetHandle ?? 'in', orientation);
           const midX = (sourcePt.x + targetPt.x) / 2;
           const midY = (sourcePt.y + targetPt.y) / 2;
-          const labelWidth = flowEdgeLabelWidth(midX, midY, sourceResolved, targetResolved);
+          const label = normalizeLabel(edge.label);
+          const labelWidth = label === undefined ? 0 : flowEdgeLabelWidth(midX, midY, sourceResolved, targetResolved);
           const index = edgeIndex.get(edge.id) ?? 0;
           const active = activeIndex === index;
           const selected = selectedEdges.has(edge.id);
           const path = flowEdgePath(sourcePt, targetPt, orientation);
           const status = flowDecorationOf(decorations, edge.id)?.status;
           const tone = status ? flowStatusTone(status) : edge.tone ?? 'neutral';
-          const label = normalizeLabel(edge.label);
           const activate = (e: MouseEvent): void => {
             if (isCurrent()) onEdgeActivate(edge, e.ctrlKey || e.metaKey);
           };

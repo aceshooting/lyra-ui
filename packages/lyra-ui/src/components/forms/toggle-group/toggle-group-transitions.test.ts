@@ -43,6 +43,45 @@ describe('lr-toggle-group transitions', () => {
     expect([...group.value]).to.deep.equal(['x']);
   });
 
+  it('commits only the new choice when a rendered toggle moves in and is clicked before reconciliation', async () => {
+    const group = await mount('single');
+    group.value = ['a'];
+    const moved = await fixture<LyraToggle>(html`<lr-toggle value="d">D</lr-toggle>`);
+    const changes: string[][] = [];
+    group.addEventListener('lr-change', event => changes.push([...event.detail.value]));
+    group.append(moved);
+    moved.click();
+    expect(changes).to.deep.equal([['d']]);
+    await moved.updateComplete;
+    expect([...group.value]).to.deep.equal(['d']);
+  });
+
+  it('honours a pressed write immediately after insertion and drops the older pending value', async () => {
+    const group = await mount('single');
+    group.value = ['late'];
+    const added = document.createElement('lr-toggle') as LyraToggle;
+    added.value = 'd';
+    added.textContent = 'D';
+    group.append(added);
+    added.pressed = true;
+    togglesOf(group)[0]!.value = 'late';
+    await added.updateComplete;
+    expect([...group.value]).to.deep.equal(['d']);
+  });
+
+  it('restores group ownership after a toggle moves out and back before reconciliation', async () => {
+    const group = await mount();
+    const moved = togglesOf(group)[0]!;
+    group.after(moved);
+    expect(moved.getToolbarActions().length).to.equal(1);
+    group.append(moved);
+    await moved.updateComplete;
+    expect(moved.getToolbarActions().length).to.equal(0);
+    group.value = ['late'];
+    moved.value = 'late';
+    await waitUntil(() => moved.pressed, 'the group sees the returned toggle’s value write');
+  });
+
   it('drops a pending value sync when the group is removed in the same task', async () => {
     const group = await mount();
     const parent = group.parentElement!;

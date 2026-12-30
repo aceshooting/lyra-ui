@@ -29,11 +29,7 @@ import { styles } from './document-compare.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { EMPTY_HIGHLIGHTS, snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
-import {
-  getOwnDataDescriptor,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -92,57 +88,17 @@ export interface DocumentCompareVersion extends DocumentRef {
   readonly highlights?: readonly LyraHighlight[];
 }
 
-const DOCUMENT_COMPARE_VERSION_FIELDS = [
-  'id',
-  'name',
-  'mimeType',
-  'uri',
-  'version',
-  'text',
-  'highlights',
-] as const;
-
 function projectDocumentCompareVersion(value: unknown): DocumentCompareVersion | undefined {
   try {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-    const descriptors = new Map<
-      (typeof DOCUMENT_COMPARE_VERSION_FIELDS)[number],
-      ReturnType<typeof getOwnDataDescriptor>
-    >();
-    for (const field of DOCUMENT_COMPARE_VERSION_FIELDS) {
-      descriptors.set(field, getOwnDataDescriptor(value, field));
-    }
-    const fieldValue = (
-      field: (typeof DOCUMENT_COMPARE_VERSION_FIELDS)[number],
-    ): unknown => {
-      const descriptor = descriptors.get(field);
-      if (
-        descriptor === undefined ||
-        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-      )
-        return undefined;
-      return descriptor.value;
-    };
-    const idDescriptor = descriptors.get('id');
-    const nameDescriptor = descriptors.get('name');
-    if (
-      idDescriptor === undefined ||
-      idDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      idDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-      nameDescriptor === undefined ||
-      nameDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-      nameDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-    )
-      return undefined;
-    const id = fieldValue('id');
-    const name = fieldValue('name');
+    const id = readOwnDataValue(value, 'id');
+    const name = readOwnDataValue(value, 'name');
     if (typeof id !== 'string' || typeof name !== 'string') return undefined;
-    const mimeType = fieldValue('mimeType');
-    const uri = fieldValue('uri');
-    const version = fieldValue('version');
-    const text = fieldValue('text');
-    const highlights = fieldValue('highlights');
+    const mimeType = readOwnDataValue(value, 'mimeType');
+    const uri = readOwnDataValue(value, 'uri');
+    const version = readOwnDataValue(value, 'version');
+    const text = readOwnDataValue(value, 'text');
+    const highlights = readOwnDataValue(value, 'highlights');
     return Object.freeze({
       id,
       name,
@@ -157,15 +113,12 @@ function projectDocumentCompareVersion(value: unknown): DocumentCompareVersion |
   }
 }
 
-function versionSourceIdentity(version: DocumentCompareVersion | undefined): string {
-  if (!version) return '';
-  return JSON.stringify([
-    version.id,
-    version.uri ?? '',
-    version.version ?? '',
-    version.mimeType ?? '',
-    version.name,
-  ]);
+function sameSource(before?: DocumentCompareVersion, now?: DocumentCompareVersion): boolean {
+  return before === now || (before !== undefined && now !== undefined
+    && before.id === now.id && before.name === now.name
+    && (before.uri ?? '') === (now.uri ?? '')
+    && (before.version ?? '') === (now.version ?? '')
+    && (before.mimeType ?? '') === (now.mimeType ?? ''));
 }
 
 /**
@@ -430,6 +383,12 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     // Also when the former value comes back before the update.
     const [name, former] = args;
     if ((name === 'anchor' || name === 'view') && this[name] !== former) this.anchorGeneration++;
+    // A queued search belongs to the view and texts present when it was requested.
+    if (name === 'view' && this.view !== former) this.searchGeneration++;
+    if ((name === 'oldVersion' || name === 'newVersion')
+      && (this[name]?.text ?? '') !== ((former as DocumentCompareVersion | undefined)?.text ?? '')) {
+      this.searchGeneration++;
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -446,8 +405,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     if (this.view !== 'side-by-side') return;
     const sourceChanged = (property: 'oldVersion' | 'newVersion'): boolean =>
       changed.has(property)
-      && versionSourceIdentity(changed.get(property) as DocumentCompareVersion | undefined)
-        !== versionSourceIdentity(this[property]);
+      && !sameSource(changed.get(property) as DocumentCompareVersion | undefined, this[property]);
     const oldSourceChanged = sourceChanged('oldVersion');
     const newSourceChanged = sourceChanged('newVersion');
 
@@ -525,7 +483,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     const { view, oldVersion, newVersion } = this;
     // The diff view shows the text itself.
     const same = (before: DocumentCompareVersion | undefined, now: DocumentCompareVersion | undefined): boolean =>
-      versionSourceIdentity(before) === versionSourceIdentity(now) && (view === 'side-by-side' || before?.text === now?.text);
+      sameSource(before, now) && (view === 'side-by-side' || before?.text === now?.text);
     return this.latestJump = () => this.isConnected && generation === this.anchorGeneration
       && same(oldVersion, this.oldVersion) && same(newVersion, this.newVersion);
   }

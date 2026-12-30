@@ -72,6 +72,44 @@ describe('<lr-transcript-minimap>', () => {
     expect(viewport.follow).to.equal(false);
   });
 
+  for (const action of ['redirect', 'clear', 'remove'] as const) {
+    it(`abandons a scroll after a select listener changes the target (${action})`, async () => {
+      const { minimap, viewport } = await setUp();
+      const rows: unknown[] = [];
+      viewport.scrollToMessage = target => { rows.push(target); return true; };
+      minimap.addEventListener('lr-turn-select', () => {
+        if (action === 'redirect') minimap.for = 'other';
+        else if (action === 'clear') minimap.items = [];
+        else viewport.remove();
+      }, { once: true });
+      ticks(minimap)[8]!.click();
+      expect(rows).to.deep.equal([]);
+    });
+  }
+
+  for (const action of ['cancel', 'clear'] as const) {
+    it(`ignores a mark after a capture listener intervenes (${action})`, async () => {
+      const { minimap } = await setUp();
+      const seen: string[] = [];
+      minimap.addEventListener('lr-turn-select', event => seen.push(event.detail.id));
+      minimap.addEventListener('click', event => {
+        if (action === 'cancel') event.preventDefault();
+        else minimap.items = [];
+      }, { capture: true, once: true });
+      ticks(minimap)[8]!.click();
+      expect(seen).to.deep.equal([]);
+    });
+  }
+
+  it('scrolls only to the newer turn activated inside a select listener', async () => {
+    const { minimap, viewport } = await setUp();
+    const rows: unknown[] = [];
+    viewport.scrollToMessage = target => { rows.push(target); return true; };
+    minimap.addEventListener('lr-turn-select', () => ticks(minimap)[4]!.click(), { once: true });
+    ticks(minimap)[8]!.click();
+    expect(rows).to.deep.equal([4]);
+  });
+
   it('scrolls the viewport when a mark is activated, unless the event is canceled', async () => {
     const { minimap, scroll } = await setUp();
     minimap.addEventListener('lr-turn-select', event => event.preventDefault(), { once: true });

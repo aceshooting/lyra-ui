@@ -277,6 +277,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const memo = this.modelMemo;
     if (memo && memo.columns === this.columns && memo.lanes === this.lanes && memo.cards === this.cards) return memo.model;
     const model = buildKanbanModel(this.columns, this.lanes, this.cards);
+    this.shownMemo = undefined;
     this.modelMemo = { columns: this.columns, lanes: this.lanes, cards: this.cards, model };
     return model;
   }
@@ -389,8 +390,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     if (near) {
       const cell = model.cells.get(cellKey(near.column, near.lane));
       if (cell && cell.length > 0) return cell[Math.min(near.index, cell.length - 1)]!.id;
-      const columnCards = this.columnCards(model.cells, near.column);
-      if (columnCards.length > 0) return columnCards[0]!.id;
+      const first = this.firstInColumn(near.column);
+      if (first) return first;
     }
     const first = model.placements.keys().next();
     return first.done ? null : first.value;
@@ -409,9 +410,13 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     return null;
   }
 
-  /** Every card of `column` in lane order. */
-  private columnCards(cells: ReadonlyMap<string, readonly LyraKanbanCard[]>, column: string): LyraKanbanCard[] {
-    return this.model.lanes.flatMap((lane) => [...(cells.get(cellKey(column, lane.id)) ?? [])]);
+  private firstInColumn(column: string): string | undefined {
+    const model = this.model;
+    for (const lane of model.lanes) {
+      const first = model.cells.get(cellKey(column, lane.id))?.[0];
+      if (first) return first.id;
+    }
+    return undefined;
   }
 
   /** Where `id` is shown right now. */
@@ -607,7 +612,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const { column, lane, index } = grab.to;
     // Cells measured without the moving card, so `index` ranges over 0..length.
     const sizeOf = (c: string, l: string | null): number =>
-      (model.cells.get(cellKey(c, l)) ?? []).filter((card) => card.id !== grab.id).length;
+      model.cells.get(cellKey(c, l))!.length - (grab.from.column === c && grab.from.lane === l ? 1 : 0);
     const laneIndex = model.lanes.findIndex((entry) => entry.id === lane);
     const columnIndex = model.columns.findIndex((entry) => entry.id === column);
     switch (key) {
@@ -656,9 +661,15 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     if (key === 'Home') return cell[0]!.id;
     if (key === 'End') return cell[cell.length - 1]!.id;
     if (key === 'ArrowUp' || key === 'ArrowDown') {
-      const ordered = this.columnCards(cells, at.column);
-      const position = ordered.findIndex((card) => card.id === id);
-      return ordered[position + (key === 'ArrowUp' ? -1 : 1)]?.id ?? null;
+      const step = key === 'ArrowUp' ? -1 : 1;
+      const adjacent = cell[at.index + step];
+      if (adjacent) return adjacent.id;
+      const lanes = this.model.lanes;
+      for (let i = lanes.findIndex((lane) => lane.id === at.lane) + step; i >= 0 && i < lanes.length; i += step) {
+        const next = cells.get(cellKey(at.column, lanes[i]!.id))!;
+        if (next.length) return next[step > 0 ? 0 : next.length - 1]!.id;
+      }
+      return null;
     }
     const step = this.horizontalStep(key);
     if (step === 0) return null;
@@ -667,8 +678,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       const target = columns[c]!.id;
       const sameLane = cells.get(cellKey(target, at.lane))!;
       if (sameLane.length > 0) return sameLane[Math.min(at.index, sameLane.length - 1)]!.id;
-      const any = this.columnCards(cells, target);
-      if (any.length > 0) return any[0]!.id;
+      const first = this.firstInColumn(target);
+      if (first) return first;
     }
     return null;
   }
@@ -1011,18 +1022,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       };
       // The tab stop (the moving card during a move) stays rendered at its own offset outside the
       // viewport slice, so the board always keeps a tab stop and focus never falls out of the DOM.
-      let kept = -1;
-      if (tabStop !== null) {
-        const grab = this.grab;
-        if (grab?.id === tabStop) {
-          kept = grab.to.column === column && grab.to.lane === lane ? grab.to.index : -1;
-        } else {
-          const placed = this.model.placements.get(tabStop);
-          if (placed && placed.column === column && placed.lane === lane) {
-            kept = grab ? cards.findIndex((card) => card.id === tabStop) : placed.index;
-          }
-        }
-      }
+      const placed = this.grab?.to ?? (tabStop === null ? undefined : this.model.placements.get(tabStop));
+      const kept = placed?.column === column && placed.lane === lane ? placed.index : -1;
       if (kept >= 0 && kept < start) {
         spacer('before', 0, kept);
         pushCards(kept, kept + 1);

@@ -452,6 +452,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
    *  its start line into view within `[part="body"]`. Resolves `false` when the anchor isn't a
    *  `line-range`, the id isn't found, or the start line is out of bounds. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    // Let pending light-DOM mutations schedule their render before reading updateComplete.
+    if (!this.code) await Promise.resolve();
     return scrollCodeBlockToAnchor(this, target);
   }
 
@@ -559,37 +561,29 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   protected tokenize(hl: ShikiHighlighter, lang: string): string | null {
     if (this.highlightLimited) return null;
-    const formatLine = getPlainNumberFormat(this.effectiveLocale);
-    return tokenizeCodeBlock(hl, {
-      code: this.sourceCode,
-      lang,
-      lineNumbers: this.lineNumbers,
-      activatableLines: this.activatableLines,
-      focusedLine: this.focusedLine,
-      highlightedLines: this.lineHighlightSet(),
-      activeLines: this.activeHighlightLineSet(),
-      lineLabel: (line) => this.localize('codeBlockLineLabel', undefined, {
-        line: formatLine.format(line),
-      }),
-      lineNumberText: (line) => formatLine.format(line),
-    });
+    return tokenizeCodeBlock(hl, this.lineOptions(lang));
   }
 
   protected renderPlainCode(): TemplateResult {
+    return renderCodeBlockPlainCode(this.lineOptions());
+  }
+
+  private lineOptions(lang = '') {
     const formatLine = getPlainNumberFormat(this.effectiveLocale);
-    return renderCodeBlockPlainCode({
+    return {
+      lang,
       code: this.sourceCode,
       lineNumbers: this.lineNumbers,
       activatableLines: this.activatableLines,
       focusedLine: this.focusedLine,
       highlightedLines: this.lineHighlightSet(),
       activeLines: this.activeHighlightLineSet(),
-      lineLabel: (line) => this.localize('codeBlockLineLabel', undefined, {
+      lineLabel: (line: number) => this.localize('codeBlockLineLabel', undefined, {
         line: formatLine.format(line),
       }),
-      lineNumberText: (line) => formatLine.format(line),
+      lineNumberText: (line: number) => formatLine.format(line),
       ownerDocument: this.ownerDocument,
-    });
+    };
   }
 
   private patchLineState(): void {

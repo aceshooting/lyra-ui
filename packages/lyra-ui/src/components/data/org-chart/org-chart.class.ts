@@ -1216,7 +1216,6 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const card = (event.target as Element).closest<HTMLElement>('[role="treeitem"][data-node-id]');
     const currentId = card?.dataset['nodeId'] ?? this.activeKey;
     if (!currentId) return;
-    const visible = collectVisibleEntries(this.model, this.searchState.effectiveCollapsed);
     const action = resolveOrgChartTreeKey({
       key: event.key,
       currentId,
@@ -1224,7 +1223,6 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       isRtl: this.effectiveDirection === 'rtl',
       model: this.model,
       collapsed: this.searchState.effectiveCollapsed,
-      visible,
       isNavigable: this.navigable(),
     });
     if (!action) return;

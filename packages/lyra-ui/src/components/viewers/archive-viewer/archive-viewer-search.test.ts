@@ -188,6 +188,68 @@ describe('lr-archive-viewer', () => {
     }
   });
 
+  it('searches the new listing when src and search change in the same turn', async () => {
+    const { el, restore } = await listingWithEntries(['report.txt', 'report.csv']);
+    try {
+      expect(await el.search('report')).to.equal(2);
+      const replace = stubFetch(await buildZip({ 'report.md': 'new' }));
+      try {
+        const changes: number[] = [];
+        el.addEventListener('lr-search-change', ({ detail }) => changes.push(detail.matchCount));
+        const loaded = oneEvent(el, 'lr-load');
+        el.src = 'https://example.test/next.zip';
+        const next = el.searchNext();
+        const previous = el.searchPrevious();
+        const count = el.search('report');
+        await loaded;
+        expect(await next).to.equal(false);
+        expect(await previous).to.equal(false);
+        expect(await count).to.equal(0);
+        expect(changes).not.to.include(2);
+        expect(changes.at(-1)).to.equal(1);
+      } finally { replace(); }
+    } finally { restore(); }
+  });
+
+  it('lets a clear or another source supersede a same-turn search', async () => {
+    const { el, restore } = await listingWithEntries(['report.txt']);
+    try {
+      for (const action of ['clear', 'replace']) {
+        const loaded = oneEvent(el, 'lr-load');
+        el.src = 'https://example.test/' + action + '.zip';
+        const pending = el.search('report');
+        if (action === 'clear') el.clearSearch();
+        else el.src = 'https://example.test/latest.zip';
+        await loaded;
+        expect(await pending).to.equal(0);
+        expect(await el.searchNext()).to.equal(false);
+      }
+    } finally { restore(); }
+  });
+
+  for (const reconnect of [false, true]) {
+    it(`retires a deferred source search on disconnect${reconnect ? ' even across an immediate reconnect' : ''}`, async () => {
+      const { el, restore } = await listingWithEntries(['report.txt']);
+      try {
+        const parent = el.parentNode!;
+        const changes: string[] = [];
+        el.addEventListener('lr-search-change', ({ detail }) => changes.push(detail.query));
+        const loaded = reconnect ? oneEvent(el, 'lr-load') : undefined;
+        el.src = 'https://example.test/next.zip';
+        const pending = el.search('report');
+        el.remove();
+        if (reconnect) parent.appendChild(el);
+        expect(await pending).to.equal(0);
+        expect(changes).to.deep.equal([]);
+        if (loaded) {
+          await loaded;
+          expect(changes).to.deep.equal([]);
+          expect(await el.search('report')).to.equal(1);
+        }
+      } finally { restore(); }
+    });
+  }
+
   it('applies a search issued while the archive is still loading once its listing arrives', async () => {
     const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`);
     const buffer = await buildZip({ 'README.md': 'a', 'docs/readme.txt': 'b', 'other.txt': 'c' });

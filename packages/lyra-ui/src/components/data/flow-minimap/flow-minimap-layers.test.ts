@@ -1,13 +1,16 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-minimap.js';
+import '../../lr-flow-canvas.js';
 import type { LyraFlowMinimap } from '../../lr-flow-minimap.js';
 import type { FlowStructureSnapshot } from '../../../internal/flow-types.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
 it('keeps the map hover and pressed fills while pointing at its separate viewport layer', async () => {
-  const minimap = await fixture<LyraFlowMinimap>(html`<lr-flow-minimap style="--lr-color-brand-quiet:rgb(1,2,3)"></lr-flow-minimap>`);
-  const work = minimap as unknown as { canvasEl: { readonly: boolean }; snapshot: FlowStructureSnapshot };
-  work.canvasEl = { readonly: false };
+  const canvas = await fixture<HTMLElementTagNameMap['lr-flow-canvas']>(html`<lr-flow-canvas id="static-flow" hidden></lr-flow-canvas>`);
+  canvas.registerCompanion = () => () => {};
+  canvas.setViewport = () => {};
+  const minimap = await fixture<LyraFlowMinimap>(html`<lr-flow-minimap for="static-flow" style="--lr-color-brand-quiet:rgb(1,2,3);--lr-transition-interactive:none"></lr-flow-minimap>`);
+  const work = minimap as unknown as { snapshot: FlowStructureSnapshot };
   work.snapshot = {
     nodes: [{ id: 'n', x: 0, y: 0, width: 100, height: 100 }], edges: [],
     viewport: { x: 0, y: 0, zoom: 1, width: 100, height: 100, minZoom: 0.1, maxZoom: 4 },

@@ -408,7 +408,6 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     const directItems = this.directItemElements;
     this.awaitItemUpgrade(directItems);
     const items = this.validItems(directItems);
-    const indexOf = new Map(items.map((item, index) => [item, index]));
     const firstUnlocked = items.findIndex((item) => !item.locked);
     let lastUnlocked = items.length - 1;
     while (lastUnlocked >= 0 && items[lastUnlocked]!.locked) lastUnlocked -= 1;
@@ -420,8 +419,10 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     for (const item of this.stateItems) {
       if (!nextStateItems.has(item)) releaseReorderOwnerState(item, this);
     }
-    directItems.forEach((item) => {
-      const i = indexOf.get(item) ?? -1;
+    // Valid items retain DOM order, so a cursor also skips blanks and later duplicates.
+    let nextValid = 0;
+    for (const item of directItems) {
+      const i = items[nextValid] === item ? nextValid++ : -1;
       const upBlocked = i >= 0 && (firstUnlocked < 0 || firstUnlocked >= i) && !window.previous;
       const downBlocked = i >= 0 && lastUnlocked <= i && !window.next;
       updateReorderOwnerState(item, this, {
@@ -432,12 +433,12 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
           (heldMove && this.pendingMove?.item === item) ||
           (reconciliation !== null && item.value === reconciliation.value),
         busy,
-        validIdentity: indexOf.has(item),
+        validIdentity: i >= 0,
         upBlocked,
         downBlocked,
         controlsHidden: this.autoHideControls && (i < 0 || (upBlocked && downBlocked)),
       });
-    });
+    }
     this.stateItems = nextStateItems;
     this.boundarySnapshot = directItems.map(item => [item, item.value, item.locked] as const);
     if (this.inWillUpdate) this.syncedInWillUpdate = true;
@@ -533,15 +534,17 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.syncBoundaryState();
   }
 
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    // A single update can cover leaving controlled mode, re-entering it and starting a new move.
+    if (args[0] === 'controlled' && !this.controlled) this.pendingReconciliation = null;
+    super.requestUpdate(...args);
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.inWillUpdate = true;
     this.syncedInWillUpdate = false;
     try {
-      // Flipping `controlled` mid-wait would otherwise strand a reconciliation that the new mode's
-      // own commit path can never complete (uncontrolled moves never populate it, controlled moves
-      // populate a fresh one of their own): drop it rather than leave the list permanently busy.
-      if (changed.has('controlled')) this.pendingReconciliation = null;
       const windowChanged =
         changed.has('hasPrevious') ||
         changed.has('hasNext') ||
@@ -603,10 +606,6 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.stateItems.clear();
   }
 
-  private orderValues(items: LyraReorderItem[]): readonly string[] {
-    return Object.freeze(items.map((item) => item.value));
-  }
-
   private scheduleFocusRestore(): void {
     this.scheduleAfterUpdate(() => {
       const focusTarget = this.pendingFocusTarget;
@@ -642,19 +641,14 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     }
   }
 
-  /** Physically moves `item` (already known to belong at `toIndex`) and hands off to
-   *  `finishMove()` for the boundary-recompute / focus-restore / announce steps every completed
-   *  move shares, whether it just moved the DOM itself (this method) or is instead reconciling a
-   *  `controlled` host's own re-render (`tryCompleteControlledReconciliation()`). */
+  /** Apply the swap already validated against the current membership. */
   private applyMove(
     item: LyraReorderItem,
+    target: LyraReorderItem,
     direction: 'up' | 'down',
     fromIndex: number,
     toIndex: number
   ): void {
-    const items = this.itemElements;
-    // safe: callers validate toIndex ∈ [0, items.length - 1] before applyMove (see move handler)
-    const target = items[toIndex]!;
     if (Math.abs(toIndex - fromIndex) > 1) {
       // Locked rows sit between the two: swap them so every locked row keeps its index.
       const itemAnchor = item.nextSibling;
@@ -663,12 +657,14 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       this.insertBefore(target, itemAnchor);
     } else if (direction === 'up') this.insertBefore(item, target);
     else this.insertBefore(item, target.nextElementSibling);
-    // The first row with a value owns it, so a later duplicate that a moved row passed stays behind it.
-    for (const moved of [item, target]) {
-      const rows = this.directItemElements;
-      const passed = rows.slice(0, rows.indexOf(moved)).filter((row) => row.value === moved.value);
-      if (passed.length) moved.after(...passed);
+    // Only the row moving down can have passed a later duplicate of its own value.
+    const moved = direction === 'down' ? item : target;
+    const passed: LyraReorderItem[] = [];
+    for (const row of this.directItemElements) {
+      if (row === moved) break;
+      if (row.value === moved.value) passed.push(row);
     }
+    if (passed.length) moved.after(...passed);
     this.finishMove(item, direction, toIndex);
   }
 
@@ -732,11 +728,11 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       };
       this.syncBoundaryState();
     } else if (plan.target) {
-      this.applyMove(plan.item, plan.direction, plan.localFrom, plan.localTo);
+      this.applyMove(plan.item, plan.target, plan.direction, plan.localFrom, plan.localTo);
     }
   }
 
-  private moveItem(item: LyraReorderItem, direction: 'up' | 'down'): void {
+  private moveItem(item: LyraReorderItem, direction: 'up' | 'down', shortcut?: KeyboardEvent): void {
     if (this.disabled || item.disabled || item.locked || this.pendingMove || this.pendingReconciliation) return;
     const items = this.itemElements;
     const localFrom = items.indexOf(item);
@@ -744,51 +740,38 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     const window = this.window;
     const moveTarget = resolveMoveTarget(items, localFrom, direction, window);
     if (!moveTarget) return;
+    shortcut?.preventDefault();
 
     // Compute the order the move WOULD produce, without touching the DOM yet -- the event fires
     // before the move so a listener can still veto it. Swapping with the target equals the
     // adjacent splice when nothing is locked, and leaves locked rows in between in place. A
     // cross-window move takes the item out of the mounted window.
-    let plan: MovePlan;
-    if (moveTarget.kind === 'local') {
-      const localTo = moveTarget.index;
-      const reordered = items.slice();
-      reordered[localFrom] = items[localTo]!;
-      reordered[localTo] = item;
-      plan = {
-        item,
-        target: items[localTo]!,
-        targetWasDisabled: items[localTo]!.disabled,
-        direction,
-        crossWindow: null,
-        localFrom,
-        localTo,
-        fromIndex: window.start + localFrom,
-        toIndex: window.start + localTo,
-        members: [...items],
-        values: items.map((member) => member.value),
-        expectedValues: this.orderValues(reordered),
-        windowStart: window.start,
-        controlled: this.controlled,
-      };
+    const values = items.map((member) => member.value);
+    const order = values.slice();
+    const localTo = moveTarget.kind === 'local' ? moveTarget.index : -1;
+    const target = localTo < 0 ? null : items[localTo]!;
+    if (target) {
+      order[localFrom] = values[localTo]!;
+      order[localTo] = values[localFrom]!;
     } else {
-      plan = {
-        item,
-        target: null,
-        targetWasDisabled: false,
-        direction,
-        crossWindow: moveTarget.kind,
-        localFrom,
-        localTo: -1,
-        fromIndex: window.start + localFrom,
-        toIndex: moveTarget.kind === 'previous' ? window.start - 1 : window.start + items.length,
-        members: [...items],
-        values: items.map((member) => member.value),
-        expectedValues: this.orderValues(items.filter((member) => member !== item)),
-        windowStart: window.start,
-        controlled: this.controlled,
-      };
+      order.splice(localFrom, 1);
     }
+    const plan: MovePlan = {
+      item,
+      target,
+      targetWasDisabled: target?.disabled ?? false,
+      direction,
+      crossWindow: moveTarget.kind === 'local' ? null : moveTarget.kind,
+      localFrom,
+      localTo,
+      fromIndex: window.start + localFrom,
+      toIndex: window.start + (moveTarget.kind === 'next' ? items.length : localTo),
+      members: items,
+      values,
+      expectedValues: Object.freeze(order),
+      windowStart: window.start,
+      controlled: this.controlled,
+    };
 
     const transaction = {
       ...plan,
@@ -799,7 +782,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.pendingMove = transaction;
     const wasConnected = this.isConnected;
 
-    const { expectedValues: order, fromIndex, toIndex } = plan;
+    const { fromIndex, toIndex } = plan;
     const detail: LyraReorderDetail = plan.crossWindow
       ? { order, fromIndex, toIndex, value: item.value, crossWindow: plan.crossWindow }
       : { order, fromIndex, toIndex };
@@ -920,19 +903,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       );
     });
     if (originatedInNestedControl) return;
-    const items = this.itemElements;
-    const fromIndex = items.indexOf(item);
-    if (
-      this.disabled ||
-      this.pendingMove ||
-      this.pendingReconciliation ||
-      item.disabled ||
-      item.locked ||
-      fromIndex < 0 ||
-      resolveMoveTarget(items, fromIndex, e.key === 'ArrowDown' ? 'down' : 'up', this.window) === null
-    ) return;
-    e.preventDefault();
-    this.moveItem(item, e.key === 'ArrowDown' ? 'down' : 'up');
+    this.moveItem(item, e.key === 'ArrowDown' ? 'down' : 'up', e);
   };
 
   override render(): TemplateResult {

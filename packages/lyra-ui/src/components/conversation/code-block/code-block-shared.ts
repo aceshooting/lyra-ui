@@ -5,7 +5,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { highlightToHtml, highlightToTokens, type HighlightedCodeTokens } from '../../../internal/shiki/tokenize.js';
 /**
  * Everything `<lr-code-block>` and `<lr-code-block-core>` render and compute identically:
- * localized label helpers, line addressing (`highlight-lines`/`highlights` parsing, line counting,
+ * localized label helpers, line addressing (`highlight-lines`/`highlights` parsing,
  * `line-range` anchor scrolling), the gutter's roving-tabindex keyboard contract, selection
  * anchoring, the shiki transformer plus the `codeToHtml()` call around it, and
  * the header/body templates themselves.
@@ -276,21 +276,15 @@ export async function scrollCodeBlockToAnchor(
       ? lineRangeAnchorById(host.highlights, target)
       : target;
   if (!anchor || anchor.kind !== 'line-range') return false;
-  if (
-    typeof anchor.start !== 'number' ||
-    !Number.isInteger(anchor.start) ||
-    anchor.start < 1 ||
-    anchor.start > countLines(host.sourceCode ?? '')
-  ) {
-    return false;
-  }
+  const { start } = anchor;
+  if (!Number.isInteger(start) || start < 1) return false;
+  // Before first connection an impossible target must not wait for a render that may never run.
+  if (!host.renderRoot && start > countLines(host.sourceCode ?? '')) return false;
+  // Every displayed source line has a data-line, even with the gutter off. The rendered
+  // rows decide the upper bound after a pending source change, including slotted text.
   await host.updateComplete;
-  const body = host.renderRoot.querySelector(
-    '[part="body"]'
-  ) as HTMLElement | null;
-  const lineEl = host.renderRoot.querySelector(
-    `[data-line="${anchor.start}"]`
-  ) as HTMLElement | null;
+  const body = host.renderRoot.querySelector<HTMLElement>('[part="body"]');
+  const lineEl = body?.querySelector<HTMLElement>(`[data-line="${start}"]`);
   if (!body || !lineEl) return false;
   const offset =
     body.scrollTop +
@@ -935,15 +929,8 @@ export function codeBlockLineTransformer(
   };
 }
 
-interface CodeBlockPlainCodeOptions {
+interface CodeBlockPlainCodeOptions extends CodeBlockLineTransformerOptions {
   code: string;
-  lineNumbers: boolean;
-  activatableLines: boolean;
-  focusedLine: number;
-  highlightedLines: Set<number>;
-  activeLines: Set<number>;
-  lineLabel: (line: number) => string;
-  lineNumberText: (line: number) => string;
   /** Document used to build chunked DOM directly without per-line Lit parts; pass `null` for template fallback. */
   ownerDocument?: Document | null;
 }
@@ -1398,13 +1385,13 @@ export class CodeBlockInteractionController {
     this.lineButtons.clear();
     this.focusedLine = focusedLine;
     if (!interactive || !source) return;
-    this.countedCode = this.options.host.sourceCode;
-    this.countedLines = countLines(this.countedCode);
     for (const button of source.querySelectorAll<HTMLElement>('[part~="line-button"][data-line]')) {
       const line = Number(button.dataset['line']);
       this.lineButtons.set(line, button);
       button.tabIndex = line === focusedLine ? 0 : -1;
     }
+    this.countedCode = this.options.host.sourceCode;
+    this.countedLines = this.lineButtons.size;
   }
 
   onLineActivate = (line: number): void => {
@@ -1421,15 +1408,12 @@ export class CodeBlockInteractionController {
       return;
     }
     const { host } = this.options;
+    // A controlled write can precede this key in the same task, before its rows are rendered.
     if (host.sourceCode !== this.countedCode) {
       this.countedCode = host.sourceCode;
       this.countedLines = countLines(host.sourceCode);
     }
-    const action = codeBlockLineKeyAction(
-      e.key,
-      line,
-      this.countedLines
-    );
+    const action = codeBlockLineKeyAction(e.key, line, this.countedLines);
     if (action === null) return;
     e.preventDefault();
     if (action.kind === 'activate') {

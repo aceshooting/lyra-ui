@@ -406,7 +406,7 @@ test('checks the 3D companion archive against its own required files and budget'
     writeFileSync(tarball, archiveFixture(companion, { ...contents, 'dist/core/index.js': null, 'src/core/index.ts': 'source' }));
     assert.deepEqual(companionBudgetFindings(await readTarballMetrics(tarball, companion), companion.name, actualBudgets), [
       'published tarball is missing required file: dist/core/index.js',
-      'published tarball contains 1 source map, source or test file(s)',
+      'published tarball contains 1 source file(s)',
     ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -482,6 +482,12 @@ test('accepts only an honest measured unpacked exception with tight headroom', (
   assert.match(summary, /unpacked \(24\.6% reduction; reviewed exception to the 25% target\)/);
 });
 
+test('archive checks reject JavaScript sources and maps from CSS and module builds', () => {
+  const files = tarballFiles('dist/theme.css.map', 'dist/index.mjs.map', 'dist/index.d.mts.map', 'src/theme.js');
+  assert.deepEqual(packageBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: files.length, files }, budgets),
+    ['published tarball contains 3 source map(s)', 'published tarball contains 1 source file(s)']);
+});
+
 test('reports byte, file-count, and dangling-map regressions', () => {
   assert.deepEqual(
     packageBudgetFindings(
@@ -501,8 +507,8 @@ test('reports byte, file-count, and dangling-map regressions', () => {
       'packedBytes 10,000,000 exceeds hard budget 9,999,999',
       'unpackedBytes 3,001 exceeds hard budget 3,000',
       'fileCount 27 exceeds hard budget 26',
-      'published tarball contains 1 dangling JavaScript/declaration map(s)',
-      'published tarball contains 1 unnecessary TypeScript source file(s)',
+      'published tarball contains 1 source map(s)',
+      'published tarball contains 1 source file(s)',
     ],
   );
 });
@@ -616,7 +622,7 @@ test('retains room for new components above the reviewed required-artifact inven
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    4_208,
+    4_216,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -626,7 +632,7 @@ test('retains room for new components above the reviewed required-artifact inven
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    4_213,
+    4_221,
     'the complete inventory plus the reserve',
   );
   assert.deepEqual(
@@ -736,7 +742,7 @@ test('retains room for new components above the reviewed required-artifact inven
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [4_208, 4_213, 4_214]) {
+  for (const fileCount of [4_216, 4_221, 4_222]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -749,7 +755,7 @@ test('retains room for new components above the reviewed required-artifact inven
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 4_214 ? ['fileCount 4,214 exceeds hard budget 4,213'] : [],
+      fileCount === 4_222 ? ['fileCount 4,222 exceeds hard budget 4,221'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -775,7 +781,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_314);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_198_400, 12_169_216],
+    [2_198_528, 12_169_536],
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
@@ -786,7 +792,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 4, files: ide }, '@aceshooting/lyra-ide', actualBudgets), []);
   assert.deepEqual(
     companionBudgetFindings({ packedBytes: 1, unpackedBytes: 99_000_000, fileCount: 3, files: ide.slice(1) }, '@aceshooting/lyra-ide', actualBudgets),
-    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 12,169,216'],
+    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 12,169,536'],
   );
   assert.throws(() => companionBudgetFindings({ files: [] }, '@example/other', actualBudgets), /no companion package budget/u);
   assert.deepEqual(parsePackageSizeArguments(['--package', '@aceshooting/lyra-translations', '--tarball', 'a.tgz']), { package: '@aceshooting/lyra-translations', tarball: 'a.tgz' });
@@ -800,6 +806,20 @@ test('the live chat companion archive has a budget and required entries', () => 
   const name = '@aceshooting/lyra-live';
   const files = ['package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/live-chat.js', 'bin/lyra-live.mjs', 'custom-elements.json', 'README.md', 'LICENSE', 'CHANGELOG.md'].map(path => ({ path }));
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: files.length, files }, name, actualBudgets), []);
+  const withExtras = files.concat([
+    'bin/templates/browser-smoke/tests/smoke.spec.ts', 'bin/templates/scripted-smoke/tests/smoke.spec.ts',
+    'bin/templates/browser-smoke/tests/extra.spec.ts', 'bin/templates/other/tests/smoke.spec.ts',
+    'protocol/fixtures/plain-text-turn.json', 'dist/testing.js', 'dist/fixtures-browser/index.js',
+    'dist/fixtures/sample.json', 'dist/tests/helper.js', 'dist\\chat.stories.d.ts',
+  ].map(path => ({ path })));
+  assert.deepEqual(
+    companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: withExtras.length, files: withExtras }, name, actualBudgets),
+    [
+      'published tarball contains 1 build-only fixture path(s)',
+      'published tarball contains 3 test path(s)',
+      'published tarball contains 1 story path(s)',
+    ],
+  );
   const missing = companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 1, files: [{ path: 'README.md' }] }, name, actualBudgets);
   assert.ok(missing.includes('published tarball is missing required file: dist/index.js'));
   for (const required of ['dist/live-chat.js', 'bin/lyra-live.mjs', 'custom-elements.json']) assert.ok(missing.includes(`published tarball is missing required file: ${required}`), required);

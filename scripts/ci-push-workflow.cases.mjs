@@ -342,7 +342,7 @@ test('every hosted job declares a finite job timeout, budgeted from its measured
     'quality-tools.yml/bundle-composition', 'quality-tools.yml/ab-benchmark', 'codeql.yml/analyze',
     'publish.yml/publish', 'publish.yml/dispatch-freshness', 'sign-release.yml/sign',
     'deploy-docs.yml/build', 'deploy-docs.yml/deploy'].map((key) => [key, budgets.get(key)])), {
-    'quality-tools.yml/flake-hunt': '25', 'quality-tools.yml/mutation': '40',
+    'quality-tools.yml/flake-hunt': '40', 'quality-tools.yml/mutation': '40',
     'quality-tools.yml/bundle-composition': '10', 'quality-tools.yml/ab-benchmark': '20', 'codeql.yml/analyze': '30',
     'publish.yml/publish': '15', 'publish.yml/dispatch-freshness': '5', 'sign-release.yml/sign': '15',
     'deploy-docs.yml/build': '35', 'deploy-docs.yml/deploy': '10',

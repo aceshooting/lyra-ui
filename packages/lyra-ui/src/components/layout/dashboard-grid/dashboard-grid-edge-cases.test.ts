@@ -847,7 +847,7 @@ describe("defensive edge cases", () => {
         })
       );
       expect(pending.size).to.equal(1);
-      // Revoking draggability makes canDragCell() false immediately (a synchronous read, no
+      // Revoked draggability is visible to the release handler immediately (a synchronous read, no
       // update cycle needed); the following pointerup aborts the gesture before its already-
       // queued frame ever flushes, so the frame must be canceled, not merely abandoned.
       el.cellsDraggable = false;

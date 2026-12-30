@@ -6,7 +6,7 @@ import type * as HierarchySourceViewModule from './hierarchy-source-view.js';
 import type * as HierarchySummarySourceModule from './hierarchy-summary-source.js';
 import { requestContextUpdate } from './context-update.js';
 import { registerForRoot, scopeOf } from './definition-registry.js';
-import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
+import { DEV_DIAGNOSTICS, devWarn, diagnosticText } from './dev-warning.js';
 import { tag } from './prefix.js';
 
 /** The provider controller, virtualized view, summary adapter and search/copy helpers a source-mode host renders with. */
@@ -150,7 +150,7 @@ export class HierarchySourceRuntimeGate {
       runtime = await loadHierarchySourceRuntime(scopeOf(root) ? undefined : this.registerElements);
     } catch (error) {
       this.loadError = error;
-      if (DEV_DIAGNOSTICS) devWarn(`Lyra: the source runtime for <${(host as Partial<Element>).localName ?? 'host'}> could not be loaded; the next request retries it. ${String(error)}`);
+      if (DEV_DIAGNOSTICS) devWarn(`Lyra: the source runtime for <${(host as Partial<Element>).localName ?? 'host'}> could not be loaded; the next request retries it. ${diagnosticText(error)}`);
       return undefined;
     }
     this.loaded = runtime;

@@ -49,7 +49,6 @@ import {
   formatSchedulerItemTime,
   formatSchedulerRangeTitle,
   nearestOpenSchedulerRow,
-  orderedSchedulerKeys,
   projectSchedulerItems,
   resolveSchedulerEventTabStop,
   resolveSchedulerSlotCursor,
@@ -57,7 +56,7 @@ import {
   schedulerProposedItems,
   visibleSchedulerItems,
   schedulerProposalTimes,
-  segmentsByDay,
+  schedulerEffectiveEnd,
   type LyraSchedulerChangeDetail,
   type LyraSchedulerCreateDetail,
   type LyraSchedulerEvent,
@@ -70,7 +69,6 @@ import {
   type SchedulerOrderEntry,
   type SchedulerPreview,
   type SchedulerProposal,
-  type SchedulerSegment,
   type VisibleSchedulerItem,
 } from './scheduler-model.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -509,12 +507,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     return this.visibleMemo.visible;
   }
 
-  private layoutMemo?: { key: readonly unknown[]; result: SchedulerLayoutResult; itemsByKey: Map<string, SchedulerItem> };
+  private layoutMemo?: { key: readonly unknown[]; result: SchedulerLayoutResult };
   /** The layout of `days`, recomputed only when its inputs change (render and key handlers share it). */
   private layout(days: readonly number[]): SchedulerLayoutResult {
     // A requested new event is titled with the localized default, which `.strings` or a catalog
     // registration can change without any other input changing.
-    const key = [this.items, this.pending, this.preview, days.join(), ...this.range, this.slotMinutes, this.timeZone, this.effectiveLocale,
+    const key = [this.items, this.pending, this.preview, days.join(), ...this.range, this.slotMinutes, this.timeZone, this.effectiveLocale, this.allDayExpanded,
       this.localize('schedulerNewEvent')];
     const memo = this.layoutMemo;
     if (memo && memo.key.length === key.length && memo.key.every((value, index) => value === key[index])) return memo.result;
@@ -523,17 +521,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const result = computeSchedulerLayout([
       ...this.visibleItems(days).filter(entry => !changed.has(entry.item.key)),
       ...visibleSchedulerItems(proposed, days, this.range, this.slotMinutes, this.offset),
-    ], days, this.range);
-    const itemsByKey = new Map<string, SchedulerItem>();
-    for (let i = 0; i < result.bars.length; i += 1) {
-      const bar = result.bars[i]!;
-      itemsByKey.set(bar.key, bar.item);
-    }
-    for (let i = 0; i < result.segments.length; i += 1) {
-      const segment = result.segments[i]!;
-      itemsByKey.set(segment.key, segment.item);
-    }
-    this.layoutMemo = { key, result, itemsByKey };
+    ], days, this.range, this.allDayExpanded);
+    this.layoutMemo = { key, result };
     return result;
   }
 
@@ -577,12 +566,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       });
     }
     const viewChanged = changed.has('view') || changed.has('viewDate') || changed.has('timeZone');
-    if ((viewChanged || changed.has('events')) && this.pending.length) this.pending = [];
+    if (viewChanged && this.pending.length) this.pending = [];
     if (viewChanged || changed.has('firstDayOfWeek') || changed.has('dayStartHour') || changed.has('dayEndHour')) {
       this.editing.cancelPreview(false);
-    } else if (changed.has('events')) {
-      this.editing.rebindProposal();
     }
+    if (changed.has('events')) this.syncEvents();
     if (changed.has('viewDate') || changed.has('view')) this.activeDay = undefined;
     if (changed.has('editable') && !this.editable) {
       this.cursor = undefined;
@@ -628,6 +616,17 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (['withoutNowIndicator', 'view', 'viewDate', 'timeZone', 'firstDayOfWeek'].some(name => changed.has(name))) {
       this.scheduleMinuteTick();
     }
+  }
+
+  private appliedEvents = this.events;
+
+  /** A drop can arrive between an events assignment and its render. Reconcile only once so
+   *  that the render doesn't clear a new request made against the replacement data. */
+  private syncEvents(): void {
+    if (this.events === this.appliedEvents) return;
+    this.appliedEvents = this.events;
+    if (this.pending.length) this.pending = [];
+    this.editing.rebindProposal();
   }
 
   private currentItem(previous: SchedulerItem): SchedulerItem | undefined {
@@ -738,6 +737,13 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   /** Emits the cancelable request for a proposal; unless prevented, keeps it drawn as pending. */
   private requestChange(proposal: SchedulerProposal): void {
+    if (this.events !== this.appliedEvents) {
+      this.syncEvents();
+      if (proposal.item) {
+        if (!this.preview) return;
+        proposal = { ...this.preview, kind: proposal.kind };
+      }
+    }
     const offset = this.offset;
     const times = schedulerProposalTimes(proposal, offset, this.slotMinutes);
     const toDate = (value: number) => new Date(proposal.allDay ? wallToInstant(value * DAY_MS, offset) : value);
@@ -746,7 +752,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     // Proposals may start from a pending placement; the detail reports the host's own current
     // record, and a proposal whose event has left the data is abandoned instead of requested.
     const item = proposal.item ? this.currentItem(proposal.item) : undefined;
-    if (proposal.item && !item) {
+    if (proposal.item && (!item || item.allDay !== proposal.allDay)) {
       this.editing.cancelPreview(true);
       return;
     }
@@ -766,8 +772,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         emit: (detail, init: { cancelable: true }) => this.emit('lr-event-create-request', detail, init),
       });
     } else {
-      const previousStart = new Date(item.allDay ? wallToInstant(item.start * DAY_MS, offset) : item.start);
-      const previousEnd = new Date(item.allDay ? wallToInstant(item.end * DAY_MS, offset) : Math.max(item.end, item.start));
+      const previousStart = toDate(item.start);
+      const previousEnd = toDate(schedulerEffectiveEnd(item, this.slotMinutes));
       const detail = Object.freeze({ event: item.source, start, end, allDay: proposal.allDay, previousStart, previousEnd, ...days });
       if (proposal.kind === 'move') requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-move-request', value, init) });
       else requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-resize-request', value, init) });
@@ -776,14 +782,6 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   // ---- keyboard: events ----------------------------------------------------------------------
-
-  private orderedKeys(segments: readonly SchedulerSegment[], bars: readonly SchedulerBar[]): SchedulerOrderEntry[] {
-    return orderedSchedulerKeys(segments, bars, this.allDayExpanded);
-  }
-
-  private eventTabStop(order: readonly SchedulerOrderEntry[], shownIndex: number): SchedulerOrderEntry | undefined {
-    return resolveSchedulerEventTabStop(order, shownIndex, this.activeEventKey);
-  }
 
   private focusEvent(key: string, dayIndex: number): void {
     const keepFocus = captureFocusContinuity(this);
@@ -804,8 +802,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       return;
     }
     const days = this.visibleDays();
-    const { segments, bars } = this.layout(days);
-    const order = this.orderedKeys(segments, bars);
+    const { order } = this.layout(days);
     const index = order.findIndex(entry => entry.key === item.key && entry.dayIndex === dayIndex);
     const rtl = this.effectiveDirection === 'rtl';
     let target: SchedulerOrderEntry | undefined;
@@ -868,7 +865,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       return;
     }
     if (event.type === 'focusout') { this.editing.onEventFocusOut(); return; }
-    const item = this.layoutMemo?.itemsByKey.get(key);
+    const item = this.layoutMemo?.result.itemsByKey.get(key);
     if (!item) return;
     if (event.type === 'click') this.onEventClick(item);
     else if (event.type === 'keydown') this.onEventKeyDown(event as KeyboardEvent, item, Number(button.dataset['dayIndex'] ?? 0));
@@ -1056,9 +1053,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const [rangeStart, rangeEnd] = this.range;
     const slot = this.slotMinutes;
     const slotCount = Math.ceil((rangeEnd - rangeStart) / slot);
-    const { segments, bars, hidden, total } = this.layout(days);
-    const order = this.orderedKeys(segments, bars);
-    const tabStop = this.eventTabStop(order, days.indexOf(shown));
+    const { byDay, bars, order, hidden, total } = this.layout(days);
+    const tabStop = resolveSchedulerEventTabStop(order, days.indexOf(shown), this.activeEventKey);
     const limit = publicCollectionTruncation(this, 'events');
     const notices = [
       limit ? this.limitText(limit.retained, limit.source) : '',
@@ -1083,7 +1079,6 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       if (this.allDayExpanded || bar.lane < MAX_ALL_DAY_LANES) shownBars.push(bar);
     }
     const visibleLanes = this.allDayExpanded ? laneCount : Math.min(MAX_ALL_DAY_LANES, laneCount);
-    const segmentsByDayIndex = segmentsByDay(segments);
     const business: [number, number] = [finiteInteger(this.businessHoursStart, 9, 0, 24) * 60, finiteInteger(this.businessHoursEnd, 17, 0, 24) * 60];
     const toFraction = (minute: number) => (Math.min(Math.max(minute, rangeStart), rangeEnd) - rangeStart) / slot;
     const offHours = business[1] > business[0]
@@ -1099,7 +1094,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const hasAllDayOverflow = overflow.some(count => count > 0);
     const allDayInteractive = shownBars.length > 0 || this.editable;
     const allDayEventsActive = shownBars.length > 0;
-    const hasTimedSegments = segments.length > 0;
+    const hasTimedSegments = byDay.some(segments => segments.length > 0);
     return html`<section part="base" aria-label=${label} style=${styleMap(columnStyle)} data-collapsible=${String(multi)} @keydown=${this.editing.onHostKeyDown} @click=${this.editing.dragClick}><span class="rem-probe" aria-hidden="true"></span>${notices.length ? notices.map(text => html`<p part="limit">${text}</p>`) : nothing}${this.renderHeader(days)}<div part="day-headers" @click=${this.onDayHeadersClick}><span part="corner" aria-hidden="true"></span>${days.map((day, dayIndex) => {
           const parts = day === today
             ? (day === shown && multi ? 'day-header day-header-today day-header-active' : 'day-header day-header-today')
@@ -1112,7 +1107,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
             // hit-area-exempt: an all-day bar spans its days' columns at the row's text height; the whole bar is the target.
             return html`<button type="button" part=${bar.preview ? 'all-day-event event-preview' : bar.pending ? 'all-day-event event-pending' : 'all-day-event'} data-event-key=${bar.key} data-day-index=${bar.first} data-covers-active=${String(covers)} data-preview=${String(bar.preview)} data-pending=${String(bar.pending)} tabindex=${isTabStop(bar.key, bar.first) ? '0' : '-1'} style=${styleMap(this.eventStyle(bar.item, { '--_lr-scheduler-first': String(bar.first + 1), '--_lr-scheduler-span': String(bar.last - bar.first + 1), '--_lr-scheduler-lane': String(bar.lane + 1) }))}>${bdi(bar.item.title)} <span class="sr-only">${time}</span></button>`;
           })}${!hasAllDayOverflow ? nothing : overflow.map((count, index) => count ? html`<button type="button" part="all-day-limit" data-active=${String(days[index] === shown)} aria-expanded=${this.allDayExpanded ? 'true' : 'false'} style=${styleMap({ '--_lr-scheduler-first': String(index + 1), '--_lr-scheduler-lane': String(visibleLanes + 1) })} @click=${this.onAllDayLimitClick}>${this.allDayExpanded ? this.localize('showLess') : this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(count) })}</button>` : nothing)}</div></div><div part="body" @pointerdown=${this.editable ? this.editing.onPointerDown : nothing} @pointermove=${this.editable ? this.editing.onPointerMove : nothing} @pointerup=${this.editable ? this.editing.onPointerUp : nothing} @pointerleave=${this.editable ? this.editing.onPointerLeave : nothing} @pointercancel=${this.editable ? this.editing.onPointerCancel : nothing} @lostpointercapture=${this.editable ? this.editing.onPointerCancel : nothing}><div part="time-gutter" aria-hidden="true">${hours.map(minute => html`<span part="time-label" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(minute)) })}>${this.minuteLabel(minute)}</span>`)}</div>${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}<div part="columns" @click=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keydown=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keyup=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusin=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusout=${hasTimedSegments ? this.onDelegatedEvent : nothing}>${days.map((day, dayIndex) => {
-            const daySegments = segmentsByDayIndex.get(dayIndex);
+            const daySegments = byDay[dayIndex];
             const dayLabel = fullDayLabels[dayIndex]!;
             return html`<div part="day-column" data-day=${day} data-active=${String(day === shown)} aria-label=${dayLabel} role="group">${offHours.map(([from, to]) => html`<span part="off-hours" aria-hidden="true" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(from)), '--_lr-scheduler-length': String(toFraction(to) - toFraction(from)) })}></span>`)}${!daySegments?.length ? nothing : repeat(daySegments, segment => segment.key, segment => {
                 const time = this.itemTime(segment.item, false);

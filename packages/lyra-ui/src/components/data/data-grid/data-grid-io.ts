@@ -447,6 +447,32 @@ function shownCell<Row>(column: DataGridColumn<Row>, row: Row) {
   };
 }
 
+/** Custom predicates, comparators and footers can read any field. Built-in sorting and
+ *  filtering depend only on the active columns' values, even when those columns are hidden. */
+function projectionChanged<Row>(
+  { sort, filters }: GridHost<Row>,
+  model: DataGridProjection<Row>,
+  updated: ReadonlyMap<DataGridKey, PatchedRow<Row>>,
+): boolean {
+  const visible = model.visibleColumns;
+  const watched = model.memoize('patchProjection', [visible, sort, filters], () => {
+    if (visible.some(({ column }) => typeof column.footer === 'function')) return null;
+    if (!sort.length && !filters.length) return [];
+    const columns = model.columnIndex;
+    if (sort.some(({ id }) => columns.get(id)?.column.comparator) ||
+        filters.some(({ id }) => columns.get(id)?.column.filterFn)) return null;
+    const active = new Set([...sort, ...filters].map(({ id }) => id));
+    return model.orderedColumns.filter(({ id }) => active.has(id));
+  });
+  if (!watched) return true;
+  for (const { column } of watched) {
+    for (const { previous, row } of updated.values()) {
+      if (!Object.is(columnValue(column, previous), columnValue(column, row))) return true;
+    }
+  }
+  return false;
+}
+
 /** Applies targeted cell patches in O(k) when active sort/filter/search/grouping/footers are unaffected. */
 export function applyCellPatches<Row>(
   target: GridCellPatchTarget<Row>,
@@ -469,15 +495,11 @@ export function applyCellPatches<Row>(
     host.loading ||
     (host.query ?? '').trim() !== '' ||
     target.hasTruncatedSource;
-  const ordering = new Set([...host.sort, ...host.filters].map((entry) => entry.id));
-  /** Whether a new value in this column can change more than its own cell. */
-  const affectsOthers = (column: DataGridColumn<Row>, id: string): boolean =>
-    ordering.has(id) || column.footer !== undefined || column.aggregation !== undefined;
-
+  const columns = model.columnIndex;
   for (let index = 0; index < patches.length; index += 1) {
     const patch = patches[index];
     if (!patch || typeof patch.columnId !== 'string') continue;
-    const columnEntry = model.columnIndex.get(patch.columnId);
+    const columnEntry = columns.get(patch.columnId);
     if (!columnEntry) continue;
     const column = columnEntry.column;
     if (!column.valueSetter && !column.field) continue;
@@ -502,7 +524,6 @@ export function applyCellPatches<Row>(
       updated.set(patch.rowKey, { previous: currentRow, row: nextRow, columnIds: new Set([patch.columnId]) });
     }
     applied += 1;
-    requiresFullRefresh ||= affectsOthers(column, patch.columnId);
     // A setter may replace the whole row. Ordinary field writes only affect their own root.
     if (!requiresFullRefresh && rowKey && (column.valueSetter || typeof rowKey === 'function' ||
         (column.field && fieldRoot(column.field) === keyRoot))) {
@@ -512,12 +533,11 @@ export function applyCellPatches<Row>(
   }
 
   if (applied === 0) return 0;
-  // Every other column, hidden ones included, can show, sort or sum what a patch wrote.
-  const rows = [...updated.values()];
-  requiresFullRefresh ||= model.orderedColumns.some(({ column, id }) => affectsOthers(column, id) &&
-    rows.some(({ previous, row }) => !Object.is(columnValue(column, previous), columnValue(column, row))));
+  requiresFullRefresh ||= projectionChanged(host, model, updated);
   if (requiresFullRefresh) {
-    target.applyFullDataPatch(new Map(rows.map(({ previous, row }) => [previous, row])));
+    const replaced = new Map<Row, Row>();
+    for (const { previous, row } of updated.values()) replaced.set(previous, row);
+    target.applyFullDataPatch(replaced);
     return applied;
   }
 
@@ -535,7 +555,7 @@ export function applyCellPatches<Row>(
         continue;
       }
       if (position < 0) continue;
-      const { column } = model.columnIndex.get(id)!;
+      const { column } = columns.get(id)!;
       const { content, title, align } = shownCell(column, row);
       if (typeof content !== 'string') needsRender = true;
       else if (!target.patchCellText(position, id, content, title, align)) {

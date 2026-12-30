@@ -1,5 +1,4 @@
 import { finiteRatio } from '../../../internal/numbers.js';
-export { minMax } from '../../../internal/numbers.js';
 
 /** Maps `value` in `[lo, hi]` to a 0.1-1.0 alpha so the lowest real value still reads as faintly present rather than invisible. */
 export function linearAlpha(value: number, lo: number, hi: number): number {

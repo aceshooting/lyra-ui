@@ -1103,6 +1103,33 @@ it('batches announceBatched visibility checks ahead of live-region DOM appends a
   }
 });
 
+it('drops a superseded batched message while its modal sink is mounting', async () => {
+  const dialog = await fixture<HTMLDialogElement>(html`<dialog><button>Source</button></dialog>`);
+  const controller = new AnnouncementSinkController(dialog.querySelector('button')!, {
+    register: false,
+    eager: ['polite'],
+  });
+  let isCurrent = true;
+  try {
+    controller.connect();
+    expect(controller.current('polite')?.element.parentElement === document.body).to.equal(true);
+    dialog.showModal();
+    controller.announceBatched('Previous status', 'polite', undefined, () => isCurrent);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    const region = dialog.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}]`)!;
+    expect(region?.textContent).to.equal('');
+    isCurrent = false;
+    controller.announceBatched('Current status', 'polite', undefined, () => !isCurrent);
+
+    await waitUntil(() => region.textContent?.includes('Current status') === true);
+    expect(region.textContent).to.equal('Current status');
+  } finally {
+    controller.disconnect();
+    dialog.close();
+  }
+});
+
 it('gives every batched caller its result when the callback of one throws', async () => {
   const host = await fixture<HTMLElement>(html`<div>Source</div>`);
   const controller = new AnnouncementSinkController(host, { register: false });

@@ -145,6 +145,19 @@ describe('lr-map marker activation and popup focus', () => {
     expect(events[0]!.detail.marker.lngLat).to.deep.equal([7, 50]);
   });
 
+  it('updates marker presentation and activation without reprojecting a stationary marker', async () => {
+    const { element, marker, events, popup } = await mount();
+    const position = markerPositions.get(marker);
+    expect(position).to.deep.equal([6.13, 49.61]);
+    element.markers = [{ id: 'station', lngLat: [6.13, 49.61], label: 'Depot', color: 'red' }];
+    await element.updateComplete;
+    expect(markerPositions.get(marker)).to.equal(position);
+    expect(marker.getAttribute('aria-label')).to.equal('Depot');
+    marker.click();
+    expect(popup()?.textContent).to.equal('Depot');
+    expect(events[0]!.detail.marker.color).to.equal('red');
+  });
+
   it('updates the name and the selection of a marker that moves at the same time', async () => {
     const { element, marker } = await mount();
     element.markers = [{ id: 'station', lngLat: [7, 50], label: 'Depot' }];

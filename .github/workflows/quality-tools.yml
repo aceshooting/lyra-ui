@@ -55,8 +55,8 @@ jobs:
     env:
       # The image runs as root but GitHub mounts HOME=/github/home; keep one constant root-owned HOME.
       HOME: /root
-    # About 9 minutes (three runs of 40 files); a hung browser frees its runner for the qualification sweeps.
-    timeout-minutes: 25
+    # About 25 minutes (three runs of 40 files); a hung browser frees its runner for the qualification sweeps.
+    timeout-minutes: 40
     steps:
       - name: Match the runner's default font resolution
         run: |

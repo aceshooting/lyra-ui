@@ -889,6 +889,15 @@ describe('map camera', () => {
       expect(engine.fitCalls[1]!.options['maxZoom']).to.equal(9);
     });
 
+    it('fits marker longitudes from adjacent world copies at their geographic positions', async () => {
+      const { el, engine } = await liveScriptedMap();
+      el.markers = [{ lngLat: [370, 4] }, { lngLat: [-348, 7] }];
+      expect(el.fitToData()).to.equal(true);
+      await waitUntil(() => engine.fitCalls.length === 1, 'the fit never ran');
+      expect(engine.fitCalls[0]!.bounds).to.deep.equal([[10, 4], [12, 7]]);
+      expect(el.markers.map(marker => marker.lngLat[0])).to.deep.equal([370, -348]);
+    });
+
     it('counts a markers assignment made in the same tick', async () => {
       const { el, engine } = await liveScriptedMap();
       el.markers = [{ lngLat: [1, 2] }, { lngLat: [3, 4] }];

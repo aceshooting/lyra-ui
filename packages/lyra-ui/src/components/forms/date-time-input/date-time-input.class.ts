@@ -43,6 +43,10 @@ import { LYRA_DEFAULT_date, LYRA_DEFAULT_dateInputMaxMessage, LYRA_DEFAULT_dateI
 
 const DATE_TIME_APPEARANCE = appearanceConverter('outlined');
 
+function wall(value: { date: string; time: string }): number {
+  return Date.parse(`${value.date}T${value.time}Z`);
+}
+
 interface DateTimeChange { value: string; previousValue: string }
 export interface LyraDateTimeInputEventMap {
   input: InputEvent;
@@ -335,7 +339,6 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     if (max && current.milliseconds > max.milliseconds)
       return set({ rangeOverflow: true }, () => this.localize('dateInputMaxMessage', undefined, { max: this.boundText(max.milliseconds) }));
     // Steps count on the wall clock the control shows, which a zone's offset and its changes shift.
-    const wall = (value: { date: string; time: string }) => Date.parse(`${value.date}T${value.time}Z`);
     const base = min ?? readDateTime(this.defaultValue, this.timeZone);
     if (timeStepMismatch(wall(current), base ? wall(base) : 0, this.step))
       return set({ stepMismatch: true }, () => this.localize('timeInputStepMessage'));
@@ -374,18 +377,28 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const draft = date[DATE_INPUT_DRAFT]();
     if (draft === this.dateDraft) return;
     this.dateDraft = draft === date.value ? undefined : draft;
-    const day = this.dateDraft === undefined ? date.value : this.dateDraft;
-    const baseline = readDateTime(super.value || this.beforeEdit || '', this.timeZone);
-    const unchanged = baseline && day === baseline.date &&
-      readDateTime(day + 'T' + time.value, '')?.time === baseline.time;
-    const combined = day && time.value ? readDateTime(day + 'T' + time.value, this.timeZone) : undefined;
-    const next = unchanged ? baseline.value : combined?.value ?? '';
-    this.partial = !next && (day === null || Boolean(day || time.value) || time.validity.badInput);
     const previousValue = this.value;
-    super.value = next;
+    const next = this.combineEditors(date, time);
     this.beforeEdit = undefined;
-    this.requestUpdate();
     if (previousValue !== next) this.emitInput(next, previousValue);
+  }
+
+  private combineEditors(date: LyraDateInput, time: LyraTimeInput): string {
+    const day = this.dateDraft === undefined ? date.value : this.dateDraft;
+    let next = '';
+    if (day && time.value) {
+      // A partial draft clears the live value. Keep the original occurrence of a repeated
+      // hour if the user restores the same wall time before committing.
+      const baseline = this.timeZone && this.beforeEdit && readDateTime(this.beforeEdit, this.timeZone);
+      const text = day + 'T' + time.value;
+      next = baseline && day === baseline.date && readDateTime(text, '')?.time === baseline.time
+        ? baseline.value
+        : readDateTime(text, this.timeZone)?.value ?? '';
+    }
+    this.partial = !next && (day === null || Boolean(day || time.value) || time.validity.badInput);
+    super.value = next;
+    this.requestUpdate();
+    return next;
   }
 
   private emitInput(value: string, previousValue: string): void {
@@ -411,16 +424,8 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
       const liveDraft = date[DATE_INPUT_DRAFT]();
       this.dateDraft = liveDraft === date.value ? undefined : liveDraft;
     }
-    const day = this.dateDraft === undefined ? date.value : this.dateDraft;
-    const current = readDateTime(super.value, this.timeZone);
-    const unchanged = current && day === current.date &&
-      readDateTime(day + 'T' + time.value, '')?.time === current.time;
-    const combined = day && time.value ? readDateTime(day + 'T' + time.value, this.timeZone) : undefined;
-    const next = unchanged ? current.value : combined?.value ?? '';
-    this.partial = !next && (day === null || Boolean(day || time.value) || time.validity.badInput);
     this.edited = true;
-    super.value = next;
-    this.requestUpdate();
+    const next = this.combineEditors(date, time);
     if (commit) {
       const before = this.beforeEdit;
       this.beforeEdit = undefined;
@@ -450,7 +455,6 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
    *  offset such as 09:30 with an hourly step is unknown to a clock that sees only its own day. */
   private stepOriginOfDay(): number | null {
     if (this.step === 'any') return null;
-    const wall = (value: { date: string; time: string }): number => Date.parse(`${value.date}T${value.time}Z`);
     const base = readDateTime(this.min, this.timeZone) ?? readDateTime(this.defaultValue, this.timeZone);
     const day = this.dateField?.value || base?.date;
     if (!day) return null;

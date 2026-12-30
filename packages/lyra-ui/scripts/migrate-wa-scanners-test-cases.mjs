@@ -204,6 +204,26 @@ test('class tokens are found past comments, nested objects and nested templates'
   assert.deepEqual(tokens("el.classList.add(/* it's */ 'wa-stack')"), ['wa-stack']);
 });
 
+test('a placeholder inside an unquoted value does not block a default rewrite', () => {
+  const result = migrateText('<wa-widget id=row-{mode}></wa-widget>', contract, { file: 'widget.html' });
+  assert.equal(result.content, '<lr-widget id=row-{mode} placement="start"></lr-widget>');
+  assert.deepEqual(result.warnings, []);
+});
+
+test('only a spread at attribute position blocks a local default', () => {
+  const origin = 'sample';
+  const tag = 'lr-widget';
+  const profile = { origin, tag, defaults: [{ member: 'size', value: 'small' }] };
+  const localMigrations = new Map([[origin, new Map([[tag, profile]])]]);
+  const migrate = (input) => migrateText(input, { localMigrations }, { file: 'widget.svelte', origin });
+  const result = migrate('<lr-widget id=row-{size} data-template=prefix{...rest}></lr-widget>');
+  assert.equal(result.content, '<lr-widget id=row-{size} data-template=prefix{...rest} size="small"></lr-widget>');
+  assert.deepEqual(result.warnings, []);
+  const spread = '<lr-widget id=row-{size} {...rest}></lr-widget>';
+  assert.equal(migrate(spread).content, spread);
+  assert.ok(migrate(spread).warnings.some((site) => site.warningCode === 'DYNAMIC_VALUE_REVIEW'));
+});
+
 test('Lit attribute expressions stay intact across nested interpolations while dynamic defaults still warn', () => {
   const cardSamples = [
     'html`<lr-commit-card message="${a}: ${b}"></lr-commit-card>`;\n',

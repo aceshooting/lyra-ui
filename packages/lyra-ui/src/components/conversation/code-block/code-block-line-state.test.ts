@@ -14,6 +14,23 @@ before(async function () {
 });
 
 for (const name of ['lr-code-block', 'lr-code-block-core']) {
+  it(`${name} jumps to the current light DOM immediately after switching or editing source`, async () => {
+    const el = await fixture<LyraCodeBlock>(`<${name} code="override">one\ntwo</${name}>`);
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const targets: string[] = [];
+    body.scrollTo = () => { targets.push(body.querySelector('.line:last-child .line-source')?.textContent ?? ''); };
+
+    el.code = '';
+    expect(await el.scrollToAnchor({ kind: 'line-range', start: 2 })).to.equal(true);
+    el.highlights = [{ id: 'target', anchor: { kind: 'line-range', start: 3 } }];
+    await el.updateComplete;
+    el.textContent = 'one\ntwo\nthree';
+    expect(await el.scrollToAnchor('target')).to.equal(true);
+    el.textContent = 'one';
+    expect(await el.scrollToAnchor('target')).to.equal(false);
+    expect(targets).to.deep.equal(['two', 'three']);
+  });
+
   for (const syntax of [false, true]) {
     it(`${name} describes highlighted and active lines with syntax highlighting ${syntax}`, async () => {
       const el = await fixture<LyraCodeBlock>(`<${name} line-numbers activatable-lines></${name}>`);

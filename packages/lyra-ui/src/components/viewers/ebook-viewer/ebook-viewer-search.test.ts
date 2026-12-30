@@ -435,7 +435,14 @@ describe("lr-ebook-viewer search", () => {
         ></lr-ebook-viewer>`
       )) as LyraEbookViewer;
       await twoFrames();
-      expect(await el.search("   ")).to.equal(0); // whitespace-only query
+      expect(await el.search('treasure')).to.equal(1);
+      const queries: string[] = [];
+      el.addEventListener('lr-search-change', ({ detail }) => queries.push(detail.query));
+      expect(await el.search('   ')).to.equal(0);
+      el.locale = 'fr';
+      await el.updateComplete;
+      expect(queries).to.deep.equal(['']);
+      expect(await el.searchNext()).to.equal(false);
     } finally {
       restore();
     }

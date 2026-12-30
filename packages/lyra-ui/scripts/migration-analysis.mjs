@@ -1215,35 +1215,22 @@ export function assessImperativeDefaults(text, reference, defaults) {
 /** `{...}` groups at attribute-name position in an opening tag: JSX/Svelte spreads and Svelte shorthands. */
 export function openingTagBraceGroups(text, token) {
   const groups = [];
-  let index = token.nameEnd;
-  while (index < token.end) {
-    const character = text[index];
-    if (character === '"' || character === "'") {
-      const end = quotedAttributeEnd(text, index, token.end);
-      index = end < 0 ? token.end : end;
-      continue;
-    }
-    if (character === '{') {
-      const end = Math.min(token.end, skipBalanced(text, index, '{', '}'));
-      if (!/=\s*$/.test(text.slice(token.nameEnd, index)) && text[index - 1] !== '$') {
-        groups.push({ start: index, end, body: text.slice(index + 1, end - 1).trim() });
-      }
-      index = end;
-      continue;
-    }
-    index += 1;
-  }
+  if (text.slice(token.nameEnd, token.end).includes('{')) parseTagAttributes(text, token, groups);
   return groups;
 }
 
-export function parseTagAttributes(text, token) {
+// Collect groups only where an attribute can start. Braces inside a value, including
+// unquoted text such as id=row-{index}, belong to that value.
+export function parseTagAttributes(text, token, groups) {
   const records = [];
   let index = token.nameEnd;
   while (index < token.end) {
     while (/\s/.test(text[index] ?? '')) index += 1;
     if (index >= token.end || text[index] === '/') break;
     if (text[index] === '{') {
-      index = Math.min(token.end, skipBalanced(text, index, '{', '}'));
+      const end = Math.min(token.end, skipBalanced(text, index, '{', '}'));
+      groups?.push({ start: index, end, body: text.slice(index + 1, end - 1).trim() });
+      index = end;
       continue;
     }
     if (text[index] === '$' && text[index + 1] === '{') {
@@ -1296,7 +1283,11 @@ export function parseTagAttributes(text, token) {
           if (text[index] === '/' && index === token.end - 1) break;
           if (text[index] === '$' && text[index + 1] === '{') {
             hasExpression = true;
-            index = Math.min(token.end, skipBalanced(text, index + 1, '{', '}'));
+            index += 1;
+          }
+          // An interpolation in an unquoted value can contain spaces or a slash.
+          if (text[index] === '{') {
+            index = Math.min(token.end, skipBalanced(text, index, '{', '}'));
             continue;
           }
           index += 1;
@@ -1323,10 +1314,12 @@ const SHORTHAND = /^[A-Za-z_$][\w$]*$/;
 
 /** The attributes of an opening tag, with each Svelte `{name}` as the expression attribute `name` it stands for. */
 export function boundTagAttributes(text, token) {
-  const shorthands = openingTagBraceGroups(text, token).filter(({ body }) => SHORTHAND.test(body)).map(({ start, end, body }) => ({
+  const groups = [];
+  const attributes = parseTagAttributes(text, token, groups);
+  const shorthands = groups.filter(({ body }) => SHORTHAND.test(body)).map(({ start, end, body }) => ({
     rawName: body, nameStart: start, nameEnd: end, valueKind: 'expression', valueStart: null, valueEnd: null, value: null, shorthand: true,
   }));
-  return [...parseTagAttributes(text, token), ...shorthands];
+  return [...attributes, ...shorthands];
 }
 
 /**

@@ -28,7 +28,6 @@ import {
   defineFilterValueEntry,
   EMPTY_VALUE,
   admittedDefault,
-  filterValueEqualsDefault,
   formatFilterDisplayValue,
   isChoiceDefinition,
   isFilterValueEmpty,
@@ -380,7 +379,7 @@ export class LyraFilterBar<
    *  `'all'` (default) shows one chip per filter that is not empty -- including a filter sitting at its own
    *  `defaultValue`, since a declared default is itself a value the filter currently holds.
    *  `'changed'` shows a chip only for a filter whose current value differs from its own
-   *  `defaultValue` (see `filterValueEqualsDefault`) -- so a bar whose defaults narrow the view on
+   *  `defaultValue` -- so a bar whose defaults narrow the view on
    *  load does not claim the user narrowed it, while a filter with no declared `defaultValue`
    *  counts as changed the moment it has any value at all, since there is nothing for it to still
    *  equal. `'hidden'` never renders the row, regardless of any filter's state. Any other value
@@ -584,7 +583,7 @@ export class LyraFilterBar<
   }
 
   /** Whether one filter's current value differs from its own declared `defaultValue`, using
-   *  `filterValueEqualsDefault` -- the exact equality `activeFiltersDisplay: 'changed'` already
+   *  `sameFieldValue` -- the exact equality `activeFiltersDisplay: 'changed'` already
    *  filters its chip row on, not a second comparison.
    *
    *  The `defaultIsSet` guard is what keeps a *pristine* filter out of the changed set: a filter
@@ -598,7 +597,7 @@ export class LyraFilterBar<
     const defaultIsSet =
       defaultValue !== undefined && !this.isEmpty(def, defaultValue);
     return defaultIsSet
-      ? !filterValueEqualsDefault(value, defaultValue)
+      ? !sameFieldValue(value, defaultValue)
       : !this.isEmpty(def, value);
   }
 
@@ -656,17 +655,10 @@ export class LyraFilterBar<
     this.touchedFilters = new Set();
     // Widen Defs to its constraint to resolve the conditional detail type.
     const self = this as unknown as LyraFilterBar;
-    self.value = self.resetValue;
-    self.emit('lr-input', Object.freeze({
-      value: self.value,
-      filterId: undefined,
-      appliedPreset: undefined,
-    }));
-    self.emit('lr-reset', Object.freeze({ value: self.value }));
-  }
-
-  private get resetValue(): LyraFilterBarValue {
-    return computeResetValue(this._filters);
+    self.value = computeResetValue(this._filters);
+    const value = self.value;
+    self.emit('lr-input', Object.freeze({ value, filterId: undefined, appliedPreset: undefined }));
+    self.emit('lr-reset', Object.freeze({ value }));
   }
 
   private setFilterValue(
@@ -844,21 +836,26 @@ export class LyraFilterBar<
     this.markTouched(id);
   }
 
-  private repairFocusAfterChipRemoval(
-    index: number,
-    filterId: string,
-    shouldRepairFocus: boolean
-  ): void {
+  private repairFocusAfterChipRemoval(filterId: string, shouldRepairFocus: boolean): void {
     const generation = ++this.chipFocusGeneration;
     if (!shouldRepairFocus) return;
     // This removal owns its own, more specific landing (the cleared filter's control).
     this.updateFocusGeneration += 1;
     this.unsettledFocusRepair = undefined;
     this.chipRemovalRepairPending = true;
-    void this.updateComplete.then(() => {
+    // Repair as soon as the bar renders. Waiting for lazy children lets the chip
+    // group restore focus by its old slot index before the bar can choose a neighbor.
+    void super.getUpdateComplete().then(() => {
       this.chipRemovalRepairPending = false;
       if (!this.isConnected || this.disabled || generation !== this.chipFocusGeneration) return;
       const chips = this.renderRoot.querySelectorAll<HTMLElement>('[part="chip"]');
+      // A pending value change may have shifted the chip before removal. Count only
+      // preceding filters that still have a chip, in the order the bar just rendered.
+      let index = 0;
+      for (const def of this._filters) {
+        if (def.filterId === filterId || index === chips.length) break;
+        if (chips[index]!.getAttribute('value') === def.filterId) index++;
+      }
       const chip = chips[Math.min(index, chips.length - 1)];
       const control = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[data-filter-id]'))
         .find((candidate) => candidate.dataset['filterId'] === filterId);
@@ -873,11 +870,10 @@ export class LyraFilterBar<
     });
   }
 
-  private clearFilter(id: string, shouldRepairFocus = false): void {
+  private clearFilter(id: string, shouldRepairFocus: boolean): void {
     if (this.disabled) return;
     // Cancel pending edits to prevent undoing the chip removal.
     this.cancelDebounce(id);
-    const index = this.activeEntries.findIndex((entry) => entry.def.filterId === id);
     const def = this._filters.find((f) => f.filterId === id);
     if (!def) return;
     const clearValue: LyraFilterBarFieldValue =
@@ -891,41 +887,20 @@ export class LyraFilterBar<
             ? []
             : '';
     this.setFilterValue(id, clearValue);
-    this.repairFocusAfterChipRemoval(
-      Math.max(0, index),
-      id,
-      shouldRepairFocus
-    );
+    this.repairFocusAfterChipRemoval(id, shouldRepairFocus);
   }
 
-  private displayValueFor(
-    def: LyraFilterBarFilterDefinition,
-    value: LyraFilterBarFieldValue
-  ): string {
-    return formatFilterDisplayValue(def, value, this.effectiveLocale);
-  }
-
-  /** The filters `render()`'s chip row shows -- every non-empty filter under `'all'` (the
-   *  default), only those whose value differs from their own `defaultValue` under `'changed'`, or
-   *  none at all under `'hidden'` -- see `activeFiltersDisplay`. `clearFilter()`'s own focus-repair
-   *  index is computed against this same list, so it always matches the chips actually rendered
-   *  regardless of display mode. */
-  private get activeEntries(): {
-    def: LyraFilterBarFilterDefinition;
-    display: string;
-  }[] {
-    if (this.activeFiltersDisplay === 'hidden') return [];
-    return this._filters
-      .filter((def) => !this.isEmpty(def, this.valueFor(def)))
-      .filter(
-        (def) =>
-          this.activeFiltersDisplay !== 'changed' ||
-          !filterValueEqualsDefault(this.valueFor(def), def.defaultValue)
-      )
-      .map((def) => ({
-        def,
-        display: this.displayValueFor(def, this.valueFor(def)),
-      }));
+  private get activeEntries(): { def: LyraFilterBarFilterDefinition; display: string }[] {
+    const displayMode = this.activeFiltersDisplay;
+    if (displayMode === 'hidden') return [];
+    const entries: { def: LyraFilterBarFilterDefinition; display: string }[] = [];
+    for (const def of this._filters) {
+      const value = this.valueFor(def);
+      if (this.isEmpty(def, value) ||
+        (displayMode === 'changed' && sameFieldValue(value, def.defaultValue))) continue;
+      entries.push({ def, display: formatFilterDisplayValue(def, value, this.effectiveLocale) });
+    }
+    return entries;
   }
 
   /** Every pending filter debounce dies with the element. Without this a detached filter bar
@@ -1271,13 +1246,7 @@ export class LyraFilterBar<
                     @lr-remove=${(e: Event) => {
                       e.stopPropagation();
                       const chip = e.currentTarget as HTMLElement;
-                      this.clearFilter(
-                        def.filterId,
-                        (() => {
-                          const active = shadowFocusTarget(chip);
-                          return (active as Partial<Node> | null)?.nodeType === 1;
-                        })()
-                      );
+                      this.clearFilter(def.filterId, shadowFocusTarget(chip) !== null);
                     }}
                     >${renderActiveFilterChipContent(localizeChipLabel, def.label, display)}</lr-chip
                   >`

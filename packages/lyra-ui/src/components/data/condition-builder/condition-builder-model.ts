@@ -581,21 +581,32 @@ function withOptionalGroups<T extends GroupNode>(
   return (groups && groups.length > 0 ? { ...rest, groups } : rest) as T;
 }
 
+// Published ids are unique. Copy only the path to the edit and preserve the root
+// identity when a control from the previous render no longer has a target.
+function editNode<T extends GroupNode>(
+  node: T,
+  edit: (node: GroupNode, id?: string) => Partial<ConditionBuilderValue> | undefined,
+  id?: string,
+): T {
+  const patch = edit(node, id);
+  if (patch) return { ...node, ...patch };
+  if (!node.groups) return node;
+  for (const [index, group] of node.groups.entries()) {
+    const next = editNode(group, edit, group.id);
+    if (next === group) continue;
+    const groups = node.groups.slice();
+    groups[index] = next;
+    return { ...node, groups };
+  }
+  return node;
+}
+
 export function updateTreeCombinator(
   value: ConditionBuilderValue,
   combinator: ConditionBuilderCombinator,
   groupId?: string,
 ): ConditionBuilderValue {
-  if (groupId === undefined) return { ...value, combinator };
-  const mapGroups = (groups: readonly ConditionBuilderGroup[]): readonly ConditionBuilderGroup[] =>
-    groups.map((group) =>
-      group.id === groupId
-        ? { ...group, combinator }
-        : group.groups
-          ? { ...group, groups: mapGroups(group.groups) }
-          : group,
-    );
-  return value.groups ? { ...value, groups: mapGroups(value.groups) } : value;
+  return editNode(value, (_, id) => id === groupId ? { combinator } : undefined);
 }
 
 export function appendConditionToTree(
@@ -603,18 +614,9 @@ export function appendConditionToTree(
   condition: ConditionBuilderCondition,
   groupId?: string,
 ): ConditionBuilderValue {
-  if (groupId === undefined) {
-    return { ...value, conditions: [...value.conditions, condition] };
-  }
-  const mapGroups = (groups: readonly ConditionBuilderGroup[]): readonly ConditionBuilderGroup[] =>
-    groups.map((group) =>
-      group.id === groupId
-        ? { ...group, conditions: [...group.conditions, condition] }
-        : group.groups
-          ? { ...group, groups: mapGroups(group.groups) }
-          : group,
-    );
-  return value.groups ? { ...value, groups: mapGroups(value.groups) } : value;
+  return editNode(value, (node, id) =>
+    id === groupId ? { conditions: [...node.conditions, condition] } : undefined,
+  );
 }
 
 export function removeConditionFromTree(
@@ -638,16 +640,13 @@ export function updateConditionInTree(
   id: string,
   transform: (condition: ConditionBuilderCondition) => ConditionBuilderCondition,
 ): ConditionBuilderValue {
-  const mapGroup = (group: ConditionBuilderGroup): ConditionBuilderGroup => ({
-    ...group,
-    conditions: group.conditions.map((c) => (c.id === id ? transform(c) : c)),
-    ...(group.groups ? { groups: group.groups.map(mapGroup) } : {}),
+  return editNode(value, node => {
+    const index = node.conditions.findIndex(condition => condition.id === id);
+    if (index < 0) return undefined;
+    const conditions = node.conditions.slice();
+    conditions[index] = transform(conditions[index]!);
+    return { conditions };
   });
-  return {
-    ...value,
-    conditions: value.conditions.map((c) => (c.id === id ? transform(c) : c)),
-    ...(value.groups ? { groups: value.groups.map(mapGroup) } : {}),
-  };
 }
 
 export function appendGroupToTree(
@@ -655,18 +654,9 @@ export function appendGroupToTree(
   group: ConditionBuilderGroup,
   parentGroupId?: string,
 ): ConditionBuilderValue {
-  if (parentGroupId === undefined) {
-    return { ...value, groups: [...(value.groups ?? []), group] };
-  }
-  const mapGroups = (groups: readonly ConditionBuilderGroup[]): readonly ConditionBuilderGroup[] =>
-    groups.map((candidate) =>
-      candidate.id === parentGroupId
-        ? { ...candidate, groups: [...(candidate.groups ?? []), group] }
-        : candidate.groups
-          ? { ...candidate, groups: mapGroups(candidate.groups) }
-          : candidate,
-    );
-  return value.groups ? { ...value, groups: mapGroups(value.groups) } : value;
+  return editNode(value, (node, id) =>
+    id === parentGroupId ? { groups: [...(node.groups ?? []), group] } : undefined,
+  );
 }
 
 export function removeGroupFromTree(

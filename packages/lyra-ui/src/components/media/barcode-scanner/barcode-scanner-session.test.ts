@@ -199,7 +199,7 @@ describe('lr-barcode-scanner camera sessions', () => {
     expect((decoded as Element | undefined)?.localName).to.equal('img');
   });
 
-  it('does not keep a detector of the window it left', async () => {
+  it('does not run a pending detector of the window it left', async () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Other window"></iframe>`);
     const used: string[] = [];
     let release = (): void => {};
@@ -222,8 +222,8 @@ describe('lr-barcode-scanner camera sessions', () => {
       const first = el.scanImage(document.createElement('canvas'));
       frame.contentDocument!.body.append(el);
       release();
-      await first;
-      used.length = 0;
+      expect(await first).to.have.length(0);
+      expect(used).to.deep.equal([]);
       await el.scanImage(document.createElement('canvas'));
       expect(used).to.deep.equal(['new']);
     } finally {

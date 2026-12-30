@@ -5,8 +5,6 @@ import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warnin
 import { writeCatalogProperty, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
 import { COUNTRY_CODES, resolveCountryNames, snapshotCountryCatalog, type LyraCountryCatalog } from '../../../countries.js';
-import { styles } from '../catalog-picker-base.styles.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_catalogPickerSearchLoadFailed, LYRA_DEFAULT_countryPickerLabel } from '../../../internal/default-strings/forms.generated.js';
@@ -110,7 +108,6 @@ export class LyraCountryPicker extends LyraCatalogPickerBase {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
   /** Hides the decorative country flag emoji beside names, in the trigger and the offered rows. */
   @property({ type: Boolean, attribute: 'without-flags' }) withoutFlags = false;
 

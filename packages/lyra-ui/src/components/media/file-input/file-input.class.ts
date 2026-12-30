@@ -604,14 +604,13 @@ export class LyraFileInput extends FormAssociated<
     // An unreadable value selects nothing and is not remembered, so a later retry is read again.
     if (snapshot) this.inputs.files = next;
     else this.inputs.files = undefined;
-    const valid = snapshot ?? [];
     const old = this._files;
     // Truncation to a single file when `!effectiveMultiple` is NOT applied here: `multiple`/
     // `directory` may still be about to change within the same synchronous property-assignment
     // batch (e.g. a Lit template binding `.files` before `.multiple`), and `effectiveMultiple`
     // read at this instant could be stale. `willUpdate()` re-derives the truncation once every
     // property in the batch has landed, which is order-independent.
-    this._files = [...valid];
+    this._files = snapshot ?? [];
     const oldCount = this._fileCount;
     this._fileCount = this._files.length;
     this.syncThumbnailUrls();
@@ -1086,19 +1085,9 @@ export class LyraFileInput extends FormAssociated<
     }
   };
 
-  private onDropzoneClick = (event: MouseEvent): void => {
-    // The native base button owns its own activation handler below. Any other interactive node
-    // in arbitrary slotted content keeps its own click instead of also opening the file picker.
-    // Only the path below the dropzone counts: an interactive ancestor of the whole control (a
-    // focusable dialog or card) must not swallow the picker.
-    if (containsNestedInteractive(event, event.currentTarget)) return;
-    this.openPicker();
-  };
-
-  private onVisibleLabelClick = (event: MouseEvent): void => {
-    // A native `for` association is inconsistent here: WebKit also activates the file input when
-    // a button projected into the label is clicked. Own the association explicitly so ordinary
-    // label text still opens the picker while rich controls retain exactly their own action.
+  private onPickerSurfaceClick = (event: MouseEvent): void => {
+    // The base button has its own handler. Interactive content in either slot keeps its own
+    // action too, while the surrounding dropzone and ordinary label text open the picker.
     if (containsNestedInteractive(event, event.currentTarget)) return;
     this.openPicker();
   };
@@ -1177,7 +1166,7 @@ export class LyraFileInput extends FormAssociated<
           id="file-input-label"
           part="form-control-label"
           ?hidden=${!hasLabel}
-          @click=${this.onVisibleLabelClick}
+          @click=${this.onPickerSurfaceClick}
         ><span>${this.label}<slot name="label"></slot></span></label
         >${requiredTextId
           ? html`<span id=${requiredTextId} class="sr-only">${requiredCue}</span>`
@@ -1190,7 +1179,7 @@ export class LyraFileInput extends FormAssociated<
           @dragleave=${this.onDragLeave}
           @drop=${this.onDrop}
           @paste=${this.onPaste}
-          @click=${this.onDropzoneClick}
+          @click=${this.onPickerSurfaceClick}
         ><button
             part="file-input"
             type="button"

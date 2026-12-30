@@ -95,13 +95,11 @@ export class MapMarkerRuntime {
     const effectiveLocale = view.effectiveLocale;
     for (const m of this.session.model.canonicalMarkers) {
       const lngLat = m.lngLat;
-      const mapLngLat: [number, number] = [lngLat[0], lngLat[1]];
       let key: string;
       let id: string | undefined;
       if (m.id !== undefined) {
         id = m.id;
         key = `id:${id}`;
-        if (visible.has(key)) continue;
       } else {
         const coordKey = `${lngLat[0]},${lngLat[1]}`;
         const occurrence = coordCounts.get(coordKey) ?? 0;
@@ -114,40 +112,32 @@ export class MapMarkerRuntime {
       owner.sources.set(key, m);
       const sameContent = previous !== undefined && previous.label === m.label &&
         Object.is(previous.unsafeHtml, m.unsafeHtml);
-      if (existing && previous?.color === m.color && sameContent) {
-        if (previous.lngLat[0] === lngLat[0] && previous.lngLat[1] === lngLat[1]) continue;
+      const currentMarker = existing ?? new mod.Marker({ color: 'currentColor' });
+      const moved = !previous || previous.lngLat[0] !== lngLat[0] || previous.lngLat[1] !== lngLat[1];
+      if (!existing || moved) currentMarker.setLngLat([lngLat[0], lngLat[1]]);
+      if (existing && sameContent && previous.color === m.color) {
+        if (!moved) continue;
         // Only the position changed: the element, its name and its popup already show the rest.
         const element = existing.getElement?.();
         if (element) {
-          existing.setLngLat(mapLngLat);
           owner.activationDetails.set(element, { id, lngLat, marker: m as LyraMapMarker });
           continue;
         }
       }
-      let currentMarker: MapLibreMarkerCapability;
+      const previousPopup = existing?.getPopup();
+      if (!m.unsafeHtml && !m.label) {
+        if (previousPopup) currentMarker.setPopup(undefined);
+      } else if (!previousPopup) {
+        const popup = setPopupContent(createMarkerPopup(mod), m);
+        currentMarker.setPopup(popup);
+        this.#configurePopupSemantics(key, currentMarker, popup);
+      } else if (!sameContent) {
+        setPopupContent(previousPopup, m);
+      }
       if (!existing) {
-        currentMarker = new mod.Marker({ color: 'currentColor' }).setLngLat(mapLngLat);
-        if (m.unsafeHtml || m.label) {
-          const popup = setPopupContent(createMarkerPopup(mod), m);
-          currentMarker.setPopup(popup);
-          this.#configurePopupSemantics(key, currentMarker, popup);
-        }
         currentMarker.addTo(map);
         this.#gatePopupToggle(currentMarker);
         owner.instances.set(key, currentMarker);
-      } else {
-        currentMarker = existing;
-        existing.setLngLat(mapLngLat);
-        const popup = existing.getPopup();
-        if (!m.unsafeHtml && !m.label) {
-          if (popup) existing.setPopup(undefined);
-        } else if (!popup) {
-          const nextPopup = setPopupContent(createMarkerPopup(mod), m);
-          existing.setPopup(nextPopup);
-          this.#configurePopupSemantics(key, existing, nextPopup);
-        } else if (!sameContent) {
-          setPopupContent(popup, m);
-        }
       }
       const markerLabel = m.label?.trim() || markerPopupText(this.host, m.unsafeHtml);
       owner.labels.set(key, markerLabel || undefined);

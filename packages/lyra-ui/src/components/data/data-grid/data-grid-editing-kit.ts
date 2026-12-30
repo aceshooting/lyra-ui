@@ -9,7 +9,7 @@ import type { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../
 import type { activeTint } from '../../../internal/interactive-control.styles.js';
 import type { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import type { columnValue } from './data-grid-processing.js';
-import type { freezeSnapshot, isElementValue, isKey, keysEqual, safeText, typedKey } from './data-grid-support.js';
+import type { freezeSnapshot, isElementValue, isKey, keysEqual, safeText } from './data-grid-support.js';
 
 /**
  * Helpers the grid has already loaded, handed to the lazily imported editing controller so that
@@ -38,7 +38,6 @@ export interface DataGridEditingKit {
   readonly isKey: typeof isKey;
   readonly keysEqual: typeof keysEqual;
   readonly safeText: typeof safeText;
-  readonly typedKey: typeof typedKey;
   readonly nestedInteractiveSelector: string;
   readonly unsafeLeading: RegExp;
   readonly formatCsvNumber: typeof formatCsvNumber;

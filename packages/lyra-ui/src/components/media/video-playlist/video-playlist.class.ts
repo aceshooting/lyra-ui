@@ -366,7 +366,6 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     for (const video of this.playlistVideos) {
       video.setMediaSessionCoordinator(null);
       this.unbindVideo(video);
-      video.hidden = true;
       this.pauseAndUnload(video);
     }
   }
@@ -501,8 +500,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
       : false;
     const outgoingPreferences = activeChanged && previousActive
       ? outgoingWasRemoved
-        ? this.capturePreferences(previousActive, this.nativeVideos.get(previousActive))
-        : this.capturePreferences(previousActive)
+        ? previousActive.captureMediaPreferences(this.nativeVideos.get(previousActive))
+        : previousActive.captureMediaPreferences()
       : undefined;
 
     for (const video of previousVideos) {
@@ -516,11 +515,11 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
       this.syncChildMediaSession(video);
     }
 
-    if (activeChanged && previousActive) {
-      this.preferences = outgoingPreferences!;
-      if (!outgoingWasRemoved) this.pauseAndUnload(previousActive);
-      this.activationGeneration += 1;
-    } else if (activeChanged) {
+    if (activeChanged) {
+      if (previousActive) {
+        this.preferences = outgoingPreferences!;
+        if (!outgoingWasRemoved) this.pauseAndUnload(previousActive);
+      }
       this.activationGeneration += 1;
     }
 
@@ -531,9 +530,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     for (const video of videos) {
       if (video.controls !== this.controls) video.controls = this.controls;
       if (video.iconLibrary !== this.iconLibrary) video.iconLibrary = this.iconLibrary;
-      const isActive = video === active;
-      video.hidden = !isActive;
-      if (!isActive) this.pauseAndUnload(video);
+      if (video === active) video.hidden = false;
+      else if (!activeChanged || video !== previousActive) this.pauseAndUnload(video);
     }
 
     if (active) {
@@ -679,28 +677,13 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     this.rememberNativeVideo(video);
     video.load();
     this.needsReload.delete(video);
-    this.applyPreferences(video, this.preferences);
+    video.applyMediaPreferences(this.preferences);
     if (!shouldPlay) {
       if (this.pendingPlay?.video === video) this.pendingPlay = undefined;
       return;
     }
     this.pendingPlay = undefined;
-    void video.play().catch(() => {
-      // Playback rejection (for example, an autoplay policy) leaves the selected video paused.
-      // The generation check deliberately prevents a superseded promise from touching its successor.
-      if (generation !== this.activationGeneration || video !== this.activeVideo) return;
-    });
-  }
-
-  private capturePreferences(
-    video: LyraVideo,
-    native: HTMLVideoElement | undefined = video.getVideoElement(),
-  ): NativeMediaPreferences {
-    return video.captureMediaPreferences(native);
-  }
-
-  private applyPreferences(video: LyraVideo, preferences: Readonly<NativeMediaPreferences>): void {
-    video.applyMediaPreferences(preferences);
+    void video.play().catch(() => undefined);
   }
 
   private handleLoadedMetadata(video: LyraVideo): void {
@@ -723,8 +706,11 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   }
 
   private handleCompletion(video: LyraVideo): void {
-    // An earlier `ended` listener may have removed the playlist; its deferred teardown has not run yet.
+    // An earlier `ended` listener may have edited the children before slotchange arrives.
     if (!this.isConnected || video !== this.activeVideo || this.withoutAutoAdvance) return;
+    const generation = this.activationGeneration;
+    this.reconcileIfStale();
+    if (generation !== this.activationGeneration) return;
     if (this.repeat === 'one') {
       this.restartVideo(video);
       return;
@@ -804,7 +790,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const generation = this.activationGeneration + 1;
     const wasPlaying = forcePlay || Boolean(outgoing?.getState().playing);
     if (outgoing) {
-      this.preferences = this.capturePreferences(outgoing);
+      this.preferences = outgoing.captureMediaPreferences();
       this.pauseAndUnload(outgoing);
     }
     this.activationGeneration += 1;
@@ -812,9 +798,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     this.activeIndex = index;
     this.navigationIndex = index;
     for (const video of this.playlistVideos) {
-      const isActive = video === incoming;
-      video.hidden = !isActive;
-      if (!isActive && video !== outgoing) this.pauseAndUnload(video);
+      if (video !== incoming && video !== outgoing) this.pauseAndUnload(video);
     }
     this.activateVideo(incoming, wasPlaying, this.activationGeneration);
     this.mediaSessionController.syncTrack();

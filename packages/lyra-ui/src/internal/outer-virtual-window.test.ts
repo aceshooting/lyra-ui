@@ -89,6 +89,16 @@ describe('the place of the window', () => {
     return { scroller, el, rows };
   };
 
+  it('fills the viewport when only the list is scaled', async () => {
+    const { scroller, el, rows } = await mount(html`<lr-task-list .maxNodes=${5_000} .items=${tasks}></lr-task-list>`, 1000);
+    el.style.transform = 'scale(0.5)';
+    el.style.transformOrigin = 'top left';
+    scroller.scrollTop = 4000;
+    for (let frame = 0; frame < 6; frame += 1) await nextFrame();
+    const view = scroller.getBoundingClientRect();
+    expect(Math.max(...rows().map(({ bottom }) => bottom))).to.be.at.least(view.bottom);
+  });
+
   for (const [name, template] of [
     ['lr-trace-tree', html`<lr-trace-tree .maxNodes=${5_000} .spans=${equal}></lr-trace-tree>`],
     ['lr-span-waterfall', html`<lr-span-waterfall .maxNodes=${5_000} .spans=${equal}></lr-span-waterfall>`],
@@ -113,6 +123,16 @@ describe('the place of the window', () => {
     ['lr-span-waterfall', html`<lr-span-waterfall .maxNodes=${5_000} .spans=${equal}></lr-span-waterfall>`],
     ['lr-task-list', html`<lr-task-list .maxNodes=${5_000} .items=${tasks}></lr-task-list>`],
   ] as const) {
+    it(`keeps rows of ${name} in view inside a scaled scroller`, async () => {
+      const { scroller, rows } = await mount(template);
+      scroller.style.transform = 'scale(0.5)';
+      scroller.style.transformOrigin = 'top left';
+      scroller.scrollTop = 4000;
+      for (let frame = 0; frame < 6; frame += 1) await nextFrame();
+      const view = scroller.getBoundingClientRect();
+      expect(rows().some((row) => row.bottom > view.top && row.top < view.bottom)).to.equal(true);
+    });
+
     it(`follows a scroll that comes while ${name} mounts other rows`, async () => {
       const { scroller, el } = await mount(template);
       scroller.scrollTop = 4000;

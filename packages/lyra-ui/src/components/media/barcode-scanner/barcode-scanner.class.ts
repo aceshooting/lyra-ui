@@ -92,6 +92,8 @@ const FACING_CONVERTER = literalSetConverter<LyraBarcodeScannerFacing>(
   'environment',
 );
 
+const EMPTY_DETECTIONS: readonly LyraBarcodeScannerDetection[] = Object.freeze([]);
+
 /** A `Blob` or `File` of any window, which `instanceof` misses. */
 function isBlob(value: unknown): value is Blob {
   return /^\[object (?:Blob|File)\]$/.test(Object.prototype.toString.call(value));
@@ -617,19 +619,19 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       generation === this.imageGeneration && this.isConnected && !controller.signal.aborted;
     this.noBarcodeFoundNotice = false;
 
-    const ownerWin = this.ownerDocument.defaultView;
-    if (!this.decoder && !isNativeBarcodeDetectorSupported(ownerWin)) {
-      this.reportError('decoder-unavailable', undefined, false);
-      return Object.freeze([]);
-    }
-
     let decodeTarget: LyraBarcodeScannerDecodeSource;
     let revokeUrl: (() => void) | undefined;
 
     try {
+      if (!this.decoder && !isNativeBarcodeDetectorSupported(this.ownerDocument.defaultView)) {
+        this.reportError('decoder-unavailable', undefined, false);
+        return EMPTY_DETECTIONS;
+      }
+
       if (isBlob(source)) {
         const loaded = await loadImageFromBlob(source, this.ownerDocument, controller.signal);
         revokeUrl = loaded.revoke;
+        if (!isCurrent()) return EMPTY_DETECTIONS;
         this.pendingObjectUrlRevokers.add(revokeUrl);
         decodeTarget = loaded.image;
       } else {
@@ -637,12 +639,12 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       }
 
       const detections = await this.decodeSource(decodeTarget, controller.signal);
-      if (!isCurrent()) return Object.freeze([]);
+      if (!isCurrent()) return EMPTY_DETECTIONS;
 
       // The image was read, so an earlier failure is over whatever the image holds.
       this.currentErrorCode = null;
       if (this.scannerState === 'error') this.setScannerState('idle');
-      if (!isCurrent()) return Object.freeze([]);
+      if (!isCurrent()) return EMPTY_DETECTIONS;
       if (detections.length === 0) {
         this.noBarcodeFoundNotice = true;
         this.announce('polite', this.localize('barcodeScannerNoBarcodeFound'));
@@ -652,7 +654,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
       this.noBarcodeFoundNotice = false;
       for (const detection of detections) {
         this.publishDetection(detection);
-        if (!isCurrent()) return Object.freeze([]);
+        if (!isCurrent()) return EMPTY_DETECTIONS;
       }
       return detections;
     } catch (error) {
@@ -670,7 +672,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         this.activeImageController = null;
       }
     }
-    return Object.freeze([]);
+    return EMPTY_DETECTIONS;
   }
 
   /** Whether the session `generation` still runs after an event or a wait. A change of `active` or
@@ -924,18 +926,20 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     source: LyraBarcodeScannerDecodeSource,
     signal: AbortSignal,
   ): Promise<readonly LyraBarcodeScannerDetection[]> {
+    if (signal.aborted) return EMPTY_DETECTIONS;
     const formats = this._formats;
+    let raw: unknown;
     if (this.decoder) {
-      const raw = await this.decoder(source, {
+      raw = await this.decoder(source, {
         ...(formats.length > 0 ? { formats } : {}),
         signal,
       });
-      return normalizeDetections(raw, formats);
+    } else {
+      const detector = await this.ensureNativeDetector(formats);
+      if (signal.aborted) return EMPTY_DETECTIONS;
+      raw = await detector!.detect(source as ImageBitmapSource);
     }
-
-    const detector = await this.ensureNativeDetector(formats);
-    const raw = await detector!.detect(source as ImageBitmapSource);
-    return normalizeDetections(raw, formats);
+    return signal.aborted ? EMPTY_DETECTIONS : normalizeDetections(raw, formats);
   }
 
   private async ensureNativeDetector(formats: readonly string[]): Promise<NativeBarcodeDetectorLike | null> {

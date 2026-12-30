@@ -59,6 +59,19 @@ describe('<lr-data-view> stale controls', () => {
     expect([...find(el, 'column-picker').querySelectorAll('lr-option')].map(option => option.textContent)).to.deep.equal(['sales', 'visits']);
   });
 
+  it('ignores the open chart picker after switching to the table in the same task', async () => {
+    const el = await mount();
+    const events: string[] = [];
+    for (const name of ['lr-data-view-column-change-request', 'lr-data-view-column-change']) {
+      el.addEventListener(name, () => { events.push(name); });
+    }
+    const option = await openedOption(el, 'visits');
+    el.view = 'table';
+    option.click();
+    await el.updateComplete;
+    expect([events, el.valueColumn, el.resolvedValueColumn]).to.deep.equal([[], null, 'sales']);
+  });
+
   it('ignores a column picked from an option the new data no longer offers', async () => {
     const el = await mount();
     const requests: string[] = [];

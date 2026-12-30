@@ -25,6 +25,11 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
     return this._target;
   }
 
+  /** Only the attached target that still matches the live DOM, even before observer delivery. */
+  get currentTarget(): T | null {
+    return this._target && this._target === this.candidate() ? this._target : null;
+  }
+
   connect(): void {
     this.generation += 1;
     this.resolvedFor = this.host.for;
@@ -66,7 +71,8 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
     return this.host.getRootNode() as RootWithIds;
   }
 
-  private candidate(): HTMLElement | null {
+  /** Resolve the current DOM before queued property and mutation observers catch up. */
+  candidate(): HTMLElement | null {
     if (this.host.for) {
       const byId = this.root().getElementById?.(this.host.for);
       return byId?.nodeType === 1 && byId.localName === tag(this.targetName)

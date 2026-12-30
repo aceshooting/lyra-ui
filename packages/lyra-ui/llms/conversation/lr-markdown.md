@@ -420,17 +420,23 @@ after that lazy load resolves; each instance owns its configuration. Call `rende
 </script>
 ```
 
-Markdown renders while it streams. The code header is opt-in; the following adds a source language
-label plus localized copy button to code blocks:
+Markdown renders while it streams. Set `code-block-header` to add a source language label and a
+localized copy button. In this example, **Finish streaming** switches the live preview to its
+final render.
 
 ````html
 <lr-markdown id="reply" streaming code-block-header></lr-markdown>
+<button type="button" id="finish-reply">Finish streaming</button>
 <script type="module">
   import "@aceshooting/lyra-ui/components/lr-markdown.js";
 
   const reply = document.querySelector("#reply");
   reply.content = ['A settled paragraph.', '', '```js', 'const answer = 42;', '```'].join('\n');
-  reply.streaming = false;
+  const finish = document.querySelector("#finish-reply");
+  finish.addEventListener("click", () => {
+    reply.streaming = false;
+    finish.disabled = true;
+  });
 </script>
 ````
 

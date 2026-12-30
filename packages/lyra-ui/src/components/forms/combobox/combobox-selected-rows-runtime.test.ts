@@ -128,3 +128,35 @@ it('passes the property name and previous value to requestUpdate when selectedOp
     el.remove();
   }
 });
+
+it('keeps duplicate row data aligned while an empty value awaits its option', async () => {
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox multiple>
+      <lr-option value="a" .data=${1}>First</lr-option>
+      <lr-option value="a" .data=${2}>Second</lr-option>
+    </lr-combobox>
+  `);
+  el.value = ['a', '', 'a'];
+  await el.updateComplete;
+  expect(el.value).to.deep.equal(['a', 'a']);
+  expect(el.selectedRows.map(row => row.data)).to.deep.equal([1, 2]);
+  const empty = document.createElement('lr-option');
+  empty.value = '';
+  empty.textContent = 'None';
+  el.append(empty);
+  await waitUntil(() => empty.selected);
+  expect(el.selectedRows.map(row => row.label)).to.deep.equal(['First', 'None', 'Second']);
+});
+
+it('keeps each live duplicate in selectedOptions alongside preselected metadata', async () => {
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox multiple>
+      <lr-option value="a">First</lr-option>
+      <lr-option value="a">Second</lr-option>
+    </lr-combobox>
+  `);
+  el.selectedOptions = [{ value: 'later', label: 'Pending' }];
+  el.value = ['a', 'later', 'a'];
+  await el.updateComplete;
+  expect(el.selectedOptions.map(row => row.label)).to.deep.equal(['First', 'Pending', 'Second']);
+});

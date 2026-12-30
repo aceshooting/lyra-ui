@@ -86,6 +86,57 @@ describe('lr-reorder-list disabled neighbours', () => {
   });
 });
 
+it('keeps a move requested in the same task as enabling controlled mode busy until the host reorders', async () => {
+  const el = await fixture<LyraReorderList>(threeItems());
+  await settle(el);
+  const [first, middle] = itemsOf(el);
+  el.controlled = true;
+  button(middle!, 'up').click();
+  await settle(el);
+  expect(valuesOf(el)).to.deep.equal(['a', 'b', 'c']);
+  expect(busy(el)).to.equal('true');
+  expect(middle!.pending).to.equal(true);
+
+  el.insertBefore(middle!, first!);
+  await settle(el);
+  expect(busy(el)).to.equal('false');
+  expect(middle!.pending).to.equal(false);
+  await waitUntil(async () => (await announced(el)).includes('Moved to position 1 of 3'));
+});
+
+for (const replace of [false, true]) {
+  it(`drops the old wait when controlled mode cycles in one task${replace ? ' and keeps the new request' : ''}`, async () => {
+    const el = await fixture<LyraReorderList>(threeItems());
+    el.controlled = true;
+    await settle(el);
+    const [, middle, last] = itemsOf(el);
+    button(middle!, 'up').click();
+    await settle(el);
+    expect(middle!.pending).to.equal(true);
+
+    el.controlled = false;
+    el.controlled = true;
+    if (replace) {
+      last!.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowUp', ctrlKey: true, bubbles: true, composed: true, cancelable: true,
+      }));
+    }
+    await settle(el);
+    expect(valuesOf(el)).to.deep.equal(['a', 'b', 'c']);
+    expect(middle!.pending).to.equal(false);
+    expect(last!.pending).to.equal(replace);
+    expect(busy(el)).to.equal(String(replace));
+    expect(await announced(el)).not.to.contain('Moved to position');
+
+    if (replace) {
+      el.insertBefore(last!, middle!);
+      await settle(el);
+      expect(busy(el)).to.equal('false');
+      await waitUntil(async () => (await announced(el)).includes('Moved to position 2 of 3'));
+    }
+  });
+}
+
 describe('lr-reorder-list fractional total count', () => {
   it('treats a total below one as unknown rather than announcing a total of zero', async () => {
     const el = await fixture<LyraReorderList>(html`

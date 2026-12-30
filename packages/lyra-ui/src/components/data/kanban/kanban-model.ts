@@ -236,9 +236,10 @@ export function previewCells(
   if (!from || !model.cells.has(targetKey)) return model.cells;
   const cells = new Map(model.cells);
   const sourceKey = cellKey(from.column, from.lane);
-  const source = cells.get(sourceKey)!.filter((card) => card !== from.card);
+  const source = cells.get(sourceKey)!.slice();
+  source.splice(from.index, 1);
   cells.set(sourceKey, source);
-  const target = sourceKey === targetKey ? source.slice() : cells.get(targetKey)!.slice();
+  const target = sourceKey === targetKey ? source : cells.get(targetKey)!.slice();
   target.splice(Math.max(0, Math.min(to.index, target.length)), 0, from.card);
   cells.set(targetKey, target);
   return cells;
@@ -260,17 +261,20 @@ export function applyKanbanMove(
 ): unknown[] {
   const from = model.placements.get(cardId);
   if (!from) return source.slice();
-  const cells = previewCells(model, cardId, to);
-  const targetCell = cells.get(cellKey(to.column, to.lane)) ?? [];
-  const position = targetCell.indexOf(from.card);
-  const moved: LyraKanbanCard = model.hasLanes && to.lane !== null
-    ? { ...from.card, column: to.column, lane: to.lane }
-    : { ...from.card, column: to.column };
+  // Read the two insertion neighbours directly, skipping the card at its old position.
+  const target = model.cells.get(cellKey(to.column, to.lane)) ?? [];
+  const sameCell = from.column === to.column && from.lane === to.lane;
+  const position = Math.max(0, Math.min(to.index, target.length - (sameCell ? 1 : 0)));
+  const neighbour = (index: number) => target[sameCell && index >= from.index ? index + 1 : index];
+  const before = neighbour(position);
+  const after = neighbour(position - 1);
+  // A spread alone drops a class's id and label getters.
+  const moved = { ...from.card, id: cardId, column: to.column };
+  if (!Object.hasOwn(moved, 'label')) moved.label = cardLabel(from.card);
+  if (model.hasLanes && to.lane !== null) moved.lane = to.lane;
   const result = source.slice();
   const admitted = result.indexOf(from.card);
   if (admitted >= 0) result.splice(admitted, 1);
-  const after = position > 0 ? targetCell[position - 1] : undefined;
-  const before = targetCell[position + 1];
   let at: number;
   if (before !== undefined) at = result.indexOf(before);
   else if (after !== undefined) at = result.indexOf(after) + 1;

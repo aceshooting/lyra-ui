@@ -53,7 +53,7 @@ describe('file tree source display values', () => {
     expect(Object.isFrozen(selected[0])).to.equal(true);
   });
 
-  for (const name of [undefined, '']) it(`names ${name === undefined ? 'an omitted' : 'an empty'} display name from the file path`, async () => {
+  for (const [kind, name] of [['an omitted', undefined], ['an empty', ''], ['a whitespace-only', ' \t ']] as const) it(`names ${kind} display name from the file path`, async () => {
     const element = await fixture<LyraFileTree>(html`<lr-file-tree label="Files"
       .treeSource=${provider({ path: 'src/file.ts', name, kind: 'directory' })}></lr-file-tree>`);
     await waitUntil(() => row(element) !== null);

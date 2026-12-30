@@ -623,23 +623,25 @@ export function buildProjectedGeoJsonPropertyDiff(
   const nextCollection = next.collection;
   if (!previousCollection || !nextCollection) return null;
 
-  const retained = new Set<string | number>();
+  let retained = 0;
   let previousIndex = -1;
   for (const feature of nextCollection.ordered) {
     const before = previousCollection.byId.get(feature.id);
     if (!before || before.index <= previousIndex) break;
-    retained.add(feature.id);
+    retained += 1;
     previousIndex = before.index;
   }
 
   const features = nextCollection.ordered.length;
-  let changes = features - retained.size;
+  const removals = previousCollection.ordered.length - retained;
+  let changes = features - retained;
   let movedGeometries = changes;
   let geometryValues: number | undefined;
   const outweighsSource = (): boolean => {
-    if (changes <= GEOJSON_DIFF_FREE_CHANGES) return false;
+    if (changes <= GEOJSON_DIFF_FREE_CHANGES && removals <= GEOJSON_DIFF_FREE_CHANGES) return false;
+    if (!features) return true;
     geometryValues ??= typicalGeometryValues(nextCollection.ordered);
-    return changes * GEOJSON_DIFF_CHANGE_VALUES + movedGeometries * geometryValues >
+    return removals + changes * GEOJSON_DIFF_CHANGE_VALUES + movedGeometries * geometryValues >
       features * (GEOJSON_FEATURE_VALUES + geometryValues);
   };
   if (outweighsSource()) return null;
@@ -666,8 +668,8 @@ export function buildProjectedGeoJsonPropertyDiff(
     removeProperties: string[];
   }[] = [];
 
-  for (const after of nextCollection.ordered) {
-    if (!retained.has(after.id)) continue;
+  for (let index = 0; index < retained; index += 1) {
+    const after = nextCollection.ordered[index]!;
     const before = previousCollection.byId.get(after.id)!;
     if (!same(before.bbox, after.bbox, before.bboxAliased || after.bboxAliased)) return null;
     const geometryChanged = !same(before.geometry, after.geometry, before.geometryAliased || after.geometryAliased);
@@ -714,24 +716,16 @@ export function buildProjectedGeoJsonPropertyDiff(
     });
   }
 
-  const allPreviousRetained = retained.size === previousCollection.ordered.length;
-  const allNextRetained = retained.size === nextCollection.ordered.length;
-  const remove = allPreviousRetained
-    ? undefined
-    : previousCollection.ordered
-        .filter((feature) => !retained.has(feature.id))
-        .map((feature) => feature.id);
-  const add = allNextRetained
-    ? undefined
-    : nextCollection.ordered
-        .filter((feature) => !retained.has(feature.id))
-        .map((feature) => feature.feature);
-
-  return {
-    ...(remove?.length ? { remove } : {}),
-    ...(add?.length ? { add } : {}),
-    update,
-  };
+  if (!removals && retained === features) return { update };
+  const remove: (string | number)[] = [];
+  if (removals) {
+    for (const { id } of previousCollection.ordered) {
+      if ((nextCollection.byId.get(id)?.index ?? features) >= retained) remove.push(id);
+    }
+  }
+  const add: Feature[] = [];
+  for (let index = retained; index < features; index += 1) add.push(nextCollection.ordered[index]!.feature);
+  return { ...(removals ? { remove } : {}), ...(add.length ? { add } : {}), update };
 }
 
 let defaultAdmittedCache: GeoJsonProjectionCache | undefined;

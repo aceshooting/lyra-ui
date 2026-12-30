@@ -147,6 +147,37 @@ describe('RovingListController', () => {
 });
 
 describe('RovingListController inside a hidden container', () => {
+  for (const attribute of ['hidden', 'inert', 'aria-hidden']) {
+    it(`remains reachable after removing ${attribute} from the list host without another render`, async () => {
+      const wrapper = await fixture<HTMLDivElement>(fixtureHtml`<div><button>Before</button><h3c-roving-host></h3c-roving-host></div>`);
+      const el = wrapper.querySelector<RovingHost>('h3c-roving-host')!;
+      el.setAttribute(attribute, 'true');
+      el.rows = [{ id: 'a', inert: true }, { id: 'b', ariaDisabled: true }, { id: 'c' }, { id: 'd' }];
+      await el.updateComplete;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      expect(stops(el)).to.deep.equal(['a:-1', 'b:-1', 'c:-1', 'd:-1']);
+      el.removeAttribute(attribute);
+      await Promise.resolve();
+      expect(stops(el)).to.deep.equal(['a:-1', 'b:-1', 'c:0', 'd:-1']);
+      await focusByKeyboard(wrapper.querySelector('button')!);
+      await sendKeys({ press: 'Tab' });
+      expect(focusedId(el)).to.equal('c');
+    });
+  }
+
+  it('rechecks the host when an inert list is revealed while detached', async () => {
+    const el = await mount(rows('a', 'b'));
+    el.inert = true;
+    el.rows = [{ id: 'a', ariaHidden: true }, { id: 'b' }];
+    await el.updateComplete;
+    const parent = el.parentElement!;
+    el.remove();
+    el.inert = false;
+    parent.append(el);
+    await el.updateComplete;
+    expect(stops(el)).to.deep.equal(['a:-1', 'b:0']);
+  });
+
   it('keeps one tab stop so the list is reachable once the container is shown', async () => {
     const wrapper = await fixture<HTMLDivElement>(fixtureHtml`<div hidden><h3c-roving-host .rows=${rows('a', 'b')}></h3c-roving-host></div>`);
     const el = wrapper.querySelector<RovingHost>('h3c-roving-host')!;
