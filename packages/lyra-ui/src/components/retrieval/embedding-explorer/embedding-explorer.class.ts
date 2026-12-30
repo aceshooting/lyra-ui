@@ -31,7 +31,7 @@ import {
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
-import { extent, finiteCount } from '../../../internal/numbers.js';
+import { finiteCount } from '../../../internal/numbers.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { chartTokens } from '../../../internal/specialist-host-tokens.styles.js';
@@ -359,9 +359,6 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private renderedPoints: EmbeddingPoint[] = [];
   private sampledPoints: EmbeddingPoint[] = [];
   private sampledPointSet = new Set<EmbeddingPoint>();
-  private pointPositions = new Map<string, { point: EmbeddingPoint; index: number }>();
-  private bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-  private clusterIndices = new Map<string, number>();
   private projectedClusters = new Map<string, number>();
   /** Inputs the current enhanced page or spatial overlay was projected from; an update whose
    *  inputs are unchanged keeps the same point objects and cluster map, so per-point guards hold. */
@@ -563,17 +560,6 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
             : undefined
       );
       this.ordinaryRows = new EmbeddingRows(null, this.validPoints);
-      this.pointPositions = new Map(this.validPoints.map((point, index) => [point.id, { point, index }]));
-      this.bounds = extent(this.validPoints, (point) => point.x, (point) => point.y) ?? {
-        minX: Infinity,
-        maxX: -Infinity,
-        minY: Infinity,
-        maxY: -Infinity,
-      };
-      const clusters = [
-        ...new Set(this.validPoints.map((point) => String(point.cluster ?? '').trim())),
-      ].sort();
-      this.clusterIndices = new Map(clusters.map((cluster, index) => [cluster, index]));
     }
     if (this.enhanced) {
       const rows = this.rows;
@@ -600,12 +586,13 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
       this.sampledPointSet = new Set(this.sampledPoints);
     }
     if (changed.has('points') || changed.has('selectedPointId') || changed.has('maxRenderedPoints') || changed.has('engine') || changed.has('pointColumns') || changed.has('source')) {
-      const selected = this.pointPositions.get(this.selectedPointId);
+      const indices = this.ordinaryRows?.indices;
+      const selected = indices?.get(this.selectedPointId);
       this.renderedPoints = this.sampledPoints;
-      if (selected && !this.sampledPointSet.has(selected.point)) {
-        const following = this.sampledPoints.findIndex(point => this.pointPositions.get(point.id)!.index > selected.index);
+      if (selected !== undefined && !this.sampledPointSet.has(this.validPoints[selected]!)) {
+        const following = this.sampledPoints.findIndex(point => indices!.get(point.id)! > selected);
         const index = following < 0 ? this.sampledPoints.length : following;
-        this.renderedPoints = [...this.sampledPoints.slice(0, index), selected.point, ...this.sampledPoints.slice(index)];
+        this.renderedPoints = [...this.sampledPoints.slice(0, index), this.validPoints[selected]!, ...this.sampledPoints.slice(index)];
       }
     }
     if (!changed.has('points') && !changed.has('maxRenderedPoints') &&
@@ -750,7 +737,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     return (event?: Event): boolean => {
       const control = event?.currentTarget as Element | null | undefined;
       return this.isConnected && this.ownerDocument === owner && !this.source && this.enhanced === enhanced &&
-        (enhanced ? rows === this.rows : points === this.points) &&
+        rows === this.rows && points === this.points &&
         (!event || !!control?.isConnected && control.ownerDocument === owner && control.getRootNode() === this.renderRoot);
     };
   }
@@ -759,7 +746,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     point: EmbeddingPoint,
     index: number,
     bounds: { minX: number; maxX: number; minY: number; maxY: number },
-    clusterIndices: Map<string, number>
+    clusterIndices: ReadonlyMap<string, number>
   ): TemplateResult {
     const rows = this.rows;
     const enhanced = this.enhanced;
@@ -965,8 +952,8 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
         ${this.pointScan ? nothing : html`<p part="empty">${this.localize('embeddingExplorerEmpty')}</p>`}
       </div>`;
     const renderedPoints = this.renderedPoints;
-    const bounds = this.bounds;
-    const clusterIndices = this.clusterIndices;
+    const bounds = this.ordinaryRows!.bounds;
+    const clusterIndices = this.ordinaryRows!.clusterIndices!;
     const locale = this.effectiveLocale;
     const localeVersion = lyraLocaleCatalogVersion(this.renderMessageLocale);
     const numberFormat = getPlainNumberFormat(this.effectiveLocale);

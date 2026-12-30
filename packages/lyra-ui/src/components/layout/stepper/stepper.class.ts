@@ -19,6 +19,8 @@ import { holdFocus } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { hasAuthoredExclusion } from '../../../internal/accessibility-exposure.js';
+import { isAriaTrue } from '../../../internal/aria-values.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import {
   OrientationBreakpointController,
@@ -278,10 +280,10 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * `previous()` move it, and each move first emits a cancelable `lr-before-step-change` (a
  * `preventDefault()` veto keeps the current step) and then `lr-step-change`, and announces the new
  * position politely. `linear` stops a step being reached until every step before it is
- * `completed`; later steps render locked. `clickable` makes each step a button (one roving tab stop,
- * Left/Right swapped under RTL, Up/Down while stacked, Home/End) so a click or Enter/Space jumps to
- * it; unset, only the methods and invokers move the step, and the stepper is a labelled group
- * instead of a navigation landmark. Any element on the page, inside the stepper or not, with
+ * `completed`; later steps render locked. `clickable` adds buttons with one roving tab stop
+ * (Left/Right swapped under RTL, Up/Down while stacked, Home/End). An `aria-hidden="true"` step
+ * keeps its number without a button. Without `clickable`, only methods and invokers move the step.
+ * The navigation landmark then becomes a labelled group. Any element on the page with
  * `data-stepper="next <id>"`, `"previous <id>"` or `"goto <id> <step-name>"` drives the stepper
  * whose `id` it names when clicked. `label` names the group. The array mode wins
  * while `steps` is non-empty.
@@ -570,8 +572,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  cannot reach a step until every visible step before it is `completed`; later steps render locked. */
   @property({ type: Boolean, reflect: true }) linear = false;
 
-  /** Child mode: each step becomes a button, so a click (or Enter/Space on a focused step) jumps to
-   *  it. Unset, only the methods and `data-stepper` invokers move the step. */
+  /** Enables child step buttons for clicks and Enter/Space except on `aria-hidden="true"` steps.
+   *  By default, only the methods and `data-stepper` invokers move the step. */
   @property({ type: Boolean, reflect: true }) clickable = false;
 
   private childSteps: LyraStep[] = [];
@@ -590,7 +592,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private readonly childStepsObserver = new OwnedMutationObserver(this, (records) => {
     const own = records.some((record) => {
       const target = record.target as Element;
-      if (record.attributeName === 'hidden')
+      if (record.attributeName === 'hidden' || record.attributeName === 'aria-hidden')
         return target.parentElement === this && target.localName === tag('step');
       return target === this || target.closest?.(tag('stepper')) === this;
     });
@@ -650,7 +652,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ['name', 'completed', 'loading', 'disabled', 'variant', 'hidden', 'inert'],
+          attributeFilter: ['name', 'completed', 'loading', 'disabled', 'variant', 'hidden', 'inert', 'aria-hidden'],
         });
       }
     } else if (this.childStepsObserver.active) {
@@ -1216,9 +1218,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     return step && this.isReachable(step, index, this.linearBoundary(steps)) ? step : undefined;
   }
 
-  /** An inert step can be selected by name but cannot take focus. */
+  /** Inert and aria-hidden steps still count toward progress and can be selected by name. */
   private isFocusable(step: LyraStep, index: number, boundary: number): boolean {
-    return !step.hasAttribute('inert') && this.isReachable(step, index, boundary);
+    return !hasAuthoredExclusion(step) && this.isReachable(step, index, boundary);
   }
 
   private applyChildState(steps = this.visibleChildSteps): LyraStep | undefined {
@@ -1233,15 +1235,16 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
         : steps.find((step, index) => this.isFocusable(step, index, boundary));
     const vertical = this.effectiveOrientation === 'vertical';
     for (const step of this.childSteps) {
-      if (!step.hasAttribute('hidden')) continue;
+      if (step.parentNode !== this || !step.hasAttribute('hidden')) continue;
       step.active = false;
+      if (isAriaTrue(step.getAttribute('aria-hidden'))) step.clickable = false;
       step.tabStop = false;
     }
     steps.forEach((step, index) => {
       step.position = index + 1;
       step.active = step === activeStep;
       step.locked = index > boundary;
-      step.clickable = this.clickable;
+      step.clickable = this.clickable && !isAriaTrue(step.getAttribute('aria-hidden'));
       step.vertical = vertical;
       step.first = index === 0;
       step.last = index === steps.length - 1;
@@ -1256,7 +1259,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   /** Child mode: requests a change to the named step. Emits a cancelable `lr-before-step-change`;
    *  unless vetoed, updates `active`, emits `lr-step-change` and announces the new position. Does
-   *  nothing when the step does not exist, is hidden or disabled, or (while `linear`) cannot be reached yet. */
+   *  nothing when the step does not exist, has `hidden` or `disabled`, or is locked by `linear`. */
   goTo(name: string): void {
     if (this.steps.length > 0) return;
     const steps = this.liveVisibleChildSteps();
@@ -1360,7 +1363,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private readonly onChildClick = (event: MouseEvent): void => {
     if (!this.childMode || !this.clickable || event.defaultPrevented) return;
     const step = this.ownStepOf(event);
-    if (step) this.goTo(stepName(step));
+    if (step && !hasAuthoredExclusion(step)) this.goTo(stepName(step));
   };
 
   private readonly onChildKeyDown = (event: KeyboardEvent): void => {

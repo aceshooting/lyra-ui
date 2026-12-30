@@ -93,6 +93,31 @@ const invalid: readonly { name: string; source(): unknown; maxRecords?: number; 
 ];
 
 for (const tag of ['lr-chart', 'lr-lite-chart'] as const) {
+  for (const pending of [false, true]) {
+    it(`${tag} keeps a prepared legend usable after writing back maxRecords${pending ? ' during a label update' : ''}`, async () => {
+      const element = await fixture<LyraChart | LyraLiteChart>(tag === 'lr-chart'
+        ? html`<lr-chart type="line" without-animation .preparedData=${series()}></lr-chart>`
+        : html`<lr-lite-chart type="line" with-legend .preparedData=${series()}></lr-lite-chart>`);
+      const button = () => element.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]');
+      await waitUntil(() => !!button(), 'prepared legend did not render', { timeout: 5000 });
+      await nextFrame();
+      await element.updateComplete;
+      const events: string[] = [];
+      const target: EventTarget = element;
+      target.addEventListener('lr-legend-visibility-change-request', () => events.push('request'));
+      target.addEventListener('lr-legend-visibility-change', () => events.push('change'));
+      const limit = element.maxRecords;
+      if (pending) element.label = 'Measurements';
+      element.maxRecords = limit;
+      if (!pending) await element.updateComplete;
+      button()!.click();
+      await element.updateComplete;
+      expect(events).to.deep.equal(['request', 'change']);
+      expect(element.hiddenDatasets).to.deep.equal([0]);
+      expect(button()!.getAttribute('aria-pressed')).to.equal('false');
+    });
+  }
+
   describe(`${tag} prepared provider admission`, () => {
     for (const entry of invalid.filter(candidate => candidate.tags?.includes(tag) ?? true)) {
       it(`rejects ${entry.name} and recovers on a valid replacement`, async () => {
@@ -156,6 +181,45 @@ describe('lr-chart prepared updates', () => {
   };
   const points = (el: LyraChart, index = 0) => el.chart!.data.datasets[index]!.data as Points;
   const text = (el: LyraChart) => el.shadowRoot!.querySelector('[part="description"]')!.textContent!;
+
+  it('ignores a replaced prepared legend after a synchronous export and accepts a direct update', async () => {
+    const el = await mounted();
+    const button = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]')!;
+    let requests = 0;
+    el.addEventListener('lr-legend-visibility-change-request', () => { requests++; });
+    el.preparedData = stream(2);
+    await el.updateComplete;
+    button().click();
+    expect(requests).to.equal(1);
+    await el.updateComplete;
+    el.addEventListener('click', () => {
+      el.preparedData = series();
+      el.exportData('csv');
+    }, { capture: true, once: true });
+    button().click();
+    await el.updateComplete;
+    expect(requests).to.equal(1);
+    expect(button().textContent).to.contain('Prepared values');
+    button().click();
+    expect(requests).to.equal(2);
+  });
+
+  it('ignores a legend click when capture replaces the prepared series', async () => {
+    const el = await mounted();
+    const button = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]')!;
+    const events: string[] = [];
+    el.addEventListener('lr-legend-visibility-change-request', () => events.push('request'));
+    el.addEventListener('lr-legend-visibility-change', () => events.push('change'));
+    el.addEventListener('click', () => { el.preparedData = series(); }, { capture: true, once: true });
+    button().click();
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+    expect(el.hiddenDatasets).to.equal(undefined);
+    expect(button().textContent).to.contain('Prepared values');
+    button().click();
+    expect(events).to.deep.equal(['request', 'change']);
+    expect(el.hiddenDatasets).to.deep.equal([0]);
+  });
 
   it('updates compatible data in place, ignores a click callback of the replaced data and refreshes the text once settled', async () => {
     const el = await mounted();

@@ -2,7 +2,7 @@ import { exportableRoles } from './data-export.js';
 import { own } from './json-bytes.js';
 import { parsePointer, readPointer } from './references.js';
 import { createSurfaceState, validateView } from './runtime.js';
-import { jsonEqual, resolveHostDataLimits } from './json-admission.js';
+import { jsonEqual, resolveHostDataLimits, validateAdmittedValue } from './json-admission.js';
 import { HARD_LIMITS, snapshotJson, validateSchema } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView } from './types.js';
 
@@ -369,13 +369,11 @@ async function runQuery(provider: LyraDashboardDryRunOptions['queryProvider'], r
   outer?.addEventListener('abort', stop, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const pending = Promise.resolve().then(() => provider({ ...request, signal: controller.signal }));
-    pending.catch(() => undefined);
+    const pending = Promise.resolve().then(() => controller.signal.aborted ? undefined : provider({ ...request, signal: controller.signal }));
     const guard = new Promise<never>((_, reject) => {
       timer = setTimeout(() => { controller.abort(); reject(new Error('timeout')); }, timeoutMs);
       controller.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
     });
-    guard.catch(() => undefined);
     return { ok: true, value: await Promise.race([pending, guard]) };
   } catch { return { ok: false }; }
   finally { clearTimeout(timer); outer?.removeEventListener('abort', stop); }
@@ -393,15 +391,14 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
   const plan = planDashboard(accepted, catalog, { liveData: options.liveData !== undefined });
   const nodes = new Map<string, LyraGenNode>();
   walk(accepted.root, node => { if (!nodes.has(node.id)) nodes.set(node.id, node); });
-  const supplied = snapshotJson(options.bindingState ?? {}, options.limits);
   let values: JsonValue = {};
-  try { if (supplied.ok) values = createSurfaceState(accepted, supplied.value, options.limits).values; } catch { values = {}; }
+  try { values = createSurfaceState(accepted, options.bindingState ?? {}, options.limits).values; } catch { values = {}; }
   // Timers overflow past 2^31 - 1 ms and would fire at once, so longer ceilings clamp to it.
   const timeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0 ? Math.min(options.timeoutMs, MAX_TIMEOUT_MS) : 10_000;
   const maxQueries = typeof options.maxQueries === 'number' && Number.isFinite(options.maxQueries) && options.maxQueries >= 0 ? Math.floor(options.maxQueries) : 50;
   const outcomes = new Map<string, Outcome>();
   let started = 0;
-  let aborted = false;
+  const { signal } = options;
 
   const judge = (node: LyraGenNode, value: JsonValue): LyraDashboardDryRunStatus => {
     const reads = Object.values(node.liveReads ?? {});
@@ -415,14 +412,11 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     return 'ok';
   };
 
-  const queryNodes: LyraGenNode[] = [];
-  walk(accepted.root, node => { if (node.dataQuery) queryNodes.push(node); });
-  for (const node of queryNodes) {
-    if (outcomes.has(node.id)) continue;
-    const query = node.dataQuery!;
+  for (const node of nodes.values()) {
+    const query = node.dataQuery;
+    if (!query) continue;
     const definition = own(catalog.queries, query.name);
-    if (!definition || aborted || options.signal?.aborted) { aborted = aborted || options.signal?.aborted === true; outcomes.set(node.id, { status: 'failed' }); continue; }
-    if (started >= maxQueries) { outcomes.set(node.id, { status: 'failed' }); continue; }
+    if (!definition || signal?.aborted || started >= maxQueries) { outcomes.set(node.id, { status: 'failed' }); continue; }
     const params: Record<string, JsonValue> = { ...query.params };
     for (const [key, pointer] of Object.entries(query.paramReads ?? {})) {
       const read = readPointer(values, pointer);
@@ -431,13 +425,12 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     const resolved = validateSchema(params, definition.params, options.limits);
     if (!resolved.ok) { outcomes.set(node.id, { status: 'failed' }); continue; }
     started++;
-    const response = await runQuery(options.queryProvider, { surfaceId: accepted.surfaceId, nodeId: node.id, name: query.name, params: resolved.value }, timeoutMs, options.signal);
-    if (options.signal?.aborted) aborted = true;
-    if (!response.ok) { outcomes.set(node.id, { status: 'failed' }); continue; }
+    const response = await runQuery(options.queryProvider, { surfaceId: accepted.surfaceId, nodeId: node.id, name: query.name, params: resolved.value }, timeoutMs, signal);
+    if (!response.ok || signal?.aborted) { outcomes.set(node.id, { status: 'failed' }); continue; }
     const bounds = resolveHostDataLimits(options.limits);
     const admitted = snapshotJson(response.value, bounds);
     if (!admitted.ok) { outcomes.set(node.id, { status: admitted.diagnostics.some(item => item.code.startsWith('limit.')) ? 'oversized' : 'invalid-result' }); continue; }
-    if (definition.result && !validateSchema(admitted.value, definition.result, bounds).ok) { outcomes.set(node.id, { status: 'invalid-result' }); continue; }
+    if (definition.result && validateAdmittedValue(admitted.value, definition.result, bounds)) { outcomes.set(node.id, { status: 'invalid-result' }); continue; }
     outcomes.set(node.id, { status: judge(node, admitted.value) });
   }
 
@@ -479,5 +472,6 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     return freeze({ nodeId: panel.nodeId, role: panel.role, ...(panel.label !== undefined ? { label: panel.label } : {}), status, queries: freeze(names), ...(message !== undefined ? { message } : {}) });
   });
   const blocked = panels.some(panel => panel.status === 'failed' || panel.status === 'invalid-result' || panel.status === 'oversized' || (options.emptyBlocksPublish === true && panel.status === 'empty'));
+  const aborted = signal?.aborted === true;
   return freeze({ valid: true, aborted, publishable: !blocked && !aborted, panels: freeze(panels) });
 }

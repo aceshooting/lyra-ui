@@ -366,23 +366,23 @@ export function validateAdmittedValue(value: JsonValue, schema: LyraGenSchema, l
         else {
           const object = value as Record<string, JsonValue>;
           const map = typeof current.additionalProperties === 'object' ? current as LyraGenMapSchema : undefined;
-          if (map) {
-            const count = Object.keys(object).length;
-            if (count < (map.minProperties ?? 0) || count > map.maxProperties) { invalid('schema.length', 'Object property count is outside the admitted range.'); break; }
+          const keys = Object.keys(object);
+          if (map && (keys.length < (map.minProperties ?? 0) || keys.length > map.maxProperties)) {
+            invalid('schema.length', 'Object property count is outside the admitted range.');
+            break;
           }
           for (const name of current.required ?? []) {
             if (++work > limits.maxNodes) { valid = false; report('limit.validation', 'Schema validation exceeds the work limit.'); break; }
             if (!Object.hasOwn(object, name)) { valid = false; report('schema.required', 'Required property is missing.', name); }
           }
-          for (const [name, child] of Object.entries(object)) {
+          for (const name of keys) {
             segments.push(name);
-            if (Object.hasOwn(current.properties, name)) { if (!check(child, current.properties[name] as LyraGenSchema)) valid = false; }
-            else if (!map) { valid = false; report('schema.property', 'Property is not admitted by the schema.'); }
-            else {
-              const length = codePointLength(name);
-              if (length < (map.propertyNames.minLength ?? 0) || length > map.propertyNames.maxLength) { valid = false; report('schema.property-name', 'Property name length is outside the admitted range.'); }
-              else if (!check(child, map.additionalProperties)) valid = false;
-            }
+            const length = map ? codePointLength(name) : 0;
+            const child = Object.hasOwn(current.properties, name) ? current.properties[name] : map?.additionalProperties;
+            if (map && (length < (map.propertyNames.minLength ?? 0) || length > map.propertyNames.maxLength)) {
+              invalid('schema.property-name', 'Property name length is outside the admitted range.');
+            } else if (!child) invalid('schema.property', 'Property is not admitted by the schema.');
+            else if (!check(object[name]!, child)) valid = false;
             segments.pop();
             if (work > limits.maxNodes) break;
           }

@@ -16,8 +16,6 @@ import { containerHost, limitNote, wrapGuard } from '../../../internal/layout-fr
 export const styles = css`
   :host {
     ${containerHost}
-    min-inline-size: 0;
-    max-inline-size: 100%;
     font-size: var(--lr-font-size-md-sm);
     line-height: var(--lr-line-height-normal);
     color: var(--lr-color-text);
@@ -56,19 +54,18 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  .header-controls {
+  .header-controls,
+  .header-actions-wrap,
+  .resolved-controls {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
-    margin-inline-start: auto;
   }
 
-  .header-actions-wrap {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--lr-space-xs);
+  .header-controls,
+  .resolved-controls {
+    margin-inline-start: auto;
   }
 
   [part='resolved-banner'] {
@@ -104,14 +101,6 @@ export const styles = css`
     block-size: var(--lr-size-1rem);
   }
 
-  .resolved-controls {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    margin-inline-start: auto;
-  }
-
   .thread-body {
     display: flex;
     flex-direction: column;
@@ -144,7 +133,9 @@ export const styles = css`
     margin: 0;
   }
 
-  [part='comment'] {
+  [part='comment'],
+  [part='edit-form'],
+  [part='composer'] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
@@ -165,7 +156,9 @@ export const styles = css`
     ${focusRing}
   }
 
-  .comment-header {
+  .comment-header,
+  [part='reactions'],
+  [part='actions'] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -241,14 +234,6 @@ export const styles = css`
     color: var(--lr-color-text);
   }
 
-  [part='reactions'] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    min-inline-size: 0;
-  }
-
   [part='reaction'] {
     --_lr-reaction-bg: var(--lr-comment-thread-reaction-bg, var(--lr-color-surface-raised));
     --_lr-reaction-color: var(--lr-comment-thread-reaction-color, var(--lr-color-text));
@@ -296,14 +281,6 @@ export const styles = css`
 
   .reaction-count {
     font-variant-numeric: tabular-nums;
-  }
-
-  [part='actions'] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    min-inline-size: 0;
   }
 
   ${outlinedActionStyles('.secondary-btn', {
@@ -357,15 +334,8 @@ export const styles = css`
     color: var(--lr-color-danger);
   }
 
-  [part='edit-form'] {
-    display: flex;
-    flex-direction: column;
-    gap: var(--lr-space-xs);
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-
-  .edit-actions {
+  .edit-actions,
+  .composer-footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -374,11 +344,6 @@ export const styles = css`
   }
 
   [part='composer'] {
-    display: flex;
-    flex-direction: column;
-    gap: var(--lr-space-xs);
-    min-inline-size: 0;
-    max-inline-size: 100%;
     padding-block-start: var(--lr-space-s);
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }
@@ -448,14 +413,6 @@ export const styles = css`
   [part='composer-input']::placeholder,
   .edit-input::placeholder {
     color: var(--lr-color-text-quiet);
-  }
-
-  .composer-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--lr-space-xs);
   }
 
   [part='submit-button'],

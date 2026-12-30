@@ -538,6 +538,32 @@ describe('ScrollOverflowController', () => {
     expect(track.hasAttribute(SCROLL_START_ATTRIBUTE)).to.be.true;
   });
 
+  it('updates scroll edges without remeasuring every pending observer target', async () => {
+    const track = await makeTrack('400px');
+    const host = makeHost();
+    const controller = new ScrollOverflowController(host, () => track);
+    const extras = Array.from({ length: 256 }, () => document.createElement('span'));
+    let reads = 0;
+    for (const extra of extras) {
+      Object.defineProperty(extra, 'offsetWidth', { configurable: true, get() { reads++; return 0; } });
+    }
+    track.append(...extras);
+    try {
+      controller.syncObserver();
+      controller.observeExtra(extras);
+      controller.measure();
+      expect(reads).to.equal(extras.length);
+      reads = 0;
+      track.scrollLeft = track.scrollWidth - track.clientWidth;
+      track.dispatchEvent(new Event('scroll'));
+      expect(track.hasAttribute(SCROLL_START_ATTRIBUTE)).to.be.true;
+      expect(track.hasAttribute(SCROLL_END_ATTRIBUTE)).to.be.false;
+      expect(reads).to.equal(0);
+    } finally {
+      host.disconnect();
+    }
+  });
+
   it('stops listening for scroll once disconnected', async () => {
     const track = await makeTrack('400px');
     const host = makeHost();

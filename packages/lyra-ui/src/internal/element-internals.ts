@@ -12,23 +12,8 @@
  * `form-associated.ts` re-exports both symbols, so existing importers are unaffected.
  */
 
-/**
- * Minimal ElementInternals substitute for DOM implementations that expose
- * form-associated custom elements but do not implement `attachInternals()` yet.
- * Keeping the shape here means components remain constructible in SSR/test DOMs;
- * native browsers still use their real internals and form participation.
- *
- * Form participation (`setFormValue`, `form`, `labels`) is inert, since there is nothing to
- * participate in, but `validity` and `states` are real: both are read back by components
- * (`internals.validity.valid`, `internals.states.has(...)`), so a stub that always answers
- * "empty" would report a *wrong* answer rather than a missing one. `states` can't drive CSS
- * `:state()` matching without a real `ElementInternals` behind it — it degrades to an
- * observable-but-unstyled record of the same state names a browser would expose.
- *
- * Used by shared form-control plumbing and non-form components that need internals. Native form
- * participation remains inert in environments without the platform API.
- */
-export function createFallbackInternals(): ElementInternals {
+/** Local validity for an absent or incomplete form implementation. */
+function fallbackValidity() {
   let flags: ValidityStateFlags = {};
   let message = '';
   const validity = {} as ValidityState;
@@ -51,24 +36,45 @@ export function createFallbackInternals(): ElementInternals {
     enumerable: true,
     get: () => validityKeys.every((key) => !flags[key]),
   });
-  // A plain `Set<string>` already implements every member `CustomStateSet` exposes
-  // (`add`/`delete`/`has`/`clear`/`size`/iteration); only the CSS side is missing here.
-  const states = new Set<string>() as unknown as CustomStateSet;
   return {
-    form: null,
-    labels: [] as unknown as NodeList,
     validity,
     get validationMessage(): string { return message; },
-    willValidate: false,
-    states,
-    setFormValue(): void {},
     setValidity(next: ValidityStateFlags = {}, nextMessage = ''): void {
       flags = { ...next };
       message = nextMessage;
     },
     checkValidity(): boolean { return validity.valid; },
     reportValidity(): boolean { return validity.valid; },
-  } as unknown as ElementInternals;
+  };
+}
+
+/**
+ * Minimal ElementInternals substitute for DOM implementations that expose
+ * form-associated custom elements but do not implement `attachInternals()` yet.
+ * Keeping the shape here means components remain constructible in SSR/test DOMs;
+ * native browsers still use their real internals and form participation.
+ *
+ * Form participation (`setFormValue`, `form`, `labels`) is inert, since there is nothing to
+ * participate in, but `validity` and `states` are real: both are read back by components
+ * (`internals.validity.valid`, `internals.states.has(...)`), so a stub that always answers
+ * "empty" would report a *wrong* answer rather than a missing one. `states` can't drive CSS
+ * `:state()` matching without a real `ElementInternals` behind it — it degrades to an
+ * observable-but-unstyled record of the same state names a browser would expose.
+ *
+ * Used by shared form-control plumbing and non-form components that need internals. Native form
+ * participation remains inert in environments without the platform API.
+ */
+export function createFallbackInternals(): ElementInternals {
+  // A plain `Set<string>` already implements every member `CustomStateSet` exposes
+  // (`add`/`delete`/`has`/`clear`/`size`/iteration); only the CSS side is missing here.
+  const states = new Set<string>() as unknown as CustomStateSet;
+  return Object.assign(fallbackValidity(), {
+    form: null,
+    labels: [] as unknown as NodeList,
+    willValidate: false,
+    states,
+    setFormValue(): void {},
+  }) as unknown as ElementInternals;
 }
 
 /**
@@ -99,9 +105,26 @@ export function attachInternalsSafely(host: HTMLElement): ElementInternals {
     return createFallbackInternals();
   }
   if (!attachInternals) return createFallbackInternals();
+  let internals: ElementInternals;
   try {
-    return Reflect.apply(attachInternals, host, []) ?? createFallbackInternals();
+    internals = Reflect.apply(attachInternals, host, []);
   } catch {
     return createFallbackInternals();
   }
+  if (!internals) return createFallbackInternals();
+  // Lit SSR supplies an empty validity object and no-op methods. Preserve the attached object
+  // for ARIA reflection. Native getters can throw on non-form elements, so never invoke them.
+  try {
+    const state: unknown = Object.getOwnPropertyDescriptor(internals, 'validity')?.value;
+    if (state && typeof state === 'object' && !('valid' in state) && !Reflect.ownKeys(state).length && Object.isExtensible(internals)) {
+      const members = Object.getOwnPropertyDescriptors(fallbackValidity());
+      // defineProperties can install earlier members before rejecting a read-only one.
+      if (Object.keys(members).every(key => Object.getOwnPropertyDescriptor(internals, key)?.configurable !== false)) {
+        Object.defineProperties(internals, members);
+      }
+    }
+  } catch {
+    // An attached host object may forbid inspection or extension. Keep its original capabilities.
+  }
+  return internals;
 }

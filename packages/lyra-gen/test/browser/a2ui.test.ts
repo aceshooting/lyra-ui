@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { A2UI_STABLE_REVISION, A2uiProcessor, a2uiClientCapabilities, createA2uiCatalog } from '../../src/adapters/a2ui.js';
@@ -31,7 +31,9 @@ function query<T extends HTMLElement = HTMLElement>(root: ParentNode, selector: 
 }
 async function settled(host: LyraGenViewElement): Promise<void> {
   await host.updateComplete;
-  await waitUntil(() => host.status === 'ready', 'Stable A2UI view committed', { timeout: 5000 });
+  const { outcome } = await host.whenSettled();
+  expect(outcome, 'Stable A2UI view settlement').to.equal('ready');
+  expect(host.status, 'Stable A2UI view status').to.equal('ready');
   for (const child of host.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete?: Promise<boolean> }>('*')) {
     if (child.updateComplete) await child.updateComplete;
   }

@@ -3,7 +3,8 @@ import { fixture, expect, oneEvent, html } from '@open-wc/testing';
 import '../../lr-mention-popover.js';
 import type { LyraMentionItem, LyraMentionPopover, LyraMentionSelectDetail } from '../../lr-mention-popover.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
-import { ITEMS, type ReflectedTextarea, MentionPopoverShadowHarness, listbox, rows, openWithItems, waitFor } from '../../../../test/mention-popover-fixtures.js';
+import { ITEMS, type ReflectedTextarea, MentionPopoverShadowHarness, listbox, rows, openWithItems } from '../../../../test/mention-popover-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 
 // Several tests here mount an <iframe> (to exercise cross-document anchors) and then remove it in
 // a `finally`, tearing the frame down while Floating UI's `autoUpdate` ResizeObservers are still

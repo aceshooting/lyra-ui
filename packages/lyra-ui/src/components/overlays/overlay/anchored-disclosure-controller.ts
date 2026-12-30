@@ -61,6 +61,15 @@ export class AnchoredDisclosureController implements ReactiveController {
     return this.preflight.active;
   }
 
+  /** Handle a repeated or initial value. Once a transition starts, even before first render,
+   *  return false for a reversal so the host supersedes the pending transition. */
+  handleOpenWrite(open: boolean, hasUpdated: boolean): boolean {
+    if (open === this.open) this.keep(open);
+    else if (!hasUpdated && !this.requesting && this.token === 0) this.options.setOpen(open);
+    else return false;
+    return true;
+  }
+
   /** Records an `open` write that equals the committed state: made by a listener of the running
    *  `lr-show` or `lr-hide`, it asks to keep that state. */
   keep(open: boolean): void {
@@ -137,7 +146,7 @@ export class AnchoredDisclosureController implements ReactiveController {
 
   /** Supersedes any in-flight settle and clears the exit state, without a lifecycle event. */
   reset(): void {
-    this.token++;
+    if (this.token !== 0) this.token++;
     this.cancelAnimation();
     this.options.host.removeAttribute('data-closing');
   }

@@ -97,4 +97,122 @@ describe('lr-widget owner changes', () => {
     expect(el.collapsed).to.equal(true);
     el.remove();
   });
+
+  it('restores persisted collapsed state after SSR hydration without overwriting stored metadata', async () => {
+    const key = 'widget-ssr-hydrate-restore-test';
+    const fullKey = `lr-widget:${key}`;
+    localStorage.setItem(fullKey, JSON.stringify({ collapsed: true, marker: 'preserved' }));
+    try {
+      const holder = await fixture<HTMLDivElement & { setHTMLUnsafe(value: string): void }>(html`<div></div>`);
+      holder.setHTMLUnsafe(`<lr-widget collapsible storage-key="${key}"><template shadowrootmode="open"></template>Body</lr-widget>`);
+      const el = holder.firstElementChild as LyraWidget;
+      await waitUntil(() => el.collapsed === true, 'post-hydration seed restores persisted collapsed state');
+      await el.updateComplete;
+      const afterRestore = JSON.parse(localStorage.getItem(fullKey) ?? '{}') as { collapsed?: boolean; marker?: string };
+      expect(afterRestore).to.deep.equal({ collapsed: true, marker: 'preserved' });
+
+      el.collapsed = false;
+      await el.updateComplete;
+      const afterToggle = JSON.parse(localStorage.getItem(fullKey) ?? '{}') as { collapsed?: boolean; marker?: string };
+      expect(afterToggle).to.deep.equal({ collapsed: false });
+    } finally {
+      localStorage.removeItem(fullKey);
+    }
+  });
+
+  it('cancels queued header overflow syncs when actions, views, or connections change mid-cycle', async () => {
+    const views = [{ viewId: 'a', label: 'A' }, { viewId: 'b', label: 'B' }];
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <section id="host-a"><lr-widget label="Initial" .views=${views}><button id="act" slot="actions">One</button>Body</lr-widget></section>
+      <section id="host-b"></section>
+    </div>`);
+    const hostA = wrapper.querySelector<HTMLElement>('#host-a')!;
+    const hostB = wrapper.querySelector<HTMLElement>('#host-b')!;
+    const el = wrapper.querySelector<LyraWidget>('lr-widget')!;
+    await el.updateComplete;
+
+    // Queue a Lit update first, then reparent so connectedCallback schedules microtask overflow syncs
+    // behind the Lit update, then drop both actions and views before the Lit update runs.
+    el.label = 'Updated';
+    hostB.append(el);
+    el.querySelector('#act')!.remove();
+    el.views = [];
+    await el.updateComplete;
+    await nextFrame();
+    expect(el.label).to.equal('Updated');
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!.hidden).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('[part="view-toggle"]').length).to.equal(0);
+
+    // Re-add views and action; re-slotting the action out after queueing a header update lets
+    // slotchange cancel the actions overflow microtask before it flushes.
+    const action = Object.assign(document.createElement('button'), { slot: 'actions', textContent: 'Two' });
+    el.append(action);
+    el.views = views;
+    await el.updateComplete;
+    await nextFrame();
+    el.label = 'Reslotted';
+    action.removeAttribute('slot');
+    await el.updateComplete;
+    await nextFrame();
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!.hidden).to.equal(true);
+
+    // Reparent queues a view-toggles flush ahead of a subsequent update; clearing views synchronously
+    // makes the flush bail cleanly, and immediate disconnect cancels a pending flush.
+    hostA.append(el);
+    el.views = [];
+    await el.updateComplete;
+    await nextFrame();
+    expect(el.shadowRoot!.querySelectorAll('[part="view-toggle"]').length).to.equal(0);
+
+    el.views = views;
+    await el.updateComplete;
+    hostB.append(el);
+    el.remove();
+    await nextFrame();
+    expect(el.isConnected).to.equal(false);
+
+    // Direct cross-document append keeps isConnected true during adoptedCallback with active views.
+    hostA.append(el);
+    await el.updateComplete;
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Connected adoption"></iframe>`);
+    try {
+      frame.contentDocument!.body.append(el);
+      await el.updateComplete;
+      expect(el.ownerDocument === frame.contentDocument).to.equal(true);
+      expect(el.shadowRoot!.querySelectorAll('[part="view-toggle"]').length).to.equal(2);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('rebinds host description cleanly across rapid reparenting out of a native modal dialog', async function () {
+    if (!reflects) this.skip();
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <p id="rapid-note">Rapid note</p>
+      <dialog><lr-widget expandable label="W" aria-describedby="rapid-note" fullscreen>Body</lr-widget></dialog>
+      <section id="staging"></section>
+    </div>`);
+    const dialog = wrapper.querySelector('dialog')!;
+    const staging = wrapper.querySelector('#staging')!;
+    const el = wrapper.querySelector<LyraWidget>('lr-widget')!;
+    dialog.showModal();
+    try {
+      await el.updateComplete;
+      await waitUntil(() => described(el).join() === 'rapid-note');
+      // First move prepares the native carrier (not yet rendered); second synchronous move runs
+      // HostDescriptionController.hostConnected while the carrier element is not yet in shadow DOM.
+      wrapper.append(el);
+      staging.append(el);
+      await el.updateComplete;
+      await waitUntil(() =>
+        Boolean(el.shadowRoot!.querySelector<HTMLDialogElement>('dialog[data-native-modal-carrier]')?.matches(':modal')) &&
+        described(el).join() === 'rapid-note',
+      );
+      expect(described(el)).to.deep.equal(['rapid-note']);
+    } finally {
+      el.fullscreen = false;
+      await el.updateComplete;
+      dialog.close();
+    }
+  });
 });

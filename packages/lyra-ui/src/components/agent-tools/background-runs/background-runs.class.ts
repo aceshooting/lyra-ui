@@ -12,7 +12,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { styles } from './background-runs.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
-import { firstByIdentity } from '../../../internal/collection-identity.js';
+import { isNonBlankIdentity } from '../../../internal/collection-identity.js';
 import { normalizeAgentTerminalStatus } from '../../../internal/shared-unions.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { optionalStringConverter } from '../../../internal/converters.js';
@@ -38,7 +38,7 @@ export interface BackgroundRun {
   status: BackgroundRunStatus | 'done' | 'success' | 'complete' | 'error';
 }
 
-type NormalizedRun = Omit<BackgroundRun, 'status'> & { status: BackgroundRunStatus | 'unknown' };
+type NormalizedRun = { run: BackgroundRun; status: BackgroundRunStatus | 'unknown' };
 
 export interface LyraBackgroundRunsEventMap {
   'lr-run-activate': CustomEvent<LyraEventDetailSnapshot<AgentRunActivateDetail<BackgroundRun>>>;
@@ -162,8 +162,10 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('runs')) {
-      const rows = this.normalizedRuns.slice(0, MAX_RENDERED_RUNS);
-      if (!rows.some(run => run.id === this.activeRunId)) this.activeRunId = rows[0]?.id;
+      const { rows } = this.projection;
+      if (this.activeRunId === undefined || !rows.has(this.activeRunId)) {
+        this.activeRunId = rows.keys().next().value;
+      }
     }
     const repair = captureComposedFocusRepair(this, this);
     this.hadFocus = repair !== null;
@@ -177,7 +179,7 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
     this.hadFocus = false;
     this.focusedRow = undefined;
     if (hadFocus) restoreComposedFocus(this, true, focusedRow?.querySelector<HTMLElement>('[part="open"]') ?? null);
-    const limited = this.normalizedRuns.length > MAX_RENDERED_RUNS;
+    const { limited } = this.projection;
     this.announcements.transition('limit', limited ? 'limited' : 'complete', limited ? this.limitText() : '', 'polite', true);
   }
 
@@ -203,49 +205,47 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
     if (id) this.activeRunId = id;
   };
 
-  private normalizedFor?: readonly BackgroundRun[];
-  private normalizedCache: NormalizedRun[] = [];
-  /** The first admitted `runs` record per id, as assigned (before status normalization). */
-  private sourceById = new Map<string, BackgroundRun>();
+  private projected?: {
+    source: readonly BackgroundRun[];
+    rows: Map<string, NormalizedRun>;
+    limited: boolean;
+  };
 
-  private get normalizedRuns(): NormalizedRun[] {
-    if (this.normalizedFor !== this.runs) {
-      this.normalizedFor = this.runs;
-      const valid: NormalizedRun[] = [];
-      const sources = new Map<NormalizedRun, BackgroundRun>();
-      for (const run of Array.isArray(this.runs) ? this.runs : []) {
-        try {
-          const terminal = normalizeAgentTerminalStatus(run.status);
-          const status = terminal === 'success' ? 'completed' : terminal === 'error' ? 'failed' : terminal === 'cancelled' ? 'cancelled' : run.status;
-          if (typeof run.label === 'string') {
-            const normalized: NormalizedRun = { ...run, status: (STATUSES as readonly string[]).includes(status) ? status as BackgroundRunStatus : 'unknown' };
-            valid.push(normalized);
-            sources.set(normalized, run);
-          }
-        } catch {
-          // A malformed row is skipped.
-        }
+  private get projection() {
+    const source = this.runs;
+    if (this.projected && this.projected.source === source) return this.projected;
+    const rows = new Map<string, NormalizedRun>();
+    let limited = false;
+    for (const run of Array.isArray(source) ? source : []) {
+      if (!isNonBlankIdentity(run?.id) || typeof run.label !== 'string' || rows.has(run.id)) continue;
+      // One additional eligible run is enough to report the display limit.
+      if (rows.size === MAX_RENDERED_RUNS) {
+        limited = true;
+        break;
       }
-      this.normalizedCache = firstByIdentity(valid, (run) => run.id);
-      this.sourceById = new Map(this.normalizedCache.map((run) => [run.id, sources.get(run)!]));
+      const terminal = normalizeAgentTerminalStatus(run.status);
+      const status = terminal === 'success' ? 'completed' : terminal === 'error' ? 'failed' : terminal === 'cancelled' ? 'cancelled' : run.status;
+      rows.set(run.id, { run, status: STATUSES.includes(status as BackgroundRunStatus) ? status as BackgroundRunStatus : 'unknown' });
     }
-    return this.normalizedCache;
+    return this.projected = { source, rows, limited };
   }
 
   private requestOpen(runId: string): void {
-    if (this.disabled || !this.normalizedRuns.some((run) => run.id === runId) || this.dispatchingRequest) return;
+    if (this.disabled || this.dispatchingRequest) return;
+    const current = this.projection.rows.get(runId);
+    if (!current) return;
     this.dispatchingRequest = true;
     try {
-      this.emit('lr-run-activate', { runId, run: this.sourceById.get(runId) });
+      this.emit('lr-run-activate', { runId, run: current.run });
     } finally {
       this.dispatchingRequest = false;
     }
   }
 
   private requestCancel(runId: string): void {
-    if (this.disabled) return;
-    const current = this.normalizedRuns.find((run) => run.id === runId);
-    if (!current || !CANCELLABLE_STATUSES.has(current.status) || this.dispatchingRequest) return;
+    if (this.disabled || this.dispatchingRequest) return;
+    const current = this.projection.rows.get(runId);
+    if (!current || !CANCELLABLE_STATUSES.has(current.status)) return;
     this.dispatchingRequest = true;
     try {
       this.emit('lr-run-cancel', { runId });
@@ -254,8 +254,8 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
     }
   }
 
-  private renderRun(run: NormalizedRun, tabbable: boolean): TemplateResult {
-    const cancellable = CANCELLABLE_STATUSES.has(run.status);
+  private renderRun({ run, status }: NormalizedRun, tabbable: boolean): TemplateResult {
+    const cancellable = CANCELLABLE_STATUSES.has(status);
     const tabindex = tabbable ? nothing : '-1';
     const actionLabel = normalizeLabel(run.label) ?? run.id;
     const open = this.localize('open');
@@ -266,7 +266,7 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
           <span part="label">${run.label}</span>
           ${run.description ? html`<span part="description">${run.description}</span>` : nothing}
         </div>
-        <span part="status" data-status=${run.status}>${this.localize(STATUS_LABEL_KEY[run.status])}</span>
+        <span part="status" data-status=${status}>${this.localize(STATUS_LABEL_KEY[status])}</span>
         <div part="actions">
           <button
             part="open"
@@ -294,8 +294,7 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
   }
 
   override render(): TemplateResult {
-    const runs = this.normalizedRuns;
-    const rendered = runs.slice(0, MAX_RENDERED_RUNS);
+    const { rows, limited } = this.projection;
     const visibleLabel = this.label == null ? this.localize('backgroundRunsLabel') : this.label;
     const hostLabel = hostAriaLabel(this);
     // The legend names the group; a blank legend with no host name falls back to the localized default.
@@ -305,12 +304,12 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
         aria-label=${groupName ?? nothing}
         aria-labelledby=${groupName === undefined ? 'legend' : nothing}>
         <div part="legend" id="legend">${visibleLabel}</div>
-        ${runs.length === 0
+        ${rows.size === 0
           ? html`<p part="empty" tabindex="-1">${this.localize('backgroundRunsEmpty')}</p>`
           : html`<div part="list" role="list" @keydown=${this.onListKeyDown} @focusin=${this.onListFocusIn}>
-              ${repeat(rendered, (run) => run.id, (run) => this.renderRun(run, run.id === this.activeRunId))}
+              ${repeat(rows.values(), ({ run }) => run.id, (row) => this.renderRun(row, row.run.id === this.activeRunId))}
             </div>`}
-        ${runs.length > MAX_RENDERED_RUNS
+        ${limited
           ? html`<p part="limit" role="note">${this.limitText()}</p>`
           : nothing}
       </div>

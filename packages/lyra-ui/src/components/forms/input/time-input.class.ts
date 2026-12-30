@@ -1634,8 +1634,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       errorText: this.errorText,
       withHint: this.withHint,
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    const invalid = hasError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.validity.valid);
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
+    const invalid = hasResolvedError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.validity.valid);
     const hostAccessibleName = hostAriaLabel(this);
     const accessibleName = hostAccessibleName ?? visibleName ?? this.localize('timeInputLabel');
     const showClear = this.withClear && (this.value !== '' || this.draftHasAny);
@@ -1712,7 +1712,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
           id=${this.requiredDescriptionId}
           class="sr-only"
           data-required-description
-          ?hidden=${!describesRequired(this.required, hasError)}
+          ?hidden=${!describesRequired(this.required, hasResolvedError)}
         >${this.localize('fieldRequired')}</span>
         <input
           class="sr-only"

@@ -90,23 +90,20 @@ const result = render(html`<lr-page><main>Dashboard</main></lr-page>`, {
 });
 ```
 
-In the browser, import `@aceshooting/lyra-ui/hydration.js` before any other module that can import
-Lit. This installs `@lit-labs/ssr-client/lit-element-hydrate-support.js` before component
-registration. `getLyraSsrMode(tagName)` reads one tag's tier, and
-`diagnoseLyraHydration(document)` inspects current Lyra hosts in the supplied tree and every
-reachable open shadow root, awaits registered hosts' current updates, and reports `ready`,
-`unregistered`, `missing-shadow-root`, or `update-failed`. `ready` means the current update finished
-and a shadow root exists; it does not claim that server markup was observed or hydrated. Each
-diagnostic's `mode` is the declared tier.
+In the browser, import `@aceshooting/lyra-ui/hydration.js` before anything that loads Lit.
+This installs `@lit-labs/ssr-client/lit-element-hydrate-support.js` before registration.
+`getLyraSsrMode(tagName)` and each diagnostic's `mode` give the tag's declared tier.
+`diagnoseLyraHydration(document)` checks Lyra hosts throughout the supplied tree and open shadow
+roots, awaits registered hosts' current updates and reports `ready`, `unregistered`,
+`missing-shadow-root` or `update-failed`. `ready` means the update finished and a shadow root
+exists. It does not prove hydration. A server-rendered child waiting for an unregistered shadow
+host reports `update-failed` with `InvalidStateError`. Check again after registering the parent.
 
-**Code-split bundles must keep that order.** A bundler that splits page modules into chunks can
-move Lit (`lit`, `lit-html`, `lit-element`, `@lit/reactive-element`) into a shared chunk that the
-entry imports statically. An imported chunk evaluates before the importing chunk's own code, so Lit
-reads the hydrate-support hook before `hydration.js` sets it, even though the entry imports
-`hydration.js` first. Lyra detects that case: a host that finds a server-rendered shadow root while
-Lit has no hydrate support discards the server markup and renders into the same shadow root (never a
-second copy), and the development build warns once (`lyra-hydration:unpatched`). The page is then
-client-rendered rather than hydrated, so fix the order with one of these recipes:
+**Code-split bundles must keep that order.** A shared chunk containing Lit (`lit`, `lit-html`,
+`lit-element`, `@lit/reactive-element`) can run before the entry's own code even if the entry
+imports `hydration.js` first. Lit then misses the hydration hook. Lyra replaces the server markup
+in the same shadow root, avoiding a second copy, and the development build warns once
+(`lyra-hydration:unpatched`). To restore hydration, use one of these recipes:
 
 - Let the build put the hydration support before Lit. The Node-only plugin at
   `@aceshooting/lyra-ui/vite/hydration.js` does this:

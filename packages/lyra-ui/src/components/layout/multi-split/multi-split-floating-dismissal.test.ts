@@ -949,3 +949,108 @@ it('orders dividers without inline style attribute writes (style-src CSP)', asyn
   const dividers = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="divider"]')];
   expect(dividers.map((divider) => divider.style.order)).to.deep.equal(['1', '3']);
 });
+
+it('clears pending close options when a collapse listener keeps a pinned floating drawer open', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <button id="launcher">Open drawer</button>
+    <lr-multi-split collapse="start" style="inline-size: 800px; block-size: 200px">
+      <div><button id="drawer-btn">Drawer action</button></div>
+      <div>Main</div>
+    </lr-multi-split>
+  </div>`);
+  const launcher = wrapper.querySelector<HTMLButtonElement>('#launcher')!;
+  const el = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+  el.trigger = launcher;
+  await elementUpdated(el);
+
+  el.collapseState = 'floating';
+  launcher.focus();
+  el.open = true;
+  await elementUpdated(el);
+  expect(document.activeElement?.id).to.equal('drawer-btn');
+
+  // Re-pinning to floating inside the collapse-change listener keeps the drawer open, so the
+  // { restoreFocus: false } option passed to collapsePane() must be cleared instead of sticking.
+  el.addEventListener('lr-multi-split-collapse-change', () => {
+    el.collapseState = 'floating';
+  }, { once: true });
+  el.collapsePane({ restoreFocus: false });
+  await elementUpdated(el);
+  expect(el.collapseState).to.equal('floating');
+  expect(el.open).to.equal(true);
+
+  el.open = false;
+  await elementUpdated(el);
+  expect(document.activeElement === launcher).to.equal(true);
+});
+
+it('uses explicit returnFocusTo when collapsing to rail and handles unfocusable fallback dividers cleanly', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <button id="custom-return">Custom target</button>
+    <lr-multi-split id="rail-split" collapse="start" style="inline-size: 800px; block-size: 200px">
+      <div><button id="pane-a-btn">Pane A</button></div>
+      <div><button id="pane-b-btn">Pane B</button></div>
+    </lr-multi-split>
+    <style>
+      #hidden-dividers::part(divider) { display: none; }
+    </style>
+    <lr-multi-split id="hidden-dividers" collapse="start" style="inline-size: 800px; block-size: 200px">
+      <div><button id="hidden-a-btn">Hidden A</button></div>
+      <div inert>Inert B</div>
+      <div inert>Inert C</div>
+    </lr-multi-split>
+  </div>`);
+  const custom = wrapper.querySelector<HTMLButtonElement>('#custom-return')!;
+  const railSplit = wrapper.querySelector<LyraMultiSplit>('#rail-split')!;
+  const hiddenSplit = wrapper.querySelector<LyraMultiSplit>('#hidden-dividers')!;
+  await Promise.all([elementUpdated(railSplit), elementUpdated(hiddenSplit)]);
+
+  const paneABtn = railSplit.querySelector<HTMLButtonElement>('#pane-a-btn')!;
+  paneABtn.focus();
+  railSplit.collapsePane({ returnFocusTo: custom });
+  await elementUpdated(railSplit);
+  expect(railSplit.collapseState).to.equal('rail');
+  expect(document.activeElement === custom).to.equal(true);
+
+  const hiddenABtn = hiddenSplit.querySelector<HTMLButtonElement>('#hidden-a-btn')!;
+  hiddenABtn.focus();
+  hiddenSplit.collapseState = 'rail';
+  await elementUpdated(hiddenSplit);
+  expect(hiddenSplit.collapseState).to.equal('rail');
+});
+
+it('retargets an open floating drawer when opened without an HTML opener element', async () => {
+  const spy = installResizeObserverSpy();
+  try {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <svg id="svg-opener" tabindex="0" width="20" height="20"><rect width="20" height="20"></rect></svg>
+      <lr-multi-split collapse="start" style="inline-size: 300px; block-size: 200px">
+        <div id="panel-a"><button id="btn-a">A</button></div>
+        <div id="panel-b"><button id="btn-b">B</button></div>
+      </lr-multi-split>
+    </div>`);
+    const svg = wrapper.querySelector<SVGSVGElement>('#svg-opener')!;
+    const el = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+    await elementUpdated(el);
+    fireCollapseResize(spy.callbacks[0]!, 300);
+    await elementUpdated(el);
+
+    svg.focus();
+    el.open = true;
+    await elementUpdated(el);
+    expect(el.open).to.equal(true);
+
+    // Switching collapse edge retargets the open drawer to the second panel with no HTML return target.
+    el.collapse = 'end';
+    await elementUpdated(el);
+    const panelB = el.querySelector<HTMLElement>('#panel-b')!;
+    expect(panelB.hidden).to.equal(false);
+    expect(panelB.getAttribute('role')).to.equal('dialog');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await elementUpdated(el);
+    expect(el.open).to.equal(false);
+  } finally {
+    spy.restore();
+  }
+});

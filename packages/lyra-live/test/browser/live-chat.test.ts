@@ -2,6 +2,7 @@ import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@ope
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
 import { initialCatalog, liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { LyraGenViewElement } from '@aceshooting/lyra-gen/gen-view.js';
 import type { LyraGenScriptedPath, LyraGenScriptedTree } from '@aceshooting/lyra-gen/scripted-conversation.js';
 import { scriptedTransport, type ScriptedStepResult } from '@aceshooting/lyra-live/scripted-transport.js';
 import { defineTool } from '@aceshooting/lyra-live/tools.js';
@@ -222,15 +223,25 @@ describe('lr-live-chat', () => {
     await waitFor(element, '.chips');
     await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs');
 
+    async function expectDashboard(topic: 'sales' | 'costs'): Promise<void> {
+      await element.updateComplete;
+      await waitFor(element, '[data-live-view]');
+      const view = element.liveView;
+      if (!(view instanceof LyraGenViewElement)) throw new Error(`Missing ${topic} dashboard`);
+      const { outcome } = await view.whenSettled();
+      expect(outcome, `${topic} dashboard settlement`).to.equal('ready');
+      expect(view.elementForNode(`${topic}-total`)?.localName, `${topic} dashboard total`).to.equal('lr-stat');
+      const root = view.shadowRoot;
+      const rendersDashboard = ['lr-stat', 'lr-lite-chart', 'lr-table', 'lr-widget']
+        .every(tag => root?.querySelector(tag));
+      expect(rendersDashboard, `${topic} dashboard renders stat, lite-chart, table and panel`).to.equal(true);
+      expect(root?.querySelector('lr-chart')).to.equal(null);
+    }
+
     let turn = oneEvent(element, 'lr-live-turn');
     await clickChip(element, 'Show sales');
     await turn;
-    await waitFor(element, '[data-live-view]');
-    await waitUntil(() => {
-      const root = element.liveView?.shadowRoot;
-      return Boolean(root?.querySelector('lr-stat') && root?.querySelector('lr-lite-chart') && root?.querySelector('lr-table') && root?.querySelector('lr-widget'));
-    }, 'sales dashboard renders stat, lite-chart, table and panel');
-    expect(element.liveView?.shadowRoot?.querySelector('lr-chart')).to.equal(null);
+    await expectDashboard('sales');
 
     element.shadowRoot?.querySelector<HTMLElement>('[data-action="back"]')?.click();
     await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs');
@@ -238,12 +249,7 @@ describe('lr-live-chat', () => {
     turn = oneEvent(element, 'lr-live-turn');
     await clickChip(element, 'Show costs');
     await turn;
-    await waitFor(element, '[data-live-view]');
-    await waitUntil(() => {
-      const root = element.liveView?.shadowRoot;
-      return Boolean(root?.querySelector('lr-stat') && root?.querySelector('lr-lite-chart') && root?.querySelector('lr-table') && root?.querySelector('lr-widget'));
-    }, 'costs dashboard renders stat, lite-chart, table and panel');
-    expect(element.liveView?.shadowRoot?.querySelector('lr-chart')).to.equal(null);
+    await expectDashboard('costs');
 
     element.shadowRoot?.querySelector<HTMLElement>('[data-action="restart"]')?.click();
     await waitUntil(() => chipLabels(element).join() === 'Show sales,Show costs');

@@ -165,9 +165,9 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   /** A CSS `max-height` for the scrollable archive body; invalid values are ignored. */
   @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
-  /** Case-insensitive search over loaded entry paths, with next/previous navigation that scrolls
-   * the active virtualized row into view. Queries are capped at 4,096 code units and one pass scans
-   * at most 4,000,000 path code units; `matchCountExact=false` identifies a truncated lower bound. */
+  /** Searches loaded paths case-insensitively. Resolves to the match count, or zero if another search
+   * or clearSearch() replaces the results first. Limits are 4,096 code units per query and 4,000,000
+   * per pass. With `matchCountExact=false`, the count is a lower bound. */
   override async search(query: string): Promise<number> {
     const mark = this.anchorMark();
     const run = ++this.archiveSearchRun;
@@ -179,10 +179,10 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     }
     this.archiveSearchQuery = typeof query === 'string' ? query : '';
     this.lastSearchLocale = this.effectiveLocale;
-    this.recomputeArchiveSearch();
+    const matches = this.recomputeArchiveSearch();
     await this.updateComplete;
     this.scrollActiveArchiveMatch(mark, run);
-    return this.archiveSearchMatches.length;
+    return matches === this.archiveSearchMatches ? matches.length : 0;
   }
 
   /** Moves to the next path match, wrapping from the last to the first; resolves `false` when there are no matches. */
@@ -562,7 +562,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     this.styledVirtualListRoot = listRoot;
   }
 
-  private recomputeArchiveSearch(): void {
+  private recomputeArchiveSearch(): number[] {
     const entries = this.fetchState.kind === 'loaded' ? this.fetchState.entries : [];
     const locale = this.effectiveLocale;
     const boundedQuery = boundedViewerSearchQuery(this.archiveSearchQuery, locale);
@@ -591,8 +591,9 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     }
     this.archiveSearchMatches = matches;
     this.archiveSearchMatchCountExact = boundedQuery.accepted && budget.complete;
-    this.archiveSearchActiveIndex = this.archiveSearchMatches.length > 0 ? 0 : -1;
+    this.archiveSearchActiveIndex = matches.length > 0 ? 0 : -1;
     this.emitArchiveSearchChange();
+    return matches;
   }
 
   private emitArchiveSearchChange(): void {

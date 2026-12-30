@@ -126,3 +126,24 @@ for (const control of ['cursor', 'row-button'] as const) {
     expect(ids).to.deep.equal(['replacement']);
   });
 }
+
+it('applies selection and focusRow in call order across pages, including during selection events', async () => {
+  const el = await mount(columns(205));
+  el.selectedKey = 'row-1';
+  expect(el.focusRow('row-202')).to.equal(true);
+  await el.updateComplete;
+  expect(el.selectedKey).to.equal('row-1');
+  expect(part(el, 'row-button')!.dataset['id']).to.equal('row-200');
+  expect(part(el, 'cursor')!.textContent).to.include('row-202');
+
+  el.addEventListener('lr-chart-row-select', () => el.focusRow('row-3'), { once: true });
+  part(el, 'cursor')!.click();
+  await el.updateComplete;
+  expect(el.selectedKey).to.equal('row-202');
+  expect(part(el, 'cursor')!.textContent).to.include('row-3');
+
+  el.focusRow('row-4');
+  el.selectedKey = 'row-201';
+  await el.updateComplete;
+  expect(part(el, 'cursor')!.textContent).to.include('row-201');
+});

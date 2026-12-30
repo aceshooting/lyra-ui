@@ -1,5 +1,7 @@
-/** Pointer movement, in CSS pixels, below which a press counts as a click rather than a drag. */
-export const CLICK_SLOP = 5;
+/** A click stays within five client pixels of its press, including the final release. */
+export function withinClickSlop(event: PointerEvent, press: { startX: number; startY: number }): boolean {
+  return Math.hypot(event.clientX - press.startX, event.clientY - press.startY) <= 5;
+}
 
 /** What lies under a place. A graph counts its nodes first and then its edges, so the same number can
  *  mean another kind of item, and the same edge has another number, once the graph has more nodes. */

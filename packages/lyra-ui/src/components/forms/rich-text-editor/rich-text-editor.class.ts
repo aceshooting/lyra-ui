@@ -1018,7 +1018,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     const supporting = formControlSupportingState(this.supportingOptions());
     const name = this.accessibleName();
     const disabled = this.effectiveDisabled;
-    const invalid = supporting.hasError ||
+    const invalid = supporting.hasResolvedError ||
       (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid);
     const attributes: Record<string, string> = {
       role: 'textbox',

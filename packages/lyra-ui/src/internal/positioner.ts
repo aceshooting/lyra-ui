@@ -16,11 +16,7 @@ import {
   type SideObject,
 } from '@floating-ui/dom';
 import { appendOf, ownerDocumentOf, safeNodeType, shadowRootOf } from './safe-dom-read.js';
-import {
-  literalSetConverter,
-  optionalLiteralSetConverter,
-  type LiteralSetConverter,
-} from './converters.js';
+import { literalSetConverter, type LiteralSetConverter } from './converters.js';
 import { isElementNode, isHtmlElement } from './dom-guards.js';
 import {
   establishesFixedContainingBlock,
@@ -104,20 +100,6 @@ export function placementConverter(fallback: Placement = 'bottom'): LiteralSetCo
   }
   return converter;
 }
-
-/** @internal Shared opt-in converter for {@linkcode PlaceSync}. */
-export const optionalPlaceSyncConverter = /* @__PURE__ */ optionalLiteralSetConverter<PlaceSync>([
-  'width',
-  'height',
-  'both',
-]);
-
-/** @internal Shared opt-in converter for {@linkcode PlaceAutoSize}. */
-export const optionalAutoSizeConverter = /* @__PURE__ */ optionalLiteralSetConverter<PlaceAutoSize>([
-  'horizontal',
-  'vertical',
-  'both',
-]);
 
 /**
  * What `flip()` settles on when no candidate placement fits.
@@ -699,7 +681,6 @@ function placeImpl(
   const openStyleTransactions = new Set<PlacementStyleTransaction>();
   const view = popup.ownerDocument.defaultView ?? window;
   const visualViewport = view.visualViewport;
-  const updateFromVisualViewport = () => update();
   const cancelScrollFrame = (): void => {
     if (scrollFrame === undefined) return;
     view.cancelAnimationFrame(scrollFrame);
@@ -725,7 +706,6 @@ function placeImpl(
     stopResize?.();
     stopAutoUpdate?.();
     stopAutoUpdate = undefined;
-    visualViewport?.removeEventListener('resize', updateFromVisualViewport);
     for (const transaction of [...openStyleTransactions].reverse()) transaction.rollback();
     openStyleTransactions.clear();
   };
@@ -1095,6 +1075,7 @@ function placeImpl(
   // invalidate another observation at the same depth; defer only that source to the next frame.
   // Initial placement, ancestor resize and layout shifts retain immediate publication. Scroll
   // listeners are separate because autoUpdate's public callback does not identify its source.
+  // Its ancestor resize listener includes the popup's visual viewport even for virtual anchors.
   const stop = autoUpdate(anchor, popup, () => {
     if (scrollFrame === undefined) update();
   }, { elementResize: false, ancestorScroll: false });
@@ -1105,14 +1086,6 @@ function placeImpl(
   }
   stopAutoUpdate = stop;
   stopResize = observeElementResize(anchor, popup, update, () => placedSizes);
-  // The visual viewport changes independently of the layout viewport when a
-  // mobile on-screen keyboard opens or closes. Floating UI's normal window
-  // resize listener does not receive those events, so keep the available-size
-  // CSS variables and fixed coordinates in sync with the visual viewport too.
-  // Read from `popup` rather than `anchor` -- a VirtualAnchor has no `ownerDocument` of its own,
-  // and `popup` is always a real element in the same document a real `anchor` would be anyway.
-  visualViewport?.addEventListener('resize', updateFromVisualViewport);
-
   return session;
 }
 
@@ -1267,25 +1240,14 @@ export function placeAnchoredSurfaceSession(
  * (e.g. a spotlight cutout sized to match an arbitrary target) rather than position a second
  * element relative to one. `target` is passed as both the reference and floating element to
  * Floating UI's `autoUpdate()` since only change notifications are needed, not independent
- * positioning of a second element -- `autoUpdate()` does not require these to differ; any
- * resulting double-invocation of `onUpdate` per tick (from ancestor-scroll listeners being
- * attached once per role) is harmless, since `getBoundingClientRect()` reads are idempotent.
- * Returns a cleanup function, same contract as `place()`. Calls `onUpdate` once synchronously
+ * positioning of a second element. Both roles share one callback for ancestor events, including
+ * visual viewport scroll and resize. Returns a cleanup function and calls `onUpdate` synchronously
  * before returning (through `autoUpdate()`'s own initial publication) so the first paint doesn't
  * wait for a scroll/resize tick.
  */
 export function trackRect(target: HTMLElement, onUpdate: (rect: DOMRect) => void): () => void {
   const update = () => onUpdate(target.getBoundingClientRect());
-  const stopAutoUpdate = autoUpdate(target, target, update);
-  const visualViewport = ownerDocumentOf(target)?.defaultView?.visualViewport;
-  const onVisualViewportChange = () => update();
-  visualViewport?.addEventListener('resize', onVisualViewportChange);
-  visualViewport?.addEventListener('scroll', onVisualViewportChange);
-  return () => {
-    stopAutoUpdate();
-    visualViewport?.removeEventListener('resize', onVisualViewportChange);
-    visualViewport?.removeEventListener('scroll', onVisualViewportChange);
-  };
+  return autoUpdate(target, target, update);
 }
 
 /** Border-box sizes a committed placement was computed from. */

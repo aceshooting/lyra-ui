@@ -1,3 +1,5 @@
+import { layoutPassDone } from '../../../../test/layout-pass.js';
+import { twoFrames } from '../../../../test/frames.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -82,6 +84,23 @@ describe('lr-otp-input contained appearance', () => {
     } finally {
       await resetMouse();
     }
+  });
+
+  it('updates the edge fade in the first layout pass after changing the code length', async () => {
+    const el = await fixture<LyraOtpInput>(html`
+      <lr-otp-input label="Code" length="2" style="inline-size: 140px; --segment-size: 40px"></lr-otp-input>
+    `);
+    await twoFrames();
+    const track = el.shadowRoot!.querySelector<HTMLElement>('[part~="segments"]')!;
+    expect(track.scrollWidth - track.clientWidth).to.be.at.most(1);
+    expect(track.hasAttribute('data-scroll-overflow')).to.be.false;
+
+    const pass = layoutPassDone();
+    el.length = 8;
+    await el.updateComplete;
+    await pass;
+    expect(track.scrollWidth).to.be.greaterThan(track.clientWidth + 1);
+    expect(track.hasAttribute('data-scroll-overflow')).to.be.true;
   });
 
   it('skips scroll-overflow layout reads when toggling disabled, readonly, required, or autosubmit', async () => {

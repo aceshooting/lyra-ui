@@ -128,19 +128,14 @@ export function createPreparationRuntime({
   }
 
   async function prepareTransaction(style, state, controller) {
-    const { layers = [], sources = {} } = state;
     try {
       const signal = controller.signal;
-      await abortable(prepareStyle(state), signal);
+      if (state.layers === null || state.sources === null) throw new TypeError('Invalid style layers or sources.');
+      const { layers, sources } = await abortable(prepareModules(state), signal);
       const actors = await abortable(style.dispatcher.actorsPromise, signal);
       signal.throwIfAborted();
-      await Promise.all(actors.map(actor => actor.sendAsync({
-        type: MessageType.prepareFeatures,
-        data: {
-          layers: derefLayers(compactLayers(layers)).map(layer => ({ type: layer.type })),
-          sources: Object.values(sources).map(s => s.type)
-        }
-      }, controller)));
+      const data = { layers: layers.map(layer => ({ type: layer.type })), sources };
+      await Promise.all(actors.map(actor => actor.sendAsync({ type: MessageType.prepareFeatures, data }, controller)));
       signal.throwIfAborted();
     } catch (error) {
       if (error?.name !== 'AbortError' && error instanceof Error) {
@@ -153,7 +148,12 @@ export function createPreparationRuntime({
   }
 
   async function prepareStyle(style) {
+    await prepareModules(style);
+  }
+
+  async function prepareModules(style) {
     const layers = derefLayers(compactLayers(style.layers ?? []));
+    const sources = Object.values(style.sources ?? {}).map(s => s.type);
     const types = [...new Set(layers.map(l => l.type))];
     const programs = [...types, 'debug', 'sky'];
     if (types.some(type => type === 'line' || type === 'fill' || type === 'raster')) programs.push('layer-composite');
@@ -162,7 +162,7 @@ export function createPreparationRuntime({
     if (style.terrain) programs.push('terrain');
     await Promise.all([
       prepareStyleLayers(layers),
-      prepareSources(Object.values(style.sources ?? {}).map(s => s.type)),
+      prepareSources(sources),
       prepareDraws(types),
       prepareShaders(programs),
       prepareUniforms(programs),
@@ -170,6 +170,7 @@ export function createPreparationRuntime({
       types.includes('symbol') ? prepareSymbols() : undefined,
       style.terrain ? prepareTerrain() : undefined
     ]);
+    return { layers, sources };
   }
 
   return { snapshotStyle, prepareReplacement, prepareMapFeatures, beginPreparation, prepareTransaction, prepareStyle };

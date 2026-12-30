@@ -745,9 +745,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     const view = this.ownerDocument.defaultView;
     if (!base || !view || prefersReducedMotion(this)) return;
     void view.getComputedStyle(base).opacity;
-    // A looping or paused decoration (for example an icon styled through a part) never finishes, so
-    // it cannot hold the show or hide transition open.
-    const animations = base.getAnimations({ subtree: true }).filter(animationFinishes);
+    // The show and hide transitions run on the base itself.
+    const animations = base.getAnimations().filter(animationFinishes);
     await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
   }
 

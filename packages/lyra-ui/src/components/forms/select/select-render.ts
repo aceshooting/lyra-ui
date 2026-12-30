@@ -435,7 +435,7 @@ export function renderSelectTemplate(
           ariaLabel: hostAriaLabel(host) ??
             (hasNamedLabel ? nothing : normalizeLabel(host.placeholder) ?? view.localize('select')),
           describedBy,
-          invalid: supporting.hasError || view.invalidState,
+          invalid: supporting.hasResolvedError || view.invalidState,
           hasValue,
           singleValueUnknown,
         })

@@ -1,8 +1,12 @@
-import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
+import { elementUpdated, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { roundedCenterOf } from '../../../../test/geometry.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-dock-panel.js';
 import type { LyraDockPanel } from '../../lr-dock-panel.js';
+
+afterEach(() => resetMouse());
 
 const partOf = (panel: LyraDockPanel, name: string): HTMLElement | null =>
   panel.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`);
@@ -139,4 +143,116 @@ describe('lr-dock-panel collapse toggle focus ring', () => {
       expect(parseFloat(style.outlineOffset) <= -parseFloat(style.outlineWidth)).to.equal(true, `offset ${style.outlineOffset}`);
     });
   }
+});
+
+describe('lr-dock-panel resize, disconnected bounds, and toggle re-entrancy', () => {
+  it('cancels an active pointer drag when its container resizes mid-gesture', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div style="display: flex; block-size: 20rem; inline-size: 640px">
+        <div style="flex: 1">main</div>
+        <lr-dock-panel extent="220px">body</lr-dock-panel>
+      </div>`,
+    );
+    const panel = wrapper.querySelector<LyraDockPanel>('lr-dock-panel')!;
+    await panel.updateComplete;
+    const handle = partOf(panel, 'handle')!;
+    const [cx, cy] = roundedCenterOf(handle);
+    const changes: string[] = [];
+    panel.addEventListener('lr-resize-change', (event) => changes.push(event.detail.extent));
+
+    await sendMouse({ type: 'move', position: [cx, cy] });
+    await sendMouse({ type: 'down' });
+    // Resizing the flex container invalidates the drag snapshot via the container ResizeObserver.
+    wrapper.style.inlineSize = '480px';
+    await nextFrame();
+    await nextFrame();
+    await waitUntil(() => Math.abs(wrapper.getBoundingClientRect().width - 480) <= 1);
+    await sendMouse({ type: 'move', position: [cx - 40, cy] });
+    await sendMouse({ type: 'up' });
+    await panel.updateComplete;
+    expect(changes).to.deep.equal([]);
+  });
+
+  it('leaves external focus intact when a collapse listener moves focus outside the panel', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div style="display: flex; block-size: 20rem; inline-size: 40rem">
+        <button id="outside">Outside</button>
+        <lr-dock-panel collapsible><button id="inside">Inside</button></lr-dock-panel>
+      </div>`,
+    );
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    const panel = wrapper.querySelector<LyraDockPanel>('lr-dock-panel')!;
+    await panel.updateComplete;
+    await focusByKeyboard(panel.querySelector<HTMLElement>('#inside')!);
+    panel.collapsed = true;
+    outside.focus();
+    await elementUpdated(panel);
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
+  it('resolves disconnected block/inline bounds and ignores pointer drags in a viewless document', async () => {
+    const panel = await docked('<p>content</p>', 'placement="top" max-extent="50%"');
+    const viewless = document.implementation.createHTMLDocument('viewless');
+    // Adoption clears cached renderBounds so disconnected renders resolve fresh viewport bounds.
+    viewless.adoptNode(panel);
+    panel.extent = '140px';
+    await panel.updateComplete;
+    expect(partOf(panel, 'handle')!.getAttribute('aria-valuemax')).to.equal('0');
+
+    panel.placement = 'end';
+    await panel.updateComplete;
+    expect(partOf(panel, 'handle')!.getAttribute('aria-valuemax')).to.equal('0');
+
+    const handle = partOf(panel, 'handle')!;
+    let resizes = 0;
+    panel.addEventListener('lr-resize', () => { resizes += 1; });
+    handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true, button: 0, pointerId: 1 }));
+    expect(resizes).to.equal(0);
+
+    // Adopting back to the window-backed document (still detached) resolves bounds from innerHeight/innerWidth.
+    document.adoptNode(panel);
+    panel.placement = 'top';
+    await panel.updateComplete;
+    expect(partOf(panel, 'handle')!.getAttribute('aria-valuemax')).to.equal(
+      String(Math.round(window.innerHeight * 0.5)),
+    );
+    panel.placement = 'end';
+    await panel.updateComplete;
+    expect(partOf(panel, 'handle')!.getAttribute('aria-valuemax')).to.equal(
+      String(Math.round(window.innerWidth * 0.5)),
+    );
+  });
+
+  it('guards re-entrant toggle clicks and honors direct collapsed writes inside lr-toggle-request', async () => {
+    const panel = await docked('<p>content</p>', 'collapsible');
+    const toggle = partOf(panel, 'collapse-toggle')!;
+    let requests = 0;
+    let toggles = 0;
+    panel.addEventListener('lr-toggle-request', () => {
+      requests += 1;
+      if (requests === 1) {
+        // Re-entrant click on the built-in toggle during an active request must be ignored.
+        toggle.click();
+        // Direct state mutation commits without triggering a duplicate lr-toggle event.
+        panel.collapsed = true;
+      }
+    });
+    panel.addEventListener('lr-toggle', () => { toggles += 1; });
+
+    panel.collapse();
+    await panel.updateComplete;
+    expect(requests).to.equal(1);
+    expect(panel.collapsed).to.equal(true);
+    expect(toggles).to.equal(0);
+
+    // A prevented request that also writes the target state keeps the direct write without emitting lr-toggle.
+    panel.addEventListener('lr-toggle-request', (event) => {
+      event.preventDefault();
+      panel.collapsed = false;
+    }, { once: true });
+    panel.expand();
+    await panel.updateComplete;
+    expect(panel.collapsed).to.equal(false);
+    expect(toggles).to.equal(0);
+  });
 });

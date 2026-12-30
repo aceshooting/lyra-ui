@@ -18,6 +18,28 @@ function liveRegionText(el: LyraPollStatus): string {
 expectLocaleFallback('ar-EG', ['pollPause', 'pollRefresh']);
 
 describe('lr-poll-status', () => {
+  it('schedules a single wake when the initial countdown becomes active', async () => {
+    const el = document.createElement('lr-poll-status');
+    el.nextInMs = 10_000;
+    const { tickTimer } = el as unknown as {
+      tickTimer: { schedule(delay: number, callback: () => void): void };
+    };
+    const schedule = tickTimer.schedule.bind(tickTimer);
+    const delays: number[] = [];
+    tickTimer.schedule = (delay, callback) => {
+      delays.push(delay);
+      schedule(delay, callback);
+    };
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      expect(ownedTimerPending(el, 'tickTimer')).to.equal(true);
+      expect(delays).to.have.length(1);
+    } finally {
+      el.remove();
+    }
+  });
+
   it('ticks down the countdown display and reaches the due phase, firing lr-poll-due', async () => {
     const el = await fixture<LyraPollStatus>(html`<lr-poll-status></lr-poll-status>`);
     const due = oneEvent(el, 'lr-poll-due');
@@ -811,16 +833,24 @@ describe('poll-status timer and adoption hardening', () => {
 
 for (const [name, stop, spoken] of [
   ['stays quiet about a refresh that its listener paused', (el: LyraPollStatus) => { el.paused = true; }, false],
+  ['stays quiet about a refresh that its listener cleared', (el: LyraPollStatus) => { el.nextInMs = undefined; }, false],
+  ['stays quiet when its listener sets a new delay', (el: LyraPollStatus) => { el.nextInMs = 10_000; }, false],
+  ['announces a refresh when its listener echoes the delay', (el: LyraPollStatus) => { el.nextInMs = 0; }, true],
+  ['stays quiet when its listener starts a new countdown', (el: LyraPollStatus) => {
+    el.nextInMs = 10_000;
+    el.restart();
+  }, false],
   ['announces a refresh', () => undefined, true],
 ] as const) {
   it(name, async () => {
-    const el = await fixture<LyraPollStatus>(html`<lr-poll-status next-in-ms="20" .strings=${{ pollRefreshingAnnounce: 'Refresh marker' }}></lr-poll-status>`);
+    const el = await fixture<LyraPollStatus>(html`<lr-poll-status .strings=${{ pollRefreshingAnnounce: 'Refresh marker' }}></lr-poll-status>`);
     const said: unknown[] = [];
     const seam = el as unknown as { announce(...args: unknown[]): void };
     const announce = seam.announce.bind(el);
     seam.announce = (...args) => { said.push(args); announce(...args); };
     let due = 0;
     el.addEventListener('lr-poll-due', () => { due++; said.length = 0; stop(el); }, { once: true });
+    el.nextInMs = 0;
     await waitUntil(() => due === 1);
     await el.updateComplete;
     expect(said.flat().includes('Refresh marker')).to.equal(spoken);

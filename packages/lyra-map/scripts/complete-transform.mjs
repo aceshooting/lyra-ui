@@ -306,17 +306,69 @@ export const completePlugin = {
         }
         return new Promise((resolve, reject) => {`
       );
+      // Request encoding and delivery share the same pending entry and abort subscription.
+      code = replace(code, 'const messageToPost: MessageData = {', 'try {\n            const messageToPost: MessageData = {');
       code = replace(
         code,
         '            this.target.postMessage(messageToPost, {transfer: buffers});',
-        `            try {
-                this.target.postMessage(messageToPost, {transfer: buffers});
+        `            this.target.postMessage(messageToPost, {transfer: buffers});
             } catch (error) {
-                const pending = this.resolveRejects[id];
                 delete this.resolveRejects[id];
-                if (pending) pending.reject(ensureError(error));
-                else reject(ensureError(error));
+                subscription?.unsubscribe();
+                reject(ensureError(error));
             }`
+      );
+      // A response has already consumed its callback. Reject it if decoding fails.
+      code = replace(
+        code,
+        `            if (task.error) {
+                resolveReject.reject(ensureError(deserialize(task.error)));
+            } else {
+                resolveReject.resolve(deserialize(task.data));
+            }`,
+        `            try {
+                if (task.error) resolveReject.reject(ensureError(deserialize(task.error)));
+                else resolveReject.resolve(deserialize(task.data));
+            } catch (error) {
+                resolveReject.reject(ensureError(error));
+            }`
+      );
+      // Decode requests inside the handler guard so the sender receives an error reply.
+      const params = 'const params = deserialize(task.data) as RequestResponseMessageMap[MessageType][0];';
+      const dispatch = 'const data = await this.messageHandlers[task.type]';
+      code = replace(code, `        ${params}\n`, '');
+      code = replace(code, dispatch, `${params}\n            ${dispatch}`);
+      // If the codec or structured cloning rejects an error, retry without its cause or custom fields.
+      code = replace(
+        code,
+        `            error: err ? serialize(err) : null,
+            data: serialize(data, buffers)
+        };
+        this.target.postMessage(responseMessage, {transfer: buffers});`,
+        `        };
+        if (!err) {
+            responseMessage.error = null;
+            responseMessage.data = serialize(data, buffers);
+            this.target.postMessage(responseMessage, {transfer: buffers});
+            return;
+        }
+        try {
+            responseMessage.error = serialize(err);
+            this.target.postMessage(responseMessage);
+        } catch {
+            const fallback = new Error('Worker task failed');
+            try {
+                const {message, name} = err;
+                if (typeof message === 'string') fallback.message = message;
+                if (typeof name === 'string') fallback.name = name;
+            } catch { /* A custom error may have throwing getters. */ }
+            try {
+                responseMessage.error = serialize(fallback);
+                this.target.postMessage(responseMessage);
+            } catch (error) {
+                this._fail(ensureError(error));
+            }
+        }`
       );
       code = replace(
         code,

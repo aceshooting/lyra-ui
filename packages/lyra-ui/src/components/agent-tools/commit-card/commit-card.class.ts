@@ -269,18 +269,6 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
     return typeof this.hash === 'string' ? this.hash : '';
   }
 
-  private get safeMessage(): string {
-    return typeof this.message === 'string' ? this.message : '';
-  }
-
-  private get subject(): string {
-    return this.safeMessage.split('\n')[0]!;
-  }
-
-  private get body(): string {
-    return this.safeMessage.split('\n').slice(1).join('\n').trim();
-  }
-
   /** `timestamp` normalized to a finite, non-negative epoch-ms value -- `undefined` while unset or
    *  non-finite. Commit times are never before the epoch, so unlike a general-purpose timestamp,
    *  a negative value is clamped to 0 rather than accepted as-is; more importantly, guarding
@@ -326,6 +314,10 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
     const { files, additions, deletions } = this.normalizedData;
     const hash = this.safeHash;
     const timestamp = this.validTimestamp;
+    const message = typeof this.message === 'string' ? this.message : '';
+    const newline = message.indexOf('\n');
+    const subject = newline < 0 ? message : message.slice(0, newline);
+    const body = newline < 0 ? '' : message.slice(newline + 1).trim();
     return html`
       <div
         part="base"
@@ -334,8 +326,8 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
         aria-label=${overallSemanticLabel(this, this.localize('commitCardLabel')) ?? nothing}
         @keydown=${this.fileFocus.onKeyDown}
       >
-        <div part="subject">${this.subject}</div>
-        ${this.body ? html`<div part="body">${this.body}</div>` : nothing}
+        <div part="subject">${subject}</div>
+        ${body ? html`<div part="body">${body}</div>` : nothing}
         <div part="meta">
           ${hash ? html`<span part="hash" dir="ltr">${hash.slice(0, 7)}</span>` : nothing}
           ${this.author ? html`<span part="author">${this.author}</span>` : nothing}

@@ -464,25 +464,29 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     });
   }
 
-  private removeScope(value: string, shouldRepairFocus = false): void {
-    const retainsFocus = shouldRepairFocus ? captureFocusContinuity(this) : undefined;
+  private removeChip(event: Event, key: string, presented?: { filters: Readonly<Record<string, unknown>> }): void {
+    event.stopPropagation();
+    const chip = event.currentTarget as HTMLElement;
+    if (!this.isConnected || chip.getRootNode() !== this.renderRoot) return;
     const scope = this.normalizedScope;
-    const index = scope.indexOf(value);
-    this.scope = scope.filter((s) => s !== value);
+    const retainsFocus = shadowFocusTarget(chip) ? captureFocusContinuity(this) : undefined;
+    let index: number;
+    if (presented) {
+      // Sibling chips can still be removed before the next render. A host replacement
+      // invalidates this set of buttons, even if it reuses a key with a different value.
+      if (this.filters !== presented.filters || !Object.hasOwn(this.filters, key)) return;
+      index = scope.length + Object.keys(this.filters).indexOf(key);
+      const next = { ...this.filters };
+      delete next[key];
+      this.filters = next;
+      presented.filters = this.filters;
+    } else {
+      index = scope.indexOf(key);
+      if (index < 0) return;
+      this.scope = scope.filter(value => value !== key);
+    }
     this.emitFiltersChange();
-    this.repairFocusAfterChipRemoval(Math.max(0, index), retainsFocus);
-  }
-
-  private removeFilter(key: string, shouldRepairFocus = false): void {
-    const retainsFocus = shouldRepairFocus ? captureFocusContinuity(this) : undefined;
-    const filters = this.normalizedFilters;
-    const index =
-      this.normalizedScope.length + Object.keys(filters).indexOf(key);
-    const next = { ...filters };
-    delete next[key];
-    this.filters = next;
-    this.emitFiltersChange();
-    this.repairFocusAfterChipRemoval(Math.max(0, index), retainsFocus);
+    this.repairFocusAfterChipRemoval(index, retainsFocus);
   }
 
   private onQueryInput = (e: CustomEvent<{ value: string }>): void => {
@@ -524,9 +528,10 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
         retrievalLabelOr(this.label, this.localize('retrievalSearchLabel'))
     );
     const searchRole = retrievalSemanticRole(this, 'search');
-    const filters = this.normalizedFilters;
+    const presented = { filters: this.normalizedFilters };
     const scope = this.normalizedScope;
-    const hasFilters = Object.keys(filters).length > 0 || scope.length > 0;
+    const filters = Object.entries(presented.filters);
+    const hasFilters = filters.length > 0 || scope.length > 0;
     const valueFormat = hasFilters ? this.filterValueFormat() : undefined;
     this.hasLazyChildrenRendered =
       !this.withoutMode || hasFilters || this.loading || (!this.errorText && this.empty);
@@ -590,32 +595,18 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
                   variant="brand"
                   removable
                   value=${s}
-                  @lr-remove=${(event: Event) => {
-                    event.stopPropagation();
-                    const chip = event.currentTarget as HTMLElement;
-                    this.removeScope(
-                      s,
-                      shadowFocusTarget(chip) !== null
-                    );
-                  }}
+                  @lr-remove=${(event: Event) => this.removeChip(event, s)}
                   >${s}</lr-chip
                 >`
               )}
               ${repeat(
-                Object.entries(filters),
+                filters,
                 ([k]) => k,
                 ([k, v]) => html`<lr-chip
                   .strings=${this.strings}
                   removable
                   value=${k}
-                  @lr-remove=${(event: Event) => {
-                    event.stopPropagation();
-                    const chip = event.currentTarget as HTMLElement;
-                    this.removeFilter(
-                      k,
-                      shadowFocusTarget(chip) !== null
-                    );
-                  }}
+                  @lr-remove=${(event: Event) => this.removeChip(event, k, presented)}
                   >${this.localize('retrievalFilterChipLabel', undefined, {
                     key: k,
                     value: formatBoundedRetrievalValue(v, valueFormat!),

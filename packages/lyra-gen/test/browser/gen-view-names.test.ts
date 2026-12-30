@@ -1,5 +1,5 @@
 /** Names, announcements and cross-property checks of a generated view that follow its live values. */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, fixtureSync, html, waitUntil } from '@open-wc/testing';
 import { createCatalog } from '../../src/catalog.js';
 import type { LyraGenViewElement } from '../../src/gen-view.js';
 import '../../src/gen-view.js';
@@ -22,9 +22,12 @@ const view = (children: readonly LyraGenNode[]): LyraGenView => ({ version: '1',
 interface Meter extends HTMLElement { label: string; low: number; value: number }
 const node = (element: LyraGenViewElement, id: string): Meter => element.shadowRoot!.querySelector<Meter>(`[data-gen-id="${id}"]`)!;
 async function mounted(children: readonly LyraGenNode[], liveData: JsonValue): Promise<{ element: LyraGenViewElement; diagnostics: { code: string; path: string; hint?: string }[] }> {
-  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog} .document=${view(children)} .liveData=${liveData}></lr-gen-view>`);
+  const element = fixtureSync<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}></lr-gen-view>`);
   const diagnostics: { code: string; path: string; hint?: string }[] = [];
   for (const type of ['lr-gen-error', 'lr-gen-warning'] as const) element.addEventListener(type, event => diagnostics.push(...event.detail.diagnostics.map(({ code, path, hint }) => ({ code, path, ...(hint === undefined ? {} : { hint }) }))));
+  element.liveData = liveData;
+  element.document = view(children);
+  await element.updateComplete;
   await waitUntil(() => element.status === 'ready', 'Generated view ready', { timeout: 5000 });
   return { element, diagnostics };
 }
@@ -49,12 +52,13 @@ describe('lr-gen-view names and checks from live values', () => {
   it('fails only the node whose live values contradict each other, with the path and hint of the check', async () => {
     const { element, diagnostics } = await mounted([{ id: 'range', type: 'range', props: { low: 1, high: 5 }, liveReads: { low: '/low' } }, { id: 'n', type: 'note', text: 'Kept' }], { low: 2 });
     element.liveData = { low: 9 };
-    await waitUntil(() => diagnostics.length > 0);
+    await element.updateComplete;
     expect(diagnostics.map(({ code, path, hint }) => [code, path, hint])).to.deep.equal([['props.invalid', '/root/children/0/props/low', 'Swap them.']]);
+    expect(node(element, 'range').getAttribute('part')).to.equal('error');
     expect(node(element, 'n').textContent).to.equal('Kept');
     diagnostics.length = 0;
     element.liveData = { low: -1 };
-    await waitUntil(() => diagnostics.length > 0);
+    await element.updateComplete;
     expect(diagnostics).to.deep.equal([{ code: 'props.invalid', path: '/root/children/0/props/low' }]);
     element.liveData = { low: 3 };
     await waitUntil(() => element.status === 'ready' && node(element, 'range').low === 3);
@@ -115,7 +119,8 @@ describe('lr-gen-view names and checks from live values', () => {
     element.addEventListener('lr-gen-error', event => paths.push(...event.detail.diagnostics.map(({ code, path }) => `${code} ${path}`)));
     // The gauge starts with an empty label, as its schema says; the counter starts with the number 0 where a text is promised.
     element.document = view([{ id: 'gauge', type: 'gauge', bindings: { label: '/label' } }, { id: 'counter', type: 'counter', bindings: { value: '/value' } }]);
-    await waitUntil(() => paths.length > 0);
+    // The diagnostic can fire while the render is still preparing its next slice.
+    await element.updateComplete;
     expect(paths).to.deep.equal(['state.schema /root/children/1/props/value']);
     expect([node(element, 'gauge').label, element.status]).to.deep.equal(['', 'error']);
   });

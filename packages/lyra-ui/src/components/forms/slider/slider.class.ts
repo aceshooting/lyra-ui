@@ -1636,7 +1636,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     const describedBy = supporting.describedBy;
     // Disabled and readonly sliders retain custom errors
     // but suppress the invalid states and aria-invalid.
-    const invalid = supporting.hasError ||
+    const invalid = supporting.hasResolvedError ||
       (!this.validationBarred && this.hasInteracted && !this.internals.validity.valid);
     const labelledBy = hasNamedLabel && hostAriaLabel(this) === null ? LABEL_ID : undefined;
     const valuePercent = this.percentOf(this.value);
@@ -1688,7 +1688,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
       ${labelValue ? nothing : value}
       ${renderFormControlHintError({
           ...supporting, idPrefix: 'slider', hint: this.hint || this.helpText,
-          errorText: this.slotPresence.has('error') ? '' : this.errorText, helpTextSlot: true,
+          errorText: this.slotPresence.hasResolved('error') ? '' : this.errorText, helpTextSlot: true,
         })}
     `;
   }

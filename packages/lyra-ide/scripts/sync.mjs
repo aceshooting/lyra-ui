@@ -1,5 +1,5 @@
-// Copies the editor data lyra-ui generates (`pnpm generate-editor-data`, `pnpm manifest`) into this
-// package so the published tarball carries exactly what the same commit's lyra-ui build produced.
+// Assembles the published manifest from lyra-ui and its companions and copies the generated
+// JetBrains and VS Code data verbatim.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,15 +148,17 @@ const REQUIRED_ARRAYS = Object.freeze({
 });
 
 function readEditorData(file, requiredArray) {
+  let bytes;
   let data;
   try {
-    data = JSON.parse(readFileSync(file, 'utf8'));
+    bytes = readFileSync(file);
+    data = JSON.parse(bytes.toString('utf8'));
   } catch (error) {
     throw new Error(`${file} is not valid JSON; regenerate the editor data.`, { cause: error });
   }
   if (data === null || typeof data !== 'object' || Array.isArray(data)) throw new Error(`${file} must hold a JSON object.`);
   if (requiredArray && !Array.isArray(data[requiredArray])) throw new Error(`${file} must hold a "${requiredArray}" array.`);
-  return data;
+  return { data, bytes };
 }
 
 /**
@@ -201,20 +203,20 @@ export function syncIdeData({ from = uiDir, to = packageDir } = {}) {
   }
   // Every input is parsed and checked before anything is written, so a malformed one leaves the package as it was.
   const data = new Map(IDE_DATA_FILES.map((file) => [file, readEditorData(join(from, file), REQUIRED_ARRAYS[file])]));
-  const webTypes = data.get('web-types.json');
+  const webTypes = data.get('web-types.json').data;
   if (webTypes.version !== version) {
     throw new Error(`web-types.json describes lyra-ui ${webTypes.version}, but this package is ${version}; regenerate the editor data.`);
   }
   // The published manifest also lists the companion elements; their module paths carry the package
   // directory so no two modules collide.
   const companions = companionFiles.map((file, index) => ({
-    directory: IDE_COMPANION_PACKAGES[index], manifest: readEditorData(file, 'modules'),
+    directory: IDE_COMPANION_PACKAGES[index], manifest: readEditorData(file, 'modules').data,
   }));
   const { exports: packageExports } = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8'));
-  const manifest = omitPrivateModules(data.get('custom-elements.json'), packageExports);
+  const manifest = omitPrivateModules(data.get('custom-elements.json').data, packageExports);
   const merged = shareMaturityNotes(omitSharedAttributeDescriptions(mergeManifests(manifest, companions)));
   const outputs = IDE_DATA_FILES.map((file) => [
-    file, file === 'custom-elements.json' ? `${JSON.stringify(merged)}\n` : readFileSync(join(from, file)),
+    file, file === 'custom-elements.json' ? `${JSON.stringify(merged)}\n` : data.get(file).bytes,
   ]);
   replaceFiles(to, outputs);
   return IDE_DATA_FILES.length;

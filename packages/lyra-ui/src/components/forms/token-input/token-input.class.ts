@@ -1440,13 +1440,14 @@ export class LyraTokenInput extends FormAssociated(
     const labelledBy = hostLabel === null && hasNamedLabel ? this.labelId : nothing;
     const name = hostLabel ?? (hasNamedLabel ? nothing : normalizeLabel(this.placeholder) ?? this.localize('tokenInputLabel'));
     const supporting = {
-      presence: { has: (name: string) => name !== 'help-text' && this.slotPresence.has(name) },
+      presence: this.slotPresence,
+      helpTextSlot: false,
       idPrefix: this.supportingId,
       hint: this.hint,
       errorText: this.errorText,
       withHint: this.withHint,
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
     return html`<div part="form-control">
       <label
         part="form-control-label"
@@ -1517,7 +1518,7 @@ export class LyraTokenInput extends FormAssociated(
           disabled: this.effectiveDisabled,
           readonly: this.readonly,
           required: this.required,
-          invalid: hasError || (!this.validationBarred && this.touched && !this.internals.validity.valid),
+          invalid: hasResolvedError || (!this.validationBarred && this.touched && !this.internals.validity.valid),
           autocomplete: this.autocomplete,
           inputMode: this.inputMode,
           enterKeyHint: this.enterKeyHint,

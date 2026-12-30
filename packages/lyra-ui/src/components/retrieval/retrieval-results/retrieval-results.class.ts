@@ -16,13 +16,10 @@ import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import {
-  firstByRetrievalIdentity,
-  canonicalIdentityList,
-} from '../retrieval-identity.js';
+import { canonicalIdentityList } from '../retrieval-identity.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize, sourcePageNumberOfRecord, sourcePageStart, SourceQueryInputs } from '../../../internal/source-paging.js';
 import type { DocumentLocator, RetrievalChunk } from '../../../ai/types.js';
@@ -43,7 +40,6 @@ import {
 import { announceAfterFirstPaint } from '../retrieval-announcements.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
-import { occurrenceKeys } from '../../../internal/render-keys.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -378,7 +374,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       }
       this.sourceInputs = inputs; this.sourceVersion++; this.focusRestoreGeneration++;
       this.sourceRows = []; this.sourceGroups = []; this.sourceResult = undefined; this.sourceReveal = undefined;
-      this.expandedChunkIds = [];
+      this.expandedRows.clear();
       if (this.sourceAdapter?.original !== source) this.sourceAdapter = { original: source, adapter: canonicalSource(source) };
       this.sourcePages.bind({ source: this.sourceAdapter.adapter, revision: source.revision, epoch: this.sourceEpoch, locale: this.effectiveLocale });
       const query: RetrievalResultsSourceQuery = Object.freeze({ sort: this.sort, withoutDedupe: this.withoutDedupe,
@@ -472,7 +468,8 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private currentSourceRow(chunk: RetrievalChunk): boolean {
     if (this.sourceMode) return !this.sourceBlocked && this.sourceRows.includes(chunk);
     if (this.canonicalSource !== this.chunks) this.canonicalChunks();
-    return this.canonicalById.get(chunk.id) === chunk;
+    const index = this.canonicalOrder.get(chunk.id);
+    return index !== undefined && this.canonicalCache[index] === chunk;
   }
 
   private invalidateSourceLifecycle(): void {
@@ -618,10 +615,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   @property({ converter: optionalStringConverter }) label?: string;
 
   /** Chunk ids whose text is expanded, owned here so a row keeps it across scrolling and re-sorting. */
-  @state() private expandedChunkIds: readonly string[] = [];
+  private readonly expandedRows = new Map<string, readonly string[]>();
   /** A chunk id, or `null` for the results container itself. */
   private pendingFocusTarget?: { id: string | null; retainsFocus: () => boolean };
-  private previousProcessedChunkIds: string[] = [];
   private focusRestoreGeneration = 0;
   private isMounting = true;
   private loadMoreHadFocus = false;
@@ -647,10 +643,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
   private canonicalSource?: readonly RetrievalChunk[];
   private canonicalCache: RetrievalChunk[] = [];
-  private canonicalById = new Map<string, RetrievalChunk>();
-  private canonicalOrder = new Map<string, number>();
-  private ordinalSource?: readonly RetrievalChunk[];
-  private ordinalById = new Map<string, number>();
+  private readonly canonicalOrder = new Map<string, number>();
   private limitInitialized = false;
   private previouslyInputTruncated = false;
 
@@ -730,6 +723,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.sourceFocusRetains = this.deepActiveElement() ? captureFocusContinuity(this) : undefined;
       this.acceptSourcePage(); this.syncSourceSelection(); this.syncSourceActive(); return;
     }
+    const previousRows = this.processedChunksCache?.chunks;
     const rowsChanged = changed.has('chunks') || changed.has('dataSource');
     if (rowsChanged || changed.has('selectedChunkIds')) {
       pruneOwnedSelection(this, 'selectedChunkIds', {
@@ -760,8 +754,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.processedChunksCache = this.computeProcessedChunks();
     }
     if (rowsChanged) {
-      const kept = this.expandedChunkIds.filter(id => this.canonicalById.has(id));
-      if (kept.length !== this.expandedChunkIds.length) this.expandedChunkIds = kept;
+      for (const id of this.expandedRows.keys()) {
+        if (!this.canonicalOrder.has(id)) this.expandedRows.delete(id);
+      }
     }
     if (
       !rowsChanged &&
@@ -782,10 +777,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const anchor = this.chunkAnchor(this.deepActiveElement());
     const focusedId = anchor?.getAttribute('data-chunk-id');
     if (!focusedId) return;
-    const previousIds = this.previousProcessedChunkIds.length
-      ? this.previousProcessedChunkIds
-      : this.renderedChunkIds();
-    const focusedIndex = Math.max(0, previousIds.indexOf(focusedId));
+    const focusedIndex = Math.max(0, previousRows?.length
+      ? previousRows.findIndex(chunk => chunk.id === focusedId)
+      : this.renderedChunkIds().indexOf(focusedId));
     const nextChunks = this.errorText ? [] : this.processedChunks.chunks;
     if (nextChunks.length === 0) {
       this.pendingFocusTarget = { id: null, retainsFocus: captureFocusContinuity(this) };
@@ -905,9 +899,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       );
     }
     this.wasEmptyPresented = emptyPresented;
-    this.previousProcessedChunkIds = this.errorText
-      ? []
-      : this.processedChunks.chunks.map((chunk) => chunk.id);
     const generation = ++this.focusRestoreGeneration;
     const target = this.pendingFocusTarget;
     if (target === undefined) return;
@@ -981,18 +972,21 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (this.canonicalSource !== this.chunks) {
       this.canonicalSource = this.chunks;
       const chunks: readonly unknown[] = isRuntimeArray(this.chunks) ? this.chunks : [];
-      this.canonicalCache = firstByRetrievalIdentity(chunks.flatMap(value => projectRetrievalChunk(value) ?? []), chunk => chunk.id);
-      this.canonicalById = new Map(this.canonicalCache.map(chunk => [chunk.id, chunk]));
-      this.canonicalOrder = new Map(this.canonicalCache.map((chunk, index) => [chunk.id, index]));
+      this.canonicalCache = [];
+      this.canonicalOrder.clear();
+      for (const value of chunks) {
+        const chunk = projectRetrievalChunk(value);
+        if (!chunk || this.canonicalOrder.has(chunk.id)) continue;
+        this.canonicalOrder.set(chunk.id, this.canonicalCache.length);
+        this.canonicalCache.push(chunk);
+      }
     }
     return this.canonicalCache;
   }
 
   private normalizedSelectedChunkIds(): string[] {
     if (this.canonicalSource !== this.chunks) this.canonicalChunks();
-    return canonicalIdentityList(this.selectedChunkIds).filter((id) =>
-      this.canonicalById.has(id)
-    );
+    return canonicalIdentityList(this.selectedChunkIds).filter(id => this.canonicalOrder.has(id));
   }
 
   private get processedChunks(): {
@@ -1087,8 +1081,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
   private reportSelection(chunkIds: string[]): void {
     if (this.canonicalSource !== this.chunks) this.canonicalChunks();
-    const chunks = [...new Set(chunkIds)].flatMap(id => this.canonicalById.get(id) ?? [])
-      .sort((a, b) => this.canonicalOrder.get(a.id)! - this.canonicalOrder.get(b.id)!);
+    // Both pruning and toggling give distinct ids. Keep their order separate from source order.
+    const chunks = chunkIds.flatMap(id => this.canonicalOrder.get(id) ?? [])
+      .sort((a, b) => a - b).map(index => this.canonicalCache[index]!);
     // Preserve the whole-detail copy budget, including null on exhaustion. Provider
     // selection instead supplies its already-projected records through the frozen envelope.
     this.emit('lr-selection-change', snapshotEventDetail(
@@ -1122,15 +1117,13 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     this.reportSelection(this.selectedChunkIds as string[]);
   }
 
-  /** The inspector's `lr-toggle` is the list's own expand state; it stays inside the list. */
-  private onChunkToggle = (
-    event: CustomEvent<{ itemId: string; expanded: boolean }>
-  ): void => {
+  private onChunkToggle(chunk: RetrievalChunk, event: CustomEvent<{ itemId: string; expanded: boolean }>): void {
     event.stopPropagation();
-    const { itemId: chunkId, expanded } = event.detail;
-    const rest = this.expandedChunkIds.filter((id) => id !== chunkId);
-    this.expandedChunkIds = expanded ? [...rest, chunkId] : rest;
-  };
+    if (!this.currentSourceRow(chunk) || event.detail.itemId !== chunk.id) return;
+    if (event.detail.expanded) this.expandedRows.set(chunk.id, [chunk.id]);
+    else this.expandedRows.delete(chunk.id);
+    this.requestUpdate('expandedRows', null);
+  }
 
   /** One stable one-element array per chunk, so a row's inspector keeps its input across updates. */
   private readonly rowChunks = new WeakMap<RetrievalChunk, LyraChunk[]>();
@@ -1215,7 +1208,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           data-chunk-id=${chunk.id}
           exportparts="chunk:chunk, chunk-current:chunk-current, score:chunk-score, score-current:chunk-score-current, score-bar:chunk-score-bar, score-fill:chunk-score-fill, score-fill-success:chunk-score-fill-success, score-fill-warning:chunk-score-fill-warning, score-fill-danger:chunk-score-fill-danger, open-button:chunk-open-button, title:chunk-title, text:chunk-text, text-clamped:chunk-text-clamped, toggle:chunk-toggle"
           .chunks=${this.rowChunksFor(chunk)}
-          .expandedChunkIds=${live(this.expandedChunkIds)}
+          .expandedChunkIds=${live(this.expandedRows.get(chunk.id) ?? EMPTY_IDS)}
           .thresholds=${this.thresholds}
           size=${this.presentation === 'compact' ? 's' : 'm'}
           .activeChunkId=${this.activeChunkId}
@@ -1235,7 +1228,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
             e.stopPropagation();
             if (this.currentSourceRow(chunk)) this.emit('lr-chunk-open', e.detail);
           }}
-          @lr-toggle=${(event: CustomEvent<{ itemId: string; expanded: boolean }>) => { event.stopPropagation(); if (this.currentSourceRow(chunk)) this.onChunkToggle(event); }}
+          @lr-toggle=${(event: CustomEvent<{ itemId: string; expanded: boolean }>) => this.onChunkToggle(chunk, event)}
         ></lr-chunk-inspector>
         ${this.presentation !== 'compact'
           ? renderRetrievalMetadata(chunk.metadata, context.locale, context.invalid(), context.truncated())
@@ -1324,7 +1317,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     }
 
     const processed = this.processedChunks;
-    if (processed.chunks.length <= 1) this.selectedMembership = undefined;
     if (processed.chunks.length === 0) {
       if (this.loading) {
         return html`<div part="base" tabindex="-1">
@@ -1350,16 +1342,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     // `renderRow()` reads controlled selection and presentation state. Keep this wrapper fresh so
     // virtualized visible rows receive those state changes without reassigning the guarded item
     // collection (which would rebuild its offsets).
-    if (this.ordinalSource !== processed.chunks) {
-      this.ordinalSource = processed.chunks;
-      this.ordinalById = new Map(processed.chunks.map((chunk, index) => [chunk.id, index]));
-    }
-    // Keyed by every id in processed.chunks.
-    const ordinalById = this.ordinalById;
     const context = this.rowContext();
-    const renderVirtualRow = (item: unknown): TemplateResult =>
-      this.renderRow(item, ordinalById.get((item as RetrievalChunk).id) ?? 0, processed.chunks.length, context);
-    const chunkKeys = useVirtualList ? [] : occurrenceKeys(processed.chunks, this.retrievalChunkKey);
+    const renderVirtualRow = (item: unknown, index: number): TemplateResult =>
+      this.renderRow(item, index, processed.chunks.length, context);
     return html`
       <div
         part="base"
@@ -1385,10 +1370,10 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           : html`<div role="list">
                 ${repeat(
                   processed.chunks,
-                  (_c, index) => chunkKeys[index],
-                  (c) =>
+                  this.retrievalChunkKey,
+                  (c, index) =>
                     html`<div part="row" role="listitem">
-                      ${this.renderRow(c, ordinalById.get(c.id)!, processed.chunks.length, context)}
+                      ${this.renderRow(c, index, processed.chunks.length, context)}
                     </div>`
                 )}
               </div>

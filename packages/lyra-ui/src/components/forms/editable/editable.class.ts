@@ -797,8 +797,8 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
       helpTextSlot: false,
       extraDescribedBy: [requiredTextId],
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    this.renderedSupportingError = hasError;
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
+    this.renderedSupportingError = hasResolvedError;
 
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(labelText));
     const accessibleLabel =
@@ -824,7 +824,7 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
       : accessibleLabel || this.localize('edit');
 
     const invalid =
-      hasError ||
+      hasResolvedError ||
       (!isBarredFromValidation(this, this.internals) &&
         this.touched &&
         !this.internals.validity.valid);

@@ -117,3 +117,21 @@ test('one replaced child does not stand in for two required roles', () => {
   const removed = applyViewPatch(isolated.value, { surfaceId: 's', expectedRevision: 0, operations: [{ op: 'remove', nodeId: 'p' }] }, both);
   assert.deepEqual(removed.diagnostics.map(item => item.code), ['children.role-min']);
 });
+
+test('export requires children for positive total or per-role minima only', () => {
+  for (const [bounds, required] of [
+    [{ minChildren: 1 }, true],
+    [{ childLimits: { stat: { min: 1 } } }, true],
+    [{ childLimits: { stat: { min: 0, max: 1 } } }, false],
+    [{ maxChildren: 1 }, false],
+  ] as const) {
+    const host = createCatalog({ id: catalog.id, version: catalog.version, components: {
+      board: { tag: 'div', properties: {}, children: ['stat'], ...bounds },
+      stat: catalog.components['stat']!,
+    } });
+    const definitions = exportCatalogJsonSchema(host, { inline: true })['$defs'] as Record<string, JsonObject>;
+    const rule = (definitions['board']!['allOf'] as JsonObject[])[0]!;
+    assert.deepEqual((rule['then'] as JsonObject)['required'], required ? ['children'] : undefined);
+    assert.equal(validateView(view({ id: 'root', type: 'board' }), host).ok, !required);
+  }
+});

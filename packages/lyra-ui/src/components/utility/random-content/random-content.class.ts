@@ -417,7 +417,8 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     for (const el of pool) {
       const shown = selectedSet.has(el);
       el.toggleAttribute('hidden', !shown);
-      el.setAttribute('aria-hidden', shown ? 'false' : 'true');
+      const ariaHidden = shown ? 'false' : 'true';
+      if (el.getAttribute('aria-hidden') !== ariaHidden) el.setAttribute('aria-hidden', ariaHidden);
     }
   }
 

@@ -291,7 +291,10 @@ const requests = [...new Set(tags.flatMap(tag => [tag, tag + '-ZZ', tag.split('-
 const result = {};
 for (const locale of requests) {
   const host = { parentElement: null, ownerDocument: null, getAttribute: name => (name === 'lang' ? locale : null), getRootNode() { return this; } };
-  result[locale] = Object.keys(defaults).map(key => [undefined, { count: 1 }, { count: 5 }]
+  // Danish selects the singular form for fractions such as 0.1, unlike English.
+  const valuesToCheck = [undefined, { count: 1 }, { count: 5 }];
+  if (locale.split('-')[0] === 'da') valuesToCheck.push({ count: 0.1 });
+  result[locale] = Object.keys(defaults).map(key => valuesToCheck
     .map(values => runtime.resolveLyraString(host, key, undefined, undefined, values, defaults)).join('\\u0000'));
 }
 process.stdout.write(JSON.stringify(result));

@@ -604,6 +604,9 @@ built-in. Empty (the default) renders every node/edge at full opacity, unchanged
 
 Selection changes are compared by their canonical id lists, so adding a duplicate or blank id
 announces nothing, and a non-array value assigned from untyped code reads as an empty selection.
+In multiple mode each list holds up to 10,000 distinct ids. At that limit Ctrl/Meta activation
+still fires the activation event but skips a proposal that would add another id to the full list.
+You can still remove a selection or replace it with a plain click.
 The double-activation expand gesture is keyed by node id: a node reorder between the two presses
 emits no `lr-node-expand`. When a re-render replaces the focused item's element (a `nodeTypes`
 shape, `renderer`, `withEdgeLabels` or `nodeLabels` change) focus returns to the same item only if

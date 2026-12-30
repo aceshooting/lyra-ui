@@ -4,7 +4,8 @@ import '../../lr-mention-popover.js';
 import type { LyraMentionPopover } from '../../lr-mention-popover.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import { type DeferredOperationHandle } from '../../../internal/anchored-overlay-runtime.js';
-import { ITEMS, type ReflectedTextarea, MentionPopoverShadowHarness, listbox, openWithItems, waitFor } from '../../../../test/mention-popover-fixtures.js';
+import { ITEMS, type ReflectedTextarea, MentionPopoverShadowHarness, listbox, openWithItems } from '../../../../test/mention-popover-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 
 // Several tests here mount an <iframe> (to exercise cross-document anchors) and then remove it in
 // a `finally`, tearing the frame down while Floating UI's `autoUpdate` ResizeObservers are still

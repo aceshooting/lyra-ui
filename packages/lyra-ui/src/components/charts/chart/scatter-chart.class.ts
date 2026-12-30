@@ -54,10 +54,21 @@ interface RingStyle {
   readonly offset: number;
 }
 
-const idSet = (value: unknown): ReadonlySet<LyraScatterPointId> =>
-  new Set(Array.isArray(value)
-    ? value.filter((id): id is LyraScatterPointId => typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id)))
-    : []);
+// Both inputs are immutable collection snapshots. Empty inputs share one read-only view.
+const emptyIds: ReadonlySet<LyraScatterPointId> = new Set();
+const pointIds = new WeakMap<readonly LyraScatterPointId[], ReadonlySet<LyraScatterPointId>>();
+
+function idSet(value: readonly LyraScatterPointId[]): ReadonlySet<LyraScatterPointId> {
+  if (!Array.isArray(value) || !value.length) return emptyIds;
+  const cached = pointIds.get(value);
+  if (cached) return cached;
+  const ids = new Set<LyraScatterPointId>();
+  for (const id of value) {
+    if (typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))) ids.add(id);
+  }
+  pointIds.set(value, ids);
+  return ids;
+}
 
 /**
  * `<lr-scatter-chart>` — `<lr-chart>` with a `"scatter"` default and the mirrored writable type. Feed
@@ -244,25 +255,8 @@ export class LyraScatterChart extends LyraChart {
     return this.colorLabel?.trim() ?? this.localize('scatterColorScale');
   }
 
-  #selectedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
-  #pinnedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
-
-  get #selectedIdSet(): ReadonlySet<string | number> {
-    if (this.#selectedIdsMemo?.source !== this.selectedPoints) {
-      this.#selectedIdsMemo = { source: this.selectedPoints, ids: idSet(this.selectedPoints) };
-    }
-    return this.#selectedIdsMemo.ids;
-  }
-
-  get #pinnedIdSet(): ReadonlySet<string | number> {
-    if (this.#pinnedIdsMemo?.source !== this.pinnedPoints) {
-      this.#pinnedIdsMemo = { source: this.pinnedPoints, ids: idSet(this.pinnedPoints) };
-    }
-    return this.#pinnedIdsMemo.ids;
-  }
-
   protected override get hasPointDetails(): boolean {
-    return this.colorDomain() !== undefined || this.#selectedIdSet.size > 0 || this.#pinnedIdSet.size > 0;
+    return this.colorDomain() !== undefined || idSet(this.selectedPoints).size > 0 || idSet(this.pinnedPoints).size > 0;
   }
 
   protected override descriptionDependencies(): readonly unknown[] {
@@ -285,8 +279,8 @@ export class LyraScatterChart extends LyraChart {
       parts.push(label ? this.localize('chartValueLabel', undefined, { label, value }) : value);
     }
     if (point.id !== undefined) {
-      if (this.#selectedIdSet.has(point.id)) parts.push(this.localize('scatterPointSelected'));
-      if (this.#pinnedIdSet.has(point.id)) parts.push(this.localize('scatterPointPinned'));
+      if (idSet(this.selectedPoints).has(point.id)) parts.push(this.localize('scatterPointSelected'));
+      if (idSet(this.pinnedPoints).has(point.id)) parts.push(this.localize('scatterPointPinned'));
     }
     return parts.length ? parts.join(this.localize('chartSummarySeparator')) : undefined;
   }
@@ -348,8 +342,8 @@ export class LyraScatterChart extends LyraChart {
   }
 
   private drawRings(chart: RingChart): void {
-    const selected = this.#selectedIdSet;
-    const pinned = this.#pinnedIdSet;
+    const selected = idSet(this.selectedPoints);
+    const pinned = idSet(this.pinnedPoints);
     if (!selected.size && !pinned.size) return;
     const style = this.#resolveRingStyle();
     const ctx = chart.ctx;

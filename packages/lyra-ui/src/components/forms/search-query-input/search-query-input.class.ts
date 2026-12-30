@@ -1227,7 +1227,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       errorText: this.errorText ?? '',
       helpTextSlot: false,
     });
-    const { hasHint, hasError, describedBy } = supporting;
+    const { hasHint, hasError, hasResolvedError, describedBy } = supporting;
 
     const explicitAriaLabel = hostAriaLabel(this) ?? undefined;
     const inputAriaLabel =
@@ -1237,7 +1237,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
         : normalizeLabel(this.placeholder) ?? this.localize('searchQueryLabel'));
 
     const isAriaInvalid =
-      hasError ||
+      hasResolvedError ||
       (this.hasInteracted && !this.validity.valid && !isBarredFromValidation(this, this.internals));
 
     return renderSearchQueryInput({

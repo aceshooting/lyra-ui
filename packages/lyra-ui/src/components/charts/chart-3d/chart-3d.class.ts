@@ -244,7 +244,11 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
     const previous = this.#selectedKey;
     this.#selectedKey = next;
     markVetoGuardWrite(this.#selectionGuard);
-    if (previous !== next) this.requestUpdate('selectedKey', previous);
+    if (previous === next) return;
+    // A later focusRow() in the same turn must keep its cursor and page.
+    const index = this.#rows?.visibleIndex(next) ?? -1;
+    if (index >= 0) this.#setCursor(index);
+    this.requestUpdate('selectedKey', previous);
   }
 
   /** ID of the selected source row, or empty for none. @deprecated Use `selected-key` (`selectedKey`).
@@ -439,8 +443,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
 
   #rebuildRows(): void {
     this.#rows = this.#admitted ? new Chart3dRows(this.#admitted, this.#hidden) : null;
-    this.cursor = Math.max(0, this.#rows?.visibleIndex(this.selectedKey) ?? -1);
-    this.page = Math.floor(this.cursor / LARGE_DATA_PAGE_SIZE);
+    this.#setCursor(this.#rows?.visibleIndex(this.selectedKey) ?? -1);
     this.#engineData = undefined;
     this.#engineInputs = [];
   }
@@ -465,13 +468,6 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has('selectedKey') && this.#rows) {
-      const index = this.#rows.visibleIndex(this.selectedKey);
-      if (index >= 0) {
-        this.cursor = index;
-        this.page = Math.floor(index / LARGE_DATA_PAGE_SIZE);
-      }
-    }
     // Renderer buffers are only prepared for the graphical renderer, and only when an input that
     // reaches them changed: the rows, the type, the locale and the three resolved axis titles.
     const axes = this.axes();
@@ -541,7 +537,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   }
 
   #setCursor(index: number): void {
-    this.cursor = Math.max(0, Math.min(this.#rows!.count - 1, index));
+    this.cursor = Math.max(0, Math.min((this.#rows?.count ?? 0) - 1, index));
     this.page = Math.floor(this.cursor / LARGE_DATA_PAGE_SIZE);
   }
 
@@ -573,7 +569,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
       emitRequest: (value, init: { cancelable: true }) => this.emit('lr-chart-row-select-request', value, init),
       commit: () => {
         if (!this.isConnected || this.#rows !== rows) return;
-        this.#setCursor(index);
+        if (this.selectedKey === row.id) this.#setCursor(index);
         this.selectedKey = row.id;
         this.emit('lr-chart-row-select', detail);
       },

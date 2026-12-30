@@ -51,7 +51,7 @@ export function describesUnexposedRequired(
 /** What {@linkcode formControlSupportingState} reads from a control. */
 export interface FormControlSupportingInput {
   /** The control's `SlotPresenceController` (or any `has(name)` answer). */
-  presence: { has(name: string): boolean };
+  presence: { has(name: string): boolean; hasResolved?(name: string): boolean };
   /** Same prefix handed to {@linkcode renderFormControlHintError}; ids become `<prefix>-hint|error`. */
   idPrefix: string;
   hint?: string | null;
@@ -73,7 +73,10 @@ export interface FormControlSupportingInput {
 /** Hint/error presence and the matching `aria-describedby`, computed once per render. */
 export interface FormControlSupportingState {
   hasHint: boolean;
+  /** Whether the error region stays mounted for projection (includes unresolved server slots). */
   hasError: boolean;
+  /** Whether a real error is known to be present (resolved slot content or non-empty `errorText`). */
+  hasResolvedError: boolean;
   hintId: string;
   errorId: string;
   /** Space-joined ids in DOM order (error, then hint, then extras); `undefined` when empty. */
@@ -88,9 +91,13 @@ export interface FormControlSupportingState {
 export function formControlSupportingState(o: FormControlSupportingInput): FormControlSupportingState {
   const hasHint = o.presence.has('hint') || (o.helpTextSlot !== false && o.presence.has('help-text'))
     || (o.hint ?? '').length > 0 || (o.helpText ?? '').length > 0 || o.withHint === true;
-  const hasError = o.presence.has('error') || (o.errorTextSlot === true && o.presence.has('error-text')) || (o.errorText ?? '').length > 0;
+  const hasErrorText = (o.errorText ?? '').length > 0;
+  const hasError = hasErrorText || o.presence.has('error') || (o.errorTextSlot === true && o.presence.has('error-text'));
+  // An unresolved slot keeps its region open for projection, but cannot by itself signal an error.
+  const hasResolvedError = hasErrorText || (hasError && (!o.presence.hasResolved || o.presence.hasResolved('error')
+    || (o.errorTextSlot === true && o.presence.hasResolved('error-text'))));
   const hintId = `${o.idPrefix}-hint`;
   const errorId = `${o.idPrefix}-error`;
   const ids = [hasError && errorId, hasHint && hintId, ...(o.extraDescribedBy ?? [])].filter(Boolean) as string[];
-  return { hasHint, hasError, hintId, errorId, describedBy: ids.length > 0 ? ids.join(' ') : undefined };
+  return { hasHint, hasError, hasResolvedError, hintId, errorId, describedBy: ids.length > 0 ? ids.join(' ') : undefined };
 }

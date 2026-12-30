@@ -483,7 +483,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const maxDate = readDateTime(this.max, this.timeZone)?.date ?? '';
     const barred = isBarredFromValidation(this, this.internals);
     // Slotted error content is the author's replacement for the built-in validation message.
-    const surfacedError = !barred && (this.edited || this.hasInteracted) && !this.slots.has('error')
+    const surfacedError = !barred && (this.edited || this.hasInteracted) && !this.slots.hasResolved('error')
       ? this.validationMessage
       : '';
     const support = { presence: this.slots, idPrefix: 'date-time', hint: this.hint,
@@ -497,7 +497,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const timeTag = unsafeStatic(tag('time-input'));
     return staticHtml`<div role="group" part="form-control" aria-labelledby=${hostLabel === null && hasLabel ? 'date-time-label' : nothing}
       aria-label=${hostLabel ?? nothing}
-      aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasError ? 'true' : 'false'}>
+      aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasResolvedError ? 'true' : 'false'}>
       <div id="date-time-label" part="form-control-label" ?hidden=${!hasLabel}><span part="label">${this.label}<slot name="label"></slot></span></div>
       <div part="base" @keydown=${this.submitListener} @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}
         @focusout=${this.reconcileDateDraft} @blur=${this.reconcileDateDraft}>

@@ -587,6 +587,29 @@ describe('lr-condition-builder descriptor safety, live revert, constraints, and 
     expect(el.value.conditions.map((c) => c.id)).to.deep.equal(['a', 'b']);
   });
 
+  it('routes each add action to its own branch and stops at the depth limit', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder max-depth="2" .fields=${FIELDS}></lr-condition-builder>
+    `);
+    const root = el.shadowRoot!;
+    const start = el.value.conditions.length;
+    root.querySelector<HTMLElement>('[part="add-group-button"]')!.click();
+    await el.updateComplete;
+    const group = root.querySelector<HTMLElement>('[part="group"]')!;
+    group.querySelector<HTMLElement>('[part="add-button"]')!.click();
+    await el.updateComplete;
+    group.querySelector<HTMLElement>('[part="add-group-button"]')!.click();
+    await el.updateComplete;
+    const child = group.querySelector<HTMLElement>('[part="group"]')!;
+    expect(child.querySelector('[part="add-group-button"]') === null).to.be.true;
+    child.querySelector<HTMLElement>('[part="add-button"]')!.click();
+    await el.updateComplete;
+    expect(el.value.conditions.length).to.equal(start);
+    expect(el.value.groups).to.have.length(1);
+    expect(el.value.groups?.[0]?.conditions).to.have.length(2);
+    expect(el.value.groups?.[0]?.groups?.[0]?.conditions).to.have.length(2);
+  });
+
   it('supports bounded nested condition groups while preserving flat value compatibility and accessibility', async () => {
     const flat = await fixture<LyraConditionBuilder>(html`
       <lr-condition-builder

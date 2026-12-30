@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { twoFrames as nextFrame } from '../../../../test/frames.js';
+import { ReleasedScroll, rowInView } from './released-scroll.js';
 import '../../lr-chat-viewport.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
@@ -564,6 +565,45 @@ describe('chat viewport: scrolling to a place', () => {
     waiting.style.cssText = 'block-size:40px;flex:none';
     await nextFrame();
     expect(el.follow).to.equal(true);
+  });
+
+  it('keeps following when a message index is stale or unavailable', async () => {
+    const { el, list, view } = await virtual();
+    list.keyFunction = undefined;
+    list.source = {
+      count: 200,
+      itemAt: (index: number) => ({ id: `m${index}` }),
+      keyAt: (index: number) => `m${index}`,
+      indexOfKey(key) {
+        if (key === 'unavailable') throw new Error('Index unavailable');
+        return 50;
+      },
+    };
+    await list.updateComplete;
+    const before = view.scrollTop;
+    for (const id of ['removed', 'unavailable']) {
+      expect(el.scrollToMessage(id, auto), id).to.equal(false);
+      expect([el.follow, view.scrollTop]).to.deep.equal([true, before]);
+    }
+    expect(el.scrollToMessage('m50', auto)).to.equal(true);
+    await waitUntil(() => Math.abs(view.scrollTop - 2000) <= 1);
+  });
+
+  it('searches once for a removed reading row per resize', async () => {
+    const { el, list, view } = await virtual();
+    let calls = 0;
+    list.keyFunction = (item) => {
+      calls++;
+      return (item as { id: string }).id;
+    };
+    await list.updateComplete;
+    const released = new ReleasedScroll(el, scroller => rowInView(list, scroller, []));
+    released.hold(view);
+    list.items = list.items.map((_, index) => ({ id: `replacement${index}` }));
+    calls = 0;
+    released.resized(view);
+    // One check at the previous index and one pass over the replacement.
+    expect(calls).to.be.within(1, list.items.length + 1);
   });
 
   it('checks array keys at most once for a missing numeric message id', async () => {

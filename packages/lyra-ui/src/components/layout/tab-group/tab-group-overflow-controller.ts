@@ -43,8 +43,6 @@ const drawerTag = unsafeStatic(tag('drawer'));
  *  `lr-scroller`'s own control step. */
 const SCROLL_STEP_RATIO = 0.8;
 
-const NOOP_CONTROLLER_METHOD = (): void => {};
-
 const tabGroupOverflowFrames = new WeakMap<Window, Set<() => void>>();
 function scheduleTabGroupOverflowFrame(host: HTMLElement, task: () => void): (() => void) | undefined {
   const view = host.ownerDocument.defaultView;
@@ -140,7 +138,7 @@ export class TabGroupOverflowController {
    *  `onResize`/`observeExtra` -- a separate second observer on the very same `[part~="tablist"]`
    *  element would double the observer count anything stubbing `ResizeObserver` globally sees, and
    *  need its own independent owner-realm rebind on adoption instead of reusing this one's. Driven
-   *  via a manual proxy host so empty groups and irrelevant updates never force synchronous layouts. */
+   *  manually so empty groups and irrelevant updates never force synchronous layouts. */
   private readonly scrollOverflow: ScrollOverflowController;
   private scrollOverflowActive = false;
   private cancelScheduledSync?: () => void;
@@ -151,14 +149,8 @@ export class TabGroupOverflowController {
   constructor(host: TabGroupOverflowHost, deps: TabGroupOverflowDeps) {
     this.host = host;
     this.deps = deps;
-    const overflowHost: ReactiveControllerHost = {
-      addController: NOOP_CONTROLLER_METHOD,
-      removeController: NOOP_CONTROLLER_METHOD,
-      requestUpdate: NOOP_CONTROLLER_METHOD,
-      updateComplete: Promise.resolve(true),
-    };
     this.scrollOverflow = observeScrollOverflow(
-      overflowHost,
+      'manual',
       () => this.host.renderRoot?.querySelector('[part~="tablist"]'),
       () => this.measureTabScrollEdges(true),
       (measure) => {

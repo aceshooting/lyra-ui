@@ -43,6 +43,7 @@ export class ChartSurface {
       visible(): boolean;
       unavailable(): boolean;
       legend(): boolean;
+      preparedPending(): boolean;
       legendPosition(): 'top' | 'right' | 'bottom' | 'left';
       toggleDataset(index: number): void;
       toggleDatum(index: number): void;
@@ -54,7 +55,7 @@ export class ChartSurface {
 
   descriptionMemo?: { keys: readonly unknown[]; value: string };
   /** Legend entries and their total, rebuilt only when an input that reaches them changes. */
-  legendMemo?: { keys: readonly unknown[]; entries: LegendEntry[]; total: number };
+  legendMemo?: { keys: readonly unknown[]; entries: LegendEntry[]; maximum: number; total: number };
 
   chartDescription(): string {
     const { host, model } = this;
@@ -433,6 +434,10 @@ export class ChartSurface {
     const datumMode = host.legendMode !== 'dataset' && model.isSliceChart();
     if (!sample.semanticSeries.length ||
       (datumMode && (!sample.semanticRows.length || chartDatasetValue(effective.datasets[0], 'legend') === false))) return nothing;
+    const keyField = datumMode ? 'datumKeys' : 'datasetKeys';
+    const renderedKeys = host[keyField];
+    const renderedPrepared = model.preparedActive ? model.preparedGeneration : undefined;
+    const renderedSeries = model.view.rawDatasets();
     const seriesPalette = this.paint.seriesPalette();
     // The plot paints spatial series and raw configuration datasets without the public color properties.
     const themed = datumMode || (!model.spatialActive && !model.hasExplicitConfigDatasets());
@@ -450,10 +455,11 @@ export class ChartSurface {
       (host.legendDisplay === 'value' || host.legendDisplay === 'percentage' ||
         host.legendDisplay === 'value-percentage' || host.formatter || host.valueFormatter || host.y2ValueFormatter);
     // Reuse projections and color probes within one render to avoid stale data or theme values.
-    const sources = new Map<number, readonly unknown[]>();
     const colorCache = new Map<string, Map<string, string>>();
     const keys = [effective, sample, datumMode, needValues, host.strings, model.view.locale(), host.formatter, host.valueFormatter, host.y2ValueFormatter];
     const memo = this.legendMemo?.keys.every((key, index) => key === keys[index]) ? this.legendMemo : undefined;
+    // A datum legend reuses the first series. A dataset legend visits each series once.
+    const datumSource = !memo && needValues && datumMode ? chartDatasetValues(effective.datasets[0]) : undefined;
     const entries: LegendEntry[] = memo?.entries ?? (datumMode ? sample.semanticRows : sample.semanticSeries).map((index) => {
       const datasetIndex = datumMode ? 0 : index;
       const dataset = effective.datasets[datasetIndex]!;
@@ -461,11 +467,7 @@ export class ChartSurface {
       let valueScale = 0;
       let scaledValue = 0;
       if (needValues) {
-        let source = sources.get(datasetIndex);
-        if (!source) {
-          source = chartDatasetValues(dataset);
-          sources.set(datasetIndex, source);
-        }
+        const source = datumSource ?? chartDatasetValues(dataset);
         for (const row of datumMode ? [index] : sample.semanticRows) {
           const number = chartDatumNumericValue(source[row]);
           if (number !== undefined) {
@@ -482,11 +484,11 @@ export class ChartSurface {
       return { index, datasetIndex, dataset, label, value, valueScale, scaledValue };
     });
     // Preserve scale so sums above Number.MAX_VALUE remain distinguishable.
-    const maximum = entries.reduce((largest, entry) => Math.max(largest, entry.valueScale), 0);
+    const maximum = memo?.maximum ?? entries.reduce((largest, entry) => Math.max(largest, entry.valueScale), 0);
     let total = memo?.total ?? 0;
     if (!memo) {
       total = maximum ? entries.reduce((sum, entry) => sum + Math.abs(entry.scaledValue) * (entry.valueScale / maximum), 0) : 0;
-      this.legendMemo = { keys, entries, total };
+      this.legendMemo = { keys, entries, maximum, total };
     }
     const controlledHidden = normalizeHiddenDatasets(
       model.view.hidden(),
@@ -526,7 +528,19 @@ export class ChartSurface {
               part=${visible ? 'legend-item' : 'legend-item legend-item-hidden'}
               type="button"
               aria-pressed=${visible ? 'true' : 'false'}
-              @click=${() => datumMode ? this.controls.toggleDatum(index) : this.controls.toggleDataset(index)}
+              @click=${() => {
+                // Capture listeners can replace the source before the visibility request starts.
+                if (host[keyField] !== renderedKeys || this.controls.preparedPending()) return;
+                if (model.preparedActive) {
+                  // Export can refresh the model before render. A direct canvas update reuses the legend.
+                  if (renderedPrepared !== model.preparedGeneration && (!model.prepared || model.builtPrepared !== model.prepared)) return;
+                } else if (!datumMode && model.view.streamBuffer()) {
+                  // A queued append may shift categories without replacing the source series.
+                  if (renderedSeries !== model.view.rawDatasets()) return;
+                } else if (effective !== model.effectiveData()) return;
+                if (datumMode) this.controls.toggleDatum(index);
+                else this.controls.toggleDataset(index);
+              }}
             >
               <span
                 part="legend-swatch"

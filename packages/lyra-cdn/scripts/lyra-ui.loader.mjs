@@ -71,6 +71,7 @@ function ownScript() {
   return redirected.length === 1 ? redirected[0] : undefined;
 }
 
+let integrationEntries;
 const pendingIntegrations = new Map();
 const pendingFrames = new WeakMap();
 
@@ -108,19 +109,19 @@ async function leaves(doc, isKnown = () => false) {
 }
 
 /**
- * The result of `scan`, which runs in the window of `doc`, or undefined once that document goes away:
- * the promises of a removed frame may reject, stay pending or resolve to an outdated list.
+ * The result of `scan` in the window of `doc`, or undefined when the document goes away or the
+ * caller stops its watch. A frame's pending imports can outlive either event.
  */
-async function whilePresent(doc, scan) {
+async function whilePresent(doc, scan, isCancelled = () => false) {
   let settled = false;
-  const gone = (async () => {
-    while (!settled && !isGone(doc)) await delay(FRAME_POLL_MS);
+  const finished = (async () => {
+    while (!settled && !isCancelled() && !isGone(doc)) await delay(FRAME_POLL_MS);
   })();
   try {
-    const result = await Promise.race([scan(), gone]);
-    return isGone(doc) ? undefined : result;
+    const result = await Promise.race([scan(), finished]);
+    return isCancelled() || isGone(doc) ? undefined : result;
   } catch (error) {
-    if (await leaves(doc)) return undefined;
+    if (await leaves(doc, isCancelled) || isCancelled()) return undefined;
     throw error;
   } finally {
     settled = true;
@@ -255,7 +256,7 @@ function documentOf(root) {
 function registerIntegrations(script = ownScript(), doc = documentOf()) {
   if (!doc) return;
   const peers = optionalPeers(script);
-  installAutoloaderIntegrations(doc, new Map(INTEGRATIONS.map(([name, peer, load]) => {
+  integrationEntries ??= new Map(INTEGRATIONS.map(([name, peer, load]) => {
     const tagName = tag(name);
     const discover = () => {
       if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve();
@@ -271,7 +272,8 @@ function registerIntegrations(script = ownScript(), doc = documentOf()) {
       return pendingIntegrations.get(name);
     };
     return [tagName, { peer, load: discover }];
-  })), peers === 'all' ? 'all' : new Set(peers));
+  }));
+  installAutoloaderIntegrations(doc, integrationEntries, peers === 'all' ? 'all' : new Set(peers));
 }
 
 /**
@@ -494,7 +496,7 @@ export async function start(root, options) {
       if (!frame || stopped) return [];
       watching = frame.watch(root, scan);
       if (stopped) watching.stop();
-      discovered = await whilePresent(doc, () => watching.found);
+      discovered = await whilePresent(doc, () => watching.found, () => stopped);
       return [...(discovered ?? [])];
     } finally {
       if (!discovered) {

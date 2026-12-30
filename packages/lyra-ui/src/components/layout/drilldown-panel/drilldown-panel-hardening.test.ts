@@ -210,3 +210,100 @@ describe('lr-drilldown-panel template whitespace', () => {
     expect(renderedTemplateWhitespace(wrapper, own)).to.deep.equal([]);
   });
 });
+
+describe('lr-drilldown-panel tab focus repair, unknown categories, single-category naming, and un-upgraded children', () => {
+  it('repairs focus when replacing the focused tab strip with new categories or collapsing to a single category', async () => {
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel .path=${[both]}></lr-drilldown-panel>`);
+    await settle(el);
+    const tabs = tabGroupOf(el);
+    await tabs.updateComplete;
+    await focusByKeyboard(firstFocusableIn(tabs));
+
+    // Replace active node with two different categories (tabs still present).
+    el.path = [{ nodeId: 'next', label: 'Next', entities, documents }];
+    await settle(el);
+    await waitUntil(() => holdsFocus(el), 'focus repairs into the updated tab strip');
+    expect(document.activeElement === document.body).to.equal(false);
+
+    // Focus tab again, then collapse to a single-category node (removing [part="tabs"]).
+    await focusByKeyboard(firstFocusableIn(tabGroupOf(el)));
+    el.path = [{ nodeId: 'solo', label: 'Solo', documents }];
+    await settle(el);
+    await waitUntil(() => holdsFocus(el) && el.shadowRoot!.querySelector('[part="tabs"]') === null,
+      'focus repairs into content when tabs unmount');
+    expect(document.activeElement === document.body).to.equal(false);
+  });
+
+  it('resets tab-group active category when an unknown category lr-tab-show fires', async () => {
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel .path=${[both]}></lr-drilldown-panel>`);
+    await settle(el);
+    const tabs = tabGroupOf(el);
+    const changes: string[] = [];
+    el.addEventListener('lr-drilldown-category-change', (event) => changes.push(event.detail.category));
+    tabs.active = 'unknown';
+    tabs.dispatchEvent(new CustomEvent('lr-tab-show', { detail: { name: 'unknown' } }));
+    await el.updateComplete;
+    expect(tabs.active).to.equal('evidence');
+    expect(changes).to.deep.equal([]);
+
+    // If categories clear before an in-flight lr-tab-show is handled, tabGroup.active resets to ''.
+    el.path = [{ nodeId: 'empty', label: 'Empty' }];
+    tabs.dispatchEvent(new CustomEvent('lr-tab-show', { detail: { name: 'evidence' } }));
+    expect(tabs.active).to.equal('');
+    await el.updateComplete;
+    expect(changes).to.deep.equal([]);
+  });
+
+  it('omits single-category aria-label when localized label is blank and honors explicit empty opt-out', async () => {
+    const solo: LyraDrilldownNode = { nodeId: 'solo', label: 'Solo', evidence };
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel
+      .path=${[solo]}
+      .strings=${{ sourceListDefaultLabel: '   ' }}
+    ></lr-drilldown-panel>`);
+    await settle(el);
+    const region = () => el.shadowRoot!.querySelector<HTMLElement>('[part="category"]')!;
+    expect(region().hasAttribute('aria-label')).to.equal(false);
+
+    el.setAttribute('aria-label', '');
+    await el.updateComplete;
+    expect(region().getAttribute('aria-label')).to.equal('');
+  });
+
+  it('handles focus repair when lazy children are not defined in the owner document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Undefined children" srcdoc="<!doctype html><body></body>"></iframe>`);
+    await waitUntil(() => frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc');
+    const doc = frame.contentDocument!;
+    const el = document.createElement('lr-drilldown-panel') as LyraDrilldownPanel;
+    const runBtn = doc.createElement('button');
+    runBtn.slot = 'runs';
+    runBtn.textContent = 'Inspect run';
+    el.path = [both];
+    el.activeCategory = 'runs';
+    try {
+      doc.adoptNode(el);
+      el.append(runBtn);
+      doc.body.append(el);
+      await el.updateComplete;
+      // Focus a slotted native button inside the iframe where lazy child tags remain :not(:defined).
+      runBtn.focus();
+      expect(el.matches(':focus-within')).to.equal(true);
+      // Updating path triggers repairFocus while children lack updateComplete; letting it finish
+      // exercises the undefined-child fallback.
+      el.path = [{ nodeId: 'second', label: 'Second', entities }];
+      await el.updateComplete;
+      await nextFrame();
+      expect(el.path[0]!.nodeId).to.equal('second');
+
+      // Disconnecting during a subsequent repairFocus aborts cleanly after updateComplete.
+      runBtn.focus();
+      el.path = [{ nodeId: 'third', label: 'Third', documents }];
+      const pending = el.updateComplete;
+      void pending.then(() => { el.remove(); });
+      await pending;
+      await nextFrame();
+      expect(el.isConnected).to.equal(false);
+    } finally {
+      el.remove();
+    }
+  });
+});

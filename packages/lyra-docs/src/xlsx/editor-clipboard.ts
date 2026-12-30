@@ -28,23 +28,15 @@ export function parseTsv(text: string, maxCells = XLSX_LIMITS.edits + 1): Parsed
   const length = text.length;
   while (index <= length) {
     if (cells >= maxCells) return { rows, tooMany: true };
-    let field = '';
-    if (text[index] === '"') {
-      const parsed = readQuotedField(text, index);
-      if (parsed !== null) {
-        field = parsed.value;
-        index = parsed.next;
-      } else {
-        const start = index;
-        while (index < length && text[index] !== '\t' && text[index] !== '\n' && text[index] !== '\r') index++;
-        field = text.slice(start, index);
-      }
+    const quoted = text[index] === '"' ? readQuotedField(text, index) : null;
+    if (quoted) {
+      row.push(quoted.value);
+      index = quoted.next;
     } else {
       const start = index;
       while (index < length && text[index] !== '\t' && text[index] !== '\n' && text[index] !== '\r') index++;
-      field = text.slice(start, index);
+      row.push(text.slice(start, index));
     }
-    row.push(field);
     cells++;
     if (index >= length) {
       rows.push(row);
@@ -82,7 +74,8 @@ function readQuotedField(text: string, start: number): { readonly value: string;
 /** Serializes a cell matrix as spreadsheet TSV; fields containing tabs, line breaks or quotes are quoted. */
 export function serializeTsv(rows: readonly (readonly string[])[]): string {
   return rows
-    .map(row => row.map(field => needsTsvQuoting.test(field) ? `"${field.replaceAll('"', '""')}"` : field).join('\t'))
+    // A blank line at the end would look like the previous row's terminator.
+    .map(row => row.map(field => needsTsvQuoting.test(field) ? `"${field.replaceAll('"', '""')}"` : field).join('\t') || '""')
     .join('\r\n');
 }
 

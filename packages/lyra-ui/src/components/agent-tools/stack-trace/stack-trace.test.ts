@@ -141,6 +141,21 @@ describe('lr-stack-trace', () => {
     expect(event.detail).to.deep.include({ file: '/app/src/util.js', line: 10, column: 5 });
   });
 
+  it('ignores a frame activation after replacing the trace in the same task', async () => {
+    const el = await fixture<LyraStackTrace>(html`<lr-stack-trace .trace=${trace}></lr-stack-trace>`);
+    const locations: string[] = [];
+    el.addEventListener('lr-frame-select', (event) => locations.push((event as CustomEvent<{ file: string }>).detail.file));
+    const frame = el.shadowRoot!.querySelector<HTMLButtonElement>('button[part="frame"]')!;
+
+    el.trace = 'Error: next failure\n    at next (/app/next.js:3:7)';
+    frame.click();
+    expect(locations).to.deep.equal([]);
+
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLButtonElement>('button[part="frame"]')!.click();
+    expect(locations).to.deep.equal(['/app/next.js']);
+  });
+
   it('renders overflow and malformed locations as raw non-activatable frames that cannot emit selection', async () => {
     const overflow = `    at overflow (/app/overflow.js:${overflowLocation}:${overflowLocation})`;
     const malformed = '    at malformed (/app/malformed.js:line:column)';

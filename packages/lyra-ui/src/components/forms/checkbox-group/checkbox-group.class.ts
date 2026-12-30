@@ -940,7 +940,7 @@ export class LyraCheckboxGroup extends FormAssociated(
     const requiredText = this.localize('checkboxGroupRequired');
     // Barred exactly like `publishCustomStates()`: a disabled group keeps a retained custom error in
     // its validity, but neither data-invalid nor aria-invalid reports it.
-    const invalid = supporting.hasError ||
+    const invalid = supporting.hasResolvedError ||
       (!this.validationBarred && this.hasInteracted && !this.internals.validity.valid);
     return html`<fieldset
       part="form-control"

@@ -317,7 +317,7 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
     if (this.compactTransitioning) {
       void this.updateComplete.then(() => {
         if (this.isConnected && this.isCompactCollapsed) {
-          const invalid = this.slots.has('error') || Boolean(this.errorText) || hasCustomState(this.internals, 'user-invalid');
+          const invalid = this.slots.hasResolved('error') || Boolean(this.errorText) || hasCustomState(this.internals, 'user-invalid');
           this.compactTriggerEl?.setAttribute('aria-invalid', invalid ? 'true' : 'false');
         }
       });
@@ -454,7 +454,7 @@ export class LyraTimeZonePicker extends LyraCatalogPickerBase {
       hasHint ? 'compact-hint' : '',
       requiredTextId,
     ].filter(Boolean).join(' ');
-    const invalid = hasError || hasCustomState(this.internals, 'user-invalid');
+    const invalid = hasResolvedErrorSlot || Boolean(this.errorText) || hasCustomState(this.internals, 'user-invalid');
     return html`<button
       part="compact-trigger"
       type="button"

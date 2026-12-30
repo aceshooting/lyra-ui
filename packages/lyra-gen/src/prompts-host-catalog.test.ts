@@ -108,3 +108,15 @@ test('a role a host declares without properties is described, not refused', () =
   assert.match(buildCatalogPrompt(bare, { profile: 'signature' }), /^rule/mu);
   assert.ok(buildCatalogPrompt(bare).includes('"rule":{"tag":"hr"}') || buildCatalogPrompt(bare).includes('"rule":{}'));
 });
+
+test('export copies nested host annotations once and keeps them independent of later edits', () => {
+  let visits = 0;
+  const annotation = new Proxy({ label: 'before' }, {
+    ownKeys(target) { visits++; return Reflect.ownKeys(target); },
+  });
+  const rows = { type: 'array', items: { type: 'object', properties: { name: { type: 'object', properties: { label: text }, default: annotation } } } } as const;
+  const exported = exportCatalogRootSchema(catalog, { extraProperties: { rows } });
+  annotation.label = 'after';
+  assert.equal(visits, 1);
+  assert.match(JSON.stringify(exported), /"default":\{"label":"before"\}/u);
+});

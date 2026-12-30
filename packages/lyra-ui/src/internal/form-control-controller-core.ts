@@ -22,6 +22,12 @@ export interface FormControlOptions {
 const controllersByHost = /* @__PURE__ */ new WeakMap<HTMLElement, FormControlCoreController>();
 const wrappedAttributeMethods = /* @__PURE__ */ new WeakSet<(...args: any[]) => unknown>();
 
+// A fieldset can already match :disabled before its callback reaches a re-enabled control.
+function hostDisabled(host: FormControlHost & { effectiveDisabled?: boolean; disabled?: boolean }): boolean {
+  return Boolean(host.effectiveDisabled ?? host.disabled) ||
+    (typeof host.matches === 'function' && host.matches(':disabled'));
+}
+
 function isDisabledAttributeName(name: unknown): boolean {
   if (typeof name === 'string') return name === 'disabled' || name.toLowerCase() === 'disabled';
   return String(name).toLowerCase() === 'disabled';
@@ -31,49 +37,19 @@ function wrapAttributeMethod(
   target: HTMLElement,
   method: 'setAttribute' | 'removeAttribute' | 'toggleAttribute',
 ): void {
-  const original = target[method] as ((...args: any[]) => any) | undefined;
+  const original = target[method];
   if (typeof original !== 'function' || wrappedAttributeMethods.has(original)) return;
-  let wrapped: (...args: any[]) => any;
-  if (method === 'setAttribute') {
-    wrapped = function setAttribute(this: HTMLElement, name: string, value: string): void {
-      if (!isDisabledAttributeName(name)) {
-        original.call(this, name, value);
-        return;
-      }
-      const controller = controllersByHost.get(this);
-      if (!controller) {
-        original.call(this, name, value);
-        return;
-      }
-      controller.runDisabledAttributeMutation(() => { original.call(this, name, value); });
-    };
-  } else if (method === 'removeAttribute') {
-    wrapped = function removeAttribute(this: HTMLElement, name: string): void {
-      if (!isDisabledAttributeName(name)) {
-        original.call(this, name);
-        return;
-      }
-      const controller = controllersByHost.get(this);
-      if (!controller) {
-        original.call(this, name);
-        return;
-      }
-      controller.runDisabledAttributeMutation(() => { original.call(this, name); });
-    };
-  } else {
-    wrapped = function toggleAttribute(this: HTMLElement, name: string, force?: boolean): boolean {
-      const hasForce = arguments.length >= 2;
-      if (!isDisabledAttributeName(name)) {
-        return (hasForce ? original.call(this, name, force) : original.call(this, name)) as boolean;
-      }
-      const controller = controllersByHost.get(this);
-      if (!controller) {
-        return (hasForce ? original.call(this, name, force) : original.call(this, name)) as boolean;
-      }
-      return controller.runDisabledAttributeMutation(() =>
-        (hasForce ? original.call(this, name, force) : original.call(this, name)) as boolean);
-    };
-  }
+  // Forward the actual argument list. Missing arguments and explicit undefined differ in Web IDL.
+  const wrapped = function (this: HTMLElement, name: string): unknown {
+    const controller = isDisabledAttributeName(name) ? controllersByHost.get(this) : undefined;
+    return controller
+      ? controller.runDisabledAttributeMutation(original, arguments)
+      : Reflect.apply(original, this, arguments);
+  };
+  Object.defineProperties(wrapped, {
+    name: { value: method },
+    length: { value: method === 'removeAttribute' ? 1 : 2 },
+  });
   wrappedAttributeMethods.add(wrapped);
   Object.defineProperty(target, method, {
     configurable: true,
@@ -111,7 +87,7 @@ function installDisabledAttributeGuards(host: HTMLElement): void {
 export class FormControlCoreController extends AnchoredValidityController {
   readonly formInternals: ElementInternals;
   private disabledMutationDepth = 0;
-  private readonly disabledState: () => boolean;
+  private readonly disabledState: FormControlOptions['disabledState'];
 
   constructor(private readonly host: FormControlHost, options: FormControlOptions = {}) {
     const internals = attachInternalsSafely(host);
@@ -132,13 +108,7 @@ export class FormControlCoreController extends AnchoredValidityController {
       });
     }
     if (options.customError) installCustomErrorProperty(host, options.customError);
-    // The live `:disabled` match covers a disabled fieldset whose callback has not reached the
-    // control yet, as when a control is re-enabled inside one in the same task.
-    this.disabledState = options.disabledState ?? (() => {
-      const state = host as unknown as { effectiveDisabled?: boolean; disabled?: boolean };
-      return Boolean(state.effectiveDisabled ?? state.disabled) ||
-        (typeof host.matches === 'function' && host.matches(':disabled'));
-    });
+    this.disabledState = options.disabledState;
 
     // Bracket native reactions regardless of whether disabled or attributeChanged fires first.
     controllersByHost.set(host, this);
@@ -146,9 +116,9 @@ export class FormControlCoreController extends AnchoredValidityController {
   }
 
   /** @internal */
-  runDisabledAttributeMutation<T>(mutate: () => T): T {
+  runDisabledAttributeMutation(method: (...args: any[]) => unknown, args: IArguments): unknown {
     this.disabledMutationDepth++;
-    try { return mutate(); }
+    try { return Reflect.apply(method, this.host, args); }
     finally {
       this.disabledMutationDepth--;
       // A disabled setter reflects its attribute synchronously, so the state follows in the same task.
@@ -161,7 +131,7 @@ export class FormControlCoreController extends AnchoredValidityController {
   /** Publishes `:state(disabled)` now: from `disabledState` when given, else the host's effective
    *  disabled state (own, fieldset or owner). */
   syncDisabledState(): void {
-    setCustomState(this.formInternals, 'disabled', this.disabledState());
+    setCustomState(this.formInternals, 'disabled', this.disabledState?.() ?? hostDisabled(this.host));
   }
 
   /** Republishes `:state(disabled)` and refreshes localized validation messages before each render. */

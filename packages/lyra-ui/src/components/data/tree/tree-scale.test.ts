@@ -6,7 +6,7 @@ import type { LyraTree } from '../../lr-tree.js';
 import type { LyraTreeItem } from '../../lr-tree-item.js';
 import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { recordScaleMeasurement, renderedNodeCount } from '../../../../test/scale-budgets.js';
+import { countCalls, recordScaleMeasurement, renderedNodeCount } from '../../../../test/scale-budgets.js';
 
 it('updates only the roving rows when navigating 500 declarative items', async () => {
   const tree = await fixture<LyraTree>(html`<lr-tree label="Nodes">
@@ -121,6 +121,35 @@ it('does not traverse collapsed descendants to patch focus among 500 branches', 
   expect({walks,childReads}).to.deep.equal({walks:0,childReads:0});
   expect(roots[0]!.tabIndex).to.equal(-1);expect(roots[1]!.tabIndex).to.equal(0);
   recordScaleMeasurement('lr-tree','500 collapsed branches focus patch',{allNodeWalks:walks,childReads});
+});
+
+it('uses only the reachable-row lookup to keep the active id on a data refresh', async () => {
+  const data = Array.from({ length: 100 }, (_, index) => ({
+    id: `branch-${index}`,
+    label: `Branch ${index}`,
+    children: Array.from({ length: 4 }, (_unused, leaf) => ({
+      id: `leaf-${index}-${leaf}`,
+      label: `Leaf ${leaf}`,
+    })),
+  }));
+  const tree = await fixture<LyraTree>(html`<lr-tree label="Branches" .data=${data}></lr-tree>`);
+  const seam = tree as unknown as {
+    activeId: string | null;
+    findItem(items: LyraTree['data'], id: string): LyraTree['data'][number] | undefined;
+  };
+  const lastRoot = data.at(-1)!;
+  seam.activeId = lastRoot.id;
+  const lookups = countCalls(seam, 'findItem');
+
+  try {
+    tree.data = [...data.slice(0, -1), { ...lastRoot, label: 'Updated branch' }];
+    await tree.updateComplete;
+  } finally {
+    lookups.restore();
+  }
+
+  expect(seam.activeId).to.equal(lastRoot.id);
+  expect(lookups.calls).to.equal(0);
 });
 
 it('mounts only the rows near the viewport when 5000 data rows are open', async () => {

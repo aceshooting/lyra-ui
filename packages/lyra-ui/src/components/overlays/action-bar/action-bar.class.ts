@@ -499,7 +499,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     const view = this.ownerDocument.defaultView;
     if (toolbar && view && !prefersReducedMotion(this)) {
       void view.getComputedStyle(toolbar).opacity;
-      const animations = toolbar.getAnimations({ subtree: true }).filter(animationFinishes);
+      const animations = toolbar.getAnimations().filter(animationFinishes);
       await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
     } else {
       await Promise.resolve();

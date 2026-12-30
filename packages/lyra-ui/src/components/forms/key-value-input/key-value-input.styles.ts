@@ -263,10 +263,7 @@ export const styles: CSSResultGroup = [
     ${formControlTextWrap}
   }
 
-  ${iconActionStyles("[part='secret-button']")}
-  ${iconActionStyles("[part='move-up-button']")}
-  ${iconActionStyles("[part='move-down-button']")}
-  ${iconActionStyles("[part='remove-button']")}
+  ${iconActionStyles(":is([part='secret-button'], [part='move-up-button'], [part='move-down-button'], [part='remove-button'])")}
 
   ${outlinedActionStyles("[part='add-button']", {
     extra: 'display: inline-flex; align-items: center; justify-content: center; gap: var(--lr-space-xs); font-size: var(--lr-font-size-sm); max-inline-size: 100%;',

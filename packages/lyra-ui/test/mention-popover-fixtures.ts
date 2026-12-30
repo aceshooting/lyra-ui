@@ -1,5 +1,6 @@
 import { fixture, html } from '@open-wc/testing';
 import type { LyraMentionItem, LyraMentionPopover } from '../src/components/lr-mention-popover.js';
+import { waitFor } from './frames.js';
 
 export const ITEMS: LyraMentionItem[] = [
   { suggestionId: 'alice', label: 'Alice Johansson', description: 'Product design' },
@@ -41,16 +42,4 @@ export async function openWithItems(items: LyraMentionItem[] = ITEMS): Promise<L
     (visibility) => visibility === 'visible',
   );
   return el;
-}
-
-/** Polls until `read()` satisfies `until`, or throws once `timeoutMs` elapses -- same idiom as
- *  internal/positioner.test.ts's identical helper, for waiting out place()'s async computePosition. */
-export async function waitFor<T>(read: () => T, until: (v: T) => boolean, timeoutMs = 2000): Promise<T> {
-  const start = performance.now();
-  for (;;) {
-    const value = read();
-    if (until(value)) return value;
-    if (performance.now() - start > timeoutMs) throw new Error(`waitFor timed out after ${timeoutMs}ms`);
-    await new Promise((r) => requestAnimationFrame(() => r(null)));
-  }
 }

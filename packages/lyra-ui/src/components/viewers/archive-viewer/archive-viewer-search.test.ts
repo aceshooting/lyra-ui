@@ -188,6 +188,25 @@ describe('lr-archive-viewer', () => {
     }
   });
 
+  it('resolves superseded searches to zero while steps preserve the current count', async () => {
+    const { el, restore } = await listingWithEntries(['report.txt', 'report.csv', 'other.txt']);
+    try {
+      expect(await Promise.all([el.search('report'), el.search('other')])).to.deep.equal([0, 1]);
+      expect(await Promise.all([el.search('report'), el.search('report')])).to.deep.equal([0, 2]);
+      expect(await Promise.all([el.search('report'), el.searchNext()])).to.deep.equal([2, true]);
+    } finally { restore(); }
+  });
+
+  it('keeps a replacement count with the search started by a change listener', async () => {
+    const { el, restore } = await listingWithEntries(['report.txt', 'report.csv']);
+    try {
+      let replacement: Promise<number> | undefined;
+      el.addEventListener('lr-search-change', () => { replacement = el.search('report'); }, { once: true });
+      expect(await el.search('missing')).to.equal(0);
+      expect(await replacement).to.equal(2);
+    } finally { restore(); }
+  });
+
   it('searches the new listing when src and search change in the same turn', async () => {
     const { el, restore } = await listingWithEntries(['report.txt', 'report.csv']);
     try {

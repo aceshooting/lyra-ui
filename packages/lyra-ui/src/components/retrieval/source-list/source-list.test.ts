@@ -1,3 +1,4 @@
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { fixture, fixtureSync, expect, html, oneEvent, aTimeout, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -61,6 +62,36 @@ it('hides [part="list"] from the accessibility tree while collapsed, shows it wh
   el.expanded = true;
   await el.updateComplete;
   expect(list.hidden).to.be.false;
+});
+
+it('returns focus from a hidden slotted action to the disclosure header', async () => {
+  const el = await fixture<LyraSourceList>(
+    html`<lr-source-list expanded><button>Open source</button></lr-source-list>`
+  );
+  await focusByKeyboard(el.querySelector('button')!);
+
+  el.expanded = false;
+  await el.updateComplete;
+
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('header');
+});
+
+it('preserves outside focus when a slotted list closes', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div>
+      <lr-source-list expanded><button>Open source</button></lr-source-list>
+      <button id="outside">Outside</button>
+    </div>
+  `);
+  const el = wrapper.querySelector('lr-source-list')!;
+  const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+  await focusByKeyboard(el.querySelector('button')!);
+
+  el.addEventListener('lr-toggle', () => focusFirstAvailable(outside), { once: true });
+  el.click();
+  await el.updateComplete;
+
+  expect(document.activeElement?.id).to.equal('outside');
 });
 
 it('toggles expanded and fires lr-toggle on header click', async () => {

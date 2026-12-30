@@ -146,21 +146,21 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
   private visibilityDocument?: Document;
 
   /** Binds `visibilitychange` on the owner document only while `pauseWhenHidden` is set and the host is connected. */
-  private bindVisibility(): void {
+  private bindVisibility(deferArm = false): void {
     const wanted = this.isConnected && this.pauseWhenHidden ? this.ownerDocument : undefined;
     if (wanted !== this.visibilityDocument) {
       this.visibilityDocument?.removeEventListener('visibilitychange', this.onVisibilityChange);
       this.visibilityDocument = wanted;
       wanted?.addEventListener('visibilitychange', this.onVisibilityChange);
     }
-    this.syncVisibility();
+    this.syncVisibility(deferArm);
   }
 
-  private syncVisibility(): void {
+  private syncVisibility(deferArm = false): void {
     const hide = this.isConnected && this.pauseWhenHidden && this.ownerDocument.visibilityState === 'hidden';
     if (hide === this.hiddenSuspended) return;
     // Read first: the state write below requests an update of its own.
-    const updatePending = this.isUpdatePending;
+    const updatePending = deferArm || this.isUpdatePending;
     this.hiddenSuspended = hide;
     if (hide) this.disarmTicker();
     else this.resumeTicker(updatePending);
@@ -264,43 +264,13 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     super.updated(changed);
     const wasMounting = this.isMounting;
     this.isMounting = false;
-    if (changed.has('pauseWhenHidden')) this.bindVisibility();
-    if (changed.has('nextInMs')) {
-      if (this.nextInMs != null && this.active && !this.paused && !this.deadlineConsumed) {
-        this.armTicker();
-      } else {
-        // Clearing next-in-ms (e.g. between poll cycles) must stop the
-        // ticker armed for the previous deadline -- otherwise it keeps
-        // running against a now-stale targetAt and eventually fires a
-        // lr-poll-due for a countdown the host no longer considers active,
-        // while [part='countdown'] already renders nothing.
-        this.disarmTicker();
-      }
-    }
-    if (changed.has('paused')) {
-      if (this.paused) {
-        this.disarmTicker();
-        // Never announce a "pause" that was only ever the component's own initial/mount-time
-        // state, or a programmatic toggle while inactive -- only an active post-mount transition
-        // into paused counts as something to tell a screen-reader user about.
-        if (!wasMounting && this.active) this.announce(this.localize('pollPausedAnnounce'));
-      } else {
-        if (this.active && this.nextInMs != null && !this.deadlineConsumed) this.armTicker();
-        if (!wasMounting && this.active) this.announce(this.localize('pollResumedAnnounce'));
-      }
-    }
-    if (changed.has('active')) {
-      if (this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
-        this.armTicker();
-      } else {
-        this.disarmTicker();
-      }
-    }
-    if (this.armAfterUpdate) {
-      this.armAfterUpdate = false;
-      if (!this.tickTimer.pending && this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
-        this.armTicker();
-      }
+    if (changed.has('pauseWhenHidden')) this.bindVisibility(true);
+    if (changed.has('nextInMs') || changed.has('paused') || changed.has('active') ||
+      (this.armAfterUpdate && !this.tickTimer.pending)) this.armTicker();
+    this.armAfterUpdate = false;
+    // The first update and toggles while inactive carry no pause announcement.
+    if (changed.has('paused') && !wasMounting && this.active) {
+      this.announce(this.localize(this.paused ? 'pollPausedAnnounce' : 'pollResumedAnnounce'));
     }
   }
 
@@ -353,8 +323,11 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
         this.due = true;
         this.pausedRemainingMs = undefined;
         this.disarmTicker();
+        const dueDelay = this.nextInMs;
         this.emit('lr-poll-due', Object.freeze({ manual: false }));
-        if (this.active && !this.paused) this.announce(this.localize('pollRefreshingAnnounce'));
+        if (this.due && Object.is(this.nextInMs, dueDelay) && this.active && !this.paused) {
+          this.announce(this.localize('pollRefreshingAnnounce'));
+        }
       } else {
         this.scheduleTick(remaining);
       }

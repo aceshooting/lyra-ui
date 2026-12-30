@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import '../components/lr-segmented.js';
+import { LyraSegmented } from '../components/lr-segmented.js';
 import '../components/lr-tab-group.js';
 import '../components/lr-stepper.js';
 import '../components/lr-virtual-list.js';
@@ -7,6 +7,7 @@ import '../components/lr-timeline.js';
 
 interface ResizeRecord {
   observed: Element[];
+  borderBoxes: Element[];
   disconnectCalls: number;
 }
 
@@ -14,14 +15,15 @@ function installResizeObserverStub(owner: Window): { records: ResizeRecord[]; re
   const original = owner.ResizeObserver;
   const records: ResizeRecord[] = [];
   class StubResizeObserver implements ResizeObserver {
-    private readonly record: ResizeRecord = { observed: [], disconnectCalls: 0 };
+    private readonly record: ResizeRecord = { observed: [], borderBoxes: [], disconnectCalls: 0 };
 
     constructor(_callback: ResizeObserverCallback) {
       records.push(this.record);
     }
 
-    observe(target: Element): void {
-      this.record.observed.push(target);
+    observe(target: Element, options?: ResizeObserverOptions): void {
+      if (options?.box === 'border-box') this.record.borderBoxes.push(target);
+      else this.record.observed.push(target);
     }
 
     unobserve(): void {}
@@ -49,16 +51,32 @@ it('rebinds each scroll-overflow consumer to its destination owner after adoptio
   const tags = ['lr-segmented', 'lr-tab-group', 'lr-stepper', 'lr-timeline'] as const;
   const elements: Array<HTMLElement & { updateComplete: Promise<unknown> }> = [];
 
+  const checkTargets = (records: ResizeRecord[]): void => {
+    for (const element of elements) {
+      const part = element.localName === 'lr-tab-group' ? 'tablist' : 'base';
+      const track = element.shadowRoot!.querySelector('[part~="' + part + '"]');
+      const record = records.find(({ observed }) => observed[0] === track);
+      if (!track || !record) throw new Error(element.localName + ' is missing its track observer');
+      expect(record.observed.length).to.equal(1);
+      expect(record.borderBoxes.length).to.equal(element instanceof LyraSegmented ? 1 : 0);
+      if (element instanceof LyraSegmented) {
+        expect(record.borderBoxes[0] === track.querySelector('[part="segment"]')).to.be.true;
+      }
+    }
+  };
+
   try {
     for (const tagName of tags) {
       const element = document.createElement(tagName) as HTMLElement & {
         updateComplete: Promise<unknown>;
       };
+      if (element instanceof LyraSegmented) element.items = [{ value: 'one', label: 'One' }];
       elements.push(element);
       document.body.append(element);
       await element.updateComplete;
     }
     expect(ambient.records.length).to.equal(tags.length);
+    checkTargets(ambient.records);
     expect(ambient.records.every(({ observed }) => observed.length === 1)).to.be.true;
 
     for (const element of elements) {
@@ -68,6 +86,7 @@ it('rebinds each scroll-overflow consumer to its destination owner after adoptio
     }
     expect(ambient.records.every(({ disconnectCalls }) => disconnectCalls > 0)).to.be.true;
     expect(destination.records.length).to.equal(tags.length);
+    checkTargets(destination.records);
     expect(
       destination.records.every(({ observed }) =>
         observed.every((target) => target.ownerDocument === frameDocument),

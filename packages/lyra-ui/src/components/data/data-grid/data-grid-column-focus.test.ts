@@ -246,9 +246,13 @@ for (const count of [20, 200]) {
       it(`keeps the focused cell when row selection is turned off and on, scrolled by ${scrolled}`, async () => {
         const grid = await gridWith(count, columnsOf());
         await focusByKeyboard(cellAt(grid, 2, 'status'));
+        // WebKit can still reveal the focused cell after focus returns. Let that finish
+        // before moving the cell out of view, then verify the starting position.
+        if (scrolled) await settle(grid);
         const body = bodyOf(grid);
         body.scrollTop = scrolled;
         await settle(grid);
+        if (count === 200) expect(body.scrollTop, 'starting scroll position').to.equal(scrolled);
         for (const selectable of ['none', 'multiple', 'none'] as const) {
           const place = body.scrollTop;
           grid.selectable = selectable;

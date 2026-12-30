@@ -109,6 +109,7 @@ export class ChartCanvasRuntime {
       visible: () => state.dataTableVisible,
       unavailable: () => state.canvasUnavailable,
       legend: () => !host.withoutLegend,
+      preparedPending: () => model.dirty && (model.preparedActive || state.preparedDataInput() !== null),
       legendPosition: () => state.legendLayoutPosition(),
       toggleDataset: (index) => this.toggleDataset(index),
       toggleDatum: (index) => this.toggleDatum(index),
@@ -204,25 +205,20 @@ export class ChartCanvasRuntime {
         this.layout.updateChartArea(host.chart!);
       });
       if (synced) {
-        const syncedGroup = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
-        const legendNeedsDom = legendShowsValues(host);
         model.legendDataGeneration = {};
         model.drawnData = { buffer, generation };
         this.surface.descriptionMemo = undefined;
         this.surface.legendMemo = undefined;
-        if (state.dataTableVisible || legendNeedsDom || syncedGroup) {
-          this.surface.dataTableRows = undefined;
+        if (typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '') {
+          this.#chartSync.update(host.syncGroup, this.interaction.syncCompatible(), true);
+        }
+        if (state.dataTableVisible || legendShowsValues(host)) {
           this.surface.clearDeferredTable();
-          if (syncedGroup) {
-            this.#chartSync.update(host.syncGroup, this.interaction.syncCompatible(), true);
-          }
-          if (state.dataTableVisible || legendNeedsDom) {
-            host.requestUpdate('streamSurface', null);
-          }
+          host.requestUpdate('streamSurface', null);
         } else {
           this.surface.deferStreamedTable();
-          this.surface.dataTableRows = undefined;
         }
+        this.surface.dataTableRows = undefined;
         return;
       }
     }

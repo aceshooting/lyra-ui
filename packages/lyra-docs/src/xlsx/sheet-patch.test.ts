@@ -110,7 +110,7 @@ test('only rows with a change are read again', async () => {
 });
 
 test('text that XML cannot hold, or that looks like an escape, comes back unchanged', async () => {
-  const texts = ['_x0041_', '_x0041_x0042_', 'a\u0001b', '\ud800', ']]>', 'tab\tnew\nline', '\ufffe', '_', '<&>"\''], before = sheetOf('');
+  const texts = ['_x0041_', '_x0041_x0042_', '_x0041\u0001', '_xAbCd\ud800', 'a\u0001b', '\ud800', ']]>', 'tab\tnew\nline', '\ufffe', '_', '<&>"\''], before = sheetOf('');
   const after = await openSession(await editedBytes(before, ...texts.map((text, index) => edit(`A${index + 1}`, text))));
   assert.deepEqual(texts.map((_, index) => cellAt(after, `A${index + 1}`)!.value), texts);
   assert.match(partText(await editedBytes(before, edit('A1', '_x0041_')), SHEET), />_x005F_x0041_</);

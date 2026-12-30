@@ -1,3 +1,4 @@
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { twoFrames as nextFrames } from '../../../../test/frames.js';
 import { fixture, expect, html, waitUntil } from "@open-wc/testing";
 import "../../lr-segmented.js";
@@ -323,6 +324,49 @@ describe("lr-segmented auto-reveal", () => {
     el.scrollToValue("v28");
     // `instant`, not `auto`: `auto` defers to a consumer `scroll-behavior: smooth`.
     expect(calls.map((call) => call?.behavior)).to.deep.equal(["smooth", "instant"]);
+  });
+
+  it('updates the edge fade in the first layout pass after adding options', async () => {
+    const el = await fixture<LyraSegmented>(html`
+      <lr-segmented .items=${items().slice(0, 1)} style="inline-size: 120px"></lr-segmented>
+    `);
+    await nextFrames();
+    const track = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(track.scrollWidth - track.clientWidth).to.be.at.most(1);
+    expect(track.hasAttribute('data-scroll-overflow')).to.be.false;
+
+    const pass = layoutPassDone();
+    el.items = Array.from({ length: 10 }, (_, i) => ({ value: String(i), label: String(i) }));
+    await el.updateComplete;
+    await pass;
+    expect(track.scrollWidth).to.be.greaterThan(track.clientWidth + 1);
+    expect(track.hasAttribute('data-scroll-overflow')).to.be.true;
+  });
+
+  it('clears the edge fade when all options are removed', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ value: String(i), label: String(i) }));
+    const el = await fixture<LyraSegmented>(html`
+      <lr-segmented .items=${many} style="inline-size: 120px"></lr-segmented>
+    `);
+    await layoutPassDone();
+    const track = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(track.scrollLeft).to.equal(0);
+    expect(track.hasAttribute('data-scroll-end')).to.be.true;
+    expect(getComputedStyle(track).maskImage).to.contain('linear-gradient');
+
+    el.items = [];
+    await el.updateComplete;
+    await layoutPassDone();
+    expect(segmentButtons(el).length).to.equal(0);
+    expect(getComputedStyle(track).maskImage).to.equal('none');
+    expect(track.hasAttribute('data-scroll-overflow')).to.be.false;
+    expect(track.hasAttribute('data-scroll-end')).to.be.false;
+
+    el.items = many;
+    await el.updateComplete;
+    await layoutPassDone();
+    expect(track.hasAttribute('data-scroll-end')).to.be.true;
+    expect(getComputedStyle(track).maskImage).to.contain('linear-gradient');
   });
 
   it('skips scrollWidth reads when empty or when only disabled/hint toggle', async () => {

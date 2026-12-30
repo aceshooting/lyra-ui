@@ -96,39 +96,43 @@ export class QueryRuns {
       node.children?.forEach(visit);
     };
     if (view && provider) visit(view.root);
-    // The calls another node may join. A failed one is asked again instead, for every node that shows it.
     const calls = new Map<string, QueryCall>();
-    const failed = new Map<string, QueryCall>();
+    const retired: QueryRun[] = [];
     for (const [nodeId, run] of this.#runs) {
-      const request = wanted.get(nodeId);
-      if (request?.key !== run.key) { run.release(); if (!request) this.#runs.delete(nodeId); }
-      else if (!run.ended) (run.status === 'error' ? failed : calls).set(run.key, run.call);
+      if (!run.ended) calls.set(run.key, run.call);
+      if (!wanted.has(nodeId)) { retired.push(run); this.#runs.delete(nodeId); }
     }
-    const settled = (nodeId: string, key: string): boolean => { const run = this.#runs.get(nodeId); return run?.key === key && !run.ended; };
-    for (const [nodeId, { key }] of wanted) if (!settled(nodeId, key)) failed.get(key)?.controller.abort();
+    // A new user of a failed call retries it for everyone.
+    for (const [nodeId, { key }] of wanted) {
+      if (calls.get(key)?.status === 'error' && this.#runs.get(nodeId)?.key !== key) calls.delete(key);
+    }
     for (const [nodeId, request] of wanted) {
-      if (settled(nodeId, request.key)) continue;
       const previous = this.#runs.get(nodeId);
       let call = calls.get(request.key);
+      if (call && previous?.call === call) continue;
       if (!call) calls.set(request.key, call = this.#call(provider!, { surfaceId: view!.surfaceId, nodeId, name: request.name, params: request.params }, own(catalog.queries, request.name)!));
       // Another surface may use the same node id; its result is never shown here.
       const kept = previous?.surfaceId === view!.surfaceId ? previous.value : undefined;
+      if (previous) retired.push(previous);
       this.#runs.set(nodeId, new QueryRun(request.key, view!.surfaceId, call, kept));
     }
+    // A call can move to another panel in the same update. Attach new users before releasing old ones.
+    for (const run of retired) run.release();
   }
 
   #call(provider: LyraGenQueryProvider, request: Omit<LyraGenQueryRequest, 'signal'>, definition: LyraGenQueryDefinition): QueryCall {
     const controller = new AbortController();
     const { signal } = controller;
     const call: QueryCall = { controller, status: 'pending', users: 0 };
-    void Promise.resolve().then(() => provider({ ...request, signal })).then(result => {
+    void Promise.resolve().then(() => signal.aborted ? undefined : provider({ ...request, signal })).then(result => {
+      if (signal.aborted) return;
       const bounds = this.resultLimits();
       const admitted = snapshotJson(result, bounds);
       if (!admitted.ok || (definition.result && validateAdmittedValue(admitted.value, definition.result, bounds))) throw new Error('Invalid query result.');
       call.value = admitted.value;
       return 'ready' as const;
     }).catch(() => 'error' as const).then(status => {
-      if (signal.aborted) return;
+      if (!status || signal.aborted) return;
       call.status = status;
       this.settled(call);
     });

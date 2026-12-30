@@ -107,6 +107,8 @@ export class ChartFeatureController {
     this.dataLabelsFeatureState = 'idle';
     this.annotationFeatureState = 'idle';
     this.hooks.discardChart(false);
+    // An early visibility callback must not draw on the canvas the loading template will replace.
+    this.state.chartJsModule = undefined;
   }
 
   teardown(): void {

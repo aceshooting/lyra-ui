@@ -10,6 +10,28 @@ const nativeInputOf = (el: LyraRetrievalSearch) => queryInputOf(el).shadowRoot!.
 const enter = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
 
 describe('retrieval-search hardening', () => {
+  it('ignores stale chip removals before controlled replacements render', async () => {
+    const el = await fixture<LyraRetrievalSearch>(html`<lr-retrieval-search
+      .filters=${{ kind: 'pdf' }} .scope=${['old']}></lr-retrieval-search>`);
+    const remove = (value: string) => el.shadowRoot!.querySelector(`lr-chip[value="${value}"]`)!
+      .shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-button"]')!.click();
+    let changes = 0;
+    el.addEventListener('lr-filters-change', () => changes++);
+    el.filters = { kind: 'audio' };
+    el.scope = ['new'];
+    remove('kind');
+    remove('old');
+    await el.updateComplete;
+    expect(el.filters).to.deep.equal({ kind: 'audio' });
+    expect(el.scope).to.deep.equal(['new']);
+    expect(changes).to.equal(0);
+    remove('kind');
+    remove('new');
+    await el.updateComplete;
+    expect(changes).to.equal(2);
+    expect(el.shadowRoot!.querySelectorAll('lr-chip').length).to.equal(0);
+  });
+
   it('reads a removed query as empty text in lr-search', async () => {
     const el = await fixture<LyraRetrievalSearch>(html`<lr-retrieval-search query="inverter"></lr-retrieval-search>`);
     el.removeAttribute('query');

@@ -3,19 +3,7 @@ import { platform as floatingPlatform } from '@floating-ui/dom';
 import { place as placePublic } from '../utilities/positioner.js';
 import { createPlacementSyncOwnershipController, createPlacementStyleTransaction, place, placeAnchoredSurfaceSession, trackRect, type VirtualAnchor } from './positioner.js';
 import { virtualAnchorFromRect } from './positioner-geometry.js';
-
-/** Polls `read()` until it satisfies `until`, or throws once `timeoutMs` elapses. */
-async function waitFor<T>(read: () => T, until: (v: T) => boolean, timeoutMs = 2000): Promise<T> {
-  const start = performance.now();
-  for (;;) {
-    const value = read();
-    if (until(value)) return value;
-    if (performance.now() - start > timeoutMs) {
-      throw new Error(`waitFor timed out after ${timeoutMs}ms`);
-    }
-    await new Promise((r) => requestAnimationFrame(() => r(null)));
-  }
-}
+import { waitFor } from '../../test/frames.js';
 
 it('positions the popup relative to the anchor', async () => {
   const wrap = await fixture(html`
@@ -184,6 +172,32 @@ for (const autoSize of [undefined, 'vertical', 'horizontal', 'both'] as const) {
   });
 }
 
+it('starts one placement per popup viewport resize even without a context element', async () => {
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe title="Positioning"></iframe>`);
+  const viewport = iframe.contentWindow!.visualViewport;
+  if (!viewport) return;
+  const doc = iframe.contentDocument!;
+  const popup = doc.body.appendChild(doc.createElement('div'));
+  let reads = 0;
+  const stop = place({
+    getBoundingClientRect() {
+      reads++;
+      return new DOMRect(10, 10, 20, 20);
+    },
+  }, popup);
+  try {
+    // Each placement validates the reference synchronously before computing geometry.
+    const before = reads;
+    viewport.dispatchEvent(new Event('resize'));
+    expect(reads - before).to.equal(1);
+  } finally {
+    stop();
+  }
+  const stopped = reads;
+  viewport.dispatchEvent(new Event('resize'));
+  expect(reads).to.equal(stopped);
+});
+
 it('refreshes available space when the visual viewport changes', async () => {
   const wrap = await fixture(html`
     <div>
@@ -272,14 +286,19 @@ it('tracks visual viewport rect changes until its cleanup runs', async () => {
     return;
   }
 
-  const beforeResize = updates.length;
-  visualViewport.dispatchEvent(new Event('resize'));
-  expect(updates.length, 'a visual viewport resize publishes the latest rect').to.be.greaterThan(beforeResize);
-
-  stop();
+  try {
+    for (const type of ['resize', 'scroll']) {
+      const before = updates.length;
+      visualViewport.dispatchEvent(new Event(type));
+      expect(updates.length - before, `one rect per viewport ${type}`).to.equal(1);
+    }
+  } finally {
+    stop();
+  }
   const afterStop = updates.length;
   visualViewport.dispatchEvent(new Event('resize'));
-  expect(updates.length, 'cleanup removes the visual viewport listener').to.equal(afterStop);
+  visualViewport.dispatchEvent(new Event('scroll'));
+  expect(updates.length, 'cleanup removes the visual viewport listeners').to.equal(afterStop);
 });
 
 it('publishes a hover bridge quad for every placement axis and direction', async () => {

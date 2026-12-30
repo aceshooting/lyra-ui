@@ -490,7 +490,7 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   // Every element also paints its first frame with the rules for reduced motion, more contrast and forced
   // colors (host-preference-tokens).
   assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 108.25 * 1024);
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40.4375 * 1024);
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40.5 * 1024);
   // Every element also carries: properties a page sets before the element is defined, focus inside a closed
   // shadow root (active-element), and working on when a later part fails to load (lyra-element-chunk-fallback).
   assert.ok(
@@ -506,9 +506,9 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
-  ['combobox', 62_388, 62_400],
-  ['popover', 28_346, 28_352],
-  ['select', 51_301, 51_328],
+  ['combobox', 62_484, 62_528],
+  ['popover', 28_541, 28_544],
+  ['select', 51_429, 51_456],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
     const entry = `dist/components/lr-${component}.js`;
@@ -522,9 +522,9 @@ for (const [component, measurement, reviewedCeiling] of [
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
-  ['dist/components/lr-button.js', 55_835, 55_872],
+  ['dist/components/lr-button.js', 55_904, 55_936],
   ['dist/components/lr-select.js', 125_854, 125_888],
-  ['dist/components/lr-input.js', 80_746, 80_768],
+  ['dist/components/lr-input.js', 80_786, 80_832],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);
@@ -903,6 +903,13 @@ test('lr-bar-list keeps opt-in tooltips out of its static module graph', () => {
     [],
     'the default disclosure route must defer tooltip and positioning code',
   );
+});
+
+test('the package root exposes the map export error without loading image capture', () => {
+  const reachable = staticValueImportClosure(path.join(packageDir, 'src/lyra.ts'));
+  const mapDir = path.join(packageDir, 'src/components/media/map');
+  assert.ok(reachable.has(path.join(mapDir, 'map-image-export-error.ts')));
+  assert.ok(!reachable.has(path.join(mapDir, 'map-image-export.ts')));
 });
 
 test('lr-map keeps every on-demand feature runtime out of its static module graph', () => {

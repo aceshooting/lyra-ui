@@ -152,6 +152,7 @@ export class ChartModel {
       localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
       config(): LyraChartConfiguration | undefined;
       width(): number;
+      rawDatasets(): readonly LyraChartSeries[];
       streamBuffer(): { readonly generation: number } | undefined;
       slotted(): LyraChartConfiguration | undefined;
       hidden(): readonly number[] | undefined;
@@ -549,20 +550,20 @@ export class ChartModel {
     stackGroup?: string,
   ): (number | null)[] {
     const effective = this.effectiveData();
-    const members = effective.datasets.filter(
-      (dataset) => chartDatasetAxis(dataset) === axisId && chartDatasetStack(dataset) === stackGroup && !chartBandLowerValues.has(dataset),
-    );
-    const categoryCount = members.reduce(
-      (max, dataset) => Math.max(max, chartDatasetValues(dataset).length),
-      effective.labels.length
-    );
+    const members: (readonly unknown[])[] = [];
+    let categoryCount = effective.labels.length;
+    for (const dataset of effective.datasets) {
+      if (chartDatasetAxis(dataset) !== axisId || chartDatasetStack(dataset) !== stackGroup || chartBandLowerValues.has(dataset)) continue;
+      const values = chartDatasetValues(dataset);
+      members.push(values);
+      categoryCount = Math.max(categoryCount, values.length);
+    }
     const totals: (number | null)[] = [];
     for (let i = 0; i < categoryCount; i++) {
       let sum = 0;
       let any = false;
-      for (const dataset of members) {
-        const value = chartDatasetValues(dataset)[i];
-        const numeric = chartDatumNumericValue(value);
+      for (const values of members) {
+        const numeric = chartDatumNumericValue(values[i]);
         if (numeric === undefined) continue;
         sum = finiteAdd(sum, numeric);
         any = true;
@@ -613,11 +614,8 @@ export class ChartModel {
     if (this.#dataTableSampleMemo?.effective === effective && this.#dataTableSampleMemo.maxRecords === maxRecords &&
       this.#dataTableSampleMemo.width === width && this.#dataTableSampleMemo.range === this.categoryWindow) return this.#dataTableSampleMemo.value;
     // Spreading a wide dataset list into Math.max can exceed the argument limit.
-    let rowCount = effective.labels.length;
-    for (const dataset of effective.datasets) {
-      rowCount = Math.max(rowCount, chartDatasetValues(dataset).length);
-    }
-    const values = effective.datasets.map(dataset => chartDatasetValues(dataset));
+    const values = effective.datasets.map(chartDatasetValues);
+    const rowCount = values.reduce((count, series) => Math.max(count, series.length), effective.labels.length);
     const indexes = this.prepared || this.spatialActive ? { rowIndexes: Array.from({ length: rowCount }, (_, index) => index).filter(index => values.some(series => series[index] != null)), seriesIndexes: Array.from({ length: effective.datasets.length }, (_, index) => index) } : sampleChartTableIndexes(rowCount, effective.datasets.length, {
       maxRecords, width,
       ...(this.categoryWindow ? {} : { valueAt: (row: number, series: number) => chartDatumNumericValue(values[series]?.[row]) }),

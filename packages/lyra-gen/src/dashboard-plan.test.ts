@@ -395,3 +395,17 @@ test('lastRowWarnings recognizes complementary equals/notEquals and ordered nume
     panel('p3', 1),
   ).length, 1);
 });
+
+test('a cancelled dry run starts no queued query and cannot approve a static dashboard', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const options = { signal: controller.signal, queryProvider: () => { calls++; return { total: 1 }; } };
+  const pending = dryRunDashboard(base, catalog, options);
+  controller.abort();
+  const run = await pending;
+  assert.equal(calls, 0);
+  assert.equal(run.aborted, true);
+  assert.equal(run.panels[1]?.status, 'failed');
+  const staticRun = await dryRunDashboard(view([picker]), catalog, options);
+  assert.deepEqual([staticRun.valid, staticRun.aborted, staticRun.publishable], [true, true, false]);
+});

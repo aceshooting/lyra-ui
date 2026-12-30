@@ -360,6 +360,23 @@ describe('lr-browser-frame', () => {
     await listener;
   });
 
+  it('suppresses stop immediately when controls are hidden', async () => {
+    const el = await fixture<LyraBrowserFrame>(html`<lr-browser-frame></lr-browser-frame>`);
+    const stop = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="stop-button"]')!;
+    let stops = 0;
+    el.addEventListener('lr-stop', () => stops++);
+
+    el.withoutControls = true;
+    stop.click();
+    expect(stops).to.equal(0);
+
+    await el.updateComplete;
+    el.withoutControls = false;
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="stop-button"]')!.click();
+    expect(stops).to.equal(1);
+  });
+
   it('without-controls renders no take-over/stop buttons', async () => {
     const el = (await fixture(
       html`<lr-browser-frame without-controls></lr-browser-frame>`,

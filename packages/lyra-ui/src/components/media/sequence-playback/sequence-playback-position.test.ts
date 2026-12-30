@@ -138,6 +138,35 @@ describe('non-looping replay', () => {
     el.pause();
   });
 
+  for (const move of ['reconnect', 'adopt']) {
+    it(`keeps the new timer when an lr-pause listener restarts playback on ${move}`, async () => {
+      const el = await fixture<LyraSequencePlayback>(html`
+        <lr-sequence-playback item-count="3" interval-ms="137"></lr-sequence-playback>
+      `);
+      const frame = move === 'adopt' ? await fixture<HTMLIFrameElement>(html`<iframe title="Destination"></iframe>`) : null;
+      const parent = frame ? frame.contentDocument!.body : el.parentNode!;
+      const probe = probeTimers(delay => delay === 137, frame ? frame.contentWindow! : window);
+      try {
+        el.play();
+        el.addEventListener('lr-pause', () => {
+          if (!el.isConnected) parent.append(el);
+          el.play();
+        }, { once: true });
+        if (frame) parent.append(el);
+        else el.remove();
+        await Promise.resolve();
+        expect(el.isConnected).to.equal(true);
+        expect(el.playing).to.equal(true);
+        expect(probe.pending()).to.deep.equal([137]);
+        el.pause();
+        expect(probe.pending()).to.deep.equal([]);
+      } finally {
+        el.pause();
+        probe.restore();
+      }
+    });
+  }
+
   it('does not emit a stale standalone reset after a play listener attaches a clock', async () => {
     const el = await fixture<LyraSequencePlayback>(html`
       <lr-sequence-playback item-count="3" current-index="2" without-loop></lr-sequence-playback>

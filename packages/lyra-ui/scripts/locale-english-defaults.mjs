@@ -9,27 +9,24 @@
 // (`de-CH`, `fr-CA`) inherit from such a parent, so they reach English exactly when the parent
 // would have answered with English, and need no entry of their own.
 //
+// Only plain text can fall back unchanged. Even an identical plural record can select different
+// text once the runtime uses English plural rules in place of its source catalog's rules.
+//
 // Authored sources stay complete; `check-translations.mjs` and the catalog inventory keep reading
 // whole catalogs. The generated list is the build input of the trim and the development-only
 // record that keeps the missing-message diagnostic quiet for these keys.
 
 import { parseProgram } from './lib/ast.mjs';
 
-const literal = (node) => {
-  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
-  throw new Error('a catalog message must be a string literal or a flat plural record');
-};
-
-/** One authored message literal (a string or a flat plural record) as order-insensitive JSON. */
-function messageValue(text) {
+/** One authored string literal, or undefined for a plural record. */
+function messageText(text) {
   const program = parseProgram('message.ts', `(${text});`);
   let node = program.body[0]?.expression;
   while (node?.type === 'ParenthesizedExpression') node = node.expression;
-  if (node?.type !== 'ObjectExpression') return JSON.stringify(literal(node));
-  return JSON.stringify(node.properties
-    .map((property) => [property.key.name ?? property.key.value, literal(property.value)])
-    .sort(([a], [b]) => (a < b ? -1 : 1)));
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
+  if (node?.type === 'ObjectExpression') return undefined;
+  throw new Error('a catalog message must be a string literal or a flat plural record');
 }
 
 /**
@@ -42,13 +39,13 @@ function messageValue(text) {
 export function englishDefaultLocaleKeys(catalogs, english) {
   const standalone = [...catalogs].filter(([, catalog]) => !catalog.parent).map(([tag]) => tag);
   const base = (tag) => tag.split('-')[0].toLowerCase();
-  const englishValues = new Map([...english].map(([key, text]) => [key, messageValue(text)]));
+  const englishValues = new Map([...english].map(([key, text]) => [key, messageText(text)]));
   const result = new Map();
   for (const tag of [...standalone].sort()) {
     if (standalone.filter((other) => base(other) === base(tag)).length !== 1) continue;
     const entries = catalogs.get(tag).entries;
     const keys = [...englishValues]
-      .filter(([key, value]) => entries.has(key) && messageValue(entries.get(key)) === value)
+      .filter(([key, value]) => value !== undefined && entries.has(key) && messageText(entries.get(key)) === value)
       .map(([key]) => key);
     if (keys.length > 0) result.set(tag, keys);
   }

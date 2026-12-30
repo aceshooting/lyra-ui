@@ -1,5 +1,5 @@
 import { isIndexedSource, type VirtualListKey } from './virtual-list-measurements.js';
-import { indexOfSourceKey } from './virtual-list-source.js';
+import { indexOfSourceKey } from '../../../internal/virtual-list-source.js';
 import type { LyraVirtualListSource } from './virtual-list-types.js';
 
 type KeyFunction<T> = ((item: T, index: number) => string | number) | undefined;

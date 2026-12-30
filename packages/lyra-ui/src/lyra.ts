@@ -149,7 +149,7 @@ export type {
   LyraMapSceneStateDetail,
 } from './components/media/map/map-scene-types.js';
 
-export { LyraMapImageExportError } from './components/media/map/map-image-export.js';
+export { LyraMapImageExportError } from './components/media/map/map-image-export-error.js';
 export { LYRA_MAP_EMPTY_STYLE } from './components/media/map/map-empty-style.js';
 export type {
   LyraMapLegendAvoidRect, LyraMapLegendAvoidTarget,

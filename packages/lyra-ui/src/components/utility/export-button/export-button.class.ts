@@ -1055,10 +1055,15 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     else if (unmoved) this.triggerEl?.focus();
   }
 
-  private doExport(formatOption: LyraExportFormatOption): void {
+  private doExport(formatOption: LyraExportFormatOption, choices = this.formats): void {
     if (!this.isConnected || this.disabled || this.loading) return;
     const generation = this.connectionGeneration;
     const format = this.formatId(formatOption);
+    // A menu click can precede the render for new formats. Only rescan a replaced snapshot.
+    const available = (snapshot: readonly LyraExportFormatOption[]) =>
+      snapshot === this.formats || this.formats.some(option => this.formatId(option) === format);
+    if (!available(choices)) return;
+    const requestedFormats = this.formats;
     // Every attempt clears an earlier failure, also one that a listener takes over or refuses.
     this.exportFailed = false;
     const request = this.emit('lr-export-request', Object.freeze({ format }), { cancelable: true });
@@ -1066,13 +1071,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     // A prevented request is still a completed choice: the application supplies its own download.
     this.#finishMenuChoice();
     if (!this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading) return;
-    if (request.defaultPrevented || !this.formats.some(option => this.formatId(option) === format)) return;
-
-    if (format !== 'csv' && format !== 'json') {
-      // Custom formats are intentionally handler-only: Lyra owns the menu and
-      // event contract but does not pull format-specific encoders into the base bundle.
-      return;
-    }
+    // A custom format is handled entirely by the request listener.
+    if (request.defaultPrevented || (format !== 'csv' && format !== 'json') || !available(requestedFormats)) return;
     try {
       // Resolved inside the try, and only here: the rows a built-in download serializes are read
       // after the veto point, so both a late `.rows` assignment from an `lr-export-request` listener and a
@@ -1113,8 +1113,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   #onTriggerClick(): void {
-    if (this.disabled || this.loading) return;
-    if (this.formats.length === 0) return;
+    if (this.#triggerUnavailable()) return;
     if (this.formats.length === 1) this.doExport(this.formats[0]!);
     else this.open ? this.#closeMenu() : this.#openMenu();
   }
@@ -1144,6 +1143,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   override render(): TemplateResult {
+    const { formats } = this;
     const label = this.#effectiveLabel;
     const labelNamesTrigger = label.trim().length > 0;
     const accessibleLabel =
@@ -1158,11 +1158,11 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       ?disabled=${this.#triggerUnavailable()}
       aria-label=${triggerAriaLabel}
       aria-busy=${this.loading ? 'true' : 'false'}
-      aria-haspopup=${this.formats.length > 1 ? 'menu' : nothing}
-      aria-expanded=${this.formats.length > 1 ? (this.open ? 'true' : 'false') : nothing}
-      aria-controls=${this.formats.length > 1 ? this.menuId : nothing}
+      aria-haspopup=${formats.length > 1 ? 'menu' : nothing}
+      aria-expanded=${formats.length > 1 ? (this.open ? 'true' : 'false') : nothing}
+      aria-controls=${formats.length > 1 ? this.menuId : nothing}
       @click=${this.#onTriggerClick}
-    ><span class="trigger-icon" aria-hidden="true"><slot name="icon">${this.iconOnly ? downloadIcon() : nothing}</slot></span>${this.iconOnly ? nothing : label}</button>${this.formats.length > 1
+    ><span class="trigger-icon" aria-hidden="true"><slot name="icon">${this.iconOnly ? downloadIcon() : nothing}</slot></span>${this.iconOnly ? nothing : label}</button>${formats.length > 1
       ? html`<div
           id=${this.menuId}
           part="menu"
@@ -1173,7 +1173,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
             label: accessibleLabel.trim() ? accessibleLabel : menuFallbackLabel,
           })}
         ><span class="glass-scroll-layer" aria-hidden="true"></span>${repeat(
-          this.formats,
+          formats,
           (format) => this.formatId(format),
           (f) =>
             html`<button
@@ -1182,7 +1182,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
               type="button"
               tabindex="-1"
               ?disabled=${this.disabled || this.loading}
-              @click=${() => this.doExport(f)}
+              @click=${() => this.doExport(f, formats)}
             ><span part="format-label">${this.formatLabel(f)}</span>${typeof f !== 'string' && f.description
               ? html`<span part="format-description">${f.description}</span>`
               : nothing}</button>`,

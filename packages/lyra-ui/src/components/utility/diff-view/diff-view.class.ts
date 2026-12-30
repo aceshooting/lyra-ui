@@ -407,7 +407,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  split layouts, since both derive from this same array) to its stable 0-based `line-range`
    *  anchor index. Rebuilt in lockstep with `diffOps` -- every op is a fresh object literal each
    *  recompute, so a stale entry can never alias a same-shaped later op. */
-  private opIndexMap = new Map<LyraDiffOp, number>();
+  private readonly opIndexMap = new Map<LyraDiffOp, number>();
   private pairedOpMap = new Map<LyraDiffOp, LyraDiffOp>();
   private inlineDiffCache = new WeakMap<LyraDiffOp, readonly LyraInlineDiffSegment[] | null>();
   /** `pairOpsForSplit()` of the current `diffOps`, reused across highlight/search/locale renders. */
@@ -551,7 +551,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       this.diffTooLarge = false;
       this.diffOps = computed;
     }
-    this.opIndexMap = new Map(this.diffOps.map((op, index) => [op, index]));
+    this.opIndexMap.clear();
+    for (let i = 0; i < this.diffOps.length; i++) this.opIndexMap.set(this.diffOps[i]!, i);
     this.pairedOpMap = buildPairedOpMap(this.diffOps);
     this.inlineDiffCache = new WeakMap();
     this.virtualRowIndexByOpIndex = undefined;

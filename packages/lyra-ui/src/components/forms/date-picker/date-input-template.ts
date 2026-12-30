@@ -221,7 +221,7 @@ export function renderDateInputHost(
   state: DateInputRenderState,
 ): TemplateResult {
   const months = normalizeCalendarMonths(host.months);
-  const { hasHint, hasError, describedBy: supportingDescribedBy } = formControlSupportingState({
+  const { hasHint, hasError, hasResolvedError, describedBy: supportingDescribedBy } = formControlSupportingState({
     presence: state.slotPresence,
     idPrefix: 'date-input',
     hint: host.hint,
@@ -233,7 +233,7 @@ export function renderDateInputHost(
     host.withLabel || state.slotPresence.has('label') || (host.label ?? '').length > 0;
   // A disabled or readonly field is barred from validation, so a custom error never marks it.
   const invalid =
-    hasError ||
+    hasResolvedError ||
     (!isBarredFromValidation(host, state.internals) &&
       state.touched &&
       !state.internals.validity.valid);

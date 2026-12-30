@@ -295,16 +295,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   }
   set open(next: boolean) {
     const normalized = Boolean(next) && this.canOpen;
-    if (normalized === this._open) {
-      this.disclosure.keep(normalized);
-      return;
-    }
-    // Before the first render this is initial markup state, not a transition, unless a listener of a
-    // running `show()` or `hide()` writes it.
-    if (!this.hasUpdated && !this.disclosure.requesting) {
-      this.setOpen(normalized);
-      return;
-    }
+    if (this.disclosure.handleOpenWrite(normalized, this.hasUpdated)) return;
     if (normalized) void this.show();
     else void this.hide();
   }

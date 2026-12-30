@@ -4,7 +4,6 @@ import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import {
   emitPreparedSourceSelection,
   legendVisibilityDetail,
-  proposeLegendToggle,
 } from './chart-legend-visibility.js';
 import type { LiteChartHost, LyraLiteChartEventMap } from './lite-chart-host.js';
 import type { InteractiveMark, LiteChartModel } from './lite-chart-model.js';
@@ -159,20 +158,16 @@ export class LiteChartInteraction {
 
   toggleDatasets(indexes: readonly number[]): void {
     if (!indexes.length) return;
-    if (indexes.length === 1) {
-      this.toggleDataset(indexes[0]!);
-      return;
-    }
     const generation = this.activationGeneration;
-    const currentHidden = new Set(this.model.seriesVisibility().hidden);
-    const anyVisible = indexes.some((index) => !currentHidden.has(index));
-    const visible = !anyVisible;
-    const next = new Set(currentHidden);
+    const next = new Set(this.model.seriesVisibility().hidden);
+    const visible = indexes.every((index) => next.has(index));
     for (const index of indexes) {
       if (visible) next.delete(index);
       else next.add(index);
     }
-    const nextHidden = Object.freeze([...next].sort((a, b) => a - b));
+    // Removing indexes preserves the model's canonical order.
+    const nextHidden = [...next];
+    if (!visible) nextHidden.sort((a, b) => a - b);
     const detail = legendVisibilityDetail(indexes[0]!, visible, nextHidden);
     const proposal = this.hooks.emit('lr-legend-visibility-change-request', detail, {
       cancelable: true,
@@ -184,25 +179,8 @@ export class LiteChartInteraction {
     ) {
       return;
     }
-    (this.host as { hiddenDatasets?: readonly number[] }).hiddenDatasets = nextHidden;
+    this.host.hiddenDatasets = nextHidden;
     this.hooks.emit('lr-legend-visibility-change', detail);
-  }
-
-  private toggleDataset(datasetIndex: number): void {
-    const generation = this.activationGeneration;
-    const toggle = proposeLegendToggle(
-      datasetIndex,
-      [...this.model.seriesVisibility().hidden],
-      (detail) =>
-        this.hooks.emit('lr-legend-visibility-change-request', detail, { cancelable: true }),
-      () => !this.host.isConnected || generation !== this.activationGeneration,
-    );
-    if (!toggle) return;
-    (this.host as { hiddenDatasets?: readonly number[] }).hiddenDatasets = toggle.nextHidden;
-    this.hooks.emit(
-      'lr-legend-visibility-change',
-      legendVisibilityDetail(datasetIndex, toggle.visible, toggle.nextHidden),
-    );
   }
 
   onMarkFocus(index: number): void {

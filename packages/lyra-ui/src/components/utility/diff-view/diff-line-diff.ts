@@ -301,6 +301,31 @@ export interface LyraDiffSplitRow {
   right: LyraDiffOp | null;
 }
 
+/** The two buffers belong to this walk and are reused after each changed run. */
+function visitHunks(
+  ops: readonly LyraDiffOp[],
+  changed: (removed: readonly LyraDiffOp[], added: readonly LyraDiffOp[]) => void,
+  equal?: (op: LyraDiffOp) => void,
+): void {
+  const removed: LyraDiffOp[] = [];
+  const added: LyraDiffOp[] = [];
+  const flush = (): void => {
+    if (!removed.length && !added.length) return;
+    changed(removed, added);
+    removed.length = 0;
+    added.length = 0;
+  };
+  for (const op of ops) {
+    if (op.type === 'remove') removed.push(op);
+    else if (op.type === 'add') added.push(op);
+    else {
+      flush();
+      equal?.(op);
+    }
+  }
+  flush();
+}
+
 /**
  * Regroups an already-computed `LyraDiffOp[]` (never re-diffs) into side-by-side rows: consecutive
  * `remove`s buffer on the left, consecutive `add`s buffer on the right, and an `equal` op (or the
@@ -311,25 +336,10 @@ export interface LyraDiffSplitRow {
  */
 export function pairOpsForSplit(ops: readonly LyraDiffOp[]): LyraDiffSplitRow[] {
   const rows: LyraDiffSplitRow[] = [];
-  let removeBuffer: LyraDiffOp[] = [];
-  let addBuffer: LyraDiffOp[] = [];
-  const flush = (): void => {
-    const max = Math.max(removeBuffer.length, addBuffer.length);
-    for (let i = 0; i < max; i++) {
-      rows.push({ left: removeBuffer[i] ?? null, right: addBuffer[i] ?? null });
-    }
-    removeBuffer = [];
-    addBuffer = [];
-  };
-  for (const op of ops) {
-    if (op.type === 'remove') removeBuffer.push(op);
-    else if (op.type === 'add') addBuffer.push(op);
-    else {
-      flush();
-      rows.push({ left: op, right: op });
-    }
-  }
-  flush();
+  visitHunks(ops, (removed, added) => {
+    const count = Math.max(removed.length, added.length);
+    for (let i = 0; i < count; i++) rows.push({ left: removed[i] ?? null, right: added[i] ?? null });
+  }, op => rows.push({ left: op, right: op }));
   return rows;
 }
 
@@ -337,25 +347,13 @@ export function pairOpsForSplit(ops: readonly LyraDiffOp[]): LyraDiffSplitRow[] 
  *  intra-line word diffing without re-scanning the full op array per row. */
 export function buildPairedOpMap(ops: readonly LyraDiffOp[]): Map<LyraDiffOp, LyraDiffOp> {
   const pairs = new Map<LyraDiffOp, LyraDiffOp>();
-  let removes: LyraDiffOp[] = [];
-  let adds: LyraDiffOp[] = [];
-  const flush = (): void => {
-    const count = Math.min(removes.length, adds.length);
-    for (let index = 0; index < count; index += 1) {
-      const left = removes[index]!;
-      const right = adds[index]!;
-      pairs.set(left, right);
-      pairs.set(right, left);
+  visitHunks(ops, (removed, added) => {
+    const count = Math.min(removed.length, added.length);
+    for (let i = 0; i < count; i++) {
+      pairs.set(removed[i]!, added[i]!);
+      pairs.set(added[i]!, removed[i]!);
     }
-    removes = [];
-    adds = [];
-  };
-  for (const op of ops) {
-    if (op.type === 'remove') removes.push(op);
-    else if (op.type === 'add') adds.push(op);
-    else flush();
-  }
-  flush();
+  });
   return pairs;
 }
 

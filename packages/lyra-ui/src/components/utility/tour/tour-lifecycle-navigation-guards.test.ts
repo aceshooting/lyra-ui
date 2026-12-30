@@ -9,7 +9,8 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
-import { TourComposedFocusTarget, makeSteps, targetButtons, focusedDescriptor, waitFor } from '../../../../test/tour-fixtures.js';
+import { TourComposedFocusTarget, makeSteps, targetButtons, focusedDescriptor } from '../../../../test/tour-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-tour', 'show-progress');

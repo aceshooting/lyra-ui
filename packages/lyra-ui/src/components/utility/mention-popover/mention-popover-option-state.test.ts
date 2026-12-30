@@ -8,7 +8,8 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
-import { ITEMS, MentionPopoverShadowHarness, listbox, rows, waitFor } from '../../../../test/mention-popover-fixtures.js';
+import { ITEMS, MentionPopoverShadowHarness, listbox, rows } from '../../../../test/mention-popover-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 
 // Kept in this file: the qualification record reads the accessibility evidence below from its mount.
 async function openWithItems(items: LyraMentionItem[] = ITEMS): Promise<LyraMentionPopover> {

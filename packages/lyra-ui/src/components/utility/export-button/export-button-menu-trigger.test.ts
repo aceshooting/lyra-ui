@@ -475,6 +475,23 @@ for (const adopted of [false, true]) {
   });
 }
 
+it('ignores a removed format before render and still accepts a surviving choice by id', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button open
+    .formats=${[{ formatId: 'pdf', label: 'PDF' }, { formatId: 'xml', label: 'XML' }]}></lr-export-button>`);
+  const menu = await waitForOpenMenu(el);
+  const items = menu.querySelectorAll<HTMLButtonElement>('[part="menu-item"]');
+  const requests: string[] = [];
+  el.addEventListener('lr-export-request', event => { requests.push(event.detail.format); event.preventDefault(); });
+  el.formats = [{ formatId: 'xml', label: 'XML' }, 'csv'];
+  items[0]!.click();
+  expect(requests).to.deep.equal([]);
+  expect(el.open).to.equal(true);
+  items[1]!.click();
+  expect(requests).to.deep.equal(['xml']);
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+});
+
 for (const target of ['trigger', 'menu-item'] as const) {
   it(`rejects a stale ${target} click as soon as loading starts, before the next render`, async () => {
     const el = await fixture<LyraExportButton>(html`<lr-export-button .formats=${['csv', 'json']}></lr-export-button>`);

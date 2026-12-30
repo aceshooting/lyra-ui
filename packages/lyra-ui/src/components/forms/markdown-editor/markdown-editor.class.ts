@@ -993,7 +993,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
       presence: this.slotPresence, idPrefix: 'markdown-editor', hint: this.hint, errorText: this.errorText,
       withHint: this.withHint, helpTextSlot: false,
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(this.label));
     const hasLabel = hasNamedLabel || this.withLabel;
     const accessibleLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel);
@@ -1002,7 +1002,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
       : normalizeLabel(this.placeholder) ?? this.localize('markdownEditorLabel'));
     const mode = this.effectiveMode;
     const cssResize = this.resize === 'auto' ? 'none' : sanitizeCssResize(this.resize, 'vertical');
-    const invalid = hasError ||
+    const invalid = hasResolvedError ||
       (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid);
     return html`
       <div part="form-control">

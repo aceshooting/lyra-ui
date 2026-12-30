@@ -24,6 +24,36 @@ function item(graph: LyraGraph, kind: 'node' | 'edge'): HTMLButtonElement {
     : '[part="spatial-list-item"]:not([data-node-id])')!;
 }
 
+for (const kind of ['node', 'edge'] as const) {
+  it(`keeps ${kind} activation usable at the selection limit without sending a null proposal`, async () => {
+    const graph = await listGraph(false);
+    const key = kind === 'node' ? 'selectedNodeIds' : 'selectedEdgeIds';
+    const id = kind === 'node' ? 'a' : 'ab';
+    const full = Array.from({ length: 10_000 }, (_, i) => `other-${i}`);
+    graph[key] = full;
+    await graph.updateComplete;
+    let activations = 0;
+    graph.addEventListener(kind === 'node' ? 'lr-node-activate' : 'lr-edge-activate', () => activations++);
+    const proposals: unknown[] = [];
+    graph.addEventListener('lr-selection-change', ({ detail }) => {
+      const ids = detail?.[key];
+      proposals.push([ids?.length, ids?.at(-1)]);
+    });
+    const toggle = () => item(graph, kind).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    toggle();
+    expect(activations).to.equal(1);
+    expect(proposals.length).to.equal(0);
+
+    graph[key] = [...full.slice(1), id];
+    await graph.updateComplete;
+    toggle();
+    graph[key] = full.slice(1);
+    await graph.updateComplete;
+    toggle();
+    expect(proposals).to.deep.equal([[9_999, 'other-9999'], [10_000, id]]);
+  });
+}
+
 for (const columns of [false, true]) {
   for (const kind of ['node', 'edge'] as const) {
     for (const retirement of ['selection', 'disconnect'] as const) {

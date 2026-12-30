@@ -1,3 +1,4 @@
+import { layoutPassDone } from '../../../../test/layout-pass.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -91,6 +92,24 @@ describe('lr-widget focus and naming repairs', () => {
     element.label = 'Power';
     await element.updateComplete;
     expect(title.getAttribute('title')).to.equal(null);
+  });
+
+  it('makes an overflowing body keyboard-scrollable on the first layout pass after expansion', async () => {
+    const element = await fixture<LyraWidget>(html`
+      <lr-widget label="Readings" collapsible collapsed style="display:block; inline-size:320px; block-size:160px">
+        <div style="block-size:900px">History</div>
+      </lr-widget>
+    `);
+    await layoutPassDone();
+    expect(element.collapsed).to.be.true;
+
+    const pass = layoutPassDone();
+    element.collapsed = false;
+    await element.updateComplete;
+    await pass;
+    const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    expect(body.scrollHeight).to.be.greaterThan(body.clientHeight + 1);
+    expect(body.getAttribute('tabindex')).to.equal('0');
   });
 
   it('avoids synchronous scroll-geometry reads during collapsed, collapsible, expandable and fill-body toggles', async () => {

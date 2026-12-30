@@ -744,3 +744,82 @@ test('a tool stop without a call or text ends the turn as a broken stream', asyn
   const t = turn([[{ type: 'stop', reason: 'tool-use' }]]);
   assert.equal((await t.run()).error, 'provider-stream');
 });
+
+test('a throwing text listener closes the provider stream', async () => {
+  let closed = false;
+  const connector: AgentTurnOptions['connector'] = {
+    provider: 'fake',
+    async *stream() {
+      try {
+        yield* textRound('Hello');
+      } finally {
+        closed = true;
+      }
+    },
+  };
+  const result = await turn([], {
+    connector,
+    onEvent(event) { if (event.type === 'text') throw new Error('observer'); },
+  }).run();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([result.error, closed], ['failed', true]);
+});
+
+test('a throwing tool listener cancels pending siblings and leaves error last', async () => {
+  const events: LiveWireEvent[] = [];
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let signal: AbortSignal | undefined;
+  let approvalSignal: AbortSignal | undefined;
+  const slow = tool('slow', async (_, ctx) => {
+    signal = ctx.signal;
+    await pending;
+    return 'late';
+  });
+  const result = await turn([toolRound([
+    { id: 'a', name: 'slow', input: {} },
+    { id: 'b', name: 'fast', input: {} },
+    { id: 'c', name: 'guarded', input: {} },
+  ])], {
+    tools: [slow, tool('fast', async () => 'ok'), { ...tool('guarded', async () => 'approved'), requiresApproval: true }],
+    async approveTool(_, requestSignal) {
+      approvalSignal = requestSignal;
+      await pending;
+      return true;
+    },
+    onEvent(event) {
+      events.push(event);
+      if (event.type === 'tool' && event.id === 'b' && event.state === 'done') throw new Error('observer');
+    },
+  }).run();
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(result.error, 'failed');
+  assert.deepEqual(events.at(-1), { type: 'error', code: 'failed' });
+  assert.equal(signal?.aborted, true);
+  assert.equal(approvalSignal?.aborted, true);
+});
+
+test('a listener that stops the turn does not pull another provider event', async () => {
+  const controller = new AbortController();
+  let resumed = false;
+  const result = await turn([{ events: textRound('Hello'), onEvent: () => { resumed = true; } }], {
+    signal: controller.signal,
+    onEvent(event) { if (event.type === 'text') controller.abort(); },
+  }).run();
+  assert.deepEqual([result.error, resumed], ['aborted', false]);
+});
+
+test('a throwing running listener stops queued tools and skips later calls', async () => {
+  const started: string[] = [];
+  let runs = 0;
+  const result = await turn([toolRound(['a', 'b', 'c'].map(id => ({ id, name: 'work', input: {} })))], {
+    tools: [tool('work', async () => ++runs)],
+    onEvent(event) {
+      if (event.type !== 'tool' || event.state !== 'running') return;
+      started.push(event.id);
+      if (event.id === 'b') throw new Error('observer');
+    },
+  }).run();
+  assert.deepEqual([result.error, started, runs], ['failed', ['a', 'b'], 0]);
+});

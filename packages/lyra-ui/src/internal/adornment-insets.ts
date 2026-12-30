@@ -92,18 +92,6 @@ function measureAdornmentInsets(
 }
 
 /**
- * Pure read phase followed by a deferred write phase for `start`/`end` adornment insets.
- * Reads both adornment widths before mutating any inline CSS custom property, and skips
- * writing properties whose value is already current.
- */
-export function readAdornmentInsets(
-  renderRoot: ParentNode,
-  config: AdornmentInsetConfig,
-): (() => void) | undefined {
-  return measureAdornmentInsets(renderRoot, config)?.write;
-}
-
-/**
  * Schedules a batched read-then-write adornment measurement pass on the host's owner document.
  * When called from a `ResizeObserver` callback, skips scheduling a redundant pass if every
  * delivered entry's inline size already matches the last measured width for `key`.

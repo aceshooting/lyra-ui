@@ -56,8 +56,11 @@ export const styles = css`
   [part='source-navigator'] :where(input, select):where(:focus-visible) {
     ${focusRing}
   }
-  ${outlinedActionStyles("[part='source-navigator'] button", { padding: false, hoverBackground: 'var(--lr-color-neutral-fill-quiet)', activeBackground: activeFill('var(--lr-color-neutral-fill-quiet)').cssText })}
-  ${outlinedActionStyles("[part='source-status'] button", { padding: false, hoverBackground: 'var(--lr-color-neutral-fill-quiet)', activeBackground: activeFill('var(--lr-color-neutral-fill-quiet)').cssText })}
+  ${outlinedActionStyles(":is([part='source-navigator'], [part='source-status']) button", {
+    padding: false,
+    hoverBackground: 'var(--lr-color-neutral-fill-quiet)',
+    activeBackground: activeFill('var(--lr-color-neutral-fill-quiet)').cssText,
+  })}
   [part='source-navigator'] button, [part='source-status'] button { max-inline-size: 100%; overflow-wrap: anywhere; }
   .source-scene-status { position: absolute; inset-block-start: 0; inset-inline-start: 0; background: var(--lr-color-surface); }
   [part='source-status'] { padding: var(--lr-space-xs); overflow-wrap: anywhere; }

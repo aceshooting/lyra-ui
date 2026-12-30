@@ -250,7 +250,7 @@ it('keeps an open row and the row under approval review mounted when history pus
   expect(dialog(el).open).to.be.true;
 
   const newer = Array.from({ length: 500 }, (_, index) => makeEntry({ id: `new-${index}` }));
-  el.entries = [...newer, openTarget, reviewTarget];
+  el.entries = [openTarget, reviewTarget, ...newer];
   await el.updateComplete;
 
   const rows = entriesEl(el);
@@ -262,6 +262,29 @@ it('keeps an open row and the row under approval review mounted when history pus
   expect(reviewRow).to.exist;
   expect(dialog(el).open).to.be.true;
   expect(dialog(el).toolName).to.equal(reviewTarget.name);
+
+  openRow!.querySelector('lr-details')!.dispatchEvent(new CustomEvent('lr-toggle', { detail: { expanded: false } }));
+  await el.updateComplete;
+  const firstIds = () => entriesEl(el).slice(0, 2).map((row) => chipIn(row).callId);
+  expect(firstIds()).to.deep.equal(['review-target', 'new-1']);
+
+  dialog(el).close('escape');
+  await el.updateComplete;
+  expect(firstIds()).to.deep.equal(['new-0', 'new-1']);
+});
+
+it('releases a resolved review before choosing the newest 500 calls', async () => {
+  const request = makeEntry({ id: 'review', needsApproval: true });
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${[request]}></lr-tool-timeline>`);
+  chipIn(entryAt(el)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  expect(dialog(el).open).to.be.true;
+
+  const newer = Array.from({ length: 500 }, (_, index) => makeEntry({ id: `new-${index}` }));
+  el.entries = [{ ...request, approved: true }, ...newer];
+  await el.updateComplete;
+  expect(dialog(el).open).to.be.false;
+  expect(chipIn(entryAt(el)).callId).to.equal('new-0');
 });
 
 it('retains multiple displaced opened entries without overwriting one another past the 500-entry ceiling', async () => {

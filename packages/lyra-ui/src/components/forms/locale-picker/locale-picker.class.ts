@@ -1360,7 +1360,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
       errorText: this.errorText,
       helpTextSlot: false,
     });
-    const { hasHint, hasError } = supporting;
+    const { hasHint, hasError, hasResolvedError } = supporting;
     const describedBy = [
       flagOnly ? 'locale-picker-value' : '',
       supporting.describedBy,
@@ -1387,7 +1387,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
           aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('localePickerLabel'))}
           aria-describedby=${describedBy || nothing}
           aria-required=${this.required ? 'true' : 'false'}
-          aria-invalid=${hasError || (!this.validationBarred && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+          aria-invalid=${hasResolvedError || (!this.validationBarred && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
           ?disabled=${this.effectiveDisabled}
           @click=${this.onTriggerClick}
           @keydown=${this.onKeyDown}

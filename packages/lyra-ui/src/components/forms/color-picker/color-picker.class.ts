@@ -1572,12 +1572,12 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       withHint: this.withHint,
       helpTextSlot: false,
     });
-    const { hasHint, hasError } = supporting;
+    const { hasHint, hasError, hasResolvedError } = supporting;
     const explicitLabel = hostAriaLabel(this);
     const name = explicitLabel ?? (!hasLabel ? this.localize('colorPicker') : '');
     const labelledBy = !explicitLabel && hasLabel ? this.labelId : '';
     const userInvalid = hasCustomState(this.internals, 'user-invalid');
-    const invalid = hasError || userInvalid;
+    const invalid = hasResolvedError || userInvalid;
     const describedBy = [supporting.describedBy, this.valueTextId].filter(Boolean).join(' ');
     const requiredText = this.required && !this.inline && this.localize('fieldRequired');
     const requiredTextId = describesUnexposedRequired(requiredText, this.errorText) ? `${this.triggerId}-required` : '';
@@ -1592,7 +1592,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       @blur=${this.controlBlurListener}
     >
       <label id=${this.labelId} part="label form-control-label" for=${this.inline ? nothing : this.triggerId} ?hidden=${!hasLabel}
-        >${this.slotPresence.has('label') ? nothing : this.label}<slot name="label"></slot
+        >${this.slotPresence.hasResolved('label') ? nothing : this.label}<slot name="label"></slot
       ></label>
       ${this.inline ? nothing : html`<div part="trigger-container form-control-input">
         <button

@@ -303,6 +303,30 @@ it('localizes the "Untitled source" fallback via this.localize()', async () => {
   expect(el.shadowRoot!.querySelector('[part="title"]')!.textContent!.trim()).to.equal('Source sans titre');
 });
 
+it('needs no translated disclosure messages without full content', async () => {
+  const el = await fixture<LyraSourceCard>(html`<lr-source-card lang="ar-u-nu-arab" heading="Report"></lr-source-card>`);
+  expect(el.shadowRoot!.querySelector('[part="toggle"]') === null).to.be.true;
+});
+
+it('formats numeric pages using the effective locale and keeps string locators', async () => {
+  const locale = 'ar-u-nu-arab';
+  const page = 12;
+  const el = await fixture<LyraSourceCard>(html`
+    <lr-source-card
+      lang=${locale}
+      heading="Report"
+      .page=${page}
+      .strings=${{ sourcePageSuffix: '{base}, page {page}', showMore: 'More' }}
+    ></lr-source-card>
+  `);
+  const title = el.shadowRoot!.querySelector('[part="title"]')!;
+  expect(title.textContent!.trim()).to.equal(`Report, page ${new Intl.NumberFormat(locale).format(page)}`);
+
+  el.page = String(page);
+  await el.updateComplete;
+  expect(title.textContent!.trim()).to.equal('Report, page 12');
+});
+
 it('localizes the page-suffix format via this.localize()', async () => {
   const el = (await fixture(
     html`<lr-source-card heading="Report" .page=${4} .strings=${{ sourcePageSuffix: '{base}, page {page}' }}></lr-source-card>`,

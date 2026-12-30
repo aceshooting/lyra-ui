@@ -1,5 +1,5 @@
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-language.js';
+import { acquireMappedShikiHighlighter, resolveShikiGrammar } from '../../../internal/shiki/mapped-language.js';
 import { combineShikiLanguageSources } from '../../../internal/shiki-language-sources.js';
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import type { PropertyValues } from 'lit';
@@ -15,12 +15,11 @@ import {
   loadShikiHighlighter,
   loadShikiLanguage,
 } from '../../../internal/shiki/full.js';
-import {
-  normalizeShikiLanguage,
-  type ShikiHighlighter,
-  type ShikiLanguageInput,
-  type ShikiLanguageLoader,
-  type ShikiLanguageSource,
+import type {
+  ShikiHighlighter,
+  ShikiLanguageInput,
+  ShikiLanguageLoader,
+  ShikiLanguageSource,
 } from '../../../internal/shiki/core.js';
 import {
   createMarkdownKatexState,
@@ -428,14 +427,10 @@ export class LyraMarkdown extends MarkdownRuntimeBase {
   }
 
   protected override warmStreamingLanguage(lang: string): void {
-    const normalizedLang = normalizeShikiLanguage(lang);
     const sources = this.highlightLanguageSources;
-    const source = sources
-      ? (Object.hasOwn(sources, normalizedLang) ? sources[normalizedLang] : undefined)
-        ?? (Object.hasOwn(sources, lang) ? sources[lang] : undefined)
-      : undefined;
-    if (sources && source) {
-      void acquireMappedShikiHighlighter(sources, normalizedLang, source, () => this.isConnected).catch(() => {});
+    const resolved = resolveShikiGrammar(sources, lang);
+    if (sources && resolved) {
+      void acquireMappedShikiHighlighter(sources, resolved.key, resolved.source, () => this.isConnected).catch(() => {});
       return;
     }
     void loadShikiHighlighter()
@@ -448,15 +443,11 @@ export class LyraMarkdown extends MarkdownRuntimeBase {
     languages: Readonly<Record<string, ShikiLanguageInput>> | undefined,
     isCurrent: () => boolean
   ): Promise<MarkdownHighlightAttempt> {
-    const normalizedLang = normalizeShikiLanguage(pending.lang);
     const sources = combineShikiLanguageSources(languages, this.languageLoaders);
-    const source = sources
-      ? (Object.hasOwn(sources, normalizedLang) ? sources[normalizedLang] : undefined)
-        ?? (Object.hasOwn(sources, pending.lang) ? sources[pending.lang] : undefined)
-      : undefined;
+    const resolved = resolveShikiGrammar(sources, pending.lang);
     let highlighter: ShikiHighlighter | null | undefined;
-    if (sources && source) {
-      highlighter = await acquireMappedShikiHighlighter(sources, normalizedLang, source, isCurrent);
+    if (sources && resolved) {
+      highlighter = await acquireMappedShikiHighlighter(sources, resolved.key, resolved.source, isCurrent);
     } else {
       const base = await loadShikiHighlighter();
       if (!isCurrent()) return undefined;
@@ -467,7 +458,7 @@ export class LyraMarkdown extends MarkdownRuntimeBase {
     }
     if (!isCurrent()) return undefined;
     return highlighter
-      ? tokenizeMarkdownHighlight(highlighter, pending)
+      ? tokenizeMarkdownHighlight(highlighter, pending, resolved?.key)
       : highlighter;
   }
 }

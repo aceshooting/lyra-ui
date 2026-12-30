@@ -7,25 +7,13 @@ import { collectionTruncationWarningKey } from '../../../internal/collection-sna
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { CATALOG, trigger, input, rows, previewButton, listbox, DisabledProbe } from '../../../../test/voice-picker-fixtures.js';
 import { OBJECT_CATALOG, PREVIEW_CATALOG, stubMediaPlay } from '../../../../test/voice-picker-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 
 // A press that fails mid-test must not leave the pointer down or hovering for the next test.
 afterEach(() => resetMouse());
 
 // Fixtures below hand over hostile catalog rows on purpose; the one-time truncation diagnostic is expected.
 expectDevWarning(collectionTruncationWarningKey('lr-voice-picker', 'catalog'));
-
-/** Polls until `read()` satisfies `until`, or throws once `timeoutMs` elapses -- same idiom as
- *  internal/positioner.test.ts's/lr-menu's identical helper, for waiting out place()'s async
- *  computePosition. */
-async function waitFor<T>(read: () => T, until: (v: T) => boolean, timeoutMs = 2000): Promise<T> {
-  const start = performance.now();
-  for (;;) {
-    const value = read();
-    if (until(value)) return value;
-    if (performance.now() - start > timeoutMs) throw new Error(`waitFor timed out after ${timeoutMs}ms`);
-    await new Promise((r) => requestAnimationFrame(() => r(null)));
-  }
-}
 
 it('retires the playing voice before catalog replacement changes the rendered candidate', async () => {
   const restore = stubMediaPlay(() => Promise.resolve());

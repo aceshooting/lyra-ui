@@ -119,8 +119,15 @@ test('Actor rejects and drains pending requests on worker error and remove() whi
     },
     ErrorEvent: FakeErrorEvent,
     AbortError: FakeAbortError,
-    serialize: (v) => v,
-    deserialize: (v) => v,
+    serialize(value) {
+      if (value === 'bad request') throw new Error('Request encoding failed');
+      if (value instanceof Error && typeof value.detail === 'function') throw new Error('Error encoding failed');
+      return value;
+    },
+    deserialize(value) {
+      if (value === 'bad data') throw new Error('Message decoding failed');
+      return value;
+    },
     ThrottledInvoker: class { trigger() {} remove() {} },
     location: { origin: 'https://app.example.com' },
     self: {},
@@ -132,6 +139,57 @@ test('Actor rejects and drains pending requests on worker error and remove() whi
     target.postMessage = () => {};
     return target;
   }
+
+  // A codec failure must settle the request and its listener, including before the first post.
+  const worker = makeWorker(), messages = [];
+  worker.postMessage = message => messages.push(message);
+  const actor = new Actor(worker, 'map');
+  const controller = new AbortController();
+  await assert.rejects(actor.sendAsync({ type: 'PF', data: 'bad request' }, controller), /Request encoding failed/);
+  assert.equal(messages.length, 0);
+  assert.equal(Object.keys(actor.resolveRejects).length, 0);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  for (const field of ['data', 'error']) {
+    const reply = actor.sendAsync({ type: 'PF', data: {} }, controller);
+    const rejected = assert.rejects(reply, /Message decoding failed/);
+    await actor.processTask(messages.at(-1).id, { type: '<response>', [field]: 'bad data' });
+    await rejected;
+    assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  }
+  actor.registerMessageHandler('PF', () => assert.fail('Undecodable requests must skip the handler'));
+  await actor.processTask('inbound', { type: 'PF', data: 'bad data' });
+  assert.equal(messages.at(-1).id, 'inbound');
+  assert.match(messages.at(-1).error.message, /Message decoding failed/);
+
+  // An error can fail in the codec or later in structured cloning at postMessage.
+  worker.postMessage = (message, options) => messages.push(structuredClone(message, options));
+  for (const failure of [
+    new TypeError('Invalid tile', { cause: () => {} }),
+    Object.assign(new Error('Invalid layer'), { detail: () => {} })
+  ]) {
+    actor.registerMessageHandler('PF', () => { throw failure; });
+    const pending = actor.sendAsync({ type: 'PF', data: {} }, controller);
+    const request = messages.at(-1);
+    assert.equal(getEventListeners(controller.signal, 'abort').length, 1);
+    await actor.processTask(request.id, request);
+    const response = messages.at(-1);
+    assert.equal(response.type, '<response>');
+    assert.equal(response.id, request.id);
+    assert.equal(response.error.cause, undefined);
+    assert.equal(Object.keys(actor.abortControllers).length, 0);
+    const rejected = assert.rejects(pending, { name: failure.name, message: failure.message });
+    await actor.processTask(response.id, response);
+    await rejected;
+    assert.equal(Object.keys(actor.resolveRejects).length, 0);
+    assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  }
+  actor.registerMessageHandler('PF', () => 'ok');
+  const followup = actor.sendAsync({ type: 'PF', data: {} }, controller);
+  await actor.processTask(messages.at(-1).id, messages.at(-1));
+  await actor.processTask(messages.at(-1).id, messages.at(-1));
+  assert.equal(await followup, 'ok');
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  actor.remove();
 
   // Case 1: worker error event rejects pending RPCs and cleans up AbortSignal listeners.
   const worker1 = makeWorker();

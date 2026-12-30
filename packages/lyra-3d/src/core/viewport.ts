@@ -21,7 +21,7 @@ import {
   type Lyra3dOrbitCamera,
 } from './orbit.js';
 import { Lyra3dIdPicker } from './picking.js';
-import { CLICK_SLOP, createShownItem, placeHit } from './shown-item.js';
+import { createShownItem, placeHit, withinClickSlop } from './shown-item.js';
 import { guardContextEpoch } from './context-epoch.js';
 import { resolveLyra3dStyle, type Lyra3dRgba, type ResolvedLyra3dStyle } from './style.js';
 import type { Lyra3dGlow } from './glow.js';
@@ -495,7 +495,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     const local = (event: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
       const { scaleX, scaleY } = clientLayoutScale(rect, cell);
-      return { x: (event.clientX - rect.left) * scaleX, y: (event.clientY - rect.top) * scaleY };
+      return { x: (event.clientX - rect.left) * scaleX, y: (event.clientY - rect.top) * scaleY, scaleX, scaleY };
     };
     const modifiers = (event: MouseEvent, double: boolean): Lyra3dPickModifiers => ({
       shift: event.shiftKey,
@@ -507,7 +507,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       if (disposed || cell.lost || cell.gesture || (event.button !== 0 && event.button !== 1 && event.button !== 2)) return;
       const pan = event.shiftKey || event.button !== 0 || application?.primaryPan?.() === true;
       if (disposed || cell.lost) return;
-      const { scaleX, scaleY } = pan ? clientLayoutScale(canvas.getBoundingClientRect(), cell) : { scaleX: 1, scaleY: 1 };
+      const point = pan || application?.pickAt !== null ? local(event) : undefined;
       if (disposed || cell.lost || cell.gesture) return;
       cell.gesture = {
         id: event.pointerId,
@@ -517,15 +517,12 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         y: event.clientY,
         moved: false,
         pan,
-        scaleX,
-        scaleY,
+        scaleX: point?.scaleX ?? 1,
+        scaleY: point?.scaleY ?? 1,
       };
       suppressContextMenu = event.button === 2;
       // A touch has no move before it.
-      if (application?.pickAt !== null) {
-        const point = local(event);
-        pressAt(point.x, point.y);
-      }
+      if (point && application?.pickAt !== null) pressAt(point.x, point.y);
       try {
         canvas.setPointerCapture(event.pointerId);
       } catch {
@@ -545,7 +542,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         return;
       }
       if (cell.gesture.id !== event.pointerId) return;
-      cell.gesture.moved ||= Math.hypot(event.clientX - cell.gesture.startX, event.clientY - cell.gesture.startY) > CLICK_SLOP;
+      cell.gesture.moved ||= !withinClickSlop(event, cell.gesture);
       const dx = event.clientX - cell.gesture.x, dy = event.clientY - cell.gesture.y;
       cell.gesture.x = event.clientX;
       cell.gesture.y = event.clientY;
@@ -561,10 +558,9 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       } catch {
         // Already released.
       }
-      if (!disposed && !cell.lost && activate && event.button === 0 && !current.moved && application?.pickAt !== null) {
+      if (!disposed && !cell.lost && activate && event.button === 0 && !current.moved && application?.pickAt !== null && withinClickSlop(event, current)) {
         const point = local(event);
-        const withinSlop = Math.hypot(event.clientX - current.startX, event.clientY - current.startY) <= CLICK_SLOP;
-        const item = clickedItem(point.x, point.y, withinSlop ? press : undefined);
+        const item = clickedItem(point.x, point.y, press);
         if (item !== undefined && !disposed && !cell.lost) application?.pick(item, modifiers(event, false));
       }
     };

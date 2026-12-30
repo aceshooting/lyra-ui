@@ -27,6 +27,12 @@ test('serializeTsv and parseTsv round-trip quotes, tabs, newlines and escaped te
   assert.match(serializeHtmlTable([['<a>', 'x\ny']]), /^<table><tbody><tr><td>&lt;a&gt;<\/td><td>x<br>y<\/td><\/tr><\/tbody><\/table>$/);
 });
 
+test('plain text keeps a final blank cell when copied to another workbook', () => {
+  for (const rows of [[['']], [['1'], ['']], [['1'], [''], ['']], [['1', '']]]) {
+    assert.deepEqual(parseTsv(serializeTsv(rows)), { rows, tooMany: false });
+  }
+});
+
 test('copyTextForCell keeps numbers unformatted, escapes text formulas and hides protected formulas', () => {
   assert.equal(copyTextForCell(null), '');
   assert.equal(copyTextForCell(cell({ kind: 'number', value: 1234.5, display: '1,234.50 EUR', editText: '1234.5', numeric: true })), '1234.5');

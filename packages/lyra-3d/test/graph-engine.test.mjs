@@ -152,6 +152,13 @@ test('a press goes on when the graph is replaced before it ends, but no longer d
     Object.assign(event, { pointerId: 1, button: 0, isPrimary: true, clientX: start.x + dx, clientY: start.y, shiftKey: false, ctrlKey: false, metaKey: false });
     viewport.canvas.dispatchEvent(event);
   };
+  let reads = 0;
+  canvas.getBoundingClientRect = () => { reads++; return { left: 0, top: 0 }; };
+  pointer('pointerdown'); pointer('pointerup', 20);
+  assert.deepEqual(picks, [], 'a distant release without a move is not a click');
+  assert.equal(reads, 1, 'one measurement supplies both the pick and the drag scale');
+  pointer('pointerdown'); replace(); pointer('pointerup', 20);
+  assert.deepEqual(picks, [], 'the tolerance still applies after replacement');
   pointer('pointerdown'); replace(); pointer('lostpointercapture'); replace(); pointer('pointerup');
   assert.deepEqual(picks.splice(0), [0]);
   pointer('pointerdown'); replace(); item = 1; pointer('pointerup');

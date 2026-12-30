@@ -28,6 +28,22 @@ describe('formControlSupportingState', () => {
     expect(formControlSupportingState({ ...base, presence: presence('help-text', 'hint'), helpTextSlot: false }).hasHint).to.equal(true);
     expect(formControlSupportingState({ ...base, helpText: 'Help', helpTextSlot: false }).hasHint).to.equal(true);
   });
+
+  it('keeps hasError mounted for unresolved server slots while reporting hasResolvedError only for real errors', () => {
+    expect(formControlSupportingState({ idPrefix: 'p', presence: presence('error') }).hasResolvedError).to.equal(true);
+    const unresolved = { has: () => true, hasResolved: () => false };
+    expect(formControlSupportingState({ idPrefix: 'p', presence: unresolved })).to.deep.include({
+      hasError: true, hasResolvedError: false, describedBy: 'p-error p-hint',
+    });
+    expect(formControlSupportingState({ idPrefix: 'p', presence: unresolved, errorText: 'Required' })).to.deep.include({
+      hasError: true, hasResolvedError: true,
+    });
+    const resolvedError = { has: (name: string) => name === 'error', hasResolved: (name: string) => name === 'error' };
+    expect(formControlSupportingState({ idPrefix: 'p', presence: resolvedError }).hasResolvedError).to.equal(true);
+    const resolvedAlias = { has: (name: string) => name === 'error-text', hasResolved: (name: string) => name === 'error-text' };
+    expect(formControlSupportingState({ idPrefix: 'p', presence: resolvedAlias, errorTextSlot: false }).hasResolvedError).to.equal(false);
+    expect(formControlSupportingState({ idPrefix: 'p', presence: resolvedAlias, errorTextSlot: true }).hasResolvedError).to.equal(true);
+  });
 });
 
 describe('FormControlController.reportValidity', () => {

@@ -71,6 +71,40 @@ describe('source-picker selection request', () => {
     expect(events).to.deep.equal(['lr-selection-change-request', 'lr-selection-change']);
   });
 
+  it('ignores a row that moved under a collapsed folder during a refresh', async () => {
+    const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources}></lr-source-picker>`);
+    const item = row(el, 'doc2');
+    let requests = 0;
+    el.addEventListener('lr-selection-change-request', () => { requests++; });
+    el.sources = [{ id: 'group', label: 'Files', children: sources }];
+    item.click();
+    await el.updateComplete;
+    expect(requests).to.equal(0);
+    expect(el.selectedSourceIds).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelectorAll('[role="treeitem"]')).to.have.length(1);
+  });
+
+  it('keeps a row click when the refreshed folder contains the same leaves', async () => {
+    const folder = (children: LyraSourceEntry[]) => [{ id: 'group', label: 'Files', children }];
+    const el = await fixture<LyraSourcePicker>(html`
+      <lr-source-picker .sources=${folder(sources.slice(0, 2))}></lr-source-picker>
+    `);
+    const item = el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!;
+    const requests: string[][] = [];
+    el.addEventListener('lr-selection-change-request', event => requests.push([...event.detail.selectedSourceIds]));
+
+    el.sources = folder(sources.slice(1));
+    item.click();
+    await el.updateComplete;
+    expect(requests, 'a stale row must not select newly added leaves').to.deep.equal([]);
+
+    el.sources = folder(sources.slice(1).reverse());
+    item.click();
+    await el.updateComplete;
+    expect(requests).to.deep.equal([['doc3', 'doc2']]);
+    expect(el.selectedSourceIds).to.deep.equal(['doc3', 'doc2']);
+  });
+
   it('checks the leaves of a refreshed folder before applying a keyboard toggle', async () => {
     const folder = (children: LyraSourceEntry[]) => [{ id: 'group', label: 'Files', children }];
     const el = await fixture<LyraSourcePicker>(html`

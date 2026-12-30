@@ -1,43 +1,6 @@
-import { finiteCount } from '../../../internal/numbers.js';
-import { isRuntimeArray } from '../../../internal/object-guards.js';
-import type { LyraVirtualListGroup, LyraVirtualListIndexedSource, LyraVirtualListSource } from './virtual-list-types.js';
-
-// Guards caller-owned indexed sources and compares group input.
-
-/** Structural (not referential) equality for `groups` -- the shared collection-ownership
- *  boundary always clones every assignment into a fresh frozen array/objects (see
- *  `snapshotPublicCollection`), so a plain `!==` `hasChanged` treats a composing parent's
- *  fresh-but-content-identical re-render (a common, otherwise-harmless Lit rebinding pattern) as
- *  a real groups change, discarding every measured sticky/group-marker height for no reason.
- *  `LyraVirtualListGroup`'s shape is small and entirely primitive fields, so a shallow
- *  per-entry compare is cheap relative to the O(n) recompute + measurement-cache loss it avoids. */
-export function virtualListGroupsChanged(
-  value: unknown,
-  oldValue: unknown
-): boolean {
-  if (value === oldValue) return false;
-  if (value == null || oldValue == null) return true;
-  // A non-array, a hole or a non-object entry has no fields to compare; treat it as a change and
-  // let the normalizer ignore it, rather than throwing out of a property setter.
-  if (!isRuntimeArray(value) || !isRuntimeArray(oldValue)) return true;
-  try {
-    if (value.length !== oldValue.length) return true;
-    for (let index = 0; index < value.length; index += 1) {
-      const a: unknown = value[index];
-      const b: unknown = oldValue[index];
-      if (a === b && (Object.hasOwn(value, index) === Object.hasOwn(oldValue, index))) continue;
-      if (!isGroupRecord(a) || !isGroupRecord(b)) return true;
-      if (a.key !== b.key || a.label !== b.label || a.startIndex !== b.startIndex) return true;
-    }
-  } catch {
-    return true;
-  }
-  return false;
-}
-
-function isGroupRecord(value: unknown): value is LyraVirtualListGroup {
-  return typeof value === 'object' && value !== null;
-}
+import type { LyraVirtualListIndexedSource } from '../data-sources.js';
+import { finiteCount } from './numbers.js';
+import { isRuntimeArray } from './object-guards.js';
 
 export const EMPTY_ITEMS: readonly never[] = Object.freeze([]);
 
@@ -102,7 +65,7 @@ function guardedIndexedSource(source: object): LyraVirtualListIndexedSource<unkn
 
 /** Resolves the raw `source ?? items` value to a renderable collection: arrays pass through, any
  *  other object becomes its guarded indexed view, and `null`/primitives become an empty list. */
-export function resolveVirtualListSource(value: unknown): LyraVirtualListSource<unknown> {
+export function resolveVirtualListSource(value: unknown): readonly unknown[] | LyraVirtualListIndexedSource {
   if (isRuntimeArray(value)) return value;
   if ((typeof value === 'object' && value !== null) || typeof value === 'function') {
     return guardedIndexedSource(value);

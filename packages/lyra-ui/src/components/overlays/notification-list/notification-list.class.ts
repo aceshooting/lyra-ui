@@ -98,7 +98,6 @@ interface ProjectedNotification {
 interface NotificationProjectionCache {
   readonly rows: readonly LyraNotificationListItem[];
   readonly baseUri: string;
-  readonly limit: number;
   readonly visible: readonly ProjectedNotification[];
   readonly anyAvatar: boolean;
   readonly truncated: boolean;
@@ -202,12 +201,14 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   private projectedRows(): NotificationProjectionCache {
     const rows = this.rows;
     const baseUri = this.ownerDocument?.baseURI ?? '';
-    const cached = this.projectionCache;
-    if (cached && cached.rows === rows && cached.baseUri === baseUri && cached.limit === this.renderLimit) return cached;
     const count = Math.min(rows.length, this.renderLimit);
-    const visible = new Array<ProjectedNotification>(count);
-    let anyAvatar = false;
-    for (let index = 0; index < count; index += 1) {
+    const previous = this.projectionCache;
+    const cached = previous?.rows === rows && previous.baseUri === baseUri ? previous : undefined;
+    if (cached?.visible.length === count) return cached;
+    // The limit only grows, so with the same input we can keep every already-projected row.
+    const visible = cached?.visible.slice() ?? [];
+    let anyAvatar = cached?.anyAvatar ?? false;
+    for (let index = visible.length; index < count; index += 1) {
       const item = rows[index]!;
       const avatarSrc = safeMediaSrcFor(this, item.avatarSrc);
       const iconName = normalizeLabel(item.iconName);
@@ -217,7 +218,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
       const source = item.createdAt;
       const epoch = source && typeof source === 'object' ? getCollectionDateTime(source) : source;
       const dateMs = epoch == null ? undefined : resolveDateSource(epoch)?.getTime();
-      visible[index] = {
+      visible.push({
         item,
         href: safeLinkHref(item.href),
         avatarSrc,
@@ -225,10 +226,10 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
         avatarInitials,
         hasAvatar,
         dateMs,
-      };
+      });
     }
     const next: NotificationProjectionCache = {
-      rows, baseUri, limit: this.renderLimit, visible, anyAvatar, truncated: count < rows.length,
+      rows, baseUri, visible, anyAvatar, truncated: count < rows.length,
     };
     this.projectionCache = next;
     return next;
@@ -242,7 +243,6 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.renderRoot) return;
-    if (this.rows.length > 0) ensureLazyChildren(this, 'notification-list', true);
     const heading = this.renderRoot.querySelector<HTMLElement>('[part="label"]');
     if (changed.has('items')) this.repairItemFocus(heading);
     // Switching a mode, or a row between link and button, replaces the focused control.
@@ -415,7 +415,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
         aria-label=${name ?? nothing}>
         <div part="header">
           <span id="notification-label" part="label" tabindex="-1">${label}</span>
-          ${this.unreadCount && !this.withoutReadActions ? html`
+          ${!this.withoutReadActions && this.unreadCount ? html`
             <lr-button data-read-all size="s" appearance="plain" .locale=${locale} .strings=${this.strings}
               @click=${() => this.requestRead()} wrap>${this.localize('notificationListMarkAllRead')}</lr-button>` : nothing}
         </div>

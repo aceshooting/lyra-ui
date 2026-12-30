@@ -188,14 +188,7 @@ export const styles: CSSResultGroup = [
     flex: 0 0 auto;
   }
 
-  ${iconActionStyles("[part='edit-button']")}
-  ${iconActionStyles("[part='submit-button']")}
-  ${iconActionStyles("[part='cancel-button']")}
-  [part='edit-button'],
-  [part='submit-button'],
-  [part='cancel-button'] {
-    transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
-  }
+  ${iconActionStyles(":is([part='edit-button'], [part='submit-button'], [part='cancel-button'])")}
 
   [part='form-control'],
   [part='form-control-label'],

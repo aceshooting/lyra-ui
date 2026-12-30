@@ -1502,17 +1502,18 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       : {};
     const hasLabel = this.hasLabelSlot || Boolean(normalizeLabel(this.label));
     const supporting = {
-      presence: { has: (name: string) => name !== 'help-text' && this.slotPresence.has(name) },
+      presence: this.slotPresence,
+      helpTextSlot: false,
       idPrefix: 'textarea',
       hint: this.hint,
       errorText: this.errorText,
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
     const hasDiagnostics = this._diagnostics.length > 0;
     const textareaDescribedBy = [describedBy, hasDiagnostics ? 'code-editor-diagnostics' : ''].filter(Boolean).join(' ');
     const label = hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('codeEditorLabel'));
     const invalid =
-      hasError ||
+      hasResolvedError ||
       // Read both live properties and ElementInternals.willValidate so platform barring agrees with data-invalid.
       (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid);
     return html`<div part="form-control">

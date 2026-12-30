@@ -76,3 +76,45 @@ test('two nodes share a call when only the order of their parameters differs', a
   assert.deepEqual(asked, [{ a: 1, b: { x: 1, y: 2 } }, { a: 1, b: { x: 2, y: 1 } }]);
   assert.equal(runs.get('one')?.call, runs.get('two')?.call);
 });
+
+test('swapping panels keeps pending and ready calls for the same arguments', async () => {
+  const calls: AbortSignal[] = [];
+  let finish!: (value: number) => void;
+  const pending = new Promise<number>(resolve => { finish = resolve; });
+  const runs = new QueryRuns(() => limits, () => {});
+  const show = (a: string, b: string): void => runs.sync(view({
+    a: { name: 'sales', params: { region: a } },
+    b: { name: 'sales', params: { region: b } },
+  }), {}, catalog, limits, ({ signal, nodeId }) => {
+    calls.push(signal);
+    return nodeId === 'a' ? 1 : pending;
+  });
+  show('eu', 'us');
+  await new Promise(resolve => { setImmediate(resolve); });
+  show('us', 'eu');
+  assert.equal(runs.get('b')?.value, 1, 'the ready result moves immediately');
+  finish(2);
+  await new Promise(resolve => { setImmediate(resolve); });
+  assert.equal(runs.get('a')?.value, 2, 'the original pending call reaches its new panel');
+  assert.deepEqual(calls.map(signal => signal.aborted), [false, false]);
+  runs.stop();
+  assert.deepEqual(calls.map(signal => signal.aborted), [true, true]);
+});
+
+test('ending a query skips queued providers and admission of late results', async () => {
+  const work: string[] = [];
+  const runs = new QueryRuns(() => { work.push('admit'); return limits; }, () => work.push('settled'));
+  const show = (): void => runs.sync(view({ a: { name: 'sales' } }), {}, catalog, limits, () => {
+    work.push('provide');
+    return { total: 1 };
+  });
+  show();
+  runs.stop();
+  await new Promise(resolve => { setImmediate(resolve); });
+  assert.deepEqual(work, []);
+  show();
+  await Promise.resolve();
+  runs.stop();
+  await new Promise(resolve => { setImmediate(resolve); });
+  assert.deepEqual(work, ['provide']);
+});

@@ -405,9 +405,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     const normalized = Boolean(next);
     if (this.openRequest.coalesce(normalized)) return;
     if (normalized === this._open) return;
-    // Before the first render this is the initial markup/property state, not a transition:
-    // `<lr-dialog open>` and confirm.ts's `dialog.open = true` before mounting both land here.
-    if (!this.hasUpdated) {
+    // Initial state is silent until a show or close starts a transition that this write must supersede.
+    if (!this.hasUpdated && !this.transitionCompletion) {
       this.applyOpenState(normalized);
       return;
     }

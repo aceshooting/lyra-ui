@@ -967,7 +967,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
       errorText: this.errorText,
       withHint: this.withHint,
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
     const rows = this.availableCountries;
     const country = this.country;
     const current = rows.find((row) => row.code === country);
@@ -1035,7 +1035,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
               autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
               aria-label=${this.effectivePhoneLabel(hasNamedLabel)}
               aria-describedby=${describedBy || nothing}
-              aria-invalid=${hasError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+              aria-invalid=${hasResolvedError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
               ?required=${this.required}
               ?disabled=${this.effectiveDisabled}
               ?readonly=${this.readonly}

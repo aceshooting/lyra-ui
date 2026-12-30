@@ -188,19 +188,14 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: 
     try {
       iterator = o.connector.stream(req, o.signal)[Symbol.asyncIterator]();
       for (;;) {
-        const next = await orAborted(Promise.resolve().then(() => iterator!.next()), o.signal);
-        if (!next) {
-          invokeSafe(() => iterator!.return?.());
-          throw new TurnError('aborted');
-        }
+        if (o.signal.aborted) throw new TurnError('aborted');
+        const next = await orAborted(Promise.resolve(iterator.next()), o.signal);
+        if (!next) throw new TurnError('aborted');
         if (next.done) break;
         const event = next.value;
         if (!seen) running.usage = { estimated: true };
         seen = true;
-        if (o.signal.aborted) {
-          invokeSafe(() => iterator!.return?.());
-          throw new TurnError('aborted');
-        }
+        if (o.signal.aborted) throw new TurnError('aborted');
         if (event.type === 'text-delta') {
           if (!event.text) continue;
           const last = round.parts.at(-1);
@@ -226,6 +221,8 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: 
         }
       }
     } catch (error) {
+      // A listener can throw while the provider is suspended at a yield.
+      invokeSafe(() => iterator?.return?.());
       if (!seen && attempt === 0 && !o.signal.aborted && error instanceof LiveProviderError && error.code === 'network') continue;
       throw error;
     }
@@ -249,7 +246,20 @@ const rejected = (output: string): LiveToolResult => ({ output, isError: true })
 async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>): Promise<LiveMessage> {
   const byName = new Map<string, LiveTool>();
   for (const t of o.tools) if (!byName.has(t.name)) byName.set(t.name, t);
+  // A listener can end the turn while siblings are running or waiting for approval.
+  const failed = calls.length > 1 ? new AbortController() : undefined;
+  const signal = failed ? AbortSignal.any([o.signal, failed.signal]) : o.signal;
+  const notify = (event: LiveWireEvent, result?: LiveToolResult): void => {
+    try {
+      if (result && !result.isError && event.type === 'tool') o.onToolOutput?.(event.id, result.output);
+      emit(o, event);
+    } catch (error) {
+      failed?.abort();
+      throw error;
+    }
+  };
   const outcomes = await Promise.all(calls.map(async (call, index): Promise<LiveToolResult> => {
+    if (failed?.signal.aborted) return rejected('tool aborted');
     const started = Date.now();
     const tool = byName.get(call.name);
     // The running event precedes validation. Its listener must not edit a pending call.
@@ -262,8 +272,8 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
         input = undefined;
       }
     }
-    emit(o, { type: 'tool', id: call.id, name: call.name, state: 'running', input });
-    let result: LiveToolResult;
+    notify({ type: 'tool', id: call.id, name: call.name, state: 'running', input });
+    let result: LiveToolResult | undefined;
     if (index >= limits.maxToolCallsPerRound) result = rejected('too many tool calls');
     else if (!tool) result = rejected(`unknown tool: ${cutText(call.name, MAX_NAME_ECHO)}`);
     // Connectors pass a tool input whose JSON did not parse through as the raw string.
@@ -274,45 +284,38 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
       if (checked && 'refused' in checked) {
         result = checked.refused;
       } else {
-        let allowed = true;
         if (checked && toolRequiresApproval(tool, checked.shown)) {
-          emit(o, { type: 'approval-request', callId: call.id, name: call.name, args: checked.shown });
+          notify({ type: 'approval-request', callId: call.id, name: call.name, args: checked.shown });
           let approved = false;
-          if (o.approveTool && !o.signal.aborted) {
+          if (o.approveTool && !signal.aborted) {
             try {
               const args = structuredClone(checked.value);
-              const decision = await orAborted(Promise.resolve(o.approveTool({ callId: call.id, name: call.name, args }, o.signal)), o.signal);
-              approved = !o.signal.aborted && decision === true;
+              const decision = await orAborted(Promise.resolve(o.approveTool({ callId: call.id, name: call.name, args }, signal)), signal);
+              approved = !signal.aborted && decision === true;
             } catch {
               approved = false;
             }
           }
-          if (o.signal.aborted) {
-            allowed = false;
+          if (signal.aborted) {
             result = rejected('tool aborted');
           } else {
-            emit(o, { type: 'approval-decision', callId: call.id, approved });
-            if (!approved) {
-              allowed = false;
-              result = rejected('tool call denied by user');
-            }
+            notify({ type: 'approval-decision', callId: call.id, approved });
+            if (!approved) result = rejected('tool call denied by user');
           }
         }
-        if (allowed) {
-          emit(o, { type: 'status', tool: call.name });
-          const context = { signal: o.signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
+        if (!result) {
+          notify({ type: 'status', tool: call.name });
+          const context = { signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
           const ran = checked
             ? (await runAdmittedTool(tool, checked.value, context, limits.toolTimeoutMs, onError)).result
             : await runTool(tool, call.input, context, limits.toolTimeoutMs, onError);
           result = fitToolOutput(ran, limits.maxToolOutputBytes, onError);
-        } else {
-          result = result!;
         }
       }
     }
-    if (!result.isError) o.onToolOutput?.(call.id, result.output);
+    if (failed?.signal.aborted) return rejected('tool aborted');
     const summary = result.isError && typeof result.output === 'string' ? { summary: cutText(result.output, MAX_SUMMARY_LENGTH) } : {};
-    emit(o, { type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });
+    notify({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started }, result);
     return result;
   }));
   return {

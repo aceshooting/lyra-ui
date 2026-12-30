@@ -224,6 +224,23 @@ describe('lr-embedding-explorer engine and columns', () => {
     expect(creates).to.equal(1);
     expect((el as unknown as { renderer: { ready: boolean } }).renderer.ready).to.equal(false);
   });
+  it('ignores a WebGL list row as soon as its ordinary points are replaced', async () => {
+    const el = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer
+      engine="webgl" .points=${[{ id: 'old', x: 1, y: 1 }]}
+    ></lr-embedding-explorer>`);
+    const row = (id: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="row"][data-id="${id}"]`);
+    await waitUntil(() => !!row('old'));
+    const selected: string[] = [];
+    el.addEventListener('lr-point-select', event => selected.push(event.detail.id));
+    el.points = [{ id: 'new', x: 2, y: 2 }];
+    row('old')!.click();
+    row('old')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(selected).to.deep.equal([]);
+    await waitUntil(() => !!row('new'));
+    row('new')!.click();
+    expect(selected).to.deep.equal(['new']);
+  });
+
   it('uses all ordinary admitted points in WebGL and supports optional z without mutating coordinates', async () => {
     const points = Array.from({ length: 1201 }, (_, index) => ({ id: `ordinary-${index}`, x: index, y: -index }));
     const el = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer engine="webgl" .points=${points}></lr-embedding-explorer>`);

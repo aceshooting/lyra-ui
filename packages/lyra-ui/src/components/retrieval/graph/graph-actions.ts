@@ -1,3 +1,4 @@
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import type { LyraGraphCommunity } from './graph-model.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
 import { createLazySurfaceProxy } from './graph-lazy-proxy.js';
@@ -110,21 +111,16 @@ export class GraphActions {
       );
       return;
     }
-    const selectedNodeIds = canonicalIdentityList(this.host.selectedNodeIds);
-    const selectedLinkIds = canonicalIdentityList(this.host.selectedEdgeIds);
-    const nodeIds =
-      kind === 'node'
-        ? selected
-          ? selectedNodeIds.filter((x) => x !== id)
-          : [...selectedNodeIds, id]
-        : selectedNodeIds;
-    const linkIds =
-      kind === 'link'
-        ? selected
-          ? selectedLinkIds.filter((x) => x !== id)
-          : [...selectedLinkIds, id]
-        : selectedLinkIds;
-    this.messages.emit('lr-selection-change', { selectedNodeIds: nodeIds, selectedEdgeIds: linkIds });
+    const nodes = canonicalIdentityList(this.host.selectedNodeIds);
+    const edges = canonicalIdentityList(this.host.selectedEdgeIds);
+    const ids = kind === 'node' ? nodes : edges;
+    // An oversized list would invalidate the entire immutable event detail.
+    if (!selected && ids.length >= PUBLIC_COLLECTION_ENTRY_LIMIT) return;
+    const next = selected ? ids.filter((entry) => entry !== id) : [...ids, id];
+    this.messages.emit('lr-selection-change', {
+      selectedNodeIds: kind === 'node' ? next : nodes,
+      selectedEdgeIds: kind === 'link' ? next : edges,
+    });
   }
 
   clearSelection(): void {

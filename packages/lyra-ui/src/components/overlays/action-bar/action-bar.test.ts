@@ -1115,11 +1115,15 @@ it('reports no clear when an lr-close listener moved the bar to another document
   expect([el.clear(), clears]).to.deep.equal([false, 0]);
 });
 
-it('emits lr-after-show while an animation that never ends decorates the toolbar', async () => {
-  for (const decoration of ['infinite', 'paused']) {
+it('emits lr-after-show while other animations decorate the action bar', async () => {
+  for (const [part, decoration] of [
+    ['toolbar', '1s linear infinite'],
+    ['toolbar', '1s linear paused'],
+    ['count', '30s linear'],
+  ]) {
     const root = await fixture<HTMLElement>(html`<div>
       <style>
-        lr-action-bar::part(toolbar) { animation: lr-action-bar-test-loop 1s linear ${decoration}; }
+        lr-action-bar::part(${part}) { animation: lr-action-bar-test-loop ${decoration}; }
         @keyframes lr-action-bar-test-loop { to { opacity: 0.9; } }
       </style>
       <lr-action-bar count="1"><button type="button">Archive</button></lr-action-bar>
@@ -1129,5 +1133,6 @@ it('emits lr-after-show while an animation that never ends decorates the toolbar
     el.addEventListener('lr-after-show', () => { shown = true; });
     el.open = true;
     await waitUntil(() => shown, `lr-after-show never came (${decoration})`);
+    expect(el.shadowRoot!.querySelector(`[part="${part}"]`)!.getAnimations().length).to.equal(1);
   }
 });

@@ -84,6 +84,7 @@ describe('lr-live-chat activity', () => {
 
   it('names what happens now and lists the steps with their result and time', async () => {
     const { element, send } = await ask({ toolLabel: name => ({ search: 'Search the web', mail: 'Mail' })[name] });
+    await waitUntil(() => find(element, '[part~="activity-label"]') !== null, 'the waiting activity shows');
     expect(shown(element, '[part~="activity-label"]')).to.equal('Thinking…');
     const status = all(element, '[data-turn]')[1]!.shadowRoot!.querySelector<HTMLElement>('[part="status-text"]');
     expect(status?.getClientRects().length ?? 0).to.equal(0);

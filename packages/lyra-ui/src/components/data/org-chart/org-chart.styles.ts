@@ -180,23 +180,14 @@ export const styles = css`
     ${disabledControl}
   }
 
-  ${outlinedActionStyles("[part='zoom-reset']", {
-    hoverBackground: 'var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet))',
-    activeBackground: activeFill('var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet))').cssText,
-    extra: 'font-size: var(--lr-font-size-xs); font-variant-numeric: tabular-nums;',
-  })}
-
-  ${outlinedActionStyles("[part='expand-all']", {
+  ${outlinedActionStyles(":is([part='zoom-reset'], [part='expand-all'], [part='collapse-all'])", {
     hoverBackground: 'var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet))',
     activeBackground: activeFill('var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet))').cssText,
     extra: 'font-size: var(--lr-font-size-xs);',
   })}
-
-  ${outlinedActionStyles("[part='collapse-all']", {
-    hoverBackground: 'var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet))',
-    activeBackground: activeFill('var(--lr-org-chart-control-hover-bg, var(--lr-color-brand-quiet))').cssText,
-    extra: 'font-size: var(--lr-font-size-xs);',
-  })}
+  [part='zoom-reset'] {
+    font-variant-numeric: tabular-nums;
+  }
 
   [part='limit'] {
     ${noticeText}

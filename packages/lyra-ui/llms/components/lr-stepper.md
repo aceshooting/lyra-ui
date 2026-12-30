@@ -58,11 +58,13 @@ at once and the attribute is rewritten; removing the
 - `active: string = ''` (reflected) — `name` of the current step; the first step when unset or unmatched.
 - `linear: boolean = false` (reflected) — a step cannot be reached until every step before it is
   `completed`; later steps render locked (`next()`, `goTo()`, invokers and clicks all respect it).
-- `clickable: boolean = false` (reflected) — steps become buttons (one roving tab stop; Left/Right swap
-  under RTL, Up/Down while stacked, Home/End) and a click or Enter/Space jumps to the step. The wrapper is
-  then a `<nav>` landmark; otherwise a labelled `role="group"`. The tab stop and arrow keys skip a
-  `disabled`, locked or `inert` step, and focus moves to the tab stop when the focused step is
-  removed, hidden, disabled, locked or made inert.
+- `clickable: boolean = false` (reflected) — enables step buttons in a `<nav>` landmark. Otherwise the
+  wrapper is a labelled `role="group"`. Click or press Enter/Space to jump. Move focus with Left/Right
+  (reversed in RTL), Up/Down while stacked, or Home/End. The single tab stop and arrow keys skip
+  disabled, locked, inert and `aria-hidden="true"` steps. If the focused step disappears or becomes
+  unavailable, focus moves to the tab stop or temporarily to the navigation landmark if no button
+  can take focus. An `aria-hidden="true"` step keeps its number and remains reachable by `goTo()`
+  under the usual rules. Use `hidden` to omit it.
 - `orientation: 'horizontal' | 'vertical' | 'auto' = 'horizontal'` — `'auto'` rows the steps and stacks
   them when the stepper's measured inline size cannot give each step about 6em; it also works with
   `steps`. The live axis is `effectiveOrientation` / `data-effective-orientation`.

@@ -141,10 +141,10 @@ describe('lr-alert transition, role and teardown state', () => {
     expect([el.role, el.getAttribute('role')]).to.deep.equal(['alert', 'alert']);
   });
 
-  for (const decoration of ['infinite', 'paused']) it(`settles show() while a part has an animation that never ends (${decoration})`, async () => {
+  for (const decoration of ['1s linear infinite', '1s linear paused', '30s linear']) it(`settles show() while the message animates (${decoration})`, async () => {
     const wrapper = await fixture<HTMLElement>(html`<div>
       <style>
-        .looping::part(message) { animation: lr-alert-test-loop 1s linear ${decoration}; }
+        .looping::part(message) { animation: lr-alert-test-loop ${decoration}; }
         @keyframes lr-alert-test-loop { to { opacity: 0.9; } }
       </style>
       <lr-alert class="looping">Notice</lr-alert>
@@ -153,6 +153,7 @@ describe('lr-alert transition, role and teardown state', () => {
     let shown = false;
     void el.show().then(() => { shown = true; });
     await waitUntil(() => shown, 'show() never settled');
+    expect(el.shadowRoot!.querySelector('[part="message"]')!.getAnimations().length).to.equal(1);
   });
 
   it('keeps the countdown visible in forced colors', async () => {

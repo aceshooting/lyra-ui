@@ -473,9 +473,9 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
    *  shared dialog is closed. */
   @state() private reviewingEntryKey?: string;
   @state() private openedEntryIds = new Set<string>();
-  private projectedEntriesCache: CanonicalToolTimelineEntry[] = [];
-  private sortedEntriesCache: CanonicalToolTimelineEntry[] = [];
+  private sortedEntries: CanonicalToolTimelineEntry[] = [];
   private projectionTruncated = false;
+  private hasDisplacedRows = false;
   private canonicalSource?: readonly ToolTimelineEntry[];
   private readonly canonicalModels = new WeakMap<readonly ToolTimelineEntry[], Map<string, CanonicalToolTimelineEntry>>();
   private canonicalByKey = new Map<string, CanonicalToolTimelineEntry>();
@@ -524,7 +524,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
 
   private needsSurface(kind: ToolSurface): boolean {
     if (kind === 'approval') {
-      return this.projectedEntriesCache.some((entry) => this.entryStillNeedsApproval(entryIdentity(entry)));
+      return this.sortedEntries.some((entry) => this.entryStillNeedsApproval(entryIdentity(entry)));
     }
     // A replacement may already be visible to callers before the next render prunes old keys.
     for (const key of this.openedEntryIds) if (this.canonicalEntries().has(key)) return true;
@@ -601,24 +601,25 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!changed.has('entries')) return;
-    const previousReview = this.reviewingEntry;
-    this.rebuildProjection();
-    const projected = this.projectedEntriesCache;
-    if (projected.some(awaitsApproval)) this.ensureSurface('approval');
+    // A disclosure or review that closes can free a place for a newer call.
+    const reservationsChanged = changed.has('openedEntryIds') || changed.has('reviewingEntryKey');
+    if (!changed.has('entries') && !(this.hasDisplacedRows && reservationsChanged)) return;
+    const canonical = this.canonicalEntries();
+    if (changed.has('entries') && this.openedEntryIds.size) {
+      const opened = new Set([...this.openedEntryIds].filter((key) => canonical.has(key)));
+      if (opened.size !== this.openedEntryIds.size) this.openedEntryIds = opened;
+    }
+    let invalidated: CanonicalToolTimelineEntry | undefined;
+    if (this.reviewingEntryKey !== undefined && !awaitsApproval(canonical.get(this.reviewingEntryKey))) {
+      invalidated = this.reviewingEntry;
+      this.reviewingEntryKey = undefined;
+      this.reviewedArgs = undefined;
+    }
+    this.rebuildProjection(canonical);
+    if (this.sortedEntries.some(awaitsApproval)) this.ensureSurface('approval');
     // A failure ends with the approvals that needed the code: the next one tries again.
     else if (this.loadingSurfaces.get('approval') === 'failed') this.loadingSurfaces.delete('approval');
-    const identities = new Set(projected.map(entryIdentity));
-    if (this.reviewingEntryKey !== undefined) {
-      const still = projected.find((entry) => entryIdentity(entry) === this.reviewingEntryKey);
-      if (!awaitsApproval(still)) {
-        this.reviewingEntryKey = undefined;
-        this.reviewedArgs = undefined;
-        if (previousReview) this.emitReviewClose(previousReview, 'request-invalidated');
-      }
-    }
-    const opened = new Set([...this.openedEntryIds].filter((key) => identities.has(key)));
-    if (opened.size !== this.openedEntryIds.size) this.openedEntryIds = opened;
+    if (invalidated) this.emitReviewClose(invalidated, 'request-invalidated');
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -635,52 +636,34 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     this.previouslyTruncated = this.projectionTruncated;
   }
 
-  private rebuildProjection(): void {
-    const canonical = this.canonicalEntries();
-    const entries = [...canonical.values()];
-    let projected = entries.slice(-MAX_RENDERED_ENTRIES);
-    const projectedIndex = new Map(projected.map((entry, index) => [entryIdentity(entry), index]));
-    const reservedKeys = new Set(this.openedEntryIds);
-    if (this.reviewingEntryKey !== undefined) reservedKeys.add(this.reviewingEntryKey);
-    const displacedReserved = new Map<string, CanonicalToolTimelineEntry>();
-    for (const key of reservedKeys) {
-      const entry = canonical.get(key);
-      if (entry && !projectedIndex.has(key)) displacedReserved.set(key, entry);
-    }
-    let replacement = 0;
-    for (const [key, entry] of displacedReserved) {
-      while (replacement < projected.length && reservedKeys.has(entryIdentity(projected[replacement]!))) replacement++;
-      if (replacement === projected.length) break;
-      projectedIndex.delete(entryIdentity(projected[replacement]!));
-      projected[replacement] = entry;
-      projectedIndex.set(key, replacement);
-      replacement++;
-    }
-    if (displacedReserved.size > 0) {
-      // Entries with equal or no timestamps keep the input order, however they were opened.
-      const kept = new Set(projected);
-      projected = entries.filter((entry) => kept.has(entry));
-    }
-    this.projectedEntriesCache = projected;
-    this.projectionTruncated = canonical.size > projected.length;
-    this.sortedEntriesCache = projected
-      .map((entry, index) => ({ entry, index }))
-      .sort((a, b) => {
-        const ak = Number.isFinite(a.entry.startedAt) ? a.entry.startedAt! : Number.POSITIVE_INFINITY;
-        const bk = Number.isFinite(b.entry.startedAt) ? b.entry.startedAt! : Number.POSITIVE_INFINITY;
-        return ak !== bk ? ak - bk : a.index - b.index;
-      })
-      .map(({ entry }) => entry);
-  }
-
-  private get sortedEntries(): CanonicalToolTimelineEntry[] {
-    return this.sortedEntriesCache;
+  private rebuildProjection(canonical: ReadonlyMap<string, CanonicalToolTimelineEntry>): void {
+    // Drop the oldest unreserved calls in input order. Stable sorting then preserves
+    // that order for calls with equal or missing timestamps.
+    let skip = canonical.size - MAX_RENDERED_ENTRIES;
+    this.projectionTruncated = skip > 0;
+    this.hasDisplacedRows = false;
+    const projected: CanonicalToolTimelineEntry[] = [];
+    canonical.forEach((entry, key) => {
+      if (skip > 0) {
+        if (key !== this.reviewingEntryKey && !this.openedEntryIds.has(key)) {
+          skip--;
+          return;
+        }
+        this.hasDisplacedRows = true;
+      }
+      projected.push(entry);
+    });
+    this.sortedEntries = projected.sort((a, b) => {
+      const ak = Number.isFinite(a.startedAt) ? a.startedAt! : Number.POSITIVE_INFINITY;
+      const bk = Number.isFinite(b.startedAt) ? b.startedAt! : Number.POSITIVE_INFINITY;
+      return ak === bk ? 0 : ak - bk;
+    });
   }
 
   private get reviewingEntry(): CanonicalToolTimelineEntry | undefined {
     return this.reviewingEntryKey === undefined
       ? undefined
-      : this.projectedEntriesCache.find((entry) => entryIdentity(entry) === this.reviewingEntryKey);
+      : this.sortedEntries.find((entry) => entryIdentity(entry) === this.reviewingEntryKey);
   }
 
   private durationFor(entry: CanonicalToolTimelineEntry): number | undefined {
@@ -721,7 +704,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
    *  needs a decision. Used right after dispatching `lr-approval-decision-request`, whose listener runs
    *  synchronously inside `emit()` -- a host resolving the decision by reassigning `entries` (rather
    *  than calling `finalizePendingApproval()`/`revertPendingApproval()`) has already done so by the
-   *  time control returns, and `this.projectedEntriesCache` is not rebuilt until the next `willUpdate`
+   *  time control returns, and `this.sortedEntries` is not rebuilt until the next `willUpdate`
    *  pass, so it cannot be trusted here either. */
   private entryStillNeedsApproval(key: string): boolean {
     return awaitsApproval(this.canonicalEntries().get(key));

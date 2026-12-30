@@ -880,8 +880,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       presence: this.slotPresence, idPrefix: 'textarea', hint: this.hint, errorText: this.errorText,
       helpText: this.helpText, withHint: this.withHint,
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    this.renderedSupportingError = hasError;
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
+    this.renderedSupportingError = hasResolvedError;
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(this.label));
     const hasLabel = hasNamedLabel || this.withLabel;
     const accessibleLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel);
@@ -916,7 +916,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
             aria-label=${name}
             aria-describedby=${describedBy || nothing}
             aria-required=${this.required ? 'true' : 'false'}
-            aria-invalid=${hasError ||
+            aria-invalid=${hasResolvedError ||
             (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid)
               ? 'true'
               : 'false'}

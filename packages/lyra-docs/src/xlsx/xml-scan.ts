@@ -111,7 +111,8 @@ const escapedUnit = /_x([0-9A-Fa-f]{4})_/g;
 export function decodeCellText(text: string): string {
   return text.includes('_x') ? text.replace(escapedUnit, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))) : text;
 }
-const mustEscape = /_(?=x[0-9A-Fa-f]{4}_)|[\u0000-\u0008\u000b-\u001f\ufffe\uffff]|\p{Surrogate}/gu;
+// Escaping the following character can itself supply the closing underscore of an escape.
+const mustEscape = /_(?=x[0-9A-Fa-f]{4})|[\u0000-\u0008\u000b-\u001f\ufffe\uffff]|\p{Surrogate}/gu;
 /** Element content that `decodeCellText()` reads back as exactly `text`. */
 export function encodeCellText(text: string): string {
   return text.replace(mustEscape, unit => `_x${unit.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`)

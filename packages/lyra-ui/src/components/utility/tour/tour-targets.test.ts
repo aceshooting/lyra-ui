@@ -11,7 +11,8 @@ import '../../lr-popover.js';
 import type { LyraPopover } from '../../lr-popover.js';
 import { __setAnchoredOverlayRuntimeLoaderForTesting, type AnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { TourComposedFocusTarget, makeSteps, targetButtons, focusedDescriptor, waitFor } from '../../../../test/tour-fixtures.js';
+import { TourComposedFocusTarget, makeSteps, targetButtons, focusedDescriptor } from '../../../../test/tour-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 import { hitDescriptor, press } from '../../../../test/tour-fixtures.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.

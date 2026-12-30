@@ -382,7 +382,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     const hostName = hostAriaLabel(this);
     // Barred like the validity states: a disabled switch keeps a retained custom error in its
     // validity, but neither the states nor aria-invalid report it.
-    const invalid = supporting.hasError ||
+    const invalid = supporting.hasResolvedError ||
       (!this.isBarredFromValidation() && this.hasInteracted && !this.internals.validity.valid);
     return html`
       <div part="form-control">
@@ -413,7 +413,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
         </span>
         ${renderFormControlHintError({
           ...supporting, idPrefix: 'switch', hint: this.hint || this.helpText,
-          errorText: this.slotPresence.has('error') ? '' : this.errorText, helpTextSlot: true,
+          errorText: this.slotPresence.hasResolved('error') ? '' : this.errorText, helpTextSlot: true,
         })}
       </div>
     `;

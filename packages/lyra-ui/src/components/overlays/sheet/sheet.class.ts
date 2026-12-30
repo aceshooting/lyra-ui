@@ -245,7 +245,8 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       return;
     }
     if (normalized === this._open) return;
-    if (!this.hasUpdated) {
+    // Initial state is silent until a show or close starts a transition that this write must supersede.
+    if (!this.hasUpdated && !this.transitionCompletion) {
       this.applyOpenState(normalized);
       return;
     }
@@ -984,13 +985,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       return;
     }
     this.clearDragInlineStyles();
-    const prev = this.activeDetent;
-    this._activeDetent = outcome.index;
-    repairReflectedNumber(this, 'active-detent', outcome.index);
-    if (prev !== outcome.index) {
-      this.requestUpdate('activeDetent', prev);
-      this.notifySnapChange(outcome.index);
-    }
+    this.applyDetent(outcome.index, true);
   };
 
   private readonly onDragCancel = (event: Event): void => {

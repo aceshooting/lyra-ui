@@ -159,6 +159,44 @@ describe('ChartStreamBuffer unit contract', () => {
 });
 
 describe('lr-chart coalesced ring-buffer streaming', () => {
+  it('commits a pending frame when its label snapshot is assigned back', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart without-animation without-legend
+      .labels=${['A', 'B']} .datasets=${[{ label: 'Load', data: [1, 2] }]}></lr-chart>`);
+    await waitUntil(() => el.chart !== undefined);
+    await nextFrame();
+    const peer = el.chart!;
+    el.appendData('C', [3], 2);
+    const labels = el.labels;
+    el.labels = labels;
+    await nextFrame();
+    expect(peer.data.labels).to.deep.equal(['B', 'C']);
+    expect(peer.data.datasets[0]!.data).to.deep.equal([2, 3]);
+  });
+
+  it('refreshes the screen-reader table after a grouped chart streams in place', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart sync-group="load" without-animation without-legend
+      .labels=${['First', 'Second']} .datasets=${[{ label: 'Load', data: [1, 2] }]}></lr-chart>`);
+    await waitUntil(() => el.chart !== undefined);
+    await nextFrame();
+    const rows = () => el.shadowRoot!.querySelector('tbody')!.textContent!;
+    expect(rows()).to.contain('First');
+    el.appendData('Newest', [42], 2);
+    await nextFrame();
+    expect(el.chart!.data.labels).to.deep.equal(['Second', 'Newest']);
+    await waitUntil(() => rows().includes('Newest'), 'grouped chart kept the previous table');
+    expect(rows()).to.contain('42');
+    expect(rows()).not.to.contain('First');
+  });
+
+  it('keeps dataset legend controls usable between a bounded append and its frame', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart without-animation
+      .labels=${['A', 'B']} .datasets=${[{ label: 'Load', data: [1, 2] }]}></lr-chart>`);
+    await waitUntil(() => el.chart !== undefined);
+    el.appendData('C', [3], 2);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]')!.click();
+    expect(el.hiddenDatasets).to.deep.equal([0]);
+  });
+
   it('coalesces rapid bounded appendData calls into one in-place chart.update("none") per frame', async () => {
     const el = await fixture<LyraChart>(html`
       <lr-line-chart

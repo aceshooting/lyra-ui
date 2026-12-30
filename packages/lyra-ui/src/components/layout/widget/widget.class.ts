@@ -7,7 +7,7 @@ import { modalHostStyles } from '../../../internal/modal-host.styles.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { html, nothing, type TemplateResult, type PropertyValues, type ReactiveControllerHost } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -94,43 +94,23 @@ const EMPTY_WIDGET_VIEWS: readonly Readonly<LyraWidgetView>[] = Object.freeze([]
 const EMPTY_STYLE_MAP: Readonly<Record<string, never>> = Object.freeze({});
 const NOOP_CONTROLLER_METHOD = (): void => {};
 
-const widgetHeaderOverflowMicrotasks = new WeakMap<Window, Set<() => void>>();
+const widgetOverflowMicrotasks = new WeakMap<Window, Set<() => void>>();
 function scheduleWidgetMicrotask(host: HTMLElement, task: () => void): (() => void) | undefined {
   const view = host.ownerDocument.defaultView;
   if (!view) return undefined;
-  let tasks = widgetHeaderOverflowMicrotasks.get(view);
+  let tasks = widgetOverflowMicrotasks.get(view);
   if (!tasks) {
     const queued = (tasks = new Set());
-    widgetHeaderOverflowMicrotasks.set(view, queued);
+    widgetOverflowMicrotasks.set(view, queued);
     view.queueMicrotask(() => {
       // Only this callback removes the entry, so `queued` is still the view's current set.
-      widgetHeaderOverflowMicrotasks.delete(view);
+      widgetOverflowMicrotasks.delete(view);
       for (const run of queued) run();
     });
   }
   tasks.add(task);
   return () => {
-    widgetHeaderOverflowMicrotasks.get(view)?.delete(task);
-  };
-}
-
-const widgetScrollRegionFrames = new WeakMap<Window, Set<() => void>>();
-function scheduleWidgetFrame(host: HTMLElement, task: () => void): (() => void) | undefined {
-  const view = host.ownerDocument.defaultView;
-  if (!view) return undefined;
-  let tasks = widgetScrollRegionFrames.get(view);
-  if (!tasks) {
-    const queued = (tasks = new Set());
-    widgetScrollRegionFrames.set(view, queued);
-    view.requestAnimationFrame(() => {
-      // Only this callback removes the entry, so `queued` is still the view's current set.
-      widgetScrollRegionFrames.delete(view);
-      for (const run of queued) run();
-    });
-  }
-  tasks.add(task);
-  return () => {
-    widgetScrollRegionFrames.get(view)?.delete(task);
+    widgetOverflowMicrotasks.get(view)?.delete(task);
   };
 }
 
@@ -468,21 +448,14 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     installSynchronousCollapsedReflection(this.prototype);
   }
 
-  private readonly manualControllerHost: ReactiveControllerHost = {
-    addController: NOOP_CONTROLLER_METHOD,
-    removeController: NOOP_CONTROLLER_METHOD,
-    requestUpdate: NOOP_CONTROLLER_METHOD,
-    updateComplete: Promise.resolve(true),
-  };
-
   // Two independent observers: either header row can overflow on its own, and each one gates its
-  // own edge fade. Driven through the manual proxy host and a shared per-window microtask batch so
+  // own edge fade. Driven by a shared per-window microtask batch so
   // empty/hidden rows never touch layout, unrelated toggles (`collapsed`, `fill-body`) never force
   // measurements, and sibling updates coalesce reads after all DOM writes complete.
-  private actionsScrollOverflow = observeScrollOverflow(this.manualControllerHost, () =>
+  private actionsScrollOverflow = observeScrollOverflow('manual', () =>
     this.slotPresence.has('actions') ? this.renderRoot.querySelector('[part="actions"]') : null
   );
-  private viewTogglesScrollOverflow = observeScrollOverflow(this.manualControllerHost, () =>
+  private viewTogglesScrollOverflow = observeScrollOverflow('manual', () =>
     this.views.length > 0 ? this.renderRoot.querySelector('[part="view-toggles"]') : null
   );
   private readonly scrollRegions: ReturnType<typeof trackScrollRegions>;
@@ -975,7 +948,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   private scheduleScrollRegionsSync(): void {
     this.cancelScrollRegions?.();
-    this.cancelScrollRegions = scheduleWidgetFrame(this, this.flushScrollRegions);
+    this.cancelScrollRegions = scheduleWidgetMicrotask(this, this.flushScrollRegions);
   }
 
   /** Document and scrolling-ancestor positions recorded when fullscreen was entered. */

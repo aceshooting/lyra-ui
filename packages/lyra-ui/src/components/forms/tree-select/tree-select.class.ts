@@ -1422,7 +1422,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       : NO_CHECK_STATES;
 
     const invalid =
-      supporting.hasError ||
+      supporting.hasResolvedError ||
       (!isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.validity.valid);
     const emptyText =
       this._searchQuery.trim().length > 0 ? this.localize('noMatches') : this.localize('noData');

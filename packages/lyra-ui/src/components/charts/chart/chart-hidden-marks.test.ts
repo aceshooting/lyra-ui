@@ -43,6 +43,36 @@ for (const [name, template] of Object.entries(cases)) {
     return slices ? peer.getDataVisibility(index) : peer.isDatasetVisible(index);
   };
 
+  if (name !== 'lr-box-plot') {
+    for (const beforeDraw of [true, false]) {
+      it(`${name} checks the rendered legend when data changes ${beforeDraw ? 'before the first draw' : 'offscreen after drawing'}`, async () => {
+        const view = holdIntersections();
+        try {
+          const el = await fixture<LyraChart>(template());
+          await waitUntil(() => legend(el).length === 2, 'legend is there', { timeout: 5000 });
+          if (!beforeDraw) {
+            view.deliver(true);
+            await waitUntil(() => el.chart !== undefined, 'chart is drawn', { timeout: 5000 });
+            view.deliver(false);
+          }
+          let requests = 0;
+          el.addEventListener(`lr-${item}-visibility-change-request`, () => { requests++; });
+          el.addEventListener('click', () => {
+            if (slices) el.labels = ['New', 'B'];
+            else el.datasets = [{ label: 'New', data: [7] }];
+          }, { capture: true, once: true });
+          legend(el)[0]!.click();
+          expect(requests).to.equal(0);
+          await el.updateComplete;
+          expect(legend(el)[0]!.textContent).to.contain('New');
+          legend(el)[0]!.click();
+          expect(requests).to.equal(1);
+          expect(hidden(el)).to.deep.equal([0]);
+        } finally { view.restore(); }
+      });
+    }
+  }
+
   it(`${name} takes a legend click before the first draw and while it is off the screen`, async () => {
     const view = holdIntersections();
     try {
@@ -106,6 +136,33 @@ for (const [name, template] of Object.entries(cases)) {
     expect(reached.length).to.equal(3);
   });
 }
+
+it('ignores a legend click that switches to prepared data and accepts the new legend before drawing', async () => {
+  const view = holdIntersections();
+  try {
+    const el = await fixture<LyraChart>(html`<lr-chart type="bar" .labels=${['A']}
+      .datasets=${[{ label: 'Original', data: [1] }]}></lr-chart>`);
+    const button = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]');
+    await waitUntil(() => button() !== null, 'original legend is there', { timeout: 5000 });
+    let requests = 0;
+    el.addEventListener('lr-legend-visibility-change-request', () => { requests++; });
+    el.addEventListener('click', () => {
+      el.preparedData = {
+        kind: 'categories', revision: 'r1', aggregation: 'sum',
+        counts: { sourceCount: 1, validCount: 1, invalidCount: 0 },
+        categories: [{ id: 'a', label: 'A' }], categoryCounts: [1],
+        series: [{ id: 's', label: 'Sales', values: [3] }],
+      };
+    }, { capture: true, once: true });
+    button()!.click();
+    expect(requests).to.equal(0);
+    await waitUntil(() => button()?.textContent?.includes('Sales') === true, 'prepared legend is there', { timeout: 5000 });
+    expect(el.chart).to.equal(undefined);
+    button()!.click();
+    expect(requests).to.equal(1);
+    expect(el.hiddenDatasets).to.deep.equal([0]);
+  } finally { view.restore(); }
+});
 
 it('lr-box-plot ignores a click on a box from before a pending data change', async () => {
   const el = await fixture<LyraBoxPlot>(cases['lr-box-plot']());

@@ -871,6 +871,20 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   session.destroy();
 });
 
+test('pasting a copied blank cell over a value clears it even with only plain text', async () => {
+  const session = await openSession(workbook({ sheets: [row(1, number('B1', 42))] })), h = makeCellsHarness(session);
+  const target = { sheet: 0, startRow: 0, startColumn: 1, endRow: 0, endColumn: 1 };
+  h.cells.selectRange({ ...target, startColumn: 0, endColumn: 0 });
+  const copied = clipboardEvent('copy', {}, [h.grid]);
+  h.cells.onClipboardEvent(copied);
+  h.cells.selectRange(target);
+  h.cells.onClipboardEvent(clipboardEvent('paste', { 'text/plain': copied.store.get('text/plain')! }, [h.grid]));
+  const read = session.readCells(target);
+  assert.ok(read.ok);
+  assert.equal(read.value.cells[0]?.value ?? null, null);
+  session.destroy();
+});
+
 test('the references of a copied formula follow it, and those of a cut formula stay', async () => {
   const session = await openSession(workbook({ sheets: [row(2, formula('C2', 'A1+$B$1', 3) + formula('D2', 'C2*2', 6))] })), h = makeCellsHarness(session);
   const { onClipboardEvent } = h.cells as unknown as { onClipboardEvent(event: ClipboardEvent): void };

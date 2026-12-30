@@ -19,7 +19,7 @@ it('releases retained index maps on confirmed disconnect and rebuilds cleanly on
   html`<lr-knowledge-graph-explorer .nodes=${nodes} .edges=${edges} .communities=${[{ id: 'c1', label: 'Cluster 1', memberIds: ['k0'] }]}></lr-knowledge-graph-explorer>`,
  );
  const seam = el as unknown as {
-  index: { nodeById: Map<string, unknown>; linksByNodeId: Map<string, unknown>; degreeByNodeId: Map<string, number>; communityLabelById: Map<string, unknown> };
+  index: { nodeById: Map<string, unknown>; linksByNodeId: Map<string, unknown[]>; communityLabelById: Map<string, unknown> };
  };
  expect(seam.index.nodeById.size).to.equal(40);
  expect(seam.index.linksByNodeId.size).to.equal(40);
@@ -27,7 +27,6 @@ it('releases retained index maps on confirmed disconnect and rebuilds cleanly on
  await aTimeout(15);
  expect(seam.index.nodeById.size).to.equal(0);
  expect(seam.index.linksByNodeId.size).to.equal(0);
- expect(seam.index.degreeByNodeId.size).to.equal(0);
  expect(seam.index.communityLabelById.size).to.equal(0);
  const host = document.createElement('div');
  document.body.append(host);
@@ -35,7 +34,10 @@ it('releases retained index maps on confirmed disconnect and rebuilds cleanly on
   host.append(el);
   await el.updateComplete;
   expect(seam.index.nodeById.size).to.equal(40);
-  expect(seam.index.degreeByNodeId.get('k1')).to.equal(2);
+  expect(seam.index.linksByNodeId.get('k1')?.length).to.equal(2);
+  el.selectedNodeId = 'k1';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-entity-card')?.entity?.degree).to.equal(2);
  } finally {
   host.remove();
  }

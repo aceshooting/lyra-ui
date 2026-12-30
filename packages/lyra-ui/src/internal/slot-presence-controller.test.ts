@@ -81,6 +81,42 @@ describe('SlotPresenceController', () => {
     expect(host.slots.has('label')).to.equal(false);
   });
 
+  it('publishes one complete snapshot when slot names change between connections', () => {
+    const snapshots: string[][] = [];
+    const child = document.createElement('span');
+    const host = Object.assign(document.createElement('div'), {
+      addController(): void {},
+      removeController(): void {},
+      requestUpdate(): void {
+        snapshots.push(['label', 'hint'].filter(name => slots.hasResolved(name)));
+      },
+      updateComplete: Promise.resolve(true),
+    });
+    const slots = new SlotPresenceController(host);
+    const reconnect = (): void => {
+      slots.hostConnected();
+      slots.hostDisconnected();
+    };
+    host.append(child);
+    for (let i = 0; i < 100; i++) {
+      child.slot = `item-${i}`;
+      reconnect();
+    }
+    expect(snapshots.length).to.equal(100);
+    snapshots.length = 0;
+    child.slot = 'label';
+    reconnect();
+    expect(slots.hasResolved('item-99')).to.equal(false);
+    reconnect();
+    const hint = document.createElement('span');
+    hint.slot = 'hint';
+    host.append(hint);
+    reconnect();
+    host.replaceChildren();
+    reconnect();
+    expect(snapshots).to.deep.equal([['label'], ['label', 'hint'], []]);
+  });
+
   it('tells textless content apart and re-renders when an icon is swapped for text', async () => {
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     icon.setAttribute('slot', 'label');

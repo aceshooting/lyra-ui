@@ -75,7 +75,7 @@ function authorStateNames(value: unknown): string[] {
  * optional description and completion status. Mirrors `wa-step`.
  *
  * The owning stepper numbers the step, marks the current one, locks the steps a `linear` stepper
- * cannot reach yet and, when it is `clickable`, turns the marker and content into a real button.
+ * cannot reach yet and, when `clickable`, adds a button unless the step has `aria-hidden="true"`.
  * Outside a stepper the element still renders, as a plain list item.
  *
  * `name` identifies the step to the stepper's `active` property, `goTo()` and its events.
@@ -102,8 +102,8 @@ function authorStateNames(value: unknown): string[] {
  * @csspart step - The outer wrapper.
  * @csspart connector - The line joining this step to its neighbours. Each step draws the half
  *   leading in and the half leading out; both carry this part name.
- * @csspart button - The `<button>` wrapping the marker and content, rendered only while the
- *   owning stepper is `clickable`; otherwise the same wrapper is a plain non-focusable element.
+ * @csspart button - Wraps the marker and content when the stepper is `clickable` and the step
+ *   has no `aria-hidden="true"`. Otherwise the wrapper is a non-focusable div.
  * @csspart marker - The round marker showing the number, check mark, spinner or `icon` slot.
  * @csspart spinner - The spinner shown inside the marker while `loading`.
  * @csspart content - The wrapper around the label, status text and description.
@@ -116,7 +116,7 @@ function authorStateNames(value: unknown): string[] {
  * @cssstate loading - Mirrors `loading`.
  * @cssstate disabled - Mirrors `disabled`.
  * @cssstate locked - A `linear` stepper cannot reach this step yet.
- * @cssstate clickable - The owning stepper is `clickable`, so the step is a button.
+ * @cssstate clickable - The step renders a button.
  * @cssprop [--lr-step-pulse-color] - Color of the marker pulse drawn by `attention="pulse"`;
  *   defaults to the step's variant color. Wins over legacy `--pulse-color`.
  * @cssprop [--pulse-color] - Compatibility fallback alias of `--lr-step-pulse-color`.
@@ -169,8 +169,7 @@ export class LyraStep extends LyraElement {
    *  Sets `aria-busy` on the step. */
   @property({ type: Boolean, reflect: true }) loading = false;
 
-  /** Makes the step unreachable: it cannot be clicked or targeted by `next()`/`goTo()`, and it
-   *  renders as a disabled button while the stepper is `clickable`. */
+  /** Prevents activation by click, `next()` or `goTo()` and disables the button if present. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Semantic color of the marker. An upcoming `brand` step keeps a neutral outline so a default
@@ -204,7 +203,7 @@ export class LyraStep extends LyraElement {
 
   /** @internal The 1-based position, set by the owning stepper. */
   @state() position = 0;
-  /** @internal Set by the owning stepper to match its `clickable`. */
+  /** @internal Whether the owning stepper requests a button. */
   @state() clickable = false;
   /** @internal Set by a `linear` stepper for every step that cannot be reached yet. */
   @state() locked = false;
@@ -285,8 +284,7 @@ export class LyraStep extends LyraElement {
     }
   }
 
-  /** Focuses the step's button when the stepper is `clickable`. A call before the first render is
-   *  applied once the step has rendered. */
+  /** Focuses the button if present, otherwise the host. Calls before the first render wait for it. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     const button = this.renderRoot?.querySelector<HTMLElement>('[part="button"]');

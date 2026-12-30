@@ -13,10 +13,10 @@ it('raises the render sample while preserving the default and disclosure', async
 });
 it('does not rederive bounds or clusters for a selection-only update of 1,000 points', async () => {
  const el=await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer .points=${points(1000)}></lr-embedding-explorer>`);
- const seam=el as unknown as {validPoints:unknown[];bounds:object;clusters:unknown[]};
- const before=[seam.validPoints,seam.bounds,seam.clusters];
+ const seam=el as unknown as {validPoints:unknown[];ordinaryRows:{bounds:object;clusters:unknown[]}};
+ const before=[seam.validPoints,seam.ordinaryRows.bounds,seam.ordinaryRows.clusters];
  el.selectedPointId='p900';await el.updateComplete;
- const rebuilt=[seam.validPoints,seam.bounds,seam.clusters].filter((value,i)=>value!==before[i]).length;
+ const rebuilt=[seam.validPoints,seam.ordinaryRows.bounds,seam.ordinaryRows.clusters].filter((value,i)=>value!==before[i]).length;
  recordScaleMeasurement('lr-embedding-explorer','selection@1000',{rebuilt});
  expect(rebuilt).to.equal(0);
 });

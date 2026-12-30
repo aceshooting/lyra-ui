@@ -124,12 +124,13 @@ export const styles = css`
     padding-block: var(--lr-space-s);
     color: var(--lr-color-text-quiet);
   }
-  ${outlinedActionStyles('[part="action"]', {
+  ${outlinedActionStyles(":is([part='action'], [part='disclosure'])", {
     extra: 'display: inline-flex; align-items: center; gap: var(--lr-space-2xs);',
   })}
-  ${outlinedActionStyles('[part="disclosure"]', {
-    extra: 'display: inline-flex; align-items: center; gap: var(--lr-space-xs); font-weight: var(--lr-font-weight-semibold);',
-  })}
+  [part='disclosure'] {
+    gap: var(--lr-space-xs);
+    font-weight: var(--lr-font-weight-semibold);
+  }
   .chevron { display: inline-flex; flex: none; transform: rotate(-90deg); }
   [aria-expanded='false'] > .chevron { transform: rotate(90deg); }
   [part='action'][data-icon-only] {

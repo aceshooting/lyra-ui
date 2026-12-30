@@ -85,7 +85,7 @@ export function buildAndRenderCombobox(
   ]
     .filter(Boolean)
     .join(' '));
-  const invalid = supporting.hasError || validity.showsInvalid;
+  const invalid = supporting.hasResolvedError || validity.showsInvalid;
   const { displayValue, pending, sourceErrorShown } = ctrl;
   const showLoadingRow = pending && rows.length === 0;
   validity.loadingRowShown = state.listboxRendered && host.open && showLoadingRow;
@@ -255,7 +255,7 @@ export function buildAndRenderCombobox(
         ...supporting,
         idPrefix: 'combobox',
         hint: host.hint || host.helpText,
-        errorText: slotPresence.has('error') ? '' : host.errorText,
+        errorText: slotPresence.hasResolved('error') ? '' : host.errorText,
         helpTextSlot: true,
       })
     }</div

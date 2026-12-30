@@ -38,12 +38,8 @@ import {
   MAX_SCROLL_EXTENT_PX,
   VirtualListScroll,
 } from './virtual-list-scroll.js';
-import {
-  virtualListGroupsChanged,
-  EMPTY_ITEMS,
-  resolveVirtualListSource,
-} from './virtual-list-source.js';
-import { VirtualListGroupsController } from './virtual-list-groups.js';
+import { EMPTY_ITEMS, resolveVirtualListSource } from '../../../internal/virtual-list-source.js';
+import { VirtualListGroupsController, virtualListGroupsChanged } from './virtual-list-groups.js';
 import {
   VirtualListProjectionController,
   type RenderedWindowEntry,
@@ -1667,6 +1663,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     transparent: boolean,
     projectionActive: boolean,
     hasGroups: boolean,
+    landingAtEnd: boolean,
   ): TemplateResult {
     const { item, index, identity, keyToken } = entry;
     let top = this.#physicalRowOffset(this.#measurements.offsetAt(index), anchor);
@@ -1680,9 +1677,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         ? undefined
         : this.#groups.normalizedGroups[this.#groups.groupCountThrough(index) - 1];
     const description = group && this.#groups.groupLabel(group);
-    const rowStyle: Record<string, string> = {
-      transform: `translateY(${top}px)`,
-    };
+    const rowStyle: Record<string, string> = landingAtEnd && index !== this.#pinnedRow
+      ? { position: 'relative', flex: 'none' }
+      : { transform: `translateY(${top}px)` };
     if (gridColumns) {
       Object.assign(rowStyle, gridCellPlace(index, gridColumns, this.#gridInlineGap));
       rowStyle['blockSize'] = `${this.#measurements.fixedRowHeight}px`;
@@ -1774,6 +1771,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const stickyInset = this.#groups.hasStickyLayer ? this.stickyHeight + this.stickyOffset : 0;
     const activeIndex = this.#activeIndex;
     const isExternallyScrolled = this.scrollGeometry.externalScroller !== undefined;
+    // A large last step can mount the end of the list before its rows are measured.
+    // Stack that window from the bottom so rows of different heights meet on the first frame.
+    const landingAtEnd = !!this.scrollGeometry.way && this.#position.alignsEnd && !hasGroups &&
+      this.pendingScrollCorrection?.index === n - 1 && this.renderEnd === n - 1 &&
+      this.#measurements.fixedRowHeight == null && Math.abs((anchor ?? this.#containerScrollTop) - (totalHeight - this.viewportHeight)) < 1.5;
+    const spacerStyle: Record<string, string> = { height: `${totalHeight}px` };
+    if (landingAtEnd) Object.assign(spacerStyle, { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' });
 
     // Keep bindings flush. Preserved whitespace would turn indentation into blank lines.
     return html`<div
@@ -1789,7 +1793,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           part="spacer"
           data-item-count=${n}
           role=${transparent || isRowMode ? 'presentation' : nothing}
-          style=${styleMap({ height: `${totalHeight}px` })}
+          style=${styleMap(spacerStyle)}
         >${this.#groups.renderGroups(this.renderStart, this.renderEnd, anchor)}${repeat(
             windowed,
             projectionActive ? (w) => w.identity : (w) => w.slotId,
@@ -1803,6 +1807,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
                 transparent,
                 projectionActive,
                 hasGroups,
+                landingAtEnd,
               ),
           )}${this.#groups.renderStickyLayer(stickyScrollTop, this.stickyHeight)}</div
       ></div>`;

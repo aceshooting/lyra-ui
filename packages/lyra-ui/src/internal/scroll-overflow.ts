@@ -101,7 +101,7 @@ export class ScrollOverflowController implements ReactiveController {
   };
 
   /**
-   * @param host The component; registers itself so `hostUpdated`/`hostDisconnected` fire.
+   * @param host The component, or `'manual'` when the caller drives updates and disconnection.
    * @param resolve Returns the scrollable track, re-resolved on every host update so a re-rendered
    *   (replaced) element is picked up rather than a stale reference kept alive.
    * @param onResize Invoked after a resize measurement, and after the layout pass that follows a host
@@ -116,13 +116,13 @@ export class ScrollOverflowController implements ReactiveController {
    *   scroll. For a track whose alignment can push content there, where it cannot be scrolled to.
    */
   constructor(
-    host: ReactiveControllerHost,
+    host: ReactiveControllerHost | 'manual',
     private readonly resolve: () => Element | null | undefined,
     private readonly onResize?: () => void,
     private readonly scheduleResize?: (measure: () => void) => void,
     private readonly hiddenBeforeStart?: (element: Element) => number,
   ) {
-    host.addController(this);
+    if (host !== 'manual') host.addController(this);
   }
 
   hostConnected(): void {
@@ -263,15 +263,17 @@ export class ScrollOverflowController implements ReactiveController {
     this.measureEdges(true);
   }
 
-  private measureEdges(refreshRtl: boolean): void {
+  private measureEdges(refreshBaseline: boolean): void {
     const element = this.#observed;
     // Read all layout geometry before mutating attributes so a single pass never triggers a
     // forced synchronous style/layout flush mid-scroll.
-    if (element) this.writeEdges(element, this.readEdges(element, refreshRtl));
+    if (element) this.writeEdges(element, this.readEdges(element, refreshBaseline));
   }
 
-  private readEdges(element: Element, refreshRtl: boolean): ScrollEdges {
-    if (!this.onResize) for (const target of [element, ...this.#extras.keys()]) {
+  private readEdges(element: Element, refreshBaseline: boolean): ScrollEdges {
+    // A scroll updates the edges immediately, but only a full measurement needs to sample
+    // pending observer targets. Avoid walking every child on each scroll event.
+    if (refreshBaseline && !this.onResize) for (const target of [element, ...this.#extras.keys()]) {
       if (this.#observedSizes.has(target)) continue;
       const { offsetWidth, offsetHeight } = target as HTMLElement;
       // An SVG extra has no offset size; NaN keeps its first delivery a plain baseline.
@@ -286,17 +288,17 @@ export class ScrollOverflowController implements ReactiveController {
       const scrollLeft = (element as HTMLElement).scrollLeft;
       let raw = 0;
       if (scrollLeft !== 0) {
-        if (refreshRtl || this.#rtl === undefined || (this.#rtl ? scrollLeft > 0 : scrollLeft < 0)) {
+        if (refreshBaseline || this.#rtl === undefined || (this.#rtl ? scrollLeft > 0 : scrollLeft < 0)) {
           this.#rtl = isRtl(element);
         }
         raw = this.#rtl ? -scrollLeft : scrollLeft;
-      } else if (refreshRtl) {
+      } else if (refreshBaseline) {
         this.#rtl = undefined;
       }
       const position = Math.max(0, Math.min(extent, raw));
       hasStart = position > TOLERANCE_PX;
       hasEnd = position < extent - TOLERANCE_PX;
-    } else if (refreshRtl) {
+    } else if (refreshBaseline) {
       this.#rtl = undefined;
     }
     return { overflows, hasStart, hasEnd };
@@ -361,21 +363,15 @@ export class ScrollOverflowController implements ReactiveController {
 }
 
 /**
- * Registers a `ScrollOverflowController` on `host`. Most callers (three of the four components
- * using this) keep no reference to it — the controller drives itself entirely from the host's own
- * update/disconnect callbacks, so a bare statement-expression call is enough; discarding the return
- * value doesn't trip `noUnusedLocals` (TS6133), which only fires on an unread *binding*, not a
- * discarded expression result. A caller with its own resize-driven bookkeeping to piggyback (see
- * `onResize`/`observeExtra` on the class) stores the returned controller in its own `private` field
- * instead of widening this one to `protected`/public, which would put an internal implementation
- * detail on the component's documented member surface.
+ * Registers a `ScrollOverflowController` on the host. Pass `'manual'` to drive it explicitly
+ * when only a subset of updates can change the track geometry.
  *
  * @param onResize See `ScrollOverflowController`'s constructor param of the same name.
  * @param scheduleResize See `ScrollOverflowController`'s constructor param of the same name.
  * @param hiddenBeforeStart See `ScrollOverflowController`'s constructor param of the same name.
  */
 export function observeScrollOverflow(
-  host: ReactiveControllerHost,
+  host: ReactiveControllerHost | 'manual',
   resolve: () => Element | null | undefined,
   onResize?: () => void,
   scheduleResize?: (measure: () => void) => void,

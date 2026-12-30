@@ -97,13 +97,13 @@ export class WorkbookState {
     return inside(sheet, this.visible.length) && inside(row, this.limits.rows) && inside(column, this.limits.columns) ? { sheet: this.visible[sheet]!, row, column } : null;
   }
 
-  readCells(range: XlsxRange): XlsxCell[] | null {
+  readCells(range: XlsxRange, readOnly: boolean): XlsxCell[] | null {
     const first = this.locate({ sheet: range.sheet, row: range.startRow, column: range.startColumn }), last = this.locate({ sheet: range.sheet, row: range.endRow, column: range.endColumn });
     if (!first || !last || last.row < first.row || last.column < first.column) return null;
     const sheet = this.model.sheets[first.sheet]!, writes = this.writes[first.sheet]!, found: XlsxCell[] = [];
     const readRow = (row: SheetModel['rows'][number]) => {
       for (let index = firstFrom(row.cells, first.column); index < row.cells.length && row.cells[index]!.column <= last.column; index++) {
-        found.push(this.cell(first.sheet, row.row, row.cells[index]!.column));
+        found.push(this.cell(first.sheet, row.row, row.cells[index]!.column, readOnly));
       }
     };
     if (last.row - first.row < sheet.rows.length) for (let index = first.row; index <= last.row; index++) { const row = sheet.rowIndex.get(index); if (row) readRow(row); }
@@ -111,7 +111,7 @@ export class WorkbookState {
     const known = found.length, area = (last.row - first.row + 1) * (last.column - first.column + 1);
     for (const write of area < writes.size ? this.writesIn(writes, first, last) : writes.values()) {
       if (write.row >= first.row && write.row <= last.row && write.column >= first.column && write.column <= last.column &&
-        !findCell(sheet.rowIndex.get(write.row), write.column)) found.push(this.cell(first.sheet, write.row, write.column));
+        !findCell(sheet.rowIndex.get(write.row), write.column)) found.push(this.cell(first.sheet, write.row, write.column, readOnly));
     }
     return found.length === known ? found : found.sort((a, b) => a.row - b.row || a.column - b.column);
   }
@@ -125,10 +125,10 @@ export class WorkbookState {
   }
 
   /** One cell as the session shows it. Takes a position from `locate()`. */
-  cell(sheetIndex: number, row: number, column: number): XlsxCell {
+  cell(sheetIndex: number, row: number, column: number, readOnly = false): XlsxCell {
     const sheet = this.model.sheets[sheetIndex]!, record = findCell(sheet.rowIndex.get(row), column), write = this.writes[sheetIndex]!.get(keyOf(row, column));
     const style = this.style(this.styleIndex(sheet, row, column, record));
-    const refusal = this.refusal(sheetIndex, row, column);
+    const refusal = readOnly ? 'read-only' : this.refusal(sheetIndex, row, column);
     const address = { sheet: this.publicIndex.get(sheetIndex)!, row, column };
     const stored = write ? write.value : this.original(record);
     // A formula written here never has a result; one from the file keeps its result until a precedent changes.

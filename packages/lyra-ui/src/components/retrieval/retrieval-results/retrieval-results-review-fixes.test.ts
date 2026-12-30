@@ -209,6 +209,25 @@ describe('review fixes', () => {
     expect(seen).to.deep.equal(['selection:c2:c2']);
   });
 
+  it('passes each inspector only its own expansion across toggles and sorting', async () => {
+    const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${chunks}></lr-retrieval-results>`);
+    for (const id of ['c1', 'c2']) {
+      const row = inspectorFor(el, id)!;
+      await row.updateComplete;
+      row.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!.click();
+      await el.updateComplete;
+    }
+    el.sort = 'none';
+    await el.updateComplete;
+    for (const [index, chunk] of chunks.entries()) {
+      const row = inspectorFor(el, chunk.id)!;
+      await row.updateComplete;
+      expect(row.ordinalIndex).to.equal(index + 1);
+      expect(isExpanded(row)).to.equal(index < 2);
+      expect(row.expandedChunkIds).to.deep.equal(index < 2 ? [chunk.id] : []);
+    }
+  });
+
   it('keeps a row\'s expansion toggle and the virtual list events inside', async () => {
     const many = Array.from({ length: 12 }, (_, index) => ({ id: `m${index}`, text: 'text', score: 0.9 - index / 100, source: { id: 's', name: 'doc.pdf' } }));
     const leaked: string[] = [];

@@ -749,6 +749,23 @@ test('v38 imports and companion members receive advice, and an edit where the el
     assert.deepEqual([...run(source).warnings, ...run(expected).warnings].map((site) => site.upstreamMember), [], source);
   };
   for (const [file, source, expected] of [
+    ['app.html', '<lr-live-chat HiDe-UsAgE hide_history></lr-live-chat>', '<lr-live-chat without-usage hide_history></lr-live-chat>'],
+    ['app.html', '<lr-live-chat hideUsage [hideHistory]="flag"></lr-live-chat>', '<lr-live-chat hideUsage [withoutHistory]="flag"></lr-live-chat>'],
+    ['app.ts', 'html`<lr-live-chat hideUsage .showMetrics=${flag}></lr-live-chat>`;', 'html`<lr-live-chat hideUsage .withMetrics=${flag}></lr-live-chat>`;'],
+    ['app.ts', 'html`<lr-docx-editor .rEad-Only=${flag}></lr-docx-editor>`;', 'html`<lr-docx-editor .rEad-Only=${flag}></lr-docx-editor>`;'],
+    ['app.ts', 'html`<lr-docx-editor ?rEad-Only=${flag}></lr-docx-editor>`;', 'html`<lr-docx-editor ?readonly=${flag}></lr-docx-editor>`;'],
+    ['app.ts', 'html`<lr-docx-editor rEad-Only=${flag}></lr-docx-editor>`;', 'html`<lr-docx-editor readonly=${flag}></lr-docx-editor>`;'],
+    ['app.js', 'html`<lr-docx-editor .read-only=${app} .readOnly=${flag}></lr-docx-editor>`;', 'html`<lr-docx-editor .read-only=${app} .readonly=${flag}></lr-docx-editor>`;'],
+    ['app.ts', 'html`<lr-live-chat .hide-usage=${app} ?hide-usage=${flag}></lr-live-chat>`;', 'html`<lr-live-chat .hide-usage=${app} ?without-usage=${flag}></lr-live-chat>`;'],
+    ['app.tsx', 'html`<lr-docx-editor .rEad-Only=${flag}></lr-docx-editor>`;', 'html`<lr-docx-editor .rEad-Only=${flag}></lr-docx-editor>`;'],
+    ['app.ts', "import { html as view } from 'lit'; view`<lr-live-chat .hide-history=${app} .hideHistory=${flag}></lr-live-chat>`;",
+      "import { html as view } from 'lit'; view`<lr-live-chat .hide-history=${app} .withoutHistory=${flag}></lr-live-chat>`;"],
+    ['app.vue', '<lr-docx-editor .read-only="app" .readOnly />', '<lr-docx-editor .read-only="app" .readonly="readOnly" />'],
+    ['app.vue', '<lr-live-chat .hideHistory="flag" .hideUsage />', '<lr-live-chat .withoutHistory="flag" .withoutUsage="hideUsage" />'],
+    ['app.tsx', '<lr-live-chat hideUsage={flag} />', '<lr-live-chat withoutUsage={flag} />'],
+    ['app.css', 'lr-live-chat[Hide-Usage] {}', 'lr-live-chat[without-usage] {}'],
+    ['app.js', "document.querySelector('lr-live-chat').setAttribute('Hide-Usage', '');", "document.querySelector('lr-live-chat').setAttribute('without-usage', '');"],
+    ['app.svelte', '<lr-live-chat bind:showMetrics />', '<lr-live-chat bind:withMetrics={showMetrics} />'],
     ['app.vue', '<lr-live-chat :hide-history="h" hide-usage .showMetrics="yes" />', '<lr-live-chat :without-history="h" without-usage .withMetrics="yes" />'],
     ['app.vue', '<lr-live-chat :hide-history />', '<lr-live-chat :without-history="hideHistory" />'],
     ['app.ts', 'html`<lr-live-chat ?hide-history=${h} .hideUsage=${u}></lr-live-chat>`;', 'html`<lr-live-chat ?without-history=${h} .withoutUsage=${u}></lr-live-chat>`;'],
@@ -761,9 +778,26 @@ test('v38 imports and companion members receive advice, and an edit where the el
       "const editor = document.querySelector('lr-docx-editor'); editor.readonly = true; input.readOnly = true;"],
   ]) rename(file, source, expected);
   // An element that the source does not prove, a second binding of the option and other elements stay as they are.
+  review('app.html', '<lr-docx-editor read_only></lr-docx-editor><style>lr-docx-editor[read_only]{}</style>', []);
+  review('app.ts', "document.querySelector('lr-live-chat')!.setAttribute('hide_usage', '');", []);
+  review('app.ts', "document.querySelector('lr-live-chat')!.setAttribute('hideUsage', '');", []);
+  review('app.html', '<lr-live-chat [attr.hideUsage]="flag"></lr-live-chat>', []);
+  review('app.tsx', 'const view = <lr-live-chat data-state={[attr.hideUsage]} />;', ['hideUsage']);
+  review('app.css', 'lr-live-chat[hideUsage] {}', []);
+  review('app.css', 'lr-live-chat[Hide-History] {}', ['Hide-History']);
+  review('app.svelte', '<lr-live-chat {hide_history} {ShowMetrics} />', []);
+  review('app.tsx', '<lr-docx-editor ReadOnly={flag} />', []);
+  review('app.svelte', '<lr-live-chat hide-history {withoutHistory} />', ['hide-history']);
   review('app.html', '<lr-live-chat hide-history without-history></lr-live-chat>', ['hide-history']);
   review('app.html', '<lr-live-chat></lr-live-chat><my-chat hide-history></my-chat><!-- <lr-live-chat hide-history> -->', []);
   review('app.html', '<lr-live-chat></lr-live-chat><style>.chat[hide-usage]{}</style>', ['hide-usage']);
+  review('app.js', "document.querySelector('lr-live-chat')['hideHistory'] = true;", ['hideHistory']);
+  review('app.js', "const { showMetrics: metrics } = document.querySelector('lr-live-chat');", ['showMetrics']);
+  review('app.js', "const chat = document.querySelector('lr-live-chat'); chat?.['hideUsage'];", ['hideUsage']);
+  review('app.js', "document.querySelector('lr-docx-editor')['readOnly']; document.querySelector('input')['readOnly'];", ['readOnly']);
+  review('app.js', "const chat = document.querySelector('lr-live-chat'); function render(chat) { return chat['hideUsage']; }", []);
+  review('app.js', "document.querySelector('lr-live-chat')['withoutHistory']; other['hideHistory'];", []);
+  review('app.js', `const s = "document.querySelector('lr-live-chat')['hideHistory']"; // const { showMetrics } = document.querySelector('lr-live-chat')`, []);
   review('app.ts', "const chat = document.querySelector('lr-live-chat'); const hide = ({ chat }) => { chat.hideHistory = true; };", ['hideHistory']);
   review('app.ts', "const chat = document.querySelector('lr-live-chat'); function hide(chat) { chat.setAttribute('hide-history', ''); }", ['hide-history']);
   review('app.ts', "const chat = document.querySelector('lr-live-chat'); // chat.hideHistory = true;\nconst text = 'chat.hideHistory = true';", []);

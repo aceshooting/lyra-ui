@@ -5,6 +5,8 @@ import { attributeOf, firstChildOf, nextSiblingOf, nodeTypeOf, textContentOf } f
 import { SEED_FIRST_RENDER_STATE, SLOT_PRESENCE_UNRESOLVED } from './lyra-element.js';
 import { requestContextUpdate } from './context-update.js';
 
+const EMPTY_PRESENCE: ReadonlyMap<string, SlotContentKind> = /* @__PURE__ */ new Map();
+
 type SlotPresenceHost = ReactiveControllerHost &
   Element & {
     readonly renderRoot?: EventTarget & ParentNode;
@@ -31,7 +33,7 @@ type SlotPresenceHost = ReactiveControllerHost &
  * hears when an element there gains or loses its text.
  */
 export class SlotPresenceController implements ReactiveController {
-  readonly #presence = new Map<string, SlotContentKind>();
+  #presence = EMPTY_PRESENCE;
   readonly #namedOnlyOption: boolean | (() => boolean);
   #readsDefault = false;
   #textlessNames?: Set<string>;
@@ -49,11 +51,11 @@ export class SlotPresenceController implements ReactiveController {
 
   constructor(
     private readonly host: SlotPresenceHost,
-    options: { observeLightDom?: boolean; namedOnly?: boolean | (() => boolean) } = {},
+    options?: { observeLightDom?: boolean; namedOnly?: boolean | (() => boolean) },
   ) {
-    this.#namedOnlyOption = options.namedOnly ?? false;
+    this.#namedOnlyOption = options?.namedOnly ?? false;
     host.addController(this);
-    if (options.observeLightDom) {
+    if (options?.observeLightDom) {
       new HostChildrenObserver(host as ReactiveControllerHost & HTMLElement, {
         subtree: true,
         attributeFilter: ['slot'],
@@ -78,9 +80,7 @@ export class SlotPresenceController implements ReactiveController {
 
   /** Whether the named slot has real content. Omit `name` for the default slot. */
   has(name = ''): boolean {
-    this.#noteRead(name);
-    return (this.#presence.get(name) ?? 0) > 0 ||
-      (this.host[SLOT_PRESENCE_UNRESOLVED]?.() ?? false);
+    return this.hasResolved(name) || (this.host[SLOT_PRESENCE_UNRESOLVED]?.() ?? false);
   }
 
   /** Makes the next host update read light DOM again. A host with its own child observer calls this
@@ -94,7 +94,7 @@ export class SlotPresenceController implements ReactiveController {
    *  server markup rather than be hidden behind content that may not exist. */
   hasResolved(name = ''): boolean {
     this.#noteRead(name);
-    return (this.#presence.get(name) ?? 0) > 0;
+    return this.#presence.has(name);
   }
 
   /**
@@ -134,7 +134,7 @@ export class SlotPresenceController implements ReactiveController {
     this.#listen();
     // A host with no children and no recorded content has nothing to reconcile; a later child
     // fires `slotchange`, which queues the reconciliation itself.
-    if (this.#childless() && !this.#anyPresent()) return;
+    if (this.#childless() && this.#presence.size === 0) return;
     // Steady-state hosts without forwarding slots and unchanged light-DOM boundaries are kept in
     // sync by the delegated `slotchange` listener without re-scanning thousands of children.
     if (this.#reconciled && this.#isSteady() && this.#listeningRoot === this.host.renderRoot) return;
@@ -153,11 +153,6 @@ export class SlotPresenceController implements ReactiveController {
 
   #childless(): boolean {
     return typeof Node !== 'undefined' && 'firstChild' in this.host && this.host.firstChild === null;
-  }
-
-  #anyPresent(): boolean {
-    for (const kind of this.#presence.values()) if (kind !== 0) return true;
-    return false;
   }
 
   hostDisconnected(): void {
@@ -213,7 +208,7 @@ export class SlotPresenceController implements ReactiveController {
       this.#reconcileQueued = false;
       if (!this.#connected) return;
       if (this.#reconciled && this.#isSteady()) return;
-      const seed = (): void => this.#seedRenderedSlots(true);
+      const seed = (): void => this.#seedHostChildren(true, true);
       if (this.host[SEED_FIRST_RENDER_STATE]) this.host[SEED_FIRST_RENDER_STATE](seed);
       else seed();
     });
@@ -232,21 +227,12 @@ export class SlotPresenceController implements ReactiveController {
     this.#listeningRoot = undefined;
   }
 
-  #seedLightDom(requestUpdate: boolean): void {
-    this.#seedHostChildren(false, requestUpdate);
-  }
-
-  #seedRenderedSlots(requestUpdate: boolean): void {
-    this.#seedHostChildren(true, requestUpdate);
-  }
-
   #seedHostChildren(expandForwardingSlots: boolean, requestUpdate: boolean): void {
     // `Node` and even `childNodes` can be absent in server-only adapters. In that environment the
     // safe pre-hydration answer is false; a browser reconnect seeds the real light DOM later.
     if (typeof Node === 'undefined' || !('childNodes' in this.host)) return;
     if (this.#childless()) {
-      this.#observeContent([]);
-      for (const name of [...this.#presence.keys()]) this.#setPresence(name, 0, requestUpdate);
+      this.#contentObserver?.clear();
       this.#seeded = true;
       if (expandForwardingSlots || this.#namedOnly) this.#reconciled = true;
       this.#dirty = false;
@@ -254,6 +240,7 @@ export class SlotPresenceController implements ReactiveController {
       this.#lastChildCount = 0;
       this.#lastFirstChild = null;
       this.#lastLastChild = null;
+      this.#publish(EMPTY_PRESENCE, requestUpdate);
       return;
     }
 
@@ -295,13 +282,6 @@ export class SlotPresenceController implements ReactiveController {
 
     this.#observeContent(watched);
 
-    // Retain old names in the pass so removing the final node from a slot flips it back to false.
-    for (const name of [...this.#presence.keys()]) {
-      if (!kinds.has(name)) this.#setPresence(name, 0, requestUpdate);
-    }
-    for (const [name, kind] of kinds) {
-      this.#setPresence(name, kind, requestUpdate);
-    }
     this.#seeded = true;
     // Named-only hosts without forwarding slots ignore default-slot slotchange events and do not
     // need a second microtask reconciliation pass when no named slots are present.
@@ -313,19 +293,28 @@ export class SlotPresenceController implements ReactiveController {
     this.#lastChildCount = childCount;
     this.#lastFirstChild = this.host.firstChild;
     this.#lastLastChild = this.host.lastChild;
+    this.#publish(kinds, requestUpdate);
   }
 
   #seedAvailablePresence(requestUpdate: boolean): void {
     // Before the first render there are no component-owned slots to resolve. Once a render root
     // exists, its native assignment is authoritative, including forwarding slots whose direct
     // light-DOM node is merely plumbing rather than real consumer content.
-    if (this.host.hasUpdated) this.#seedRenderedSlots(requestUpdate);
-    else this.#seedLightDom(requestUpdate);
+    this.#seedHostChildren(this.host.hasUpdated === true, requestUpdate);
   }
 
-  #setPresence(name: string, present: SlotContentKind, requestUpdate: boolean): void {
-    if (present === (this.#presence.get(name) ?? 0)) return;
-    this.#presence.set(name, present);
-    if (requestUpdate) requestContextUpdate(this.host);
+  // Replace the snapshot so removed names cost nothing on later passes. Notify once, after
+  // all additions and removals are visible to a host that reads slots during requestUpdate.
+  #publish(next: ReadonlyMap<string, SlotContentKind>, requestUpdate: boolean): void {
+    const previous = this.#presence;
+    this.#presence = next;
+    if (!requestUpdate || next === previous) return;
+    if (next.size === previous.size) {
+      for (const [name, kind] of next) {
+        if (previous.get(name) !== kind) return requestContextUpdate(this.host);
+      }
+      return;
+    }
+    requestContextUpdate(this.host);
   }
 }

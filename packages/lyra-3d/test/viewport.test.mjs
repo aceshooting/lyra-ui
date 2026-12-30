@@ -654,6 +654,19 @@ test('a CSS-transformed canvas maps client coordinates into its layout size for 
   assert.ok(Math.abs(scaled - plain) < 1e-9 && plain !== 0, `${scaled} !== ${plain}`);
 });
 
+test('a release outside the click tolerance without a move does not pick', (t) => {
+  const { calls, canvas } = setup(t, { pick: () => 1 });
+  let reads = 0;
+  canvas.getBoundingClientRect = () => { reads++; return { left: 0, top: 0, width: 10, height: 10 }; };
+  canvas.dispatchEvent(pointerEvent('pointerdown', { shiftKey: true }));
+  canvas.dispatchEvent(pointerEvent('pointerup', { clientX: 4, clientY: 4 }));
+  assert.deepEqual(calls.pick, []);
+  assert.equal(reads, 1, 'panning and picking share the press measurement');
+  canvas.dispatchEvent(pointerEvent('pointerdown'));
+  canvas.dispatchEvent(pointerEvent('pointerup', { clientX: 3, clientY: 4 }));
+  assert.deepEqual(calls.pick.map(({ item }) => item), [1]);
+});
+
 test('cancelled gestures and secondary-button releases do not activate anything', (t) => {
   const { calls, canvas } = setup(t, { pick: () => 1 });
   canvas.dispatchEvent(pointerEvent('pointerdown'));

@@ -89,6 +89,13 @@ function selectValue(el: LyraSelect): string {
   return Array.isArray(el.value) ? (el.value[0] ?? '') : el.value;
 }
 
+interface BranchRenderContext {
+  readonly issueById: ReadonlyMap<string, ConditionBuilderValidationIssueCode>;
+  readonly indexById: ReadonlyMap<string, number>;
+  readonly atConditionLimit: boolean;
+  readonly atGroupLimit: boolean;
+}
+
 // An internal request to reconsider the current snapshot, distinct from a new value.
 const reapplyLimits = Symbol('reapply limits');
 
@@ -1012,13 +1019,8 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   private renderGroup(
     group: ConditionBuilderGroup,
     depth: number,
-    issueById: ReadonlyMap<string, ConditionBuilderValidationIssueCode>,
-    indexById: ReadonlyMap<string, number>,
-    totalConditions: number,
-    totalGroups: number,
+    context: BranchRenderContext,
   ): TemplateResult {
-    const atConditionLimit = totalConditions >= this.conditionLimit;
-    const nestedGroups = group.groups ?? [];
     return html`
       <div
         part="group"
@@ -1037,51 +1039,63 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
             @click=${(event: Event) => this.consumeChildEvent(event, () => this.removeGroup(group.id))}
           >${trashIcon()}</lr-icon-button>
         </div>
-        ${group.conditions.length === 0 && nestedGroups.length === 0
-          ? html`<p part="empty">${this.localize('queryBuilderEmpty')}</p>`
-          : nothing}
-        ${group.conditions.length > 0
+        ${this.renderBranch(group, depth, context, group.id)}
+      </div>
+    `;
+  }
+
+  private renderBranch(
+    branch: ConditionBuilderValue,
+    depth: number,
+    context: BranchRenderContext,
+    groupId?: string,
+  ): TemplateResult {
+    const nestedGroups = branch.groups ?? [];
+    return html`
+      ${branch.conditions.length === 0 && nestedGroups.length === 0
+        ? html`<p part="empty">${this.localize('queryBuilderEmpty')}</p>`
+        : nothing}
+      ${branch.conditions.length > 0
+        ? html`
+            <div part="conditions" role="list">
+              ${repeat(branch.conditions, (condition) => condition.id, (condition) =>
+                this.renderCondition(condition, context.indexById.get(condition.id)!, context.issueById.get(condition.id)))}
+            </div>
+          `
+        : nothing}
+      ${nestedGroups.length > 0
+        ? html`
+            <div part="groups">
+              ${repeat(nestedGroups, (child) => child.id, (child) =>
+                this.renderGroup(child, depth + 1, context))}
+            </div>
+          `
+        : nothing}
+      <div part="actions">
+        <lr-button
+          .strings=${this.strings}
+          part="add-button"
+          appearance="outlined"
+          size="s"
+          ?disabled=${this.disabled || context.atConditionLimit}
+          @click=${(event: Event) => this.consumeChildEvent(event, () => this.addCondition(groupId))}
+        >
+          ${this.localize('queryBuilderAddCondition')}
+        </lr-button>
+        ${depth < this._maxDepth
           ? html`
-              <div part="conditions" role="list">
-                ${repeat(group.conditions, (condition) => condition.id, (condition) =>
-                  this.renderCondition(condition, indexById.get(condition.id)!, issueById.get(condition.id)))}
-              </div>
+              <lr-button
+                .strings=${this.strings}
+                part="add-group-button"
+                appearance="outlined"
+                size="s"
+                ?disabled=${this.disabled || context.atConditionLimit || context.atGroupLimit}
+                @click=${(event: Event) => this.consumeChildEvent(event, () => this.addGroup(groupId))}
+              >
+                ${this.localize('queryBuilderAddGroup')}
+              </lr-button>
             `
           : nothing}
-        ${nestedGroups.length > 0
-          ? html`
-              <div part="groups">
-                ${repeat(nestedGroups, (child) => child.id, (child) =>
-                  this.renderGroup(child, depth + 1, issueById, indexById, totalConditions, totalGroups))}
-              </div>
-            `
-          : nothing}
-        <div part="actions">
-          <lr-button
-            .strings=${this.strings}
-            part="add-button"
-            appearance="outlined"
-            size="s"
-            ?disabled=${this.disabled || atConditionLimit}
-            @click=${(event: Event) => this.consumeChildEvent(event, () => this.addCondition(group.id))}
-          >
-            ${this.localize('queryBuilderAddCondition')}
-          </lr-button>
-          ${depth < this._maxDepth
-            ? html`
-                <lr-button
-                  .strings=${this.strings}
-                  part="add-group-button"
-                  appearance="outlined"
-                  size="s"
-                  ?disabled=${this.disabled || atConditionLimit || totalGroups >= MAX_GROUPS}
-                  @click=${(event: Event) => this.consumeChildEvent(event, () => this.addGroup(group.id))}
-                >
-                  ${this.localize('queryBuilderAddGroup')}
-                </lr-button>
-              `
-            : nothing}
-        </div>
       </div>
     `;
   }
@@ -1099,10 +1113,13 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
       const cut = fieldLimits?.conditional.get(condition.field);
       if (cut && usesOptions(cut.type, condition.operator)) counts.add(cut.count);
     });
-    const totalGroups = countTreeGroups(value);
-    const rootGroups = value.groups ?? [];
-    const rootBranchCount = value.conditions.length + rootGroups.length;
-    const atConditionLimit = totalConditions >= this.conditionLimit;
+    const context: BranchRenderContext = {
+      issueById,
+      indexById,
+      atConditionLimit: totalConditions >= this.conditionLimit,
+      atGroupLimit: countTreeGroups(value) >= MAX_GROUPS,
+    };
+    const rootBranchCount = value.conditions.length + (value.groups?.length ?? 0);
     const limit = this.limitText();
     return html`
       <div
@@ -1115,51 +1132,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           ? html`<p part="empty">${this.localize('queryBuilderNoFields')}</p>${renderItemLimit(this, this.fieldsSnapshot.cutAt)}`
           : html`
               ${!this.fixedCombinator && rootBranchCount > 1 ? this.renderCombinator(value.combinator) : nothing}
-              ${rootBranchCount === 0
-                ? html`<p part="empty">${this.localize('queryBuilderEmpty')}</p>`
-                : nothing}
-              ${value.conditions.length > 0
-                ? html`
-                    <div part="conditions" role="list">
-                      ${repeat(value.conditions, (condition) => condition.id, (condition) =>
-                        this.renderCondition(condition, indexById.get(condition.id)!, issueById.get(condition.id)))}
-                    </div>
-                  `
-                : nothing}
-              ${rootGroups.length > 0
-                ? html`
-                    <div part="groups">
-                      ${repeat(rootGroups, (group) => group.id, (group) =>
-                        this.renderGroup(group, 1, issueById, indexById, totalConditions, totalGroups))}
-                    </div>
-                  `
-                : nothing}
-              <div part="actions">
-                <lr-button
-                  .strings=${this.strings}
-                  part="add-button"
-                  appearance="outlined"
-                  size="s"
-                  ?disabled=${this.disabled || atConditionLimit}
-                  @click=${(event: Event) => this.consumeChildEvent(event, () => this.addCondition())}
-                >
-                  ${this.localize('queryBuilderAddCondition')}
-                </lr-button>
-                ${this._maxDepth > 0
-                  ? html`
-                      <lr-button
-                        .strings=${this.strings}
-                        part="add-group-button"
-                        appearance="outlined"
-                        size="s"
-                        ?disabled=${this.disabled || atConditionLimit || totalGroups >= MAX_GROUPS}
-                        @click=${(event: Event) => this.consumeChildEvent(event, () => this.addGroup())}
-                      >
-                        ${this.localize('queryBuilderAddGroup')}
-                      </lr-button>
-                    `
-                  : nothing}
-              </div>
+              ${this.renderBranch(value, 0, context)}
               ${renderItemLimit(this, limit, this.fieldsSnapshot.cutAt, ...counts, this.valueSnapshot.cutAt)}
             `}
       </div>

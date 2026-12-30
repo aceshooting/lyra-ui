@@ -353,13 +353,11 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   }
 
   override adoptedCallback(): void {
-    this.detached.flush();
+    // Release once, even when playback started detached. An lr-pause listener may already
+    // restart playback in the new document.
+    this.detached.cancel();
     this.playbackGeneration++;
-    this.releaseBinding?.();
-    // Playback started while detached has no pending teardown to flush, but its timer and any
-    // visibility listener still belong to the previous document.
-    this.pause();
-    this.clearTimer();
+    this.releasePlayback();
     super.adoptedCallback();
   }
 
@@ -471,11 +469,12 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   }
 
   /** A same-task DOM move keeps playback running; a genuine disconnect pauses or releases the binding. */
-  private readonly detached = new DeferredTeardown(() => {
+  private readonly detached = new DeferredTeardown(() => this.releasePlayback());
+
+  private releasePlayback(): void {
     if (this.boundCommands) this.releaseBinding?.();
     else this.pause();
-    this.clearTimer();
-  });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();

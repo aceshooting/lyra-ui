@@ -15,10 +15,10 @@ import type { LyraEntityCard } from '../entity-card/entity-card.class.js';
 // A press that fails mid-test must not leave the pointer down or hovering for the next test.
 afterEach(() => resetMouse());
 type Explorer = LyraKnowledgeGraphExplorer & { graphSource: GraphSource | undefined; sourcePageNumber: number; sourcePageSize: number; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
-function provider() {
+function provider(communityId?: string) {
  const ids = new Uint32Array(1_000_000); for(let i=0;i<ids.length;i++) ids[i]=i;
  const queries: {query: LyraGraphSourceQuery; pageNumber: number; pageSize: number}[] = []; const lookups: readonly string[][] = []; const locates: LyraGraphSourceQuery[] = []; let scenes = 0, read = 0;
- const row = (key: string) => key.startsWith('node:') ? {key,order:Number(key.slice(5)),value:{kind:'node' as const,value:{id:key.slice(5),label:`Node ${key.slice(5)}`}}} : {key,order:Number(key.slice(5)),value:{kind:'edge' as const,value:{id:key.slice(5),source:'0',target:'1'}}};
+ const row = (key: string) => key.startsWith('node:') ? {key,order:Number(key.slice(5)),value:{kind:'node' as const,value:{id:key.slice(5),label:`Node ${key.slice(5)}`,...(communityId ? {communityId} : {})}}} : {key,order:Number(key.slice(5)),value:{kind:'edge' as const,value:{id:key.slice(5),source:'0',target:'1'}}};
  const source: GraphSource = {revision:1,records:{revision:1,
  query:async request=>{queries.push(request); const total=request.query.search ? 777 : ids.length; const start=(request.pageNumber - 1) * request.pageSize; read+=Math.max(0,Math.min(total-start,request.pageSize)); return {rows:Array.from(ids.subarray(start,Math.min(total,start+request.pageSize)),i=>row(`${request.query.kind==='nodes'?'node':'edge'}:${i}`)),total,summary:{nodes:ids.length,edges:ids.length}};},
  lookup:async keys=>{(lookups as string[][]).push([...keys]);return keys.filter(key=>key!=='node:missing').map(row);},locate:async(key,query)=>{locates.push(query);const index=Number(key.slice(5));return (query.search&&index>=777)||(query.nodeTypes.length&&!query.nodeTypes.includes('place'))?null:index;}},
@@ -26,6 +26,22 @@ function provider() {
  return {source,queries,lookups,locates,get scenes(){return scenes;},get read(){return read;}};
 }
 function graph(el: Explorer){return el.shadowRoot!.querySelector<LyraGraph>('[part="graph"]')!;}
+it('uses the current community name when opening details from a graph source', async () => {
+  const el = await fixture<Explorer>(html`<lr-knowledge-graph-explorer
+    view="list" .graphSource=${provider('c').source} .communities=${[{ id: 'c', label: 'Science', memberIds: ['9'] }]}
+  ></lr-knowledge-graph-explorer>`);
+  await ready(el);
+  el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new CustomEvent('lr-entity-select', {
+    detail: { entityId: '9' }, bubbles: true, composed: true,
+  }));
+  const card = () => el.shadowRoot!.querySelector<LyraEntityCard>('[part="detail-card"]');
+  await waitUntil(() => card()?.entity?.id === '9');
+  expect(card()?.communityLabel).to.equal('Science');
+  el.communities = [{ id: 'c', label: 'Physics', memberIds: ['9'] }];
+  await el.updateComplete;
+  expect(card()?.communityLabel).to.equal('Physics');
+});
+
 for (const renderer of ['svg', 'canvas'] as const) {
   it(`opens source-backed graphical details and clears them on close (${renderer})`, async () => {
     const data = provider();

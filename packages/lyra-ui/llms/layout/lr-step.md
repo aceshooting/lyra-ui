@@ -5,8 +5,7 @@ label, optional description and status text. Mirrors `wa-step`. Granular import:
 `@aceshooting/lyra-ui/components/lr-step.js`.
 
 **Properties:** `name: string = ''` (reflected; matched by the stepper's `active`, `goTo()` and events);
-`completed`, `loading` (spinner, `aria-busy`), `disabled` (unreachable; a disabled button while the
-stepper is `clickable`) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
+`completed`, `loading` (spinner, `aria-busy`), `disabled` (unreachable, disables the button if present) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
 'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline, and
 `neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier; an
 unsupported or removed value, from markup or script, falls back to `brand`, as an unsupported
@@ -14,15 +13,15 @@ unsupported or removed value, from markup or script, falls back to `brand`, as a
 `attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off when the application scope or system requests reduced motion);
 `active` (reflected; the stepper keeps it in sync); `with-description`
 (server rendering hint). The stepper sets the step's number, `locked` state (a `linear` stepper) and
-`clickable`; nothing else needs setting by hand.
+`clickable`. A step with `aria-hidden="true"` keeps its number but has no button or `:state(clickable)`.
 
-More properties: `focus` (`focus()`): Focuses the step's button when the stepper is `clickable`; a
-call before the first render is applied once the step has rendered. `blur()` releases that button.
+More properties: `focus` (`focus()`): Focuses the button if present, otherwise the host.
+Calls before the first render take effect after it. `blur()` releases that button.
 `withDescription` (attribute `with-description`, default `false`): Server rendering only: set it
 when a `description` is slotted so the server markup includes it before hydration.
 
 **Slots:** default (label), `description`, `icon` (replaces number/check/spinner).
-**CSS parts:** `step`, `connector` (both half lines), `button` (only while the stepper is `clickable`),
+**CSS parts:** `step`, `connector` (both half lines), `button` (only for steps with `:state(clickable)`),
 `marker`, `spinner`, `content`, `label`, `status` (visually hidden: Completed, Loading, Unavailable,
 Locked or Not started), `description`. **Custom property:** `--lr-step-pulse-color` (legacy
 `--pulse-color` accepted as fallback; `--lr-step-pulse-color` wins when both are set); layout hooks

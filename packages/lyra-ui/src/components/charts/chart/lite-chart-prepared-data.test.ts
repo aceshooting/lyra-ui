@@ -82,6 +82,31 @@ it('positions independent series by original x rather than shared sampled ordina
   expect(Number(firstBar.getAttribute('x'))).to.be.lessThan(Number(secondBar.getAttribute('x')));
 });
 
+for (const exportCsv of [false, true]) {
+  it(`ignores a prepared legend click when capture replaces the series${exportCsv ? ' and exports it' : ''}`, async () => {
+    const element = await mount();
+    element.withLegend = true;
+    await element.updateComplete;
+    const button = () => element.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]')!;
+    const events: string[] = [];
+    element.addEventListener('lr-legend-visibility-change-request', () => events.push('request'));
+    element.addEventListener('lr-legend-visibility-change', () => events.push('change'));
+    element.addEventListener('click', () => {
+      const replacement = source();
+      element.preparedData = { ...replacement, revision: 'new', series: [{ ...replacement.series[0]!, id: 'other', label: 'Other' }] };
+      if (exportCsv) element.exportData('csv');
+    }, { capture: true, once: true });
+    button().click();
+    await element.updateComplete;
+    expect(events).to.deep.equal([]);
+    expect(element.hiddenDatasets).to.equal(undefined);
+    expect(button().textContent).to.contain('Other');
+    button().click();
+    expect(events).to.deep.equal(['request', 'change']);
+    expect(element.hiddenDatasets).to.deep.equal([0]);
+  });
+}
+
 it('preserves old rendered actions before replacement, cancels pending work and rejects detached hits', async () => {
   let signal!: AbortSignal; let resolve!: (point: { x: number; y: number }) => void;
   const prepared = { ...source(), getPoint: (_ref: unknown, request: { signal: AbortSignal }) => { signal = request.signal; return new Promise<{ x: number; y: number }>(done => { resolve = done; }); } };

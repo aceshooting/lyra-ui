@@ -884,11 +884,11 @@ it('recovers virtualized inspector focus from rendered rows when the controlled-
   ) as HTMLButtonElement;
   focusedAction.focus();
 
-  // The previous-ID array is a cache. Its fallback must derive identities from the virtual list's
+  // The previous row projection is cached. Its fallback must derive identities from the virtual list's
   // shadow DOM, then restore focus to the nearest surviving inspector action.
   (
-    el as unknown as { previousProcessedChunkIds: string[] }
-  ).previousProcessedChunkIds = [];
+    el as unknown as { processedChunksCache?: unknown }
+  ).processedChunksCache = undefined;
   el.chunks = [chunks[0]!, chunks[2]!];
   await el.updateComplete;
   await list.updateComplete;

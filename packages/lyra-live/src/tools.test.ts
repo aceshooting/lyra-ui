@@ -263,3 +263,12 @@ test('only a tool that asks for approval needs one, and a check that throws coun
   assert.equal(toolRequiresApproval(tool(large), { amount: 500 }), true);
   assert.equal(toolRequiresApproval(tool(() => { throw new Error('unknown'); }), { amount: 5 }), true);
 });
+
+test('aborting in the same task as runTool prevents the queued run', async () => {
+  const controller = new AbortController();
+  let ran = false;
+  const pending = runTool(echoTool(async () => { ran = true; return null; }), { q: 'x' }, context(controller.signal), 1000);
+  controller.abort();
+  assert.deepEqual(await pending, { output: 'tool aborted', isError: true });
+  assert.equal(ran, false);
+});

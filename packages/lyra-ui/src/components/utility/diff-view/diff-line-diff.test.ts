@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { commonAffix, computeInlineWordDiff, computeLineDiff, computeLineDiffBounded, pairOpsForSplit, type LyraDiffOp } from './diff-line-diff.js';
+import { buildPairedOpMap, commonAffix, computeInlineWordDiff, computeLineDiff, computeLineDiffBounded, pairOpsForSplit, type LyraDiffOp } from './diff-line-diff.js';
 
 describe('computeLineDiff', () => {
   it('produces a real interleaved diff for a one-line change inside a longer block, not all-removed-then-all-added', () => {
@@ -79,6 +79,21 @@ describe('commonAffix', () => {
 });
 
 describe('pairOpsForSplit', () => {
+  it('keeps inline partners and split cells aligned across interleaved changes and equal runs', () => {
+    const ops: LyraDiffOp[] = [
+      { type: 'add', text: 'a' }, { type: 'remove', text: 'b' }, { type: 'add', text: 'c' },
+      { type: 'equal', text: 'd' }, { type: 'equal', text: 'e' },
+      { type: 'remove', text: 'f' }, { type: 'add', text: 'g' }, { type: 'remove', text: 'h' },
+    ];
+    expect(pairOpsForSplit(ops).map(row => [row.left?.text, row.right?.text])).to.deep.equal([
+      ['b', 'a'], [undefined, 'c'], ['d', 'd'], ['e', 'e'], ['f', 'g'], ['h', undefined],
+    ]);
+    const pairs = buildPairedOpMap(ops);
+    expect(ops.map(op => pairs.get(op)?.text)).to.deep.equal([
+      'b', 'a', undefined, undefined, undefined, 'g', 'f', undefined,
+    ]);
+  });
+
   it('pairs a pure-remove hunk against empty placeholders on the right', () => {
     const ops: LyraDiffOp[] = [
       { type: 'remove', text: 'a' },

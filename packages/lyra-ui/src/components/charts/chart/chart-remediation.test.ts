@@ -122,6 +122,33 @@ class HeldIntersectionObserver implements IntersectionObserver {
     })), this);
   }
 }
+it('lr-chart waits for the replacement canvas when visibility arrives before the adoption update', async () => {
+  const el = mountChart('lr-chart') as LyraChart;
+  el.withDataTable = true;
+  el.labels = ['South'];
+  el.datasets = [{ label: 'Revenue', data: [20] }];
+  await liveChart(el);
+  const windowless = document.implementation.createHTMLDocument();
+  windowless.body.append(windowless.adoptNode(el));
+  await el.updateComplete;
+  await waitUntil(() => !!el.shadowRoot?.querySelector('canvas'), 'windowless canvas did not render', { timeout: 5000 });
+
+  const original = window.IntersectionObserver;
+  HeldIntersectionObserver.instances = [];
+  window.IntersectionObserver = HeldIntersectionObserver;
+  try {
+    document.body.append(document.adoptNode(el));
+    HeldIntersectionObserver.instances.find((item) => item.target === el)!.deliver(true);
+    expect(peer(el) === undefined, 'the previous canvas is about to be removed').to.be.true;
+    const chart = await liveChart(el);
+    expect(chart.canvas === el.shadowRoot!.querySelector('canvas')).to.be.true;
+    expect(el.shadowRoot!.querySelector('[part="data-table"]')?.textContent).to.include('South');
+  } finally {
+    el.remove();
+    window.IntersectionObserver = original;
+  }
+});
+
 for (const tag of chartTags) {
   it(`${tag} waits for observer delivery on first mount and reconnect`, async () => {
     const original = window.IntersectionObserver;

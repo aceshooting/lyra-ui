@@ -1510,12 +1510,9 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const palette = this.canvasTokens.palette();
     const fillOverrides = this.#readSeriesColorOverrides('fill');
     const forced = forcedColorsActive(this.ownerWindow);
-    const controlledHidden = normalizeHiddenDatasets(this.hiddenDatasets, this.datasets.length);
-    const controlledHiddenSet = controlledHidden === undefined
-      ? undefined
-      : new Set(controlledHidden);
     const sample = this.dataTableSample();
     if (sample.seriesIndexes.length === 0) return nothing;
+    const hidden = this.hiddenDatasets === undefined ? undefined : new Set(this.effectiveHiddenDatasetIndexes());
     return html`
       <div part="legend" role="group" aria-label=${this.localize('chartLegend')}>
         ${sample.seriesIndexes.map((index) => {
@@ -1526,7 +1523,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
             fillOverrides,
           );
           // As in `LyraChart`, public controlled state replaces unobservable Chart.js metadata.
-          const visible = controlledHiddenSet === undefined || !controlledHiddenSet.has(index);
+          const visible = !hidden?.has(index);
           const encoding: ForcedColorEncodingName | undefined = forced
             ? forcedColorEncoding(index).name
             : undefined;
@@ -1535,7 +1532,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
               part=${visible ? 'legend-item' : 'legend-item legend-item-hidden'}
               type="button"
               aria-pressed=${visible ? 'true' : 'false'}
-              @click=${() => this.toggleDataset(index)}
+              @click=${() => { if (this.datasets[index] === series) this.toggleDataset(index); }}
             >
               <span
                 part="legend-swatch"

@@ -296,3 +296,35 @@ it('asks each open item of a single accordion once when collapseAll() follows an
   await aTimeout(0);
   expect(asked, 'after the slot reported the item').to.deep.equal(['One', 'Four']);
 });
+
+it('ignores expandAll() and collapseAll() while detached after initial mount', async () => {
+  const { accordion, items } = await threeItems();
+  accordion.mode = 'multiple';
+  await accordion.updateComplete;
+  accordion.remove();
+  accordion.expandAll();
+  expect(items.every((item) => !item.expanded)).to.equal(true);
+  accordion.collapseAll();
+  expect(items.every((item) => !item.expanded)).to.equal(true);
+});
+
+it('ignores focusout from body content inside the last focused item', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <button id="outside-acc">Outside</button>
+    <lr-accordion>
+      <lr-accordion-item label="One" expanded><button id="body-action">Inside body</button></lr-accordion-item>
+      <lr-accordion-item label="Two">Two</lr-accordion-item>
+    </lr-accordion>
+  </div>`);
+  const outside = wrapper.querySelector<HTMLButtonElement>('#outside-acc')!;
+  const bodyAction = wrapper.querySelector<HTMLButtonElement>('#body-action')!;
+  const items = [...wrapper.querySelectorAll<LyraAccordionItem>('lr-accordion-item')];
+  await Promise.all(items.map((item) => item.updateComplete));
+  await aTimeout(0);
+
+  await focusByKeyboard(buttonFor(items[0]!));
+  bodyAction.focus();
+  expect(document.activeElement === bodyAction).to.equal(true);
+  outside.focus();
+  expect(document.activeElement === outside).to.equal(true);
+});

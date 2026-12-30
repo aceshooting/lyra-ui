@@ -11,8 +11,8 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import {
   appendIdentity,
   canonicalIdentityList,
-  firstByRetrievalIdentity,
 } from '../retrieval-identity.js';
+import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { graphTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { styles } from './graph-legend.styles.js';
@@ -54,15 +54,15 @@ export interface LyraGraphLegendEventMap {
 /** Type rows rendered at once; `[part="limit"]` discloses the rest. */
 const MAX_RENDERED_TYPES = 200;
 
+// A row without a nonblank label never claims its id, so a later valid duplicate still renders.
+function legendId(type: LyraNodeTypeStyle): string | undefined {
+  return typeof type?.label === 'string' && type.label.trim() ? type.id : undefined;
+}
+
 function legendRows(source: readonly LyraNodeTypeStyle[]) {
-  // A row without a nonblank label never claims its id, so a later valid duplicate still renders.
-  const types = firstByRetrievalIdentity(
-    source,
-    (type) => (typeof type?.label === 'string' && type.label.trim().length > 0 ? type.id : undefined)
-  );
-  const total = types.length;
-  if (total > MAX_RENDERED_TYPES) types.length = MAX_RENDERED_TYPES;
-  return { types, total };
+  const rows = firstByIdentityMemo(source, legendId);
+  const total = rows.length;
+  return { types: total > MAX_RENDERED_TYPES ? rows.slice(0, MAX_RENDERED_TYPES) : rows, total };
 }
 
 /**

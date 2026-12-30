@@ -266,6 +266,7 @@ try {
 
 // English-identical messages are listed only for a locale whose lookup falls straight back to
 // English: no parent, and no other standalone catalog sharing its base language.
+// An identical plural record still uses the source catalog’s plural rules.
 {
   const english = new Map([['open', "'Open'"], ['count', "{ one: '{count} item', other: '{count} items' }"], ['close', "'Close'"]]);
   const catalog = (entries, parent = null) => ({ parent, entries: new Map(entries) });
@@ -279,7 +280,7 @@ try {
     ['sr-Latn', catalog(same)],
     ['de', catalog([['open', "'Öffnen'"]])],
   ]), english);
-  assert.deepEqual([...listed], [['fr', ['open', 'count']]]);
+  assert.deepEqual([...listed], [['fr', ['open']]]);
   const source = englishDefaultsModuleSource(new Map([['zh-HK', ['open', 'count']], ['fr', ['open']]]));
   assert.deepEqual([...parseEnglishDefaultsModule(source)].map(([tag, keys]) => [tag, [...keys]]),
     [['zh-hk', ['open', 'count']], ['fr', ['open']]]);

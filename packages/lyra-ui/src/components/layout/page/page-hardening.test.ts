@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { twoFrames } from '../../../../test/frames.js';
 import { trackRenderedStateWatches } from '../../../../test/rendered-state-watches.js';
@@ -224,5 +225,52 @@ describe('lr-page adoption while the mobile drawer is open', () => {
       left.restore();
       entered.restore();
     }
+  });
+});
+
+describe('lr-page mobile drawer wrapper hiding, fallback resize, and blank navigation localization', () => {
+  it('hides the closed mobile drawer wrapper both when connected and when closed while disconnected', async () => {
+    const page = await mobilePage();
+    page.navOpen = true;
+    await page.updateComplete;
+    expect(part(page, 'dialog-wrapper').hidden).to.equal(false);
+    page.navOpen = false;
+    await page.updateComplete;
+    await waitUntil(() => part(page, 'dialog-wrapper').hidden, 'connected mobile close hides dialog-wrapper');
+
+    page.remove();
+    page.navOpen = true;
+    await page.updateComplete;
+    expect(part(page, 'dialog-wrapper').hidden).to.equal(false);
+    await captureConsoleWarnings(async () => {
+      page.navOpen = false;
+      await page.updateComplete;
+    });
+    expect(part(page, 'dialog-wrapper').hidden).to.equal(true);
+  });
+
+  it('re-measures a viewport-relative breakpoint on resize when ResizeObserver is unavailable', async () => {
+    const page = await fixture<LyraPage>(html`<lr-page
+      mobile-breakpoint="50vw"
+      style="display: block; inline-size: 200px"
+    >Main</lr-page>`);
+    await waitUntil(() => page.view === 'mobile', 'starts mobile below 50vw');
+    const saved = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
+    Object.defineProperty(window, 'ResizeObserver', { configurable: true, writable: true, value: undefined });
+    try {
+      page.style.inlineSize = '2000px';
+      window.dispatchEvent(new Event('resize'));
+      await page.updateComplete;
+      expect(page.view).to.equal('desktop');
+    } finally {
+      if (saved) Object.defineProperty(window, 'ResizeObserver', saved);
+    }
+  });
+
+  it('retains the raw localized fallback when the navigation string override is whitespace-only', async () => {
+    const page = await mobilePage(html`<lr-page mobile-breakpoint="99999px" .strings=${{ navigation: '   ' }}>
+      <a slot="navigation" href="#a">A</a>Main
+    </lr-page>`);
+    expect(part(page, 'navigation').getAttribute('aria-label')).to.equal('   ');
   });
 });

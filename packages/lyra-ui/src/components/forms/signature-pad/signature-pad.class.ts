@@ -723,13 +723,14 @@ export class LyraSignaturePad extends FormAssociated(
     const requiredCue = this.required && this.localize('fieldRequired');
     const requiredTextId = describesUnexposedRequired(requiredCue, this.errorText) ? 'signature-required' : '';
     const supporting = {
-      presence: { has: (name: string) => name !== 'help-text' && this.slots.has(name) },
+      presence: this.slots,
+      helpTextSlot: false,
       idPrefix: 'signature',
       hint: this.hint,
       errorText: this.errorText,
       extraDescribedBy: [requiredTextId, 'instructions', 'status'],
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
     const hostLabel = hostAriaLabel(this);
     const count = this._strokes.length;
     const [x, y] = this.cursor;
@@ -747,7 +748,7 @@ export class LyraSignaturePad extends FormAssociated(
             aria-labelledby=${hostLabel === null && hasLabel ? 'label' : nothing}
             aria-describedby=${describedBy}
             aria-disabled=${this.inactive ? 'true' : 'false'}
-            aria-invalid=${hasError || (!this.barred && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
+            aria-invalid=${hasResolvedError || (!this.barred && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
             @pointerdown=${this.onPointerDown}
             @pointermove=${this.onPointerMove}
             @pointerup=${this.onPointerEnd}

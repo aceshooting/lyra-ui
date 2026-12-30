@@ -217,24 +217,16 @@ function validExplicitBinEdges(edges: unknown): edges is readonly number[] {
   return hasFinite;
 }
 
-/** Places a finite observation into explicit bin edges under `'left'` (`[lo, hi)`) or `'right'`
- *  (`(lo, hi]`) closure. Outliers outside finite outer edges return `-1`. */
+/** Places a finite observation already checked against the outer edges. */
 function explicitHistogramBucketIndex(
-  value: number, edges: readonly number[], closure: LyraHistogramBinClosure = 'left',
+  value: number, edges: readonly number[], closure: LyraHistogramBinClosure,
 ): number {
   let low = 0;
   let high = edges.length - 1;
-  if (closure === 'right') {
-    while (low + 1 < high) {
-      const middle = Math.floor((low + high) / 2);
-      if (value <= edges[middle]!) high = middle;
-      else low = middle;
-    }
-    return low;
-  }
   while (low + 1 < high) {
     const middle = Math.floor((low + high) / 2);
-    if (value < edges[middle]!) high = middle;
+    const edge = edges[middle]!;
+    if (value < edge || (closure === 'right' && value === edge)) high = middle;
     else low = middle;
   }
   return low;
@@ -271,8 +263,7 @@ function fixedBuckets(
     } else if (value > lastEdge) {
       aboveCount++;
     } else {
-      const index = explicitHistogramBucketIndex(value, edges, closure);
-      if (index >= 0) counts[index]!++;
+      counts[explicitHistogramBucketIndex(value, edges, closure)]!++;
     }
   }
   const hasUnderflowTail = withTailBins && firstEdge !== -Infinity;
@@ -351,12 +342,15 @@ export function extendHistogramBuckets(
 const sampledValues = new WeakMap<readonly LyraHistogramSample[], readonly number[]>();
 
 function rawValues(el: HistogramBucketSource): readonly number[] {
-  if (!safeIsArray(el.samples)) return safeIsArray(el.values) ? el.values : [];
-  let values = sampledValues.get(el.samples);
-  if (!values) {
-    values = el.samples.filter(sample => typeof sample?.category === 'string').map(sample => sample.value);
-    sampledValues.set(el.samples, values);
+  const samples = el.samples;
+  if (!safeIsArray(samples)) return safeIsArray(el.values) ? el.values : [];
+  const cached = sampledValues.get(samples);
+  if (cached) return cached;
+  const values: number[] = [];
+  for (const sample of samples) {
+    if (typeof sample?.category === 'string') values.push(sample.value);
   }
+  sampledValues.set(samples, values);
   return values;
 }
 
@@ -387,8 +381,7 @@ export function histogramBinUpperInclusive(el: HistogramBucketSource, index: num
 }
 
 /** Places a sample value into the current rendered bin index, accounting for `binClosure` and tail bins. */
-export function histogramSampleBucketIndex(el: HistogramBucketSource, value: number): number {
-  const buckets = binnedBuckets(el);
+export function histogramSampleBucketIndex(el: HistogramBucketSource, value: number, buckets = binnedBuckets(el)): number {
   if (!buckets.length || !Number.isFinite(value)) return -1;
   const cache = bucketCache.get(el);
   if (!cache) return -1;

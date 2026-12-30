@@ -396,3 +396,60 @@ describe('lr-app-rail icon-only ownership across disconnection', () => {
     });
   }
 });
+
+describe('lr-app-rail mobile close transition settling', () => {
+  it('hides the closed mobile panel when its slide-out transition is cancelled and aborts hide if reopened mid-slide', async () => {
+    const rail = await fixture<LyraAppRail>(html`<lr-app-rail
+      mobile-breakpoint="99999px" open
+      style="--lr-transition-base: 300ms linear"
+    ><a href="#a">A</a></lr-app-rail>`);
+    await waitUntil(() => rail.mode === 'mobile');
+    await rail.updateComplete;
+    const panel = partOf(rail, 'panel')!;
+    expect(panel.hidden).to.equal(false);
+
+    // Close with a running transform transition, then cancel it by collapsing the transition duration
+    // to 0s so waitForTransitionSettle settles via transitioncancel and hides the closed panel.
+    rail.open = false;
+    await rail.updateComplete;
+    await waitUntil(() => panel.hasAttribute('data-sliding'), 'closing slide-out starts');
+    rail.style.setProperty('--lr-transition-base', '0s');
+    await waitUntil(() => panel.hidden, 'cancelled slide-out settles and hides the mobile panel');
+    expect(panel.hasAttribute('data-sliding')).to.equal(false);
+
+    // Reopen with motion enabled, start closing, then reopen mid-transition so the in-flight hide aborts.
+    rail.style.setProperty('--lr-transition-base', '300ms linear');
+    rail.open = true;
+    await rail.updateComplete;
+    await waitUntil(() => !panel.hidden && !panel.hasAttribute('data-sliding'), 'reopened panel settled');
+
+    rail.open = false;
+    await rail.updateComplete;
+    rail.open = true;
+    await rail.updateComplete;
+    await nextFrame();
+    expect(rail.open).to.equal(true);
+    expect(panel.hidden).to.equal(false);
+    rail.open = false;
+    await rail.updateComplete;
+  });
+
+  it('aborts pending mobile panel hide settlement when disconnected immediately after closing', async () => {
+    const rail = await fixture<LyraAppRail>(html`<lr-app-rail
+      mobile-breakpoint="99999px" open
+      style="--lr-transition-base: 120ms linear"
+    ><a href="#a">A</a></lr-app-rail>`);
+    await waitUntil(() => rail.mode === 'mobile');
+    await rail.updateComplete;
+
+    rail.open = false;
+    const pendingUpdate = rail.updateComplete;
+    void pendingUpdate.then(() => {
+      rail.remove();
+    });
+    await pendingUpdate;
+    await nextFrame();
+    expect(rail.isConnected).to.equal(false);
+    expect(partOf(rail, 'panel')!.hasAttribute('data-sliding')).to.equal(false);
+  });
+});

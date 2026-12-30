@@ -270,6 +270,32 @@ describe('lr-notification-list rows', () => {
     }
   });
 
+  it('only parses new destinations when expanding the same notification list', async () => {
+    const rows = Array.from({ length: 450 }, (_, index) => ({
+      id: `row-${index}`, title: 'Alert', createdAt: '', read: true, href: `https://example.test/destination-${index}`,
+    }));
+    const host = await inbox(rows);
+    await host.updateComplete;
+    const OriginalURL = globalThis.URL;
+    const parsed: string[] = [];
+    globalThis.URL = class extends OriginalURL {
+      constructor(url: string | URL, base?: string | URL) {
+        super(url, base);
+        if (typeof url === 'string' && url.startsWith('https://example.test/destination-')) parsed.push(url);
+      }
+    };
+    try {
+      for (let step = 0; step < 2; step += 1) {
+        all(host, '[data-show-more]')[0]!.click();
+        await host.updateComplete;
+      }
+    } finally {
+      globalThis.URL = OriginalURL;
+    }
+    expect(parsed).to.deep.equal(rows.slice(200).map(({ href }) => href));
+    expect(target(host, 'row-449').getAttribute('href')).to.equal('https://example.test/destination-449');
+  });
+
   it('adds rows with "Show more", keeps focus in the list, and marks every unread item read', async () => {
     const many: NotificationListItem[] = Array.from({ length: 450 }, (_, index) => ({
       id: `n-${index}`, title: `Alert ${index}`, createdAt, read: index < 300,

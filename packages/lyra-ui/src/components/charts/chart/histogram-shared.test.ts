@@ -4,7 +4,7 @@ import type { LyraHistogram } from './histogram.class.js';
 import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import type { LyraChartSeries } from './chart-types.js';
 import {
-  histogramBinActivation, histogramBuiltinFormatters, histogramBuiltinSeries, histogramDistributionSummary, histogramLegendPlacement,
+  derivedHistogramSeries, histogramBinActivation, histogramBuiltinFormatters, histogramBuiltinSeries, histogramDistributionSummary, histogramLegendPlacement,
 } from './histogram-shared.js';
 
 const text = {
@@ -21,6 +21,24 @@ function distribution(edges: readonly number[], domain: { min: number; max: numb
 }
 
 describe('histogram shared helpers', () => {
+  it('resolves the bucket inputs once when stacking samples with default labels', () => {
+    let reads = 0;
+    const host = {
+      get effectiveLocale() { reads++; return 'en'; },
+      values: [], zones: [], categoryColors: [], datasets: [], distribution: null,
+      bins: 2, binEdges: [0, 1, 2], withTailBins: true,
+      samples: Array.from({ length: 10_000 }, (_, i) => ({ category: i % 2 ? 'odd' : 'even', value: i % 5 - 1 })),
+    };
+    for (const binClosure of ['left', 'right'] as const) {
+      reads = 0;
+      const result = derivedHistogramSeries(Object.assign(host, { binClosure }), 'Observations');
+      const counts = binClosure === 'left' ? [1000, 1000, 2000, 1000] : [1000, 2000, 1000, 1000];
+      expect(result.datasets.map(series => series.data)).to.deep.equal([counts, counts]);
+      expect(result.labels.length).to.equal(4);
+      expect(reads).to.equal(1);
+    }
+  });
+
   it('honors the --lr-histogram-fill-color-N and legacy --fill-color-N hooks for six series only, and keeps unlabeled series addressable', () => {
     // Untyped callers can omit labels; the builtin series still needs a string.
     const datasets = Array.from({ length: 7 }, (_v, index) => ({ data: [index] })) as unknown as LyraChartSeries[];

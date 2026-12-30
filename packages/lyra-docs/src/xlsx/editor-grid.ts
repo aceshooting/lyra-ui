@@ -168,7 +168,7 @@ export class SheetView {
     if (known) return known;
     const found = this.session.readCells({ sheet: this.sheet.index, startRow: row, startColumn: column, endRow: row, endColumn: column });
     const cell = found.ok ? found.value.cells[0] ?? null : null;
-    const refusal = this.session.can({ sheet: this.sheet.index, row, column }).reason ?? null;
+    const refusal = cell ? cell.refusal : this.session.can({ sheet: this.sheet.index, row, column }).reason ?? null;
     const read: GridCell = { cell, display: cell?.display ?? '', editText: cell?.editText ?? '', refusal };
     if (this.cells.size >= cachedCells) this.cells.clear();
     this.cells.set(key, read);

@@ -2,19 +2,7 @@ import { fixture, expect, html } from '@open-wc/testing';
 import { platform as floatingPlatform } from '@floating-ui/dom';
 import { place, type VirtualAnchor } from './positioner.js';
 import { virtualAnchorFromRect } from './positioner-geometry.js';
-
-/** Polls `read()` until it satisfies `until`, or throws once `timeoutMs` elapses. */
-async function waitFor<T>(read: () => T, until: (v: T) => boolean, timeoutMs = 2000): Promise<T> {
-  const start = performance.now();
-  for (;;) {
-    const value = read();
-    if (until(value)) return value;
-    if (performance.now() - start > timeoutMs) {
-      throw new Error(`waitFor timed out after ${timeoutMs}ms`);
-    }
-    await new Promise((r) => requestAnimationFrame(() => r(null)));
-  }
-}
+import { waitFor } from '../../test/frames.js';
 
 describe('virtualAnchorFromRect', () => {
   it('builds a VirtualAnchor whose getBoundingClientRect() reflects the given rect', () => {

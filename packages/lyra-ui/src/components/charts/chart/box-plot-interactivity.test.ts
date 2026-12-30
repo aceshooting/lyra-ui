@@ -650,6 +650,24 @@ describe('per-box interactivity', () => {
     expect((details[1] as { index: number }).index).to.equal(1);
   });
 
+  it('ignores a legend click when capture swaps the series before the button handles it', async () => {
+    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot with-legend .labels=${['A', 'B']} .datasets=${twoSeries()}></lr-box-plot>`);
+    const first = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="legend-item"]');
+    await waitUntil(() => !!first());
+    let requests = 0;
+    el.addEventListener('lr-legend-visibility-change-request', () => requests++);
+    el.addEventListener('click', () => { el.datasets = twoSeries().reverse(); }, { capture: true, once: true });
+    first()!.click();
+    await el.updateComplete;
+    expect(requests).to.equal(0);
+    expect(el.hiddenDatasets).to.equal(undefined);
+    expect(first()!.textContent).to.include(twoSeries()[1]!.label);
+    first()!.click();
+    await el.updateComplete;
+    expect(requests).to.equal(1);
+    expect(el.hiddenDatasets).to.deep.equal([0]);
+  });
+
   it('activates replacement boxes with Enter and Space only after they are drawn', async () => {
     const el = await fixture<LyraBoxPlot>(html`<lr-box-plot .labels=${['A', 'B']} .datasets=${twoSeries()}></lr-box-plot>`);
     await waitUntil(() => (el as unknown as { chart?: unknown }).chart != null, 'initial boxes drawn');

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -37,6 +38,28 @@ test('copies every data file when web-types matches the package version', () => 
     assert.deepEqual(manifest.modules.map((module) => module.path),
       ['src/ui.ts', 'lyra-docs/src/lyra-docs.ts', 'lyra-gen/src/lyra-gen.ts', 'lyra-live/src/lyra-live.ts'], 'companion elements join the manifest');
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('copies the same bytes it validated when editor data is regenerated during sync', (context) => {
+  const { root, from, to } = fixture('27.0.0');
+  const source = join(from, 'web-types.json');
+  const validated = '{ "version": "27.0.0" }\r\n';
+  const read = readFileSync;
+  writeFileSync(source, validated);
+  const mock = context.mock.method(fs, 'readFileSync', (file, options) => {
+    const bytes = read(file, options);
+    if (file === source) writeFileSync(source, '{ "version": "26.0.0" }');
+    return bytes;
+  });
+  syncBuiltinESMExports();
+  try {
+    syncIdeData({ from, to });
+    assert.equal(read(join(to, 'web-types.json'), 'utf8'), validated);
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -22,3 +22,27 @@ for (const [part, eventName] of [['open', 'lr-run-activate'], ['cancel', 'lr-run
     expect(host.runs).to.deep.equal(runs);
   });
 }
+
+for (const [part, eventName] of [['open', 'lr-run-activate'], ['cancel', 'lr-run-cancel']] as const) {
+  it(`suppresses ${part} when a run leaves the visible prefix during click capture`, async () => {
+    const run = { id: 'target', label: 'Target run', status: 'running' as const };
+    const earlier = Array.from({ length: 100 }, (_, index) => ({
+      id: `run-${index}`, label: `Run ${index}`, status: 'completed' as const,
+    }));
+    const host = await fixture<LyraBackgroundRuns>(html`<lr-background-runs .runs=${[run, ...earlier]}></lr-background-runs>`);
+    const button = () => host.shadowRoot!.querySelector<HTMLButtonElement>(`[data-run-id="target"] [part="${part}"]`);
+    const requests: string[] = [];
+    host.addEventListener(eventName, event => requests.push((event as CustomEvent<{ runId: string }>).detail.runId));
+
+    host.addEventListener('click', () => { host.runs = [...earlier, run]; }, { capture: true, once: true });
+    button()!.click();
+    expect(requests).to.deep.equal([]);
+    await host.updateComplete;
+    expect(Boolean(button())).to.equal(false);
+
+    host.runs = [run, ...earlier];
+    await host.updateComplete;
+    button()!.click();
+    expect(requests).to.deep.equal(['target']);
+  });
+}

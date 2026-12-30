@@ -23,6 +23,25 @@ it('retains a selected leaf through every composition and item kind after the or
   expect(Object.isFrozen(event.detail.schema)).to.equal(true);
 });
 
+it('ignores a node activation from the previous schema before its replacement renders', async () => {
+  const element = await fixture<LyraJsonSchemaViewer>(html`
+    <lr-json-schema-viewer .schema=${{ properties: { value: { type: 'string' } } }}></lr-json-schema-viewer>
+  `);
+  const types: unknown[] = [];
+  element.addEventListener('lr-schema-select', (event) => {
+    types.push((event as CustomEvent<{ schema: JsonSchemaNode }>).detail.schema.type);
+  });
+  const trigger = () => element.shadowRoot!.querySelector<HTMLButtonElement>('[data-path="/properties/value"]')!;
+
+  element.schema = { properties: { value: { type: 'number' } } };
+  trigger().click();
+  expect(types).to.deep.equal([]);
+
+  await element.updateComplete;
+  trigger().click();
+  expect(types).to.deep.equal(['number']);
+});
+
 it('does not double-count a reserved selected child against the 500-node render budget', async () => {
   const schema: JsonSchemaNode = {
     properties: Object.fromEntries(Array.from({ length: 499 }, (_, i) => [`p-${i}`, { type: 'string' }])),

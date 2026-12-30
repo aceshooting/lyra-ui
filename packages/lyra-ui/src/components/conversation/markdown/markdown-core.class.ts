@@ -1,5 +1,5 @@
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-language.js';
+import { acquireMappedShikiHighlighter, resolveShikiGrammar } from '../../../internal/shiki/mapped-language.js';
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -9,10 +9,7 @@ import {
   getMarkdownDepsIfLoaded,
   type LyraMarkedParser,
 } from './markdown-loader.js';
-import {
-  normalizeShikiLanguage,
-  type ShikiLanguageSource,
-} from '../../../internal/shiki/core.js';
+import type { ShikiLanguageSource } from '../../../internal/shiki/core.js';
 import {
   createMarkdownKatexState,
   tokenizeMarkdownHighlight,
@@ -400,11 +397,9 @@ export class LyraMarkdownCore extends MarkdownRuntimeBase {
   protected override warmStreamingLanguage(lang: string): void {
     const languages = this.languages;
     if (!languages) return;
-    const normalizedLang = normalizeShikiLanguage(lang);
-    const source = (Object.hasOwn(languages, normalizedLang) ? languages[normalizedLang] : undefined)
-      ?? (Object.hasOwn(languages, lang) ? languages[lang] : undefined);
-    if (source === undefined) return;
-    void acquireMappedShikiHighlighter(languages, normalizedLang, source, () => this.isConnected).catch(() => {});
+    const resolved = resolveShikiGrammar(languages, lang);
+    if (!resolved) return;
+    void acquireMappedShikiHighlighter(languages, resolved.key, resolved.source, () => this.isConnected).catch(() => {});
   }
 
   protected override async tokenizePendingHighlight(
@@ -413,13 +408,11 @@ export class LyraMarkdownCore extends MarkdownRuntimeBase {
     isCurrent: () => boolean
   ): Promise<MarkdownHighlightAttempt> {
     if (!languages) return null;
-    const normalizedLang = normalizeShikiLanguage(pending.lang);
-    const source = (Object.hasOwn(languages, normalizedLang) ? languages[normalizedLang] : undefined)
-      ?? (Object.hasOwn(languages, pending.lang) ? languages[pending.lang] : undefined);
-    if (source === undefined) return null;
-    const highlighter = await acquireMappedShikiHighlighter(languages, normalizedLang, source, isCurrent);
+    const resolved = resolveShikiGrammar(languages, pending.lang);
+    if (!resolved) return null;
+    const highlighter = await acquireMappedShikiHighlighter(languages, resolved.key, resolved.source, isCurrent);
     if (!isCurrent()) return undefined;
-    return highlighter ? tokenizeMarkdownHighlight(highlighter, pending) : highlighter;
+    return highlighter ? tokenizeMarkdownHighlight(highlighter, pending, resolved.key) : highlighter;
   }
 }
 

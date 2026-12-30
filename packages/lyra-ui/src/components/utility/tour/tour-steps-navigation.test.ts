@@ -10,7 +10,8 @@ import '../../lr-popover.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { TourComposedFocusTarget, makeSteps, targetButtons, waitFor } from '../../../../test/tour-fixtures.js';
+import { TourComposedFocusTarget, makeSteps, targetButtons } from '../../../../test/tour-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 import { press } from '../../../../test/tour-fixtures.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.

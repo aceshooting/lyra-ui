@@ -45,47 +45,40 @@ const ASCII_DIGIT = /^[0-9]$/;
 const SYMBOL_CACHE_LIMIT = 64;
 const symbolCache = new Map<string, LocaleNumberSymbols>();
 
-function groupSizes(formatter: Intl.NumberFormat): { primary: number; secondary: number } {
-  const integerRuns = formatter
-    .formatToParts(1234567890)
-    .filter((part) => part.type === 'integer')
-    .map((part) => Array.from(part.value).length);
-  if (integerRuns.length < 2) return { primary: 3, secondary: 3 };
-  const primary = integerRuns[integerRuns.length - 1]!;
-  const secondary = integerRuns.length > 2 ? integerRuns[integerRuns.length - 2]! : primary;
-  return { primary, secondary };
-}
-
 /** Resolves (and caches) the number symbols of `locale`. */
 export function localeNumberSymbols(locale: string): LocaleNumberSymbols {
   const cached = symbolCache.get(locale);
   if (cached) {
     // Re-inserted so eviction drops the least recently used locale.
-    symbolCache.delete(locale);
-    symbolCache.set(locale, cached);
+    cacheBounded(symbolCache, locale, cached, SYMBOL_CACHE_LIMIT);
     return cached;
   }
   const formatter = getPlainNumberFormat(locale, { useGrouping: true });
-  const decimal = formatter.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
-  const group = formatter.formatToParts(1234567).find((part) => part.type === 'group')?.value ?? ',';
+  // One exactly representable decimal exposes the sign (including bidi marks), separators,
+  // both grouping widths and all ten digits in descending order.
+  const parts = formatter.formatToParts(-9876543210.5);
+  const decimal = parts.find((part) => part.type === 'decimal')?.value ?? '.';
+  const group = parts.find((part) => part.type === 'group')?.value ?? ',';
   const groups = new Set<string>([group]);
   if (SPACE_GROUPS.includes(group)) for (const space of SPACE_GROUPS) groups.add(space);
   if (APOSTROPHE_GROUPS.includes(group)) for (const mark of APOSTROPHE_GROUPS) groups.add(mark);
-  const { primary, secondary } = groupSizes(formatter);
-  const plain = getPlainNumberFormat(locale, { useGrouping: false });
+  const runs = parts.filter((part) => part.type === 'integer').map((part) => Array.from(part.value));
+  const primaryGroup = runs.length >= 2 ? runs.at(-1)!.length : 3;
+  const secondaryGroup = runs.length >= 3 ? runs.at(-2)!.length : primaryGroup;
+  const sequence = runs.flat();
   const digits = new Map<string, string>();
   const localDigits = new Map<string, string>();
   for (let digit = 0; digit <= 9; digit += 1) {
-    const localDigit = plain.format(digit);
+    // If parts are incomplete, a single digit never needs grouping.
+    const localDigit = sequence.length === 10 ? sequence[9 - digit]! : formatter.format(digit);
     if (localDigit === String(digit)) continue;
     digits.set(localDigit, String(digit));
     localDigits.set(String(digit), localDigit);
   }
-  const negativeParts = formatter.formatToParts(-1);
-  const integerIndex = negativeParts.findIndex((part) => part.type === 'integer');
-  const negativePrefix = negativeParts.slice(0, Math.max(integerIndex, 0)).map((part) => part.value).join('') || '-';
+  const integerIndex = parts.findIndex((part) => part.type === 'integer');
+  const negativePrefix = parts.slice(0, Math.max(integerIndex, 0)).map((part) => part.value).join('') || '-';
   const symbols: LocaleNumberSymbols = {
-    decimal, groups, primaryGroup: primary, secondaryGroup: secondary, digits, localDigits, negativePrefix,
+    decimal, groups, primaryGroup, secondaryGroup, digits, localDigits, negativePrefix,
   };
   cacheBounded(symbolCache, locale, symbols, SYMBOL_CACHE_LIMIT);
   return symbols;

@@ -238,7 +238,7 @@ export async function runAdmittedTool(tool: LiveTool, value: JsonValue, ctx: Liv
     ctx.signal.addEventListener('abort', onAbort, { once: true });
   });
   const completed = Promise.resolve()
-    .then(() => tool.run(value, { ...ctx, signal: controller.signal }))
+    .then(() => ctx.signal.aborted ? undefined : tool.run(value, { ...ctx, signal: controller.signal }))
     .then(
       (output): LiveToolOutcome => ({ result: { output: output === undefined ? null : output, isError: false }, timedOut: false }),
       // After a timeout or abort the tool only reports that it was stopped.

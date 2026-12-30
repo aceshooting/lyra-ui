@@ -4,6 +4,19 @@ export function nextFrame(doc: Document = document): Promise<void> {
   return view ? new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve())) : Promise.resolve();
 }
 
+/** Polls on animation frames, returning the first value that satisfies the predicate. */
+export async function waitFor<T>(read: () => T, until: (value: T) => boolean, timeoutMs = 2000): Promise<T> {
+  const start = performance.now();
+  for (;;) {
+    const value = read();
+    if (until(value)) return value;
+    if (performance.now() - start > timeoutMs) {
+      throw new Error(`waitFor timed out after ${timeoutMs}ms`);
+    }
+    await nextFrame();
+  }
+}
+
 /** Waits for two queued paint opportunities in the supplied document's realm. */
 export async function twoFrames(doc: Document = document): Promise<void> {
   await nextFrame(doc);

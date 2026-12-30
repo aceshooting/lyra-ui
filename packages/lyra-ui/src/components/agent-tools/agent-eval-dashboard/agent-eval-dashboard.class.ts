@@ -202,7 +202,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (!this.withoutChart && this.activeMetric && this.normalizedRuns.length > 0) {
+    if (!this.withoutChart && this.resolveActiveMetric() && this.normalizedRuns.length > 0) {
       void this.lazyParts.children('agent-eval-dashboard');
     }
   }
@@ -221,10 +221,36 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     return this.chartCache;
   }
 
-  private get activeMetric(): AgentEvaluationMetric | undefined {
-    const metrics = this.normalizedMetrics;
+  private resolveActiveMetric(metrics = this.normalizedMetrics): AgentEvaluationMetric | undefined {
     return (this.metricId ? metrics.find((metric) => metric.id === this.metricId) : undefined) ?? metrics[0];
   }
+  private get metricCards() {
+    const allMetrics = this.normalizedMetrics;
+    const active = this.resolveActiveMetric(allMetrics);
+    const base = allMetrics.length > MAX_RENDERED_METRICS ? allMetrics.slice(0, MAX_RENDERED_METRICS) : allMetrics;
+    // The selected metric keeps its pressed card even when it sits past the rendered cap.
+    return active && !base.includes(active)
+      ? { active, metrics: [...base, active], total: allMetrics.length, pinned: true }
+      : { active, metrics: base, total: allMetrics.length, pinned: false };
+  }
+
+  private get runHistory() {
+    const source = this.normalizedRuns;
+    const limit = Math.max(1, finiteCount(this.maxRenderedRuns, 100, 500));
+    if (this.slicedFor?.source !== source || this.slicedFor.limit !== limit) {
+      this.slicedFor = { source, limit, runs: source.slice(0, limit) };
+    }
+    return this.slicedFor;
+  }
+
+  private requestRunActivation(run: AgentEvaluationDashboardRun): void {
+    if (this.runHistory.runs.includes(run)) this.emit('lr-run-activate', { runId: run.id, run });
+  }
+
+  private requestMetricChange(metric: AgentEvaluationMetric): void {
+    if (this.metricCards.metrics.includes(metric)) this.emit('lr-metric-change-request', { metricId: metric.id });
+  }
+
   private statusLabel(status: AgentStatusValue): string {
     return agentStatusLabel(status) ?? agentStatusText(this.localizeBound, agentStatusKind(status));
   }
@@ -263,33 +289,24 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
         return getNumberFormat(this.effectiveLocale, digits(2)).format(safe);
     }
   }
-  private renderRuns(runs: AgentEvaluationDashboardRun[]): TemplateResult {
+  private renderRuns(runs: AgentEvaluationDashboardRun[], active: AgentEvaluationMetric | undefined): TemplateResult {
     if (!runs.length) return html`<p part="empty">${this.localize('evaluationDashboardNoRuns')}</p>`;
-    const active = this.activeMetric;
     const level = resolveHeadingLevel(this.headingLevel, '2');
     const runsLevel = level && String(Math.min(6, Number(level) + 1));
     return html`<section part="runs" aria-label=${this.localize('evaluationDashboardRunsLabel')} @keydown=${this.runFocus.onKeyDown}><div part="runs-heading" role=${runsLevel ? 'heading' : nothing} aria-level=${runsLevel || nothing}>${this.localize('evaluationDashboardRunsLabel')}</div>${repeat(runs, (run) => run.id, (run) => {
       const kind = agentStatusKind(run.status);
       const message = agentStatusMessage(run.status);
       const metricValue = active ? ownMetricValue(run, active.id) : undefined;
-      return html`<button part="run" type="button" @click=${() => this.emit('lr-run-activate', { runId: run.id, run })}><span part="run-label">${run.label}</span><span part="run-meta"><lr-badge part="run-status" variant=${agentStatusVariant(run.status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusLabel(run.status)}</lr-badge>${message !== undefined ? html`<span part="run-status-message">${message}</span>` : nothing}${active && metricValue !== undefined ? html`<span>${this.formatMetric(active, metricValue)}</span>` : nothing}</span></button>`;
+      return html`<button part="run" type="button" @click=${() => this.requestRunActivation(run)}><span part="run-label">${run.label}</span><span part="run-meta"><lr-badge part="run-status" variant=${agentStatusVariant(run.status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusLabel(run.status)}</lr-badge>${message !== undefined ? html`<span part="run-status-message">${message}</span>` : nothing}${active && metricValue !== undefined ? html`<span>${this.formatMetric(active, metricValue)}</span>` : nothing}</span></button>`;
     })}</section>`;
   }
   override render(): TemplateResult {
     const label = this.label == null ? this.localize('evaluationDashboardLabel') : this.label;
     const semanticLabel = overallSemanticLabel(this, label);
-    const active = this.activeMetric;
-    const allRuns = this.normalizedRuns;
-    const limit = Math.max(1, finiteCount(this.maxRenderedRuns, 100, 500));
-    if (this.slicedFor?.source !== allRuns || this.slicedFor.limit !== limit) {
-      this.slicedFor = { source: allRuns, limit, runs: allRuns.slice(0, limit) };
-    }
-    const runs = this.slicedFor.runs;
-    this.projectedRunsTruncated = allRuns.length > runs.length;
-    const allMetrics = this.normalizedMetrics;
-    const baseMetrics = allMetrics.length > MAX_RENDERED_METRICS ? allMetrics.slice(0, MAX_RENDERED_METRICS) : allMetrics;
-    // The selected metric keeps its pressed card even when it sits past the rendered cap.
-    const metrics = active && !baseMetrics.includes(active) ? [...baseMetrics, active] : baseMetrics;
+    const { source, runs } = this.runHistory;
+    this.projectedRunsTruncated = source.length > runs.length;
+    const { active, metrics, total, pinned } = this.metricCards;
+    const chart = !this.withoutChart && active && runs.length ? this.chartInputs(runs, active) : undefined;
     const level = resolveHeadingLevel(this.headingLevel, '2');
     return html`<section part="base" aria-label=${semanticLabel ?? nothing}>
       ${renderLoadError(this.lazyParts)}
@@ -303,25 +320,25 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
               data-metric-id=${metric.id}
               aria-pressed=${active?.id === metric.id ? 'true' : 'false'}
               aria-label=${this.localize('chartValueLabel', undefined, { label: metric.label, value })}
-              @click=${() => this.emit('lr-metric-change-request', { metricId: metric.id })}
+              @click=${() => this.requestMetricChange(metric)}
             ><lr-stat .strings=${this.strings} frame="plain" .label=${metric.label} .value=${value}></lr-stat></button>`;
           })}</div>`
         : nothing}
       ${renderInputLimit(this, 'metrics', () => this.localize('evaluationDashboardLabel'))}
-      ${allMetrics.length > metrics.length
-        ? html`<p part="metrics-limit" role="note">${metrics === baseMetrics
-          ? this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(metrics.length) })
-          : this.localize('radialBarSegment', undefined, {
+      ${total > metrics.length
+        ? html`<p part="metrics-limit" role="note">${pinned
+          ? this.localize('radialBarSegment', undefined, {
             label: label || this.localize('evaluationDashboardLabel'),
             value: this.formatLocaleNumber(metrics.length),
-            max: this.formatLocaleNumber(allMetrics.length),
-          })}</p>`
+            max: this.formatLocaleNumber(total),
+          })
+          : this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(metrics.length) })}</p>`
         : nothing}
       ${this.metricId && active?.id !== this.metricId ? html`<p part="metric-unavailable" role="note">${this.localize('evaluationDashboardMetricUnavailable', undefined, { metric: this.metricId })}</p>` : nothing}
-      ${!this.withoutChart && active && runs.length
-        ? html`<div part="chart"><lr-lite-chart .strings=${this.strings} type="line" .height=${this.chartHeight} .labels=${this.chartInputs(runs, active).labels} .datasets=${this.chartInputs(runs, active).datasets} with-legend aria-label=${active.label}></lr-lite-chart></div>`
+      ${chart && active
+        ? html`<div part="chart"><lr-lite-chart .strings=${this.strings} type="line" .height=${this.chartHeight} .labels=${chart.labels} .datasets=${chart.datasets} with-legend aria-label=${active.label}></lr-lite-chart></div>`
         : nothing}
-      ${this.renderRuns(runs)}
+      ${this.renderRuns(runs, active)}
       ${this.projectedRunsTruncated
         ? html`<p part="limit" role="note">${this.localize('ragEvalDashboardRunsLimit', undefined, {
             count: this.formatLocaleNumber(runs.length),

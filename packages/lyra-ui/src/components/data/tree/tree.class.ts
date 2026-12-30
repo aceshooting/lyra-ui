@@ -720,10 +720,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     return firstEnabledTreeId(items);
   }
 
-  private isEnabledReachableId(items: readonly LyraTreeNodeData[], id: string): boolean {
-    return isEnabledReachableTreeId(items, id, this.dataExpansion);
-  }
-
   private findRenderedSiblings(node: LyraTreeItem): TreeSiblings<LyraTreeItem> | undefined {
     if (!this.window) return findRenderedTreeSiblings(node, () => this.nodeElements);
     const row = this.window.rowOf(node);
@@ -962,13 +958,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         isFocusLost(activeFocusFromHost(this), this.ownerDocument) ? this.activeId : null);
       if (this.window) this.syncWindow(this.window);
       else this.syncNodes();
-      const activeItem = this.activeId ? this.findItem(this.data, this.activeId) : undefined;
-      if (
-        !this.activeId ||
-        !activeItem ||
-        activeItem.disabled ||
-        !this.isEnabledReachableId(this.data, this.activeId)
-      ) {
+      if (!this.activeId || !isEnabledReachableTreeId(this.data, this.activeId, this.dataExpansion)) {
         this.activeId = this.firstEnabledId(this.data);
       }
       // Both removal and reordering drop DOM focus, including moves by nested repeat() calls.

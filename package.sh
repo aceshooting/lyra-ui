@@ -14,19 +14,24 @@ SKILL_MD="${SKILL_DIR}/SKILL.md"
 COMPOSITION_SKILL_DIR="${ROOT_DIR}/plugins/lyra-ui/skills/compose-lyra-interfaces"
 COMPOSITION_OUTPUT_PATH="${OUTPUT_DIR}/compose-lyra-interfaces.skill"
 
-echo "Validating ${SKILL_MD} frontmatter..."
-if [[ ! -f "${SKILL_MD}" ]]; then
-  echo "Error: ${SKILL_MD} not found." >&2
-  exit 1
-fi
-if ! grep -q "^name:" "${SKILL_MD}"; then
-  echo "Error: ${SKILL_MD} is missing a 'name:' frontmatter field." >&2
-  exit 1
-fi
-if ! grep -q "^description:" "${SKILL_MD}"; then
-  echo "Error: ${SKILL_MD} is missing a 'description:' frontmatter field." >&2
-  exit 1
-fi
+validate_skill() {
+  local skill_md="$1"
+  echo "Validating ${skill_md} frontmatter..."
+  if [[ ! -f "${skill_md}" ]]; then
+    echo "Error: ${skill_md} not found." >&2
+    exit 1
+  fi
+  if ! grep -q "^name:" "${skill_md}"; then
+    echo "Error: ${skill_md} is missing a 'name:' frontmatter field." >&2
+    exit 1
+  fi
+  if ! grep -q "^description:" "${skill_md}"; then
+    echo "Error: ${skill_md} is missing a 'description:' frontmatter field." >&2
+    exit 1
+  fi
+}
+
+validate_skill "${SKILL_MD}"
 
 echo "Regenerating packages/lyra-ui/llms/ (pnpm --filter @aceshooting/lyra-ui run llms)..."
 (cd "${ROOT_DIR}" && pnpm --filter @aceshooting/lyra-ui run llms)
@@ -56,38 +61,26 @@ package_skill() {
   local skill_md="${source_dir}/SKILL.md"
   local staging_dir="${TMP_DIR}/${staging_name}"
 
-  echo "Validating ${skill_md} frontmatter..."
-  if [[ ! -f "${skill_md}" ]]; then
-    echo "Error: ${skill_md} not found." >&2
-    exit 1
-  fi
-  if ! grep -q "^name:" "${skill_md}"; then
-    echo "Error: ${skill_md} is missing a 'name:' frontmatter field." >&2
-    exit 1
-  fi
-  if ! grep -q "^description:" "${skill_md}"; then
-    echo "Error: ${skill_md} is missing a 'description:' frontmatter field." >&2
-    exit 1
-  fi
-
+  validate_skill "${skill_md}"
   echo "Packaging ${output_path}..."
   rm -f "${output_path}"
-  cp -R "${source_dir}" "${staging_dir}"
-  find "${staging_dir}" -name '.DS_Store' -delete
   # Build a byte-for-byte stable ZIP: normalize timestamps, permissions, traversal order, and
   # compression settings instead of relying on platform-specific `zip` metadata.
-  find "${staging_dir}" -exec touch -t 198001010000.00 {} +
-  python3 - "${staging_dir}" "${output_path}" <<'PY'
+  python3 - "${source_dir}" "${output_path}" "${staging_dir}" <<'PY'
 import os
 import sys
 import zipfile
 
-root, output = sys.argv[1:]
+root, output, staging = sys.argv[1:]
 with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
     for current, directories, files in os.walk(root):
+        # ZIP entries represent files only. Preserve empty directories for the tree comparison.
+        os.makedirs(os.path.join(staging, os.path.relpath(current, root)), exist_ok=True)
         directories.sort()
         files.sort()
         for name in files:
+            if name == ".DS_Store":
+                continue
             absolute = os.path.join(current, name)
             relative = os.path.relpath(absolute, root).replace(os.sep, "/")
             info = zipfile.ZipInfo(relative, (1980, 1, 1, 0, 0, 0))
@@ -105,14 +98,10 @@ PY
   fi
 
   echo "Verifying packaged skill contents..."
-  while IFS= read -r absolute_file; do
-    relative_file="${absolute_file#"${source_dir}/"}"
-    if ! unzip -p "${output_path}" "${relative_file}" | cmp -s - "${absolute_file}"; then
-      echo "Error: ${output_path} contains stale or incorrect ${relative_file}" >&2
-      exit 1
-    fi
-  done < <(find "${source_dir}" -type f)
-  echo "Packaged skill contents are synchronized ($(unzip -l "${output_path}" | tail -1 | awk '{print $2}') files)."
+  # Extract once per archive, then compare every file against the live source tree.
+  unzip -qq "${output_path}" -d "${staging_dir}"
+  diff -qr "${source_dir}" "${staging_dir}"
+  echo "Packaged skill contents are synchronized ($(find "${staging_dir}" -type f | wc -l) files)."
 }
 
 package_skill "${SKILL_DIR}" "${OUTPUT_PATH}" "lyra-ui"

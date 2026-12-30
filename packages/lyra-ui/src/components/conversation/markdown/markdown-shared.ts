@@ -1155,8 +1155,9 @@ function enforceMarkdownAnchorRelGuardInRoot(root: DocumentFragment): boolean {
 export function tokenizeMarkdownHighlight(
   hl: ShikiHighlighter,
   pending: PendingHighlight,
+  grammarKey = normalizeShikiLanguage(pending.lang),
 ): string | null {
-  const highlighted = highlightToHtml(hl, pending.code, normalizeShikiLanguage(pending.lang), [markdownCodeTransformer(pending.lang)]);
+  const highlighted = highlightToHtml(hl, pending.code, grammarKey, [markdownCodeTransformer(pending.lang)]);
   return highlighted === null ? null : `${encodeMarkdownHighlightStyles(highlighted)}\n`;
 }
 

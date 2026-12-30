@@ -361,3 +361,162 @@ it('can move to another document before its first render', () => {
   document.adoptNode(group);
   expect(group.isConnected).to.equal(false);
 });
+
+describe('lr-tab-group static-fallback hydration and un-upgraded tabs', () => {
+  it('adopts a focused served tab link and transfers focus to the upgraded tab button', async () => {
+    const holder = await fixture<HTMLDivElement & { setHTMLUnsafe(value: string): void }>(html`<div></div>`);
+    holder.setHTMLUnsafe(
+      '<lr-tab-group static-fallback>' +
+      '<template shadowrootmode="open"></template>' +
+      '<lr-tab panel="a"><a href="#sf-a">A</a></lr-tab>' +
+      '<lr-tab panel="b"><a href="#sf-b" id="sf-link-b">B</a></lr-tab>' +
+      '<lr-tab-panel id="sf-a" name="a">Panel A</lr-tab-panel>' +
+      '<lr-tab-panel id="sf-b" name="b">Panel B</lr-tab-panel>' +
+      '</lr-tab-group>',
+    );
+    const el = holder.firstElementChild as LyraTabGroup;
+    const tabs = [...el.querySelectorAll<LyraTab>('lr-tab')];
+    // Wait for the hydrating first render so `<slot name="nav">` projects the served link before
+    // the post-hydration drain runs `syncTabs()`.
+    await Promise.all([el.updateComplete, ...tabs.map((tab) => tab.updateComplete)]);
+    const linkB = el.querySelector<HTMLAnchorElement>('#sf-link-b')!;
+    linkB.focus();
+    expect(document.activeElement === linkB).to.equal(true);
+    await waitUntil(() => el.active === 'b' && !!tabButton(el, 'b') && focusedPart(el) === 'tab:b',
+      'hydrates with focused tab active and transfers focus');
+    await el.updateComplete;
+    expect(el.active).to.equal('b');
+    expect(focusedPart(el)).to.equal('tab:b');
+  });
+
+  it('activates the :target panel on static-fallback hydration when no served link holds focus', async () => {
+    const originalUrl = location.href;
+    try {
+      const holder = await fixture<HTMLDivElement>(html`<div></div>`);
+      render(html`<lr-tab-group static-fallback>
+        <lr-tab panel="a">A</lr-tab>
+        <lr-tab panel="b">B</lr-tab>
+        <lr-tab-panel id="sf-target-a" name="a">Panel A</lr-tab-panel>
+        <lr-tab-panel id="sf-target-b" name="b">Panel B</lr-tab-panel>
+      </lr-tab-group>`, holder);
+      const el = holder.firstElementChild as LyraTabGroup;
+      // Set the fragment after the panel is in the document so `:target` matches before projection settles.
+      location.hash = '#sf-target-b';
+      await waitUntil(() => el.active === 'b' && !!tabButton(el, 'b'), 'activates the :target panel');
+      await el.updateComplete;
+      expect(el.active).to.equal('b');
+    } finally {
+      history.replaceState(null, '', originalUrl);
+    }
+  });
+
+  it('strips static link attributes from un-upgraded lr-tab children and reads unpaneled descriptors', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Unregistered tabs" srcdoc="<!doctype html><body></body>"></iframe>`);
+    await waitUntil(() => frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc');
+    const doc = frame.contentDocument! as Document & { body: HTMLElement & { setHTMLUnsafe(value: string): void } };
+    const staging = doc.createElement('div') as HTMLDivElement & { setHTMLUnsafe(value: string): void };
+    // lr-tab is not registered in the iframe's customElements registry, so its declarative shadow
+    // link stays un-upgraded while an upgraded lr-tab-group from the main window takes over.
+    staging.setHTMLUnsafe(
+      '<lr-tab slot="nav"><template shadowrootmode="open"><a href="#one" role="link" aria-disabled="false" aria-current="page">Unpaneled</a></template>Unpaneled</lr-tab>' +
+      '<lr-tab slot="nav" panel="second"><template shadowrootmode="open"><a href="#two" role="link" aria-disabled="false" aria-current="false">Second</a></template>Second</lr-tab>' +
+      '<lr-tab-panel name="second">Panel Second</lr-tab-panel>',
+    );
+    const [unpaneled, secondTab, secondPanel] = [...staging.children];
+    const templateHolder = document.createElement('div') as HTMLDivElement & { setHTMLUnsafe(value: string): void };
+    templateHolder.setHTMLUnsafe(
+      '<lr-tab-group static-fallback><template shadowrootmode="open"></template></lr-tab-group>',
+    );
+    const group = templateHolder.firstElementChild as LyraTabGroup;
+    try {
+      doc.adoptNode(group);
+      group.append(unpaneled!, secondTab!, secondPanel!);
+      doc.body.append(group);
+      await waitUntil(() => group.shadowRoot!.querySelectorAll('[part="tab"]').length === 2, 'upgraded group projects un-upgraded tabs');
+      await group.updateComplete;
+      const firstLink = unpaneled!.shadowRoot!.querySelector('a')!;
+      for (const attr of ['href', 'role', 'aria-disabled', 'aria-current']) {
+        expect(firstLink.hasAttribute(attr), `stripped ${attr}`).to.equal(false);
+      }
+      expect(!!tabButton(group, 'second')).to.equal(true);
+    } finally {
+      group.remove();
+    }
+  });
+});
+
+describe('lr-tab-group close focus repair, drawer blur, and all-collapsed manual activation', () => {
+  it('rehomes focus when a focused close button loses closable or becomes disabled, and keeps it on unrelated updates', async () => {
+    const el = await fixture<LyraTabGroup>(html`<lr-tab-group>
+      <lr-tab panel="a" closable>A</lr-tab>
+      <lr-tab panel="b" closable>B</lr-tab>
+      <lr-tab panel="c" closable>C</lr-tab>
+      <lr-tab-panel name="a">Panel A</lr-tab-panel>
+      <lr-tab-panel name="b">Panel B</lr-tab-panel>
+      <lr-tab-panel name="c">Panel C</lr-tab-panel>
+    </lr-tab-group>`);
+    await el.updateComplete;
+    await twoFrames();
+    const closeFor = (label: string) => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-close-tab]')]
+      .find((button) => button.getAttribute('aria-label')!.endsWith(` ${label}`));
+
+    const tabB = el.querySelector<LyraTab>('lr-tab[panel="b"]')!;
+    const tabC = el.querySelector<LyraTab>('lr-tab[panel="c"]')!;
+
+    // Staying closable and navigable during an unrelated update leaves close focus untouched.
+    closeFor('C')!.focus();
+    el.active = 'b';
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === closeFor('C')).to.equal(true);
+
+    // Turning closable off removes the focused close button and rehomes focus.
+    closeFor('B')!.focus();
+    tabB.closable = false;
+    await waitUntil(() => !closeFor('B'));
+    await el.updateComplete;
+    expect(focusedPart(el)).to.equal('tab:b');
+
+    // Disabling the tab makes the focused close button non-navigable and rehomes focus.
+    closeFor('C')!.focus();
+    tabC.disabled = true;
+    await waitUntil(() => !closeFor('C'));
+    await el.updateComplete;
+    expect(focusedPart(el)).to.equal('tab:b');
+  });
+
+  it('blurs the closed drawer trigger when a tab it represents is blurred', async () => {
+    await import('../../lr-drawer.js');
+    const el = await fixture<LyraTabGroup>(html`<lr-tab-group overflow="drawer" mobile-breakpoint="400px" label="Sections"
+      style="display: block; inline-size: 320px">
+      <lr-tab panel="a">A</lr-tab><lr-tab panel="b">B</lr-tab>
+      <lr-tab-panel name="a">Panel A</lr-tab-panel><lr-tab-panel name="b">Panel B</lr-tab-panel>
+    </lr-tab-group>`);
+    const trigger = () => el.shadowRoot!.querySelector<HTMLElement>('[data-drawer-trigger]');
+    await waitUntil(() => !!trigger(), 'drawer mode renders');
+    await el.updateComplete;
+    const tabA = el.querySelector<LyraTab>('lr-tab[panel="a"]')!;
+    tabA.focus();
+    expect(el.shadowRoot!.activeElement === trigger()).to.equal(true);
+    tabA.blur();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+
+  it('ignores manual Enter/Space on the tablist container when every tab is collapsed into More', async () => {
+    const el = await fixture<LyraTabGroup>(html`<lr-tab-group activation="manual" overflow="menu" label="Sections"
+      style="display: block; inline-size: 80px; --lr-tab-group-tab-padding: 0">
+      <lr-tab panel="a"><span style="display: inline-block; inline-size: 160px">Alpha</span></lr-tab>
+      <lr-tab panel="b"><span style="display: inline-block; inline-size: 160px">Beta</span></lr-tab>
+      <lr-tab-panel name="a">Panel A</lr-tab-panel>
+      <lr-tab-panel name="b">Panel B</lr-tab-panel>
+    </lr-tab-group>`);
+    await el.updateComplete;
+    await twoFrames();
+    await waitUntil(() => !more(el).hidden && el.shadowRoot!.querySelectorAll('[part="tab"][data-measure-only]').length === 2,
+      'all tabs collapsed into More');
+    const tablist = el.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true });
+    tablist.dispatchEvent(enter);
+    expect(enter.defaultPrevented).to.equal(false);
+    expect(el.active).to.equal('a');
+  });
+});

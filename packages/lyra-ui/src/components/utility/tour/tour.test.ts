@@ -8,7 +8,8 @@ import type { LyraTour, LyraTourStep } from '../../lr-tour.js';
 import '../../lr-dialog.js';
 import '../../lr-popover.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { TourComposedFocusTarget, makeSteps, targetButtons, focusedDescriptor, waitFor } from '../../../../test/tour-fixtures.js';
+import { TourComposedFocusTarget, makeSteps, targetButtons, focusedDescriptor } from '../../../../test/tour-fixtures.js';
+import { waitFor } from '../../../../test/frames.js';
 import { hitDescriptor } from '../../../../test/tour-fixtures.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.

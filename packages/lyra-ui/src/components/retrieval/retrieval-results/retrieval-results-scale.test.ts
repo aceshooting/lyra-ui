@@ -10,16 +10,16 @@ expectDevWarning(collectionTruncationWarningKey('lr-retrieval-results', 'chunks'
 it('admits 10000 chunks and reuses canonical identities during selection', async () => {
   const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${Array.from({ length: 10001 }, (_, i) => ({ id: `c${i}`, text: 'chunk', score: 0.5, source: { id: 's', name: 'Source' } }))}
     .strings=${{ retrievalResultsInputLimit: 'Only the first {count} of {total} retrieval results are retained.' }}></lr-retrieval-results>`);
-  const seam = el as unknown as { canonicalChunks(): unknown[]; ordinalById: Map<string, number> };
+  const seam = el as unknown as { canonicalChunks(): unknown[]; processedChunks: { chunks: readonly unknown[] } };
   const canonical = seam.canonicalChunks();
-  const ordinals = seam.ordinalById;
+  const ordered = seam.processedChunks.chunks;
   el.selectedChunkIds = ['c9999'];
   await el.updateComplete;
   recordScaleMeasurement('lr-retrieval-results', 'n=10001 input and selection', { retained: el.chunks.length, canonicalReused: Number(canonical === seam.canonicalChunks()) });
   expect(el.chunks.length).to.equal(10000);
   expect(canonical === seam.canonicalChunks()).to.equal(true);
   expect(el.selectedChunkIds).to.deep.equal(['c9999']);
-  expect(seam.ordinalById === ordinals).to.equal(true);
+  expect(seam.processedChunks.chunks === ordered).to.equal(true);
   const list = el.shadowRoot!.querySelector('lr-virtual-list')! as HTMLElement & { updateComplete: Promise<unknown> };
   await list.updateComplete;
   expect(list.shadowRoot!.querySelectorAll('lr-chunk-inspector').length).to.be.within(1, 80);

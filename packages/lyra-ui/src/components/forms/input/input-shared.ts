@@ -1452,10 +1452,12 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   override render(): TemplateResult {
-    const hasError = this.#slotPresence.has('error') || (this.errorText ?? '').length > 0;
+    const hasErrorText = (this.errorText ?? '').length > 0;
+    const hasError = hasErrorText || this.#slotPresence.has('error');
+    const hasResolvedError = hasErrorText || (hasError && this.#slotPresence.hasResolved('error'));
     const hasHint = this.#slotPresence.has('hint') || this.#slotPresence.has('help-text')
       || (this.hint ?? '').length > 0 || (this.helpText ?? '').length > 0 || this.withHint;
-    this.#renderedSupportingError = hasError;
+    this.#renderedSupportingError = hasResolvedError;
     const hasNamedLabel = this.#slotPresence.has('label') || Boolean(normalizeLabel(this.label));
     const hasLabel = hasNamedLabel || this.withLabel;
     const accessibleLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel);
@@ -1471,12 +1473,12 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (hasHint) localDescribedBy = localDescribedBy ? `${localDescribedBy} input-hint` : 'input-hint';
     const extraDesc = this.additionalDescriptionId;
     if (extraDesc) localDescribedBy = localDescribedBy ? `${localDescribedBy} ${extraDesc}` : extraDesc;
-    const hasRequiredDescription = describesRequired(this.required, hasError);
+    const hasRequiredDescription = describesRequired(this.required, hasResolvedError);
     if (hasRequiredDescription) localDescribedBy = localDescribedBy ? `${localDescribedBy} input-required` : 'input-required';
     const valid = this.internals.validity.valid;
     const currentlyInvalid = !valid && !isBarredFromValidation(this, this.internals);
     const userInvalid = (this.#lastUserInvalid = currentlyInvalid && this.hasInteracted);
-    const ariaInvalid = hasError || (currentlyInvalid && this.touched) ? 'true' : 'false';
+    const ariaInvalid = hasResolvedError || (currentlyInvalid && this.touched) ? 'true' : 'false';
     const nativeDir = this.inputDir === 'plaintext'
       ? 'auto'
       : this.inputDir

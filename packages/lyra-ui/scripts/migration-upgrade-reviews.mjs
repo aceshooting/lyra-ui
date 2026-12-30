@@ -1,9 +1,9 @@
 // Some changes affect behavior with no changed member, or a component owned by another package.
 // Keep them out of the core component inventory. They are advisory; only the renamed attributes in `oldAttributes` are
 // edited, on an element that the source proves.
-import { camelCase, kebabCase, moduleSpecifierContext, openingTagBraceGroups, parseNamedModuleBindings, parseTagAttributes, regexEscape, renamedBinding } from './migration-analysis.mjs';
+import { camelCase, kebabCase, moduleSpecifierContext, parseNamedModuleBindings, parseTagAttributes, regexEscape, renamedBinding } from './migration-analysis.mjs';
 import { closingBracket } from './migration-lexer.mjs';
-import { TAG_API_CALL_BEFORE, bindsMember, markupMemberBinding, mayBindMember, provenTag, receiverBefore, receiverElement } from './migration-rename-scan.mjs';
+import { TAG_API_CALL_BEFORE, bindsMember, indirectAccess, markupMemberBinding, mayBindMember, provenTag, receiverBefore, receiverElement } from './migration-rename-scan.mjs';
 import { argumentRanges, assertsType, objectKeyOffsets, objectKeys } from './migration-static-values.mjs';
 
 const PACKAGE = '@aceshooting/lyra-ui';
@@ -68,19 +68,24 @@ const unreflected = new Set(['hide-history']);
 export const upgradeTags = [...behaviorNotes.map(({ tag }) => tag).filter((tag) => tag.startsWith('lr-')), ...oldAttributes.keys(), 'lr-recurrence-input', 'lr-gen-view'];
 
 /** Reports old names of companion packages and calls that fail now; returns the signs that the file shows. */
-export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment, inCss, inLiteral, literals, compoundTypeBefore, written, rewrite, warn }) {
+export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment, inCss, inLiteral, literals, compoundTypeBefore, attributeSemantics, written, rewrite, warn }) {
   const review = (offset, tag, member, message, target = null) =>
     warn(offset, { tag, member, code: 'GLOBAL_REVIEW', target, message });
   for (const [tag, attributes] of oldAttributes) {
     if (!mentioned.has(tag)) continue;
     const seen = new Set();
-    /** `edit` is `{ end, replace }` for a binding whose text is more than its name, or the reason to leave the name. */
-    const changed = (start, name, edit) => {
-      const replacement = attributes.get(kebabCase(name));
-      if (!replacement || seen.has(start)) return;
+    /** `edit` is `{ twice, end, replace }` for a binding whose text is more than its name, or the reason to leave the name. */
+    const changed = (start, name, edit, attributeOnly = false) => {
+      // HTML folds attribute case. Property names must round-trip exactly, including underscores.
+      const property = !attributeOnly && !name.includes('-');
+      const attribute = property ? kebabCase(name) : name.toLowerCase();
+      const replacement = attributes.get(attribute);
+      if (!replacement || (property && camelCase(attribute) !== name) || seen.has(start)) return;
       seen.add(start);
-      const target = name.includes('-') ? replacement : camelCase(replacement);
-      const kept = typeof edit === 'string' ? edit : written(tag, kebabCase(name), replacement) && 'a script also sets the new name';
+      const target = property ? camelCase(replacement) : replacement;
+      const kept = typeof edit === 'string' ? edit
+        : edit.twice?.(replacement) ? 'the element sets this option twice'
+        : written(tag, attribute, replacement) && 'a script also sets the new name';
       if (!kept) {
         rewrite(start, edit.end ?? start + name.length, edit.replace?.(target) ?? target, {
           tag, member: name, action: 'rewrite-attribute', target, message: `Rename ${name} to ${target} on ${tag}.`,
@@ -97,8 +102,10 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
     });
     for (const token of openingTokens) {
       if (token.tag.toLowerCase() !== tag) continue;
-      const own = parseTagAttributes(text, token);
-      const groups = openingTagBraceGroups(text, token);
+      const groups = [];
+      // A dot names a property. Keep .read-only separate from .readOnly even for an unknown template tag.
+      const own = parseTagAttributes(text, token, groups)
+        .filter(({ rawName }) => !rawName.startsWith('.') || !rawName.includes('-'));
       const shorthands = groups.map((group) => group.body);
       for (const { start, body } of groups) {
         if (/^[A-Za-z_$][\w$]*$/.test(body)) changed(text.indexOf(body, start + 1), body, 'expand the shorthand to keep the original variable');
@@ -110,23 +117,31 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
         if (!binding) continue;
         const start = attribute.nameStart + binding.offset;
         // Two bindings of one option, under the old or the new name, are left to the reader.
-        const twice = [binding.name, attributes.get(kebabCase(binding.name)) ?? binding.name].some((name) => bindsMember(own, shorthands, name, attribute));
+        const twice = (replacement) => [binding.name, replacement].some((name) => bindsMember(own, shorthands, name, attribute));
         const modifiers = text.slice(start + binding.name.length, attribute.nameEnd);
-        changed(start, binding.name, twice ? 'the element sets this option twice' : { end: attribute.nameEnd, replace: (target) => renamedBinding(attribute, target + modifiers, token) });
+        const attributeOnly = binding.form === 'attribute' || (!binding.offset && attributeSemantics(token.start));
+        changed(start, binding.name, { twice, end: attribute.nameEnd, replace: (target) => renamedBinding(attribute, target + modifiers, token) }, attributeOnly);
+        // The dot in [attr.hideUsage] belongs to the binding, not to a JavaScript property access.
+        if (attribute.rawName.startsWith('[attr.')) seen.add(start);
       }
     }
-    for (const match of text.matchAll(/\[\s*([a-z][\w-]*)(?=\s*[~|^$*=\]])/g)) {
+    for (const match of text.matchAll(/\[\s*([a-z][\w-]*)(?=\s*[~|^$*=\]])/gi)) {
       if (inComment(match.index) || !(inCss(match.index) || inLiteral(match.index))) continue;
       const owner = compoundTypeBefore(text, match.index);
       // Any other string that looks like a selector can be a message or an expected text.
       const string = literals.find(([start, end]) => start <= match.index && match.index < end);
       const selector = inCss(match.index) || TAG_API_CALL_BEFORE.test(text.slice(Math.max(0, string[0] - 120), string[0]));
       if (!owner || owner === tag) changed(match.index + match[0].indexOf(match[1]), match[1],
-        !owner ? 'the selector names no element' : !selector ? 'this text may not be a selector' : unreflected.has(match[1]) ? 'the new attribute is missing where a script sets the property' : {});
+        !owner ? 'the selector names no element' : !selector ? 'this text may not be a selector' : unreflected.has(match[1].toLowerCase()) ? 'the new attribute is missing where a script sets the property' : {}, true);
     }
     for (const match of text.matchAll(/\.\s*(?:set|get|has|toggle|remove)Attribute\s*\(\s*(['"`])([\w-]+)\1/g)) {
       const end = match.index + match[0].length;
-      if (!inComment(match.index) && !inLiteral(match.index)) changed(end - 1 - match[2].length, match[2], assertsType(text, end) ? 'a type assertion belongs to this name' : proven(match.index + 1));
+      if (!inComment(match.index) && !inLiteral(match.index)) changed(end - 1 - match[2].length, match[2], assertsType(text, end) ? 'a type assertion belongs to this name' : proven(match.index + 1), true);
+    }
+    // Destructuring can introduce a local binding. Report only known owners and leave the binding intact.
+    const properties = new Set([...attributes.keys()].map(camelCase));
+    for (const site of indirectAccess(text, properties, openingTokens, (offset) => inComment(offset) || inLiteral(offset))) {
+      if (site.tag === tag) changed(site.start, site.name, 'review the property key and keep any local binding');
     }
     for (const match of text.matchAll(/\.\s*(hideHistory|hideUsage|showMetrics|readOnly)(?![$\\\p{ID_Continue}\u200C\u200D])/gu)) {
       if (inComment(match.index) || inLiteral(match.index)) continue;

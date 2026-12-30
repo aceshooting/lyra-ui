@@ -658,7 +658,7 @@ export abstract class LyraCatalogPickerElement<
     const activeId = this.activeIndex >= 0 && rows[this.activeIndex] ? `${this.listId}-opt-${this.activeIndex}` : '';
     const hasValue = this.value.length > 0;
     const hasLabel = this.hasVisibleLabel;
-    const { hasHint, hasError, describedBy } = this.supportingState;
+    const { hasHint, hasError, hasResolvedError, describedBy } = this.supportingState;
     const trigger = html`
       <button
         id=${this.controlId}
@@ -673,7 +673,7 @@ export abstract class LyraCatalogPickerElement<
         aria-describedby=${describedBy || nothing}
         aria-required=${this.required ? 'true' : 'false'}
         aria-readonly=${this.readonly ? 'true' : 'false'}
-        aria-invalid=${hasError || this.showsInvalid ? 'true' : 'false'}
+        aria-invalid=${hasResolvedError || this.showsInvalid ? 'true' : 'false'}
         ?disabled=${this.effectiveDisabled}
         @click=${this.onTriggerClick}
         @keydown=${this.onTriggerKeyDown}
@@ -699,7 +699,7 @@ export abstract class LyraCatalogPickerElement<
     const rows = this.filteredEntries;
     const activeId = this.activeIndex >= 0 && rows[this.activeIndex] ? `${this.listId}-opt-${this.activeIndex}` : '';
     const hasLabel = this.hasVisibleLabel;
-    const { hasHint, hasError, describedBy } = this.supportingState;
+    const { hasHint, hasError, hasResolvedError, describedBy } = this.supportingState;
     const combobox = html`
       <div part="combobox" @mousedown=${this.onComboMouseDown}>
         ${this.provider ? html`<span part="provider-badge">${this.provider}</span>` : ''}
@@ -712,7 +712,7 @@ export abstract class LyraCatalogPickerElement<
           value: this.open ? this.query : this.labelFor(this.value),
           name: this.controlName(hasLabel),
           describedBy,
-          invalid: hasError || this.showsInvalid,
+          invalid: hasResolvedError || this.showsInvalid,
           onInput: this.onInput,
           onKeyDown: this.onInputKeyDown,
           onFocus: this.onInputFocus,

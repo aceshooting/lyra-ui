@@ -1164,8 +1164,21 @@ export function lyraSsrElementRenderers<T extends LyraLitElementRendererConstruc
   return [LyraSsrFallbackRenderer, LyraRenderAndHydrateRenderer as unknown as T];
 }
 
+// Lit releases nested elements when their parent hydrates. An undefined shadow host
+// cannot start that chain, even though its registered descendants are connected.
+function awaitingDefinition(element: Element): boolean {
+  while (element.hasAttribute('defer-hydration')) {
+    const root = element.getRootNode();
+    if (root.nodeType !== 11 || !('host' in root)) break;
+    element = (root as ShadowRoot).host;
+    if (!element.matches(':defined')) return true;
+  }
+  return false;
+}
+
 /**
  * Awaits registered Lyra hosts' current updates and reports their runtime readiness.
+ * A first update blocked by an unregistered shadow host is reported without waiting for registration.
  * The search includes the supplied root and descendants of every reachable open shadow root.
  */
 export async function diagnoseLyraHydration(
@@ -1198,13 +1211,15 @@ export async function diagnoseLyraHydration(
         // when a detached Declarative Shadow DOM host has not upgraded to its class yet.
         // Decide whether the first update is blocked before reading `updateComplete` so a
         // detached host with a rejecting getter never leaks an unhandled rejection.
-        const blocked =
-          !host.isConnected &&
-          ((host.hasUpdated === false && !host.renderRoot) ||
-            (typeof ctor === 'function' && !(element instanceof ctor)));
+        const pending = host.hasUpdated === false && !host.renderRoot;
+        const blocked = host.isConnected
+          ? pending && awaitingDefinition(element)
+          : pending || (typeof ctor === 'function' && !(element instanceof ctor));
         if (blocked) {
           if (!host.shadowRoot) return { element, tag: tagName, mode, status: 'missing-shadow-root' };
-          const error = new DOMException('The first update requires a connection to the document.', 'InvalidStateError');
+          const error = new DOMException(host.isConnected
+            ? 'The first update requires the enclosing shadow host to upgrade.'
+            : 'The first update requires a connection to the document.', 'InvalidStateError');
           return { element, tag: tagName, mode, status: 'update-failed', error };
         }
         const updateComplete = host.updateComplete;

@@ -4730,23 +4730,20 @@ const result = render(html`<lr-page><main>Dashboard</main></lr-page>`, {
 });
 ```
 
-In the browser, import `@aceshooting/lyra-ui/hydration.js` before any other module that can import
-Lit. This installs `@lit-labs/ssr-client/lit-element-hydrate-support.js` before component
-registration. `getLyraSsrMode(tagName)` reads one tag's tier, and
-`diagnoseLyraHydration(document)` inspects current Lyra hosts in the supplied tree and every
-reachable open shadow root, awaits registered hosts' current updates, and reports `ready`,
-`unregistered`, `missing-shadow-root`, or `update-failed`. `ready` means the current update finished
-and a shadow root exists; it does not claim that server markup was observed or hydrated. Each
-diagnostic's `mode` is the declared tier.
+In the browser, import `@aceshooting/lyra-ui/hydration.js` before anything that loads Lit.
+This installs `@lit-labs/ssr-client/lit-element-hydrate-support.js` before registration.
+`getLyraSsrMode(tagName)` and each diagnostic's `mode` give the tag's declared tier.
+`diagnoseLyraHydration(document)` checks Lyra hosts throughout the supplied tree and open shadow
+roots, awaits registered hosts' current updates and reports `ready`, `unregistered`,
+`missing-shadow-root` or `update-failed`. `ready` means the update finished and a shadow root
+exists. It does not prove hydration. A server-rendered child waiting for an unregistered shadow
+host reports `update-failed` with `InvalidStateError`. Check again after registering the parent.
 
-**Code-split bundles must keep that order.** A bundler that splits page modules into chunks can
-move Lit (`lit`, `lit-html`, `lit-element`, `@lit/reactive-element`) into a shared chunk that the
-entry imports statically. An imported chunk evaluates before the importing chunk's own code, so Lit
-reads the hydrate-support hook before `hydration.js` sets it, even though the entry imports
-`hydration.js` first. Lyra detects that case: a host that finds a server-rendered shadow root while
-Lit has no hydrate support discards the server markup and renders into the same shadow root (never a
-second copy), and the development build warns once (`lyra-hydration:unpatched`). The page is then
-client-rendered rather than hydrated, so fix the order with one of these recipes:
+**Code-split bundles must keep that order.** A shared chunk containing Lit (`lit`, `lit-html`,
+`lit-element`, `@lit/reactive-element`) can run before the entry's own code even if the entry
+imports `hydration.js` first. Lit then misses the hydration hook. Lyra replaces the server markup
+in the same shadow root, avoiding a second copy, and the development build warns once
+(`lyra-hydration:unpatched`). To restore hydration, use one of these recipes:
 
 - Let the build put the hydration support before Lit. The Node-only plugin at
   `@aceshooting/lyra-ui/vite/hydration.js` does this:
@@ -31694,11 +31691,13 @@ at once and the attribute is rewritten; removing the
 - `active: string = ''` (reflected) — `name` of the current step; the first step when unset or unmatched.
 - `linear: boolean = false` (reflected) — a step cannot be reached until every step before it is
   `completed`; later steps render locked (`next()`, `goTo()`, invokers and clicks all respect it).
-- `clickable: boolean = false` (reflected) — steps become buttons (one roving tab stop; Left/Right swap
-  under RTL, Up/Down while stacked, Home/End) and a click or Enter/Space jumps to the step. The wrapper is
-  then a `<nav>` landmark; otherwise a labelled `role="group"`. The tab stop and arrow keys skip a
-  `disabled`, locked or `inert` step, and focus moves to the tab stop when the focused step is
-  removed, hidden, disabled, locked or made inert.
+- `clickable: boolean = false` (reflected) — enables step buttons in a `<nav>` landmark. Otherwise the
+  wrapper is a labelled `role="group"`. Click or press Enter/Space to jump. Move focus with Left/Right
+  (reversed in RTL), Up/Down while stacked, or Home/End. The single tab stop and arrow keys skip
+  disabled, locked, inert and `aria-hidden="true"` steps. If the focused step disappears or becomes
+  unavailable, focus moves to the tab stop or temporarily to the navigation landmark if no button
+  can take focus. An `aria-hidden="true"` step keeps its number and remains reachable by `goTo()`
+  under the usual rules. Use `hidden` to omit it.
 - `orientation: 'horizontal' | 'vertical' | 'auto' = 'horizontal'` — `'auto'` rows the steps and stacks
   them when the stepper's measured inline size cannot give each step about 6em; it also works with
   `steps`. The live axis is `effectiveOrientation` / `data-effective-orientation`.
@@ -32033,8 +32032,7 @@ label, optional description and status text. Mirrors `wa-step`. Granular import:
 `@aceshooting/lyra-ui/components/lr-step.js`.
 
 **Properties:** `name: string = ''` (reflected; matched by the stepper's `active`, `goTo()` and events);
-`completed`, `loading` (spinner, `aria-busy`), `disabled` (unreachable; a disabled button while the
-stepper is `clickable`) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
+`completed`, `loading` (spinner, `aria-busy`), `disabled` (unreachable, disables the button if present) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
 'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline, and
 `neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier; an
 unsupported or removed value, from markup or script, falls back to `brand`, as an unsupported
@@ -32042,15 +32040,15 @@ unsupported or removed value, from markup or script, falls back to `brand`, as a
 `attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off when the application scope or system requests reduced motion);
 `active` (reflected; the stepper keeps it in sync); `with-description`
 (server rendering hint). The stepper sets the step's number, `locked` state (a `linear` stepper) and
-`clickable`; nothing else needs setting by hand.
+`clickable`. A step with `aria-hidden="true"` keeps its number but has no button or `:state(clickable)`.
 
-More properties: `focus` (`focus()`): Focuses the step's button when the stepper is `clickable`; a
-call before the first render is applied once the step has rendered. `blur()` releases that button.
+More properties: `focus` (`focus()`): Focuses the button if present, otherwise the host.
+Calls before the first render take effect after it. `blur()` releases that button.
 `withDescription` (attribute `with-description`, default `false`): Server rendering only: set it
 when a `description` is slotted so the server markup includes it before hydration.
 
 **Slots:** default (label), `description`, `icon` (replaces number/check/spinner).
-**CSS parts:** `step`, `connector` (both half lines), `button` (only while the stepper is `clickable`),
+**CSS parts:** `step`, `connector` (both half lines), `button` (only for steps with `:state(clickable)`),
 `marker`, `spinner`, `content`, `label`, `status` (visually hidden: Completed, Loading, Unavailable,
 Locked or Not started), `description`. **Custom property:** `--lr-step-pulse-color` (legacy
 `--pulse-color` accepted as fallback; `--lr-step-pulse-color` wins when both are set); layout hooks
@@ -60064,10 +60062,10 @@ scrollable archive body; invalid CSS `max-height` values, declaration breaks, an
 ignored. The viewer also exposes the shared text-viewer
 contract: `highlights`, `activeHighlightId`, `anchor`, and `anchorKinds` (`['text-quote', 'fragment']`).
 
-**Methods:** `search(query)`, `searchNext()`, `searchPrevious()`, and `clearSearch()` provide
-case-insensitive text search over every loaded entry path; next/previous wrap and scroll the active
-virtualized row into view. Queries are capped at 4,096 code units and each pass at 4,000,000 path
-code units; `matchCountExact: false` reports a ceiling-truncated lower bound. `scrollToAnchor()` resolves text-quote and fragment anchors and emits
+**Methods:** `search(query)` matches loaded paths case-insensitively and resolves to the match count,
+or `0` if a new search or `clearSearch()` replaces its results first. `searchNext()` and `searchPrevious()`
+wrap and scroll the active virtualized row into view. Limits are 4,096 code units per query and
+4,000,000 per pass. With `matchCountExact: false`, the count is a lower bound. `scrollToAnchor()` resolves text-quote and fragment anchors and emits
 `lr-anchor-result`. A fragment id is the exact ZIP entry path. A text quote resolves within one
 complete entry path; both forms first mount the absolute virtualized row and only then perform the
 shared DOM-level anchor resolution. Quotes, highlights and selections address entry paths only:
@@ -77199,6 +77197,9 @@ built-in. Empty (the default) renders every node/edge at full opacity, unchanged
 
 Selection changes are compared by their canonical id lists, so adding a duplicate or blank id
 announces nothing, and a non-array value assigned from untyped code reads as an empty selection.
+In multiple mode each list holds up to 10,000 distinct ids. At that limit Ctrl/Meta activation
+still fires the activation event but skips a proposal that would add another id to the full list.
+You can still remove a selection or replace it with a plain click.
 The double-activation expand gesture is keyed by node id: a node reorder between the two presses
 emits no `lr-node-expand`. When a re-render replaces the focused item's element (a `nodeTypes`
 shape, `renderer`, `withEdgeLabels` or `nodeLabels` change) focus returns to the same item only if

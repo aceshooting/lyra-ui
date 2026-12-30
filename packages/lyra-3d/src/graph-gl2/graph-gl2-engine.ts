@@ -16,7 +16,7 @@ import {
   type Lyra3dWorldPoint,
 } from '../core/contract.js';
 import { disposeAll } from '../core/dispose.js';
-import { CLICK_SLOP, createShownItem, placeHit, type PlaceHit } from '../core/shown-item.js';
+import { createShownItem, placeHit, withinClickSlop, type PlaceHit } from '../core/shown-item.js';
 import {
   DEFAULT_ORBIT_CAMERA,
   LYRA_3D_FIELD_OF_VIEW,
@@ -1171,9 +1171,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     if (event.isPrimary) hoverPointer = { x: event.clientX, y: event.clientY };
     if (disposed || contextLost || failed) return;
     if (drag && drag.id === event.pointerId) {
-      const totalDx = event.clientX - drag.startX;
-      const totalDy = event.clientY - drag.startY;
-      if (!drag.moved && Math.hypot(totalDx, totalDy) <= CLICK_SLOP) return;
+      if (!drag.moved && withinClickSlop(event, drag)) return;
       drag.moved = true;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
@@ -1207,7 +1205,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       scheduleFrame();
       return;
     }
-    if (event.type === 'pointerup' && ended.button === 0 && gl && !contextLost && !failed) {
+    if (event.type === 'pointerup' && ended.button === 0 && gl && !contextLost && !failed && withinClickSlop(event, ended)) {
       const hit = clickedItem(event);
       if (hit !== undefined && !disposed && !failed) {
         host?.pick(hit, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: false });

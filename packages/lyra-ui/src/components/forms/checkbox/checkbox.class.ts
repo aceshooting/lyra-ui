@@ -539,7 +539,7 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     const hostName = hostAriaLabel(this);
     // Barred exactly like publishCustomStates(): a disabled checkbox keeps a retained custom error
     // in its validity, but neither styling hook nor aria-invalid reports it.
-    const invalid = supporting.hasError ||
+    const invalid = supporting.hasResolvedError ||
       (!this.isBarredFromValidation() && this.hasInteracted && !this.internals.validity.valid);
     const hasLabel = this.renderSlotPresence(this.hasLabelSlot);
     return html`

@@ -1,5 +1,4 @@
 import { createOptionalPeerLoader, hasPeerMethods, resolveOptionalPeerCapability } from '../../../internal/optional-peer-capabilities.js';
-import { isObjectLike as isPeerObject } from '../../../internal/object-guards.js';
 
 export interface D3SimulationNodeDatum {
   index?: number;
@@ -133,50 +132,36 @@ export function hasD3Force(modules: D3AnyModules | undefined): modules is D3Modu
   );
 }
 
-function optionalPeerRecord(value: unknown): Record<string, unknown> {
-  return isPeerObject(value) ? value as Record<string, unknown> : {};
+function isD3ForceApi(value: unknown): value is Omit<D3Modules, keyof D3PresetModules | 'drag'> {
+  return hasPeerMethods(value, 'forceSimulation', 'forceLink', 'forceManyBody', 'forceCenter', 'forceCollide');
 }
 
-type CallableApi<Name extends string> = Record<Name, (...args: never[]) => unknown>;
-
-const forceApiNames = [
-  'forceSimulation',
-  'forceLink',
-  'forceManyBody',
-  'forceCenter',
-  'forceCollide',
-] as const;
-
-function hasRequiredCallables<Name extends string>(
-  value: unknown,
-  names: readonly Name[],
-): value is CallableApi<Name> {
-  return hasPeerMethods(value, ...names);
+function isD3DragApi(value: unknown): value is Pick<D3Modules, 'drag'> {
+  return hasPeerMethods(value, 'drag');
 }
 
-function isD3ForceApi(value: unknown): value is CallableApi<(typeof forceApiNames)[number]> {
-  return hasRequiredCallables(value, forceApiNames);
+function isD3ZoomApi(value: unknown): value is Omit<D3PresetModules, 'select'> {
+  return hasPeerMethods(value, 'zoom', 'zoomTransform') &&
+    'zoomIdentity' in value && hasPeerMethods(value.zoomIdentity, 'translate', 'scale');
 }
 
-function isD3DragApi(value: unknown): value is CallableApi<'drag'> {
-  return hasRequiredCallables(value, ['drag']);
+function isD3SelectionApi(value: unknown): value is Pick<D3PresetModules, 'select'> {
+  return hasPeerMethods(value, 'select');
 }
 
-type D3ZoomApi = CallableApi<'zoom' | 'zoomTransform'> & {
-  zoomIdentity: {
-    translate: (...args: never[]) => unknown;
-    scale: (...args: never[]) => unknown;
+// Both layouts use the same camera capabilities. Check the copied values too, since an
+// interop wrapper may expose exports through getters that change between reads.
+function cameraModules(zoomMod: unknown, selectionMod: unknown): D3PresetModules | null {
+  const zoom = resolveOptionalPeerCapability(zoomMod, isD3ZoomApi);
+  const selection = resolveOptionalPeerCapability(selectionMod, isD3SelectionApi);
+  if (!zoom || !selection) return null;
+  const modules = {
+    zoom: zoom.zoom,
+    zoomIdentity: zoom.zoomIdentity,
+    zoomTransform: zoom.zoomTransform,
+    select: selection.select,
   };
-};
-
-function isD3ZoomApi(value: unknown): value is D3ZoomApi {
-  if (!hasRequiredCallables(value, ['zoom', 'zoomTransform'])) return false;
-  const identity = optionalPeerRecord(optionalPeerRecord(value)['zoomIdentity']);
-  return typeof identity['translate'] === 'function' && typeof identity['scale'] === 'function';
-}
-
-function isD3SelectionApi(value: unknown): value is CallableApi<'select'> {
-  return hasRequiredCallables(value, ['select']);
+  return isD3ZoomApi(modules) && isD3SelectionApi(modules) ? modules : null;
 }
 
 /**
@@ -200,44 +185,20 @@ export async function loadD3Modules(
       importZoom(),
       importSelection(),
     ]);
-    const forceApi = optionalPeerRecord(
-      resolveOptionalPeerCapability(force, isD3ForceApi),
-    );
-    const dragApi = optionalPeerRecord(resolveOptionalPeerCapability(dragMod, isD3DragApi));
-    const zoomApi = optionalPeerRecord(resolveOptionalPeerCapability(zoomMod, isD3ZoomApi));
-    const selectionApi = optionalPeerRecord(
-      resolveOptionalPeerCapability(selectionMod, isD3SelectionApi),
-    );
+    const forceApi = resolveOptionalPeerCapability(force, isD3ForceApi);
+    const dragApi = resolveOptionalPeerCapability(dragMod, isD3DragApi);
+    const camera = cameraModules(zoomMod, selectionMod);
+    if (!forceApi || !dragApi || !camera) return null;
     const modules = {
-      forceSimulation: forceApi['forceSimulation'],
-      forceLink: forceApi['forceLink'],
-      forceManyBody: forceApi['forceManyBody'],
-      forceCenter: forceApi['forceCenter'],
-      forceCollide: forceApi['forceCollide'],
-      drag: dragApi['drag'],
-      zoom: zoomApi['zoom'],
-      zoomIdentity: zoomApi['zoomIdentity'],
-      zoomTransform: zoomApi['zoomTransform'],
-      select: selectionApi['select'],
+      forceSimulation: forceApi.forceSimulation,
+      forceLink: forceApi.forceLink,
+      forceManyBody: forceApi.forceManyBody,
+      forceCenter: forceApi.forceCenter,
+      forceCollide: forceApi.forceCollide,
+      drag: dragApi.drag,
+      ...camera,
     };
-    const callableNames = [
-      'forceSimulation',
-      'forceLink',
-      'forceManyBody',
-      'forceCenter',
-      'forceCollide',
-      'drag',
-      'zoom',
-      'zoomTransform',
-      'select',
-    ] as const;
-    const missing = callableNames.some((name) => typeof modules[name] !== 'function');
-    const identity = modules.zoomIdentity as { translate?: unknown; scale?: unknown } | undefined;
-    return missing ||
-      typeof identity?.translate !== 'function' ||
-      typeof identity.scale !== 'function'
-      ? null
-      : (modules as unknown as D3Modules);
+    return isD3ForceApi(modules) && isD3DragApi(modules) ? modules : null;
   } catch {
     return null;
   }
@@ -268,27 +229,7 @@ export async function loadD3PresetModules(
 ): Promise<D3PresetModules | null> {
   try {
     const [zoomMod, selectionMod] = await Promise.all([importZoom(), importSelection()]);
-    const zoomApi = optionalPeerRecord(resolveOptionalPeerCapability(zoomMod, isD3ZoomApi));
-    const selectionApi = optionalPeerRecord(
-      resolveOptionalPeerCapability(selectionMod, isD3SelectionApi),
-    );
-    const modules = {
-      zoom: zoomApi['zoom'],
-      zoomIdentity: zoomApi['zoomIdentity'],
-      zoomTransform: zoomApi['zoomTransform'],
-      select: selectionApi['select'],
-    };
-    const identity = modules.zoomIdentity as { translate?: unknown; scale?: unknown } | undefined;
-    if (
-      typeof modules.zoom !== 'function' ||
-      typeof modules.zoomTransform !== 'function' ||
-      typeof modules.select !== 'function' ||
-      typeof identity?.translate !== 'function' ||
-      typeof identity.scale !== 'function'
-    ) {
-      return null;
-    }
-    return modules as unknown as D3PresetModules;
+    return cameraModules(zoomMod, selectionMod);
   } catch {
     return null;
   }

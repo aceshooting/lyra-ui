@@ -324,8 +324,9 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     const own = isBooleanSchema(schema) ? ANY_SCHEMA : schema;
     const nextAncestors = new Set(ancestors);
     if (!isBooleanSchema(schema)) nextAncestors.add(schema);
+    const root = this.schema;
     const { target: refTarget, circular: refCircular, hops } = resolveSchemaReference(
-      this.schema,
+      root,
       own,
       nextAncestors,
     );
@@ -392,8 +393,9 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
           tabindex="-1"
           data-path=${path}
           aria-pressed=${selected ? 'true' : 'false'}
-          @click=${() =>
-            this.emit('lr-schema-select', { schemaPath: path, schema })}
+          @click=${() => {
+            if (this.schema === root) this.emit('lr-schema-select', { schemaPath: path, schema });
+          }}
         >
           <strong part="name">${isolateText(name, 'ltr')}</strong>
           ${types.map((type) => html`<lr-badge part="type" variant="neutral">${type}</lr-badge> `)}

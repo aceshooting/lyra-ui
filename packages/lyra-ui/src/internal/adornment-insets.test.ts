@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { layoutPassDone } from '../../test/layout-pass.js';
 import {
-  readAdornmentInsets,
   scheduleAdornmentInsetPass,
   type AdornmentInsetConfig,
 } from './adornment-insets.js';
@@ -12,6 +12,19 @@ const CONFIG: AdornmentInsetConfig = {
 };
 
 describe('adornment-insets', () => {
+  it('skips measuring adornments when the control is missing', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div><span part="start"></span></div>`);
+    const start = root.querySelector('span')!;
+    let reads = 0;
+    start.getBoundingClientRect = () => {
+      reads++;
+      return new DOMRect();
+    };
+    scheduleAdornmentInsetPass(Object.assign(root, { renderRoot: root }), {}, CONFIG);
+    await layoutPassDone();
+    expect(reads).to.equal(0);
+  });
+
   it('completes all geometry reads before performing any CSSOM style writes', async () => {
     const root = await fixture<HTMLDivElement>(html`
       <div>
@@ -42,11 +55,11 @@ describe('adornment-insets', () => {
       origSetProp(prop, value, priority);
     };
 
-    const write = readAdornmentInsets(root, CONFIG);
-    expect(log).to.deep.equal(['read:start', 'read:end']);
-    expect(write).to.be.a('function');
-
-    write!();
+    const host = Object.assign(root, { renderRoot: root });
+    const key = {};
+    scheduleAdornmentInsetPass(host, key, CONFIG);
+    expect(log).to.deep.equal([]);
+    await layoutPassDone();
     expect(log).to.deep.equal([
       'read:start',
       'read:end',
@@ -61,7 +74,10 @@ describe('adornment-insets', () => {
     );
 
     // A second identical measurement performs no redundant writes.
-    expect(readAdornmentInsets(root, CONFIG)).to.equal(undefined);
+    log.length = 0;
+    scheduleAdornmentInsetPass(host, key, CONFIG);
+    await layoutPassDone();
+    expect(log).to.deep.equal(['read:start', 'read:end']);
   });
 
   it('batches reads across multiple hosts before any host writes in one layout pass', async () => {
@@ -101,7 +117,7 @@ describe('adornment-insets', () => {
       scheduleAdornmentInsetPass(fakeHost, {}, CONFIG);
     });
 
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await layoutPassDone();
     const firstWrite = events.findIndex((entry) => entry.startsWith('write:'));
     const lastRead = events.map((entry, idx) => (entry.startsWith('read:') ? idx : -1)).reduce((a, b) => Math.max(a, b), -1);
     expect(firstWrite).to.be.greaterThan(lastRead);
@@ -123,7 +139,7 @@ describe('adornment-insets', () => {
     const key = {};
 
     scheduleAdornmentInsetPass(fakeHost, key, CONFIG);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await layoutPassDone();
 
     let reads = 0;
     const origStartRect = start.getBoundingClientRect.bind(start);
@@ -137,14 +153,14 @@ describe('adornment-insets', () => {
       { target: end, borderBoxSize: [{ inlineSize: 20, blockSize: 10 }] },
     ] as unknown as ResizeObserverEntry[];
     scheduleAdornmentInsetPass(fakeHost, key, CONFIG, sameEntries);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await layoutPassDone();
     expect(reads).to.equal(0);
 
     const changedEntries = [
       { target: start, borderBoxSize: [{ inlineSize: 44, blockSize: 10 }] },
     ] as unknown as ResizeObserverEntry[];
     scheduleAdornmentInsetPass(fakeHost, key, CONFIG, changedEntries);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await layoutPassDone();
     expect(reads).to.equal(1);
   });
 });

@@ -264,7 +264,7 @@ export function migrateRenameText(original, contract, options) {
     message: `Review ${entry.tag}.${entry.property}${entry.method ? '()' : ''} for ${release}: ${entry.summary}`,
   });
   reportModuleReviews(original, file, profile.data.moduleReviews, openingTokens, inComment, rewrite, warn);
-  if (profile.reviewUpgrade) result.signs = reportUpgradeReviews(original, { openingTokens, mentioned, inComment, inCss, inLiteral, literals, compoundTypeBefore, written, rewrite, warn });
+  if (profile.reviewUpgrade) result.signs = reportUpgradeReviews(original, { openingTokens, mentioned, inComment, inCss, inLiteral, literals, compoundTypeBefore, attributeSemantics, written, rewrite, warn });
   applyGlobals(original, file, profile.data.globals, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, mentioned, project, rewrite, warn });
   if (profile.data.rules.includes('theme-scopes')) {
     const analysis = analyzeThemeScopes(original, { file });

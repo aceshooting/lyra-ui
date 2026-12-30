@@ -233,6 +233,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
    *  (any valid CSS length, e.g. `'20rem'`). Empty string (the default) grows with content. */
   @property({ attribute: 'max-height', converter: declaredDefaultConverter('') }) maxHeight = '';
 
+  private parsedTrace = '';
   @state() private groups: StackGroup[] = [];
   @state() private boundedSource = '';
   @state() private parseTruncated = false;
@@ -270,7 +271,8 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('trace') || changed.has('internalPatterns')) {
-      const result = parseStackTrace(this.trace ?? '', { internalPatterns: this.internalPatterns });
+      this.parsedTrace = this.trace ?? '';
+      const result = parseStackTrace(this.parsedTrace, { internalPatterns: this.internalPatterns });
       this.groups = result.groups;
       this.boundedSource = result.source;
       this.parseTruncated = result.truncated;
@@ -292,7 +294,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   };
 
   private onFrameClick(frame: StackFrame): void {
-    if (!isSelectableFrame(frame)) return;
+    if ((this.trace ?? '') !== this.parsedTrace || !isSelectableFrame(frame)) return;
     this.emit('lr-frame-select', { file: frame.file, line: frame.line, column: frame.column, raw: frame.raw });
   }
 

@@ -672,6 +672,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       if (messages.length) this.announcements.announcePolite(messages.join(' '));
     }
     if (this.graphSource !== undefined) {
+      if (changed.has('graphSource') && changed.get('graphSource') === undefined) this.index.clear();
       this.ensureOptionalChildren();
       return;
     }

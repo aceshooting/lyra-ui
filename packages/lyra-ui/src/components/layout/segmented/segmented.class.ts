@@ -6,7 +6,7 @@ import { layoutScale } from '../../../internal/layout-scale.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { html, nothing, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -18,7 +18,12 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { observeScrollOverflow } from '../../../internal/scroll-overflow.js';
+import {
+  observeScrollOverflow,
+  SCROLL_END_ATTRIBUTE,
+  SCROLL_OVERFLOW_ATTRIBUTE,
+  SCROLL_START_ATTRIBUTE,
+} from '../../../internal/scroll-overflow.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { styles } from './segmented.styles.js';
@@ -85,28 +90,6 @@ export interface LyraSegmentedEventMap {
 }
 
 const MAX_SEGMENTED_ITEMS = 256;
-
-const NOOP_CONTROLLER_METHOD = (): void => {};
-
-const segmentedOverflowBatchByWindow = new WeakMap<Window, Set<() => void>>();
-function scheduleSegmentedOverflow(host: HTMLElement, task: () => void): (() => void) | undefined {
-  const view = host.ownerDocument.defaultView;
-  if (!view) return undefined;
-  let tasks = segmentedOverflowBatchByWindow.get(view);
-  if (!tasks) {
-    tasks = new Set();
-    segmentedOverflowBatchByWindow.set(view, tasks);
-    view.requestAnimationFrame(() => {
-      const pending = segmentedOverflowBatchByWindow.get(view)!;
-      segmentedOverflowBatchByWindow.delete(view);
-      for (const run of pending) run();
-    });
-  }
-  tasks.add(task);
-  return () => {
-    segmentedOverflowBatchByWindow.get(view)?.delete(task);
-  };
-}
 
 const SEGMENTED_OVERFLOW_GEOMETRY_PROPS: ReadonlySet<PropertyKey> = new Set([
   'items',
@@ -407,16 +390,12 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     super.connectedCallback();
     this.updateBrowserDerivedState(this.syncNativeFieldAssignments);
     if (this.hasUpdated && this.layout === 'scroll') {
-      this.scrollOverflow.syncObserver();
-      this.scrollOverflowActive = true;
-      if (this.items.length > 0) this.scheduleScrollOverflow();
+      this.scheduleScrollOverflow();
     }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.cancelOverflowSchedule?.();
-    this.cancelOverflowSchedule = undefined;
     if (this.scrollOverflowActive) {
       this.scrollOverflow.hostDisconnected();
       this.scrollOverflowActive = false;
@@ -486,19 +465,8 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
 
   private rehomeSegmentFocus = false;
 
-  private readonly overflowHost: ReactiveControllerHost = {
-    addController: NOOP_CONTROLLER_METHOD,
-    removeController: NOOP_CONTROLLER_METHOD,
-    requestUpdate: NOOP_CONTROLLER_METHOD,
-    updateComplete: Promise.resolve(true),
-  };
-
-  /** Gates the [part="base"] edge fade on the track genuinely overflowing, with one-sided/RTL-aware
-   *  logical-edge state -- see --lr-scroll-fade-size and segmented.styles.ts. Driven via a manual
-   *  proxy host and shared per-window rAF batch so unrelated toggles (disabled/hint) and sibling
-   *  mounts never force synchronous layouts inside `updated()`. */
   private scrollOverflow = observeScrollOverflow(
-    this.overflowHost,
+    'manual',
     () => (this.layout === 'scroll' ? this.renderRoot.querySelector('[part="base"]') : null),
     undefined,
     (measure) => {
@@ -506,22 +474,24 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     },
   );
   private scrollOverflowActive = false;
-  private cancelOverflowSchedule?: () => void;
-
-  private readonly flushScrollOverflow = (): void => {
-    this.cancelOverflowSchedule = undefined;
-    if (!this.isConnected || this.layout !== 'scroll' || this.items.length === 0) return;
-    this.scrollOverflow.hostUpdated();
-    this.scrollOverflow.observeExtra(
-      this.renderRoot.querySelectorAll('[part="segment"]'),
-      'border-box',
-    );
-    this.scrollOverflowActive = true;
-  };
 
   private scheduleScrollOverflow(): void {
-    this.cancelOverflowSchedule?.();
-    this.cancelOverflowSchedule = scheduleSegmentedOverflow(this, this.flushScrollOverflow);
+    if (!this.isConnected) return;
+    if (this.items.length === 0) {
+      this.scrollOverflow.hostDisconnected();
+      this.scrollOverflow.replaceExtras([]);
+      const track = this.renderRoot.querySelector('[part="base"]');
+      track?.removeAttribute(SCROLL_OVERFLOW_ATTRIBUTE);
+      track?.removeAttribute(SCROLL_START_ATTRIBUTE);
+      track?.removeAttribute(SCROLL_END_ATTRIBUTE);
+    } else {
+      this.scrollOverflow.hostUpdated();
+      this.scrollOverflow.observeExtra(
+        this.renderRoot.querySelectorAll('[part="segment"]'),
+        'border-box',
+      );
+    }
+    this.scrollOverflowActive = true;
   }
 
   /** Returns false when a `lr-change-request` listener refused or redirected it. */
@@ -529,23 +499,35 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     if (item.disabled || this.disabled) return false;
     const { value } = item;
     if (value !== this.value) {
-      // Only a new snapshot can remove or disable this value during either event.
       const items = this.items;
       const connected = this.isConnected;
-      const selectable = (): boolean => !this.disabled && this.isConnected === connected &&
-        (items === this.items || this.items.some((candidate) => candidate.value === value && !candidate.disabled));
+      const selectable = (): Readonly<LyraSegmentedItem> | undefined => {
+        if (this.disabled || this.isConnected !== connected) return;
+        const current = items === this.items ? item : this.items.find((candidate) => candidate.value === value);
+        return current?.disabled ? undefined : current;
+      };
+      let committed: Readonly<LyraSegmentedItem> | undefined;
       const request = requestThenCommit({
         requestDetail: { value, previousValue: this.value },
         emitRequest: (detail, init: { cancelable: true }) =>
           this.emit('lr-change-request', detail, init),
         guard: this.selectGuard,
         commit: () => {
-          if (!selectable()) return;
+          committed = selectable();
+          if (!committed) return;
           this.value = value;
           this.emit('lr-change', { value });
         },
       });
-      if (this.value !== value || !selectable()) return false;
+      if (this.value !== value) return false;
+      const current = selectable();
+      if (!current) return false;
+      // A host can echo the committed item in a fresh array. A different item reusing its
+      // value must not inherit the activation. Keep caller-supplied icon content opaque.
+      if (committed && committed !== current && (
+        committed.label !== current.label || committed.ariaLabel !== current.ariaLabel ||
+        committed.lang !== current.lang || committed.title !== current.title || !Object.is(committed.icon, current.icon)
+      )) return false;
       // A listener that both prevented and accepted the request owns the change. Focus follows
       // the selection, but the refused activation stays silent.
       if (request.defaultPrevented) return true;
@@ -627,28 +609,18 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // A segment's label, image or padding can change scroll reachability without resizing the track.
-    // Observe the segments' border boxes with the same observer as the track, coalesced per window
-    // frame and skipped when the layout is non-scrolling, empty, or only non-geometric props changed.
+    // Segment padding can change scroll reachability without resizing the track. Observe the
+    // buttons with the track's observer and let the shared layout pass batch geometry reads.
     if (this.layout !== 'scroll') {
-      this.cancelOverflowSchedule?.();
-      this.cancelOverflowSchedule = undefined;
       if (this.scrollOverflowActive) {
         this.scrollOverflow.hostDisconnected();
         this.scrollOverflowActive = false;
       }
-    } else {
-      this.scrollOverflow.syncObserver();
-      this.scrollOverflowActive = true;
-      if (this.items.length === 0) {
-        this.cancelOverflowSchedule?.();
-        this.cancelOverflowSchedule = undefined;
-      } else if (
-        changed.has('items') ||
-        [...changed.keys()].some((key) => SEGMENTED_OVERFLOW_GEOMETRY_PROPS.has(key))
-      ) {
-        this.scheduleScrollOverflow();
-      }
+    } else if (
+      !this.scrollOverflowActive ||
+      [...changed.keys()].some((key) => SEGMENTED_OVERFLOW_GEOMETRY_PROPS.has(key))
+    ) {
+      this.scheduleScrollOverflow();
     }
     if (this.rehomeSegmentFocus) {
       this.rehomeSegmentFocus = false;

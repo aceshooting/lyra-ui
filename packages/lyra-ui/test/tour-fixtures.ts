@@ -45,16 +45,6 @@ export function focusedDescriptor(): string {
   return `${active.tagName}#${active.id}[part=${active.getAttribute('part') ?? ''}]`;
 }
 
-export async function waitFor<T>(read: () => T, until: (v: T) => boolean, timeoutMs = 2000): Promise<T> {
-  const start = performance.now();
-  for (;;) {
-    const value = read();
-    if (until(value)) return value;
-    if (performance.now() - start > timeoutMs) throw new Error(`waitFor timed out after ${timeoutMs}ms`);
-    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-  }
-}
-
 /** Describes an `elementFromPoint()` hit by tag name + id instead of returning the raw node --
  *  same reasoning as `focusedDescriptor()` above (a failed element-vs-element
  *  `expect().to.equal()` can hang the wtr/Playwright reporter via a structuredClone

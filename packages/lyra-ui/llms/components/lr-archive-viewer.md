@@ -35,10 +35,10 @@ scrollable archive body; invalid CSS `max-height` values, declaration breaks, an
 ignored. The viewer also exposes the shared text-viewer
 contract: `highlights`, `activeHighlightId`, `anchor`, and `anchorKinds` (`['text-quote', 'fragment']`).
 
-**Methods:** `search(query)`, `searchNext()`, `searchPrevious()`, and `clearSearch()` provide
-case-insensitive text search over every loaded entry path; next/previous wrap and scroll the active
-virtualized row into view. Queries are capped at 4,096 code units and each pass at 4,000,000 path
-code units; `matchCountExact: false` reports a ceiling-truncated lower bound. `scrollToAnchor()` resolves text-quote and fragment anchors and emits
+**Methods:** `search(query)` matches loaded paths case-insensitively and resolves to the match count,
+or `0` if a new search or `clearSearch()` replaces its results first. `searchNext()` and `searchPrevious()`
+wrap and scroll the active virtualized row into view. Limits are 4,096 code units per query and
+4,000,000 per pass. With `matchCountExact: false`, the count is a lower bound. `scrollToAnchor()` resolves text-quote and fragment anchors and emits
 `lr-anchor-result`. A fragment id is the exact ZIP entry path. A text quote resolves within one
 complete entry path; both forms first mount the absolute virtualized row and only then perform the
 shared DOM-level anchor resolution. Quotes, highlights and selections address entry paths only:

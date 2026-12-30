@@ -333,6 +333,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     localize: this.localize.bind(this),
     config: () => this.effectiveConfig(),
     width: () => this.samplingWidth,
+    rawDatasets: () => this.#datasets,
     streamBuffer: () => this.lifecycle.streamBuffer,
     hidden: () => this.canonicalHiddenDatasets(),
     slotted: () => this.slottedConfig,
@@ -417,7 +418,6 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
         drawIfVisible: () => host.drawIfVisible(),
         buildConfig: (snapshotCanvas) => host.buildConfig(snapshotCanvas),
         resetZoom: () => host.resetZoom(),
-        rawDatasets: () => host.#datasets,
         setRawLabels: (labels) => { host.#labels = labels; },
         setRawDatasets: (datasets) => { host.#datasets = datasets; host.#datasetsSource = datasets; },
         replaceConfig: (config) => {
@@ -524,8 +524,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     return this.lifecycle.streamBuffer ? (this.lifecycle.streamBuffer.materializeLabels() as string[]) : this.#labels;
   }
   set labels(value: string[]) {
-    if (!this.lifecycle.streamBuffer && Object.is(value, this.#labels)) return;
-    const previous = this.lifecycle.streamBuffer ? (this.lifecycle.streamBuffer.materializeLabels() as string[]) : this.#labels;
+    const previous = this.labels;
+    if (Object.is(value, previous)) return;
     this.lifecycle.materializeAndClearStreamBuffer(false, true);
     this.#labels = value;
     this.requestUpdate('labels', previous);
@@ -1001,6 +1001,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (!this.lifecycle) return super.requestUpdate(...args);
+    // Lit skips unchanged settings, so no render would clear the prepared model's dirty flag.
+    const key = args[0];
+    if (args.length > 1 && (key === 'maxRecords' || key === 'type' || key === 'scaleType' || key === 'config') &&
+        Object.is(this[key], args[1])) return super.requestUpdate(...args);
     this.lifecycle.requestUpdateInvalidation(args[0]);
     super.requestUpdate(...args);
   }

@@ -323,6 +323,10 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     this.emit('lr-take-over', { controller: rendered === 'agent' ? 'user' : 'agent' });
   }
 
+  private onStop = (): void => {
+    if (!this.withoutControls) this.emit('lr-stop');
+  };
+
   override render(): TemplateResult {
     const safeSrc = safeMediaSrcFor(this, this.frameSrc);
     const url = typeof this.url === 'string' ? this.url : '';
@@ -351,7 +355,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
                     ? this.localize('browserFrameHandBack')
                     : this.localize('browserFrameTakeOver')}
                 </button>`)}
-                <button part="stop-button" data-agent-action="neutral" type="button" @click=${() => this.emit('lr-stop')}>
+                <button part="stop-button" data-agent-action="neutral" type="button" @click=${this.onStop}>
                   ${this.localize('browserFrameStop')}
                 </button>
               `

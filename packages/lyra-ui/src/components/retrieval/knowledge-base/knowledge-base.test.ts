@@ -390,6 +390,25 @@ describe('lr-knowledge-base', () => {
     expect(menuItems(menu).length).to.equal(0);
   });
 
+  it('rejects a stale sync action when the same source starts syncing before render', async () => {
+    const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .sources=${sources}></lr-knowledge-base>`);
+    const menu = await menuFor(el, 0);
+    const sync = menuItems(menu).find(item => item.value === 'sync')!;
+    expect(sync.disabled).to.equal(false);
+    const requests: string[] = [];
+    el.addEventListener('lr-source-sync', () => requests.push('sync'));
+    el.addEventListener('lr-source-pause', () => requests.push('pause'));
+    el.sources = [{ ...sources[0]!, syncStatus: 'syncing' }, ...sources.slice(1)];
+    activate(sync);
+    await el.updateComplete;
+    await tableEl(el).updateComplete;
+    expect(requests).to.deep.equal([]);
+    await dropdownFor(el, 0).hide({ focusTrigger: false });
+    const currentMenu = await menuFor(el, 0);
+    activate(menuItems(currentMenu).find(item => item.value === 'pause')!);
+    expect(requests).to.deep.equal(['pause']);
+  });
+
   it('refreshes an open row menu when source status and localized labels change', async () => {
     const el = (await fixture(html`<lr-knowledge-base .sources=${sources}></lr-knowledge-base>`)) as LyraKnowledgeBase;
     await tableEl(el).updateComplete;

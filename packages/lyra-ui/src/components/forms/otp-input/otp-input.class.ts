@@ -5,7 +5,7 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { setNativeRangeText } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { html, nothing, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -89,28 +89,6 @@ function defaultSegmentCells(count: number): readonly Cell[] {
     DEFAULT_CELLS_CACHE.set(count, cached);
   }
   return cached;
-}
-
-const NOOP_CONTROLLER_METHOD = (): void => {};
-
-const otpOverflowBatchByWindow = new WeakMap<Window, Set<() => void>>();
-function scheduleOtpOverflow(host: HTMLElement, task: () => void): (() => void) | undefined {
-  const view = host.ownerDocument.defaultView;
-  if (!view) return undefined;
-  let tasks = otpOverflowBatchByWindow.get(view);
-  if (!tasks) {
-    tasks = new Set();
-    otpOverflowBatchByWindow.set(view, tasks);
-    view.requestAnimationFrame(() => {
-      const pending = otpOverflowBatchByWindow.get(view)!;
-      otpOverflowBatchByWindow.delete(view);
-      for (const run of pending) run();
-    });
-  }
-  tasks.add(task);
-  return () => {
-    otpOverflowBatchByWindow.get(view)?.delete(task);
-  };
 }
 
 const OTP_OVERFLOW_GEOMETRY_PROPS: ReadonlySet<PropertyKey> = new Set([
@@ -418,39 +396,22 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   private parsedFormatCells?: Cell[] | null;
   private readonly scrollOverflow: ScrollOverflowController;
   private scrollOverflowActive = false;
-  private cancelOverflowSchedule?: () => void;
 
   constructor() {
     super();
     // A native submit fires `invalid` without the JS `reportValidity()`; mark the field
     // interacted so its own invalid chrome and `aria-invalid` match `:state(user-invalid)`.
     installInteractionOnInvalid(this, () => { this.touched = true; });
-    // Toggles data-scroll-overflow/data-scroll-start/data-scroll-end on the segment row so
-    // otp-input.styles.ts's measured edge-fade rule only paints while the row genuinely overflows
-    // (an absurd `length`, or a narrow host) -- mirrors `<lr-stepper>`/`<lr-segmented>`. Driven via
-    // a manual proxy host + shared per-window rAF batch so unrelated toggles (disabled/readonly/
-    // required/autosubmit) and sibling mounts never force synchronous layouts inside `updated()`.
-    const overflowHost: ReactiveControllerHost = {
-      addController: NOOP_CONTROLLER_METHOD,
-      removeController: NOOP_CONTROLLER_METHOD,
-      requestUpdate: NOOP_CONTROLLER_METHOD,
-      updateComplete: Promise.resolve(true),
-    };
-    this.scrollOverflow = observeScrollOverflow(overflowHost, () =>
+    this.scrollOverflow = observeScrollOverflow('manual', () =>
       this.renderRoot.querySelector('[part~="segments"]')
     );
   }
 
-  private readonly flushScrollOverflow = (): void => {
-    this.cancelOverflowSchedule = undefined;
+  // The controller batches geometry reads into the document's next layout pass.
+  private scheduleScrollOverflow(): void {
     if (!this.isConnected) return;
     this.scrollOverflow.hostUpdated();
     this.scrollOverflowActive = true;
-  };
-
-  private scheduleScrollOverflow(): void {
-    this.cancelOverflowSchedule?.();
-    this.cancelOverflowSchedule = scheduleOtpOverflow(this, this.flushScrollOverflow);
   }
 
   /** The real native input used for focus, selection, autofill, and IME. */
@@ -811,8 +772,6 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.cancelOverflowSchedule?.();
-    this.cancelOverflowSchedule = undefined;
     if (this.scrollOverflowActive) {
       this.scrollOverflow.hostDisconnected();
       this.scrollOverflowActive = false;
@@ -848,8 +807,6 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.cancelOverflowSchedule?.();
-    this.cancelOverflowSchedule = undefined;
     this.autosubmitToken += 1;
     this.autosubmitTimer.cancel();
     this.retireTransientInteraction();
@@ -1115,9 +1072,9 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       errorText: this.errorText,
       withHint: this.withHint,
     };
-    const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState(supporting);
     const intrinsicInvalid = !isBarredFromValidation(this, this.internals) && this.touched && !this.validity.valid;
-    const ariaInvalid = hasError || intrinsicInvalid;
+    const ariaInvalid = hasResolvedError || intrinsicInvalid;
     const hostLabel = hostAriaLabel(this);
     const labelledBy = hasNamedLabel && !hostLabel ? this.labelId : nothing;
     let segmentIndex = -1;

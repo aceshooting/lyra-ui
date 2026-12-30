@@ -379,7 +379,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     const caption = Boolean(normalizeLabel(this.label) || this.slots.has('label'));
     const barred = isBarredFromValidation(this, this.internals);
     // Slotted error content is the author's replacement for the built-in validation message.
-    const surfacedError = !barred && this.hasInteracted && !this.slots.has('error') ? this.validationMessage : '';
+    const surfacedError = !barred && this.hasInteracted && !this.slots.hasResolved('error') ? this.validationMessage : '';
     const supporting = { presence: this.slots, idPrefix: 'duration', hint: this.hint, helpTextSlot: false,
       errorText: this.errorText || surfacedError };
     const state = formControlSupportingState(supporting);
@@ -393,7 +393,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
         placeholder=${this.placeholder} ?disabled=${this.effectiveDisabled}
         ?readonly=${this.readonly} ?required=${this.required}
         aria-label=${this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? (caption ? nothing : this.localize('duration'))}
-        aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasError ? 'true' : 'false'}
+        aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasResolvedError ? 'true' : 'false'}
         inputmode=${this.inputMode || 'text'} spellcheck=${this.spellcheck}
         autocapitalize=${this.autocapitalize || nothing} autocomplete=${this.autocomplete || nothing}
         autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)} enterkeyhint=${this.enterKeyHint || nothing}

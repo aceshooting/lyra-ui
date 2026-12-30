@@ -121,6 +121,21 @@ for (const name of controls.filter((entry) => entry !== 'input')) {
   });
 }
 
+it('lets the browser reject missing attribute arguments without mutating the control', async () => {
+  const control = await fixture<LyraCheckbox>(html`<lr-checkbox></lr-checkbox>`);
+  expect(() => Reflect.apply(control.setAttribute, control, ['disabled'])).to.throw(TypeError);
+  expect(control.disabled).to.equal(false);
+  expect(() => Reflect.apply(control.removeAttribute, control, [])).to.throw(TypeError);
+  expect(() => Reflect.apply(control.toggleAttribute, control, [])).to.throw(TypeError);
+  // An explicit undefined still counts as a supplied value.
+  Reflect.apply(control.setAttribute, control, ['data-value', undefined]);
+  expect(control.getAttribute('data-value')).to.equal('undefined');
+  control.setAttribute('disabled', '');
+  expect(control.effectiveDisabled).to.equal(true);
+  control.removeAttribute('disabled');
+  expect(control.effectiveDisabled).to.equal(false);
+});
+
 it('preserves native toggleAttribute behavior while ignoring disabled-reaction echoes', async () => {
   const control = await fixture<LyraCheckbox>(html`<lr-checkbox required></lr-checkbox>`);
   const internals = control as unknown as { updateValidity(): void };

@@ -235,19 +235,14 @@ export class GraphScene implements GraphSceneCore {
   #nodeTypeEntry(node: LyraGraphNode): [LyraNodeTypeStyle, number] | undefined {
     const types = this.catalog.graphModel.nodeTypes;
     if (this.#nodeTypeIndex?.[0] !== types) {
-      // The palette counts labeled types; the others keep the slot of their position. One entry object
-      // listed twice keeps its first slot.
-      const slots = new Map<unknown, number>();
+      // The model already deduplicates ids. Only labeled types advance the legend palette.
+      const index = new Map<string, [LyraNodeTypeStyle, number]>();
       let labeled = 0;
       for (const type of types) {
-        if (typeof type?.label !== 'string' || type.label.trim().length === 0) continue;
-        if (!slots.has(type)) slots.set(type, labeled);
-        labeled++;
+        const slot = typeof type.label === 'string' && type.label.trim() ? labeled++ : index.size;
+        index.set(type.id, [type, slot]);
       }
-      this.#nodeTypeIndex = [
-        types,
-        new Map(types.map((type, index): [string, [LyraNodeTypeStyle, number]] => [type.id, [type, slots.get(type) ?? index]])),
-      ];
+      this.#nodeTypeIndex = [types, index];
     }
     return node.type == null ? undefined : this.#nodeTypeIndex[1].get(node.type);
   }
@@ -269,9 +264,8 @@ export class GraphScene implements GraphSceneCore {
   }
 
   visibleNodes(): readonly LyraGraphNode[] {
-    const hiddenTypes = canonicalIdentityList(this.host.hiddenTypes);
-    if (!hiddenTypes.length) return this.catalog.graphModel.nodes;
-    const hidden = new Set(hiddenTypes);
+    const hidden = identitySet(this.host.hiddenTypes);
+    if (!hidden.size) return this.catalog.graphModel.nodes;
     return this.catalog.graphModel.nodes.filter(
       (n) => n.type == null || !hidden.has(n.type)
     );

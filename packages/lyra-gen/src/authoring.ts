@@ -10,6 +10,7 @@ export interface EmitMarkupOptions {
 }
 
 const ATTRIBUTE_MEMBERS: ReadonlySet<string> = new Set(NODE_ATTRIBUTE_MEMBERS);
+const JSON_ATTRIBUTES = NODE_ATTRIBUTE_MEMBERS.filter(key => key !== 'id' && key !== 'slot' && key !== 'text');
 
 /** Escape a literal for a quoted attribute or plain text in Lyra Markup. */
 export function escapeMarkupText(value: string): string {
@@ -38,14 +39,10 @@ export function emitMarkup(input: unknown, catalog: LyraGenCatalog, options: Emi
       if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key) || ATTRIBUTE_MEMBERS.has(key)) { invalidProperty = true; continue; }
       attributes.push(`${key}={${stableJson(node.props![key]!)}}`);
     }
-    if (node.bindings !== undefined) attributes.push(`bindings={${stableJson(node.bindings)}}`);
-    if (node.reads !== undefined) attributes.push(`reads={${stableJson(node.reads)}}`);
-    if (node.liveReads !== undefined) attributes.push(`liveReads={${stableJson(node.liveReads)}}`);
-    if (node.dataQuery !== undefined) attributes.push(`dataQuery={${stableJson(node.dataQuery as unknown as JsonValue)}}`);
-    if (node.repeat !== undefined) attributes.push(`repeat={${stableJson(node.repeat as unknown as JsonValue)}}`);
-    if (node.itemReads !== undefined) attributes.push(`itemReads={${stableJson(node.itemReads)}}`);
-    for (const member of ['visible', 'checks', 'computes', 'a11y'] as const) if (node[member] !== undefined) attributes.push(`${member}={${stableJson(node[member] as unknown as JsonValue)}}`);
-    if (node.action !== undefined) attributes.push(`action={${stableJson(node.action as unknown as JsonValue)}}`);
+    for (const key of JSON_ATTRIBUTES) {
+      const value = node[key];
+      if (value !== undefined) attributes.push(`${key}={${stableJson(value as unknown as JsonValue)}}`);
+    }
     const open = `<${node.type} ${attributes.join(' ')}`;
     return node.children?.length ? `${open}>${node.children.map(emit).join('')}</${node.type}>` : `${open}/>`;
   };

@@ -1166,6 +1166,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (!this.model) return super.requestUpdate(...args);
+    // Lit skips unchanged settings, so no render would clear the prepared model's dirty flag.
+    const key = args[0];
+    if (args.length > 1 && (key === 'maxRecords' || key === 'type' || key === 'stacked') &&
+        Object.is(this[key], args[1])) return super.requestUpdate(...args);
     // An explicit refresh can share an update with a brush move without adding a changed key.
     if (args[0] === undefined) this.canvasCtrl?.invalidatePaint();
     if (args[0] === undefined || preparedDataKeys.has(args[0])) {
@@ -1224,6 +1228,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const direction: ChartTextDirection = this.resolvedDirection() === 'rtl' ? 'rtl' : 'ltr';
     const hasCustomDataTable = this.#hasCustomDataTable();
     const localize = (key: LiteChartMessageKey, values?: Record<string, string>): string => this.localize(key, undefined, values);
+    const renderedSource = this.model.baseModel;
     return renderLiteChartTemplate({
       host: this,
       model: this.model,
@@ -1259,7 +1264,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       onToggleDataTable: () => this.#toggleDataTable(),
       onDataTableSlotChange: () => this.requestUpdate(),
       onFocusMark: (ordinal) => this.interaction.focusMark(ordinal),
-      onToggleDatasets: (indexes) => this.interaction.toggleDatasets(indexes),
+      onToggleDatasets: (indexes) => {
+        // Visibility writes affect the next source even while marks still describe the old one.
+        if (this.#dataReplaced() || renderedSource !== this.model.baseModel) return;
+        if (this.model.dirty && (renderedSource || this.preparedData !== null)) return;
+        this.interaction.toggleDatasets(indexes);
+      },
     });
   }
 }

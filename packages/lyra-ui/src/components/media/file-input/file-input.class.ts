@@ -1155,12 +1155,15 @@ export class LyraFileInput extends FormAssociated<
     const renderedError = this.errorText || (barred ? '' : this.customError || (this.touched ? this.validationMessage : ''));
     const requiredCue = this.required && this.localize('fieldRequired');
     const requiredTextId = describesUnexposedRequired(requiredCue, renderedError) ? 'file-input-required' : '';
-    const { hasError, hasHint, describedBy } = formControlSupportingState({
+    const { hasError, hasResolvedError, hasHint, describedBy } = formControlSupportingState({
       idPrefix: 'file-input', hint: this.hint, withHint: this.withHint, errorText: renderedError, helpTextSlot: false,
-      presence: { has: name => (name === 'error' && this.withError) || this.slotPresence.has(name) },
+      presence: {
+        has: name => (name === 'error' && this.withError) || this.slotPresence.has(name),
+        hasResolved: name => (name === 'error' && this.withError) || this.slotPresence.hasResolved(name),
+      },
       extraDescribedBy: [requiredTextId],
     });
-    const invalid = hasError || (!barred && this.touched && !this.internals.validity.valid);
+    const invalid = hasResolvedError || (!barred && this.touched && !this.internals.validity.valid);
     return html`<div part="form-control"
         ><label
           id="file-input-label"

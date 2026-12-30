@@ -837,7 +837,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   private renderActionsCell(source: KnowledgeSource): TemplateResult {
     const sourceMode = this.sourceMode; const authority = this.sourceCurrent();
     const current = () => sourceMode ? authority() && this.sourceMode && this.sourceRows.includes(source)
-      : this.isConnected && !this.sourceMode && this.normalizedSources.some((row) => row.id === source.id);
+      : this.isConnected && !this.sourceMode && this.normalizedSources.includes(source);
     const label = this.localize('knowledgeBaseRowActionsLabel', undefined, {
       name: this.sourceName(source),
     });

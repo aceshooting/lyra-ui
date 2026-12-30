@@ -167,8 +167,8 @@ export function derivedHistogramSeries(el: HistogramHost, label: string): Derive
     if (el.distribution == null && Array.isArray(el.samples) && buckets.length) {
       const counts = new Map<string, number[]>();
       for (const sample of el.samples) {
-        if (typeof sample?.category !== 'string' || !Number.isFinite(sample.value)) continue;
-        const index = histogramSampleBucketIndex(el, sample.value);
+        if (typeof sample?.category !== 'string') continue;
+        const index = histogramSampleBucketIndex(el, sample.value, buckets);
         if (index < 0) continue;
         let data = counts.get(sample.category);
         if (!data) {
@@ -194,10 +194,11 @@ export function derivedHistogramSeries(el: HistogramHost, label: string): Derive
       label,
       categoryColors,
       binLabelFormatter,
-      labels: Object.freeze(buckets.map((bucket, index) => formattedHistogramLabel(
-        binLabelFormatter, binLabelFormatter ? histogramBinRange(el, index) : undefined,
-        histogramBinUpperInclusive(el, index), index, bucket.count,
-      ) ?? defaultHistogramLabel(bucket))) as string[],
+      labels: Object.freeze(binLabelFormatter
+        ? buckets.map((bucket, index) => formattedHistogramLabel(
+          binLabelFormatter, histogramBinRange(el, index), histogramBinUpperInclusive(el, index), index, bucket.count,
+        ) ?? defaultHistogramLabel(bucket))
+        : buckets.map(defaultHistogramLabel)) as string[],
       datasets: Object.freeze(series) as LyraChartSeries[],
     };
     derivedCache.set(el, cached);

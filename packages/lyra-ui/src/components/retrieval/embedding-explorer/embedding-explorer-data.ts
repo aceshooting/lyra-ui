@@ -19,7 +19,7 @@ export class EmbeddingRows {
   readonly bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   readonly clusters: string[];
   /** Ordinary points' cluster name to its sorted index, built once instead of scanned per point. */
-  private readonly clusterIndices?: ReadonlyMap<string, number>;
+  readonly clusterIndices?: ReadonlyMap<string, number>;
   private minZ = Infinity;
   private maxZ = -Infinity;
   private hasZ = false;

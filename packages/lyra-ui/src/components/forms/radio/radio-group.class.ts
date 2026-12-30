@@ -1054,7 +1054,7 @@ export class LyraRadioGroup extends FormAssociated(
         aria-required=${this.required ? 'true' : 'false'}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
         aria-orientation=${this.orientation}
-        aria-invalid=${supporting.hasError ||
+        aria-invalid=${supporting.hasResolvedError ||
           (!this.validationBarred && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
         @keydown=${this.onKeyDown}
         @focusin=${this.onFocusIn}

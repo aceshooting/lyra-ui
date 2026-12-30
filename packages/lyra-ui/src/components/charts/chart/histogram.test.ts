@@ -451,7 +451,10 @@ for (const [name, change, bars] of [
   it(`shows current values under a resting pointer when annotations change together with the data: ${name}`, async () => {
     const el = await fixture<LyraHistogram>(html`<lr-histogram without-animation bins="5" style="display: block; inline-size: 500px; block-size: 260px"
       .values=${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]} .annotations=${[{ value: 1 }]}></lr-histogram>`);
-    await waitUntil(() => el.chart !== undefined && (el as any).annotationFeatureState === 'available', 'the annotated chart is drawn');
+    // The first annotated canvas loads the plugin on demand. Drawing also waits for visibility.
+    await (el as unknown as { rendererReady?: Promise<void> }).rendererReady;
+    expect(el.annotationFeatureState).to.equal('available');
+    await waitUntil(() => el.chart !== undefined, 'the annotated chart is drawn');
     await twoFrames();
     // What the tooltip shows, beside what the data say now.
     const shown = (): { shown: unknown; current: unknown }[] => {

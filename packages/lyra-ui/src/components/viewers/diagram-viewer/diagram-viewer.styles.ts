@@ -91,26 +91,18 @@ export const styles: CSSResultGroup = [
     ${focusRingShorthand}
   }
 
-  ${outlinedActionStyles("[part='zoom-reset']", {
-    padding: 'var(--lr-space-2xs) var(--lr-space-s)',
-    extra: 'display: inline-flex; align-items: center; justify-content: center; font-size: var(--lr-font-size-xs); font-variant-numeric: tabular-nums;',
-    hoverBackground: 'var(--lr-diagram-viewer-action-hover-bg, var(--lr-color-brand-quiet))',
-    activeBackground: activeFill('var(--lr-diagram-viewer-action-hover-bg, var(--lr-color-brand-quiet))').cssText,
-  })}
-
-  ${outlinedActionStyles("[part='copy-button']", {
-    padding: 'var(--lr-space-2xs) var(--lr-space-s)',
-    extra: 'display: inline-flex; align-items: center; justify-content: center; gap: var(--lr-space-2xs); font-size: var(--lr-font-size-xs);',
-    hoverBackground: 'var(--lr-diagram-viewer-action-hover-bg, var(--lr-color-brand-quiet))',
-    activeBackground: activeFill('var(--lr-diagram-viewer-action-hover-bg, var(--lr-color-brand-quiet))').cssText,
-  })}
-
-  ${outlinedActionStyles("[part='source-toggle']", {
+  ${outlinedActionStyles(":is([part='zoom-reset'], [part='copy-button'], [part='source-toggle'])", {
     padding: 'var(--lr-space-2xs) var(--lr-space-s)',
     extra: 'display: inline-flex; align-items: center; justify-content: center; font-size: var(--lr-font-size-xs);',
     hoverBackground: 'var(--lr-diagram-viewer-action-hover-bg, var(--lr-color-brand-quiet))',
     activeBackground: activeFill('var(--lr-diagram-viewer-action-hover-bg, var(--lr-color-brand-quiet))').cssText,
   })}
+  [part='zoom-reset'] {
+    font-variant-numeric: tabular-nums;
+  }
+  [part='copy-button'] {
+    gap: var(--lr-space-2xs);
+  }
 
   [part='source-toggle'][data-active] {
     --_lr-diagram-toggle-bg: var(--lr-diagram-viewer-toggle-active-bg, var(--lr-color-brand-quiet));

@@ -1205,7 +1205,7 @@ export class LyraTransferList extends FormAssociated(
     this.localDescriptionIds = supporting.describedBy ?? '';
     const describedBy = supporting.describedBy;
     const invalid =
-      supporting.hasError ||
+      supporting.hasResolvedError ||
       (!isBarredFromValidation(this, this.internals) && this.hasInteracted && !this.validity.valid);
 
     const labelId = `${this.idPrefix}-label`;

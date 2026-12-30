@@ -29,6 +29,46 @@ describe('lr-agent-eval-dashboard remediation', () => {
     expect(customElements.get('lr-lite-chart') === undefined, 'without-chart does not eagerly register lr-lite-chart').to.equal(true);
   });
 
+  it('ignores a run click when the target falls outside the history cap during capture', async () => {
+    const runs = ['first', 'second'].map(id => ({ id, label: id, status: 'done' as const }));
+    const el = await fixture<LyraAgentEvalDashboard>(html`<lr-agent-eval-dashboard without-chart
+      .runs=${runs}></lr-agent-eval-dashboard>`);
+    const second = () => el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="run"]')[1];
+    const activated: string[] = [];
+    el.addEventListener('lr-run-activate', event => activated.push(event.detail.runId));
+
+    el.addEventListener('click', () => { el.maxRenderedRuns = 1; }, { capture: true, once: true });
+    second()!.click();
+    expect(activated).to.deep.equal([]);
+    await el.updateComplete;
+    expect(Boolean(second())).to.equal(false);
+
+    el.maxRenderedRuns = 2;
+    await el.updateComplete;
+    second()!.click();
+    expect(activated).to.deep.equal(['second']);
+  });
+
+  it('ignores a metric click when its card is removed during capture', async () => {
+    const metric = { id: 'score', label: 'Score', value: 1 };
+    const el = await fixture<LyraAgentEvalDashboard>(html`<lr-agent-eval-dashboard without-chart
+      .metrics=${[metric]}></lr-agent-eval-dashboard>`);
+    const card = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="metric"]');
+    const requested: string[] = [];
+    el.addEventListener('lr-metric-change-request', event => requested.push(event.detail.metricId));
+
+    el.addEventListener('click', () => { el.metrics = []; }, { capture: true, once: true });
+    card()!.click();
+    expect(requested).to.deep.equal([]);
+    await el.updateComplete;
+    expect(Boolean(card())).to.equal(false);
+
+    el.metrics = [metric];
+    await el.updateComplete;
+    card()!.click();
+    expect(requested).to.deep.equal(['score']);
+  });
+
   it('paints a distinct press step on an unselected metric', async () => {
     const el = await fixture<LyraAgentEvalDashboard>(html`<lr-agent-eval-dashboard data-lr-theme-scope
       style="--lr-transition-fast: 0s"

@@ -12,7 +12,7 @@ import { createPreparationWiring } from './preparation-wiring.mjs';
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
 function harness(generated, settings = {}) {
   const trace = [], sent = deferred(), actorsRead = deferred(), importing = deferred();
-  const dependencies = { derefLayers, MessageType: { prepareFeatures: 'prepareFeatures' }, snapshotFeatureRequirements,
+  const dependencies = { derefLayers: settings.derefLayers ?? derefLayers, MessageType: { prepareFeatures: 'prepareFeatures' }, snapshotFeatureRequirements,
     validateStyleAndEmit(_style, input) { trace.push(['validate', input.version]); return Boolean(settings.invalid); } };
   for (const name of ['prepareStyleLayers', 'prepareSources', 'prepareDraws', 'prepareShaders', 'prepareUniforms',
     'prepareProjection', 'prepareSymbols', 'prepareTerrain']) dependencies[name] = async value => {
@@ -47,6 +47,26 @@ test('direct preparation and emitted wiring retain metadata plans, worker messag
   });
   assert.equal(trace.filter(([name]) => name === 'worker').length, 1);
   assert.deepEqual(trace.find(([name]) => name === 'worker')[1].data, { layers: [{ type: 'circle' }], sources: ['geojson'] });
+});
+
+test('each preparation resolves layer references once across the renderer and all workers', async () => {
+  await both(async generated => {
+    const messages = [];
+    let passes = 0;
+    const h = harness(generated, {
+      actors: Promise.resolve(Array.from({ length: 3 }, () => ({ async sendAsync(message) { messages.push(message); } }))),
+      derefLayers(layers) { passes++; return derefLayers(layers); }
+    });
+    const state = input();
+    state.layers.push({ id: 'more', ref: 'points' });
+    await h.operations.prepareMapFeatures(h.map, state);
+    assert.equal(passes, 1);
+    assert.equal(messages.length, 3);
+    for (const { data } of messages) {
+      assert.deepEqual(data, { layers: [{ type: 'circle' }, { type: 'circle' }], sources: ['geojson'] });
+    }
+    return messages;
+  });
 });
 
 test('preparation wiring refuses missing, duplicated or relocated authored declarations', () => {
@@ -197,7 +217,7 @@ test('family selection preserves defaults, deduplication, opacity, symbols, terr
       { types: [], programs: ['debug', 'sky', 'globe'], projection: 'vertical-perspective' }],
   ]) await both(async generated => {
     const h = harness(generated);
-    await h.operations.prepareStyle(state);
+    assert.equal(await h.operations.prepareStyle(state), undefined);
     for (const name of ['prepareShaders', 'prepareUniforms']) assert.deepEqual(h.trace.find(([key]) => key === name)[1], expected.programs);
     assert.deepEqual(h.trace.find(([key]) => key === 'prepareDraws')[1], expected.types);
     assert.equal(h.trace.find(([key]) => key === 'prepareProjection')[1], expected.projection);

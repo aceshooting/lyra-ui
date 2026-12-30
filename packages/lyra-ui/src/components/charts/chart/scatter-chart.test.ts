@@ -159,3 +159,20 @@ describe('lr-scatter-chart description invalidation, collection ownership and ri
     ]);
   });
 });
+
+it('renders points when selection inputs are still undefined on the first update', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+  const el = document.createElement('lr-scatter-chart');
+  Object.assign(el, { selectedPoints: undefined, pinnedPoints: undefined, datasets: SERIES });
+  wrapper.append(el);
+  await el.updateComplete;
+  await waitUntil(() => el.chart !== undefined, 'scatter chart initialized', { timeout: 5000 });
+  await el.updateComplete;
+  const description = () => el.shadowRoot!.querySelector('[part="description"]')!.textContent;
+  expect(description()).to.include('Runs');
+  el.selectedPoints = ['a'];
+  el.pinnedPoints = ['b'];
+  await el.updateComplete;
+  expect(description()).to.include('Selected');
+  expect(description()).to.include('Pinned');
+});

@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { LyraStepper, type LyraStepItem } from './stepper.class.js';
 import type { LyraStep } from './step.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -80,6 +81,64 @@ describe('lr-stepper remediation: child focus', () => {
     steps[0]!.removeAttribute('inert');
     await waitUntil(() => steps[0]!.tabStop, 'tab stop returned to the first step');
     expect(steps.map((step) => step.tabStop)).to.deep.equal([true, false, false]);
+  });
+
+  it('skips an aria-hidden step for RTL arrow navigation and clicks without renumbering it', async () => {
+    const el = await fixture<LyraStepper>(html`<lr-stepper clickable dir="rtl" active="a" label="Checkout">
+      <lr-step name="a">A</lr-step><lr-step name="b" aria-hidden="true">B</lr-step><lr-step name="c">C</lr-step>
+    </lr-stepper>`);
+    const [a, b, c] = (await settled(el)) as [LyraStep, LyraStep, LyraStep];
+    await focusByKeyboard(a);
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(document.activeElement === c).to.equal(true);
+    b.click();
+    expect(el.active).to.equal('a');
+    el.goTo('b');
+    await el.updateComplete;
+    expect(el.active).to.equal('b');
+    expect(b.position).to.equal(2);
+    expect([a.tabStop, b.tabStop, c.tabStop]).to.deep.equal([true, false, false]);
+    b.setAttribute('aria-hidden', 'false');
+    await waitUntil(() => b.tabStop, 'the current step takes the tab stop when exposed');
+  });
+
+  it('tracks aria-hidden even while a clickable step is outside the visible sequence', async () => {
+    const el = await fixture<LyraStepper>(html`<lr-stepper clickable label="Checkout">${flowSteps}</lr-stepper>`);
+    const [a, b, c] = (await settled(el)) as [LyraStep, LyraStep, LyraStep];
+    const state = () => [b.matches(':state(clickable)'), b.shadowRoot!.querySelectorAll('button').length];
+    expect(state()).to.deep.equal([true, 1]);
+    b.hidden = true;
+    await waitUntil(() => c.position === 2, 'the hidden step left the sequence');
+    await b.updateComplete;
+    expect(state()).to.deep.equal([true, 1]);
+    expect(b.shadowRoot!.querySelector('button')!.tabIndex).to.equal(-1);
+    b.setAttribute('aria-hidden', 'true');
+    await waitUntil(() => !b.matches(':state(clickable)'), 'the excluded step lost its button');
+    expect(state()).to.deep.equal([false, 0]);
+    b.hidden = false;
+    await waitUntil(() => c.position === 3, 'the step returned to the sequence');
+    expect(state()).to.deep.equal([false, 0]);
+    b.removeAttribute('aria-hidden');
+    await waitUntil(() => b.matches(':state(clickable)'), 'the exposed step is clickable again');
+    expect(state()).to.deep.equal([true, 1]);
+    expect(a.tabStop).to.equal(true);
+  });
+
+  it('holds focus on the stepper when its last available step becomes aria-hidden', async () => {
+    const el = await fixture<LyraStepper>(html`<lr-stepper clickable active="a" label="Checkout">
+      <lr-step name="a">A</lr-step><lr-step name="b" inert>B</lr-step><lr-step name="c" disabled>C</lr-step>
+    </lr-stepper>`);
+    const steps = await settled(el);
+    const current = steps[0]!;
+    await focusByKeyboard(current);
+    current.setAttribute('aria-hidden', 'true');
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'stepper', 'focus held on navigation');
+    expect(steps.some((step) => step.tabStop)).to.equal(false);
+    expect(current.shadowRoot!.querySelectorAll('button').length).to.equal(0);
+    current.removeAttribute('aria-hidden');
+    await waitUntil(() => current.tabStop, 'tab stop restored after reveal');
+    steps[1]!.click();
+    expect(el.active).to.equal('a');
   });
 
   it('moves focus to the tab stop when the focused step is removed or disabled', async () => {

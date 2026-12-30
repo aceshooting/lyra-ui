@@ -57,7 +57,6 @@ export interface KnowledgeGraphIndexInputs {
 export class KnowledgeGraphIndex {
   nodeById = new Map<string, LyraGraphNode>();
   linksByNodeId = new Map<string, LyraGraphEdge[]>();
-  degreeByNodeId = new Map<string, number>();
   communityLabelById = new Map<string, string | undefined>();
 
   #normalizedGraphModel?: KnowledgeGraphModelSnapshot;
@@ -87,6 +86,9 @@ export class KnowledgeGraphIndex {
     ) {
       this.#normalizedGraphSources = [nodes, edges, inputs.nodeTypes, inputs.communities];
       this.#normalizedGraphModel = this.helpers.normalizeGraphModel(nodes, edges, inputs.nodeTypes, inputs.communities);
+      if (sources?.[3] !== inputs.communities) {
+        this.communityLabelById = new Map(this.#normalizedGraphModel.communities.map((community) => [community.id, community.label]));
+      }
     }
     return this.#normalizedGraphModel!;
   }
@@ -102,28 +104,23 @@ export class KnowledgeGraphIndex {
   rebuild(inputs: Pick<KnowledgeGraphIndexInputs, 'sourceMode' | 'nodes' | 'edges' | 'nodeTypes' | 'communities'>): void {
     const model = this.graphModel(inputs);
     this.nodeById = new Map(model.nodes.map((node) => [node.id, node]));
-    this.communityLabelById = new Map(model.communities.map((community) => [community.id, community.label]));
     const linksByNodeId = new Map<string, LyraGraphEdge[]>();
-    const degrees = new Map<string, number>();
     const add = (id: string, link: LyraGraphEdge): void => {
       const adjacent = linksByNodeId.get(id);
       if (adjacent) adjacent.push(link);
       else linksByNodeId.set(id, [link]);
-      degrees.set(id, (degrees.get(id) ?? 0) + 1);
     };
     for (const link of model.links) {
       add(link.source, link);
       if (link.target !== link.source) add(link.target, link);
     }
     this.linksByNodeId = linksByNodeId;
-    this.degreeByNodeId = degrees;
   }
 
   /** Releases all indexed maps and memoized projections on confirmed disconnect. */
   clear(): void {
     this.nodeById.clear();
     this.linksByNodeId.clear();
-    this.degreeByNodeId.clear();
     this.communityLabelById.clear();
     this.#normalizedGraphModel = undefined;
     this.#normalizedGraphSources = undefined;
@@ -172,7 +169,7 @@ export class KnowledgeGraphIndex {
       communityId: node.communityId,
       description: details?.description,
       properties: details?.properties,
-      degree: details?.degree ?? (inputs.sourceMode ? undefined : (this.degreeByNodeId.get(node.id) ?? 0)),
+      degree: details?.degree ?? (inputs.sourceMode ? undefined : (this.linksByNodeId.get(node.id)?.length ?? 0)),
     };
   }
 
@@ -234,7 +231,7 @@ export class KnowledgeGraphIndex {
     const needle = prepareNeedle(query, locale);
     let matches: LyraGraphNode[] | undefined;
     if (needle) {
-      const hiddenTypes = hidden.length ? new Set(hidden) : undefined;
+      const hiddenTypes = hidden.length ? this.hiddenTypeSet(inputs.hiddenTypes) : undefined;
       const haystacks = this.#foldedHaystacks(model, locale);
       matches = [];
       for (let i = 0; i < model.nodes.length; i++) {

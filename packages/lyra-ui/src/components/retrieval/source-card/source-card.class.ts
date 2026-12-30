@@ -305,7 +305,8 @@ export class LyraSourceCard extends LyraSourceCardBase {
       ? this.triggerPressed : nothing;
     const current = ['page', 'step', 'location', 'date', 'time', 'true', 'false'].includes(this.triggerCurrent ?? '')
       ? this.triggerCurrent : nothing;
-    const toggleText = this.localize(this.fullExpanded ? 'showLess' : 'showMore');
+    const title = this.titleText;
+    const toggleText = this.hasFullSlot ? this.localize(this.fullExpanded ? 'showLess' : 'showMore') : '';
     return html`
       <div part="base" tabindex="-1" ?data-disabled=${this.disabled}>
         <button
@@ -315,7 +316,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
           aria-current=${current}
           ?disabled=${this.disabled}
           @click=${this.onTitleClick}
-        >${bdi(this.titleText)}</button>
+        >${bdi(title)}</button>
         <div part="excerpt" ?hidden=${!this.renderSlotPresence(this.hasExcerptSlot)}
           ><slot name="excerpt" @slotchange=${this.onExcerptSlotChange}></slot
         ></div>
@@ -325,7 +326,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
               type="button"
               aria-expanded=${this.fullExpanded ? 'true' : 'false'}
               aria-controls=${this.fullId}
-              aria-label=${contextualActionName(toggleText, this.localize(this.fullExpanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: boundedAccessibleContext(this.titleText) }))}
+              aria-label=${contextualActionName(toggleText, this.localize(this.fullExpanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: boundedAccessibleContext(title) }))}
               ?disabled=${this.disabled}
               @click=${this.toggleFull}
             >${toggleText}</button>`

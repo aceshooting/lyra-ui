@@ -8,8 +8,43 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { virtualListGroupsChanged } from './virtual-list-source.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { LyraVirtualListGroup } from './virtual-list-types.js';
+
+/** Structural (not referential) equality for `groups` -- the shared collection-ownership
+ *  boundary always clones every assignment into a fresh frozen array/objects (see
+ *  `snapshotPublicCollection`), so a plain `!==` `hasChanged` treats a composing parent's
+ *  fresh-but-content-identical re-render (a common, otherwise-harmless Lit rebinding pattern) as
+ *  a real groups change, discarding every measured sticky/group-marker height for no reason.
+ *  `LyraVirtualListGroup`'s shape is small and entirely primitive fields, so a shallow
+ *  per-entry compare is cheap relative to the O(n) recompute + measurement-cache loss it avoids. */
+export function virtualListGroupsChanged(
+  value: unknown,
+  oldValue: unknown
+): boolean {
+  if (value === oldValue) return false;
+  if (value == null || oldValue == null) return true;
+  // A non-array, a hole or a non-object entry has no fields to compare; treat it as a change and
+  // let the normalizer ignore it, rather than throwing out of a property setter.
+  if (!isRuntimeArray(value) || !isRuntimeArray(oldValue)) return true;
+  try {
+    if (value.length !== oldValue.length) return true;
+    for (let index = 0; index < value.length; index += 1) {
+      const a: unknown = value[index];
+      const b: unknown = oldValue[index];
+      if (a === b && (Object.hasOwn(value, index) === Object.hasOwn(oldValue, index))) continue;
+      if (!isGroupRecord(a) || !isGroupRecord(b)) return true;
+      if (a.key !== b.key || a.label !== b.label || a.startIndex !== b.startIndex) return true;
+    }
+  } catch {
+    return true;
+  }
+  return false;
+}
+
+function isGroupRecord(value: unknown): value is LyraVirtualListGroup {
+  return typeof value === 'object' && value !== null;
+}
 
 /** Initial block-size estimate for a visible group marker, replaced by its live measurement. */
 export const DEFAULT_GROUP_ESTIMATE_PX = 32;

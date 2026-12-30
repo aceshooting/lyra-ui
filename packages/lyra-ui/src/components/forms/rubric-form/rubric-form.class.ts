@@ -1370,7 +1370,7 @@ export class LyraRubricForm extends FormAssociated(
     const barred = this.validationBarred;
     // A barred rubric reports no validity, so a custom error is withheld until it validates again.
     const aggregateError = this.errorText || (barred ? '' : this.customError) || '';
-    const { hasHint, hasError, describedBy } = formControlSupportingState({
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: this.baseId,
       hint: this.hint,
@@ -1386,7 +1386,7 @@ export class LyraRubricForm extends FormAssociated(
         aria-labelledby=${hostLabel === null && hasNamedLabel ? this.aggregateLabelId : nothing}
         aria-describedby=${describedBy ?? nothing}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        aria-invalid=${hasError || (!barred && this.interacted && !this.internals.validity.valid) ? 'true' : 'false'}
+        aria-invalid=${hasResolvedError || (!barred && this.interacted && !this.internals.validity.valid) ? 'true' : 'false'}
       >
         <div part="form-control">
           <div

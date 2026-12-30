@@ -1,4 +1,5 @@
 import { expect, nextFrame, waitUntil } from '@open-wc/testing';
+import '../../lr-markdown-core.js';
 import { preloadMarkdown } from '../../lr-markdown.js';
 import jsonGrammar from 'shiki/langs/json.mjs';
 import type { ShikiLanguageInput } from '../../../internal/shiki/core.js';
@@ -88,4 +89,34 @@ it('prioritizes a concrete grammar over its matching lazy loader', async () => {
   expect(typeof output).equal('string');
   expect(calls).equal(0);
   expect(el.languages).equal(languages);
+});
+
+for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
+  it(`${tag} highlights a mixed-case grammar alias and preserves the fence label`, async () => {
+    const el = document.createElement(tag);
+    el.languages = { MyJson: jsonGrammar };
+    el.content = '```MyJson\n{"flag": true}\n```';
+    document.body.append(el);
+    try {
+      await waitUntil(() => Boolean(el.shadowRoot?.querySelector('pre.shiki code.language-MyJson')),
+        'the supplied grammar highlighted the original fence', { timeout: 5000 });
+      expect(el.shadowRoot!.querySelector('pre.shiki')!.textContent).contain('"flag"');
+    } finally { el.remove(); }
+  });
+}
+
+it('loads distinct case-sensitive aliases once each when no normalized key exists', async () => {
+  const el = document.createElement('lr-markdown-core');
+  const calls: string[] = [];
+  el.languages = {
+    MyJson: async () => { calls.push('MyJson'); return jsonGrammar; },
+    MYJSON: async () => { calls.push('MYJSON'); return jsonGrammar; },
+  };
+  el.content = '```MyJson\n1\n```\n\n```MYJSON\n2\n```';
+  document.body.append(el);
+  try {
+    await waitUntil(() => el.shadowRoot?.querySelectorAll('pre.shiki').length === 2,
+      'both aliases highlighted', { timeout: 5000 });
+    expect(calls.sort()).deep.equal(['MYJSON', 'MyJson']);
+  } finally { el.remove(); }
 });

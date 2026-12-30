@@ -20,12 +20,7 @@ import {
 } from './shared-unions.js';
 import { LYRA_HEADING_LEVEL_VALUES, headingLevelConverter } from './heading-level.js';
 import { normalizeImageZoom } from './image-view.js';
-import {
-  FLOATING_PLACEMENTS,
-  optionalAutoSizeConverter,
-  optionalPlaceSyncConverter,
-  placementConverter,
-} from './positioner.js';
+import { FLOATING_PLACEMENTS, placementConverter } from './positioner.js';
 
 describe('shared vocabulary converters', () => {
   it('caches and normalizes variant, appearance, frame, size, and label converters', () => {
@@ -80,10 +75,5 @@ describe('shared vocabulary converters', () => {
     expect(placementConverter('bottom-start') === placementConverter('bottom-start')).to.equal(true);
     expect(placementConverter('bottom-start').normalize('bogus')).to.equal('bottom-start');
     expect(placementConverter('top').normalize('right-end')).to.equal('right-end');
-
-    expect(optionalPlaceSyncConverter.normalize('width')).to.equal('width');
-    expect(optionalPlaceSyncConverter.normalize('bogus')).to.equal(undefined);
-    expect(optionalAutoSizeConverter.normalize('both')).to.equal('both');
-    expect(optionalAutoSizeConverter.normalize('bogus')).to.equal(undefined);
   });
 });

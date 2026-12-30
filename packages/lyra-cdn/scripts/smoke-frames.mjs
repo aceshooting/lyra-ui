@@ -482,6 +482,30 @@ try {
   }, `${engine}: the ends of a watch`);
   assert.deepEqual(control.failures, []);
 
+  const pending = await open('/plain.html');
+  const stalledChunk = /\/chunks\/devtools-[^/]+\.js$/;
+  await pending.tab.route(stalledChunk, () => {});
+  const requestedChunk = pending.tab.waitForRequest(stalledChunk);
+  await pending.tab.evaluate(async () => {
+    const { start } = await import('/lyra-ui.loader.js');
+    const frame = await window.frameOf({ src: '/blank.html' });
+    window.add(frame, 'lr-gen-devtools');
+    window.pendingStart = start(frame.contentDocument);
+  });
+  await requestedChunk;
+  const cancelled = await pending.tab.evaluate(async () => {
+    const { stop } = await import('/lyra-ui.loader.js');
+    stop();
+    return Promise.race([
+      window.pendingStart,
+      // wait-reason: distinguish a settled start() from one still waiting for the paused chunk.
+      new Promise((resolve) => setTimeout(() => resolve('still waiting'), 1000)),
+    ]);
+  });
+  assert.deepEqual(cancelled, [], `${engine}: stop() settles start() while a frame component chunk is pending`);
+  assert.deepEqual(pending.failures, []);
+  await pending.tab.close();
+
   const quick = await lives.tab.evaluate(async () => {
     const { discover, start, stop } = await import('/lyra-ui.loader.js');
     const timed = async (doc) => {

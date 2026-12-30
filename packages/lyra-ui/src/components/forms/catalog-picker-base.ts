@@ -465,7 +465,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   private projectValidation(): void {
     const child = this.validationChild;
     if (!child || !this.isConnected || child !== this.control || this.validationDocument !== this.ownerDocument) return;
-    const invalid = this.errorText || this.slots.has('error') || hasCustomState(this.internals, 'user-invalid');
+    const invalid = this.errorText || this.slots.hasResolved('error') || hasCustomState(this.internals, 'user-invalid');
     resolveValidityAnchor(child)?.setAttribute('aria-invalid', invalid ? 'true' : 'false');
   }
   private syncRelationships(): void {
@@ -649,8 +649,8 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       .locale=${this.renderMessageLocale}
       .strings=${this.strings} .customError=${this.validity.valid ? null : this.validationMessage}
       .value=${this.usingCombobox ? this.value || null : this.value}
-      .label=${this.slots.has('label') ? '' : normalizedLabel ?? ''} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement}
-      .hint=${this.slots.has('hint') ? '' : this.hint} .errorText=${this.slots.has('error') ? '' : this.errorText}
+      .label=${this.slots.hasResolved('label') ? '' : normalizedLabel ?? ''} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement}
+      .hint=${this.slots.hasResolved('hint') ? '' : this.hint} .errorText=${this.slots.hasResolved('error') ? '' : this.errorText}
       .placeholder=${this.placeholder ?? this.localize('select')}
       aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.pickerLabel)}
       aria-describedby=${unavailable && !this.usingCombobox ? 'unavailable' : nothing}

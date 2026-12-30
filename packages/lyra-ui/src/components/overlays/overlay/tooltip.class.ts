@@ -256,14 +256,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   set open(next: boolean) {
     const normalized = Boolean(next);
     if (!normalized) this.cancelPendingTransition();
-    if (normalized === this._open) {
-      this.disclosure.keep(normalized);
-      return;
-    }
-    if (!this.hasUpdated && !this.disclosure.requesting) {
-      this.applyOpenState(normalized);
-      return;
-    }
+    if (this.disclosure.handleOpenWrite(normalized, this.hasUpdated)) return;
     if (normalized) void this.show();
     else void this.hide();
   }

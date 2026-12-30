@@ -17,6 +17,7 @@ import {
 } from '../../../internal/variants.js';
 import { styles } from './source-list.styles.js';
 import { deferClick } from '../../../internal/deferred-click.js';
+import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_sourceListDefaultLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -138,6 +139,8 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
 
   private readonly listId = nextId('source-list-region');
   @query('[part="header"]') private headerButton?: HTMLButtonElement;
+  @query('[part="list"]') private listElement?: HTMLElement;
+  private focusRepair: ComposedFocusRepairSnapshot | null = null;
   private readonly previousRoles = new Map<Element, string | null>();
   private readonly roleObserver = new OwnedMutationObserver(this, (records) =>
     this.onRoleMutations(records)
@@ -206,7 +209,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
     const hasListSemantics = this.isConnected && elements.every((element) =>
       this.isCompatibleListItem(element)
     );
-    const list = this.shadowRoot?.querySelector('[part="list"]');
+    const list = this.listElement;
     if (this.isConnected && hasListSemantics)
       list?.setAttribute('role', 'list');
     else list?.removeAttribute('role');
@@ -269,6 +272,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.focusRepair = null;
     this.syncItemRoles([]);
     this.roleObserver.disconnect();
     this.connectionGeneration += 1;
@@ -283,6 +287,8 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('expanded') && !this.expanded && this.listElement)
+      this.focusRepair = captureComposedFocusRepair(this.listElement, this.headerButton);
     if (!this.hasUpdated) {
       // Must count only children assigned to the *default* slot -- same rule
       // `firstUpdated`/`onSlotChange` apply via `assignedElements()` below --
@@ -297,6 +303,13 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
       );
       this.slottedCount = elements.length;
     }
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const repair = this.focusRepair;
+    this.focusRepair = null;
+    if (repair) applyComposedFocusRepair(repair);
   }
 
   override firstUpdated(changed: PropertyValues): void {

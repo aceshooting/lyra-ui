@@ -108,15 +108,24 @@ describe('segmented select request', () => {
     expect(el.shadowRoot!.activeElement?.getAttribute('data-value')).to.equal('b');
   });
 
-  it('still activates the selected value when the change listener replaces its label', async () => {
+  it('activates an equivalent item recreated in a change listener', async () => {
     const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
     const activated: string[] = [];
-    el.addEventListener('lr-change', () => { el.items = [{ value: 'b', label: 'Selected B' }]; });
+    el.addEventListener('lr-change', () => { el.items = [{ ...items[1]! }]; });
     el.addEventListener('lr-activate', (event) => activated.push(event.detail.value));
     segment(el, 1).click();
     expect(activated).to.deep.equal(['b']);
     await el.updateComplete;
     expect(segment(el, 0).getAttribute('aria-checked')).to.equal('true');
+  });
+
+  it('does not activate a replacement with a different accessible name in a change listener', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+    const activated: string[] = [];
+    el.addEventListener('lr-change', () => { el.items = [{ ...items[1]!, ariaLabel: 'Replacement' }]; });
+    el.addEventListener('lr-activate', (event) => activated.push(event.detail.value));
+    segment(el, 1).click();
+    expect([el.value, ...activated]).to.deep.equal(['b']);
   });
 
   it('does not activate a segment disabled in the change listener', async () => {

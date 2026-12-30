@@ -525,7 +525,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `setLyraStyle({ surface: 'solid' })` for the whole page. To use the attribute on an ancestor, load `theme.css`,
   `theme-core.css` or `surfaces/glass.css`.
 - **`lr-step` and `lr-stepper`**: `--lr-stepper-marker-size`, `--lr-stepper-connector-*`, `--lr-stepper-step-gap` and
-  `--lr-step-pulse-color` now win over the names without prefix, such as `--marker-size`. Remove the one you do not want.
+  `--lr-step-pulse-color` now override unprefixed names such as `--marker-size`.
+  A child `<lr-step aria-hidden="true">` keeps its number but loses its button, including `::part(button)` and
+  `:state(clickable)`. Remove `aria-hidden` for interactive steps. Use `hidden` to omit a step from the sequence.
 - **`lr-time-strip`** draws `--lr-time-strip-segment-separator` only between two segments that touch. For a line after every
   segment:
 

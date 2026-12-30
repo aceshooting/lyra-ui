@@ -548,7 +548,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     // disconnect, so the first delivery here still re-renders if the tokens moved while detached.
     this.observeGeometryProbe();
     this.syncGridObserver();
-    this.loadBuiltInGroups();
+    // Cached data can resolve before hydration adopts the server grid. updated() loads it afterwards.
+    if (!this.hydratingRender) this.loadBuiltInGroups();
   }
 
   /** Auto-loads the built-in dataset for the current `effectiveLocale` -- only while the consumer
@@ -1014,6 +1015,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
         const { rowHeight } = this.geometry();
         const before = grid.scrollTop;
         revealRange(grid, rowIndex * rowHeight, rowHeight);
+        // A hydrated button may mount a frame later. Revealing it again on focus would undo a newer scroll.
+        if (this.ssrHydratedVirtual && this.pendingGridFocus) this.pendingGridFocus.preserveScroll = true;
         if (grid.scrollTop !== before) {
           this.virtualScrollTop = grid.scrollTop;
           if (!fromUpdate) this.syncVirtualRows();
@@ -1389,7 +1392,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (!target) return;
     const { keepsFocus, preserveScroll } = this.pendingGridFocus;
     this.pendingGridFocus = undefined;
-    // Reveal a moved option, but keep the user's scroll position when only its button changed.
     if (keepsFocus()) target.focus({ preventScroll: preserveScroll === true });
   }
 
@@ -1485,14 +1487,14 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     const selectedIndex = this.selectedIndex;
     let index = -1;
     const hasLabel = this.slotPresence.has('label') || normalizeLabel(this.label) !== undefined;
-    const { hasHint, hasError, describedBy } = formControlSupportingState({
+    const { hasHint, hasError, hasResolvedError, describedBy } = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: 'emoji-picker',
       hint: this.hint,
       errorText: this.errorText,
       helpTextSlot: false,
     });
-    const invalid = hasError || (this.touched && !this.internals.validity.valid && !isBarredFromValidation(this, this.internals));
+    const invalid = hasResolvedError || (this.touched && !this.internals.validity.valid && !isBarredFromValidation(this, this.internals));
     const gridLabel = hostAriaLabel(this);
     const searchLabel = this.localize('emojiPickerSearchLabel');
     const placeholder = this.searchPlaceholder ?? this.localize('emojiPickerSearchPlaceholder');

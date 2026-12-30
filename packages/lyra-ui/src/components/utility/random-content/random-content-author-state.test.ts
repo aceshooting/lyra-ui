@@ -22,6 +22,21 @@ describe('lr-random-content author state', () => {
     expect(two!.getAttribute('aria-hidden')).to.equal('false');
   });
 
+  it('only writes aria-hidden for candidates whose visibility changes', async () => {
+    const el = await fixture<LyraRandomContent>(html`<lr-random-content mode="sequence">
+      <p id="one">One</p><p id="two">Two</p><p id="three">Three</p><p id="four">Four</p>
+    </lr-random-content>`);
+    const observer = new MutationObserver(() => {});
+    observer.observe(el, { attributes: true, attributeFilter: ['aria-hidden'], subtree: true });
+    try {
+      expect(el.randomize().map((item) => item.id)).to.deep.equal(['two']);
+      const changed = observer.takeRecords().map(({ target }) => (target as Element).id);
+      expect(changed).to.deep.equal(['one', 'two']);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('selects again when the number of shown items changes', async () => {
     const el = await fixture<LyraRandomContent>(html`<lr-random-content mode="sequence"><p>A</p><p>B</p><p>C</p></lr-random-content>`);
     const shown = (): number => [...el.children].filter((child) => !(child as HTMLElement).hidden).length;

@@ -62,15 +62,10 @@ export interface LyraSourcePickerEventMap {
   >;
 }
 
-interface SourceRow {
-  entry: LyraSourceEntry;
+interface NormalizedSourceNode {
+  entry: Pick<LyraSourceEntry, 'id' | 'label' | 'mimeType' | 'name'>;
   depth: number;
   hasChildren: boolean;
-}
-
-interface NormalizedSourceNode {
-  entry: LyraSourceEntry;
-  depth: number;
   children: NormalizedSourceNode[];
   leafIds: string[];
 }
@@ -78,7 +73,7 @@ interface NormalizedSourceNode {
 interface NormalizedSourceModel {
   roots: NormalizedSourceNode[];
   nodes: NormalizedSourceNode[];
-  byEntry: WeakMap<LyraSourceEntry, NormalizedSourceNode>;
+  byId: ReadonlyMap<string, NormalizedSourceNode>;
   leafIds: string[];
   leafIdSet: ReadonlySet<string>;
   limited: boolean;
@@ -307,9 +302,8 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       return this.normalizedModel;
     const roots: NormalizedSourceNode[] = [];
     const nodes: NormalizedSourceNode[] = [];
-    const byEntry = new WeakMap<LyraSourceEntry, NormalizedSourceNode>();
+    const byId = new Map<string, NormalizedSourceNode>();
     const seenObjects = new WeakSet<object>();
-    const seenIds = new Set<string>();
     let limited = false;
     const stack: Array<{
       sources: readonly LyraSourceEntry[];
@@ -342,64 +336,55 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         seenObjects.has(source) ||
         !isNonBlankIdentity(source.id) ||
         !isNonBlankIdentity(source.label) ||
-        seenIds.has(source.id)
+        byId.has(source.id)
       ) {
         limited = true;
         continue;
       }
       seenObjects.add(source);
-      seenIds.add(source.id);
-      const declaredGroup = isRuntimeArray(source.children);
-      const entry: LyraSourceEntry = {
+      const children = source.children;
+      const declaredGroup = isRuntimeArray(children);
+      const entry: NormalizedSourceNode['entry'] = {
         id: source.id,
         label: source.label,
         ...(source.mimeType !== undefined ? { mimeType: source.mimeType } : {}),
         ...(source.name !== undefined ? { name: source.name } : {}),
-        ...(declaredGroup ? { children: [] } : {}),
       };
       const node: NormalizedSourceNode = {
         entry,
         depth: frame.depth,
+        hasChildren: declaredGroup,
         children: [],
         leafIds: [],
       };
       frame.target.push(node);
       nodes.push(node);
-      byEntry.set(entry, node);
-      const children = isRuntimeArray(source.children) ? source.children : [];
-      if (children.length && frame.depth >= MAX_SOURCE_DEPTH) limited = true;
-      if (children.length && frame.depth < MAX_SOURCE_DEPTH)
-        stack.push({
+      byId.set(entry.id, node);
+      if (declaredGroup && children.length) {
+        if (frame.depth >= MAX_SOURCE_DEPTH) limited = true;
+        else stack.push({
           sources: children,
           target: node.children,
           depth: frame.depth + 1,
           index: 0,
         });
+      }
     }
-    // Child arrays are populated after their parent clone was created; publish the finished clone
-    // links and derive descendant leaves bottom-up without recursion. Ids are unique across the
-    // whole tree and every node has one parent, so the concatenated leaf lists hold no duplicates.
+    // Derive descendant leaves bottom-up. Ids are unique across the tree and every node has
+    // one parent, so concatenating the child leaf lists produces no duplicates.
     for (let index = nodes.length - 1; index >= 0; index--) {
       const node = nodes[index]!;
-      if (node.entry.children !== undefined)
-        node.entry.children = node.children.map((child) => child.entry);
       node.leafIds =
-        node.entry.children === undefined
-          ? [node.entry.id]
-          : node.children.flatMap((child) => child.leafIds);
+        node.hasChildren ? node.children.flatMap((child) => child.leafIds) : [node.entry.id];
     }
     const leafIds = roots.flatMap((root) => root.leafIds);
     this.normalizedInput = this.sourceEntries;
-    this.normalizedModel = { roots, nodes, byEntry, leafIds, leafIdSet: new Set(leafIds), limited };
+    this.normalizedModel = { roots, nodes, byId, leafIds, leafIdSet: new Set(leafIds), limited };
     return this.normalizedModel;
   }
 
   private allLeafIds(): string[] {
     return this.sourceModel.leafIds;
-  }
-
-  private descendantLeafIds(entry: LyraSourceEntry): string[] {
-    return this.sourceModel.byEntry.get(entry)?.leafIds ?? [];
   }
 
   private normalizedSelectedSourceIds(): string[] {
@@ -413,12 +398,12 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   }
 
   private checkedState(
-    entry: LyraSourceEntry,
+    leaves: readonly string[],
     selectedIds: ReadonlySet<string>
   ): 'true' | 'false' | 'mixed' {
     let anySelected = false;
     let anyUnselected = false;
-    for (const id of this.descendantLeafIds(entry)) {
+    for (const id of leaves) {
       if (selectedIds.has(id)) anySelected = true;
       else anyUnselected = true;
       if (anySelected && anyUnselected) return 'mixed';
@@ -437,15 +422,15 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   private rowsCache?: {
     readonly key: readonly unknown[];
     readonly locale: string;
-    readonly rows: SourceRow[];
+    readonly rows: NormalizedSourceNode[];
     readonly selfMatches: number;
   };
 
-  private visibleRows(): SourceRow[] {
+  private visibleRows(): NormalizedSourceNode[] {
     return this.rowProjection().rows;
   }
 
-  private rowProjection(): { rows: SourceRow[]; selfMatches: number } {
+  private rowProjection(): { rows: NormalizedSourceNode[]; selfMatches: number } {
     const filtering = this.isFiltering();
     const model = this.sourceModel;
     const locale = this.effectiveLocale;
@@ -453,15 +438,15 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     const key = [model, filtering, needle, locale, filtering ? null : this.expandedIds];
     const cached = this.rowsCache;
     if (cached && key.every((value, index) => value === cached.key[index])) return cached;
-    const rows: SourceRow[] = [];
+    const rows: NormalizedSourceNode[] = [];
     const matches = new Set<NormalizedSourceNode>();
-    const selfMatched = new Set<LyraSourceEntry>();
+    let selfMatches = 0;
     if (filtering) {
       const folded = this.foldedLabels(model.nodes, locale);
       for (let index = model.nodes.length - 1; index >= 0; index--) {
         const node = model.nodes[index]!;
         const own = folded[index]!.includes(needle);
-        if (own) selfMatched.add(node.entry);
+        if (own) selfMatches += 1;
         if (own || node.children.some((child) => matches.has(child))) matches.add(node);
       }
     }
@@ -469,15 +454,12 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     while (stack.length) {
       const node = stack.pop()!;
       if (filtering && !matches.has(node)) continue;
-      const hasChildren = node.entry.children !== undefined;
-      rows.push({ entry: node.entry, depth: node.depth, hasChildren });
-      if (hasChildren && (filtering || this.expandedIds.has(node.entry.id))) {
+      rows.push(node);
+      if (node.hasChildren && (filtering || this.expandedIds.has(node.entry.id))) {
         for (let index = node.children.length - 1; index >= 0; index--)
           stack.push(node.children[index]!);
       }
     }
-    let selfMatches = 0;
-    for (const row of rows) if (selfMatched.has(row.entry)) selfMatches += 1;
     this.rowsCache = { key, locale, rows, selfMatches };
     return this.rowsCache;
   }
@@ -629,14 +611,17 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     return committed;
   }
 
-  private toggleEntry(entry: LyraSourceEntry): void {
-    if (this.readonly) return;
-    const leaves = this.descendantLeafIds(entry);
+  private toggleEntry(rendered: NormalizedSourceNode | undefined): void {
+    if (this.readonly || !rendered) return;
+    const current = this.sourceModel.byId.get(rendered.entry.id);
+    // Refreshes can preserve the row id while changing the leaves this action would toggle.
+    if (!current || !sameLeaves(rendered.leafIds, current.leafIds)) return;
+    const leaves = current.leafIds;
     // An empty folder has nothing to select, so there is no change to ask about or report.
     if (leaves.length === 0) return;
     const previous = this.normalizedSelectedSourceIds();
     const set = new Set(previous);
-    const willSelect = this.checkedState(entry, set) !== 'true';
+    const willSelect = this.checkedState(leaves, set) !== 'true';
     for (const id of leaves) {
       if (willSelect) set.add(id);
       else set.delete(id);
@@ -651,7 +636,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   };
 
   /** The leaves select-all acts on: every leaf, or only the visible ones while filtering. */
-  private selectAllTargets(rows: readonly SourceRow[]): string[] {
+  private selectAllTargets(rows: readonly NormalizedSourceNode[]): string[] {
     return this.isFiltering()
       ? rows.filter((row) => !row.hasChildren).map((row) => row.entry.id)
       : this.allLeafIds();
@@ -681,7 +666,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     if (!this.commitSelection([...selected], previous)) this.requestUpdate();
   }
 
-  private focusRowByIndex(index: number, rows: SourceRow[]): void {
+  private focusRowByIndex(index: number, rows: NormalizedSourceNode[]): void {
     const targetId = rows[index]!.entry.id;
     this.activeId = targetId;
     const generation = ++this.keyboardFocusGeneration;
@@ -761,13 +746,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       case 'Enter':
       case ' ':
         e.preventDefault();
-        if (index < 0 || e.repeat || this.readonly) return;
-        if (rendered !== this.sourceModel) {
-          // A folder can keep its id while its selection targets change.
-          const previous = rendered.nodes.find(node => node.entry.id === current.entry.id);
-          if (!previous || !sameLeaves(previous.leafIds, this.descendantLeafIds(current.entry))) return;
-        }
-        this.toggleEntry(current.entry);
+        if (index >= 0 && !e.repeat) this.toggleEntry(rendered.byId.get(current.entry.id));
         break;
       default:
         return;
@@ -775,11 +754,11 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   }
 
   private renderRow(
-    row: SourceRow,
+    row: NormalizedSourceNode,
     active: boolean,
     selectedIds: ReadonlySet<string>
   ): TemplateResult {
-    const state = this.checkedState(row.entry, selectedIds);
+    const state = this.checkedState(row.leafIds, selectedIds);
     const expanded =
       row.hasChildren &&
       (this.expandedIds.has(row.entry.id) || this.isFiltering());
@@ -798,8 +777,9 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         aria-level=${row.depth + 1}
         style=${styleMap({ '--lr-source-picker-depth': String(row.depth) })}
         @click=${() => {
+          if (this.isUpdatePending && !this.visibleRows().some(item => item.entry.id === row.entry.id)) return;
           this.activeId = row.entry.id;
-          this.toggleEntry(row.entry);
+          this.toggleEntry(row);
         }}
         @focus=${() => {
           this.activeId = row.entry.id;

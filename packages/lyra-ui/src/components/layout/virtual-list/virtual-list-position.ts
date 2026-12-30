@@ -1,7 +1,7 @@
 import {
   isIndexedSource, keyOfIdentity, type VirtualListKey, type VirtualListMeasurementsController,
 } from './virtual-list-measurements.js';
-import { indexOfSourceKey, sourceRowLoading } from './virtual-list-source.js';
+import { indexOfSourceKey, sourceRowLoading } from '../../../internal/virtual-list-source.js';
 import type { LyraVirtualListSource } from './virtual-list-types.js';
 
 interface PositionDeps<T> {
@@ -86,6 +86,11 @@ export class ListPosition<T> {
     this.#edge = edge;
     this.#beyond = beyond;
     this.#goal = this.#goalOf(index, viewport);
+  }
+
+  /** Which edge the last scroll used, including the choice made for automatic alignment. */
+  get alignsEnd(): boolean {
+    return !this.#edge.atStart;
   }
 
   /** Whether the last scroll would have to end somewhere else to show row `index`. */

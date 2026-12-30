@@ -895,7 +895,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   private visibleErrorText(): string {
     const barred = isBarredFromValidation(this, this.internals);
     const propText = (
-      this.errorText || (!barred && this.touched && !this.slotPresence.has('error') ? this.validationMessage : '')
+      this.errorText || (!barred && this.touched && !this.slotPresence.hasResolved('error') ? this.validationMessage : '')
     ).trim();
     const slotText = this.slotPresence.has('error')
       ? this.errorTextObserver.text().replace(/\s+/g, ' ').trim()
@@ -1120,13 +1120,13 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     const explicitLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? null;
     const barred = isBarredFromValidation(this, this.internals);
     // Slotted error text replaces the browser's own message, as it does for the other date fields.
-    const validationError = !barred && this.touched && !this.slotPresence.has('error') ? this.validationMessage : '';
+    const validationError = !barred && this.touched && !this.slotPresence.hasResolved('error') ? this.validationMessage : '';
     const renderedError = this.errorText || validationError;
-    const { hasError, hasHint, describedBy } = formControlSupportingState({
-      presence: { has: name => name !== 'help-text' && this.slotPresence.has(name) },
+    const { hasError, hasResolvedError, hasHint, describedBy } = formControlSupportingState({
+      presence: this.slotPresence, helpTextSlot: false,
       idPrefix: this.supportingId, withHint: this.withHint, hint: this.hint, errorText: renderedError,
     });
-    const invalid = hasError || (!barred && this.touched && !this.internals.validity.valid);
+    const invalid = hasResolvedError || (!barred && this.touched && !this.internals.validity.valid);
 
     return html`
       <div part="form-control base known-date">

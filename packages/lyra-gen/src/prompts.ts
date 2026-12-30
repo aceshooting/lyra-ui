@@ -76,7 +76,8 @@ export function exportCatalogArtifact(catalog: LyraGenCatalog, options: LyraGenH
 }
 
 function schema(value: LyraGenSchema): JsonObject {
-  const base = stable(value) as JsonObject;
+  // Leave sorting and copying to stable() on the finished document.
+  const base = value as unknown as JsonObject;
   if ('anyOf' in value) return { ...base, anyOf: value.anyOf.map(schema) };
   if (value.type === 'array') return { ...base, items: schema(value.items) };
   if (value.type === 'object') {
@@ -302,18 +303,28 @@ export function exportCatalogRootSchema(catalog: LyraGenCatalog, options: LyraGe
 function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readonly string[], includeHostState = false): JsonObject {
   const definitions: Record<string, JsonValue> = {};
   const action = Object.entries(catalog.actions ?? {}).sort(([a], [b]) => a < b ? -1 : 1).map(([name, definition]) => ({ type: 'object', additionalProperties: false, properties: { name: { const: name }, payload: schema(definition.payload) }, required: ['name'] }));
+  const pointer = { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)*$' };
+  const ref = { type: 'object', additionalProperties: false, required: ['source', 'pointer'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer } };
+  const literal = { type: 'object', required: ['value'], additionalProperties: false, properties: { value: {} } };
+  const condition = { type: 'object', additionalProperties: false, required: ['source', 'pointer', 'op'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer, op: { enum: ['truthy', 'falsy', 'equals', 'notEquals', 'in', 'gt', 'gte', 'lt', 'lte'] }, value: {} } };
+  const fn: JsonObject = functionNames ? { enum: [...functionNames] } : { type: 'string', maxLength: 64 };
+  const compute: JsonObject = { type: 'object', additionalProperties: false, required: ['fn', 'arg'], properties: { fn, arg: { anyOf: [ref, { type: 'array', maxItems: 32, items: { anyOf: [ref, literal] } }, literal] }, format: schema(numberFormat) } };
+  const queries = Object.entries(catalog.queries ?? {}).sort(([a], [b]) => a < b ? -1 : 1).map(([name, definition]): JsonObject => ({ type: 'object', additionalProperties: false, required: ['name'], properties: { name: { const: name }, params: schema(definition.params), paramReads: { type: 'object', additionalProperties: pointer } } }));
+  const fields = (keys: string[], value: JsonObject): JsonObject => ({ type: 'object', additionalProperties: false, properties: Object.fromEntries(keys.map(key => [key, value])) });
+  const path = { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' };
   for (const [role, component] of Object.entries(catalog.components).sort(([a], [b]) => a < b ? -1 : 1)) {
+    const authored = modelProperties(component, includeHostState);
     const properties: Record<string, JsonValue> = {
       id: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$' },
       type: { const: role },
-      props: { type: 'object', properties: Object.fromEntries(Object.entries(modelProperties(component, includeHostState)).map(([key, value]) => [key, schema(value)])), additionalProperties: false },
+      props: { type: 'object', properties: Object.fromEntries(Object.entries(authored).map(([key, value]) => [key, schema(value)])), additionalProperties: false },
       slot: { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength },
     };
     if (component.text) properties['text'] = { type: 'string', maxLength: DEFAULT_LIMITS.maxStringLength };
     let childBounds: JsonObject | undefined;
     if (component.children) {
       const children = Array.isArray(component.children) ? component.children.map(child => ({ $ref: `#/$defs/${child}` })) : [{ $ref: '#/$defs/__lyra_gen_node' }];
-      const counted = Object.entries(component.childLimits ?? {}).flatMap(([role, limit]): JsonObject[] => [{ contains: { $ref: `#/$defs/${role}` }, minContains: limit.min ?? 0, ...(limit.max === undefined ? {} : { maxContains: limit.max }) }]);
+      const counted = Object.entries(component.childLimits ?? {}).map(([role, limit]): JsonObject => ({ contains: { $ref: `#/$defs/${role}` }, minContains: limit.min ?? 0, ...(limit.max === undefined ? {} : { maxContains: limit.max }) }));
       properties['children'] = { type: 'array', maxItems: DEFAULT_LIMITS.maxArrayLength, items: children.length ? { allOf: [{ anyOf: children }, { properties: { slot: component.slots?.length ? { enum: component.slots } : false } }] } : false };
       if (component.minChildren || component.maxChildren !== undefined || counted.length) {
         childBounds = {
@@ -325,35 +336,32 @@ function inlineCatalogJsonSchema(catalog: LyraGenCatalog, functionNames?: readon
     }
     if (!component.children) properties['children'] = { type: 'array', maxItems: 0 };
     const bindings = Object.keys(component.bindings ?? {});
-    if (bindings.length) properties['bindings'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(bindings.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
-    const readable = Object.keys(modelProperties(component, includeHostState)).filter(key => !isContentUrlProperty(key, component));
-    const pointer = { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)*$' };
+    if (bindings.length) properties['bindings'] = fields(bindings, path);
+    const readable = Object.keys(authored).filter(key => !isContentUrlProperty(key, component));
     if (component.children) properties['repeat'] = { type: 'object', additionalProperties: false, required: ['items', 'key'], properties: { items: { ...pointer, minLength: 1 }, key: pointer, from: { enum: ['live', 'state'] }, max: { type: 'integer', minimum: 1, maximum: 200 } } };
-    const ref = { type: 'object', additionalProperties: false, required: ['source', 'pointer'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer } };
-    const literal = { type: 'object', required: ['value'], additionalProperties: false, properties: { value: {} } };
-    const condition = { type: 'object', additionalProperties: false, required: ['source', 'pointer', 'op'], properties: { source: { enum: ['state', 'live', 'item'] }, pointer, op: { enum: ['truthy', 'falsy', 'equals', 'notEquals', 'in', 'gt', 'gte', 'lt', 'lte'] }, value: {} } };
     properties['visible'] = condition;
     properties['a11y'] = { type: 'object', additionalProperties: false, properties: { ...(component.accessibleName?.properties?.length ? { label: { type: 'string', minLength: 1, maxLength: 256 } } : {}), description: { type: 'string', minLength: 1, maxLength: 1024 }, ...(component.interactive || component.events?.length || hasFieldBindings(component) ? {} : { live: { enum: ['off', 'polite'] }, hidden: { type: 'boolean' } }) } };
     properties['checks'] = { type: 'array', minItems: 1, maxItems: 16, items: condition };
-    if (readable.length) properties['computes'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'object', additionalProperties: false, required: ['fn', 'arg'], properties: { fn: functionNames ? { enum: [...functionNames] } : { type: 'string', maxLength: 64 }, arg: { anyOf: [ref, { type: 'array', maxItems: 32, items: { anyOf: [ref, literal] } }, literal] }, format: schema(numberFormat) } }])) } as unknown as JsonObject;
-    if (readable.length) properties['itemReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, pointer])) };
-    const queries = Object.entries(catalog.queries ?? {}).sort(([a], [b]) => a < b ? -1 : 1);
-    if (queries.length) properties['dataQuery'] = { anyOf: queries.map(([name, definition]): JsonObject => ({ type: 'object', additionalProperties: false, required: ['name'], properties: { name: { const: name }, params: schema(definition.params), paramReads: { type: 'object', additionalProperties: pointer } } })) };
-    if (readable.length) properties['reads'] = properties['liveReads'] = { type: 'object', additionalProperties: false, properties: Object.fromEntries(readable.map(key => [key, { type: 'string', pattern: '^(?:/(?:[^~/]|~[01])*)+$' }])) };
+    if (readable.length) {
+      properties['computes'] = fields(readable, compute);
+      properties['itemReads'] = fields(readable, pointer);
+      properties['reads'] = properties['liveReads'] = fields(readable, path);
+    }
+    if (queries.length) properties['dataQuery'] = { anyOf: queries };
     if (component.events?.length && action.length) properties['action'] = { anyOf: action };
     const definition: Record<string, JsonValue> = { type: 'object', additionalProperties: false, properties, required: ['id', 'type'] };
     const allOf: JsonObject[] = [];
-    if (component.required?.some(key => !conditionallyRequiredName(component, key))) {
-      for (const key of component.required.filter(name => !conditionallyRequiredName(component, name))) {
-        const sources: JsonObject[] = [{ required: ['props'], properties: { props: { required: [key] } } }];
-        if (component.bindings && Object.hasOwn(component.bindings, key)) sources.push({ required: ['bindings'], properties: { bindings: { required: [key] } } });
-        allOf.push({ anyOf: sources });
-      }
+    for (const key of component.required ?? []) {
+      if (conditionallyRequiredName(component, key)) continue;
+      const sources: JsonObject[] = [{ required: ['props'], properties: { props: { required: [key] } } }];
+      if (component.bindings && Object.hasOwn(component.bindings, key)) sources.push({ required: ['bindings'], properties: { bindings: { required: [key] } } });
+      allOf.push({ anyOf: sources });
     }
     if (childBounds) {
+      const needsChildren = component.minChildren || Object.values(component.childLimits ?? {}).some(limit => limit.min);
       const entries: [string, JsonValue][] = [
         ['if', { not: { required: ['repeat'] } }],
-        ['then', { properties: { children: childBounds } }],
+        ['then', { ...(needsChildren ? { required: ['children'] } : {}), properties: { children: childBounds } }],
         ['else', { required: ['children'], properties: { children: { minItems: 1, maxItems: 1 } } }],
       ];
       allOf.push(Object.fromEntries(entries));

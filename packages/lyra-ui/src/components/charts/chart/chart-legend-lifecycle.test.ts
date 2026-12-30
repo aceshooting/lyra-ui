@@ -14,7 +14,49 @@ async function mount(mode: 'datum' | 'dataset'): Promise<LyraChart> {
   return chart;
 }
 
+it('ignores a dataset legend click when capture replaces the series and immediately streams into it', async () => {
+  const chart = await mount('dataset');
+  let requests = 0;
+  chart.addEventListener('lr-legend-visibility-change-request', () => { requests++; });
+  chart.addEventListener('click', () => {
+    chart.datasets = [{ label: 'New', data: [1, 2] }];
+    chart.appendData('C', [3], 2);
+  }, { capture: true, once: true });
+  buttons(chart)[0]!.click();
+  expect(requests).to.equal(0);
+  await chart.updateComplete;
+  expect(chart.hiddenDatasets).to.equal(undefined);
+  expect(buttons(chart)[0]!.textContent).to.contain('New');
+  buttons(chart)[0]!.click();
+  expect(requests).to.equal(1);
+  expect(chart.hiddenDatasets).to.deep.equal([0]);
+});
+
 for (const mode of ['datum', 'dataset'] as const) {
+  for (const replacement of ['data', 'keys'] as const) {
+    it(`ignores a ${mode} legend click when capture replaces the ${replacement} at the same index`, async () => {
+      const chart = await mount(mode);
+      const request = mode === 'datum' ? 'lr-datum-visibility-change-request' : 'lr-legend-visibility-change-request';
+      let requests = 0;
+      chart.addEventListener(request, () => { requests++; });
+      chart.addEventListener('click', () => {
+        if (replacement === 'keys') {
+          if (mode === 'datum') chart.datumKeys = ['x', 'y', 'z'];
+          else chart.datasetKeys = ['x', 'y'];
+        } else if (mode === 'datum') chart.labels = ['X', 'Y', 'Z'];
+        else chart.datasets = [{ label: 'New', data: [1, 2, 3] }];
+      }, { capture: true, once: true });
+      buttons(chart)[0]!.click();
+      expect(requests).to.equal(0);
+      await chart.updateComplete;
+      expect(buttons(chart)[0]!.getAttribute('aria-pressed')).to.equal('true');
+      buttons(chart)[0]!.click();
+      await chart.updateComplete;
+      expect(requests).to.equal(1);
+      expect(buttons(chart)[0]!.getAttribute('aria-pressed')).to.equal('false');
+    });
+  }
+
   for (const interruption of ['disconnect', 'replace data'] as const) {
     it(`cancels a ${mode} legend proposal when its listener triggers ${interruption}, then accepts a current proposal`, async () => {
       const chart = await mount(mode);

@@ -159,11 +159,14 @@ test('revisions and receipts are only good for the state they were made at', asy
 test('read-only blocks edits and history, not reading or saving', async () => {
   const session = await openSession(book(), { readOnly: true });
   assert.deepEqual([setCells(session, edit('A1', 2)), session.can('undo'), session.can(address('A1')), (await session.save()).ok], [{ ok: false, code: 'read-only', index: null }, { enabled: false, reason: 'read-only' }, { enabled: false, reason: 'read-only' }, true]);
+  assert.equal(cellAt(session, 'B1')!.refusal, 'read-only');
   assert(session.setReadOnly(false).ok);
-  commit(session, edit('A1', 2));
+  commit(session, edit('A1', 2), edit('C1', 3));
   session.setReadOnly(true);
+  assert.deepEqual(['A1', 'C1'].map(name => cellAt(session, name)!.refusal), ['read-only', 'read-only']);
   assert.equal(session.undo().ok, false);
   session.setReadOnly(false);
+  assert.equal(cellAt(session, 'C1')!.refusal, null);
   assert(session.undo().ok);
   assert.deepEqual([session.setReadOnly(1 as never), session.setLocale('!!')], [{ ok: false, code: 'invalid-option' }, { ok: false, code: 'invalid-option' }]);
   assert.deepEqual([session.can({ sheet: 9, row: 0, column: 0 }), session.can('nonsense' as never)], [{ enabled: false, reason: 'invalid-option' }, { enabled: false, reason: 'invalid-option' }]);

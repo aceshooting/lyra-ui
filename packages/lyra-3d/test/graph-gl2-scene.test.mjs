@@ -41,6 +41,17 @@ test('a camera from the host is not reported back in place of a gesture', async 
   }
 });
 
+test('a distant release without a pointer move does not activate the graph', async (t) => {
+  const { browser, engine, picks } = await setup(t);
+  engine.setData(pair(), 1);
+  browser.flushFrames();
+  for (const clientX of [70, 55]) {
+    browser.canvas.dispatchEvent(pointerEvent('pointerdown', { clientX: 50, clientY: 50 }));
+    browser.canvas.dispatchEvent(pointerEvent('pointerup', { clientX, clientY: 50 }));
+    assert.deepEqual(picks, clientX === 70 ? [] : [false]);
+  }
+});
+
 test('a click does nothing until the canvas shows the first graph', async (t) => {
   const { browser, engine, picks } = await setup(t);
   const press = () => { for (const type of ['pointerdown', 'pointerup', 'dblclick']) browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 })); };

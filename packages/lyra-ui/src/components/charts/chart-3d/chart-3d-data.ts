@@ -199,15 +199,16 @@ export function normalizeChart3dCamera(value: unknown): LyraChart3dCamera {
 export class Chart3dRows {
   /** Number of visible rows. */
   readonly count: number;
-  private readonly visible: Uint32Array;
-  private readonly lows = [Infinity, Infinity, Infinity];
-  private readonly highs = [-Infinity, -Infinity, -Infinity];
+  private readonly visible?: Uint32Array;
+  private readonly lows: number[];
+  private readonly highs: number[];
   private lookup?: Map<string, number>;
 
-  constructor(readonly columns: LyraChart3dColumns, hidden: ReadonlySet<number> = new Set()) {
+  constructor(readonly columns: LyraChart3dColumns, hidden?: ReadonlySet<number>) {
     const total = columns.ids.length;
-    const visible = new Uint32Array(total);
     const { category, x, y, z } = columns;
+    // Without a category filter, visible indices already are source indices.
+    const visible = category && hidden?.size ? new Uint32Array(total) : undefined;
     let lowX = Infinity;
     let lowY = Infinity;
     let lowZ = Infinity;
@@ -216,8 +217,10 @@ export class Chart3dRows {
     let highZ = -Infinity;
     let count = 0;
     for (let row = 0; row < total; row++) {
-      if (category && hidden.has(category[row]!)) continue;
-      visible[count++] = row;
+      if (visible) {
+        if (hidden!.has(category![row]!)) continue;
+        visible[count++] = row;
+      }
       const xv = x[row]!;
       const yv = y[row]!;
       const zv = z[row]!;
@@ -228,14 +231,10 @@ export class Chart3dRows {
       if (zv < lowZ) lowZ = zv;
       if (zv > highZ) highZ = zv;
     }
-    this.lows[0] = lowX;
-    this.lows[1] = lowY;
-    this.lows[2] = lowZ;
-    this.highs[0] = highX;
-    this.highs[1] = highY;
-    this.highs[2] = highZ;
-    this.visible = visible.subarray(0, count);
-    this.count = count;
+    this.lows = [lowX, lowY, lowZ];
+    this.highs = [highX, highY, highZ];
+    this.visible = visible;
+    this.count = visible ? count : total;
   }
 
   /** Half the span of the largest axis, computed so opposite finite extremes never overflow. */
@@ -257,7 +256,7 @@ export class Chart3dRows {
     if (!id) return -1;
     if (!this.lookup) {
       this.lookup = new Map();
-      for (let index = 0; index < this.count; index++) this.lookup.set(this.columns.ids[this.visible[index]!]!, index);
+      for (let index = 0; index < this.count; index++) this.lookup.set(this.columns.ids[this.visible?.[index] ?? index]!, index);
     }
     return this.lookup.get(id) ?? -1;
   }
@@ -265,7 +264,7 @@ export class Chart3dRows {
   /** The row at a visible index, or undefined outside the visible range. */
   row(index: number): LyraChart3dRow | undefined {
     if (!Number.isSafeInteger(index) || index < 0 || index >= this.count) return undefined;
-    const row = this.visible[index]!;
+    const row = this.visible?.[index] ?? index;
     const c = this.columns;
     const id = c.ids[row]!;
     const label = c.labels?.[row];
@@ -319,14 +318,14 @@ export class Chart3dRows {
     const { x, y, z, size, category } = columns;
     let segmentLength = 0;
     for (let row = 0; row < this.count; row++) {
-      const source = this.visible[row]!;
+      const source = this.visible?.[row] ?? row;
       const offset = row * 3;
       positions[offset] = x[source]! / scale - cx;
       positions[offset + 1] = -(y[source]! / scale - cy);
       positions[offset + 2] = z[source]! / scale - cz;
       if (sizes) sizes[row] = size![source]!;
       if (categories) categories[row] = category![source]!;
-      if (segments && row > 0 && this.visible[row - 1]! + 1 === source) {
+      if (segments && row > 0 && (!this.visible || this.visible[row - 1]! + 1 === source)) {
         segments[segmentLength++] = row - 1;
         segments[segmentLength++] = row;
       }

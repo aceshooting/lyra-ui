@@ -84,8 +84,7 @@ export class ReleasedScroll {
   }
 
   /** How far the noted row has gone up in the view. */
-  #risen(el: HTMLElement): number {
-    const edges = this.#row?.(el);
+  #risen(el: HTMLElement, edges: ReturnType<RowEdges>): number {
     return edges && this.#edges ? this.#edges[1] - edges[1] : el.scrollTop - this.#top!;
   }
 
@@ -154,7 +153,7 @@ export class ReleasedScroll {
     // Less content above moves the row up. More of it may still be made up for, unlike a row alone in
     // the view that has grown where it is: that is a message being written below the reader.
     const grown = edges && this.#edges && edges[1] - edges[0] - (this.#edges[1] - this.#edges[0]);
-    if (this.#risen(el) > 0 || (grown && grown > 0)) this.#noteRow(el);
+    if (this.#risen(el, edges) > 0 || (grown && grown > 0)) this.#noteRow(el);
   }
 
   /** Takes a scroll into account; `true` while the reader has not moved down from there. `corrected`:
@@ -165,7 +164,7 @@ export class ReleasedScroll {
     if (own) this.#awaitRest(el);
     if (own || corrected || el.scrollTop < this.#top) this.hold(el);
     // One pixel, less what is lost to rounding in a scaled page.
-    else if (el.scrollTop > this.#top) this.#top = this.#risen(el) > 0.9 ? undefined : el.scrollTop;
+    else if (el.scrollTop > this.#top) this.#top = this.#risen(el, this.#row?.(el)) > 0.9 ? undefined : el.scrollTop;
     return this.#top !== undefined;
   }
 }

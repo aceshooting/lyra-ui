@@ -747,3 +747,31 @@ it('resolves fullscreen safe areas, axis pairs, individual logical edges and the
   await widget.updateComplete;
   expect(sides()).to.deep.equal(['1px', '2px', '3px', '4px']);
 });
+
+it('restores document scroll position when fullscreen exits after window scroll shifted', async () => {
+  const spacer = await fixture<HTMLDivElement>(html`<div style="min-block-size: 3000px; padding-block-start: 400px">
+    <lr-widget label="Scrollable" expandable>content</lr-widget>
+  </div>`);
+  const el = spacer.querySelector<LyraWidget>('lr-widget')!;
+  await el.updateComplete;
+  try {
+    window.scrollTo({ top: 240, left: 0, behavior: 'instant' });
+    await waitUntil(() => window.scrollY >= 100, 'document scrolled down');
+    const savedY = window.scrollY;
+    el.fullscreen = true;
+    await el.updateComplete;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    expect(window.scrollY).to.equal(0);
+
+    el.fullscreen = false;
+    await el.updateComplete;
+    // Shift document scroll right after scroll lock releases, before the post-layout restoration frame runs.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    await waitUntil(() => Math.abs(window.scrollY - savedY) <= 2, 'document scroll restored after fullscreen exit');
+    expect(Math.abs(window.scrollY - savedY)).to.be.at.most(2);
+  } finally {
+    el.fullscreen = false;
+    await el.updateComplete;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }
+});

@@ -7,7 +7,6 @@ import type { LyraTreeSelect, LyraTreeSelectNode } from './tree-select.class.js'
 import '../../lr-tree-select.js';
 import {
   handleTreeSelectKeyDown,
-  measureTreeSelectAdornmentInsets,
   TreeSelectLazyLoader,
   type TreeSelectKeyDownContext,
 } from './tree-select-overlay.js';
@@ -594,7 +593,7 @@ describe('tree select keyboard and loading edges', () => {
     expect(calls).to.deep.equal(['active -1', 'active -1']);
   });
 
-  it('starts one load per node and tolerates a root with no control', async () => {
+  it('starts one load per node', async () => {
     const loader = new TreeSelectLazyLoader();
     const node = normalizeTreeSelectNodes([{ id: 'a', label: 'A', hasChildren: true }]).roots[0]!;
     let starts = 0;
@@ -603,7 +602,6 @@ describe('tree select keyboard and loading edges', () => {
     await loader.load(node, async () => [], hooks);
     await first;
     expect(starts).to.equal(1);
-    measureTreeSelectAdornmentInsets(document.createElement('div'));
   });
 });
 

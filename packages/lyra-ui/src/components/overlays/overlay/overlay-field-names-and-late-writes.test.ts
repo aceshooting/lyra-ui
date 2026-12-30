@@ -276,3 +276,26 @@ it('keeps the focus ring of a hovered close button visible in forced colors', as
     await setForcedColors('none');
   }
 });
+
+for (const tag of ['lr-popover', 'lr-dropdown', 'lr-tooltip'] as const) {
+  it(`${tag} stays visible when reopened after hide() returns before first render`, async () => {
+    const root = await fixture<HTMLElement>(html`<div><button>Options</button></div>`);
+    const el = document.createElement(tag);
+    el.anchor = root.querySelector('button')!;
+    el.setAttribute('trigger', 'manual');
+    el.textContent = 'Options';
+    const events: string[] = [];
+    for (const type of ['lr-after-hide', 'lr-after-show']) {
+      root.addEventListener(type, () => events.push(type));
+    }
+    root.append(el);
+    el.open = true;
+    const hiding = el.hide();
+    el.open = true;
+    await hiding;
+    await waitUntil(() => events.length > 0);
+    expect(events).to.deep.equal(['lr-after-show']);
+    expect(el.open).to.equal(true);
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!.hidden).to.equal(false);
+  });
+}

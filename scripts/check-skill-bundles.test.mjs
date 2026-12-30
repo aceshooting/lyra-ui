@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { compareSkillArchives, zipEntryDigests } from './check-skill-bundles.mjs';
@@ -128,4 +131,42 @@ test('an end-of-archive signature inside the archive comment is not the director
   const commented = Buffer.concat([archive, comment]);
   commented.writeUInt16LE(comment.length, archive.length - 2);
   assert.deepEqual(zipEntryDigests(commented).map(({ name }) => name), ['a.md']);
+});
+
+test('packaging verifies each archive in one unzip pass and catches changed source bytes', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'skill-pack-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  copyFileSync(new URL('../package.sh', import.meta.url), join(root, 'package.sh'));
+  const llms = join(root, 'packages/lyra-ui/llms');
+  for (const dir of ['shared', 'components']) mkdirSync(join(llms, dir), { recursive: true });
+  for (const file of ['index', 'tokens', 'peers', 'migration', 'components/example']) {
+    writeFileSync(join(llms, file + '.md'), file);
+  }
+  for (const name of ['lyra-ui', 'compose-lyra-interfaces']) {
+    const dir = join(root, 'plugins/lyra-ui/skills', name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'SKILL.md'), '---\nname: ' + name + '\ndescription: example\n---\n');
+  }
+
+  // Supply generated inputs directly. Use the real ZIP writer, extractor and content check.
+  for (const tool of ['pnpm', 'node']) writeFileSync(join(root, tool), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  writeFileSync(join(root, 'unzip'), `#!/bin/sh
+echo pass >> passes
+if [ "$CHANGE" = yes ]; then
+  printf components/changed > plugins/lyra-ui/skills/lyra-ui/references/components/example.md
+fi
+PATH="$ORIGINAL_PATH" exec unzip "$@"
+`, { mode: 0o755 });
+  const pack = (change) => spawnSync('bash', ['package.sh'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, ORIGINAL_PATH: process.env.PATH, PATH: root + ':' + process.env.PATH, CHANGE: change },
+  });
+
+  const clean = pack('no');
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.equal(readFileSync(join(root, 'passes'), 'utf8'), 'pass\npass\n');
+  const stale = pack('yes');
+  assert.notEqual(stale.status, 0);
+  assert.match(stale.stdout + stale.stderr, /example\.md/u);
 });

@@ -78,6 +78,26 @@ it('sends immutable composed proposals and honors cancellation and synchronous s
   expect(root.querySelectorAll('[part][data-dataset-index="1"]').length).to.equal(2);
 });
 
+it('ignores a legend click when a capture listener replaces the series before the toggle', async () => {
+  const el = await chart();
+  const buttons = () => el.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[part~="legend-item"]');
+  const events: string[] = [];
+  el.addEventListener('lr-legend-visibility-change-request', () => events.push('request'));
+  el.addEventListener('lr-legend-visibility-change', () => events.push('change'));
+  el.addEventListener('click', () => {
+    el.datasets = [{ label: 'Trains', data: [1, 2] }];
+  }, { capture: true, once: true });
+  buttons()[0]!.click();
+  await el.updateComplete;
+  expect(events).to.deep.equal([]);
+  expect(el.hiddenDatasets).to.equal(undefined);
+  expect(buttons().length).to.equal(1);
+  buttons()[0]!.click();
+  await el.updateComplete;
+  expect(events).to.deep.equal(['request', 'change']);
+  expect(el.hiddenDatasets).to.deep.equal([0]);
+});
+
 it('renders timeComparison bands with data-encoding="band", dashed swatches, legend: false omission, and legendGroup collapsing', async () => {
   const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
     type="line"

@@ -218,3 +218,16 @@ test('validation work is bounded and an array with another prototype is refused'
   assert.equal(snapshotJson(Object.setPrototypeOf([1], null)).diagnostics[0]?.code, 'json.prototype');
   assert.equal(validateSchema('\u{1f600}', { type: 'string', maxLength: 1 }).ok, true);
 });
+
+test('map name bounds apply to declared and additional keys before checking their values', () => {
+  const map: LyraGenSchema = {
+    type: 'object', properties: { x: { type: 'string' }, 'a/b~': { type: 'string' }, 'a😀': { type: 'string' } },
+    additionalProperties: { type: 'number' }, maxProperties: 4, propertyNames: { minLength: 2, maxLength: 2 },
+  };
+  assert.equal(validateSchema({ 'a😀': 'ok', ab: 3 }, map).ok, true);
+  const result = validateSchema({ x: 'ok', 'a/b~': 'ok', abc: 1, 'a😀': 1 }, map);
+  assert.deepEqual(result.diagnostics.map(({ code, path }) => [code, path]), [
+    ['schema.property-name', '/x'], ['schema.property-name', '/a~1b~0'],
+    ['schema.property-name', '/abc'], ['schema.type', '/a😀'],
+  ]);
+});

@@ -146,7 +146,6 @@ interface ChartLifecycleState extends ChartRuntimeStateBridge {
   importSpatialTools(): Promise<typeof import('./chart-spatial-data.js')>;
   chartContentChanged(changed: PropertyValues): boolean;
   updateAutoLegendPosition(): boolean;
-  rawDatasets(): readonly LyraChartSeries[];
   setRawLabels(labels: string[]): void;
   setRawDatasets(datasets: readonly LyraChartSeries[]): void;
   replaceConfig(config: LyraChartConfiguration): void;
@@ -432,7 +431,7 @@ export class ChartLifecycleController {
     if (streamCapacity > 0 && runtimeMod) {
       let buffer = this.#streamBuffer;
       if (!buffer) {
-        buffer = new runtimeMod.ChartStreamBuffer(streamCapacity, this.#model.canonicalLabels(), this.#state.rawDatasets());
+        buffer = new runtimeMod.ChartStreamBuffer(streamCapacity, this.#model.canonicalLabels(), this.#model.view.rawDatasets());
         this.#streamBuffer = buffer;
       } else if (buffer.capacity !== streamCapacity) {
         buffer = buffer.resize(streamCapacity);

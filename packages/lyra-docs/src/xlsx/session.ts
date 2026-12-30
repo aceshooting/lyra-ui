@@ -159,7 +159,7 @@ export class InternalXlsxSession implements XlsxSession {
   }
   readCells(range: XlsxRange): XlsxResult<XlsxCells> {
     return this.reading(state => {
-      const own = ownDataRecord(range) as unknown as XlsxRange | null, cells = own && state.readCells(own);
+      const own = ownDataRecord(range) as unknown as XlsxRange | null, cells = own && state.readCells(own, this.readOnly);
       if (!cells) return refused('invalid-option');
       const { sheet, startRow, startColumn, endRow, endColumn } = own;
       return ok(Object.freeze({ revision: this.revision!, range: Object.freeze({ sheet, startRow, startColumn, endRow, endColumn }), cells: Object.freeze(cells) }));

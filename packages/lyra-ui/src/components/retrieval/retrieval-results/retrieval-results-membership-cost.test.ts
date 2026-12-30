@@ -11,6 +11,22 @@ const chunks = Array.from({ length: 100 }, (_, index) => ({
   source: { id: `source-${index}`, name: `Source ${index}` },
 }));
 
+it('uses one chunk index for selection membership and report order', async () => {
+  const results = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results
+    .chunks=${chunks} .selectedChunkIds=${['membership-99', 'membership-50', 'membership-0']}
+  ></lr-retrieval-results>`);
+  const reports: string[][] = [];
+  results.addEventListener('lr-selection-change', ({ detail }) => {
+    reports.push([...detail.selectedChunkIds], detail.chunks.map(chunk => chunk.text));
+  });
+  results.chunks = [...chunks.filter((_, index) => index !== 50), { ...chunks[0]!, text: 'Duplicate' }];
+  await results.updateComplete;
+  expect(reports).to.deep.equal([['membership-99', 'membership-0'], ['Text 0', 'Text 99']]);
+  const indexes = Object.values(results).filter(value =>
+    value instanceof Map && value.size === 99 && value.has('membership-0') && value.has('membership-99'));
+  expect(indexes.length).to.equal(1);
+});
+
 it('shares selection membership work across flat result rows', async () => {
   const results = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results
     virtualize-at="200" .chunks=${chunks}
