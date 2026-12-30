@@ -995,11 +995,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       });
     }
     if (!text) return this.localize('close');
-    const { snippet, truncated } = truncateGraphemes(
-      text,
-      CLOSE_LABEL_GRAPHEME_LIMIT,
-      this.effectiveLocale
-    );
+    const { snippet, truncated } = text.length <= CLOSE_LABEL_GRAPHEME_LIMIT
+      ? { snippet: text, truncated: false }
+      : truncateGraphemes(text, CLOSE_LABEL_GRAPHEME_LIMIT, this.effectiveLocale);
     if (this.messageTextTruncated || truncated) {
       return this.localize('closeWithTruncatedContext', undefined, { snippet });
     }

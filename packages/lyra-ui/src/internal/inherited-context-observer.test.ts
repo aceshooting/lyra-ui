@@ -1,4 +1,5 @@
 import { aTimeout, expect, waitUntil } from '@open-wc/testing';
+import { bindInheritedContextForTest } from '../../test/lazy-runtime-bindings.js';
 import {
   beginInheritedContextUpdate,
   enrollDeferredInheritedHost,
@@ -10,6 +11,8 @@ import {
   recordInheritedLocaleRead,
 } from './inherited-context-observer.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
+
+bindInheritedContextForTest();
 
 // This module's ordinary reconnect/adoption/hostile-accessor/coalescing paths are already
 // exercised at length, indirectly, through every direction/locale-sensitive test in
@@ -908,6 +911,58 @@ describe('hostile realms, inert documents, rollback edges, and deferred enrollme
       }
     } finally {
       frame.remove();
+    }
+  });
+
+  it('skips getComputedStyle on unrelated slotchange while still rechecking when the host slot ancestry changes', async () => {
+    const shell = document.body.appendChild(document.createElement('div'));
+    const root = shell.attachShadow({ mode: 'open' });
+    const slotA = document.createElement('slot');
+    slotA.name = 'a';
+    const slotB = document.createElement('slot');
+    slotB.name = 'b';
+    const rtlWrap = document.createElement('div');
+    rtlWrap.dir = 'rtl';
+    const slotC = document.createElement('slot');
+    slotC.name = 'c';
+    rtlWrap.append(slotC);
+    root.append(slotA, slotB, rtlWrap);
+
+    const host = document.createElement('div') as unknown as TestHost;
+    host.slot = 'a';
+    let updates = 0;
+    host.requestUpdate = () => { updates += 1; };
+    shell.append(host);
+
+    const stop = observeInheritedContext(host);
+    recordInheritedDirectionRead(host, 'ltr');
+    await flushObserverDelivery();
+
+    const originalGcs = window.getComputedStyle;
+    let directionReads = 0;
+    window.getComputedStyle = ((target: Element, pseudo?: string | null) => {
+      if (target === host) directionReads += 1;
+      return originalGcs.call(window, target, pseudo);
+    }) as typeof window.getComputedStyle;
+    try {
+      // Mutating an unrelated sibling slot fires slotchange in `root`, but `host`'s ancestry is unchanged.
+      const sibling = document.createElement('span');
+      sibling.slot = 'b';
+      shell.append(sibling);
+      await flushObserverDelivery();
+      sibling.remove();
+      await flushObserverDelivery();
+      expect(directionReads, 'unrelated slotchange must not call getComputedStyle on unaffected slotted hosts').to.equal(0);
+      expect(updates).to.equal(0);
+
+      // Moving `host` itself into an RTL-wrapped slot changes its flattened ancestry and triggers an update.
+      host.slot = 'c';
+      await flushObserverDelivery();
+      expect(updates, 'moving the host into an RTL slot must still propagate direction').to.equal(1);
+    } finally {
+      window.getComputedStyle = originalGcs;
+      stop();
+      shell.remove();
     }
   });
 });

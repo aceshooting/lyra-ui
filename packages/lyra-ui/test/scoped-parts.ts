@@ -95,7 +95,7 @@ const SAMPLES: Record<string, Sample> = {
   'lr-pdf-viewer': { attrs: 'src="data:application/pdf,x" max-height="300px"', prepare: (el) => installFakeLoader(el as Parameters<typeof installFakeLoader>[0], fakeDocument(2)) },
   'lr-policy-summary': { props: { decisions: [{ id: 'a', category: 'permission', label: 'Search', state: 'deny', explanation: 'No', detail: 'Rule 1' }] } },
   'lr-provenance-panel': {},
-  'lr-retrieval-search': {},
+  'lr-retrieval-search': { attrs: 'loading', props: { filters: { kind: 'a' } } },
   'lr-spreadsheet-viewer': { props: { workbook: { sheets: [{ name: 'A', rows: [['a', 'b']] }, { name: 'B', rows: [['c']] }] } } },
   'lr-streaming-text': { attrs: 'content-mode="markdown"', props: { content: '**Hello**' } },
   'lr-streaming-text-core': { attrs: 'content-mode="markdown"', props: { content: '**Hello**' } },

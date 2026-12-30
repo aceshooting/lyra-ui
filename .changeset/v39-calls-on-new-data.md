@@ -11,4 +11,4 @@ Methods called right after new data, or before the first render, work on the new
 - `lr-color-picker`: `getFormattedValue()` returns the color of a `value` set just before.
 - `lr-video`: `seek()` right after a source change starts the new source at that time.
 - `lr-audio-waveform`: `play()` and `toggle()` start a player that was just added to the page. A server-rendered one starts once it has hydrated.
-- `lr-accordion`, `lr-tab-group`, `lr-carousel` and `lr-segmented`: `expandAll()`, `collapseAll()`, `show()`, the slide methods and `scrollToValue()` find items added just before. `lr-carousel` reports no `lr-slide-change` for a move before its first render.
+- `lr-accordion`, `lr-tab-group`, `lr-carousel` and `lr-segmented`: `expandAll()`, `collapseAll()`, `show()`, the slide methods and `scrollToValue()` find items added just before.

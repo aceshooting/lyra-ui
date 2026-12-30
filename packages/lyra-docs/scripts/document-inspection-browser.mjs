@@ -32,6 +32,7 @@ export async function runDocumentInspection(page, check, { createEditor, saveEdi
           element.strings = { [key]: 'Sample family', docxEditorCheckUnsupported: 'Cannot inspect {family}' };
         }, key);
         await host.getByRole('button', { name: 'Document checks', exact: true }).click();
+        await host.locator('[part="inspection-items"] li > p').first().waitFor();
         const messages = await host.locator('[part="inspection-items"] li > p').allTextContents();
         assert.ok(messages.includes('Cannot inspect Sample family'), JSON.stringify(messages));
         assert.match(await host.locator('[part="inspection-capabilities"]').textContent(), /Sample family/);

@@ -607,7 +607,11 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
           this.deactivateSubmenuOverlay();
           this.docPointer.unbind();
           this.presentationPositioned = true;
-          this.focusRoving(this.pendingFocus);
+          // While a containing dropdown's popup is still inert/hidden awaiting Floating UI,
+          // stage the roving stop from authored attributes only; `focusPositioned()` reconciles
+          // CSS visibility and moves real DOM focus once the popup is visible.
+          if (this.isAwaitingDropdownPlacement()) this.stageRovingStop(this.pendingFocus);
+          else this.focusRoving(this.pendingFocus);
         }
       } else {
         this.deactivateSubmenuOverlay();
@@ -1136,15 +1140,48 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     });
   }
 
+  /** Whether this menu is inside a dropdown whose popup has not finished initial placement yet. */
+  private isAwaitingDropdownPlacement(): boolean {
+    return this.dropdownContained && this.dropdownOwner?.resolvedPlacement === null;
+  }
+
+  /** Sets the provisional roving stop using authored attributes only (no computed-style reads or
+   *  focus moves while an owning dropdown popup is still inert/unpositioned). */
+  private stageRovingStop(which: MenuFocusTarget): void {
+    if (which === 'none' && (!this.drilldown.active || this.activeIndex !== -1)) return;
+    const items = which === 'last' ? [...this.items].reverse() : this.items;
+    const back = this.drilldown.backRow;
+    const item = items.find((candidate) => candidate !== back && this.isNavigable(candidate)) ?? back;
+    if (item) this.setActiveItem(item, false);
+  }
+
+  /** @internal Reconciles the roving stop against rendered visibility once an owning dropdown
+   *  popup is positioned and visible, then moves focus there when requested. */
+  focusPositioned(moveFocus: boolean): void {
+    if (!this.dropdownOpen) return;
+    const which = this.pendingFocus;
+    if (which === 'none' && (!this.drilldown.active || this.activeIndex !== -1)) return;
+    const states: RovingItemStates = new Map();
+    const items = which === 'last' ? [...this.items].reverse() : this.items;
+    const back = this.drilldown.backRow;
+    const item = items.find((candidate) => candidate !== back && this.canTakeStop(candidate, states)) ?? back;
+    if (item) this.setActiveItem(item, moveFocus && which !== 'none');
+    else {
+      this.activeIndex = -1;
+      this.applyRovingTabIndex();
+    }
+  }
+
   /** Moves the roving focus (and real DOM focus) to the first/last
    *  non-disabled item. A no-op when there are none. */
   private focusRoving(which: MenuFocusTarget): void {
     // Every level of a drilldown has a tab stop, also when it opens without focus.
     if (which === 'none' && (!this.drilldown.active || this.activeIndex !== -1)) return;
+    const states: RovingItemStates = new Map();
     const items = which === 'last' ? [...this.items].reverse() : this.items;
     const back = this.drilldown.backRow;
     // The back row is first in the list, but a level is entered for its own rows.
-    const item = items.find((candidate) => candidate !== back && this.canTakeStop(candidate)) ?? back;
+    const item = items.find((candidate) => candidate !== back && this.canTakeStop(candidate, states)) ?? back;
     if (item) this.setActiveItem(item, which !== 'none');
   }
 

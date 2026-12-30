@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { bindHydrationForTest } from '../../test/lazy-runtime-bindings.js';
 import { html as litHtml, LitElement, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
@@ -16,6 +17,8 @@ import {
 } from './lyra-element-hydration.js';
 import { getLyraLocale, setLyraLocale } from './localization-runtime.js';
 import { LyraElement } from './lyra-element.js';
+
+bindHydrationForTest();
 
 // Every case defines its own tag so the element is still undefined when the case first sees it.
 let sequence = 0;

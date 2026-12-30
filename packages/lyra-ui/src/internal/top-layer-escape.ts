@@ -62,7 +62,7 @@ function ensureTopLayerReset(element: HTMLElement): void {
   let sheet = resetSheets.get(ownerDocument);
   if (!sheet) {
     sheet = new Sheet();
-    sheet.replaceSync(topLayerReset.cssText);
+    sheet.replaceSync(topLayerReset);
     resetSheets.set(ownerDocument, sheet);
   }
   if (!root.adoptedStyleSheets.includes(sheet))

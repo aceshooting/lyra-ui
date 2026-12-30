@@ -1,6 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatFastPlainInteger } from '../../../internal/intl-number-fast.js';
 import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
@@ -1530,12 +1531,13 @@ export class LiteChartCanvasFast {
     const value = datumValue(geom, model, datasetIndex, next);
     const seriesLabel = normalizeLabel(model.seriesMeta(datasetIndex)?.label) ?? state.localize('chartSeriesLabel');
     const custom = value === undefined ? undefined : state.spokenText?.(datasetIndex, next, label, seriesLabel, value);
-    const integer = getNumberFormat(state.locale);
+    const formatInt = (n: number) =>
+      formatFastPlainInteger(state.locale, n) ?? getNumberFormat(state.locale).format(n);
     state.announce(custom
       ? state.localize('liteChartCustomMarkSummary', undefined, {
           content: custom,
-          index: integer.format(next - geom.startIndex + 1),
-          total: integer.format(count),
+          index: formatInt(next - geom.startIndex + 1),
+          total: formatInt(count),
         })
       : state.localize('liteChartBarLabel', undefined, {
           series: seriesLabel,

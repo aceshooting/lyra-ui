@@ -36,6 +36,17 @@ export interface EditorControllersHost {
   readonly performFileAction: (action: 'new' | 'open') => void;
 }
 
+type ToolbarModules = readonly [
+  typeof import('./editor-formatting.js'),
+  typeof import('./editor-tables.js'),
+  typeof import('./editor-images.js'),
+  typeof import('./editor-image-insertion.js'),
+];
+
+let cachedPanelsCtor: typeof import('./editor-document-panels.js').EditorDocumentPanels | null = null;
+let cachedSearchCtor: typeof import('./editor-search.js').EditorSearch | null = null;
+let cachedCommandsCtor: typeof import('./editor-commands.js').EditorCommands | null = null;
+
 /** Lazy controller loader and activation coordinator for `LyraDocxEditor`. */
 export class EditorControllers {
   search: EditorSearch | null = null;
@@ -47,7 +58,8 @@ export class EditorControllers {
   panels: EditorDocumentPanels | null = null;
   commands: EditorCommands | null = null;
 
-  private toolbarLoading: Promise<void> | null = null;
+  private toolbarModules: ToolbarModules | null = null;
+  private toolbarLoading: Promise<ToolbarModules> | null = null;
   private overlaysLoading: Promise<EditorOverlays> | null = null;
   private panelsLoading: Promise<EditorDocumentPanels> | null = null;
   private searchLoading: Promise<EditorSearch> | null = null;
@@ -132,25 +144,31 @@ export class EditorControllers {
     this.commands ??= this.makeCommands(ctors.EditorCommands);
   }
 
-  ensureToolbar(): Promise<void> {
-    if (this.formatting && this.tables && this.images && this.insertion && this.panels && this.search && this.commands) return Promise.resolve();
+  preloadToolbar(): Promise<ToolbarModules> {
+    if (this.toolbarModules) return Promise.resolve(this.toolbarModules);
     this.toolbarLoading ??= Promise.all([
       import('./editor-formatting.js'),
       import('./editor-tables.js'),
       import('./editor-images.js'),
       import('./editor-image-insertion.js'),
-      import('./editor-document-panels.js'),
-      import('./editor-search.js'),
-      import('./editor-commands.js'),
-    ]).then(([f, t, i, ins, p, s, c]) => {
-      this.formatting ??= this.makeFormatting(f.EditorFormatting);
-      this.tables ??= new t.EditorTables(this.tools);
-      this.makeImages(i.EditorImages, ins.EditorImageInsertion);
-      this.panels ??= new p.EditorDocumentPanels(this.tools);
-      this.search ??= this.makeSearch(s.EditorSearch);
-      this.commands ??= this.makeCommands(c.EditorCommands);
+    ]).then((mods) => {
+      this.toolbarModules = mods;
+      return mods;
     }).finally(() => { this.toolbarLoading = null; });
     return this.toolbarLoading;
+  }
+
+  attachToolbar(mods: ToolbarModules | null = this.toolbarModules): void {
+    if (!mods || (this.formatting && this.tables && this.images && this.insertion)) return;
+    const [f, t, i, ins] = mods;
+    this.formatting ??= this.makeFormatting(f.EditorFormatting);
+    this.tables ??= new t.EditorTables(this.tools);
+    this.makeImages(i.EditorImages, ins.EditorImageInsertion);
+  }
+
+  ensureToolbar(attach = true): Promise<void> {
+    if (this.formatting && this.tables && this.images && this.insertion) return Promise.resolve();
+    return this.preloadToolbar().then(mods => { if (attach) this.attachToolbar(mods); });
   }
 
   ensureOverlays(): Promise<EditorOverlays> {
@@ -162,22 +180,31 @@ export class EditorControllers {
 
   ensurePanels(): Promise<EditorDocumentPanels> {
     if (this.panels) return Promise.resolve(this.panels);
-    this.panelsLoading ??= import('./editor-document-panels.js').then(({ EditorDocumentPanels }) =>
-      this.panels ??= new EditorDocumentPanels(this.tools)).finally(() => { this.panelsLoading = null; });
+    if (cachedPanelsCtor) return Promise.resolve(this.panels = new cachedPanelsCtor(this.tools));
+    this.panelsLoading ??= import('./editor-document-panels.js').then(({ EditorDocumentPanels }) => {
+      cachedPanelsCtor = EditorDocumentPanels;
+      return this.panels ??= new EditorDocumentPanels(this.tools);
+    }).finally(() => { this.panelsLoading = null; });
     return this.panelsLoading;
   }
 
   ensureSearch(): Promise<EditorSearch> {
     if (this.search) return Promise.resolve(this.search);
-    this.searchLoading ??= import('./editor-search.js').then(({ EditorSearch }) =>
-      this.search ??= this.makeSearch(EditorSearch)).finally(() => { this.searchLoading = null; });
+    if (cachedSearchCtor) return Promise.resolve(this.search = this.makeSearch(cachedSearchCtor));
+    this.searchLoading ??= import('./editor-search.js').then(({ EditorSearch }) => {
+      cachedSearchCtor = EditorSearch;
+      return this.search ??= this.makeSearch(EditorSearch);
+    }).finally(() => { this.searchLoading = null; });
     return this.searchLoading;
   }
 
   ensureCommands(): Promise<EditorCommands> {
     if (this.commands) return Promise.resolve(this.commands);
-    this.commandsLoading ??= import('./editor-commands.js').then(({ EditorCommands }) =>
-      this.commands ??= this.makeCommands(EditorCommands)).finally(() => { this.commandsLoading = null; });
+    if (cachedCommandsCtor) return Promise.resolve(this.commands = this.makeCommands(cachedCommandsCtor));
+    this.commandsLoading ??= import('./editor-commands.js').then(({ EditorCommands }) => {
+      cachedCommandsCtor = EditorCommands;
+      return this.commands ??= this.makeCommands(EditorCommands);
+    }).finally(() => { this.commandsLoading = null; });
     return this.commandsLoading;
   }
 
@@ -289,6 +316,10 @@ export class EditorControllers {
   }
 
   showDocumentPanel(panel: DocxDocumentPanelKind, original?: CommandIntent): void {
+    if (!this.panels && cachedPanelsCtor && panel !== 'review' &&
+        this.ensurePanels === EditorControllers.prototype.ensurePanels) {
+      this.panels = new cachedPanelsCtor(this.tools);
+    }
     if (this.panels) { this.panels.showDocumentPanel(panel, original); return; }
     if (!this.tools.canNavigate()) { original?.lease?.release(); return; }
     const doc = this.tools.doc;
@@ -301,14 +332,16 @@ export class EditorControllers {
       const snapshot = owner?.snapshot();
       intent = { session: owner, revision: snapshot?.revision ?? null,
         selectionVersion: snapshot?.selection.version ?? 0, lease: retained?.ok ? retained.value : null };
-    } else if (panel !== 'review') { intent?.lease?.release(); intent = undefined; }
+    } else if (panel !== 'review') { this.pendingReviewPointer = false; intent?.lease?.release(); intent = undefined; }
     this.pendingPanelIntent?.lease?.release();
     this.pendingPanelIntent = intent ?? null;
     const generation = ++this.pendingPanelGen;
+    const focus = this.tools.beginFocusReturn('cancelDocumentPanelFocus');
     const controls = panel === 'review' ? loadDocumentControls('input', 'textarea') : Promise.resolve([]);
     void Promise.all([this.ensurePanels(), controls]).then(([panels, loaded]) => {
       if (this.pendingPanelIntent === intent) this.pendingPanelIntent = null;
       if (!loaded.every(Boolean) || generation !== this.pendingPanelGen || !doc.commandOwnerCurrent(owner, sequence)) {
+        focus.cancel();
         // The press that asked for a panel that did not open must not count for a later one.
         if (!loaded.every(Boolean) && generation === this.pendingPanelGen) {
           this.pendingReviewPointer = false;
@@ -320,8 +353,9 @@ export class EditorControllers {
         panels.reviewOpenedByPointer = true;
         this.pendingReviewPointer = false;
       }
-      panels.showDocumentPanel(panel, intent);
+      panels.showDocumentPanel(panel, intent, focus);
     }, () => {
+      focus.cancel();
       if (this.pendingPanelIntent === intent) this.pendingPanelIntent = null;
       if (generation === this.pendingPanelGen) {
         this.pendingReviewPointer = false;

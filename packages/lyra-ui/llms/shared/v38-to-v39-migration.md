@@ -76,8 +76,8 @@ dialog.addEventListener('lr-close-request', (event) => {
 });
 ```
 
-A guard without a condition on the source needs one more check. Otherwise it also stops your own `close()`, and buttons
-with `data-dialog="close"` or `data-drawer="close"`, which did not ask before (reason `'close-action'`):
+If your `lr-request-close` guard blocked all user dismissals, check the reason when you move it. Otherwise it
+also stops your own `close()` and buttons with `data-dialog="close"` or `data-drawer="close"` (reason `'close-action'`).
 
 ```ts
 // Before
@@ -98,6 +98,10 @@ On `lr-dialog`, `lr-drawer` and `lr-sheet`, `'keyboard'` is now `'escape'` and `
 `hide()` and `open = false` ask too, with the reason `'api'`, or the text that you pass to `close()`. The check above lets
 these pass, unless you call `close()` with one of its four names.
 
+On a dialog, drawer or sheet, a v38 `lr-hide` guard also covered programmatic closes. Move that veto to
+`lr-close-request` without adding the `byUser` check. If both `lr-request-close` and `lr-hide` kept a dialog
+open while saving, one `if (saving) event.preventDefault()` in the new listener covers both.
+
 On the three tool dialogs, move the listener to `lr-close-request` and read `detail.reason` in place of
 `detail.source`. Their dismissal reason values are the same as in v38. `LyraSheetCloseSource` now accepts any text,
 so give a table of sheet reasons a fallback.
@@ -110,7 +114,7 @@ null on the others.
 | You veto | Before | After |
 | --- | --- | --- |
 | Closing a sheet, dialog, drawer or tool dialog | `lr-request-close` | `lr-close-request` |
-| Closing `lr-lightbox`, `lr-alert` or `lr-toast-item` | `lr-hide` | `lr-close-request` |
+| Closing a sheet, dialog, drawer, `lr-lightbox`, `lr-alert` or `lr-toast-item` | `lr-hide` | `lr-close-request` |
 | Ending a tour | `lr-tour-end-request` | `lr-close-request` |
 | `lr-checkbox`, `lr-checkbox-group`, `lr-switch`, `lr-toggle`, `lr-toggle-group` or `lr-chip` | `lr-<name>-toggle-request` | `lr-change-request` |
 | `lr-radio` or `lr-radio-button` | `lr-radio-select-request` | `lr-change-request` |
@@ -811,6 +815,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   }
   ```
 
+- **To skip the entrance animation** that v38 sometimes cut short, set `without-animation` on `lr-chart`, its typed
+  variants such as `lr-bar-chart`, or `lr-histogram` with the Chart.js renderer.
 - **`preparedData` of `lr-chart`** and the typed charts: while the code for new data loads, the CSV has no rows of the old data
   and `exportData('png')` returns `''`. Export the old chart before you assign, and handle a rejected `snapshotPng()`.
 - **Arrow keys on a canvas `lr-lite-chart`.** With several series, ArrowUp and ArrowDown now move between the series

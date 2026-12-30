@@ -24,7 +24,6 @@ import {
 import { PPT_EXTENSIONS, PPT_MIME_TYPE, PPTX_EXTENSIONS, PPTX_MIME_TYPE } from './ppt-format.js';
 import { hasCfbfMagic, hasFormatHint } from '../../../internal/file-signatures.js';
 import { styles } from './pptx-viewer.styles.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import type { ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import type { AnchorResultDetail, LyraAnchor, LyraAnchorKind, TextSelectDetail } from '../../../internal/document-anchors.js';
@@ -555,8 +554,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if ((changed.has('zoom') || changed.has('fit')) && this.viewer) {
       this.scheduleAfterUpdate(() => { void this.applyView(); }, 'view');
     }
-    const locale = this.effectiveLocale;
-    if (this.deckSearch.changeLocale(locale)) {
+    if (this.deckSearch.query !== '' && this.deckSearch.changeLocale(this.effectiveLocale)) {
       this.scheduleAfterUpdate(() => { void this.search(this.deckSearch.query); }, 'search');
     }
     if (this.isConnected) {
@@ -1159,10 +1157,9 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.emit('lr-slide-change', { index, count: pageCount });
     if (!this.isConnected || !this.currentViewer() || this.page !== page || !shown()) return;
     // The visible "Slide X of Y" text is not live; speak each accepted transition like pdf-viewer's page.
-    const numberFormat = getNumberFormat(this.effectiveLocale);
     this.sourceHost.announcements.announce(this.localize('pptxViewerSlideOf', undefined, {
-      current: numberFormat.format(page),
-      total: numberFormat.format(pageCount),
+      current: this.formatLocaleNumber(page),
+      total: this.formatLocaleNumber(pageCount),
     }));
   }
 
@@ -1365,8 +1362,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       <div part="nav" ?hidden=${this.opening || this.slideCount <= 1}>
         ${renderViewerPagerButton('previous', this.localize('pptxViewerPreviousSlide'), this.currentSlideIndex <= 0, () => void this.goToSlide(this.currentSlideIndex - 1))}
         <span part="slide-count">${this.localize('pptxViewerSlideOf', undefined, {
-          current: getNumberFormat(this.effectiveLocale).format(this.currentSlideIndex + 1),
-          total: getNumberFormat(this.effectiveLocale).format(this.slideCount),
+          current: this.formatLocaleNumber(this.currentSlideIndex + 1),
+          total: this.formatLocaleNumber(this.slideCount),
         })}</span>
         ${renderViewerPagerButton('next', this.localize('pptxViewerNextSlide'), this.currentSlideIndex >= this.slideCount - 1, () => void this.goToSlide(this.currentSlideIndex + 1))}
       </div>

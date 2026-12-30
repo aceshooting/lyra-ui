@@ -2,6 +2,7 @@ import { svg, nothing } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatFastPlainInteger } from '../../../internal/intl-number-fast.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
 import { finiteRange } from '../../../internal/numbers.js';
@@ -28,7 +29,9 @@ function formatScatterTick(value: number, locale: string): string {
   if (Number.isFinite(value) && value !== 0 && Math.abs(value) < 5e-7) {
     return formatChartValue(value, locale, undefined, 6);
   }
-  return getNumberFormat(locale, { maximumFractionDigits: 6 }).format(Number(value.toFixed(6)));
+  const rounded = Number(value.toFixed(6));
+  return formatFastPlainInteger(locale, rounded) ??
+    getNumberFormat(locale, { maximumFractionDigits: 6 }).format(rounded);
 }
 
 /** Builds a clean linear or logarithmic numeric axis domain for scatter plots. */
@@ -261,7 +264,9 @@ export function renderScatterPlot(
 
   const markIndexes = suppressMarks ? undefined : model.markIndexMap();
   const activeMarkIndex = suppressMarks ? -1 : plot.normalizedMarkIndex();
-  const numberFormat = getNumberFormat(model.view.locale());
+  const locale = model.view.locale();
+  let numberFormat: Intl.NumberFormat | undefined;
+  const getScatterNumberFormat = () => (numberFormat ??= getNumberFormat(locale));
   const hitPoints: LineHitPoint[] = [];
   plot.renderedPrepared = model.prepared;
   plot.lineHitPoints = hitPoints;
@@ -316,7 +321,7 @@ export function renderScatterPlot(
       const titleText = customText ?? model.view.localize('liteChartBarLabel', undefined, {
         series: normalizeLabel(series.label) ?? model.view.localize('chartSeriesLabel'),
         label,
-        value: formatChartValue(point.y, model.view.locale(), numberFormat),
+        value: formatChartValue(point.y, locale, getScatterNumberFormat),
       });
       const markIndex = markIndexes!.get(`${di}:${i}`)!;
       const selected = selectedIndices.has(i);

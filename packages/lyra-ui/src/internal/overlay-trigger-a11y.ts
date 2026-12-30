@@ -33,7 +33,19 @@ export function supportsTriggerExpansion(element: HTMLElement): boolean {
   );
 }
 
-const POPOVER_TRIGGER_ATTRIBUTES = ['role', 'tabindex', 'disabled', 'href', 'type'];
+const POPOVER_TRIGGER_ATTRIBUTES = [
+  'aria-disabled',
+  'aria-hidden',
+  'class',
+  'disabled',
+  'hidden',
+  'href',
+  'inert',
+  'role',
+  'style',
+  'tabindex',
+  'type',
+];
 
 const TOOLTIP_TRIGGER_ATTRIBUTES = [
   'aria-disabled',
@@ -61,6 +73,9 @@ export class OverlayTriggerObserver {
   private upgrades?: CustomElementUpgradeObserver;
   private cachedTrigger?: HTMLElement;
   private cachedAccessibleTrigger: HTMLElement | null = null;
+  private observedTrigger: HTMLElement | null = null;
+  private observedTriggerShadowRoot: ShadowRoot | null = null;
+  private observedControl: HTMLElement | null = null;
   private cacheValid = false;
 
   constructor(
@@ -79,9 +94,16 @@ export class OverlayTriggerObserver {
       this.invalidateCache();
       return null;
     }
+    if (this.observer && this.observer.takeRecords().length > 0) {
+      this.invalidateCache();
+      queueMicrotask(() => {
+        if (this.host.isConnected) this.onChange();
+      });
+    }
     if (
       this.cacheValid &&
       this.cachedTrigger === trigger &&
+      this.observedTriggerShadowRoot === shadowRootOf(trigger) &&
       this.cachedAccessibleTrigger !== null &&
       isConnectedOf(this.cachedAccessibleTrigger)
     ) {
@@ -98,11 +120,29 @@ export class OverlayTriggerObserver {
     this.cacheValid = false;
     this.cachedTrigger = undefined;
     this.cachedAccessibleTrigger = null;
+    this.observedTrigger = null;
+    this.observedTriggerShadowRoot = null;
+    this.observedControl = null;
   }
 
   observe(trigger: HTMLElement | null, control: HTMLElement | null): void {
+    const triggerShadowRoot = trigger ? shadowRootOf(trigger) : null;
+    if (
+      this.cacheValid &&
+      this.observer !== undefined &&
+      trigger !== null &&
+      this.observedTrigger === trigger &&
+      this.observedTriggerShadowRoot === triggerShadowRoot &&
+      this.observedControl === control &&
+      this.host.isConnected
+    ) {
+      return;
+    }
     this.observer?.disconnect();
     this.cacheValid = false;
+    this.observedTrigger = null;
+    this.observedTriggerShadowRoot = null;
+    this.observedControl = null;
     if (!trigger || !this.host.isConnected) {
       this.upgrades?.disconnect();
       return;
@@ -145,6 +185,9 @@ export class OverlayTriggerObserver {
         if (node === trigger) break;
       }
     }
+    this.observedTrigger = trigger;
+    this.observedTriggerShadowRoot = triggerShadowRoot;
+    this.observedControl = control;
     if (this.cachedTrigger === trigger) this.cacheValid = true;
   }
 

@@ -17,7 +17,8 @@ import type {
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { finiteCount } from '../../../internal/numbers.js';
+import { formatPlainInteger } from '../../../internal/intl-cache.js';
+import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { styles } from './select.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -1085,6 +1086,11 @@ export class LyraSelect<
     this.life.updated(changed);
   }
 
+  protected override formatLocaleNumber(value: number, options?: Intl.NumberFormatOptions): string {
+    if (options === undefined) return formatPlainInteger(this.effectiveLocale, finiteNumber(value, 0) + 0);
+    return super.formatLocaleNumber(value, options);
+  }
+
   /** @internal */
   protected get popupController() { return this.life.popupController; }
   private get typeBuffer() { return this.sel.typeBuffer; }
@@ -1163,7 +1169,7 @@ export class LyraSelect<
 
   override render(): TemplateResult {
     return renderSelectTemplate(this, this.sel, this.life, {
-      effectiveLocale: this.effectiveLocale,
+      formatLocaleNumber: (value) => this.formatLocaleNumber(value),
       activeIndex: this.activeIndex,
       listboxHidden: this.listboxHidden,
       listboxRendered: this.listboxRendered,

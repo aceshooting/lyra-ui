@@ -1,5 +1,9 @@
 import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from '../../../internal/ooxml-part-guard.js';
-import { assertZipArchiveMetadataWithinLimits, type ZipArchiveMetadata } from '../../../internal/zip-resource-guard.js';
+import {
+  assertZipArchiveMetadataWithinLimits,
+  type VerifiedZipEntry,
+  type ZipArchiveMetadata,
+} from '../../../internal/zip-resource-guard.js';
 
 /** Default ceiling on ZIP entries in a PPTX archive. */
 export const PPTX_ARCHIVE_ENTRY_LIMIT = 4_000;
@@ -20,6 +24,7 @@ export interface PptxResourceGuardOptions {
   maxUncompressedBytes?: number;
   maxXmlNodes?: number;
   signal?: AbortSignal;
+  verifiedEntries?: readonly VerifiedZipEntry[];
 }
 
 /** Checks ZIP entry count, measured expansion and XML-node complexity before the PPTX renderer opens an archive. */
@@ -32,7 +37,8 @@ export function assertPptxArchiveWithinLimits(
       description: 'PPTX',
       maxEntries: options.maxEntries ?? PPTX_ARCHIVE_ENTRY_LIMIT,
       maxUncompressedBytes: options.maxUncompressedBytes ?? PPTX_ARCHIVE_EXPANSION_LIMIT,
-      signal: options.signal,
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.verifiedEntries ? { verifiedEntries: options.verifiedEntries } : {}),
     },
     partName: /\.(?:xml|rels)$/i,
     isPartType: (type) => PPTX_XML_PART_TYPES.has(type),
@@ -44,7 +50,27 @@ export function assertPptxArchiveWithinLimits(
 export const PPTX_METAFILE_PART = /^ppt\/media\/.+\.(?:emf|wmf)$/i;
 
 /** The entries of a checked archive when it holds metafile pictures, otherwise `null`. */
-export function pptxMetafileEntries(source: ArrayBuffer): ZipArchiveMetadata | null {
+export function pptxMetafileEntries(
+  source: ArrayBuffer,
+  verifiedEntries?: readonly VerifiedZipEntry[],
+): ZipArchiveMetadata | null {
+  if (verifiedEntries) {
+    if (!verifiedEntries.some(({ name }) => PPTX_METAFILE_PART.test(name))) return null;
+    let totalUncompressedBytes = 0;
+    const entries = verifiedEntries.map((entry) => {
+      totalUncompressedBytes += entry.uncompressedBytes;
+      return Object.freeze({
+        name: entry.name,
+        dir: entry.name.endsWith('/'),
+        compressedBytes: entry.compressedBytes,
+        uncompressedBytes: entry.uncompressedBytes,
+      });
+    });
+    return Object.freeze({
+      entries: Object.freeze(entries),
+      totalUncompressedBytes,
+    });
+  }
   const archive = assertZipArchiveMetadataWithinLimits(source, {
     description: 'PPTX', maxEntries: PPTX_ARCHIVE_ENTRY_LIMIT, maxUncompressedBytes: PPTX_ARCHIVE_EXPANSION_LIMIT,
   });

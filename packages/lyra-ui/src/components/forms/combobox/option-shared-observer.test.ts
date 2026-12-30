@@ -170,5 +170,33 @@ for (const kind of ['select', 'combobox'] as const) {
         frame.remove();
       }
     });
+
+    it('batches shared observer takeRecords during catalog scans while keeping synchronous reads current', async () => {
+      const field = await fixture<LyraSelect | LyraCombobox>(markup(kind, 120));
+      await settle(field);
+      const nativeTake = MutationObserver.prototype.takeRecords;
+      let takeRecordsCalls = 0;
+      MutationObserver.prototype.takeRecords = function () {
+        takeRecordsCalls += 1;
+        return nativeTake.call(this);
+      };
+      try {
+        field.open = true;
+        await field.updateComplete;
+        if (kind === 'combobox') {
+          const input = field.shadowRoot!.querySelector('input')!;
+          input.value = 'Option 5';
+          input.dispatchEvent(new InputEvent('input', { data: '5', inputType: 'insertText', bubbles: true, composed: true }));
+          await field.updateComplete;
+        }
+        expect(takeRecordsCalls, 'catalog scan flushes the shared observer once per batch, not once per option').to.be.lessThan(20);
+      } finally {
+        MutationObserver.prototype.takeRecords = nativeTake;
+      }
+      // Synchronous mutations outside a batch still surface immediately on label read.
+      const first = field.querySelector<LyraOption>('lr-option')!;
+      first.firstChild!.nodeValue = 'Freshly edited';
+      expect(first.label).to.equal('Freshly edited');
+    });
   });
 }

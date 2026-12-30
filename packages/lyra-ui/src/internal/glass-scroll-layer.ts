@@ -63,6 +63,9 @@ export class GlassScrollLayer implements ReactiveController {
         this.#detachActiveTracking();
         return;
       }
+      // A solid surface already watches `lr-style-change` and ancestor `data-lr-surface` scopes,
+      // so repeated host updates need not schedule another layout pass while it stays solid.
+      if (this.#releaseSolid) return;
       this.#scheduleMeasure();
       return;
     }
@@ -99,6 +102,9 @@ export class GlassScrollLayer implements ReactiveController {
   #followSolid(view: Window & typeof globalThis): void {
     if (this.#releaseSolid) return;
     this.#detachActiveTracking();
+    // Capture ancestor/surface attributes before registering listeners so any mutation triggered
+    // during listener setup or module loading still forces a follow-up measurement.
+    const snapshot = subscribe ? undefined : this.#surfaceScopeState();
     view.addEventListener('lr-style-change', this.#handleStyleChange);
     const releases = [() => view.removeEventListener('lr-style-change', this.#handleStyleChange)];
     const followScopes = (): void => {
@@ -119,8 +125,17 @@ export class GlassScrollLayer implements ReactiveController {
     else {
       const start = (): void => {
         if (!waiting.delete(start)) return;
-        // A scope may have changed while the code loaded.
-        this.#scheduleMeasure();
+        // Re-measure only if the ancestor chain or its surface/style/class attributes changed while
+        // the observer module loaded (`lr-style-change` is already subscribed above).
+        const current = this.#surfaceScopeState();
+        if (
+          !snapshot ||
+          current.attrs !== snapshot.attrs ||
+          current.nodes.length !== snapshot.nodes.length ||
+          current.nodes.some((node, index) => node !== snapshot.nodes[index])
+        ) {
+          this.#scheduleMeasure();
+        }
         followScopes();
       };
       waiting.add(start);
@@ -131,6 +146,18 @@ export class GlassScrollLayer implements ReactiveController {
       this.#releaseSolid = undefined;
       for (const release of releases) release();
     };
+  }
+
+  #surfaceScopeState(): { readonly nodes: Element[]; readonly attrs: string } {
+    const nodes: Element[] = [];
+    let attrs = '';
+    const record = (node: Element): void => {
+      nodes.push(node);
+      attrs += `${node.getAttribute('data-lr-surface') ?? ''}\0${node.getAttribute('style') ?? ''}\0${node.getAttribute('class') ?? ''}\n`;
+    };
+    if (this.#surface) record(this.#surface);
+    for (let node: Element | null = this.#host; node; node = flattenedParentElement(node)) record(node);
+    return { nodes, attrs };
   }
 
   #observe(surface: HTMLElement, view: Window & typeof globalThis): void {

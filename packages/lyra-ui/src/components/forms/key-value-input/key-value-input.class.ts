@@ -329,7 +329,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
   private readonly labelId = 'kv-label';
   private readonly supportingId = 'kv';
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly hostDescription = new HostDescriptionController(this, () => this.baseEl ?? null);
 
@@ -1146,21 +1146,27 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
 
     const isMasked = row.secret && !this.revealedIds.has(row.id);
     const isRevealed = row.secret && this.revealedIds.has(row.id);
-    const secretLabel = isMasked
-      ? trimmedKey
-        ? this.localize('keyValueInputShowValueForKey', undefined, { key: trimmedKey })
-        : this.localize('keyValueInputShowValue')
-      : trimmedKey
-        ? this.localize('keyValueInputHideValueForKey', undefined, { key: trimmedKey })
-        : this.localize('keyValueInputHideValue');
+    const secretLabel = this.allowSecret
+      ? isMasked
+        ? trimmedKey
+          ? this.localize('keyValueInputShowValueForKey', undefined, { key: trimmedKey })
+          : this.localize('keyValueInputShowValue')
+        : trimmedKey
+          ? this.localize('keyValueInputHideValueForKey', undefined, { key: trimmedKey })
+          : this.localize('keyValueInputHideValue')
+      : '';
     const secretDisabled = disabled || (!row.secret && rowReadonly);
 
-    const moveUpLabel = trimmedKey
-      ? this.localize('keyValueInputMoveUpKey', undefined, { key: trimmedKey })
-      : this.localize('moveUp');
-    const moveDownLabel = trimmedKey
-      ? this.localize('keyValueInputMoveDownKey', undefined, { key: trimmedKey })
-      : this.localize('moveDown');
+    const moveUpLabel = this.reorderable
+      ? trimmedKey
+        ? this.localize('keyValueInputMoveUpKey', undefined, { key: trimmedKey })
+        : this.localize('moveUp')
+      : '';
+    const moveDownLabel = this.reorderable
+      ? trimmedKey
+        ? this.localize('keyValueInputMoveDownKey', undefined, { key: trimmedKey })
+        : this.localize('moveDown')
+      : '';
     const removeLabel = trimmedKey
       ? this.localize('removeWithContext', undefined, { label: trimmedKey })
       : this.localize('remove');

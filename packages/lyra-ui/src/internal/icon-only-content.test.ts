@@ -206,7 +206,7 @@ it('counts what a forwarded slot shows', async () => {
   const wrapper = await fixture<HTMLElement>(html`<div></div>`);
   wrapper.attachShadow({ mode: 'open' }).innerHTML = '<b><slot></slot></b><b><slot><i></i></slot></b>';
   const [host, fallback] = [...wrapper.shadowRoot!.children];
-  const verdicts = (): boolean[] => [host!, fallback!].map(hasIconOnlyDefaultContent);
+  const verdicts = (): boolean[] => [host!, fallback!].map((element) => hasIconOnlyDefaultContent(element));
   expect(verdicts(), 'nothing forwarded, a fallback icon').to.deep.equal([false, true]);
   for (const [content, expected] of [['<i></i>', true], ['Save', false], ['<i></i> Save', false], ['<i></i><i></i>', false]] as const) {
     wrapper.innerHTML = content;

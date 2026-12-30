@@ -614,7 +614,8 @@ it('rebinds its observer, animation frame, and timers to the adopted owner realm
     if (handle !== undefined) clearedTimers.push(handle);
   }) as typeof frameWindow.clearTimeout;
 
-  const el = (await fixture(html`<lr-toast-item duration="1000">Upload complete</lr-toast-item>`)) as LyraToastItem;
+  // A message longer than the close-label grapheme limit engages the base locale observer alongside the message observer.
+  const el = (await fixture(html`<lr-toast-item duration="1000">Upload complete for the quarterly financial report</lr-toast-item>`)) as LyraToastItem;
   el.remove();
   el.removeAttribute('data-visible');
   try {

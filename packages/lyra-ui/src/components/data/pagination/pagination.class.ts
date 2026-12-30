@@ -400,6 +400,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  and renders against English, so a hydrating first render keeps that baseline and the browser
    *  locale applies from the following update. */
   @state() private browserNumberLocale = false;
+  private rendersLocalizedNumberField = false;
   @query('[part="page-input"]') private pageInput?: HTMLInputElement;
   private readonly internals = attachInternalsSafely(this);
   private initialized = false;
@@ -671,7 +672,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // Only the page-jump field composes a child element (the localized number field).
-    if (!this.stepsOnly && (this.indeterminate || this.format === 'compact')) ensureLazyChildren(this, 'pagination', true);
+    if (this.rendersLocalizedNumberField) ensureLazyChildren(this, 'pagination', true);
     const step = this.focusedStep;
     this.focusedStep = null;
     if (!changed.has('page')) return;
@@ -982,7 +983,9 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     // The localized field keeps its own error text so its inner input is invalid and described by
     // it; that copy stays visually hidden (see the styles) behind the shared page-error message.
     const browserDocument = this.browserNumberLocale ? this.ownerDocument : undefined;
-    const pageField = needsLocalizedNumberField(this.effectiveLocale, browserDocument)
+    const localized = needsLocalizedNumberField(this.effectiveLocale, browserDocument);
+    this.rendersLocalizedNumberField = localized;
+    const pageField = localized
       ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent}
           @lr-change-request=${stopChildEvent} @lr-invalid=${stopChildEvent} @beforeinput=${stopChildEvent} part="page-input" .strings=${this.strings}
           style=${styleMap({ '--_lr-pagination-page-width': `${digits}ch` })}
@@ -1027,6 +1030,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }
 
   override render(): TemplateResult | typeof nothing {
+    this.rendersLocalizedNumberField = false;
     if ((this.withoutSinglePage || this.hideSinglePage) && !this.indeterminate && this.calculatedTotalPages <= 1) return nothing;
     const authoredLabel = hostAriaLabel(this) ?? this.label;
     const navigationLabel = authoredLabel === '' ? '' : normalizeLabel(authoredLabel) ?? this.localize('paginationLabel');

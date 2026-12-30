@@ -189,6 +189,8 @@ export interface GridHost<Row> extends LyraElement<LyraDataGridEventMap<Row>> {
   readonly loading: boolean;
   readonly errorHeading?: string;
   readonly errorDescription: string;
+  readonly editable: boolean;
+  readonly cellSelection: boolean;
   readonly editingCell: DataGridCellAddress | null;
   readonly expandedKeys: readonly DataGridKey[];
   readonly selectedRowKeys: readonly DataGridKey[];

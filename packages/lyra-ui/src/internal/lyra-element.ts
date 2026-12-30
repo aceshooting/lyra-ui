@@ -1,4 +1,4 @@
-import { activeFocusFromHost, focusMovedFrom, hasOwnAutofocusAccessor } from './active-element.js';
+import { activeElementIn, activeFocusFromHost, focusMovedFrom, hasOwnAutofocusAccessor } from './active-element.js';
 import {
   LitElement,
   type CSSResultGroup,
@@ -30,6 +30,7 @@ import {
   recordLyraOwnerDocumentConnection,
   resolveLyraDirection,
   resolveLyraLocaleWithHostOverride,
+  resolveLyraServerLocale,
   resolveLyraStringWithLocale,
   resolveLyraLocale,
   snapshotLyraLocaleStrings,
@@ -37,6 +38,7 @@ import {
   textOnlyDefault,
   trustedLyraDefaultStrings,
 } from './localization-runtime.js';
+import { peekLyraDirection } from './localization-runtime-core.js';
 import {
   enrollDeferredLocaleHost,
   hasLocaleOverride,
@@ -55,9 +57,21 @@ import {
 } from './lyra-element-chunk-fallback.js';
 import type { HeldServerControls } from './server-control-edits.js';
 import type { CrossDocumentStyleHost } from './lyra-cross-document-styles.js';
-import type { HydratingUpdateContext, HydrationHost, PendingServerDataWrite } from './lyra-element-hydration.js';
+import type { HydratingUpdateContext, HydrationHost, HydrationRuntimeHelpers, PendingServerDataWrite } from './lyra-element-hydration.js';
+import type { InheritedContextHelpers } from './inherited-context-observer.js';
 import { endPreUpdateWindow, guardPreUpdateWrite, RepeatedWrite } from './early-property-writes.js';
-import { ownerView } from './composed-tree.js';
+import { assignedSlotOf, domParentElement, flattenedParentElement, ownerView } from './composed-tree.js';
+import { nodeContainsSlot } from './dom-guards.js';
+import {
+  attributeOf,
+  containsOf,
+  getRootNodeOf,
+  isConnectedOf,
+  ownerDocumentOf,
+  parentElementOf,
+  safeNodeType,
+  shadowRootOf,
+} from './safe-dom-read.js';
 import { WeakList } from './weak-list.js';
 import type { LyraLocaleStrings } from './localization.js';
 import type { InstanceListener, LyraEmitArgs, LyraEmitOptions, LyraEmittedEvent, LyraEventMap } from './lyra-element-event-types.js';
@@ -268,10 +282,34 @@ function drainPendingInheritedHosts(mod: InheritedContextModule): void {
   }
 }
 
+const inheritedContextHelpers: InheritedContextHelpers = [
+  invalidateLyraLocaleCache,
+  peekLyraLocale,
+  peekLyraDirection,
+  resolveLyraDirection,
+  resolveLyraLocale,
+  resolveLyraLocaleWithHostOverride,
+  assignedSlotOf,
+  domParentElement,
+  flattenedParentElement,
+  ownerView,
+  nodeContainsSlot,
+  containsOf,
+  attributeOf,
+  getRootNodeOf,
+  isConnectedOf,
+  ownerDocumentOf,
+  parentElementOf,
+  safeNodeType,
+  shadowRootOf,
+  requestContextUpdate,
+];
+
 const loadInheritedObserver = /* @__PURE__ */ loadWhileNeeded(
   () => import('./inherited-context-observer.js'),
   () => pendingInheritedHosts.items().length > 0,
   (mod) => {
+    mod.bindInheritedContextHelpers(inheritedContextHelpers);
     inheritedObserverMod = mod;
     drainPendingInheritedHosts(mod);
   },
@@ -304,9 +342,21 @@ function takeHydrationBuffer(host: LyraElement<any>): PendingHydration | undefin
   return pending;
 }
 
+const hydrationHelpers: HydrationRuntimeHelpers = [
+  activeElementIn,
+  requestContextUpdate,
+  DEV_DIAGNOSTICS,
+  devWarnOnce,
+  resolveLyraServerLocale,
+  discardServerMarkup,
+  drainHydrationSeeds,
+  hasHydratedLitAncestor,
+];
+
 function loadHydrationRecovery(): Promise<HydrationModule | undefined> {
   return (hydrationLoad ??= import('./lyra-element-hydration.js').then(
     (mod) => {
+      mod.bindHydrationHelpers(hydrationHelpers);
       hydrationMod = mod;
       return mod;
     },

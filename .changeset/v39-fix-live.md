@@ -25,7 +25,7 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - The JSON file store of the server starter writes files that only its own user can read.
 - `<lr-live-chat>` saves the repairs the canvas makes to a replayed or `legacy` dashboard.
 - `<lr-live-chat>`: a refreshed history list keeps the focus on its conversation. After a delete, focus goes to the conversation that takes its place.
-- `<lr-live-chat>`: when a tool result has more than 200 rows or 32 columns, a note under the table says how much is shown, a cut cell ends in "…", and the CSV and JSON exports hold the complete result. A turn with more than 32 tool steps shows how many earlier ones are not listed.
+- `<lr-live-chat>`: when a tool result has more than 200 rows or 32 columns, a note under the table says how much is shown, a cut cell ends in "…", and the CSV and JSON exports hold the complete result (up to 5 million cells). A turn with more than 32 tool steps shows how many earlier ones are not listed.
 - No `pattern` in the schema of an MCP tool can freeze `mcpTools()`: it is checked in linear time, or left to the MCP server when it has nested repetition.
 - A tool that needs approval runs with exactly the arguments the person approved, defaults included. Before, the input was read and checked again afterwards, so a change made while the question was open took effect.
 - For local tools, the `input` of `lr-live-tool` after `runTool()` is the validated value the tool received.

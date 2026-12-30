@@ -2,11 +2,7 @@
 "@aceshooting/lyra-ui": patch
 ---
 
-A page no longer freezes when a component works inside a `<form>` that has a control named `parentNode`, `parentElement` or `assignedSlot`.
-
-Such a control hides the form's own property. Opening a modal overlay, an anchored popup or a context menu, selecting text, scrolling a row into view, and radio groups, toggle groups, options, trees, tabs and details with such a form in their content could loop for ever.
-
-Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `localName`, `shadowRoot`, `childNodes`, `querySelector` or `previousElementSibling` no longer cause errors either, in announcements, computed labels, keyboard handling and focus movement too: a modal overlay makes every other control of the form inert, and the form's controls stay reachable by keyboard. Before, no Lyra component worked directly inside a form with a control named `shadowRoot`.
+Components work reliably inside a `<form>` even when form controls share names with DOM properties, without freezing, throwing errors, or disrupting modal overlays, announcements, computed labels, and keyboard navigation.
 
 - `lr-flow-canvas` and `lr-knowledge-graph-explorer` show a message, with the part name `load-error`, when the code of an inner element cannot be loaded.
 - In Node, most component entries also register the children they load on demand in a browser. For example, `lr-table` can render its pagination on the server without an extra import of `ssr/all.js`.
@@ -26,9 +22,9 @@ In a scoped registry, a data tree, an unknown or created option, default dashboa
 
 The autoloader, `allDefined()` and `diagnoseLyraHydration()` ignore SVG and MathML elements with the name of a component. `discover()` and `start()` of the autoloader give an empty list for the document of a removed frame; in Chromium they never finished. The events of the autoloader are instances of `LyraEvent` and of their event classes, such as `LyraAutoloadLoadedEvent`.
 
-The build prepares forced-colors selectors in advance. Production bundles can also omit the development warnings for deprecated names.
+Published stylesheets pre-expand forced-colors rules, reducing runtime CSS-helper code in component bundles. Production bundles can also omit the development warnings for deprecated names.
 
-- `serialize()` works for a form that has a control named `ownerDocument`.
+- `serialize()` works for a form whose controls share names with DOM properties.
 - Scrollable areas inside components become keyboard-reachable also when their `overflow` changes through an inherited token, a media or container query or a `::part()` rule.
 - When the code that follows external labels could not be loaded, only a change that can matter for a label asks for it again, not every change of the page.
 - Server rendering: `components/lr-agent-workspace-core.js` renders its messages, composer and panels on the server, like `components/lr-agent-workspace.js`.
@@ -43,7 +39,6 @@ In a scoped registry that lacks an element they load on demand, `lr-json-viewer`
 - The menu of `lr-attachment-trigger` opens in another document, such as a same-origin frame.
 - `lr-knowledge-base` loads row menus on demand and opens the last menu requested without waiting for status badges.
 - `lr-prompt-input` with its own `controls` no longer requests the code of the built-in ones.
-- `lr-code-editor` asks again for highlighting code that could not be loaded when the text changes, at most every two seconds. Before, only a new focus did.
 - `lr-agent-question`: Accept works again for a question without fields when the form of an earlier question could not load. `updateComplete` of such a question no longer waits for the earlier form.
 - A component in a scoped registry that lacks one of its inner elements says that the part could not be loaded, also when the page itself has or loads that element. Nothing is imported for the page.
 - `lr-json-viewer`, `lr-calendar-viewer`, `lr-contact-viewer` and `lr-tab-group` no longer throw when they move to another document, such as a same-origin frame, before their first render.

@@ -16,8 +16,9 @@ import { isSlotElement } from './slot-content.js';
  * Returns `false` with no window (SSR): nothing is painted there, so the client's first update is
  * the authority and guessing would make the server and client disagree.
  */
-function isVisuallyHidden(element: Element): boolean {
-  if (element.localName === tag('visually-hidden')) return true;
+function isVisuallyHidden(element: Element, readStyles: boolean): boolean {
+  if (element.localName === tag('visually-hidden') || element.hasAttribute?.('hidden')) return true;
+  if (!readStyles) return false;
   const view = element.ownerDocument.defaultView;
   if (!view) return false;
   const style = view.getComputedStyle(element);
@@ -30,25 +31,52 @@ function isVisuallyHidden(element: Element): boolean {
  * icon-only label. Visually hidden siblings (an `.sr-only` name) do not count as content. A slot that
  * a wrapper forwards counts as what it shows, its fallback included.
  * Reads light DOM defensively so server-only adapters without `children` answer `false`.
+ * Pass `readStyles = false` when sampling before the shadow `<slot>` exists so unslotted
+ * light-DOM children do not force empty computed-style reads.
  */
-export function hasIconOnlyDefaultContent(host: Element): boolean {
+export function hasIconOnlyDefaultContent(host: Element, readStyles = true): boolean {
   const { childNodes, children } = host as unknown as { childNodes?: ArrayLike<Node>; children?: ArrayLike<Node> };
-  const content = Array.from(childNodes ?? children ?? [])
-    .filter((node) => node.nodeType === 3 || (node.nodeType === 1 && !attributeOf(node, 'slot')))
-    .flatMap((node): Node[] => isSlotElement(node) ? node.assignedNodes({ flatten: true }) : [node]);
-  const elements = content
-    .filter((node): node is Element => node.nodeType === 1)
-    // A visually hidden label names the action for assistive technology and paints nothing, so
-    // counting it as content made an icon+`.sr-only` control render as a wide labelled one with a
-    // blank second column. It is invisible content; the icon-only treatment applies.
-    .filter((element) => !isVisuallyHidden(element));
-  if (elements.length !== 1) return false;
-  const directText = content
-    .filter((node) => node.nodeType === 3)
-    .map((node) => node.textContent ?? '')
-    .join('')
-    .trim();
-  return directText === '' && (elements[0]?.textContent ?? '').trim() === '';
+  const raw = childNodes ?? children;
+  if (!raw || raw.length === 0) return false;
+  const candidates: Element[] = [];
+  for (let index = 0; index < raw.length; index += 1) {
+    const node = raw[index]!;
+    if (node.nodeType === 3) {
+      if ((node.textContent ?? '').trim() !== '') return false;
+      continue;
+    }
+    if (node.nodeType !== 1 || attributeOf(node, 'slot')) continue;
+    if (isSlotElement(node)) {
+      const assigned = node.assignedNodes({ flatten: true });
+      for (let slotIndex = 0; slotIndex < assigned.length; slotIndex += 1) {
+        const entry = assigned[slotIndex]!;
+        if (entry.nodeType === 3) {
+          if ((entry.textContent ?? '').trim() !== '') return false;
+        } else if (entry.nodeType === 1) {
+          candidates.push(entry as Element);
+        }
+      }
+      continue;
+    }
+    candidates.push(node as Element);
+  }
+  if (candidates.length === 0) return false;
+  if (candidates.length === 1) {
+    const only = candidates[0]!;
+    if ((only.textContent ?? '').trim() !== '') return false;
+    return !isVisuallyHidden(only, readStyles);
+  }
+  // A visually hidden label names the action for assistive technology and paints nothing, so
+  // counting it as content made an icon+`.sr-only` control render as a wide labelled one with a
+  // blank second column. It is invisible content; the icon-only treatment applies.
+  let visible: Element | undefined;
+  for (let index = 0; index < candidates.length; index += 1) {
+    const candidate = candidates[index]!;
+    if (isVisuallyHidden(candidate, readStyles)) continue;
+    if (visible !== undefined) return false;
+    visible = candidate;
+  }
+  return visible !== undefined && (visible.textContent ?? '').trim() === '';
 }
 
 interface SharedResizePool {

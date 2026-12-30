@@ -558,6 +558,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private disposeSession(): void {
+    this.pendingToolbarSession = null;
+    this.readyToolbarAttach = null;
     this.controllers.overlays?.disconnect();
     this.toolbarSelection?.release();
     this.toolbarSelection = null;
@@ -580,6 +582,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   /** The session status that the application was last told with its own event. */
   private told: DocxSnapshot['status'] | null = null;
+  private pendingToolbarSession: DocxSession | null = null;
+  private readyToolbarAttach: (() => void) | null = null;
 
   private syncSession(): void {
     const owner = this.session;
@@ -587,6 +591,12 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const previous = this.currentSnapshot;
     const next = owner.snapshot();
     if (next === previous) return;
+    if (this.pendingToolbarSession === owner && next.status !== 'opening' && next.status !== 'idle') return;
+    if (next.status === 'ready' && this.readyToolbarAttach) {
+      const attach = this.readyToolbarAttach;
+      this.readyToolbarAttach = null;
+      attach();
+    }
     const { revision } = next, changed = !sameRevision(next, previous);
     // One part of the editor that fails must not hold up the others, nor what the application is told.
     const follow = (step: () => void) => {
@@ -740,20 +750,123 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const sequence = this.sourceReadSequence, mount = this.mount;
     // As they are for this request; a change while the editor code loads is for the next document.
     const readOnly = this.readonly, locale = this.effectiveLocale;
+    const toolbarReady = Promise.all([
+      import('./paragraph-paint.js'),
+      this.controllers.ensureToolbar(Boolean(kept)),
+      loadDocumentControls(...documentControls),
+    ]);
+    toolbarReady.catch(() => undefined);
+    const fail = (): DocxResult<DocxRevision> => {
+      if (this.isConnected && this.mount === mount && this.sourceReadSequence === sequence) {
+        stop();
+        this.reportError('open-failed');
+      }
+      return refused('open-failed');
+    };
+    const finish = (result: DocxResult<DocxRevision>): DocxResult<DocxRevision> => {
+      this.openInProgress = false;
+      this.pendingFilename = null;
+      this.syncSession();
+      if (result.ok) this.filename = filename;
+      else if (result.code === 'aborted') {
+        this.disposeSession();
+        this.currentSnapshot = null;
+        this.emit('lr-change', { snapshot: null });
+      } else if (!this.sessionReportedFailure()) this.reportError(result.code);
+      return result;
+    };
+
+    if (!kept) {
+      const openAbort = new AbortController();
+      const unlistenAbort = signal ? listenAbortSignal(signal, () => openAbort.abort()) : null;
+      if (isSignalAborted(signal)) openAbort.abort();
+      const stale = (): DocxRefusalCode | null => {
+        if (!this.isConnected || this.mount !== mount) return 'destroyed';
+        if (this.sourceReadSequence !== sequence) return 'aborted';
+        if (isSignalAborted(signal)) return 'aborted';
+        return null;
+      };
+      const refuseStale = (): DocxResult<DocxRevision> | null => {
+        const code = stale();
+        if (!code) return null;
+        if (code === 'aborted' && this.sourceReadSequence === sequence) {
+          stop();
+          this.emit('lr-change', { snapshot: null });
+        }
+        return refused(code);
+      };
+      const sessionMod = await import('./create-session.js').catch(() => null);
+      if (!sessionMod) { unlistenAbort?.(); return fail(); }
+      const early = refuseStale();
+      if (early) { unlistenAbort?.(); return early; }
+      const created = sessionMod.createDocxSession({ mount: this.mount, readOnly, locale });
+      if (!created.ok) {
+        unlistenAbort?.();
+        try {
+          const [, , controlsLoaded] = await toolbarReady;
+          if (!controlsLoaded.every(Boolean)) throw new Error('An editor control did not load');
+        } catch { return fail(); }
+        const late = refuseStale();
+        if (late) return late;
+        stop();
+        this.reportError(created.code);
+        return created;
+      }
+      const session = created.value;
+      this.session = session;
+      this.pendingToolbarSession = session;
+      this.unsubscribeSession = session.subscribe(() => this.syncSession());
+      onInternalDocxContentLeftOut(session, () => { this.editError = 'content-left-out'; this.announceEditError(); });
+      this.syncSession();
+
+      let toolbarFailed = false;
+      const failToolbar = () => { toolbarFailed = true; openAbort.abort(); };
+      const toolbarSettled = toolbarReady.then(([paintMod, , controlsLoaded]) => {
+        if (!controlsLoaded.every(Boolean)) { failToolbar(); return; }
+        if (this.session !== session) return;
+        this.pendingToolbarSession = null;
+        this.readyToolbarAttach = () => {
+          this.observeParagraphPaintFn = paintMod.observeParagraphPaint;
+          this.controllers.attachToolbar();
+          this.zoomControlsReady = true;
+        };
+      }, failToolbar);
+      const opened = session.open(source, { signal: openAbort.signal }).catch(() => refused<DocxRevision>('open-failed'));
+      let result: DocxResult<DocxRevision>;
+      try {
+        [result] = await Promise.all([opened, toolbarSettled]);
+      } finally {
+        unlistenAbort?.();
+      }
+      if (this.session !== session) return refused('destroyed');
+      this.pendingToolbarSession = null;
+      if (toolbarFailed) {
+        this.disposeSession();
+        this.currentSnapshot = null;
+        stop();
+        this.reportError('open-failed');
+        return refused('open-failed');
+      }
+      if (this.readyToolbarAttach) {
+        const attach = this.readyToolbarAttach;
+        this.readyToolbarAttach = null;
+        attach();
+      }
+      return finish(result);
+    }
+
     let createDocxSession: typeof import('./create-session.js').createDocxSession;
     try {
-      const [sessionMod, paintMod, , controlsLoaded] = await Promise.all([
+      const [sessionMod, [paintMod, , controlsLoaded]] = await Promise.all([
         import('./create-session.js'),
-        import('./paragraph-paint.js'),
-        this.controllers.ensureToolbar(),
-        loadDocumentControls(...documentControls),
+        toolbarReady,
       ]);
       if (!controlsLoaded.every(Boolean)) throw new Error('An editor control did not load');
       createDocxSession = sessionMod.createDocxSession;
       this.observeParagraphPaintFn = paintMod.observeParagraphPaint;
       this.zoomControlsReady = true;
       // Unsaved content is not given up for a file that is refused anyway.
-      if (kept && source.kind === 'docx' && this.hasUnsavedContent()) {
+      if (source.kind === 'docx' && this.hasUnsavedContent()) {
         const { admitDocx } = await import('./admission.js');
         const admitted = await admitDocx(source.bytes, signal);
         if (!admitted.ok && this.isConnected && this.mount === mount && this.sourceReadSequence === sequence && !isSignalAborted(signal)) {
@@ -762,29 +875,20 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           return admitted;
         }
       }
-    } catch {
-      if (this.isConnected && this.mount === mount && this.sourceReadSequence === sequence) {
-        stop();
-        this.reportError('open-failed');
-      }
-      return refused('open-failed');
-    }
+    } catch { return fail(); }
     if (!this.isConnected || this.mount !== mount) return refused('destroyed');
     if (this.sourceReadSequence !== sequence) return refused('aborted');
     if (isSignalAborted(signal)) {
       stop();
-      if (!kept) this.emit('lr-change', { snapshot: null });
       return refused('aborted');
     }
-    if (kept) {
-      const now = kept.snapshot();
-      if (now.status === 'ready' && (!sameRevision(now, approved) || !approvedPaste && internalDocxPendingInput(kept))) {
-        stop();
-        return refused('stale-revision');
-      }
-      this.replacing = null;
-      giveUpCurrent();
+    const now = kept.snapshot();
+    if (now.status === 'ready' && (!sameRevision(now, approved) || !approvedPaste && internalDocxPendingInput(kept))) {
+      stop();
+      return refused('stale-revision');
     }
+    this.replacing = null;
+    giveUpCurrent();
     const created = createDocxSession({
       mount: this.mount,
       readOnly,
@@ -804,16 +908,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     try { result = await session.open(source, { signal }); }
     catch { result = refused('open-failed'); }
     if (this.session !== session) return refused('destroyed');
-    this.openInProgress = false;
-    this.pendingFilename = null;
-    this.syncSession();
-    if (result.ok) this.filename = filename;
-    else if (result.code === 'aborted') {
-      this.disposeSession();
-      this.currentSnapshot = null;
-      this.emit('lr-change', { snapshot: null });
-    } else if (!this.sessionReportedFailure()) this.reportError(result.code);
-    return result;
+    return finish(result);
   }
 
   /** Invalidate pending source reads, cancelling a URL request, and return the new read generation. */

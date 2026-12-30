@@ -32,6 +32,7 @@ import {
 } from '../../../internal/positioning-strategy.js';
 import {
   deferredPlaceReady,
+  isAnchoredOverlayRuntimeReady,
   syncTopLayerRelease,
   topLayerPlacement,
   waitForDeferredPlacement,
@@ -78,7 +79,11 @@ import {
 } from './popover-interactions.js';
 import { PopoverPeerController } from './popover-peers.js';
 import { OverlayTriggerObserver, supportsTriggerExpansion } from '../../../internal/overlay-trigger-a11y.js';
-import { computeArrowTipAllowance, waitForPendingContentUpdates } from './overlay-positioning.js';
+import {
+  computeArrowTipAllowance,
+  hasPendingContentUpdates,
+  waitForPendingContentUpdates,
+} from './overlay-positioning.js';
 import { styles } from './overlay.styles.js';
 import { glassPopoverStyles } from './popover-glass.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -459,20 +464,27 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'top';
   private _resolvedPlacement: Placement | null = null;
   private _anchorPositioned = false;
+  /** True when the current open will place within the same turn's microtask queue (runtime
+   *  loaded, no reveal frame or pending child updates, not top-layer), so `[data-hidden]` stays
+   *  opacity-only without toggling inherited `visibility`, `pointer-events`, or `inert`. */
+  private sameTurnPlacement = false;
   /** Applied to the popup directly: placing it needs no render of the host. */
   private get anchorPositioned(): boolean { return this._anchorPositioned; }
   private set anchorPositioned(next: boolean) {
     if (this._anchorPositioned === next) return;
     this._anchorPositioned = next;
+    if (next) this.sameTurnPlacement = false;
     const popup = this.renderRoot?.querySelector('[part~="popup"]');
-    popup?.toggleAttribute('inert', this.popupHidden || !this.open || !next);
+    popup?.toggleAttribute('inert', this.popupHidden || !this.open || (!next && !this.sameTurnPlacement));
     popup?.toggleAttribute('data-hidden', !this.open || !next);
+    popup?.toggleAttribute('data-placing', this.open && !next && this.sameTurnPlacement);
   }
   @state() private popupHidden = true;
   private disconnecting = false;
   private reconnectedWhileDisconnecting = false;
   private positionedAnchor?: Element | VirtualAnchor;
   private positioningDirection?: 'ltr' | 'rtl';
+  private pendingPositioningStrategy?: PlaceStrategy;
   private directionChanged = false;
   private readonly anchorIdentity = new OverlayAnchorIdentity();
   private accessibleTriggerAria?: AriaOwnershipLease;
@@ -636,14 +648,28 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.overlayHandle?.focusAutofocus();
   }
 
+  private get isDirectionSensitive(): boolean {
+    return (
+      (this.placement !== 'top' && this.placement !== 'bottom') ||
+      // Skidding runs along the text direction, so a centered popup moves with it as well.
+      finiteNumber(this.skidding, 0) !== 0 ||
+      (this.rendersArrow && (this.arrowPlacement === 'start' || this.arrowPlacement === 'end'))
+    );
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     // A group assigned before definition becomes available only in the first update.
     if (!this.hasUpdated && this.open) this.seedFirstRenderState(() => this.peers.reconcileInitialPeers());
-    // Resolving inherited CSS direction can flush layout. Read it when the popup needs placement.
-    const direction = this.open ? this.effectiveDirection : this.positioningDirection;
-    this.directionChanged = direction !== this.positioningDirection;
-    this.positioningDirection = direction;
+    // Resolving inherited CSS direction can flush layout. Read it only when the popup is open and
+    // its placement or arrow alignment actually depends on direction.
+    if (this.open && this.isDirectionSensitive) {
+      const direction = this.effectiveDirection;
+      this.directionChanged = direction !== this.positioningDirection;
+      this.positioningDirection = direction;
+    } else {
+      this.directionChanged = false;
+    }
     const lostVirtualElement = changed.has('virtualElement') &&
       liveVirtualElement(changed.get('virtualElement') as LyraPopoverVirtualElement | null | undefined) &&
       !liveVirtualElement(this.virtualElement);
@@ -656,13 +682,58 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     ) {
       void this.forceClose({ focusTrigger: false });
     }
-    if (changed.has('open') && !this.open) this.anchorPositioned = false;
+    if (changed.has('open') && !this.open) {
+      this.sameTurnPlacement = false;
+      this.anchorPositioned = false;
+      this.pendingPositioningStrategy = undefined;
+    }
     if (changed.has('open') && this.open) {
       this.popupHidden = !this.resolveAnchor(this.resolveInteractionTrigger() ?? null);
+      this.sameTurnPlacement =
+        !this.popupHidden &&
+        this.hasUpdated &&
+        this.isConnected &&
+        !this.openedByInteraction &&
+        !this.topLayer &&
+        isAnchoredOverlayRuntimeReady() &&
+        !hasPendingContentUpdates(this);
     }
+    if (changed.has('topLayer') && this.topLayer) this.sameTurnPlacement = false;
     if (changed.has('anchor') || changed.has('virtualElement') || changed.has('for') || changed.has('forElement')) {
       this.anchorPositioned = false;
     }
+    // Read cascading --lr-positioning-strategy while the popup subtree is still [hidden] and
+    // before `:state(open)` or `render()` mutates styles, so getComputedStyle(this) does not force
+    // a style recalc across newly unhidden popup content.
+    if (
+      this.open &&
+      this.isConnected &&
+      (this.directionChanged ||
+        changed.has('open') ||
+        changed.has('placement') ||
+        changed.has('positioningStrategy') ||
+        changed.has('topLayer') ||
+        changed.has('hoverBridge') ||
+        changed.has('trigger') ||
+        changed.has('distance') ||
+        changed.has('skidding') ||
+        changed.has('for') ||
+        changed.has('forElement') ||
+        changed.has('anchor') ||
+        changed.has('virtualElement') ||
+        changed.has('withoutArrow') ||
+        changed.has('arrowPlacement') ||
+        changed.has('arrowPadding') ||
+        changed.has('popupRole'))
+    ) {
+      this.pendingPositioningStrategy = this.resolvedPositioningStrategy;
+    }
+    if (changed.has('open') && this.open && this.hasUpdated && this.isConnected) {
+      // Activate the shared overlay entry before `:state(open)` and `render()` dirty styles so
+      // `readStackBases()` reads clean styles while preserving Lit update-queue activation order.
+      this.updatePopoverRestoreFocusTarget();
+    }
+    if (changed.has('open')) setCustomState(this.popoverInternals, 'open', this.open);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -726,7 +797,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
           this.positionedAnchor = undefined;
           this._resolvedPlacement = null;
           this.interactions.stopLightDismiss();
-          this.finishClose();
+          if (this.overlayHandle !== undefined || this.pendingRestoreFocus !== undefined) {
+            this.finishClose();
+          }
         }
       }
       if (this.isConnected) this.syncTriggerA11y();
@@ -931,10 +1004,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   private restoreFocusTarget(): NonNullable<NonmodalOverlayActivationOptions['restoreFocusTo']> | null {
     const virtual = this.virtualAnchor !== undefined;
-    // Resolve live at close time so synchronous DOM/disabled changes before hide() are honoured.
+    // Resolve live at close time so synchronous DOM/disabled changes before hide() are honoured,
+    // reusing the trigger observer's invalidated-on-mutation cache to avoid redundant style walks.
     const fallback = (): HTMLElement | null => {
       if (virtual || !this.triggerElement) return null;
-      return resolveOverlayAccessibleTrigger(this.triggerElement);
+      return this.triggerObserver.resolveCached(this.triggerElement, resolveOverlayAccessibleTrigger);
     };
     return overlayRestoreFocusTarget(this.callReturnFocusTo ?? this.returnFocusTo, this, fallback);
   }
@@ -1030,6 +1104,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const bridgeElement = this.renderRoot.querySelector('[part~="hover-bridge"]') as HTMLElement | null;
     const anchor = this.resolveAnchor();
     if (!this.open || !anchor || !popup) {
+      this.sameTurnPlacement = false;
       this.positionedAnchor = undefined;
       this._resolvedPlacement = null;
       this.anchorPositioned = false;
@@ -1043,6 +1118,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const generation = this.positioningGeneration;
     const pendingContent = !this.anchorPositioned ? waitForPendingContentUpdates(this) : null;
     if ((this.openedByInteraction || pendingContent) && !this.anchorPositioned) {
+      if (this.sameTurnPlacement) {
+        this.sameTurnPlacement = false;
+        popup.removeAttribute('data-placing');
+        popup.toggleAttribute('inert', true);
+      }
       this.cleanup = Object.assign(
         () => {
           this.transientRevealFrame.cancel();
@@ -1095,13 +1175,20 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     bridgeElement: HTMLElement | null,
   ): Promise<boolean> {
     this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
-    const direction = this.effectiveDirection;
+    const direction = this.isDirectionSensitive
+      ? (this.positioningDirection ?? this.effectiveDirection)
+      : 'ltr';
+    const strategy = this.pendingPositioningStrategy ?? this.resolvedPositioningStrategy;
+    this.pendingPositioningStrategy = undefined;
     const operation = deferredPlaceReady(anchor, popup, {
       placement: rtlAwarePlacement(this.placement, this, direction),
-      ...topLayerPlacement(this.topLayer, this.resolvedPositioningStrategy),
-      offset:
-        finiteNumber(this.distance, this.defaultDistance) +
-        computeArrowTipAllowance(this, this.defaultDistance, this.rendersArrow, arrowElement, popup),
+      ...topLayerPlacement(this.topLayer, strategy),
+      concealWhenLoaded: !this.sameTurnPlacement,
+      offset: finiteNumber(this.distance, this.defaultDistance),
+      extraOffset:
+        this.defaultDistance === 0 && this.rendersArrow && arrowElement
+          ? () => computeArrowTipAllowance(this, this.defaultDistance, this.rendersArrow, arrowElement, popup)
+          : undefined,
       skidding: finiteNumber(this.skidding, 0),
       sync: this.positioningSync,
       arrow: this.rendersArrow && arrowElement ? arrowElement : undefined,
@@ -1118,7 +1205,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
           enabled: this.rendersArrow,
           arrowPlacement: this.arrowPlacement,
           arrowPadding: Math.max(0, finiteNumber(this.arrowPadding, 0)),
-          rtl: this.effectiveDirection === 'rtl',
+          rtl:
+            this.isDirectionSensitive &&
+            (this.positioningDirection ?? this.effectiveDirection) === 'rtl',
           sizeProperty: '--arrow-size',
           fallbackSizeProperty: '--lr-overlay-arrow-size',
         });
@@ -1202,9 +1291,14 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       this.virtualAnchor = undefined;
       this.callReturnFocusTo = undefined;
       this.virtualInteractionBoundary = undefined;
+      // Return focus before closing attributes/states dirty the popup subtree so trigger focus
+      // availability checks do not force a style recalc across the closing popup.
+      if (this.overlayHandle !== undefined) this.finishClose();
     }
     this.peers.syncMembership();
-    setCustomState(this.popoverInternals, 'open', next);
+    if (!next || !this.hasUpdated || !this.isConnected) {
+      setCustomState(this.popoverInternals, 'open', next);
+    }
     this.requestUpdate('open', old);
   }
 
@@ -1302,7 +1396,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         this,
         popup,
         `${this.animationNamespace}.${showing ? 'show' : 'hide'}`,
-        this.effectiveDirection,
+        () => this.effectiveDirection,
         {
           keyframes: showing
             ? [{ opacity: 0, transform: offset }, { opacity: 1, transform: 'translateY(0)' }]
@@ -1328,8 +1422,10 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         : nothing}<div id=${this.popupId} part=${this.popupPartNames} role=${popupRole ?? nothing}
         aria-label=${popupRole ? this.effectivePopupLabel : nothing}
         ?hidden=${this.popupHidden}
-        ?inert=${live(this.popupHidden || !this.open || !this.anchorPositioned)}
-        ?data-hidden=${live(!this.open || !this.anchorPositioned)} ?data-has-arrow=${this.rendersArrow}
+        ?inert=${live(this.popupHidden || !this.open || (!this.anchorPositioned && !this.sameTurnPlacement))}
+        ?data-hidden=${live(!this.open || !this.anchorPositioned)}
+        ?data-placing=${live(this.open && !this.anchorPositioned && this.sameTurnPlacement)}
+        ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.interactions.onPopupPointerEnter} @mouseleave=${this.interactions.onPopupPointerLeave}
         ?data-closable=${this.closable} @click=${this.interactions.onPopupClick}
         ><span class="glass-scroll-layer" aria-hidden="true"></span

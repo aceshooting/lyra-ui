@@ -46,12 +46,12 @@ export const styles: CSSResultGroup = [
     max-inline-size: 100%;
     min-block-size: 0;
     max-block-size: 100%;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: visible;
     overscroll-behavior: contain;
   }
-  [part="stack"]:where([data-fits]) {
-    overflow: visible;
+  [part="stack"]:where([data-overflows]) {
+    overflow-x: hidden;
+    overflow-y: auto;
   }
   ::slotted(*) {
     pointer-events: auto;

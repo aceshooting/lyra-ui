@@ -460,6 +460,8 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
 
   private cancelRename(restoreFocus = false): void {
     this.renaming = false;
+    this.draftLabel = '';
+    this.renamingId = '';
     if (restoreFocus) this.restoreOptionFocus();
   }
 

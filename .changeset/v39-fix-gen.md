@@ -21,11 +21,11 @@
 - `lyra-gen init` writes nothing when one of its file names is taken by a broken link. It left some of its files behind.
 - The dashboard example shows a detail from the current records when a refresh ends first, and returns to the overview when the record is gone. The saved dashboard example clears the revision history when another dashboard opens.
 - The `gauge` and `sparkline` roles map `showThresholds` and `appearance` to `withThresholds` and `fillStyle`. Views keep their existing property names.
-- `exportLyraTemplate()` refuses a URL with a backslash, a tab or a line break, which could lead to another host.
+- `exportLyraTemplate()` refuses a URL with a backslash, a tab or a line break.
 - `createModelContext()` fails for a context over the snapshot limits instead of returning no value.
 - `<lr-gen-devtools>`: focus stays on its node when nodes are added or removed above it.
-- `moveChatSurface()` and `restoreGenSnapshotElement()` no longer freeze the page near a form that has a control named `parentNode`.
-- No `pattern` in a schema can freeze the page or the server: chains of open or optional parts, such as `a+a+a+` or `(?:a|aa)?(?:a|aa)?`, are checked in linear time, also together with lookarounds, modifier groups and large counts. Nested repetition is still refused, and so is a counted group with thousands of copies.
+- `moveChatSurface()` and `restoreGenSnapshotElement()` work reliably near a `<form>` whose controls share names with DOM properties.
+- Schema `pattern` validation runs in linear time, including with lookarounds, modifier groups and large counts. Nested repetition is still refused, and so is a counted group with thousands of copies.
 - An isolated view that was prepared once can be validated, patched and rendered again: the isolation markers no longer count against the allowed children of a container, and validating it again reports no extra warning for them.
 - `diffDashboardDefinitions()` compares a value under a key such as `toString` or `valueOf` correctly when only one of the two definitions has it.
 - `whenSettled()` of `<lr-gen-view>` resolves with `superseded` when its document is replaced or removed before the first frame. It stayed pending when the replacement belonged to another surface.

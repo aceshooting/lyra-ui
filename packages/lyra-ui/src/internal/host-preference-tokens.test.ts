@@ -1,6 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { css, type CSSResult } from 'lit';
 import { LyraElement } from './lyra-element.js';
+import '../components/lr-select.js';
+import '../components/lr-option.js';
+import type { LyraOption } from '../components/forms/combobox/option.class.js';
 import { lyraTokenLayerPending } from './document-tokens.js';
 import { tag } from './prefix.js';
 import {
@@ -58,6 +61,44 @@ describe('conditional host preference-arm adoption', () => {
     }
     expect(queries).to.equal(1);
     disconnectHostPreferenceTokens(root);
+  });
+
+  it('defers preference tracking for hidden text-only picker options until they become independent', async () => {
+    await setReducedMotion('no-preference');
+    const host = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-select label="Choices">
+          <lr-option value="a">Alpha</lr-option>
+          <lr-option value="b">Beta</lr-option>
+        </lr-select>
+        <div id="outside"></div>
+      </div>
+    `);
+    const select = host.querySelector('lr-select')!;
+    const [hiddenOption, movedOption] = [...select.querySelectorAll<LyraOption>('lr-option')];
+    const outside = host.querySelector<HTMLDivElement>('#outside')!;
+    await Promise.all([select.updateComplete, hiddenOption!.updateComplete, movedOption!.updateComplete]);
+    expect(select.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet), 'preference state starts inactive').to.equal(false);
+
+    try {
+      await setReducedMotion('reduce');
+      await waitUntil(() => select.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet));
+      expect(
+        hiddenOption!.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet),
+        'hidden text-only picker options are not tracked in the document preference set',
+      ).to.equal(false);
+
+      // Moving the option outside the picker makes it independent and adopts preference tokens immediately.
+      outside.append(movedOption!);
+      await movedOption!.updateComplete;
+      expect(
+        movedOption!.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet),
+        'an option moved out of its picker adopts the active preference sheet immediately',
+      ).to.equal(true);
+      expect(read(movedOption!, '--lr-duration-fast')).to.equal('0.001ms');
+    } finally {
+      await setReducedMotion('no-preference');
+    }
   });
 
   it('adopts preference arms onto already-mounted elements on dynamic matchMedia transition', async () => {

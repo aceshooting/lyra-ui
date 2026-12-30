@@ -12,6 +12,7 @@ import {
   collapseCssWhitespaceChunks,
   expandForcedColors,
 } from './compact-build-css.mjs';
+import { DOCUMENT_LAYER_SENTINEL } from './document-token-layer.mjs';
 
 const source =
   `import{css}from'lit';\n` +
@@ -217,6 +218,73 @@ console.log('published CSS compaction test passed.');
     const expected = compactCssModule(input, 'only-unsafe.js').code;
     assert.notEqual(expected, input);
     assert.equal(await readFile(file, 'utf8'), expected);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+// Every published stylesheet carrying the document-token sentinel keeps it in the tail window
+// that document-tokens.ts:tailDeclaresSentinel() checks after lightningcss compaction.
+{
+  const srcDir = fileURLToPath(new URL('../src', import.meta.url));
+  const splitTopLevelRules = (css) => {
+    const rules = [];
+    let depth = 0;
+    let start = 0;
+    let quote = '';
+    for (let index = 0; index < css.length; index++) {
+      const ch = css[index];
+      if (quote) {
+        if (ch === '\\') index += 1;
+        else if (ch === quote) quote = '';
+        continue;
+      }
+      if (ch === '"' || ch === '\'') quote = ch;
+      else if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          rules.push(css.slice(start, index + 1).trim());
+          start = index + 1;
+        }
+      } else if (ch === ';' && depth === 0) {
+        rules.push(css.slice(start, index + 1).trim());
+        start = index + 1;
+      }
+    }
+    return rules.filter(Boolean);
+  };
+  const sentinelFiles = [];
+  for (const file of walk(srcDir).filter((entry) => entry.endsWith('.css')).sort()) {
+    const text = await readFile(file, 'utf8');
+    if (text.includes(DOCUMENT_LAYER_SENTINEL)) sentinelFiles.push([path.relative(srcDir, file), text]);
+  }
+  assert.deepEqual(
+    sentinelFiles.map(([relative]) => relative),
+    ['styles/tokens-root.css', 'theme-core.css', 'theme.css'],
+    'expected published CSS sources carrying the document-token sentinel',
+  );
+  const directory = await mkdtemp(path.join(tmpdir(), 'lyra-sentinel-css-'));
+  try {
+    for (const [relative, text] of sentinelFiles) {
+      const target = path.join(directory, relative);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, text);
+    }
+    await compactBuildCss(directory);
+    for (const [relative] of sentinelFiles) {
+      const compacted = await readFile(path.join(directory, relative), 'utf8');
+      const rules = splitTopLevelRules(compacted);
+      const tail = rules.slice(-3);
+      const inTail = tail.some((rule) =>
+        new RegExp(`^(?::root|:where\\(:root\\))\\{[^}]*${DOCUMENT_LAYER_SENTINEL}:`, 'u').test(rule) ||
+        new RegExp(`^@layer\\s+[\\w.-]+\\{(?::root|:where\\(:root\\))\\{[^}]*${DOCUMENT_LAYER_SENTINEL}:`, 'u').test(rule));
+      assert.equal(
+        inTail,
+        true,
+        `${relative}: compacted sentinel must stay in the last 3 top-level rules for fast provider detection (tail: ${tail.map((r) => r.slice(0, 80)).join(' | ')})`,
+      );
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

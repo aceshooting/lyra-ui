@@ -16,6 +16,7 @@ import {
 import { authoredDefaultOptions, capOptionRows, MAX_RENDERED_OPTION_ROWS } from '../../../internal/option-selection.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import {
+  batchOptionContentReads,
   OccurrenceQueue,
   OptionAdornmentCache,
   OptionCatalogMemo,
@@ -686,11 +687,14 @@ export class ComboboxOptionCatalog {
     // Option text is read defensively: a script write of `null` must not break filtering.
     const text = (candidate: unknown): string => (typeof candidate === 'string' ? candidate : '');
     const locale = this.effectiveLocale;
-    return this.#memo.get('corpus', [this.bindings.options(), locale], () => this.bindings.options().map(option => ({
-      label: foldSearchText(text(option.label), locale),
-      search: foldCodeSearchText(text(option.searchText), locale),
-      value: foldSearchText(text(option.value), locale),
-    })));
+    return this.#memo.get('corpus', [this.bindings.options(), locale], () =>
+      batchOptionContentReads(this.host, () =>
+        this.bindings.options().map(option => ({
+          label: foldSearchText(text(option.label), locale),
+          search: foldCodeSearchText(text(option.searchText), locale),
+          value: foldSearchText(text(option.value), locale),
+        })),
+      ));
   }
 
   private resolvedSelectedLabel(value: string): string | undefined {
@@ -800,7 +804,7 @@ export class ComboboxOptionCatalog {
    * filters require a real option.
    */
   get #unknownRows(): ComboboxSourceRow[] {
-    if (!this.host.withUnknownOption) return [];
+    if (!this.host.withUnknownOption || this.committed.length === 0) return [];
     const locale = this.effectiveLocale;
     const query = prepareNeedle(this.host.inputValue, locale);
     return this.committed
@@ -881,10 +885,16 @@ export class ComboboxOptionCatalog {
   renderedRows(activeIndex: number): { rows: readonly ComboboxSourceRow[]; overflow: number } {
     const active = this.navigableRows(this.#lastRenderedRows)[activeIndex]?.value;
     const activeKey = this.#lastHadOutOfPrefixActive ? active : undefined;
+    const hasQuery = this.host.inputValue.trim() !== '';
+    const needsLocale =
+      (!this.host.server && !this.host.source && hasQuery) ||
+      (this.host.allowCreate && hasQuery) ||
+      (this.host.withUnknownOption && this.committed.length > 0);
+    const locale = needsLocale ? this.effectiveLocale : '';
     const result = this.#memo.get('renderedRows', [this.epoch, this.bindings.options(), this.bindings.rows(), this.host.source, this.host.inputValue,
       this.selected, this.host.multiple, this.preferences, this.host.maxRender, this.host.sourceTotal, this.host.withUnknownOption,
       this.host.allowCreate, this.host.filter, this.host.server, this.host.getUnknownLabel, this.host.resolveSelectedLabel, this.selectedOptionsEpoch, this.host.loading, this.bindings.settled(),
-      this.effectiveLocale, this.host.strings, activeKey], () => this.#computeRenderedRows(active));
+      locale, this.host.strings, activeKey], () => this.#computeRenderedRows(active));
     this.#lastRenderedRows = result.rows;
     this.#lastHadOutOfPrefixActive = result.activeOutsidePrefix;
     return result;
@@ -902,7 +912,9 @@ export class ComboboxOptionCatalog {
     } else {
       const capped = this.#capRows(this.filtered, active);
       const ownerUnavailable = capped.rows.length > 0 && isCatalogOwnerInertOrHidden(this.host);
-      rows = capped.rows.map((option) => this.#rowForOption(option, true, ownerUnavailable));
+      rows = batchOptionContentReads(this.host, () =>
+        capped.rows.map((option) => this.#rowForOption(option, true, ownerUnavailable)),
+      );
       overflow = capped.overflow;
       activeOutsidePrefix = capped.activeOutsidePrefix;
     }
@@ -919,7 +931,7 @@ export class ComboboxOptionCatalog {
 
   private get filtered(): LyraOption[] {
     // Server mode: the host already filtered the options it mounted for the current query.
-    if (this.host.server) return this.bindings.options();
+    if (this.host.server || !this.host.inputValue.trim()) return this.bindings.options();
     const locale = this.effectiveLocale;
     const q = this.host.filter ? this.host.inputValue.trim().toLocaleLowerCase(locale) : prepareNeedle(this.host.inputValue, locale);
     const selectedLabel = !this.host.multiple && this.selected[0] !== undefined

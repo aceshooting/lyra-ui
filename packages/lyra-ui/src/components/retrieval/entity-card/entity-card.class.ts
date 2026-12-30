@@ -25,7 +25,6 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
-import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './entity-card.styles.js';
 import { formatBoundedRetrievalValue } from '../retrieval-value-format.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -235,9 +234,9 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
 
   /** One property value as row text: verbatim text, a locale-formatted number, or the bounded
    *  formatter's rendering of anything else. */
-  private propertyText(value: unknown, numberFormat: Intl.NumberFormat): string {
+  private propertyText(value: unknown): string {
     if (typeof value === 'string') return value;
-    if (typeof value === 'number') return numberFormat.format(finiteNumber(value, 0));
+    if (typeof value === 'number') return this.formatLocaleNumber(finiteNumber(value, 0));
     return formatBoundedRetrievalValue(value, {
       locale: this.effectiveLocale,
       invalid: this.localize('valueInvalid'),
@@ -267,7 +266,6 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     const badgeLabel = isNonBlankIdentity(resolved?.label) ? resolved.label : type;
     const { rows: properties, more: moreProperties } = boundedProperties(entity.properties, MAX_RENDERED_PROPERTIES);
     const communityId = isNonBlankIdentity(entity.communityId) ? entity.communityId : undefined;
-    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const titleLevel = resolveTitleHeadingLevel(this.headingLevel, this.getAttribute('aria-level'));
 
     // The degree/community rows route their localized labels through `lr-result-field`'s
@@ -314,12 +312,12 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
               part="property"
               .strings=${this.strings}
               label=${key}
-              value=${this.propertyText(value, numberFormat)}
+              value=${this.propertyText(value)}
             ></lr-result-field>`
           )}
           ${moreProperties
             ? html`<p part="limit" role="note">${this.localize('entityCardPropertiesLimit', undefined, {
-                count: numberFormat.format(MAX_RENDERED_PROPERTIES),
+                count: this.formatLocaleNumber(MAX_RENDERED_PROPERTIES),
               })}</p>`
             : nothing}
           ${entity.degree != null
@@ -327,7 +325,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
                 part="degree"
                 .strings=${this.strings}
                 label=${this.localize('entityDegree')}
-                value=${numberFormat.format(finiteCount(entity.degree))}
+                value=${this.formatLocaleNumber(finiteCount(entity.degree))}
               ></lr-result-field>`
             : nothing}
           ${communityId

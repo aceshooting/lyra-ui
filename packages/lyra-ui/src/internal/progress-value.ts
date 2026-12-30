@@ -1,4 +1,5 @@
 import { getPlainNumberFormat } from './intl-cache.js';
+import { formatFastPercentInteger } from './intl-number-fast.js';
 import { finiteRange } from './numbers.js';
 
 /** Fallback `max` for both progress components, and the value a non-positive `max` falls back to. */
@@ -19,13 +20,13 @@ export function progressSafeValue(value: number, safeMax: number): number {
 
 /** Completion as a percentage in `[0, 100]`, from already-normalized inputs. */
 export function progressPercent(safeValue: number, safeMax: number): number {
-  return (safeValue / safeMax) * 100;
+  return safeMax === 100 ? safeValue : (safeValue / safeMax) * 100;
 }
 
 /** The percentage rendered as text, in the element's own effective locale (never `'en'`, never a
  *  bare `undefined`). */
 export function formatProgressPercent(locale: string, percent: number): string {
-  return getPlainNumberFormat(locale, {
+  return formatFastPercentInteger(locale, percent) ?? getPlainNumberFormat(locale, {
     style: 'percent',
     maximumFractionDigits: 0,
   }).format(percent / 100);

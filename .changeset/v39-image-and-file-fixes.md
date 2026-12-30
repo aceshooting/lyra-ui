@@ -2,7 +2,7 @@
 "@aceshooting/lyra-ui": major
 ---
 
-Types that promised too much. `LANGUAGE_TO_COUNTRY` is a `Partial<Record<string, string>>`, because a language without an entry reads as `undefined`; use `languageToCountry(tag)` or test the value. `target` of `LyraDropZoneFilesEvent` is an `EventTarget`, because the `lr-files` event of a file control inside the zone reaches the same listener; read `event.currentTarget` in the listener, or keep a reference to the zone.
+Types that promised too much. `LANGUAGE_TO_COUNTRY` is a `Partial<Record<string, string>>`, because a language without an entry reads as `undefined`; use `languageToCountry(tag)` or test the value. `target` of `LyraDropZoneFilesEvent` is `EventTarget | null`, because the `lr-files` event of a file control inside the zone reaches the same listener; read `event.currentTarget` in the listener, or keep a reference to the zone.
 
 Fixes:
 

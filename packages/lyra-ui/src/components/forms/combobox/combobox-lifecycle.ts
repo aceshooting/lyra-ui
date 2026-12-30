@@ -628,6 +628,19 @@ export class ComboboxLifecycleController {
       this.sourceController.warmed = true;
       this.runSource(this.hidesStaleSourceResults && this.host.open ? this.state.query : '');
     }
+    if (changed.has('open') && !this.host.open) {
+      this.listbox.clearPendingOpen();
+    } else if (
+      this.host.open &&
+      this.host.isConnected &&
+      (changed.has('open') ||
+        changed.has('topLayer') ||
+        changed.has('sync') ||
+        changed.has('positioningStrategy') ||
+        this.listbox.placementFailed)
+    ) {
+      this.listbox.prepareOpen(changed.has('open') && !this.openVetoed && this.host.hasUpdated);
+    }
   }
 
   updated(changed: PropertyValues): void {
@@ -679,6 +692,7 @@ export class ComboboxLifecycleController {
     }
     this.host.toggleAttribute('data-invalid', this.validity.showsInvalid);
     if (changed.has('activeIndex')) this.revealActiveRow();
+    this.listbox.clearPendingOpen();
   }
 
   beforeDisconnected(): void {

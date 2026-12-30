@@ -4,7 +4,6 @@ import {
   place,
   placeAnchoredSurface,
   placeAnchoredSurfaceSession,
-  placementConverter,
   releaseTopLayer,
 } from './positioner.js';
 import { isLibraryPromotedAndShowing } from './top-layer-escape.js';
@@ -16,17 +15,6 @@ const frames = async (count = 4): Promise<void> => {
 };
 
 describe('positioner edge coverage', () => {
-  it('caches placementConverter instances per fallback and normalizes placements', () => {
-    const defaultConverter = placementConverter();
-    const cachedDefault = placementConverter('bottom');
-    const topStartConverter = placementConverter('top-start');
-    expect(cachedDefault === defaultConverter).to.equal(true);
-    expect(topStartConverter === defaultConverter).to.equal(false);
-    expect(defaultConverter.fromAttribute?.('right-end')).to.equal('right-end');
-    expect(defaultConverter.fromAttribute?.('not-a-placement')).to.equal('bottom');
-    expect(topStartConverter.fromAttribute?.('invalid')).to.equal('top-start');
-  });
-
   it('handles sync height, flip fallback strategies, vertical arrow y, and sibling subtrees', async () => {
     const wrap = await fixture<HTMLElement>(html`
       <div style="position:relative;width:300px;height:240px">

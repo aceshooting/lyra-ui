@@ -1,31 +1,102 @@
-import { invalidateLyraLocaleCache, peekLyraLocale, resolveLyraDirection, resolveLyraLocale, resolveLyraLocaleWithHostOverride } from './localization-runtime.js';
-import { peekLyraDirection } from './localization-runtime-core.js';
-import {
-  assignedSlotOf,
-  domParentElement,
-  flattenedParentElement,
-  ownerView,
-  sameNodes,
-  visitAncestorChain,
-} from './composed-tree.js';
-import { nodeContainsSlot, someListedNode } from './dom-guards.js';
-import {
-  containsOf,
-  attributeOf,
-  getRootNodeOf,
-  isConnectedOf,
-  ownerDocumentOf,
-  parentElementOf,
-  safeNodeType,
-  shadowRootOf,
-} from './safe-dom-read.js';
 import {
   addAncestorSubscriber,
   removeAncestorSubscriber,
   subscribeInheritedAttributes,
   type InheritedAttributeRelease,
 } from './inherited-attribute-hub.js';
-import { requestContextUpdate } from './context-update.js';
+
+/** Shared base helpers passed from `lyra-element.ts` on chunk load so only `inherited-attribute-hub.ts`
+ *  remains statically imported by this lazy chunk. */
+export type InheritedContextHelpers = readonly [
+  invalidateLyraLocaleCache: (host: Element) => void,
+  peekLyraLocale: (host: Element) => string | undefined,
+  peekLyraDirection: (host: Element) => 'ltr' | 'rtl' | undefined,
+  resolveLyraDirection: (host: Element) => 'ltr' | 'rtl',
+  resolveLyraLocale: (host: Element) => string,
+  resolveLyraLocaleWithHostOverride: (host: Element, localeOverride: string) => string,
+  assignedSlotOf: (element: Node) => Element | null,
+  domParentElement: (element: Element) => Element | null,
+  flattenedParentElement: (element: Element) => Element | null,
+  ownerView: (host: Element) => (Window & typeof globalThis) | null | undefined,
+  nodeContainsSlot: (node: Node) => boolean,
+  containsOf: (container: Node, other: Node | null) => boolean,
+  attributeOf: (el: Element, name: string) => string | null,
+  getRootNodeOf: (node: Node) => Node,
+  isConnectedOf: (node: Node) => boolean,
+  ownerDocumentOf: (node: Node) => Document | null,
+  parentElementOf: (node: Node) => HTMLElement | null,
+  safeNodeType: (value: unknown) => number | undefined,
+  shadowRootOf: (el: Element) => ShadowRoot | null,
+  requestContextUpdate: (host: Element & { requestUpdate(): unknown }) => void,
+];
+
+let invalidateLyraLocaleCache!: InheritedContextHelpers[0];
+let peekLyraLocale!: InheritedContextHelpers[1];
+let peekLyraDirection!: InheritedContextHelpers[2];
+let resolveLyraDirection!: InheritedContextHelpers[3];
+let resolveLyraLocale!: InheritedContextHelpers[4];
+let resolveLyraLocaleWithHostOverride!: InheritedContextHelpers[5];
+let assignedSlotOf!: InheritedContextHelpers[6];
+let domParentElement!: InheritedContextHelpers[7];
+let flattenedParentElement!: InheritedContextHelpers[8];
+let ownerView!: InheritedContextHelpers[9];
+let nodeContainsSlot!: InheritedContextHelpers[10];
+let containsOf!: InheritedContextHelpers[11];
+let attributeOf!: InheritedContextHelpers[12];
+let getRootNodeOf!: InheritedContextHelpers[13];
+let isConnectedOf!: InheritedContextHelpers[14];
+let ownerDocumentOf!: InheritedContextHelpers[15];
+let parentElementOf!: InheritedContextHelpers[16];
+let safeNodeType!: InheritedContextHelpers[17];
+let shadowRootOf!: InheritedContextHelpers[18];
+let requestContextUpdate!: InheritedContextHelpers[19];
+
+/** Binds the static base helpers passed from `lyra-element.ts` when this observer loads. @internal */
+export function bindInheritedContextHelpers(helpers: InheritedContextHelpers): void {
+  [
+    invalidateLyraLocaleCache,
+    peekLyraLocale,
+    peekLyraDirection,
+    resolveLyraDirection,
+    resolveLyraLocale,
+    resolveLyraLocaleWithHostOverride,
+    assignedSlotOf,
+    domParentElement,
+    flattenedParentElement,
+    ownerView,
+    nodeContainsSlot,
+    containsOf,
+    attributeOf,
+    getRootNodeOf,
+    isConnectedOf,
+    ownerDocumentOf,
+    parentElementOf,
+    safeNodeType,
+    shadowRootOf,
+    requestContextUpdate,
+  ] = helpers;
+}
+
+function visitAncestorChain(
+  first: Element | null,
+  parent: (element: Element) => Element | null,
+  visited: Set<Element>,
+  visit: (element: Element) => void,
+): void {
+  for (let element = first; element && !visited.has(element); element = parent(element)) {
+    visited.add(element);
+    visit(element);
+  }
+}
+
+function sameNodes(left: readonly Node[], right: readonly Node[]): boolean {
+  return left.length === right.length && left.every((node, index) => node === right[index]);
+}
+
+function someListedNode(nodes: ArrayLike<Node>, predicate: (node: Node) => boolean): boolean {
+  for (let index = 0; index < nodes.length; index += 1) if (predicate(nodes[index]!)) return true;
+  return false;
+}
 
 const LOCALE_CONTEXT_ATTRIBUTES = ['locale', 'lang'] as const;
 const INHERITED_CONTEXT_ATTRIBUTES = [
@@ -98,6 +169,7 @@ interface InheritedContextSubscription {
   active: boolean;
   localeBindings: readonly RootBinding[];
   documentLocaleObservation?: RootObservation;
+  documentLocaleAnchor?: Element;
   directionBindings: readonly RootBinding[];
   localeBound: boolean;
   directionBound: boolean;
@@ -152,11 +224,11 @@ function queueSubscription(
   if (locale && subscription.state.localeSensitive) {
     subscription.recheckLocale = true;
   }
-  if (direction && subscription.state.directionSensitive) {
-    subscription.recheckDirection = true;
-    subscription.rebindDirection ||= rebind;
+  if ((direction || rebind) && subscription.state.directionSensitive) {
+    if (direction) subscription.recheckDirection = true;
+    if (rebind) subscription.rebindDirection = true;
   }
-  if (!subscription.recheckLocale && !subscription.recheckDirection) return;
+  if (!subscription.recheckLocale && !subscription.recheckDirection && !subscription.rebindDirection) return;
   pendingSubscriptions.add(subscription);
   if (flushQueued) return;
   flushQueued = true;
@@ -189,7 +261,7 @@ function ensureObservationChannel(
   if (isDirection ? observation.directionRelease : observation.localeRelease) return;
   const queueSlotChanges = (): void => {
     for (const subscription of [...observation.directionSubscriptions]) {
-      queueSubscription(subscription, false, true, true);
+      queueSubscription(subscription, false, false, true);
     }
   };
   let release: InheritedAttributeRelease | undefined;
@@ -228,10 +300,11 @@ function ensureObservationChannel(
               }
               const isDocElement = docElementFailed || mutationTarget === docElement;
               for (const subscription of observation.documentLocaleSubscriptions) {
-                let affected = isDocElement || mutationTarget === subscription.host;
+                const anchor = subscription.documentLocaleAnchor ?? subscription.host;
+                let affected = isDocElement || mutationTarget === anchor;
                 if (!affected) {
                   try {
-                    affected = containsOf(mutationTarget, subscription.host);
+                    affected = containsOf(mutationTarget, anchor);
                   } catch {
                     affected = true;
                   }
@@ -443,14 +516,15 @@ function acquireObservation(
 
 function acquireRootBindings(
   host: InheritedContextHost,
-  kind: InheritedContextKind
+  kind: InheritedContextKind,
+  grouped = groupedAncestors(host, kind),
 ): RootBinding[] | undefined {
   const Observer = mutationObserverFor(host);
   if (Observer === null) return [];
   if (!Observer) return undefined;
   const bindings: RootBinding[] = [];
   try {
-    for (const [root, ancestors] of groupedAncestors(host, kind)) {
+    for (const [root, ancestors] of grouped) {
       const observation = acquireObservation(root, kind, Observer);
       if (observation) bindings.push({ observation, ancestors });
     }
@@ -517,16 +591,70 @@ function setCurrentBindings(
   }
 }
 
+const SCOPED_LYRA_DEFINITION_KEY = /* @__PURE__ */ Symbol.for('@aceshooting/lyra-ui.scoped-definition.v1');
+const REGISTERED_LYRA_CTORS_KEY = /* @__PURE__ */ Symbol.for('@aceshooting/lyra-ui.registered-constructors.v1');
+
+function isRegisteredLyraHost(element: Element): boolean {
+  let ctor: unknown;
+  try {
+    ctor = element.constructor;
+  } catch {
+    return false;
+  }
+  if (typeof ctor !== 'function') return false;
+  if (Object.hasOwn(ctor, SCOPED_LYRA_DEFINITION_KEY)) return true;
+  const elementCtor = ctor as CustomElementConstructor;
+  const hasIn = (scope: object | null | undefined): boolean => {
+    if (!scope) return false;
+    try {
+      const set = (scope as Record<PropertyKey, unknown>)[REGISTERED_LYRA_CTORS_KEY] as
+        | WeakSet<CustomElementConstructor>
+        | undefined;
+      return typeof set?.has === 'function' && set.has(elementCtor);
+    } catch {
+      return false;
+    }
+  };
+  if (hasIn(globalThis)) return true;
+  const view = ownerView(element);
+  return view !== globalThis && hasIn(view);
+}
+
+/** Shares the document observer across one registered Lyra shadow boundary when no internal
+ *  ancestor sets `lang` or `locale`. Assumes no Lyra template adds a language attribute to an
+ *  internal wrapper around a Lyra child after its first render. */
+function resolveDocumentLocaleTarget(
+  host: InheritedContextHost,
+): { root: Document; anchor: Element } | null {
+  const root = getRootNodeOf(host);
+  const type = safeNodeType(root);
+  if (type === 9) return { root: root as Document, anchor: host };
+  if (type !== 11 || !isRegisteredLyraHost(host)) return null;
+  let current: Element = host;
+  for (let parent = parentElementOf(current); parent; parent = parentElementOf(parent)) {
+    if (attributeOf(parent, 'lang') !== null || attributeOf(parent, 'locale') !== null) {
+      return null;
+    }
+    current = parent;
+  }
+  const shadowHost = domParentElement(current);
+  if (!shadowHost || !isRegisteredLyraHost(shadowHost)) return null;
+  const outerRoot = getRootNodeOf(shadowHost);
+  if (safeNodeType(outerRoot) !== 9) return null;
+  return { root: outerRoot as Document, anchor: shadowHost };
+}
+
 function acquireDocumentLocaleObservation(
   host: InheritedContextHost,
-): RootObservation | null | undefined {
-  const root = getRootNodeOf(host);
-  if (safeNodeType(root) !== 9) return null;
+): { observation: RootObservation; anchor: Element } | null | undefined {
+  const target = resolveDocumentLocaleTarget(host);
+  if (!target) return null;
   const Observer = mutationObserverFor(host);
   if (Observer === null) return null;
   if (!Observer) return undefined;
   try {
-    return acquireObservation(root, 'locale', Observer);
+    const observation = acquireObservation(target.root, 'locale', Observer);
+    return observation ? { observation, anchor: target.anchor } : null;
   } catch {
     return undefined;
   }
@@ -536,6 +664,7 @@ function detachDocumentLocaleObservation(subscription: InheritedContextSubscript
   const observation = subscription.documentLocaleObservation;
   if (!observation) return;
   subscription.documentLocaleObservation = undefined;
+  subscription.documentLocaleAnchor = undefined;
   observation.documentLocaleSubscriptions.delete(subscription);
   releaseObservationReference(observation, 'locale');
 }
@@ -549,8 +678,9 @@ function bind(
     const docObservation = acquireDocumentLocaleObservation(subscription.host);
     if (docObservation === undefined) return false;
     if (docObservation !== null) {
-      docObservation.documentLocaleSubscriptions.add(subscription);
-      subscription.documentLocaleObservation = docObservation;
+      docObservation.observation.documentLocaleSubscriptions.add(subscription);
+      subscription.documentLocaleObservation = docObservation.observation;
+      subscription.documentLocaleAnchor = docObservation.anchor;
       subscription.localeBindings = [];
       subscription.localeBound = true;
       return true;
@@ -563,33 +693,32 @@ function bind(
   return true;
 }
 
-function sameBindings(
+function sameGroupedAncestors(
   previous: readonly RootBinding[],
-  next: readonly RootBinding[]
+  grouped: Map<Node, Element[]>,
 ): boolean {
-  return (
-    previous.length === next.length &&
-    previous.every((binding, index) => {
-      const other = next[index]!;
-      return (
-        binding.observation === other.observation &&
-        sameNodes(binding.ancestors, other.ancestors)
-      );
-    })
-  );
+  if (previous.length !== grouped.size) return false;
+  let index = 0;
+  for (const [root, ancestors] of grouped) {
+    const binding = previous[index++]!;
+    if (binding.observation.root !== root || !sameNodes(binding.ancestors, ancestors)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function rebindDirection(subscription: InheritedContextSubscription): boolean {
   ensureOwnerLifecycle(subscription);
-  const next = acquireRootBindings(subscription.host, 'direction');
-  if (!next) return false;
+  const grouped = groupedAncestors(subscription.host, 'direction');
   const previous = subscription.directionBindings;
-  if (sameBindings(previous, next)) {
+  if (sameGroupedAncestors(previous, grouped)) {
     // Unchanged ancestry (the common case after an unrelated slot change): keep the attached
-    // maps and just return the root references the probe acquired.
-    releaseUnattachedBindings(next, 'direction');
-    return true;
+    // maps without churning root observer references or forcing a computed-style read.
+    return false;
   }
+  const next = acquireRootBindings(subscription.host, 'direction', grouped);
+  if (!next) return true;
   detachBindings(subscription, 'direction', previous);
   releaseUnattachedBindings(previous, 'direction');
   attachBindings(subscription, 'direction', next);
@@ -625,14 +754,16 @@ function flushInheritedContextChanges(): void {
   pendingSubscriptions.clear();
   for (const subscription of pending) {
     const checkLocale = subscription.recheckLocale;
-    const checkDirection = subscription.recheckDirection;
+    const directDirection = subscription.recheckDirection;
     const shouldRebindDirection = subscription.rebindDirection;
     subscription.recheckLocale = false;
     subscription.recheckDirection = false;
     subscription.rebindDirection = false;
     if (!subscription.active || !isConnectedOf(subscription.host)) continue;
 
-    if (shouldRebindDirection) rebindDirection(subscription);
+    const bindingsChanged = shouldRebindDirection ? rebindDirection(subscription) : false;
+    const checkDirection = directDirection || bindingsChanged;
+    if (!checkLocale && !checkDirection) continue;
     // The memoized values are the fallback baseline below, so read them before invalidating.
     const memoizedLocale = peekLyraLocale(subscription.host);
     const memoizedDirection = peekLyraDirection(subscription.host);
@@ -822,7 +953,7 @@ export function observedInheritedChannels(host: Element): number {
   }
   return (
     (subscription.localeBound && !subscription.recheckLocale ? 1 : 0) |
-    (subscription.directionBound && !subscription.recheckDirection ? 2 : 0)
+    (subscription.directionBound && !subscription.recheckDirection && !subscription.rebindDirection ? 2 : 0)
   );
 }
 

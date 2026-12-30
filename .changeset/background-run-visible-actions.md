@@ -2,4 +2,4 @@
 "@aceshooting/lyra-ui": patch
 ---
 
-Keep background run actions tied to the visible list when a host reorders runs during a click. Project only the displayed runs and check for one additional eligible run to decide whether to show the limit notice.
+`lr-background-runs`: clicking an action acts on the displayed runs even if the host reorders `runs` during the click, and large `runs` lists do less work when capped at the display limit.

@@ -505,6 +505,9 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     ensureLazyChildren(this, 'data-view', true);
+    for (const select of this.renderRoot.querySelectorAll<HTMLElement & { open?: boolean }>(`${tag('select')}[hidden]`)) {
+      if (select.open) select.open = false;
+    }
     const prior = this.priorViewFocus;
     this.priorViewFocus = undefined;
     if (prior && (!prior.isConnected || prior.closest('[hidden]') !== null)) {
@@ -821,17 +824,19 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     return this.chartFormatterFor.formatter;
   }
 
-  private renderPicker(view: 'bar' | 'pie', model: DataViewModel): TemplateResult | typeof nothing {
+  private renderPicker(view: 'bar' | 'pie', active: boolean, model: DataViewModel): TemplateResult | typeof nothing {
     const choices = view === 'pie' ? model.pieColumns : model.barColumns;
     if (choices.length < 2) return nothing;
-    return html`<div part="toolbar">
+    const selected = this.chartColumn(view)?.id ?? '';
+    return html`<div part=${active ? 'toolbar' : nothing} ?hidden=${!active}>
       <lr-select
-        part="column-picker"
+        part=${active ? 'column-picker' : nothing}
+        ?hidden=${!active}
         size="s"
         label-placement="start"
         .strings=${this.strings}
         .label=${this.localize('dataViewValueColumn')}
-        .value=${live(this.chartColumn(view)!.id)}
+        .value=${live(selected)}
         @lr-change-request=${this.onColumnRequest}
       >${repeat(choices, (column) => column.id, (column) =>
         html`<lr-option value=${column.id}>${column.label ?? column.id}</lr-option>`)}</lr-select>
@@ -873,9 +878,15 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     ></lr-lite-chart>`;
   }
 
-  private renderContent(view: LyraDataViewKind, model: DataViewModel): TemplateResult {
-    const showEmptySlot = view === 'table' && !model.rows.length && this.slots.hasResolved('empty');
-    const tableActive = view === 'table' && !showEmptySlot;
+  private renderLimitNotices(active: boolean): TemplateResult[] | typeof nothing {
+    if (!active) return nothing;
+    const notices = this.limitNotices();
+    return notices.length ? notices.map((notice) => html`<p part="limit" role="note">${notice}</p>`) : nothing;
+  }
+
+  private renderTableView(active: boolean, hasViews: boolean, model: DataViewModel): TemplateResult | typeof nothing {
+    const showEmptySlot = active && !model.rows.length && this.slots.hasResolved('empty');
+    const tableActive = active && !showEmptySlot;
     if (tableActive) {
       this.lastTableView = {
         ariaLabel: resolveAccessibleName(this, this.label, this.viewName('table')),
@@ -884,7 +895,15 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
       };
     }
     const tableSnapshot = this.lastTableView;
-    return html`${view === 'bar' || view === 'pie' ? this.renderPicker(view, model) : nothing}${showEmptySlot
+    if (!active && !tableSnapshot) return nothing;
+    return html`<div
+      part=${active ? 'view' : nothing}
+      tabindex="-1"
+      role="group"
+      aria-label=${this.viewName('table')}
+      slot=${hasViews ? 'view-table' : nothing}
+      ?hidden=${!active}
+    >${showEmptySlot
       ? html`<slot name="empty" part="empty"></slot>`
       : nothing}${tableSnapshot
       ? html`<lr-table
@@ -895,7 +914,25 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
           .columns=${tableSnapshot.columns}
           .rows=${tableSnapshot.rows}
         ></lr-table>`
-      : nothing}${this.renderPreservedChart('bar', view, model)}${this.renderPreservedChart('pie', view, model)}`;
+      : nothing}${this.renderLimitNotices(active)}</div>`;
+  }
+
+  private renderChartView(
+    kind: 'bar' | 'pie',
+    activeView: LyraDataViewKind,
+    model: DataViewModel,
+  ): TemplateResult | typeof nothing {
+    const active = activeView === kind;
+    const chart = this.renderPreservedChart(kind, activeView, model);
+    if (chart === nothing) return nothing;
+    return html`<div
+      part=${active ? 'view' : nothing}
+      tabindex="-1"
+      role="group"
+      aria-label=${this.viewName(kind)}
+      slot=${`view-${kind}`}
+      ?hidden=${!active}
+    >${this.renderPicker(kind, active, model)}${chart}${this.renderLimitNotices(active)}</div>`;
   }
 
   /** One sentence for each collection of which only the first entries are kept. */
@@ -950,7 +987,9 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
             @lr-export-complete=${this.onExportComplete}
             @lr-export-error=${this.onExportError}
           ></lr-export-button>`}
-      <div part="view" tabindex="-1" role="group" aria-label=${this.viewName(view)} slot=${views.length ? `view-${view}` : nothing}>${this.renderContent(view, model)}${this.limitNotices().map((notice) => html`<p part="limit" role="note">${notice}</p>`)}</div>
+      ${this.renderTableView(view === 'table', views.length > 0, model)}
+      ${this.renderChartView('bar', view, model)}
+      ${this.renderChartView('pie', view, model)}
     </lr-widget>`;
   }
 }

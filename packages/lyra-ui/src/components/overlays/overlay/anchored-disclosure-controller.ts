@@ -139,8 +139,9 @@ export class AnchoredDisclosureController implements ReactiveController {
     if (!this.open) return Promise.resolve();
     beforeClose?.();
     this.cancelAnimation();
-    if (this.options.host.isConnected) this.options.host.setAttribute('data-closing', '');
     this.options.setOpen(false);
+    if (this.open) return Promise.resolve();
+    if (this.options.host.isConnected) this.options.host.setAttribute('data-closing', '');
     return this.settle('lr-after-hide');
   }
 

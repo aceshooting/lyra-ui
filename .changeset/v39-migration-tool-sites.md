@@ -1,6 +1,6 @@
 ---
 "@aceshooting/lyra-ui": patch
-"@aceshooting/lyra-docs": patch
+"@aceshooting/lyra-docs": minor
 ---
 
 - `lyra-ui-migrate --origin=lyra-v38` renames more by itself: the removed names of `lr-live-chat`, `read-only` of `lr-docx-editor`, and deprecated type names in imports (the local name stays). It renames an event listener only if just the name of the event changed and no other component sends that event. It changes an attribute, a property or a listener only where the code proves which element it is, and reports the others with file and line.

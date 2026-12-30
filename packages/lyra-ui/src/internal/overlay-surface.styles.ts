@@ -166,6 +166,10 @@ export const anchoredPopupSettle = css`
     pointer-events: none;
     transform: var(--_lr-popup-exit-transform, none);
   }
+  [part~='popup'][data-hidden][data-placing] {
+    visibility: inherit;
+    pointer-events: auto;
+  }
   [part~='popup'] { opacity: 1; transform: none; }
   :host([data-closing]) [part~='popup'][data-hidden] { visibility: visible; }
 `;

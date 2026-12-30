@@ -1698,7 +1698,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         style=${styleMap(rowStyle)}
       >${projectionActive
           ? html`<slot ?data-gallery-cell=${gridColumns > 0} name=${this.#projection.rowSlotName(identity)}></slot>`
-          : this.#keyedContent ? keyedContent(identity, this.renderItem?.(item, index)) : this.renderItem?.(item, index)}</div>`;
+          : this.#keyedContent
+            ? keyedContent(identity, this.renderItem?.(item, index), this.#composition.recycleRowContent)
+            : this.renderItem?.(item, index)}</div>`;
   }
 
   override render(): TemplateResult {

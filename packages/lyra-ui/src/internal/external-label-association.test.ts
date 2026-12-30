@@ -1,5 +1,8 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import { bindExternalLabelForTest } from '../../test/lazy-runtime-bindings.js';
 import { observeIndexedLabelAssociations, replayIndexedLabelAssociations } from './external-label-association.js';
+
+bindExternalLabelForTest();
 
 it('finishes outstanding label refreshes in a detached document and skips released controls', async () => {
   const doc = document.implementation.createHTMLDocument();

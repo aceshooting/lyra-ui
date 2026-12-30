@@ -1,10 +1,13 @@
 import { expect, fixture, html, aTimeout, waitUntil } from '@open-wc/testing';
 
 import type { ReactiveController } from 'lit';
+import { bindInheritedContextForTest } from '../../test/lazy-runtime-bindings.js';
 import { observeInheritedContext, recordInheritedLocaleRead } from './inherited-context-observer.js';
 import { THEME_ATTRIBUTES } from './theme-observation.js';
 import { ThemeWatcher } from './theme-watcher.js';
 import { activeDisconnects, makeHost, THEME_HUB_KEY, type TestableThemeHub, hubForRealm } from '../../test/theme-watcher-fixtures.js';
+
+bindInheritedContextForTest();
 
 afterEach(() => {
   for (const disconnect of [...activeDisconnects]) disconnect();

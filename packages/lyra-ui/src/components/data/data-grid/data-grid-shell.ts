@@ -156,7 +156,7 @@ export function reconcileDataGridWillUpdate<Row>(
   deps.tracks.reconcileGestures(changed);
   if (changed.has('columns')) deps.handleColumnsChange();
   deps.headerView.reconcilePanels();
-  deps.viewport.reconcileRowMeasurementCache(changed, contentRefresh);
+  deps.viewport.reconcileRowMeasurementCache(changed, contentRefresh, deps.bodyView.holdLit);
 
   if (!host.hasUpdated) deps.flushInitialSelectedRows();
 
@@ -436,6 +436,7 @@ export function renderDataGridShell<Row>(
           role="rowgroup"
           tabindex="-1"
           @scroll=${deps.viewport.onBodyScroll}
+          @pointerdown=${deps.bodyView.onBodyPointerDown}
           @focusin=${deps.cells.onBodyCellEvent}
           @click=${deps.cells.onBodyCellEvent}
           @contextmenu=${deps.cells.onBodyCellEvent}

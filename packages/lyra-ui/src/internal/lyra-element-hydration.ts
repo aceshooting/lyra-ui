@@ -1,9 +1,39 @@
 import type { LitElement } from 'lit';
-import { activeElementIn } from './active-element.js';
-import { requestContextUpdate } from './context-update.js';
-import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-mode-attribute-warning.js';
-import { resolveLyraServerLocale } from './localization-runtime.js';
-import { discardServerMarkup, drainHydrationSeeds, hasHydratedLitAncestor } from './lyra-element-chunk-fallback.js';
+
+/** Shared helpers passed from `lyra-element.ts` on chunk load so this lazy module stays self-contained. */
+export type HydrationRuntimeHelpers = readonly [
+  activeElementIn: (root: Document | ShadowRoot) => Element | null,
+  requestContextUpdate: (host: Element & { requestUpdate(): unknown }) => void,
+  devDiagnostics: boolean,
+  devWarnOnce: (key: string, message: string, ...details: unknown[]) => void,
+  resolveLyraServerLocale: (host: Element) => string,
+  discardServerMarkup: (renderRoot: HTMLElement | DocumentFragment) => void,
+  drainHydrationSeeds: (seeds: Set<() => void>) => void,
+  hasHydratedLitAncestor: (host: Element) => boolean,
+];
+
+let activeElementIn!: HydrationRuntimeHelpers[0];
+let requestContextUpdate!: HydrationRuntimeHelpers[1];
+let DEV_DIAGNOSTICS = false;
+let devWarnOnce!: HydrationRuntimeHelpers[3];
+let resolveLyraServerLocale!: HydrationRuntimeHelpers[4];
+let discardServerMarkup!: HydrationRuntimeHelpers[5];
+let drainHydrationSeeds!: HydrationRuntimeHelpers[6];
+let hasHydratedLitAncestor!: HydrationRuntimeHelpers[7];
+
+/** Binds the static base helpers passed from `lyra-element.ts` when hydration recovery loads. @internal */
+export function bindHydrationHelpers(helpers: HydrationRuntimeHelpers): void {
+  [
+    activeElementIn,
+    requestContextUpdate,
+    DEV_DIAGNOSTICS,
+    devWarnOnce,
+    resolveLyraServerLocale,
+    discardServerMarkup,
+    drainHydrationSeeds,
+    hasHydratedLitAncestor,
+  ] = helpers;
+}
 
 /** Structural host contract for lazily-loaded SSR hydration recovery and mismatch abandonment. */
 export interface HydrationHost extends HTMLElement {

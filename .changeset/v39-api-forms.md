@@ -4,7 +4,7 @@
 
 Clearer values and events in the form controls.
 
-- **`lr-tree-select`: `value` holds the whole selection with `multiple`.** It is now an array there, as on `lr-select` and `lr-combobox`; before, it was only the first selected value, and assigning an array cleared the selection. `defaultValue` and `detail.value` of `lr-input` and `lr-change` follow the same rule. Both properties accept a string or an array. Single mode, `values` and `defaultValues` are unchanged. In TypeScript, `value` in `LyraTreeSelectValueDetail` is now `string | readonly string[]`: check for an array before you use it as a string, or read `detail.values`, which is always an array.
+- **`lr-tree-select`: `value` holds the whole selection with `multiple`.** It is now an array there, as on `lr-select` and `lr-combobox`; before, it was only the first selected value, and assigning an array cleared the selection. `defaultValue` and `detail.value` of `lr-input` and `lr-change` follow the same rule. Both properties accept a string or an array. In single mode, `value`, `defaultValue` and `detail.value` still read as a string, and `values` is unchanged. In TypeScript, `value` in `LyraTreeSelectValueDetail` is now `string | readonly string[]`: check for an array before you use it as a string, or read `detail.values`, which is always an array.
 
   ```ts
   // before, with a, b and c selected

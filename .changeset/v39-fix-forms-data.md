@@ -10,7 +10,7 @@
 - `lr-date-time-input`: with a `step` that has fractions of a millisecond, the time field accepts the same values as the whole control.
 - `lr-transfer-list`: Alt+Up and Alt+Down first show an active row that is scrolled out of view, as Space and Enter do, and move it on the next press.
 - `lr-combobox`: `show()` and `hide()` in one task announce nothing instead of a lone `lr-hide`, and both promises settle.
-- `lr-log-viewer`: with `regex`, a pattern whose bounded repeats can still take seconds on a long line, such as `a{0,99}a{0,99}a{0,99}`, shows the invalid-pattern notice and is searched as plain text. Ordinary bounded patterns, such as one for an IP address, still work.
+- `lr-log-viewer`: with `regex`, overly complex bounded-repeat patterns that can take excessive time on long lines show the invalid-pattern notice and are searched as plain text. Ordinary bounded patterns, such as one for an IP address, still work.
 - `lr-combobox`: a `hide()` promise no longer stays pending after disabling the combobox interrupted an earlier opening. When an `lr-show` or `lr-hide` listener reverses the request while the opposite transition still runs, that transition finishes and fires its `lr-after-hide` or `lr-after-show`.
 - `lr-number-input`, `lr-input` and the other text fields with `debounce`: when a step or edit is vetoed, `lr-input-settled` still reports the accepted value that was waiting before it.
 - `lr-input`, `lr-number-input`, `lr-native-time-input` and `lr-textarea`: setting `debounce` to `0` or removing it also drops a pending `lr-input-settled`. Before, it still fired.
@@ -43,7 +43,6 @@
 - `lr-time-range`: `:state(disabled)` matches, also inside a disabled fieldset. `lr-checkbox`: an unknown `size` reads as `m`.
 - `lr-tree-select`: assigning a string, an array or `null` to `defaultValue` replaces `defaultValues`.
 - `lr-key-value-input`: `key-pattern` checks nested repetition such as `(a+)+` in linear time instead of ignoring it. Lookarounds and large counts are checked in linear time too. A pattern with a backreference is still ignored, and so is a counted group with thousands of copies.
-- `lr-log-viewer`: with `regex`, a pattern whose parts differ only in upper and lower case can no longer freeze the page.
 - `lr-log-viewer`: with `regex`, a search that takes longer than one second over all entries stops, shows the invalid-pattern notice and searches for the plain text. Before, a slow pattern could stop the page for minutes on a long log. One long line no longer takes more than a fraction of that second.
 - `lr-data-grid`: a paste of more than 1,000,000 characters or 100,000 cells is refused as a whole, with a message (part `paste-limit`). Before, a part of it was pasted without a word.
 - `lr-condition-builder`: the `limit` note also appears at the built-in limits of 200 conditions and 50 groups, where Add is disabled.
@@ -93,7 +92,6 @@
 - `lr-tree-item`: a label that arrives late behind two nested wrappers names the item.
 - `lr-widget`: the fallback content of an empty forwarding slot no longer names the fullscreen dialog.
 - `lr-option` and other components that read their name from content also find content that a closed shadow root forwards.
-- `lr-code-editor`: syntax highlighting whose code could not be loaded is asked for again on the next focus or when the editor is connected again.
 - `lr-filter-bar`: `--lr-filter-bar-control-font-size` and `--lr-filter-bar-control-height` also reach the Lyra form controls that a `custom` filter renders.
 - Form controls: `readonly`, a limit or another constraint written directly before a form submission counts for that submission.
 - `lr-code-editor`, `lr-markdown-editor`: an edit that arrives right after `readonly` or `disabled` was set is refused.
@@ -121,7 +119,7 @@
 - `lr-rubric-form`: a blank label falls back to the key or value.
 - `lr-time-range`: a form reset reads a blank `start` or `end` attribute as 0 or 100, as the first render does.
 - `lr-combobox` and `lr-duration-input`: an unsupported `size`, `label-display` or `label-placement` attribute reads as the default instead of leaving the field without a size or layout.
-- `lr-combobox`: an option label inside a `<form>` with a control named `parentElement` is read correctly.
+- `lr-combobox`: an option label inside a `<form>` whose controls share names with DOM properties is read correctly.
 - `typeIntoControl()` from `@aceshooting/lyra-ui/testing`: a listener can refuse the time of an `lr-date-time-input` on its own `beforeinput`, also when the date does not change.
 - Form controls: a value or checked state that a page assigns before the element is defined stays when the markup also has a `value` or `checked` attribute. The attribute replaced it before.
 - `lr-input`, `lr-checkbox`, `lr-chat-composer` and `lr-dialog`: a host `aria-describedby` that is set during the first update reaches the inner control.

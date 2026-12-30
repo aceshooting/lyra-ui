@@ -58,32 +58,35 @@ export function applyOverlayArrow(
   if (!options.enabled || !arrowElement) return side;
 
   const style = arrowElement.style;
-  style.left = '';
-  style.top = '';
-  style.right = '';
-  style.bottom = '';
-
   const half = `var(${options.sizeProperty}, var(${options.fallbackSizeProperty}, var(--lr-size-0-375rem)))`;
   const padding = `${options.arrowPadding}px`;
   const onInlineEdge = side === 'top' || side === 'bottom';
+  const next: Record<OverlayArrowSide, string> = { left: '', top: '', right: '', bottom: '' };
 
   // A removed attribute (`null`) or an unknown value keeps the documented `anchor` default rather
   // than falling through to one pinned end.
   const arrowPlacement: unknown = options.arrowPlacement;
   if (arrowPlacement === 'center') {
-    if (onInlineEdge) style.left = `calc(50% - ${half})`;
-    else style.top = `calc(50% - ${half})`;
+    if (onInlineEdge) next.left = `calc(50% - ${half})`;
+    else next.top = `calc(50% - ${half})`;
   } else if (arrowPlacement === 'start' || arrowPlacement === 'end') {
     const atStart = arrowPlacement === 'start';
-    if (onInlineEdge) style.setProperty(atStart !== options.rtl ? 'left' : 'right', padding);
-    else style.setProperty(atStart ? 'top' : 'bottom', padding);
+    if (onInlineEdge) next[atStart !== options.rtl ? 'left' : 'right'] = padding;
+    else next[atStart ? 'top' : 'bottom'] = padding;
   } else {
-    if (options.coords?.x !== undefined) style.left = `${options.coords.x}px`;
-    if (options.coords?.y !== undefined) style.top = `${options.coords.y}px`;
+    if (options.coords?.x !== undefined) next.left = `${options.coords.x}px`;
+    if (options.coords?.y !== undefined) next.top = `${options.coords.y}px`;
   }
 
   // The arrow protrudes from the edge facing the anchor, which is the side opposite the popup's
   // resolved placement.
-  style.setProperty(OPPOSITE_SIDE[side], `calc(-1 * ${half})`);
+  next[OPPOSITE_SIDE[side]] = `calc(-1 * ${half})`;
+  for (const edge of ['left', 'top', 'right', 'bottom'] as const) {
+    const desired = next[edge];
+    if (style.getPropertyValue(edge) !== desired || style.getPropertyPriority(edge) !== '') {
+      if (desired) style.setProperty(edge, desired);
+      else style.removeProperty(edge);
+    }
+  }
   return side;
 }

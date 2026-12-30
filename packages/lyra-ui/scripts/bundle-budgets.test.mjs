@@ -506,9 +506,9 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
-  ['combobox', 62_484, 62_528],
-  ['popover', 28_541, 28_544],
-  ['select', 51_429, 51_456],
+  ['combobox', 63_095, 63_104],
+  ['popover', 29_327, 29_376],
+  ['select', 52_230, 52_288],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
     const entry = `dist/components/lr-${component}.js`;
@@ -522,9 +522,9 @@ for (const [component, measurement, reviewedCeiling] of [
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
-  ['dist/components/lr-button.js', 55_904, 55_936],
-  ['dist/components/lr-select.js', 125_854, 125_888],
-  ['dist/components/lr-input.js', 80_786, 80_832],
+  ['dist/components/lr-button.js', 56_492, 56_512],
+  ['dist/components/lr-select.js', 127_154, 127_168],
+  ['dist/components/lr-input.js', 81_730, 81_792],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);
@@ -1047,5 +1047,47 @@ test('lr-button keeps server-control edits and focus-navigation actionability ou
     excluded.filter((file) => reachable.has(file)).map((file) => path.relative(packageDir, file)),
     [],
     'lr-button must not statically pull server-control edits, focus traversal, or deferred base-layer modules',
+  );
+});
+
+test('single-caller lazy internal chunks stay decoupled so esbuild --splitting does not fracture static entries', () => {
+  const internalDir = path.join(packageDir, 'src', 'internal');
+  const zeroImportChunks = [
+    'document-tokens-fallback.ts',
+    'external-label-association.ts',
+    'server-control-edits.ts',
+    'lyra-element-hydration.ts',
+  ];
+  for (const name of zeroImportChunks) {
+    const file = path.join(internalDir, name);
+    const deps = [...staticValueImportClosure(file)]
+      .filter((dep) => dep !== file)
+      .map((dep) => path.relative(packageDir, dep));
+    assert.deepEqual(
+      deps,
+      [],
+      `${name} must receive shared static helpers from its single caller rather than slicing shared chunks`,
+    );
+  }
+  const observerFile = path.join(internalDir, 'inherited-context-observer.ts');
+  const observerDeps = [...staticValueImportClosure(observerFile)]
+    .filter((dep) => dep !== observerFile)
+    .map((dep) => path.relative(packageDir, dep));
+  assert.deepEqual(
+    observerDeps,
+    ['src/internal/inherited-attribute-hub.ts'],
+    'inherited-context-observer must only statically import inherited-attribute-hub.ts',
+  );
+  const positionerFile = path.join(internalDir, 'positioner.ts');
+  const positionerDeps = staticValueImportClosure(positionerFile);
+  assert.ok(
+    !positionerDeps.has(path.join(internalDir, 'converters.ts')),
+    'positioner.ts must not pull converters.ts into a shared chunk',
+  );
+  const topLayerStyles = readFileSync(path.join(internalDir, 'top-layer.styles.ts'), 'utf8');
+  assert.doesNotMatch(
+    topLayerStyles,
+    /from\s+['"]lit['"]/u,
+    'top-layer.styles.ts must export plain CSS text so positioner.ts does not split lit out of entries',
   );
 });

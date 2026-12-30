@@ -1,13 +1,3 @@
-import { shadowRootOf } from './safe-dom-read.js';
-import {
-  DOCUMENT_TOKEN_LAYER_ID,
-  DOCUMENT_TOKEN_SCOPE_SELECTOR,
-  DOCUMENT_TOKEN_SENTINEL,
-} from './document-tokens.generated.js';
-import { DEV_DIAGNOSTICS } from './dev-warning.js';
-import { isRegisteredLyraElement } from './prefix.js';
-import { isShadowRootNode } from './dom-guards.js';
-
 /**
  * Full document-token-layer runtime loaded dynamically when a page lacks a readable static
  * provider (zero-CSS mode), uses application shadow-root scopes, invokes explicit
@@ -69,6 +59,13 @@ export type TokenReaders = readonly [
   isChromiumView: (view: Window) => boolean,
   onRootChange: (doc: Document, onChange: () => void) => void,
   adopt: (root: Document | ShadowRoot, ...add: CSSStyleSheet[]) => void,
+  shadowRootOf: (node: Element) => ShadowRoot | null,
+  isRegisteredLyraElement: (element: Element) => boolean,
+  isShadowRootNode: (node: Node | ParentNode | null | undefined) => node is ShadowRoot,
+  documentTokenLayerId: string,
+  documentTokenScopeSelector: string,
+  documentTokenSentinel: string,
+  devDiagnostics: boolean,
 ];
 
 type DocumentCheck = 'connect' | 'load' | 'media' | 'explicit';
@@ -89,7 +86,7 @@ const MAX_SLOT_HOPS = 8;
  * sentinel last (so another copy's tail look recognises it). Derived once per document from the
  * generated text, whose shape the generator fixes (`@layer` statement, blocks, one rule per line).
  */
-function shadowRootLayerCss(css: string): string {
+function shadowRootLayerCss(css: string, sentinelName: string, layerId: string): string {
   let text = css.replace(/@layer [^{;]*;/g, '');
   let unwrapped = '';
   const layerOpen = /@layer [^{;]*\{/y;
@@ -109,7 +106,7 @@ function shadowRootLayerCss(css: string): string {
     }
     unwrapped += text.slice(start, index - 1);
   }
-  const sentinel = `${DOCUMENT_TOKEN_SENTINEL}:${DOCUMENT_TOKEN_LAYER_ID}`;
+  const sentinel = `${sentinelName}:${layerId}`;
   text = unwrapped.replace(`:root{${sentinel}}`, '').replaceAll(':where(:root),', '').replaceAll(':root,', '');
   text = text.replace(/(^|[{}\n])([^@{}\n][^{}]*)\{/g, (_, lead: string, selector: string) => `${lead}:where(${selector.trim()}){`);
   return `${text}\n:where(:root){${sentinel}}\n`;
@@ -122,7 +119,11 @@ function layerRules(rule: CSSRule): CSSRuleList | undefined {
 
 export function createDocumentTokenRuntime(store: TokenSharedStore, readers: TokenReaders): DocumentTokenRuntime {
   const { documentStates, rootStates, verifiedSinceCheckpoint, unfilled } = store;
-  const [documentOf, isSentinelRule, mediaApplies, sheetApplies, resolvedSentinel, sheetText, rootKeyCss, isChromiumView, onRootChange, adopt] = readers;
+  const [
+    documentOf, isSentinelRule, mediaApplies, sheetApplies, resolvedSentinel, sheetText, rootKeyCss,
+    isChromiumView, onRootChange, adopt, shadowRootOf, isRegisteredLyraElement, isShadowRootNode,
+    DOCUMENT_TOKEN_LAYER_ID, DOCUMENT_TOKEN_SCOPE_SELECTOR, DOCUMENT_TOKEN_SENTINEL, DEV_DIAGNOSTICS,
+  ] = readers;
   /** The place in a sheet or group of the rule that carried the sentinel last. Only a shortcut: every check reads that rule again. */
   const lastIndex = new WeakMap<CSSStyleSheet | CSSRule, number>();
   /**
@@ -334,7 +335,7 @@ export function createDocumentTokenRuntime(store: TokenSharedStore, readers: Tok
   function rootLayerSheet(doc: Document, state: DocumentLayerState): CSSStyleSheet {
     const sheet = (state.rootSheet ??= new doc.defaultView!.CSSStyleSheet());
     if (!ownSheets.has(sheet)) {
-      fillFromLayer(sheet, shadowRootLayerCss);
+      fillFromLayer(sheet, (css) => shadowRootLayerCss(css, DOCUMENT_TOKEN_SENTINEL, DOCUMENT_TOKEN_LAYER_ID));
       ownSheets.add(sheet);
     }
     return sheet;

@@ -15504,7 +15504,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 160,
+              "line": 192,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18353,7 +18353,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 526,
+              "line": 528,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19884,6 +19884,7 @@
           "src/components/data/data-grid/data-grid-editing.test.ts",
           "src/components/data/data-grid/data-grid-editor-boundaries.test.ts",
           "src/components/data/data-grid/data-grid-export.test.ts",
+          "src/components/data/data-grid/data-grid-fast-pool-editing.test.ts",
           "src/components/data/data-grid/data-grid-filter-list.test.ts",
           "src/components/data/data-grid/data-grid-first-load.test.ts",
           "src/components/data/data-grid/data-grid-fit-virtual-columns.test.ts",
@@ -20003,8 +20004,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/data-view/data-view.test.ts",
-              "test": "mirrors the toggle order under RTL",
+              "file": "src/components/data/data-view/data-view-stale-controls.test.ts",
+              "test": "switches between already-mounted views without slotchange churn or redundant direction reads",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -20105,7 +20106,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 669,
+              "line": 672,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24815,7 +24816,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1057,
+              "line": 1137,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24863,6 +24864,7 @@
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
           "src/components/overlays/overlay/overlay-field-names-and-late-writes.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
+          "src/components/overlays/overlay/overlay-open-style-reads.test.ts",
           "src/components/overlays/overlay/overlay-popover-strategy-transient.test.ts",
           "src/components/overlays/overlay/overlay-public-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-remediation.test.ts",
@@ -24873,6 +24875,7 @@
           "src/components/overlays/overlay/overlay.test.ts",
           "src/components/overlays/overlay/popover-boundaries.test.ts",
           "src/components/overlays/overlay/popover-dom-boundary.test.ts",
+          "src/components/overlays/overlay/popover-escape-focus.test.ts",
           "src/components/overlays/overlay/popover-hover-card.test.ts",
           "src/components/overlays/overlay/popover-return-focus.test.ts",
           "src/components/overlays/overlay/popover-reveal-barrier.test.ts",
@@ -49170,7 +49173,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 160,
+              "line": 192,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53408,7 +53411,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1057,
+              "line": 1137,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53456,6 +53459,7 @@
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
           "src/components/overlays/overlay/overlay-field-names-and-late-writes.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
+          "src/components/overlays/overlay/overlay-open-style-reads.test.ts",
           "src/components/overlays/overlay/overlay-popover-strategy-transient.test.ts",
           "src/components/overlays/overlay/overlay-public-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-remediation.test.ts",
@@ -53466,6 +53470,7 @@
           "src/components/overlays/overlay/overlay.test.ts",
           "src/components/overlays/overlay/popover-boundaries.test.ts",
           "src/components/overlays/overlay/popover-dom-boundary.test.ts",
+          "src/components/overlays/overlay/popover-escape-focus.test.ts",
           "src/components/overlays/overlay/popover-hover-card.test.ts",
           "src/components/overlays/overlay/popover-return-focus.test.ts",
           "src/components/overlays/overlay/popover-reveal-barrier.test.ts",
@@ -53898,6 +53903,7 @@
           "src/components/viewers/pptx-viewer/pptx-loader.test.ts",
           "src/components/viewers/pptx-viewer/pptx-metafiles.test.ts",
           "src/components/viewers/pptx-viewer/pptx-notes.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-package.test.ts",
           "src/components/viewers/pptx-viewer/pptx-resource-guard.test.ts",
           "src/components/viewers/pptx-viewer/pptx-text-runtime.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-behavior.test.ts",
@@ -62523,6 +62529,7 @@
           "src/components/forms/select/option-adornment-cost.test.ts",
           "src/components/forms/select/option-refresh.test.ts",
           "src/components/forms/select/option-title.test.ts",
+          "src/components/forms/select/picker-open-performance.test.ts",
           "src/components/forms/select/positioning-strategy.test.ts",
           "src/components/forms/select/required-button-semantics.test.ts",
           "src/components/forms/select/select-change-request.test.ts",
@@ -75552,7 +75559,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1057,
+              "line": 1137,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75600,6 +75607,7 @@
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
           "src/components/overlays/overlay/overlay-field-names-and-late-writes.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
+          "src/components/overlays/overlay/overlay-open-style-reads.test.ts",
           "src/components/overlays/overlay/overlay-popover-strategy-transient.test.ts",
           "src/components/overlays/overlay/overlay-public-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-remediation.test.ts",
@@ -75610,6 +75618,7 @@
           "src/components/overlays/overlay/overlay.test.ts",
           "src/components/overlays/overlay/popover-boundaries.test.ts",
           "src/components/overlays/overlay/popover-dom-boundary.test.ts",
+          "src/components/overlays/overlay/popover-escape-focus.test.ts",
           "src/components/overlays/overlay/popover-hover-card.test.ts",
           "src/components/overlays/overlay/popover-return-focus.test.ts",
           "src/components/overlays/overlay/popover-reveal-barrier.test.ts",

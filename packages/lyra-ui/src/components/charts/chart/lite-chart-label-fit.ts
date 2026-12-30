@@ -125,17 +125,26 @@ export class LiteChartLabelFit {
   #textWidthCache = new Map<string, number>();
   #ellipsisWidth?: number;
   #canvasFont?: CanvasFontInfo | null;
+  #deferredFit = false;
 
   /** Clears cached computed styles and label measurements so the next update re-reads them. */
   invalidateStyle(): void {
     this.#styleDirty = true;
     this.#plotMetrics = undefined;
     this.#hasLayout = undefined;
+    this.#deferredFit = false;
     this.#styleGeneration += 1;
     this.#fitCache.clear();
     this.#textWidthCache.clear();
     this.#ellipsisWidth = undefined;
     this.#canvasFont = undefined;
+  }
+
+  /** Consumes whether a label fit pass was skipped while the SVG lacked a layout box. */
+  consumeDeferredFit(): boolean {
+    const deferred = this.#deferredFit;
+    this.#deferredFit = false;
+    return deferred;
   }
 
   /** Marks whether the SVG has a measured positive layout box from ResizeObserver. */
@@ -145,7 +154,6 @@ export class LiteChartLabelFit {
       if (!this.#measuredWithLayout) this.#styleDirty = true;
     } else {
       this.#hasLayout = false;
-      this.#styleDirty = true;
     }
   }
 
@@ -184,7 +192,7 @@ export class LiteChartLabelFit {
 
   /** Records the style the rendered plot and its fitted labels were measured with. */
   rememberStyle(forcedColors: boolean): void {
-    this.#fittedStyle = this.#measuredStyle(forcedColors);
+    this.#fittedStyle = this.#measuredStyle(forcedColors, false);
     this.#lastForcedColors = forcedColors;
     this.#styleDirty = false;
   }
@@ -207,7 +215,7 @@ export class LiteChartLabelFit {
     return true;
   }
 
-  #measuredStyle(forcedColors: boolean): string {
+  #measuredStyle(forcedColors: boolean, readLiveRects = true): string {
     const { host } = this;
     const view = host.ownerDocument?.defaultView;
     if (!view) return '';
@@ -216,7 +224,7 @@ export class LiteChartLabelFit {
       return style ? names.map(name => style.getPropertyValue(name)) : [];
     };
     // Labels are not fitted while the chart is hidden, so showing it has to count as a change.
-    const hasRects = Boolean(this.#svgEl?.getClientRects().length);
+    const hasRects = readLiveRects ? Boolean(this.#svgEl?.getClientRects().length) : this.#ensureHasLayout();
     this.#measuredWithLayout = hasRects;
     this.#hasLayout = hasRects;
     const label = hasRects ? this.#svgEl!.querySelector('[part="axis-label"][data-full-label]') : null;
@@ -255,7 +263,12 @@ export class LiteChartLabelFit {
     if (!this.host.xLabel && !this.host.yLabel) return;
     if (!this.host.ownerDocument?.defaultView || !this.host.isConnected || !this.#svgEl) return;
     const titles = this.#svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"]');
-    if (!titles.length || !this.#ensureHasLayout()) return;
+    if (!titles.length) return;
+    if (!this.#ensureHasLayout()) {
+      this.#deferredFit = true;
+      this.#styleDirty = true;
+      return;
+    }
     for (const title of titles) {
       const text = Array.from(title.childNodes).find((node) => node.nodeType === 3) as Text | undefined;
       if (!text) continue;
@@ -414,6 +427,16 @@ export class LiteChartLabelFit {
     if (pending.length === 0) return widths;
 
     const fullWidths = pending.map(item => item.tick.getComputedTextLength());
+    if (
+      useCache &&
+      fullWidths.every((width, index) => width === 0 && pending[index]!.source.trim() !== '') &&
+      !this.#svgEl?.getClientRects().length
+    ) {
+      this.#hasLayout = false;
+      this.#deferredFit = true;
+      this.#styleDirty = true;
+      return widths;
+    }
     pending.forEach((item, index) => {
       const fullWidth = fullWidths[index]!;
       if (useCache && !bandLabels) cacheBounded(this.#textWidthCache, item.source, fullWidth, MAX_LABEL_CACHE_ENTRIES);
@@ -481,7 +504,11 @@ export class LiteChartLabelFit {
     // Empty labels leave their slot available to neighboring ticks, just like null.
     const rawTicks = this.#svgEl.querySelectorAll<SVGTextElement>('[part="axis-label"][data-full-label]');
     if (rawTicks.length === 0) return;
-    if (!this.#ensureHasLayout()) return;
+    if (!this.#ensureHasLayout()) {
+      this.#deferredFit = true;
+      this.#styleDirty = true;
+      return;
+    }
     const ticks: SVGTextElement[] = [];
     for (const tick of rawTicks) {
       const hasText = hasCategoryLabelText(tick.getAttribute('data-full-label'));
@@ -562,7 +589,12 @@ export class LiteChartLabelFit {
     if (!this.host.categoryBands.length && !this.host.annotations.length) return;
     if (!this.host.isConnected || !this.#svgEl) return;
     const elements = this.#svgEl.querySelectorAll<SVGTextElement>('text[data-label-center]');
-    if (!elements.length || !this.#ensureHasLayout()) return;
+    if (!elements.length) return;
+    if (!this.#ensureHasLayout()) {
+      this.#deferredFit = true;
+      this.#styleDirty = true;
+      return;
+    }
     const labels = [...elements].map(tick => {
       const left = Number(tick.getAttribute('data-label-left'));
       const right = Number(tick.getAttribute('data-label-right'));

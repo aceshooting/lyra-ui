@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
+import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -296,6 +297,7 @@ export interface ThreadDataListTemplateOptions {
   readonly emitRetryRequest: (detail: null, init: { cancelable: true }) => CustomEvent<unknown>;
   readonly onEmptySlotChange: () => void;
   readonly onSourcePage: (event: CustomEvent<{ page: number }>) => void;
+  readonly onVirtualListRef: (element: Element | undefined) => void;
   readonly stopEvent: (event: Event) => void;
   readonly stopRowFocus: (event: Event) => void;
 }
@@ -330,6 +332,7 @@ export function renderThreadListDataContent(
           : showEmpty
             ? html`<div part="empty">${options.emptyLabel()}</div>`
             : html`<lr-virtual-list
+                ${ref(options.onVirtualListRef)}
                 ?data-stacked-actions=${options.hasStackedRowActions}
                 exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, group-icon-collapsed:group-icon-collapsed, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-status:row-item-status, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"
                 row-height="auto"

@@ -33,6 +33,18 @@ import { LYRA_DEFAULT_toastOverflow, LYRA_DEFAULT_toastRegion } from '../../../i
 const MAX_VISIBLE_TOASTS = 3;
 const MAX_QUEUED_TOASTS = 20;
 
+function entryBlockSize(
+  entry: ResizeObserverEntry,
+  box: 'borderBoxSize' | 'contentBoxSize',
+): number {
+  const sizes = entry[box];
+  const first = Array.isArray(sizes)
+    ? sizes[0]
+    : (sizes as unknown as ResizeObserverSize | undefined);
+  if (first && Number.isFinite(first.blockSize)) return first.blockSize;
+  return entry.contentRect.height;
+}
+
 export type { LyraToastPlacement };
 
 export type LyraToastIconContent = string | Node | TemplateResult;
@@ -151,11 +163,26 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
   private overflowNotificationScheduled = false;
   private readonly overflowFrame = new OwnedFrame(this);
   private readonly overflowTimeout = new OwnedTimeout(this);
-  // A scroll container clips even a single item's shadow. Keep scrolling at the height
-  // limit and compare the two boxes independently of the presence of a scrollbar.
-  private readonly stackSize = new OwnedResizeObserver(this, () => {
+  private hostBlockSize = -1;
+  private stackBlockSize = -1;
+  // A scroll container clips even a single item's shadow. Keep overflow visible until the stack
+  // reaches the region's block limit, reading sizes directly from ResizeObserver entries so
+  // fitting mounts avoid synchronous layout reads and attribute writes.
+  private readonly stackSize = new OwnedResizeObserver(this, (entries) => {
     const stack = this.stack;
-    if (stack) stack.toggleAttribute('data-fits', stack.clientHeight < this.clientHeight);
+    if (!stack) return;
+    for (const entry of entries) {
+      if (entry.target === this) {
+        this.hostBlockSize = entryBlockSize(entry, 'contentBoxSize');
+      } else if (entry.target === stack) {
+        this.stackBlockSize = entryBlockSize(entry, 'borderBoxSize');
+      }
+    }
+    if (this.hostBlockSize < 0 || this.stackBlockSize < 0) return;
+    const overflows = Math.round(this.stackBlockSize) >= Math.round(this.hostBlockSize);
+    if (stack.hasAttribute('data-overflows') !== overflows) {
+      stack.toggleAttribute('data-overflows', overflows);
+    }
   });
   /** Whether the stack holds toast items, so it exposes its labelled region landmark. */
   @state() private holdsToasts = false;
@@ -190,14 +217,16 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.stackSize.observe(this, { box: 'border-box' });
+    this.stackSize.observe(this, { box: 'content-box' });
     if (this.stack) this.stackSize.observe(this.stack, { box: 'border-box' });
   }
 
   override disconnectedCallback(): void {
     const connectionGeneration = ++this.connectionGeneration;
     this.stackSize.disconnect();
-    this.stack?.removeAttribute('data-fits');
+    this.hostBlockSize = -1;
+    this.stackBlockSize = -1;
+    this.stack?.removeAttribute('data-overflows');
     this.overflowFrame.cancel();
     this.overflowTimeout.cancel();
     this.pendingOverflowCount = 0;

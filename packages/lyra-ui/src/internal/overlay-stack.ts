@@ -16,6 +16,7 @@ import {
   collectComposedAutofocusElements,
   collectComposedFocusTargets,
   collectFocusableElements,
+  hasComposedFocusableElement,
 } from './focus-traversal.js';
 import { isHtmlElement } from './dom-guards.js';
 import { childrenOf, isConnectedOf, localNameOf, ownerDocumentOf, shadowRootOf } from './safe-dom-read.js';
@@ -145,7 +146,7 @@ function precedes(first: readonly Element[], second: readonly Element[]): boolea
 /** A tooltip with nothing in it that can take the focus. */
 function isTextTooltip(entry: OverlayEntry): boolean {
   const panel = entry.options.panel();
-  return entry.options.passesPress === true && (!panel || collectFocusableElements(panel).length === 0);
+  return entry.options.passesPress === true && (!panel || !hasComposedFocusableElement(panel));
 }
 
 /** The open overlay that takes over the focus: the topmost one, past tooltips that only show text. */
@@ -347,6 +348,17 @@ function pressOwner(state: OverlayDocumentState): OverlayEntry | undefined {
   return undefined;
 }
 
+/** The topmost overlay whose host or panel the event passed through. */
+function overlayAt(state: OverlayDocumentState, event: Event): OverlayEntry | undefined {
+  const path = event.composedPath();
+  for (let index = state.stack.length - 1; index >= 0; index -= 1) {
+    const entry = state.stack[index]!;
+    const panel = entry.options.panel();
+    if (path.includes(entry.options.host) || (panel && path.includes(panel))) return entry;
+  }
+  return undefined;
+}
+
 function onStackTab(state: OverlayDocumentState, entry: OverlayEntry, event: KeyboardEvent): void {
   if (entry.trapTab) {
     entry.trapTab(entry, event);
@@ -381,18 +393,35 @@ function trackPress(state: OverlayDocumentState): void {
     const { button, isPrimary } = event as PointerEvent;
     // Scripted presses and further fingers leave the press that is under way alone.
     if (!event.isTrusted || isPrimary === false) return;
+    const inside = overlayAt(state, event);
+    // A second press finds the focus where the first one left it.
+    state.insidePress = inside && {
+      entry: inside, before: activeFocusFromHost(inside.options.host), landed: state.insidePress?.landed,
+    };
     // Only the main button makes a click.
     state.press = button > 0 ? undefined : { owner: pressOwner(state) };
+  };
+  // A mouse moves the focus before `pointerup`, a tap only before `click`.
+  const noteLanding = (): void => {
+    const pressed = state.insidePress;
+    if (!pressed) return;
+    const { host } = pressed.entry.options;
+    const active = activeFocusFromHost(host);
+    if (active !== pressed.before) {
+      pressed.landed = active && active !== host && composedContains(active, host) ? active : undefined;
+    }
   };
   const onPressEnd = (event: Event): void => {
     const { buttons, isPrimary } = event as PointerEvent;
     if (!event.isTrusted || isPrimary === false || (event.type === 'pointerover' && buttons > 0)) return;
+    if (event.type === 'pointerup') noteLanding();
     if (event.type === 'pointercancel') state.press = undefined;
     // No click follows a release outside the window. The click of a tap can take 350 ms to arrive.
     else endPress(PRESS_CLICK_WAIT_MS);
   };
   const onClick = (event: Event): void => {
     if (event.isTrusted) {
+      noteLanding();
       endPress();
       return;
     }
@@ -409,6 +438,7 @@ function trackPress(state: OverlayDocumentState): void {
     for (const [type, listener] of listeners) view.removeEventListener(type, listener, true);
     state.stopPress = undefined;
     state.press = undefined;
+    state.insidePress = undefined;
   };
 }
 
@@ -522,6 +552,7 @@ function restoreEntryFocus(
   entry: OverlayEntry,
   activeBeforeCleanup: Element | null,
   availableBeforeCleanup: boolean,
+  pressLanding: Element | undefined,
 ): FocusReturnOutcome {
   const doc = entry.state.document;
   const { host } = entry.options;
@@ -536,8 +567,11 @@ function restoreEntryFocus(
   // intentional outside focus move.
   const staleInertFocus = active !== null && active === activeBeforeCleanup && !availableBeforeCleanup;
   // Focus inside the closing overlay is returned either way, so its availability is not read.
+  // A press on plain content inside the overlay put the focus on a focusable ancestor of it.
+  const landed = pressLanding !== undefined && active === pressLanding && composedContains(pressLanding, host);
   const lost =
     insideClosing ||
+    landed ||
     isFocusLost(active, doc) ||
     staleInertFocus ||
     !isComposedFocusAvailable(active!);
@@ -597,6 +631,8 @@ function deactivateActiveEntry(
     (composedContains(entry.options.host, activeBeforeCleanup) || isComposedFocusAvailable(activeBeforeCleanup));
   const panel = entry.options.panel();
   const heldFocus = panel !== null && entryContainsFocus(entry, panel);
+  // Retiring the last overlay of the document forgets its presses.
+  const pressLanding = entry.state.insidePress?.landed;
   rebaseReturnTargets(entry);
   const ownedFocus = focusSuccessor(entry.state) === entry;
   const { release, wasTopmost } = retireEntry(entry, deferResourceRelease);
@@ -604,7 +640,7 @@ function deactivateActiveEntry(
   if (!wasTopmost && !ownedFocus) return { release, outcome: 'none' };
   if (focusOutsideFrame(docBeforeCleanup)) return { release, outcome: 'preserved' };
   if (restoreFocus) {
-    const outcome = restoreEntryFocus(entry, activeBeforeCleanup, availableBeforeCleanup);
+    const outcome = restoreEntryFocus(entry, activeBeforeCleanup, availableBeforeCleanup, pressLanding);
     return { release, outcome };
   }
   // Hand focus to the surviving top overlay only when the closing one held it. An overlay that closes

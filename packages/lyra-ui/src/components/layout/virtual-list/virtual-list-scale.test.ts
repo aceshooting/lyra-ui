@@ -1,6 +1,7 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { ref } from 'lit/directives/ref.js';
+import { setVirtualListRecycledContent } from '../../../internal/virtual-list-composition.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
@@ -377,6 +378,38 @@ it('unsets the refs of a row with its own key when the row leaves the window', a
   expect(mounted.has(0)).to.equal(false);
   expect(mounted.has(100)).to.equal(true);
   expect(mounted.size).to.equal(el.renderedRows.length);
+});
+
+it('recycles keyed row content in place when opted in via setVirtualListRecycledContent without changing roles', async () => {
+  type Row = { id: string };
+  const rows: Row[] = Array.from({ length: 200 }, (_, index) => ({ id: `id-${index}` }));
+  const el = await fixture<LyraVirtualList<Row>>(html`
+    <lr-virtual-list
+      row-height="40"
+      style="--lr-virtual-list-height: 200px"
+      .items=${rows}
+      .keyFunction=${(row: Row) => row.id}
+      .renderItem=${(row: Row) => html`<span class="recycled-cell" data-id=${row.id}>${row.id}</span>`}
+    ></lr-virtual-list>
+  `);
+  setVirtualListRecycledContent(el, true);
+  await settle(el);
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('role')).to.equal('list');
+  expect(el.shadowRoot!.querySelector('[part="row"]')!.getAttribute('role')).to.equal('listitem');
+  const initialCells = new Set(el.shadowRoot!.querySelectorAll('.recycled-cell'));
+  el.scrollContainer!.scrollTop = 4000;
+  el.scrollContainer!.dispatchEvent(new Event('scroll'));
+  await settle(el);
+  const scrolledCells = [...el.shadowRoot!.querySelectorAll('.recycled-cell')];
+  expect(scrolledCells.some(cell => initialCells.has(cell))).to.equal(true);
+  setVirtualListRecycledContent(el, false);
+  await settle(el);
+  const beforeSecondScroll = new Set(el.shadowRoot!.querySelectorAll('.recycled-cell'));
+  el.scrollContainer!.scrollTop = 0;
+  el.scrollContainer!.dispatchEvent(new Event('scroll'));
+  await settle(el);
+  const afterSecondScroll = [...el.shadowRoot!.querySelectorAll('.recycled-cell')];
+  expect(afterSecondScroll.some(cell => beforeSecondScroll.has(cell))).to.equal(false);
 });
 
 it('reaches the last row when the content is refreshed before the rows are measured', async () => {

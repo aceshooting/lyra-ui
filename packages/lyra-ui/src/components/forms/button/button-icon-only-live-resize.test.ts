@@ -142,4 +142,36 @@ describe('lr-button: unset regression -- the new ResizeObserver changes nothing 
     }
     expect(observes, 'a reconnect re-arms observation').to.be.greaterThan(0);
   });
+
+  it('skips pre-slot computed-style reads across sibling button first renders', async () => {
+    // Warm up the lazy button-extras module once so sibling buttons hit the steady-state mount path.
+    const warmup = await fixture<LyraButton>(html`<lr-button aria-label="Warm">${icon}</lr-button>`);
+    await warmup.updateComplete;
+    warmup.remove();
+
+    const originalGcs = window.getComputedStyle;
+    const reads: Element[] = [];
+    window.getComputedStyle = function (element: Element, pseudo?: string | null): CSSStyleDeclaration {
+      if (element.classList?.contains('batched-icon')) reads.push(element);
+      return originalGcs.call(window, element, pseudo);
+    };
+    try {
+      const container = await fixture<HTMLDivElement>(html`
+        <div>
+          ${Array.from({ length: 8 }, (_, index) => html`
+            <lr-button aria-label=${`Action ${index}`}>
+              <span class="batched-icon" aria-hidden="true">${icon}</span>
+            </lr-button>
+          `)}
+        </div>
+      `);
+      const buttons = [...container.querySelectorAll<LyraButton>('lr-button')];
+      await Promise.all(buttons.map((button) => button.updateComplete));
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      expect(buttons.every((button) => baseGeometry(button).square), 'every sibling button is icon-only').to.equal(true);
+      expect(reads.length, 'each icon child is style-read at most once across initial seed and slotchange').to.be.at.most(buttons.length);
+    } finally {
+      window.getComputedStyle = originalGcs;
+    }
+  });
 });

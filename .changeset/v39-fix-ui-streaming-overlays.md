@@ -42,12 +42,12 @@
 - If the selected text changes while quote support loads, `lr-markdown` skips the stale `lr-text-select` event.
 - A select, menu or other popup inside a dialog, sheet, tour or command palette paints its own surface level (`--lr-color-surface-container-high`) instead of the level of the dialog. This is visible only in themes where both levels differ; `--lr-overlay-surface` still sets both.
 - `lr-context-menu`: `--lr-context-menu-min-inline-size` no longer widens a popup that is opened inside the menu.
-- `lr-popover`, `lr-dropdown`, `lr-tooltip`, `lr-details`, `lr-accordion-item`, `lr-time-input`, `lr-date-input` and `lr-context-menu`: a listener of the cancelable open or close event can ask for the opposite state. Before, `hide()` or `open = false` during `lr-show` was ignored and the element opened anyway, and the same happened to a reopening during `lr-hide`.
-- `lr-calendar`, `lr-flame-graph`, `lr-log-viewer` and `lr-org-chart`: when a listener of a change event changes the date, zoom, selection, branch, row or following state again, screen readers hear one message, about the state that shows at the end. A change that the listener undoes in the log viewer, or for a branch of the org chart, is not announced.
+- `lr-popover`, `lr-dropdown`, `lr-tooltip`, `lr-details`, `lr-time-input`, `lr-date-input` and `lr-context-menu`: a listener of the cancelable open or close event can ask for the opposite state. Before, `hide()` or `open = false` during `lr-show` was ignored and the element opened anyway, and the same happened to a reopening during `lr-hide`.
+- `lr-calendar`, `lr-flame-graph` and `lr-log-viewer`: when a listener of a change event changes the date, zoom, selection, row or following state again, screen readers hear one message, about the state that shows at the end. A change that the listener undoes in the log viewer is not announced.
 - `lr-sheet`: two `detents` that are 0.0001 apart are both kept, and a fast drag can move from one to the other.
 - `lr-sheet`: when a listener of `lr-snap-change` moves the sheet again or replaces `detents`, screen readers hear one size, the one that shows at the end.
 - `lr-context-menu`, `lr-color-picker` and `lr-time-input`: a listener of `lr-show` or `lr-hide` that removes the element closes it, whatever was asked before. Before, it could be open again after it was put back.
-- `lr-accordion-item`: `toggle()` in a listener of `lr-expand` or `lr-collapse` reverses what the listener asked for before it, as `expand()` and `collapse()` do.
+- `lr-accordion-item`: a listener of `lr-expand` or `lr-collapse` can ask for the opposite state with `expand()`, `collapse()`, `toggle()` or `expanded`, and `toggle()` reverses what the listener asked for before it, as `expand()` and `collapse()` do.
 - `lr-date-input`: when a listener of `lr-show` or `lr-hide` writes `open` and then calls the opposite method, the last request decides. When it writes the state that is being requested, `lr-after-show` and `lr-after-hide` still follow.
 - `lr-tooltip` and `lr-popover`: when a listener of `lr-show` or `lr-hide` moves focus to the trigger or clicks it, they no longer open after `show-delay`.
 - `lr-dock-panel` and `lr-responsive-panel`: a method called in a listener of `lr-toggle-request`, `lr-toggle`, `lr-close-request` or `lr-close` is no longer ignored; the last request decides.
@@ -57,8 +57,6 @@
 - `lr-popover` and `lr-tooltip`: `showAt()` and `show({ returnFocusTo })` in a listener of `lr-show` set where the opening appears and where focus returns.
 - `lr-time-input` and `lr-date-input`: a listener of `lr-show` that moves the field to another document ends the opening.
 - `lr-chat-viewport`: adding a message to a long transcript no longer checks every earlier message again.
-- `lr-org-chart`: a zoom that a listener takes back is not announced, and neither is a disabled person whom a listener selects.
-- In `lr-org-chart`, expanding a matching branch during search reveals it even after a manual collapse.
 - `lr-dialog`: when a script clicks somewhere else while the user presses the backdrop, only the popup that owns the press closes. Before, the dialog could close together with it.
 - `lr-popover`, `lr-tooltip` and `lr-sheet`: one that finishes opening below another popup no longer takes the focus out of it.
 - When a popup or dialog closes while a text tooltip is open below it, the focus goes to the next popup or, if the opener was removed, near its old place. Before, it could be lost.

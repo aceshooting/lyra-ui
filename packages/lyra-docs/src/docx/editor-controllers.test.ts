@@ -3,6 +3,7 @@ import test from 'node:test';
 import { LyraDocxEditor } from './docx-editor.class.js';
 import { provideDocumentControls } from './editor-controls.js';
 import type { EditorControllers } from './editor-controllers.js';
+import type { EditorKeyboard } from './editor-keyboard.js';
 import type { EditorTools } from './editor-tools.js';
 import { flush, session } from '../../test/docx-editor-harness.js';
 import type { DocxSession } from './types.js';
@@ -14,7 +15,9 @@ interface LazyHost {
   currentSnapshot: unknown;
   sourceReadSequence: number;
   renderRoot: unknown;
+  mount: unknown;
   controllers: EditorControllers;
+  keyboard: EditorKeyboard;
   tools: EditorTools;
 }
 
@@ -281,4 +284,181 @@ test('a tool whose controls or code do not load stays closed, is announced, and 
   await settle();
   assert.equal((controllers.search as unknown as { findOpen: boolean }).findOpen, true);
   assert.equal(spoken.length, 3);
+});
+
+test('ensureToolbar loads only visible toolbar controllers and supports preloading before attaching', async () => {
+  const host = lazyEditor();
+  await host.controllers.ensureToolbar(false);
+  assert.equal(host.controllers.formatting, null, 'preload defers controller instantiation until attachToolbar');
+  assert.equal(host.controllers.tables, null, 'tables stay unattached until attachToolbar');
+  assert.equal(host.controllers.images, null, 'images stay unattached until attachToolbar');
+  assert.equal(host.controllers.insertion, null, 'insertion stays unattached until attachToolbar');
+
+  host.controllers.attachToolbar();
+  assert.ok(host.controllers.formatting, 'formatting attached');
+  assert.ok(host.controllers.tables, 'tables attached');
+  assert.ok(host.controllers.images, 'images attached');
+  assert.ok(host.controllers.insertion, 'insertion attached');
+  assert.equal(host.controllers.panels, null, 'panels stay lazy until requested');
+  assert.equal(host.controllers.search, null, 'search stays lazy until requested');
+  assert.equal(host.controllers.commands, null, 'commands stay lazy until requested');
+});
+
+test('shortcuts and clicks arriving before panels, search, or commands load are never lost and load deferred controls', async () => {
+  const loadedControls: string[] = [];
+  const trackControl = (name: string) => async () => { loadedControls.push(name); };
+  provideDocumentControls({
+    'command-palette': trackControl('command-palette'),
+    input: trackControl('input'),
+    checkbox: trackControl('checkbox'),
+    textarea: trackControl('textarea'),
+  });
+
+  const readySnapshot = {
+    status: 'ready',
+    revision: { documentId: 'doc', value: 1 },
+    selection: { kind: 'text', version: 3 },
+    composing: false,
+    activity: null,
+    readOnly: false,
+    image: { widthPoints: 120, heightPoints: 80 },
+  };
+  const owner = session({
+    can: () => ({ enabled: true }),
+    snapshot: () => readySnapshot,
+    retainSelection: () => ({ ok: true, value: { release() {} } }),
+    outline: () => ({ ok: true, value: { revision: readySnapshot.revision, items: [], truncated: false } }),
+    inspectDocument: () => ({ ok: true, value: { revision: readySnapshot.revision, diagnostics: [], capabilities: [], truncated: false } }),
+    review: () => ({ ok: true, value: { revision: readySnapshot.revision, items: [], truncated: false, hasUnsupported: false, trackingSupported: true, enabled: false, author: null } }),
+    imageDescription: () => ({ ok: true, value: { title: 'Chart', description: 'Quarterly chart' } }),
+  });
+
+  // 1) Ctrl+F shortcut dispatched before search loads opens Find and loads checkbox.
+  class FakeNode {}
+  class FakeElement extends FakeNode {
+    getAttribute(): string | null { return null; }
+  }
+  const prevNode = Object.getOwnPropertyDescriptor(globalThis, 'Node');
+  const prevHtml = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+  Object.defineProperty(globalThis, 'Node', { value: FakeNode, configurable: true, writable: true });
+  Object.defineProperty(globalThis, 'HTMLElement', { value: FakeElement, configurable: true, writable: true });
+  try {
+    const mount = Object.assign(new FakeElement(), { contains: () => false });
+    const shortcutFindHost = lazyEditor({ session: owner, currentSnapshot: readySnapshot, mount });
+    await shortcutFindHost.controllers.ensureToolbar();
+    assert.equal(shortcutFindHost.controllers.search, null);
+    let findPrevented = false;
+    shortcutFindHost.keyboard.onHostKeyDown({
+      key: 'f',
+      ctrlKey: true,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      repeat: false,
+      isComposing: false,
+      keyCode: 70,
+      defaultPrevented: false,
+      composedPath: () => [mount],
+      preventDefault() { findPrevented = true; },
+      stopPropagation() {},
+    } as unknown as KeyboardEvent);
+    assert.equal(findPrevented, true, 'Ctrl+F is handled before search loads');
+    for (let turn = 0; turn < 4; turn++) await flush();
+    assert.equal((shortcutFindHost.controllers.search as { findOpen?: boolean } | null)?.findOpen, true, 'Ctrl+F opens Find after lazy load');
+    assert.equal(loadedControls.includes('checkbox'), true, 'Find loads checkbox on demand');
+
+    // 2) Ctrl+K shortcut dispatched before commands loads opens command palette.
+    const palette = { open: false, openPalette() { this.open = true; }, close() { this.open = false; } };
+    const shortcutCmdHost = lazyEditor({
+      session: owner,
+      currentSnapshot: readySnapshot,
+      mount,
+      renderRoot: { querySelector: (selector: string) => selector.includes('command-palette') ? palette : null, querySelectorAll: () => [] },
+    });
+    await shortcutCmdHost.controllers.ensureToolbar();
+    assert.equal(shortcutCmdHost.controllers.commands, null);
+    let cmdPrevented = false;
+    shortcutCmdHost.keyboard.onHostKeyDown({
+      key: 'k',
+      ctrlKey: true,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      repeat: false,
+      isComposing: false,
+      keyCode: 75,
+      defaultPrevented: false,
+      composedPath: () => [mount],
+      preventDefault() { cmdPrevented = true; },
+      stopPropagation() {},
+    } as unknown as KeyboardEvent);
+    assert.equal(cmdPrevented, true, 'Ctrl+K is handled before commands loads');
+    for (let turn = 0; turn < 6; turn++) await flush();
+    assert.equal((shortcutCmdHost.controllers.commands as { commandsOpen?: boolean } | null)?.commandsOpen, true, 'Ctrl+K opens commands after lazy load');
+    assert.equal(palette.open, true, 'command palette opened');
+
+    // 3) Click on Find toggle before search loads is not lost.
+    const clickFindHost = lazyEditor({ session: owner, currentSnapshot: readySnapshot, mount });
+    await clickFindHost.controllers.ensureToolbar();
+    assert.equal(clickFindHost.controllers.search, null);
+    const formattingSearch = (clickFindHost.controllers.formatting as unknown as { search: { showFind(): void } }).search;
+    formattingSearch.showFind();
+    for (let turn = 0; turn < 4; turn++) await flush();
+    assert.equal((clickFindHost.controllers.search as { findOpen?: boolean } | null)?.findOpen, true, 'Find click opens Find after lazy load');
+
+    // 4) Pointerdown + click on Commands button arriving while commands load is not lost.
+    const clickCmdPalette = { open: false, openPalette() { this.open = true; }, close() { this.open = false; } };
+    let deliverCommands!: () => void;
+    const commandsGate = new Promise<void>(resolve => { deliverCommands = resolve; });
+    const clickCmdHost = lazyEditor({
+      session: owner,
+      currentSnapshot: readySnapshot,
+      mount,
+      renderRoot: { querySelector: (selector: string) => selector.includes('command-palette') ? clickCmdPalette : null, querySelectorAll: () => [] },
+    });
+    await clickCmdHost.controllers.ensureToolbar();
+    const realEnsureCommands = clickCmdHost.controllers.ensureCommands.bind(clickCmdHost.controllers);
+    clickCmdHost.controllers.ensureCommands = async () => { await commandsGate; return realEnsureCommands(); };
+    clickCmdHost.controllers.openCommands();
+    clickCmdHost.controllers.openCommands();
+    deliverCommands();
+    for (let turn = 0; turn < 6; turn++) await flush();
+    assert.equal(clickCmdPalette.open, true, 'Commands pointerdown+click opens palette after lazy load');
+
+    // 5) Pointerdown + click on Review panel arriving while panels load opens Review and loads textarea.
+    loadedControls.length = 0;
+    provideDocumentControls({ input: trackControl('input'), textarea: trackControl('textarea'), checkbox: trackControl('checkbox') });
+    let deliverPanels!: () => void;
+    const panelsGate = new Promise<void>(resolve => { deliverPanels = resolve; });
+    const clickPanelHost = lazyEditor({ session: owner, currentSnapshot: readySnapshot, mount });
+    await clickPanelHost.controllers.ensureToolbar();
+    assert.equal(clickPanelHost.controllers.panels, null);
+    const realEnsurePanels = clickPanelHost.controllers.ensurePanels.bind(clickPanelHost.controllers);
+    clickPanelHost.controllers.ensurePanels = async () => { await panelsGate; return realEnsurePanels(); };
+    clickPanelHost.controllers.onPanelPointerDown('review');
+    clickPanelHost.controllers.onTogglePanel('review');
+    deliverPanels();
+    for (let turn = 0; turn < 6; turn++) await flush();
+    assert.equal((clickPanelHost.controllers.panels as { documentPanel?: string | null } | null)?.documentPanel, 'review', 'Review pointerdown+click opens panel after lazy load');
+    assert.equal(loadedControls.includes('textarea'), true, 'Review loads textarea on demand');
+
+    // 6) Outline and Checks panel clicks arriving before panels load open cleanly.
+    const outlineHost = lazyEditor({ session: owner, currentSnapshot: readySnapshot, mount });
+    await outlineHost.controllers.ensureToolbar();
+    assert.equal(outlineHost.controllers.panels, null);
+    outlineHost.controllers.onTogglePanel('outline');
+    for (let turn = 0; turn < 4; turn++) await flush();
+    assert.equal((outlineHost.controllers.panels as { documentPanel?: string | null } | null)?.documentPanel, 'outline', 'Outline click opens panel after lazy load');
+
+    const checksHost = lazyEditor({ session: owner, currentSnapshot: readySnapshot, mount });
+    await checksHost.controllers.ensureToolbar();
+    checksHost.controllers.onTogglePanel('checks');
+    for (let turn = 0; turn < 4; turn++) await flush();
+    assert.equal((checksHost.controllers.panels as { documentPanel?: string | null } | null)?.documentPanel, 'checks', 'Checks click opens panel after lazy load');
+  } finally {
+    if (prevNode) Object.defineProperty(globalThis, 'Node', prevNode);
+    else delete (globalThis as { Node?: unknown }).Node;
+    if (prevHtml) Object.defineProperty(globalThis, 'HTMLElement', prevHtml);
+    else delete (globalThis as { HTMLElement?: unknown }).HTMLElement;
+  }
 });

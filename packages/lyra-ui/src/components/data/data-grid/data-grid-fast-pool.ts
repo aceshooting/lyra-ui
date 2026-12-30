@@ -34,6 +34,8 @@ interface PoolCol<Row> {
   readonly hasT: boolean;
   readonly hasA: boolean;
   readonly isLast: boolean;
+  readonly ro: boolean;
+  readonly roFn: boolean;
 }
 
 interface PoolCell {
@@ -50,6 +52,7 @@ interface PoolCell {
   isLast: boolean;
   pin: false | 'left' | 'right';
   pinOff: string;
+  ro: boolean;
 }
 
 interface PoolSlot<Row> {
@@ -58,7 +61,7 @@ interface PoolSlot<Row> {
   cells: PoolCell[];
   readonly spareCells: PoolCell[];
   cb: HTMLInputElement | null;
-  rl: HTMLSpanElement | null;
+  readonly rlId: string;
   it: DataDisplayRow<Row> | undefined;
   rp: number;
   ik: string;
@@ -77,6 +80,13 @@ const HWIN_OVERSCAN = 1;
 
 function setAttrs(el: Element, attrs: readonly (readonly [string, string])[]): void {
   for (let i = 0; i < attrs.length; i += 1) el.setAttribute(attrs[i]![0], attrs[i]![1]);
+}
+
+function setCellReadonly(cell: PoolCell, ro: boolean): void {
+  if (cell.ro === ro) return;
+  cell.ro = ro;
+  if (ro) cell.el.setAttribute('aria-readonly', 'true');
+  else cell.el.removeAttribute('aria-readonly');
 }
 
 function fastCellText(value: unknown): string {
@@ -130,6 +140,8 @@ export class DataGridFastPool<Row> {
   #offs?: readonly number[];
   #sCols?: readonly unknown[];
   #sSel?: Exclude<DataGridSelectable, ''>;
+  #sEd = false;
+  #roFn = false;
   #sStyle?: unknown;
   #ver?: object;
   #epoch = -1;
@@ -164,6 +176,8 @@ export class DataGridFastPool<Row> {
     this.#rtl = false;
     this.#offs = undefined;
     this.#sCols = this.#sSel = this.#sStyle = this.#ver = this.#selKeys = undefined;
+    this.#sEd = false;
+    this.#roFn = false;
     this.#epoch = this.#start = this.#end = this.#fCol = -1;
     this.#fRow = -2;
     this.#off = Number.NaN;
@@ -176,6 +190,14 @@ export class DataGridFastPool<Row> {
     if (!this.active) return false;
     const slot = this.#byRow.get(rowPosition);
     if (!slot || !slot.el.isConnected) return false;
+    if (this.#roFn && slot.it) {
+      const { cells, it } = slot;
+      for (let i = 0; i < cells.length; i += 1) {
+        const cell = cells[i]!;
+        const col = this.#allCols[cell.pos]!;
+        if (col.roFn) setCellReadonly(cell, !this.cursor.editor?.cellEditable(it.row, it.key, col.col));
+      }
+    }
     const pos = this.#idToPos.get(columnId);
     if (pos === undefined) return false;
     const cell = slot.byPos.get(pos);
@@ -269,23 +291,18 @@ export class DataGridFastPool<Row> {
   ): void {
     const visible = this.model.visibleColumns;
     const selMode = this.host.selectionMode;
+    const editOn = Boolean(this.cursor.editor && this.host.editable);
     const styleCache = this.tracks.columnStyleCache;
     const offs = this.tracks.explicitColumnOffsets();
     const rtl = this.services.effectiveDirection === 'rtl';
-    let hasPins = false;
-    for (let i = 0; i < visible.length; i += 1) {
-      if (normalizePinSide(this.host.getColumnPin(visible[i]!.id)) !== false) {
-        hasPins = true;
-        break;
-      }
-    }
-    const abs = offs !== undefined && !hasPins;
+    const abs = offs !== undefined && !visible.some(({ id }) => normalizePinSide(this.host.getColumnPin(id)) !== false);
     const pos = this.#colPositions(visible, offs);
 
     const rebuilt =
       this.#el !== layer ||
       this.#sCols !== visible ||
       this.#sSel !== selMode ||
+      this.#sEd !== editOn ||
       this.#sStyle !== styleCache ||
       this.#offs !== offs ||
       this.#abs !== abs ||
@@ -295,7 +312,7 @@ export class DataGridFastPool<Row> {
     let shifted = false;
     if (rebuilt) {
       if (this.#el !== layer || this.#sSel !== selMode) this.#clear(layer);
-      this.#compile(visible, selMode, styleCache, offs, abs, rtl);
+      this.#compile(visible, selMode, editOn, styleCache, offs, abs, rtl);
       this.#updateCols(pos, selMode !== 'none', doc);
     } else if (!sameInts(this.#pos, pos)) {
       this.#shiftCols(pos, selMode !== 'none', doc);
@@ -419,6 +436,7 @@ export class DataGridFastPool<Row> {
   #compile(
     visible: ReadonlyArray<{ column: DataGridColumn<Row>; id: string; naturalIndex: number }>,
     selMode: Exclude<DataGridSelectable, ''>,
+    editOn: boolean,
     styleCache: unknown,
     offs: readonly number[] | undefined,
     abs: boolean,
@@ -426,6 +444,7 @@ export class DataGridFastPool<Row> {
   ): void {
     this.#sCols = visible;
     this.#sSel = selMode;
+    this.#sEd = editOn;
     this.#sStyle = styleCache;
     this.#offs = offs;
     this.#abs = abs;
@@ -436,11 +455,16 @@ export class DataGridFastPool<Row> {
     const n = visible.length;
     const compiled = new Array<PoolCol<Row>>(n);
     this.#idToPos.clear();
+    let anyRoFn = false;
     for (let p = 0; p < n; p += 1) {
       const { column, id } = visible[p]!;
       const style = this.tracks.columnStyle(column, id);
       const x = offs ? offs[p]! : 0;
       const widthPx = offs ? offs[p + 1]! - x : 0;
+      const hasWriter = Boolean(column.field || typeof column.valueSetter === 'function');
+      const roFn = editOn && hasWriter && typeof column.editable === 'function';
+      const ro = editOn && (!hasWriter || column.editable === false);
+      if (roFn) anyRoFn = true;
       compiled[p] = {
         id,
         col: column,
@@ -456,9 +480,12 @@ export class DataGridFastPool<Row> {
         hasT: column.cellTitle !== undefined,
         hasA: column.cellAlign !== undefined,
         isLast: p === n - 1,
+        ro,
+        roFn,
       };
       this.#idToPos.set(id, p);
     }
+    this.#roFn = anyRoFn;
     this.#allCols = compiled;
   }
 
@@ -533,7 +560,7 @@ export class DataGridFastPool<Row> {
       recycled.push(cell);
     }
 
-    const row = bindData ? slot.it?.row : undefined;
+    const item = bindData ? slot.it : undefined;
     const ps = slot.rp >= 0 ? String(slot.rp) : '';
     let structuralChange = exiting.length !== entering.length;
 
@@ -554,7 +581,7 @@ export class DataGridFastPool<Row> {
         slot.el.append(cell.el);
         structuralChange = true;
       }
-      if (row !== undefined) this.#bindCellData(cell, col, row);
+      if (item !== undefined) this.#bindCellData(cell, col, item);
       slot.byPos.set(newP, cell);
     }
 
@@ -575,11 +602,15 @@ export class DataGridFastPool<Row> {
   #rebindCellCol(cell: PoolCell, col: PoolCol<Row>, selOff: number): void {
     const track = String(col.pos + 1 + selOff);
     const el = cell.el;
-    el.setAttribute('aria-colindex', track);
-    el.setAttribute('data-column-position', String(col.pos));
-    el.setAttribute('data-column-id', col.id);
-    cell.pos = col.pos;
-    cell.id = col.id;
+    if (cell.pos !== col.pos) {
+      el.setAttribute('aria-colindex', track);
+      el.setAttribute('data-column-position', String(col.pos));
+      cell.pos = col.pos;
+    }
+    if (cell.id !== col.id) {
+      el.setAttribute('data-column-id', col.id);
+      cell.id = col.id;
+    }
     if (cell.align !== col.align) {
       el.setAttribute('data-align', col.align);
       cell.align = col.align;
@@ -610,6 +641,7 @@ export class DataGridFastPool<Row> {
       el.removeAttribute('title');
       cell.tt = '';
     }
+    if (!col.roFn) setCellReadonly(cell, col.ro);
     if (this.#abs) {
       const xSigned = this.#rtl ? -col.x : col.x;
       if (cell.widthPx !== col.widthPx) {
@@ -651,6 +683,7 @@ export class DataGridFastPool<Row> {
       ['data-align', col.align],
     ]);
     if (col.isLast) el.setAttribute('data-last-col', '');
+    if (col.ro) el.setAttribute('aria-readonly', 'true');
     let xSigned = Number.NaN;
     let widthPx = 0;
     if (this.#abs) {
@@ -670,9 +703,9 @@ export class DataGridFastPool<Row> {
     if (col.pos === 0 && selOn) {
       const rl = doc.createElement('span');
       rl.className = 'row-label';
+      rl.id = slot.rlId;
       rl.append(tn);
       el.append(rl);
-      slot.rl = rl;
     } else {
       el.append(tn);
     }
@@ -691,19 +724,22 @@ export class DataGridFastPool<Row> {
       pin: col.pin,
       pinOff: col.pinOff,
       isLast: col.isLast,
+      ro: col.ro,
     };
   }
 
   #makeSlot(doc: Document, selMode: Exclude<DataGridSelectable, ''>): PoolSlot<Row> {
     const el = doc.createElement('div');
     const selOn = selMode !== 'none';
+    const slotSeq = this.#seq++;
+    const rlId = `row-p${slotSeq}`;
     setAttrs(el, [
       ['part', 'row'],
       ['role', 'row'],
       ['data-virtual-pooled', ''],
       ['data-pool-fast', ''],
       ['data-fixed-height', ''],
-      ['data-virtual-slot', String(this.#seq++)],
+      ['data-virtual-slot', String(slotSeq)],
     ]);
     if (this.#abs) {
       el.setAttribute('data-pool-abs', '');
@@ -718,7 +754,7 @@ export class DataGridFastPool<Row> {
       cells: new Array<PoolCell>(pos.length),
       spareCells: [],
       cb: null,
-      rl: null,
+      rlId,
       it: undefined,
       rp: -1,
       ik: '',
@@ -741,6 +777,7 @@ export class DataGridFastPool<Row> {
       ]);
       const cb = doc.createElement('input');
       cb.type = selMode === 'single' ? 'radio' : 'checkbox';
+      cb.setAttribute('aria-labelledby', `select-row-label ${rlId}`);
       cb.tabIndex = -1;
       cb.addEventListener('input', stopChildEvent);
       cb.addEventListener('click', (event: MouseEvent) => {
@@ -785,11 +822,15 @@ export class DataGridFastPool<Row> {
     if (selOn && (selChanged || canSel !== null || (slot.cb && slot.cb.checked !== slot.se))) this.#syncSel(slot, item, keys, canSel);
   }
 
-  #bindCellData(cell: PoolCell, col: PoolCol<Row>, row: Row): void {
+  #bindCellData(cell: PoolCell, col: PoolCol<Row>, item: DataDisplayRow<Row>): void {
+    const row = item.row;
     const text = fastCellText(readPoolValue(col, row));
     if (cell.tx !== text) {
       cell.tn.data = text;
       cell.tx = text;
+    }
+    if (col.roFn) {
+      setCellReadonly(cell, !this.cursor.editor?.cellEditable(row, item.key, col.col));
     }
     if (col.hasT) {
       const title = callerFormattedOptionalText(col.col.cellTitle, [row], () => undefined) ?? '';
@@ -834,11 +875,6 @@ export class DataGridFastPool<Row> {
         if (striped) el.setAttribute('data-stripe', '');
         else el.removeAttribute('data-stripe');
       }
-      if (slot.rl && slot.cb) {
-        const id = `row-${ps}-label`;
-        slot.rl.id = id;
-        slot.cb.setAttribute('aria-labelledby', `select-row-label ${id}`);
-      }
     }
     if (slot.ik !== ik) {
       slot.ik = ik;
@@ -851,13 +887,12 @@ export class DataGridFastPool<Row> {
 
     const cells = slot.cells;
     const allCols = this.#allCols;
-    const row = item.row;
     const ps = moved ? String(rp) : '';
     for (let c = 0; c < cells.length; c += 1) {
       const cell = cells[c]!;
       const col = allCols[cell.pos]!;
       if (moved) cell.el.setAttribute('data-row-position', ps);
-      this.#bindCellData(cell, col, row);
+      this.#bindCellData(cell, col, item);
     }
   }
 

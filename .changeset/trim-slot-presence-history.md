@@ -2,4 +2,4 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-Release obsolete slot names when content changes and request at most one update for each slot reconciliation.
+Components with dynamic slotted content retain less memory and avoid redundant updates when slot contents change.

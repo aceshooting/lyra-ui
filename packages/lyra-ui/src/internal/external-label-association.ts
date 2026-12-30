@@ -1,14 +1,40 @@
-import {
-  attributeOf,
-  closestOf,
-  firstChildOf,
-  hasAttributeOf,
-  localNameOf,
-  nextSiblingOf,
-  parentElementOf,
-  parentNodeOf,
-  safeNodeType,
-} from './safe-dom-read.js';
+/** DOM readers supplied by `form-control-label-core.ts` so this lazy chunk stays self-contained. */
+export type ExternalLabelDomReaders = readonly [
+  attributeOf: (el: Element, name: string) => string | null,
+  closestOf: (el: Element, selector: string) => Element | null,
+  firstChildOf: (node: Node) => ChildNode | null,
+  hasAttributeOf: (el: Element, name: string) => boolean,
+  localNameOf: (el: Element) => string,
+  nextSiblingOf: (node: Node) => ChildNode | null,
+  parentElementOf: (node: Node) => HTMLElement | null,
+  parentNodeOf: (node: Node) => ParentNode | null,
+  safeNodeType: (value: unknown) => number | undefined,
+];
+
+let attributeOf!: ExternalLabelDomReaders[0];
+let closestOf!: ExternalLabelDomReaders[1];
+let firstChildOf!: ExternalLabelDomReaders[2];
+let hasAttributeOf!: ExternalLabelDomReaders[3];
+let localNameOf!: ExternalLabelDomReaders[4];
+let nextSiblingOf!: ExternalLabelDomReaders[5];
+let parentElementOf!: ExternalLabelDomReaders[6];
+let parentNodeOf!: ExternalLabelDomReaders[7];
+let safeNodeType!: ExternalLabelDomReaders[8];
+
+/** Binds the DOM helpers passed from `form-control-label-core.ts` on chunk load. @internal */
+export function bindExternalLabelDom(readers: ExternalLabelDomReaders): void {
+  [
+    attributeOf,
+    closestOf,
+    firstChildOf,
+    hasAttributeOf,
+    localNameOf,
+    nextSiblingOf,
+    parentElementOf,
+    parentNodeOf,
+    safeNodeType,
+  ] = readers;
+}
 
 /** Structural copy of `form-control-labels.ts`'s subscription contract: keeping this module free
  * of controller imports keeps it a self-contained lazy chunk. */

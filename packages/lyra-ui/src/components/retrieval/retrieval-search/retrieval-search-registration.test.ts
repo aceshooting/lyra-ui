@@ -8,13 +8,13 @@ describe('lr-retrieval-search lazy sub-tag registration', () => {
       html`<lr-retrieval-search without-mode></lr-retrieval-search>`,
     );
     expect(customElements.get('lr-input') !== undefined).to.equal(true);
-    for (const tagName of ['lr-segmented', 'lr-chip', 'lr-chip-group', 'lr-spinner', 'lr-empty']) {
+    expect(customElements.get('lr-segmented') !== undefined, 'lr-segmented registers statically for the default render').to.equal(true);
+    for (const tagName of ['lr-chip', 'lr-chip-group', 'lr-spinner', 'lr-empty']) {
       expect(customElements.get(tagName) === undefined, `${tagName} stays undefined initially`).to.equal(true);
     }
 
     el.withoutMode = false;
     await el.updateComplete;
-    expect(customElements.get('lr-segmented') !== undefined).to.equal(true);
     expect(el.shadowRoot!.querySelector('lr-segmented')?.matches(':defined')).to.equal(true);
     expect(customElements.get('lr-chip') === undefined).to.equal(true);
 

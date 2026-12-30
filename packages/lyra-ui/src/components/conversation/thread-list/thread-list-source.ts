@@ -49,31 +49,35 @@ function normalizeProjectedTimestamp(value: unknown): Date | undefined {
   return normalizeLyraTimestamp(value as LyraTimestamp);
 }
 
+function ownThreadField(value: object, key: keyof LyraChatThread): unknown {
+  const field = getOwnDataDescriptor(value, key);
+  return field === MISSING_OWN_DATA_DESCRIPTOR || field === UNSAFE_OWN_DATA_DESCRIPTOR
+    ? undefined
+    : field.value;
+}
+
+function ownThreadText(value: object, key: keyof LyraChatThread): string | undefined {
+  const field = ownThreadField(value, key);
+  return typeof field === 'string' ? field : undefined;
+}
+
 /** Projects the closed display schema once; render hooks receive only the original source identity. */
 function projectThread(value: unknown): LyraChatThread | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
-  const own = (key: keyof LyraChatThread): unknown => {
-    const field = getOwnDataDescriptor(value, key);
-    return field === MISSING_OWN_DATA_DESCRIPTOR || field === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : field.value;
-  };
-  const text = (key: keyof LyraChatThread): string | undefined => {
-    const field = own(key);
-    return typeof field === 'string' ? field : undefined;
-  };
-  const id = text('id');
-  const title = text('title');
+  const id = ownThreadText(value, 'id');
+  const title = ownThreadText(value, 'title');
   if (!id?.trim() || title === undefined) return undefined;
-  const elapsed = own('elapsed');
+  const elapsed = ownThreadField(value, 'elapsed');
   const thread: LyraChatThread = Object.freeze({
     id,
     title,
-    excerpt: text('excerpt'),
-    timestamp: normalizeProjectedTimestamp(own('timestamp')),
-    pinned: own('pinned') === true,
-    archived: own('archived') === true,
+    excerpt: ownThreadText(value, 'excerpt'),
+    timestamp: normalizeProjectedTimestamp(ownThreadField(value, 'timestamp')),
+    pinned: ownThreadField(value, 'pinned') === true,
+    archived: ownThreadField(value, 'archived') === true,
     // The row itself turns an unknown status into `idle`.
-    status: text('status') as LyraChatThread['status'],
-    statusLabel: text('statusLabel'),
+    status: ownThreadText(value, 'status') as LyraChatThread['status'],
+    statusLabel: ownThreadText(value, 'statusLabel'),
     elapsed: typeof elapsed === 'number' ? elapsed : undefined,
   });
   sourceThreadByProjection.set(thread, value as typeof value & LyraChatThread);

@@ -51,6 +51,7 @@ export class DataGridViewport<Row> {
   #measuredDisplayVersion?: object;
   private measurementRowHeight: number | undefined;
   #measuredFont = '';
+  #editKey: string | null = null;
   #fontRendered = false;
   #lastMetricsChanged = true;
   #heightsInvalidated = false;
@@ -330,7 +331,11 @@ export class DataGridViewport<Row> {
    * deliberately absent: cache entries are keyed by stable display identity and survive a row
    * leaving/re-entering the virtual window. */
   // Untyped PropertyValues also covers private width and visibility maps that affect wrapping.
-  reconcileRowMeasurementCache(changed: PropertyValues, contentRefresh = changed.size === 0): void {
+  reconcileRowMeasurementCache(
+    changed: PropertyValues,
+    contentRefresh = changed.size === 0,
+    holdEditingHeight = false,
+  ): void {
     const version = this.model.displayVersion;
     const count = this.model.displayCount;
     const locale = this.services.effectiveLocale;
@@ -342,6 +347,18 @@ export class DataGridViewport<Row> {
     const structureChanged =
       this.#measuredDisplayVersion !== undefined &&
       this.#measuredDisplayVersion !== version;
+    const edit = this.host.editingCell;
+    const editKey = edit ? `row:${typeof edit.rowKey}:${String(edit.rowKey)}` : null;
+    if (this.#editKey !== editKey && !(holdEditingHeight && editKey === null)) {
+      const prev = this.#editKey;
+      this.#editKey = editKey;
+      if (prev !== null) {
+        for (const [el, key] of this.#observedRows) if (key === prev) this.#observedSizes.delete(el);
+        if (this.measuredItemHeights.delete(prev)) {
+          this.measuredItemOffsetsDirty = this.#heightsInvalidated = true;
+        }
+      }
+    }
     const metricsChanged =
       contentRefresh || changedGeometry || localeChanged || structureChanged;
     this.#lastMetricsChanged = metricsChanged;
@@ -1138,9 +1155,16 @@ export class DataGridViewport<Row> {
     });
   }
 
-  /** Whether every row shares the uniform fixed row height with no detail panels or cell formatters. */
+  /** Whether every non-editing row shares the uniform fixed row height with no detail panels or cell formatters. */
   get isFixedRowHeight(): boolean {
-    if (this.host.rowDetail || this.measuredItemHeights.size > 0) return false;
+    const measured = this.measuredItemHeights;
+    if (
+      this.host.rowDetail ||
+      measured.size > 1 ||
+      (measured.size === 1 && (this.#editKey === null || !measured.has(this.#editKey)))
+    ) {
+      return false;
+    }
     return this.model.memoize('isFixedRowHeight', [this.model.visibleColumns], () =>
       !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined)
     );
@@ -1304,6 +1328,7 @@ export class DataGridViewport<Row> {
     this.#measuredOffsets.reset([]);
     this.#offsetItems = undefined;
     this.#measuredDisplayVersion = undefined;
+    this.#editKey = null;
     this.resetRowMeasurementObserver();
   }
 

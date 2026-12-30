@@ -16,7 +16,6 @@ import {
   type SideObject,
 } from '@floating-ui/dom';
 import { appendOf, ownerDocumentOf, safeNodeType, shadowRootOf } from './safe-dom-read.js';
-import { literalSetConverter, type LiteralSetConverter } from './converters.js';
 import { isElementNode, isHtmlElement } from './dom-guards.js';
 import {
   establishesFixedContainingBlock,
@@ -72,34 +71,6 @@ export type PlaceAutoSize = 'horizontal' | 'vertical' | 'both';
 
 /** Which of the anchor's dimensions the popup copies. */
 export type PlaceSync = 'width' | 'height' | 'both';
-
-/** @internal The twelve canonical Floating UI placements. */
-export const FLOATING_PLACEMENTS: readonly Placement[] = [
-  'top',
-  'top-start',
-  'top-end',
-  'bottom',
-  'bottom-start',
-  'bottom-end',
-  'right',
-  'right-start',
-  'right-end',
-  'left',
-  'left-start',
-  'left-end',
-] as const;
-
-const placementConverters = /* @__PURE__ */ new Map<Placement, LiteralSetConverter<Placement>>();
-
-/** @internal Shared closed-set converter for 12-value Floating UI placements, cached per fallback. */
-export function placementConverter(fallback: Placement = 'bottom'): LiteralSetConverter<Placement> {
-  let converter = placementConverters.get(fallback);
-  if (!converter) {
-    converter = literalSetConverter<Placement>(FLOATING_PLACEMENTS, fallback);
-    placementConverters.set(fallback, converter);
-  }
-  return converter;
-}
 
 /**
  * What `flip()` settles on when no candidate placement fits.
@@ -279,6 +250,12 @@ function sameInlineStyle(left: InlineStyleValue, right: InlineStyleValue): boole
 }
 
 function writeInlineStyle(element: HTMLElement, property: string, value: InlineStyleValue): void {
+  if (
+    element.style.getPropertyValue(property) === value.value &&
+    element.style.getPropertyPriority(property) === value.priority
+  ) {
+    return;
+  }
   element.style.removeProperty(property);
   if (value.value) element.style.setProperty(property, value.value, value.priority);
 }
@@ -629,6 +606,9 @@ interface PlacementEscapeHooks {
   afterResolve(offsetParent: Element | Window, data: MiddlewareData): boolean;
   /** Once per committed pass, after any rolled-back reruns, with the data that pass commits. */
   commitResolved?(data: MiddlewareData): void;
+  /** Optional lazy main-axis offset addition evaluated inside Floating UI's `offset()` middleware,
+   *  sharing the placement layout pass instead of forcing an eager layout read beforehand. */
+  extraOffset?: (() => number) | undefined;
   /** The run disposed itself, because its geometry is invalid or could not be computed. */
   failed?: (() => void) | undefined;
 }
@@ -662,8 +642,8 @@ function placeImpl(
   // offset (appearing too far down on a scrolled page). A caller that deliberately wants the
   // popup to scroll with a positioned ancestor asks for `strategy: 'absolute'` explicitly.
   const strategy = opts.strategy ?? 'fixed';
-  popup.style.position = strategy;
-  popup.style.margin = '0';
+  if (popup.style.position !== strategy) popup.style.position = strategy;
+  if (popup.style.margin !== '0px' && popup.style.margin !== '0') popup.style.margin = '0';
 
   const padding = opts.padding ?? 8;
   const sync = opts.sync;
@@ -748,12 +728,20 @@ function placeImpl(
   // only because it is the low-level primitive whose whole job is to expose the raw knobs.
   // Order is load-bearing and matches what shipped before `sync`/`autoSize` existed: with both
   // omitted the array below is exactly `[offset, flip, shift, arrow?, size]`.
+  const extraOffset = hooks?.extraOffset;
   const middlewareFor = (
     styleTransaction: PlacementStyleTransaction,
     isCurrent: () => boolean,
   ) =>
     [
-      offset({ mainAxis: opts.offset ?? 4, crossAxis: opts.skidding ?? 0 }),
+      offset(
+        extraOffset
+          ? () => ({
+              mainAxis: (opts.offset ?? 4) + finiteGeometry(extraOffset(), 'place() extra offset'),
+              crossAxis: opts.skidding ?? 0,
+            })
+          : { mainAxis: opts.offset ?? 4, crossAxis: opts.skidding ?? 0 },
+      ),
       // Sizing to the anchor has to happen before flip/shift measure overflow, or they would each
       // reason about the pre-sync box.
       sync
@@ -1122,6 +1110,9 @@ export interface AnchoredSurfaceOptions extends PlaceOptions {
    *  strategy: an `absolute` popup is never promoted. Like every promotion, it lasts until the
    *  popup settles with `[hidden]` or `releaseTopLayer()` is called. */
   topLayer?: boolean;
+  /** Optional lazy main-axis offset addition evaluated inside `computePosition()` so arrow-tip
+   *  measurements share Floating UI's own layout pass. */
+  extraOffset?: (() => number) | undefined;
   /** Runs when the placement ends by itself, because its geometry is invalid or could not be computed. */
   onFailed?: (() => void) | undefined;
 }
@@ -1185,6 +1176,7 @@ export function placeAnchoredSurfaceSession(
   escape(popup, fixed, bridgeUntrapped && bridge !== undefined &&
     fixedContainingBlockParentNode(bridge) === fixedContainingBlockParentNode(popup));
   return placeImpl(anchor, popup, opts, {
+    extraOffset: opts.extraOffset,
     failed: opts.onFailed,
     beforeCompute() {
       if (bridge) escape(bridge, true);

@@ -9,6 +9,7 @@ import { Directive, directive, type ChildPart } from 'lit/directive.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatFastPlainInteger } from '../../../internal/intl-number-fast.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -133,7 +134,9 @@ function formatTick(v: number, locale: string): string {
     // A tiny nonzero tick would round to "0" at six fraction digits; keep its significant digits.
     return formatChartValue(v, locale, undefined, 6);
   }
-  return getNumberFormat(locale, { maximumFractionDigits: 6 }).format(Number(v.toFixed(6)));
+  const rounded = Number(v.toFixed(6));
+  return formatFastPlainInteger(locale, rounded) ??
+    getNumberFormat(locale, { maximumFractionDigits: 6 }).format(rounded);
 }
 
 /** SVG plot geometry and hit testing, shared with the keyboard and sync surfaces. */

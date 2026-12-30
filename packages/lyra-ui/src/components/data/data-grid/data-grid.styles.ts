@@ -615,7 +615,7 @@ export const styles = css`
 
   /* Start pins follow the selection control, the one track before them that scrolls away: like the
      body's sticky cells they move until it is gone. */
-  :is([part="header"], [part="footer-row"]) > :not([data-column-id]) ~ [data-pin="left"] {
+  :is([part="header"], [part="footer-row"]) > [data-selection-cell] ~ [data-pin="left"] {
     translate: clamp(-1 * var(--lr-icon-button-size), var(--data-grid-scroll-translation, 0px), var(--lr-icon-button-size)) 0;
   }
 

@@ -1,3 +1,4 @@
+import { registerOptionContentBatcher } from '../../../internal/option-catalog-host.js';
 import { parentNodeOf } from '../../../internal/safe-dom-read.js';
 
 /** An option whose light DOM holds text only, watched through its field's shared observer. */
@@ -22,6 +23,7 @@ export class OptionContentObserver {
   readonly #realm: typeof MutationObserver | undefined;
   readonly #observer?: MutationObserver;
   #pending = new Map<ObservedOption, MutationRecord[]>();
+  #batchDepth = 0;
 
   private constructor(private readonly field: Element, realm: typeof MutationObserver | undefined) {
     this.#realm = realm;
@@ -32,6 +34,15 @@ export class OptionContentObserver {
     });
     this.#observer.observe(field, {
       attributes: true, attributeFilter: OPTION_ATTRIBUTES, childList: true, characterData: true, subtree: true,
+    });
+    registerOptionContentBatcher(field, <T>(fn: () => T): T => {
+      if (this.#batchDepth === 0) this.flush();
+      this.#batchDepth += 1;
+      try {
+        return fn();
+      } finally {
+        this.#batchDepth -= 1;
+      }
     });
   }
 
@@ -50,12 +61,16 @@ export class OptionContentObserver {
     this.#pending.delete(option);
     if (this.#options.size) return;
     this.#observer?.disconnect();
-    if (observers.get(this.field) === this) observers.delete(this.field);
+    if (observers.get(this.field) === this) {
+      observers.delete(this.field);
+      registerOptionContentBatcher(this.field, undefined);
+    }
   }
 
   /** Takes undelivered records into account now, for a synchronous label read, and delivers them
    *  in the next microtask. */
   flush(): void {
+    if (this.#batchDepth > 0) return;
     const records = this.#observer?.takeRecords();
     if (!records?.length) return;
     this.#collect(records);

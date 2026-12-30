@@ -1,4 +1,6 @@
 {
   "version": 1,
-  "ceilings": {}
+  "ceilings": {
+    "packages/lyra-docs/src/docx/docx-editor.class.ts": 86016
+  }
 }

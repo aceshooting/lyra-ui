@@ -1,7 +1,13 @@
+import { verifyZipEntries } from '../../../internal/zip-resource-guard.js';
 import type { PptxFitMode, PptxRendererModule, PptxViewerAdapter } from './pptx-loader.js';
 import { adaptPptxViewer } from './pptx-loader.js';
 import { preparePptxContent } from './pptx-content.js';
-import { assertPptxArchiveWithinLimits, pptxMetafileEntries } from './pptx-resource-guard.js';
+import {
+  assertPptxArchiveWithinLimits,
+  PPTX_ARCHIVE_ENTRY_LIMIT,
+  PPTX_ARCHIVE_EXPANSION_LIMIT,
+  pptxMetafileEntries,
+} from './pptx-resource-guard.js';
 
 /** Checks a `.pptx` package and turns it into the one that the renderer opens; `null` when its load went stale. */
 export async function preparePptxPackage(
@@ -11,14 +17,24 @@ export async function preparePptxPackage(
   isStale: () => boolean,
   signal?: AbortSignal,
 ): Promise<ArrayBuffer | null> {
-  await assertPptxArchiveWithinLimits(source, { signal });
+  const verifiedEntries = verifyZipEntries(source, {
+    description: 'PPTX',
+    maxEntries: PPTX_ARCHIVE_ENTRY_LIMIT,
+    maxUncompressedBytes: PPTX_ARCHIVE_EXPANSION_LIMIT,
+    ...(signal ? { signal } : {}),
+  }) ?? undefined;
+  await assertPptxArchiveWithinLimits(source, {
+    ...(signal ? { signal } : {}),
+    ...(verifiedEntries ? { verifiedEntries } : {}),
+  });
   if (isStale()) return null;
-  let prepared = await preparePptxContent(source, document, limits, isStale, signal);
+  let prepared = await preparePptxContent(source, document, limits, isStale, signal, undefined, verifiedEntries);
   if (isStale()) return null;
-  const metafiles = pptxMetafileEntries(prepared);
+  const reusedEntries = prepared === source ? verifiedEntries : undefined;
+  const metafiles = pptxMetafileEntries(prepared, reusedEntries);
   if (metafiles) {
     const { drawPptxMetafiles } = await import('./pptx-metafiles.js');
-    prepared = await drawPptxMetafiles(prepared, metafiles, document, limits, isStale, signal);
+    prepared = await drawPptxMetafiles(prepared, metafiles, document, limits, isStale, signal, reusedEntries);
   }
   return isStale() ? null : prepared;
 }

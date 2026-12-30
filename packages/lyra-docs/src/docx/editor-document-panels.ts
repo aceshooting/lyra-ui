@@ -68,9 +68,14 @@ export class EditorDocumentPanels {
     this.reviewHadTextSelection = false;
   }
 
-  showDocumentPanel(panel: DocumentPanel, original?: CommandIntent): void {
-    if (!this.tools.canNavigate()) { original?.lease?.release(); return; }
-    this.closeDocumentPanel();
+  showDocumentPanel(
+    panel: DocumentPanel,
+    original?: CommandIntent,
+    pendingFocus?: ReturnType<EditorTools['beginFocusReturn']>,
+  ): void {
+    if (!this.tools.canNavigate()) { pendingFocus?.cancel(); original?.lease?.release(); return; }
+    if (this.documentPanel !== null || this.reviewIntent !== null || !pendingFocus) this.closeDocumentPanel();
+    else this.panelGeneration++;
     const owner = this.doc.session;
     if (panel === 'review') {
       if (!original) this.doc.releaseToolbarSelection();
@@ -80,9 +85,9 @@ export class EditorDocumentPanels {
       this.reviewIntent = original ?? { session: owner, revision: snapshot?.revision ?? null,
         selectionVersion: snapshot?.selection.version ?? 0, lease: retained?.ok ? retained.value : null };
     } else original?.lease?.release();
-    if (!this.host.isConnected || this.doc.session !== owner) { this.closeDocumentPanel(); return; }
+    if (!this.host.isConnected || this.doc.session !== owner) { pendingFocus?.cancel(); this.closeDocumentPanel(); return; }
     const generation = this.panelGeneration;
-    const focus = this.tools.beginFocusReturn('cancelDocumentPanelFocus');
+    const focus = pendingFocus ?? this.tools.beginFocusReturn('cancelDocumentPanelFocus');
     this.documentPanel = panel;
     if (panel === 'review') void loadDocumentControls('input', 'textarea');
     this.refresh();

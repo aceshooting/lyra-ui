@@ -71,6 +71,8 @@ export interface SubmenuPanel extends HTMLElement {
  * class. */
 export interface ContainedMenuOwner {
   open: boolean;
+  /** `null` while the owning popup is still hidden/inert awaiting initial placement. */
+  readonly resolvedPlacement?: unknown;
   show(): void | Promise<void>;
   hide(options?: { focusTrigger?: boolean }): void | Promise<void>;
   /** The element that opens the menu, wherever it is in the page. */

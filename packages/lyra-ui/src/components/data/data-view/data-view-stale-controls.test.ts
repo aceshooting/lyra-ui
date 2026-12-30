@@ -185,6 +185,72 @@ describe('<lr-data-view> stale controls', () => {
     expect(find<LyraLiteChart>(el, 'chart') === firstBar).to.equal(true);
     await expect(el).to.be.accessible();
   });
+
+  it('switches between already-mounted views without slotchange churn or redundant direction reads', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div style="inline-size: 640px"><lr-data-view .columns=${COLUMNS} .rows=${ROWS}></lr-data-view></div>`,
+    );
+    const el = wrapper.querySelector<LyraDataView>('lr-data-view')!;
+    await el.updateComplete;
+    // Visit every view once so table, bar, and pie are mounted and measured.
+    for (const view of ['bar', 'pie', 'table'] as const) {
+      el.view = view;
+      await el.updateComplete;
+      await twoFrames();
+    }
+
+    const widgetRoot = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.shadowRoot!;
+    const charts = [...el.shadowRoot!.querySelectorAll<LyraLiteChart>('lr-lite-chart')];
+    const table = el.shadowRoot!.querySelector<HTMLElement>('lr-table')!;
+    const watched = new Set<Element>([...charts, table]);
+    let slotChanges = 0;
+    let hostDirectionStyleReads = 0;
+    const onSlotChange = () => { slotChanges += 1; };
+    widgetRoot.addEventListener('slotchange', onSlotChange, true);
+    const originalGcs = window.getComputedStyle;
+    window.getComputedStyle = ((target: Element, pseudo?: string | null) => {
+      if (watched.has(target)) hostDirectionStyleReads += 1;
+      return originalGcs.call(window, target, pseudo);
+    }) as typeof window.getComputedStyle;
+    try {
+      for (const view of ['bar', 'pie', 'table', 'bar', 'pie', 'table'] as const) {
+        el.view = view;
+        await el.updateComplete;
+        await twoFrames();
+      }
+    } finally {
+      widgetRoot.removeEventListener('slotchange', onSlotChange, true);
+      window.getComputedStyle = originalGcs;
+    }
+    expect(slotChanges, 'switching between already-mounted views must not fire widget slotchange').to.equal(0);
+    expect(hostDirectionStyleReads, 'switching between already-mounted views must not force getComputedStyle on preserved view hosts').to.equal(0);
+
+    // Live ancestor dir changes still propagate cleanly to the active view.
+    el.view = 'bar';
+    await el.updateComplete;
+    wrapper.dir = 'rtl';
+    await waitUntil(() => (find(el, 'chart') as unknown as { effectiveDirection: string }).effectiveDirection === 'rtl', 'chart received live RTL direction');
+  });
+
+  it('preserves the chart value-column picker across view switches while closing it and dropping its part when hidden', async () => {
+    const el = await mount('bar');
+    const barPicker = find<LyraSelect>(el, 'column-picker');
+    barPicker.open = true;
+    await barPicker.updateComplete;
+    expect(barPicker.open).to.equal(true);
+
+    el.view = 'table';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="column-picker"]') === null, 'table view exposes no column-picker part').to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="toolbar"]') === null, 'table view exposes no toolbar part').to.equal(true);
+    expect(barPicker.hidden).to.equal(true);
+    expect(barPicker.open, 'switching away closes an open picker').to.equal(false);
+
+    el.view = 'bar';
+    await el.updateComplete;
+    expect(find<LyraSelect>(el, 'column-picker') === barPicker, 'returning to bar view reuses the same lr-select instance').to.equal(true);
+    expect(barPicker.hidden).to.equal(false);
+  });
 });
 
 it('says when rows or columns beyond their limit are left out', async () => {

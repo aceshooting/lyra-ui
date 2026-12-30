@@ -107,6 +107,79 @@ describe('default-English locale fast path', () => {
     expect(result).to.deep.equal(['Status:', false, '[Status]']);
   });
 
+  it('skips effectiveDirection on direction-agnostic lr-select placement and skips inherited-context-observer on default lr-combobox open', async () => {
+    const result = await inNewPage<{
+      selectDirectionReadsDefault: number;
+      selectDirectionReadsDirectional: number;
+    }>(`
+      await load('components/lr-select.ts');
+      const { LyraElement } = await load('internal/lyra-element.ts');
+
+      const dirDesc = Object.getOwnPropertyDescriptor(LyraElement.prototype, 'effectiveDirection');
+      let dirReads = 0;
+      const select = document.createElement('lr-select');
+      select.label = 'Choices';
+      for (let i = 0; i < 10; i += 1) {
+        const opt = document.createElement('lr-option');
+        opt.value = 'v' + i;
+        opt.textContent = 'Item ' + i;
+        select.append(opt);
+      }
+      Object.defineProperty(select, 'effectiveDirection', {
+        configurable: true,
+        get() {
+          dirReads += 1;
+          return dirDesc.get.call(this);
+        },
+      });
+      document.body.append(select);
+      await settle(select);
+      dirReads = 0;
+      select.open = true;
+      await settle(select);
+      const selectDirectionReadsDefault = dirReads;
+      select.placement = 'bottom-start';
+      await settle(select);
+      const selectDirectionReadsDirectional = dirReads;
+      return { selectDirectionReadsDefault, selectDirectionReadsDirectional };
+    `);
+    expect(result.selectDirectionReadsDefault, 'default bottom placement must not read effectiveDirection').to.equal(0);
+    expect(result.selectDirectionReadsDirectional, 'directional placement must read effectiveDirection').to.be.greaterThan(0);
+
+    // Separate fresh page for lr-combobox so select's directional test cannot pre-load the observer.
+    const comboResult = await inNewPage<{
+      observerOnOpen: boolean;
+      observerAfterFilter: boolean;
+      filteredRows: number;
+    }>(`
+      await load('components/lr-combobox.ts');
+      const hasObserver = () => performance.getEntriesByType('resource')
+        .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+      const combo = document.createElement('lr-combobox');
+      combo.label = 'Choices';
+      for (let i = 0; i < 10; i += 1) {
+        const opt = document.createElement('lr-option');
+        opt.value = 'v' + i;
+        opt.textContent = 'Item ' + i;
+        combo.append(opt);
+      }
+      document.body.append(combo);
+      await settle(combo);
+      combo.open = true;
+      await settle(combo);
+      const observerOnOpen = hasObserver();
+      const input = combo.shadowRoot.querySelector('input');
+      input.value = 'Item 7';
+      input.dispatchEvent(new InputEvent('input', { data: '7', inputType: 'insertText', bubbles: true, composed: true }));
+      await settle(combo);
+      const filteredRows = combo.shadowRoot.querySelectorAll('[role="option"]').length;
+      return { observerOnOpen, observerAfterFilter: hasObserver(), filteredRows };
+    `);
+    expect(comboResult.observerOnOpen, 'click-opening default English lr-combobox with empty query must not load inherited-context-observer').to.equal(false);
+    expect(comboResult.filteredRows).to.equal(1);
+    expect(comboResult.observerAfterFilter, 'filtering lr-combobox still engages locale observation').to.equal(true);
+  });
+
   it('keeps numeric replacements sensitive to changes of the inherited locale', async () => {
     const result = await inNewPage<string[]>(`
       ${PROBE}
@@ -303,6 +376,134 @@ describe('default-English locale fast path', () => {
       return [text(probe)];
     `);
     expect(texts).to.deep.equal(['Schliessen']);
+  });
+
+  it('mounts guarded components without loading the observer on default English when no locale-formatted value is shown', async () => {
+    const cases: Array<[string, string, unknown[]]> = [
+      [
+        'lr-select',
+        `
+        await load('components/lr-select.ts');
+        await load('components/lr-option.ts');
+        const { registerLyraLocale } = await load('internal/localization.ts');
+        const el = document.createElement('lr-select');
+        el.innerHTML = '<lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option>';
+        document.body.append(el);
+        await settle(el);
+        const observer = performance.getEntriesByType('resource')
+          .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+        const trigger = () => el.shadowRoot.querySelector('[part="trigger"]');
+        el.strings = { select: 'Pick one' };
+        await settle(el);
+        const withStrings = trigger().getAttribute('aria-label');
+        el.strings = {};
+        registerLyraLocale('de', { select: 'Auswaehlen' });
+        document.documentElement.lang = 'de';
+        const giveUp = performance.now() + 5000;
+        while (trigger().getAttribute('aria-label') !== 'Auswaehlen' && performance.now() < giveUp) await settle(el);
+        return [observer, withStrings, trigger().getAttribute('aria-label')];
+        `,
+        [false, 'Pick one', 'Auswaehlen'],
+      ],
+      [
+        'lr-toast-item',
+        `
+        await load('components/lr-toast-item.ts');
+        const { registerLyraLocale } = await load('internal/localization.ts');
+        const el = document.createElement('lr-toast-item');
+        el.textContent = 'Saved';
+        document.body.append(el);
+        await settle(el);
+        const observer = performance.getEntriesByType('resource')
+          .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+        const closeBtn = () => el.shadowRoot.querySelector('[part="close-button"]');
+        el.strings = { closeWithContext: 'Dismiss {snippet}' };
+        await settle(el);
+        const withStrings = closeBtn().getAttribute('aria-label');
+        el.strings = {};
+        registerLyraLocale('de', { closeWithContext: 'Schliessen: {snippet}' });
+        document.documentElement.lang = 'de';
+        const giveUp = performance.now() + 5000;
+        while (closeBtn().getAttribute('aria-label') !== 'Schliessen: Saved' && performance.now() < giveUp) await settle(el);
+        return [observer, withStrings, closeBtn().getAttribute('aria-label')];
+        `,
+        [false, 'Dismiss Saved', 'Schliessen: Saved'],
+      ],
+      [
+        'lr-pptx-viewer',
+        `
+        await load('components/lr-pptx-viewer.ts');
+        const { registerLyraLocale } = await load('internal/localization.ts');
+        const el = document.createElement('lr-pptx-viewer');
+        document.body.append(el);
+        await settle(el);
+        const observer = performance.getEntriesByType('resource')
+          .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+        const baseLabel = () => el.shadowRoot.querySelector('[part="base"]').getAttribute('aria-label');
+        el.strings = { pptxViewerLabel: 'Deck' };
+        await settle(el);
+        const withStrings = baseLabel();
+        el.strings = {};
+        registerLyraLocale('de', { pptxViewerLabel: 'Praesentation' });
+        document.documentElement.lang = 'de';
+        const giveUp = performance.now() + 5000;
+        while (baseLabel() !== 'Praesentation' && performance.now() < giveUp) await settle(el);
+        return [observer, withStrings, baseLabel()];
+        `,
+        [false, 'Deck', 'Praesentation'],
+      ],
+      [
+        'lr-entity-card (text-only properties)',
+        `
+        await load('components/lr-entity-card.ts');
+        const { registerLyraLocale } = await load('internal/localization.ts');
+        const el = document.createElement('lr-entity-card');
+        el.entity = { id: 'e1', label: 'Node A', properties: { tag: 'core' } };
+        document.body.append(el);
+        await settle(el);
+        const observer = performance.getEntriesByType('resource')
+          .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+        const focusBtn = () => el.shadowRoot.querySelector('[part="focus-button"]').textContent.trim();
+        el.strings = { focusInGraph: 'Locate' };
+        await settle(el);
+        const withStrings = focusBtn();
+        el.strings = {};
+        registerLyraLocale('de', { focusInGraph: 'Fokussieren' });
+        document.documentElement.lang = 'de';
+        const giveUp = performance.now() + 5000;
+        while (focusBtn() !== 'Fokussieren' && performance.now() < giveUp) await settle(el);
+        return [observer, withStrings, focusBtn()];
+        `,
+        [false, 'Locate', 'Fokussieren'],
+      ],
+      [
+        'lr-key-value-input (empty)',
+        `
+        await load('components/lr-key-value-input.ts');
+        const { registerLyraLocale } = await load('internal/localization.ts');
+        const el = document.createElement('lr-key-value-input');
+        document.body.append(el);
+        await settle(el);
+        const observer = performance.getEntriesByType('resource')
+          .some((entry) => entry.name.includes('internal/inherited-context-observer'));
+        const addBtn = () => el.shadowRoot.querySelector('[part="add-button"]').textContent.trim();
+        el.strings = { keyValueInputAdd: 'New row' };
+        await settle(el);
+        const withStrings = addBtn();
+        el.strings = {};
+        registerLyraLocale('de', { keyValueInputAdd: 'Eintrag hinzufuegen' });
+        document.documentElement.lang = 'de';
+        const giveUp = performance.now() + 5000;
+        while (addBtn() !== 'Eintrag hinzufuegen' && performance.now() < giveUp) await settle(el);
+        return [observer, withStrings, addBtn()];
+        `,
+        [false, 'New row', 'Eintrag hinzufuegen'],
+      ],
+    ];
+    for (const [name, script, expected] of cases) {
+      const result = await inNewPage<unknown[]>(script);
+      expect(result, name).to.deep.equal(expected);
+    }
   });
 });
 

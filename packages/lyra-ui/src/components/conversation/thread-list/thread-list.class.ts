@@ -31,6 +31,7 @@ import type {
   LyraVirtualList,
   LyraVirtualListGroup,
 } from '../../layout/virtual-list/virtual-list.class.js';
+import { setVirtualListRecycledContent } from '../../../internal/virtual-list-composition.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './thread-list.styles.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
@@ -728,6 +729,22 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     return this.sourceMode || this.normalizedThreads.length > 0 || !this.hasDefaultSlotContent;
   }
 
+  private get canRecycleRowContent(): boolean {
+    return (
+      !this.wrapRow &&
+      !this.renderStart &&
+      !this.renderExcerpt &&
+      !this.renderRowContent &&
+      !this.renderMeta &&
+      !this.renderActions &&
+      !this.renderGroupAdornment
+    );
+  }
+
+  private readonly onVirtualListRef = (element: Element | undefined): void => {
+    if (element) setVirtualListRecycledContent(element, this.canRecycleRowContent);
+  };
+
   private get normalizedThreads(): readonly LyraChatThread[] {
     return canonicalThreads(this.threads);
   }
@@ -847,6 +864,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       });
     } else if (changed.has('threads') || changed.has('dataSource')) {
       this.interaction.syncSlottedContent();
+    }
+    if (this.virtualListEl) {
+      setVirtualListRecycledContent(this.virtualListEl, this.canRecycleRowContent);
     }
   }
 
@@ -1518,6 +1538,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       },
       onEmptySlotChange: this.onEmptySlotChange,
       onSourcePage: this.onSourcePage,
+      onVirtualListRef: this.onVirtualListRef,
       stopEvent: this.stopEvent,
       stopRowFocus: this.stopRowFocus,
     });

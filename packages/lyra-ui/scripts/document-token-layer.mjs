@@ -443,13 +443,16 @@ export function buildDocumentLayerCss(source, layerOrder) {
     `@media (prefers-reduced-motion:reduce){${block(scopes, [...MOTION_SWITCHES, ...armDeclarations(source, 'reducedMotion', layer)])}}`,
   ];
   const modes = `@layer lr-base{${modeRules().join('')}}`;
+  // Emit the private sentinel as a standalone trailing rule outside `@layer lr-theme`, so CSS
+  // minifiers that coalesce `@layer lr-theme` blocks (in theme.css / theme-core.css) cannot bury
+  // it ahead of the preset layers and defeat document-tokens.ts:tailDeclaresSentinel().
   return [
     layerOrder,
     modes,
     '@layer lr-theme{',
-    block(':root', [[DOCUMENT_LAYER_SENTINEL, documentLayerId(modes, rules)]]),
     ...rules,
     '}',
+    block(':root', [[DOCUMENT_LAYER_SENTINEL, documentLayerId(modes, rules)]]),
     '',
   ].join('\n');
 }

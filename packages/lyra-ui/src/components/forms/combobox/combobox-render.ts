@@ -8,7 +8,7 @@ import {
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
 import { chevronIcon, closeIcon, spinnerIcon } from '../../../internal/icons.js';
-import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
+import { formatPlainInteger } from '../../../internal/intl-cache.js';
 import { nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveComboboxStatusText, type ComboboxStatusKey } from './combobox-keyboard.js';
@@ -110,7 +110,7 @@ export function buildAndRenderCombobox(
             }${extraTagCount > 0
               ? html`<span part="tag tag-overflow" aria-hidden="true"
                   >${localize('comboboxSelectedOverflow', undefined, {
-                    n: getPlainNumberFormat(state.effectiveLocale).format(extraTagCount),
+                    n: formatPlainInteger(state.effectiveLocale, extraTagCount),
                   })}</span
                 >`
               : ''
@@ -243,7 +243,7 @@ export function buildAndRenderCombobox(
                     'comboboxOverflow',
                     host.overflowText,
                     {
-                      n: getPlainNumberFormat(state.effectiveLocale).format(overflow),
+                      n: formatPlainInteger(state.effectiveLocale, overflow),
                     },
                   )}</div>`
               : ''

@@ -13,6 +13,7 @@ export interface VirtualListCompositionProfile {
 
 interface CompositionState {
   profile?: Readonly<VirtualListCompositionProfile>;
+  recycleRowContent?: boolean;
   changed?: () => void;
 }
 const compositions = new WeakMap<object, CompositionState>();
@@ -29,6 +30,16 @@ export function setVirtualListCompositionProfile(host: object, profile: VirtualL
   current.changed?.();
 }
 
+/** Lets a library host with self-contained row templates recycle keyed row slots in place
+ *  without changing public list roles or composition semantics. @internal */
+export function setVirtualListRecycledContent(host: object, recycle: boolean): void {
+  const current = compositions.get(host) ?? {};
+  if (Boolean(current.recycleRowContent) === recycle) return;
+  current.recycleRowContent = recycle;
+  compositions.set(host, current);
+  current.changed?.();
+}
+
 /** One observer per virtual-list instance; WeakMap ownership follows the element. @internal */
 export class VirtualListCompositionController {
   constructor(private readonly host: object, changed: () => void) {
@@ -39,5 +50,9 @@ export class VirtualListCompositionController {
 
   get profile(): Readonly<VirtualListCompositionProfile> | undefined {
     return compositions.get(this.host)?.profile;
+  }
+
+  get recycleRowContent(): boolean {
+    return compositions.get(this.host)?.recycleRowContent === true;
   }
 }

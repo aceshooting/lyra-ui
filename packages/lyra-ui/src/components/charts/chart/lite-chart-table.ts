@@ -1,6 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatFastPlainInteger } from '../../../internal/intl-number-fast.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
 import { finiteAdd } from '../../../internal/numbers.js';
@@ -20,7 +21,7 @@ export class LiteChartTable {
   #formatCell(
     value: number,
     context: LyraLiteChartTableCellContext,
-    numberFormat: Intl.NumberFormat,
+    getTableNumberFormat: () => Intl.NumberFormat,
   ): string {
     return callerFormatterText(this.host.formatter, {
       value,
@@ -33,7 +34,7 @@ export class LiteChartTable {
       ...(context.kind === 'total' ? { statistic: 'total' as const } : {}),
       ...(context.datasetIndex === null ? {} : this.model.sliceShare(context.datasetIndex, value)),
     }) ?? callerFormatterText(this.host.tableCellFormatter, value, context) ??
-      formatChartValue(value, this.model.view.locale(), numberFormat);
+      formatChartValue(value, this.model.view.locale(), getTableNumberFormat);
   }
 
   #totalAt(index: number, seriesIndexes: readonly number[]): number | null {
@@ -70,11 +71,14 @@ export class LiteChartTable {
     const { model } = this;
     const mark = marks[index];
     if (!mark) return undefined;
+    const locale = model.view.locale();
+    const formatCount = (count: number) =>
+      formatFastPlainInteger(locale, count) ?? getNumberFormat(locale).format(count);
     if (mark.value === null) return {
       format: values => model.view.localize('liteChartCustomMarkSummary', undefined, values),
       values: { content: model.categoryGapText(mark.index),
-        index: getNumberFormat(model.view.locale()).format(index + 1),
-        total: getNumberFormat(model.view.locale()).format(marks.length) },
+        index: formatCount(index + 1),
+        total: formatCount(marks.length) },
       isolated: ['content'],
     };
     const series = normalizeLabel(model.seriesMeta(mark.datasetIndex)?.label) ?? model.view.localize('chartSeriesLabel');
@@ -84,8 +88,8 @@ export class LiteChartTable {
         format: (values) => model.view.localize('liteChartCustomMarkSummary', undefined, values),
         values: {
           content: custom,
-          index: getNumberFormat(model.view.locale()).format(index + 1),
-          total: getNumberFormat(model.view.locale()).format(marks.length),
+          index: formatCount(index + 1),
+          total: formatCount(marks.length),
         },
         isolated: ['content'],
       };
@@ -95,9 +99,9 @@ export class LiteChartTable {
       values: {
         series,
         label: mark.label,
-        value: formatChartValue(mark.value, model.view.locale()),
-        index: getNumberFormat(model.view.locale()).format(index + 1),
-        total: getNumberFormat(model.view.locale()).format(marks.length),
+        value: formatChartValue(mark.value, locale),
+        index: formatCount(index + 1),
+        total: formatCount(marks.length),
       },
       isolated: ['series', 'label', 'value'],
     };
@@ -156,7 +160,11 @@ export class LiteChartTable {
         ? subsampleRowIndexes(recordSample.rowIndexes, SR_ONLY_SAMPLED_ROW_CAP)
         : recordSample.rowIndexes;
     const direction: ChartTextDirection = model.view.direction() === 'rtl' ? 'rtl' : 'ltr';
-    const tableNumberFormat = getNumberFormat(model.view.locale());
+    const locale = model.view.locale();
+    let tableNumberFormat: Intl.NumberFormat | undefined;
+    const getTableNumberFormat = () => (tableNumberFormat ??= getNumberFormat(locale));
+    const formatRowIndex = (rowIndex: number) =>
+      formatFastPlainInteger(locale, rowIndex) ?? getTableNumberFormat().format(rowIndex);
     const showTableTotals = model.type === 'bar' && this.host.stacked && this.host.tableTotals;
     return this.rows = rowIndexes.map(
       (index) => {
@@ -164,10 +172,10 @@ export class LiteChartTable {
         if (recordSample.missing.has(index)) {
           const columns = recordSample.seriesIndexes.length + Number(showTableTotals);
           return html`<tr><th scope="row">${isolateHtml(columns
-            ? label || tableNumberFormat.format(index + 1) : model.categoryGapText(index), direction)}</th>${columns ? html`<td colspan=${columns}>${model.view.localize('noData')}</td>` : nothing}</tr>`;
+            ? label || formatRowIndex(index + 1) : model.categoryGapText(index), direction)}</th>${columns ? html`<td colspan=${columns}>${model.view.localize('noData')}</td>` : nothing}</tr>`;
         }
         return html`<tr><th scope="row">${isolateHtml(
-          label || tableNumberFormat.format(index + 1),
+          label || formatRowIndex(index + 1),
           direction,
         )}</th>${recordSample.seriesIndexes.map((datasetIndex) => {
           const series = model.seriesMeta(datasetIndex)!;
@@ -183,7 +191,7 @@ export class LiteChartTable {
                   label,
                   seriesLabel: series.label,
                 },
-                tableNumberFormat,
+                getTableNumberFormat,
               ), direction)}</td>`;
         })}${showTableTotals
           ? (() => {
@@ -199,7 +207,7 @@ export class LiteChartTable {
                       label,
                       seriesLabel: null,
                     },
-                    tableNumberFormat,
+                    getTableNumberFormat,
                   ), direction)}</td>`;
             })()
           : nothing}</tr>`;

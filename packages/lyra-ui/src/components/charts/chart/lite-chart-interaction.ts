@@ -94,6 +94,11 @@ export class LiteChartInteraction {
   reconcileFocusWillUpdate(): void {
     const active = shadowFocusTarget(this.host) ?? null;
     const hadFocusedMark = active?.hasAttribute('data-mark-index') ?? false;
+    if (!hadFocusedMark && this.activeMarkIndex === 0) {
+      this.refocusMarkAfterUpdate = false;
+      this.refocusChartAfterUpdate = false;
+      return;
+    }
     const priorPosition = Number(active?.getAttribute('data-mark-index') ?? this.activeMarkIndex);
     const datasetAttribute = active?.getAttribute('data-dataset-index');
     const indexAttribute = active?.getAttribute('data-index');

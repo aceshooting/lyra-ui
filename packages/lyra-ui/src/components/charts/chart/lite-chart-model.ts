@@ -10,6 +10,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { PreparedChartModel } from './chart-prepared-data.js';
 import { nothing } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatFastPlainInteger } from '../../../internal/intl-number-fast.js';
 import { formatLocaleNumber } from '../../../internal/locale-number.js';
 import { LYRA_DEFAULT_chartValueLabel } from '../../../internal/default-strings/shared.generated.js';
 import { resolveLyraStringWithLocale } from '../../../internal/localization-runtime.js';
@@ -1000,7 +1001,9 @@ export class LiteChartModel {
   }
 
   categoryGapText(index: number): string {
-    const label = normalizeLabel(this.labelText(index)) ?? getNumberFormat(this.view.locale()).format(index + 1);
+    const locale = this.view.locale();
+    const label = normalizeLabel(this.labelText(index))
+      ?? (formatFastPlainInteger(locale, index + 1) ?? getNumberFormat(locale).format(index + 1));
     return [label, this.view.localize('noData')].join(this.view.localize('chartSummarySeparator'));
   }
 

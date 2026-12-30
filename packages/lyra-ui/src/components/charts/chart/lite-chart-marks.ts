@@ -5,6 +5,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { svg, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatFastPlainInteger } from '../../../internal/intl-number-fast.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
@@ -17,7 +18,7 @@ const BAR_GAP = 0.08; // fraction of a category slot left as gap between grouped
 
 function pointTitle(
   plot: LiteChartPlot, series: LyraLiteChartSeries, label: string,
-  value: number, dataset: number, index: number, format: Intl.NumberFormat,
+  value: number, dataset: number, index: number, getFormat: () => Intl.NumberFormat,
 ) {
   const { model } = plot;
   let text = model.resolvePointText(label, value, dataset, index);
@@ -29,7 +30,7 @@ function pointTitle(
       text = model.view.localize('liteChartBarLabel', undefined, {
         series: normalizeLabel(series.label) ?? model.view.localize('chartSeriesLabel'),
         label,
-        value: formatChartValue(value, model.view.locale(), format),
+        value: formatChartValue(value, model.view.locale(), getFormat),
       });
       cacheBounded(plot.pointTitles, key, text, 2 * MAX_LITE_CHART_RECORDS);
     }
@@ -70,8 +71,10 @@ export function renderBars(
   const categoryIndexes = byCategory ? model.categoryMarkIndexes() : undefined;
   const markIndexes = byCategory ? undefined : model.markIndexMap();
   const activeMarkIndex = plot.normalizedMarkIndex();
-  // Resolve once per render because even keyboard moves rerender every bar.
-  const numberFormat = getNumberFormat(model.view.locale());
+  // Resolve lazily once per render so plain integers avoid constructing Intl.NumberFormat.
+  const locale = model.view.locale();
+  let numberFormat: Intl.NumberFormat | undefined;
+  const getBarNumberFormat = () => (numberFormat ??= getNumberFormat(locale));
   const minBarHeight = controls.minHeight();
   const effectiveScale = model.effectiveYScale();
   // Transform nonlinear totals once per category. Square-root stacks separate signs.
@@ -209,7 +212,7 @@ export function renderBars(
       y1 = clampSvgCoordinate(y1);
       y2 = clampSvgCoordinate(y2);
       const label = model.datumLabel(di, i);
-      const titleText = pointTitle(plot, s, label, v, di, i, numberFormat);
+      const titleText = pointTitle(plot, s, label, v, di, i, getBarNumberFormat);
       const w = clampSvgLength(Math.max(0, barW));
       let h = clampSvgLength(Math.max(0, y2 - y1));
       // Stacked heights already include the floor.
@@ -257,7 +260,8 @@ export function renderBars(
       const markIndex = categoryIndexes.get(i)!;
       const mark = categoryMarks[markIndex]!;
       const label = normalizeLabel(callerFormatterText(host.categoryText, mark.label, i))
-        ?? normalizeLabel(mark.label) ?? numberFormat.format(i + 1);
+        ?? normalizeLabel(mark.label)
+        ?? (formatFastPlainInteger(locale, i + 1) ?? getBarNumberFormat().format(i + 1));
       const name = plot.withBandContext(label, i);
       bars.push(svg`<g part="category-target" class="mark-hit-group" role="button" aria-label=${name} aria-pressed=${String(selectedIndices.has(i))} tabindex=${activeMarkIndex === markIndex ? '0' : '-1'} data-mark-index=${markIndex} data-index=${i}><rect data-mark-hit-target="category" aria-hidden="true" x=${categorySlotStart} y=${plotY} width=${groupW} height=${plotH}>${plot.markTitle(name)}</rect>${segments}</g>`);
     }
@@ -286,7 +290,9 @@ export function renderLines(
   const yFor = (v: number) => plotY + plotH - model.valueFraction(v, lo, hi) * plotH;
   const markIndexes = model.markIndexMap();
   const activeMarkIndex = plot.normalizedMarkIndex();
-  const numberFormat = getNumberFormat(model.view.locale());
+  const locale = model.view.locale();
+  let numberFormat: Intl.NumberFormat | undefined;
+  const getLineNumberFormat = () => (numberFormat ??= getNumberFormat(locale));
   const gaps: TemplateResult[] = [];
   const hitPoints: LineHitPoint[] = [];
   recordSample.seriesIndexes.forEach((datasetIndex) => {
@@ -344,7 +350,7 @@ export function renderLines(
       }
       if (v == null || !Number.isFinite(v)) return nothing;
       const label = model.datumLabel(di, i);
-      const titleText = pointTitle(plot, s, label, v, di, i, numberFormat);
+      const titleText = pointTitle(plot, s, label, v, di, i, getLineNumberFormat);
       const markIndex = markIndexes.get(`${di}:${i}`)!;
       const selected = selectedIndices.has(i);
       const cx = xFor(i, di);

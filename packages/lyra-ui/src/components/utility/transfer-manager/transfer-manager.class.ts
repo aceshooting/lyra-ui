@@ -19,6 +19,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { tag } from '../../../internal/prefix.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraPaginationChangeDetail } from '../../data/pagination/pagination.class.js';
 import { rowFocusTarget, safeAction, staticFocusTarget, TransferRowFocusController } from './transfer-manager-focus.js';
@@ -368,9 +369,22 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     this.pagerHadFocus = !this.pagerShown && this.hasUpdated && shadowFocusTarget(this)?.getAttribute('part') === 'pagination';
   }
 
+  private needsLazyChild(name: string): boolean {
+    if (typeof document === 'undefined' || typeof customElements === 'undefined' || this.ownerDocument !== document) return true;
+    const root = this.renderRoot as { customElementRegistry?: CustomElementRegistry | null; customElements?: CustomElementRegistry | null };
+    const registry = root.customElementRegistry ?? root.customElements;
+    if (registry && registry !== customElements) return true;
+    return customElements.get(tag(name)) === undefined;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.namesIcons || this.pagerShown) ensureLazyChildren(this, 'transfer-manager', this.pagerShown); // a missing icon hides nothing
+    if (
+      (this.namesIcons && this.needsLazyChild('icon')) ||
+      (this.pagerShown && this.needsLazyChild('pagination'))
+    ) {
+      ensureLazyChildren(this, 'transfer-manager', this.pagerShown); // a missing icon hides nothing
+    }
     if (!this.isConnected) return;
     if (this.pagerHadFocus) {
       const row = this.renderRoot.querySelector<HTMLElement>('[part="item"]');
@@ -544,9 +558,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
    *  be reordered in a page of the other direction. */
   private metrics(value: TransferMetrics): TemplateResult {
     const locale = this.effectiveLocale;
-    const done = autoIsolate(formatByteSize(value.bytesDone, locale));
+    const done = formatByteSize(value.bytesDone, locale);
     const bytes = value.bytesTotal === undefined ? done : this.localize('transferManagerBytes', undefined, {
-      done, total: autoIsolate(formatByteSize(value.bytesTotal, locale)),
+      done: autoIsolate(done), total: autoIsolate(formatByteSize(value.bytesTotal, locale)),
     });
     const measured = value.active && !this.rateStale;
     const rate = !measured || value.bytesPerSecond === undefined ? undefined : this.rate(value.bytesPerSecond);

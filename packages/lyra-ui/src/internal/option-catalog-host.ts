@@ -1,4 +1,23 @@
-import { attributeOf } from './safe-dom-read.js';
+import { attributeOf, firstElementChildOf } from './safe-dom-read.js';
+
+const EMPTY_ADORNMENTS: Readonly<OptionAdornments> = /* @__PURE__ */ Object.freeze({ start: undefined, end: undefined });
+const contentBatchers = /* @__PURE__ */ new WeakMap<Element, <T>(fn: () => T) => T>();
+
+/** Registers a shared option-content observer's batch helper for `field`. @internal */
+export function registerOptionContentBatcher(
+  field: Element,
+  batch: (<T>(fn: () => T) => T) | undefined,
+): void {
+  if (batch) contentBatchers.set(field, batch);
+  else contentBatchers.delete(field);
+}
+
+/** Runs `fn` with one upfront flush of `field`'s shared option-content observer, skipping per-option
+ *  `takeRecords()` calls during tight catalog scans. @internal */
+export function batchOptionContentReads<T>(field: Element, fn: () => T): T {
+  const batch = contentBatchers.get(field);
+  return batch ? batch(fn) : fn();
+}
 
 /**
  * Option-catalog bookkeeping shared by the pickers that project slotted `<lr-option>` children
@@ -57,6 +76,7 @@ export class OptionAdornmentCache<T extends Element = Element> {
   private clones = new WeakMap<T, OptionAdornments & { markup: string }>();
 
   get(option: T): OptionAdornments {
+    if (firstElementChildOf(option) === null) return EMPTY_ADORNMENTS;
     const cached = this.clones.get(option);
     if (cached) return cached;
     const clone = (selector: string): Node[] | undefined => {

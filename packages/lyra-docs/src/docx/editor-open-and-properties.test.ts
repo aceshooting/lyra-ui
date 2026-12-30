@@ -119,6 +119,20 @@ test('open refuses invalid file-like inputs and non-ArrayBuffer payloads without
   assert.equal(reported.at(-1), 'resource-limit');
 });
 
+test('a file whose editor code does not load leaves the open document in place', async () => {
+  const { i, liveSession, reported, disposed } = openableEditor();
+  const load = (i as unknown as { load(source: unknown, name: string, signal?: AbortSignal, confirmed?: boolean): Promise<DocxResult<DocxRevision>> }).load.bind(i);
+  const controllers = i['controllers'] as unknown as { ensureToolbar(): Promise<void> };
+  controllers.ensureToolbar = () => Promise.reject(new Error('chunk failure'));
+  assert.deepEqual(await load({ kind: 'blank' }, 'next.docx', undefined, true), { ok: false, code: 'open-failed' });
+  assert.deepEqual([i.session === liveSession, disposed(), i.openInProgress, reported], [true, 0, false, ['open-failed']]);
+
+  // An older request says nothing once a newer one runs.
+  controllers.ensureToolbar = () => { i.sourceReadSequence += 1; return Promise.reject(new Error('chunk failure')); };
+  assert.deepEqual(await load({ kind: 'blank' }, 'next.docx', undefined, true), { ok: false, code: 'open-failed' });
+  assert.deepEqual([i.session === liveSession, disposed(), reported], [true, 0, ['open-failed']]);
+});
+
 test('render handles null or undefined fileActions without throwing', () => {
   const { i, stub } = editor({
     currentSnapshot: { status: 'ready', revision: { documentId: 'd', value: 0 }, dirty: false, readOnly: false, composing: false, activity: null,

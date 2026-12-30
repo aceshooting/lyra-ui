@@ -72,6 +72,45 @@ export function getPlainNumberFormat(locale: string, options?: Readonly<Intl.Num
   return getCached(numberFormatCache, plainCacheKey(safeLocale, options), () => new Intl.NumberFormat(safeLocale, options));
 }
 
+/**
+ * Verified English locales whose default `Intl.NumberFormat` uses ASCII digits and 3-digit comma
+ * grouping (`9,800`, `1,000,000`) identically across Chromium, Firefox, and WebKit (excluding
+ * regions with lakh, space, or dot grouping such as `en-IN`, `en-ZA`, and European English).
+ */
+const FAST_COMMA_GROUPED_LOCALE =
+  /^(?:auto|und|en(?:[-_](?:us|gb|au|ca|nz|ie|sg|hk|ph|001))?)$/u;
+
+function groupAsciiDigits(digits: string): string {
+  const length = digits.length;
+  if (length <= 3) return digits;
+  const first = length % 3 || 3;
+  let result = digits.slice(0, first);
+  for (let index = first; index < length; index += 3) {
+    result += `,${digits.slice(index, index + 3)}`;
+  }
+  return result;
+}
+
+/**
+ * Formats a plain number identically to `getPlainNumberFormat(locale).format(value)`, avoiding
+ * cold `Intl.NumberFormat` construction for verified non-negative integers.
+ */
+export function formatPlainInteger(locale: string, value: number): string {
+  if (Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER && !Object.is(value, -0)) {
+    const trimmed = locale.trim();
+    if (
+      trimmed === '' ||
+      trimmed === 'en' ||
+      trimmed === 'en-US' ||
+      trimmed === 'en-GB' ||
+      FAST_COMMA_GROUPED_LOCALE.test(trimmed.toLowerCase())
+    ) {
+      return value < 1000 ? String(value) : groupAsciiDigits(String(value));
+    }
+  }
+  return getPlainNumberFormat(locale).format(value);
+}
+
 const messageNumberOptions = /* @__PURE__ */ Object.assign(
   /* @__PURE__ */ Object.create(null) as Intl.NumberFormatOptions,
   { maximumFractionDigits: 20, useGrouping: false },

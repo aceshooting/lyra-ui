@@ -126,6 +126,9 @@ export interface OverlayDocumentState {
   /** The current press and the topmost overlay when it began. A popup closes on `pointerdown`, so by
    *  the `click` of that press a backdrop below it is topmost, but the press was not meant for it. */
   press?: { readonly owner: OverlayEntry | undefined } | undefined;
+  /** Set by a press inside an overlay: the focus before it and, when the browser moved the focus to a
+   *  focusable ancestor of that overlay, the ancestor. Nobody chose it, so closing returns the focus. */
+  insidePress?: { readonly entry: OverlayEntry; readonly before: Element | null; landed: Element | undefined } | undefined;
   /** Scripted clicks being dispatched: a listener of one can make another. */
   scriptedClicks: Set<Event>;
   flushDepth: number;
@@ -416,6 +419,8 @@ function registerEntry(entry: OverlayEntry, state: OverlayDocumentState, preserv
   flushStackState(state);
 }
 
+const deferredStyleRestores = new Set<OverlayEntry>();
+
 function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boolean {
   if (!entry.registered) {
     const hasHigherEntry = entry.state.stack.some((candidate) => candidate.stackOrder > entry.stackOrder);
@@ -438,7 +443,9 @@ function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boo
     // this entry. Running the old release afterward would then overwrite or release the new
     // registration's resource handle instead of the one being removed.
     entry.deferredResourceRelease = entry.options.onUnregistered?.(state.document, deferResourceRelease);
-    if (!entry.registered && entry.stackStyleLease) state.pendingRestores.add(entry);
+    if (!entry.registered && entry.stackStyleLease && !deferredStyleRestores.has(entry)) {
+      state.pendingRestores.add(entry);
+    }
     state.needsFlush = true;
   } finally {
     state.flushDepth -= 1;
@@ -469,7 +476,25 @@ function deactivateEntry(
   deferResourceRelease = false,
 ): OverlayResourceRelease | undefined {
   if (!entry.active) return undefined;
-  if (focusSupport) return focusSupport.deactivate(entry, restoreFocus, deferResourceRelease);
+  if (focusSupport) {
+    // Keep a nonmodal overlay's `--lr-overlay-stack-index` restoration until after synchronous
+    // focus return so clearing that inherited custom property on the host does not force a style
+    // recalc across the closing overlay before `restoreEntryFocus()` checks trigger availability.
+    // Modal overlays and stack-base reads stay untouched so inert cleanup and ordering hold.
+    const deferRestore = restoreFocus && !entry.options.modal && entry.stackStyleLease !== undefined;
+    if (deferRestore) deferredStyleRestores.add(entry);
+    try {
+      return focusSupport.deactivate(entry, restoreFocus, deferResourceRelease);
+    } finally {
+      if (deferRestore) {
+        deferredStyleRestores.delete(entry);
+        if (!entry.registered && entry.stackStyleLease) {
+          entry.state.pendingRestores.add(entry);
+          flushStackState(entry.state);
+        }
+      }
+    }
+  }
   return retireEntry(entry, deferResourceRelease).release;
 }
 

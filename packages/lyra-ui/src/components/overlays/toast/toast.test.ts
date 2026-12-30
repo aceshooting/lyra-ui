@@ -948,6 +948,52 @@ for (const [change, grow] of [
   expect(stack.scrollHeight).to.be.greaterThan(stack.clientHeight);
 });
 
+it('measures stack overflow from ResizeObserver entries without synchronous clientHeight reads', async () => {
+  const nativeClientHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight')!.get!;
+  const region = await fixture<LyraToast>(html`<lr-toast placement="top-end"></lr-toast>`);
+  const stack = region.stack!;
+  let clientHeightReads = 0;
+  const spy = {
+    configurable: true,
+    get(this: Element) {
+      clientHeightReads += 1;
+      return nativeClientHeight.call(this);
+    },
+  };
+  Object.defineProperty(region, 'clientHeight', spy);
+  Object.defineProperty(stack, 'clientHeight', spy);
+
+  try {
+    expect(getComputedStyle(stack).overflowY).to.equal('visible');
+    expect(stack.hasAttribute('data-overflows')).to.equal(false);
+
+    const first = await region.create('Saved', { duration: 0 });
+    await waitUntil(() => first.hasAttribute('data-visible'));
+    await nextFrame();
+    await nextFrame();
+    expect(clientHeightReads, 'fitting mount must not read clientHeight synchronously').to.equal(0);
+    expect(stack.hasAttribute('data-overflows')).to.equal(false);
+    expect(getComputedStyle(stack).overflowY).to.equal('visible');
+
+    // Grow until the stack hits the region's block limit.
+    const items: LyraToastItem[] = [first];
+    for (let index = 0; index < 2; index += 1) {
+      items.push(await region.create(`Long ${index}: ${'overflowing notification body '.repeat(90)}`, { duration: 0 }));
+    }
+    await waitUntil(() => stack.hasAttribute('data-overflows') && getComputedStyle(stack).overflowY === 'auto');
+    expect(clientHeightReads, 'overflow detection must not read clientHeight synchronously').to.equal(0);
+
+    // Removing the tall items restores visible overflow without reading clientHeight.
+    items[1]!.remove();
+    items[2]!.remove();
+    await waitUntil(() => !stack.hasAttribute('data-overflows') && getComputedStyle(stack).overflowY === 'visible');
+    expect(clientHeightReads, 'shrinking back to fit must not read clientHeight synchronously').to.equal(0);
+  } finally {
+    delete (region as { clientHeight?: number }).clientHeight;
+    delete (stack as { clientHeight?: number }).clientHeight;
+  }
+});
+
 it('recreates its child observer in the adopted owner realm', async () => {
   const iframe = document.createElement('iframe');
   document.body.append(iframe);

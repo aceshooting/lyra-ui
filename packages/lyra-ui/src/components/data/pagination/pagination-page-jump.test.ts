@@ -1,5 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { sinkTexts } from '../../../../test/announcements.js';
+import '../../../translations/ar/data.js';
+import '../../../translations/ar/forms.js';
+import '../../../translations/ar/shared.js';
 import '../../lr-pagination.js';
 import type { LyraPagination } from '../../lr-pagination.js';
 
@@ -77,5 +80,42 @@ describe('lr-pagination page-jump field', () => {
     pageInput(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
     await el.updateComplete;
     expect(sinkTexts('polite').slice(beforeThird)).to.deep.equal(['Enter a page from 1 to 5.']);
+  });
+
+  it('skips lazy number-input scans when compact format renders the native number input', async () => {
+    const origQuerySelector = ShadowRoot.prototype.querySelector;
+    let lazyScans = 0;
+    let targetRoot: ShadowRoot | null = null;
+    ShadowRoot.prototype.querySelector = function (this: ShadowRoot, selector: string) {
+      if (this === targetRoot && selector.includes(':not(:defined)')) lazyScans += 1;
+      return origQuerySelector.call(this, selector);
+    };
+    const el = document.createElement('lr-pagination') as LyraPagination;
+    el.format = 'compact';
+    el.total = 50;
+    el.pageSize = 10;
+    try {
+      document.body.append(el);
+      targetRoot = el.shadowRoot;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('input[part="page-input"]')).to.not.equal(null);
+      expect(lazyScans, 'mount in English uses native input').to.equal(0);
+
+      el.page = 2;
+      await el.updateComplete;
+      expect(lazyScans, 'update in English uses native input').to.equal(0);
+    } finally {
+      ShadowRoot.prototype.querySelector = origQuerySelector;
+    }
+
+    try {
+      el.locale = 'ar-EG';
+      await el.updateComplete;
+      const localizedInput = el.shadowRoot!.querySelector('lr-number-input[part="page-input"]');
+      expect(localizedInput).to.not.equal(null);
+      expect(localizedInput!.matches(':defined')).to.equal(true);
+    } finally {
+      el.remove();
+    }
   });
 });

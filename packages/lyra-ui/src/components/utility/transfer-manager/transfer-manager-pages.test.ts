@@ -186,4 +186,58 @@ describe('lr-transfer-manager row icons, directions and announcements', () => {
     expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
     await expect(el).to.be.accessible();
   });
+
+  it('isolates unknown-total byte counts once without double bidi isolation', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager
+      .transfers=${[
+        { id: 'zero', name: 'zero.bin', status: 'queued', bytesDone: 0 },
+        { id: 'part', name: 'part.bin', status: 'active', bytesDone: 1024 },
+      ]}></lr-transfer-manager>`);
+    await el.updateComplete;
+    const byteParts = Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="bytes"]'));
+    expect(byteParts.length).to.equal(3);
+    for (const node of byteParts) {
+      const text = node.textContent ?? '';
+      expect(text, `double FSI in ${JSON.stringify(text)}`).to.not.include('\u2068\u2068');
+      expect(text, `double PDI in ${JSON.stringify(text)}`).to.not.include('\u2069\u2069');
+      expect(text).to.match(/^\u2068[^\u2068\u2069]+\u2069$/);
+    }
+  });
+
+  it('skips redundant lazy-child scans once pagination is defined and no row names icons', async () => {
+    const warm = await fixture<LyraTransferManager>(html`<lr-transfer-manager
+      with-pagination page-size="2" .transfers=${files(3)}></lr-transfer-manager>`);
+    await warm.updateComplete;
+    expect(customElements.get('lr-pagination')).to.not.equal(undefined);
+
+    const origQuerySelector = ShadowRoot.prototype.querySelector;
+    let lazyScans = 0;
+    let targetRoot: ShadowRoot | null = null;
+    ShadowRoot.prototype.querySelector = function (this: ShadowRoot, selector: string) {
+      if (this === targetRoot && selector.includes(':not(:defined)')) lazyScans += 1;
+      return origQuerySelector.call(this, selector);
+    };
+    const host = document.createElement('lr-transfer-manager') as LyraTransferManager;
+    host.withPagination = true;
+    host.pageSize = 2;
+    host.transfers = files(3);
+    try {
+      document.body.append(host);
+      targetRoot = host.shadowRoot;
+      await host.updateComplete;
+      expect(lazyScans, 'mount with defined pager and no icons').to.equal(0);
+
+      host.transfers = files(4);
+      await host.updateComplete;
+      expect(lazyScans, 'update with defined pager and no icons').to.equal(0);
+    } finally {
+      ShadowRoot.prototype.querySelector = origQuerySelector;
+      host.remove();
+    }
+
+    const withIcon = await fixture<LyraTransferManager>(html`<lr-transfer-manager
+      .transfers=${[file('ic', { actions: [{ id: 'open', label: 'Open', iconName: 'check' }] })]}></lr-transfer-manager>`);
+    await withIcon.updateComplete;
+    expect(customElements.get('lr-icon')).to.not.equal(undefined);
+  });
 });

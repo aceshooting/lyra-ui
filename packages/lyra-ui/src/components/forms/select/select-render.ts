@@ -7,7 +7,6 @@ import {
   formControlSupportingState,
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
-import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveCatalogListboxRenderState } from '../../../internal/list-navigation.js';
 import type { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -15,7 +14,7 @@ import { bdi } from '../../../internal/bidi.js';
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import type { OptionAdornmentCache } from '../../../internal/option-catalog-host.js';
+import { batchOptionContentReads, type OptionAdornmentCache } from '../../../internal/option-catalog-host.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import {
   computeVirtualSelectWindow,
@@ -269,7 +268,7 @@ export interface SelectRenderHost extends HTMLElement {
 }
 
 export interface SelectRenderState {
-  readonly effectiveLocale: string;
+  readonly formatLocaleNumber: (value: number) => string;
   readonly activeIndex: number;
   readonly listboxHidden: boolean;
   readonly listboxRendered: boolean;
@@ -326,7 +325,7 @@ function renderSelectListboxContent(
   }
   const overflow = sel.optionWindow.overflow;
   return html`${renderSelectRows(options, ctx)}${overflow > 0
-    ? html`<div part="option-overflow">${view.localize('selectSelectedOverflow', undefined, { n: getPlainNumberFormat(view.effectiveLocale).format(overflow) })}</div>`
+    ? html`<div part="option-overflow">${view.localize('selectSelectedOverflow', undefined, { n: view.formatLocaleNumber(overflow) })}</div>`
     : nothing}`;
 }
 
@@ -449,7 +448,7 @@ export function renderSelectTemplate(
                     aria-hidden="true"
                     ><span part="tag__content" aria-hidden="true"
                       >${view.localize('selectSelectedOverflow', undefined, {
-                        n: getPlainNumberFormat(view.effectiveLocale).format(overflow),
+                        n: view.formatLocaleNumber(overflow),
                       })}</span
                     ></span
                   >`
@@ -482,7 +481,9 @@ export function renderSelectTemplate(
         @scroll=${life.onListboxScroll}
         ><span class="glass-scroll-layer" aria-hidden="true"></span
         >${view.listboxRendered
-          ? renderSelectListboxContent(host, sel, life, view, options, active, activeId, renderState.isAvailable)
+          ? batchOptionContentReads(host, () =>
+              renderSelectListboxContent(host, sel, life, view, options, active, activeId, renderState.isAvailable),
+            )
           : nothing
       }</div
       >${renderFormControlHintError({

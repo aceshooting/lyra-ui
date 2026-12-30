@@ -234,7 +234,9 @@ export class TableLifecycle<T, K extends string | number> {
         // Only the first result renders: after a failure every later update tries the import again.
         if (key === 'controls' && !this.controlsShown) {
           this.controlsShown = true;
-          this.host.requestUpdate();
+          if (this.host.hasMore || this.host.expandedContent !== undefined || this.hooks.hasPriorityToggle()) {
+            this.host.requestUpdate();
+          }
         }
       })
       .finally(() => {
@@ -379,6 +381,12 @@ export class TableLifecycle<T, K extends string | number> {
     this.navigation.focusEmptyState();
     this.editing.afterUpdate(changed);
     if (changed.has('columns')) this.geometry.prioritiesStale = true;
-    if (geometryChanged) queueMicrotask(() => { if (this.host.isConnected) this.syncLayoutGeometry(); });
+    const awaitingControls =
+      this.activeFeatureStyles.has('controls') &&
+      !this.settledFeatures.has('controls') &&
+      TABLE_FEATURE_SHEETS.controls.css === undefined;
+    if (geometryChanged && !awaitingControls) {
+      queueMicrotask(() => { if (this.host.isConnected) this.syncLayoutGeometry(); });
+    }
   }
 }

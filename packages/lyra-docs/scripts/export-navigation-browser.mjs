@@ -33,8 +33,8 @@ export async function runExportNavigation(page, check, { createEditor }) {
         for (const [key, title] of [['checks', 'Document checks'], ['review', 'Review']]) {
           const button = editor.locator(`[part~="${key}-toggle"]`).getByRole('button', { name: title, exact: true });
           await button.click();
-          assert.equal(await button.getAttribute('aria-pressed'), 'true');
           assert.equal(await editor.locator('[part="document-panel-heading"]').textContent(), title);
+          assert.equal(await button.getAttribute('aria-pressed'), 'true');
           await editor.locator('[part="document-panel-close"]').click();
         }
       }

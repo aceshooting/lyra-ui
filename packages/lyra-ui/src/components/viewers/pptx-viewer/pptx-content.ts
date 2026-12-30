@@ -2,7 +2,7 @@ import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { decodeText, yieldViewerTask } from '../../../internal/resource-loader.js';
 import { parseXml, ZipPartReader } from '../../../internal/zip-part-reader.js';
-import { assertZipArchiveMetadataWithinLimits } from '../../../internal/zip-resource-guard.js';
+import { assertZipArchiveMetadataWithinLimits, type VerifiedZipEntry } from '../../../internal/zip-resource-guard.js';
 import { zipEntryLookupNames } from '../../../internal/zip-resource-guard-parser.js';
 import { claimPartName, replaceParts, type NewPart } from './pptx-archive-writer.js';
 import { EmbeddedFontAdmission } from './pptx-embedded-fonts.js';
@@ -66,9 +66,10 @@ export async function preparePptxContent(
   isStale: () => boolean = () => false,
   signal?: AbortSignal,
   loadSanitizer: typeof loadDompurify = loadDompurify,
+  verifiedEntries?: readonly VerifiedZipEntry[],
 ): Promise<ArrayBuffer> {
   const options = { description: 'PPTX', maxEntries: PPTX_ARCHIVE_ENTRY_LIMIT, maxUncompressedBytes: PPTX_ARCHIVE_EXPANSION_LIMIT };
-  const names = assertZipArchiveMetadataWithinLimits(source, options)?.entries.map(({ name }) => name) ?? [];
+  const names = (verifiedEntries ?? assertZipArchiveMetadataWithinLimits(source, options)?.entries ?? []).map(({ name }) => name);
   const drawings = new Set(names.filter((name) => isPart(name, DRAWING_PART)));
   const fonts = new Set(names.filter((name) => isPart(name, FONT_PART)));
   const wanted = new Set([...drawings, ...fonts, ...names.filter((name) => isPart(name, CHART_PART))]);
@@ -76,7 +77,12 @@ export async function preparePptxContent(
   if (wanted.size === 0 || !view) return source;
   const sanitizer = drawings.size > 0 ? await loadSanitizer() : null;
   const parts = await new ZipPartReader(source, {
-    ...options, maxPartBytes: limits.maxEntryUncompressedBytes, maxTotalBytes: PPTX_ARCHIVE_EXPANSION_LIMIT, signal, throwOnLimit: true,
+    ...options,
+    ...(verifiedEntries ? { verifiedEntries } : {}),
+    maxPartBytes: limits.maxEntryUncompressedBytes,
+    maxTotalBytes: PPTX_ARCHIVE_EXPANSION_LIMIT,
+    signal,
+    throwOnLimit: true,
   }).read(wanted);
   const replacements = new Map<string, NewPart>();
   const fontAdmission = new EmbeddedFontAdmission();

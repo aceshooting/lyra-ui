@@ -1,7 +1,21 @@
 import { registerFormControlLabelSupport } from './lyra-element.js';
 import { visibleText } from './visible-text.js';
 import { WeakList } from './weak-list.js';
-import { attributeOf, closestOf, localNameOf, nodeTypeOf, parentElementOf, querySelectorAllOf, querySelectorOf, safeNodeType } from './safe-dom-read.js';
+import {
+  attributeOf,
+  closestOf,
+  firstChildOf,
+  hasAttributeOf,
+  localNameOf,
+  nextSiblingOf,
+  nodeTypeOf,
+  parentElementOf,
+  parentNodeOf,
+  querySelectorAllOf,
+  querySelectorOf,
+  safeNodeType,
+} from './safe-dom-read.js';
+import type { ExternalLabelDomReaders } from './external-label-association.js';
 
 /**
  * The `ElementInternals` each form-associated control attached, keyed by the control.
@@ -83,6 +97,7 @@ function containingLabel(node: Node): HTMLLabelElement | null {
 
 /** The surface of `external-label-association.ts` this module drives after loading it. */
 interface IndexedLabelAssociation {
+  bindExternalLabelDom?(readers: ExternalLabelDomReaders): void;
   observeIndexedLabelAssociations(host: HTMLElement, listener: () => void): AssociationRootSubscription;
   replayIndexedLabelAssociations(
     root: Node,
@@ -91,6 +106,18 @@ interface IndexedLabelAssociation {
     refreshHosts?: readonly HTMLElement[],
   ): void;
 }
+
+const externalLabelDomReaders: ExternalLabelDomReaders = [
+  attributeOf,
+  closestOf,
+  firstChildOf,
+  hasAttributeOf,
+  localNameOf,
+  nextSiblingOf,
+  parentElementOf,
+  parentNodeOf,
+  safeNodeType,
+];
 
 /** The indexed observer once loaded; every later subscription uses it directly. */
 let indexedLabelAssociation: IndexedLabelAssociation | undefined;
@@ -244,6 +271,7 @@ function migrateLeanAssociationRoot(entry: LeanAssociationRoot, indexed: Indexed
 export function loadExternalLabelAssociation(): Promise<void> {
   return (indexedLabelAssociationLoad ??= importIndexedLabelAssociation().then(
     (indexed) => {
+      indexed.bindExternalLabelDom?.(externalLabelDomReaders);
       indexedLabelAssociation = indexed;
       for (const entry of leanAssociationEntries.items()) migrateLeanAssociationRoot(entry, indexed);
     },

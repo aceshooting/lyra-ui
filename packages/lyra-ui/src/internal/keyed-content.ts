@@ -8,15 +8,18 @@ import { setChildPartValue } from 'lit/directive-helpers.js';
 class KeyedContent extends Directive {
   private key: unknown = nothing;
 
-  override render(_key: unknown, content: unknown): unknown {
+  override render(_key: unknown, content: unknown, _recycle = false): unknown {
     return content;
   }
 
-  override update(part: ChildPart, [key, content]: DirectiveParameters<this>): unknown {
+  override update(
+    part: ChildPart,
+    [key, content, recycle = false]: DirectiveParameters<this>,
+  ): unknown {
     // Compared as `Map` does: `NaN` is the same key again, and so is a zero with another sign.
     if (key !== this.key && !Object.is(key, this.key)) {
       // This directive as the parent: with the part itself, Lit would disconnect and replace it.
-      setChildPartValue(part, nothing, this);
+      if (!recycle) setChildPartValue(part, nothing, this);
       this.key = key;
     }
     return content;

@@ -37,6 +37,13 @@ type AnchoredOverlayRuntimeLoader = () => Promise<AnchoredOverlayRuntime>;
 export type DeferredOperationHandle = (() => void) & { ready: Promise<boolean> };
 export type DeferredPlacementSession = DeferredOperationHandle & Pick<AnchoredSurfaceSession, 'invalidate' | 'update' | 'isActive'>;
 
+export interface DeferredPlaceReadyOptions extends AnchoredSurfaceOptions {
+  /** Skip the temporary `visibility: hidden !important` conceal when the built-in positioner is
+   *  already loaded in memory, since placement resolves in the same turn's microtask queue before
+   *  any frame paints and skipping inherited `visibility` toggles avoids dirtying popup descendants. */
+  concealWhenLoaded?: boolean | undefined;
+}
+
 const defaultRuntimeLoader: AnchoredOverlayRuntimeLoader = () =>
   import('./positioner.js').then((runtime) => ({
     place: runtime.placeAnchoredSurface,
@@ -54,6 +61,12 @@ function bumpTopLayerReleaseGeneration(popup: HTMLElement): number {
   const next = (topLayerReleaseGeneration.get(popup) ?? 0) + 1;
   topLayerReleaseGeneration.set(popup, next);
   return next;
+}
+
+/** Whether the built-in positioning runtime is already loaded in memory, so placement settles
+ *  within the current turn's microtask queue before any paint or input event can occur. */
+export function isAnchoredOverlayRuntimeReady(): boolean {
+  return runtimeLoader === defaultRuntimeLoader && resolvedRuntime !== undefined;
 }
 
 /** Loads and caches the positioning runtime shared by every deferred anchored surface. */
@@ -79,14 +92,19 @@ type PendingVisibility = readonly [value: string, priority: string];
 
 const activePlacementByPopup = new WeakMap<HTMLElement, () => void>();
 
-function concealPendingPopup(popup: HTMLElement, strategy: PlaceStrategy | undefined): PendingVisibility {
+function claimPendingStrategy(popup: HTMLElement, strategy: PlaceStrategy | undefined): void {
   activePlacementByPopup.get(popup)?.();
   // The runtime chunk loads asynchronously, so until the first placement pass writes it the popup
   // would sit at its stylesheet `position: absolute` baseline, laid out at an unresolved origin
   // inside whichever ancestor scroller it lives in -- widening that scroller for the frames before
   // placement, or for the whole fade when the surface closes before placement ran. Claim the
   // resolved strategy now, exactly as place() will, and never revert it on dispose.
-  popup.style.position = strategy ?? 'fixed';
+  const nextStrategy = strategy ?? 'fixed';
+  if (popup.style.position !== nextStrategy) popup.style.position = nextStrategy;
+}
+
+function concealPendingPopup(popup: HTMLElement, strategy: PlaceStrategy | undefined): PendingVisibility {
+  claimPendingStrategy(popup, strategy);
   const pending: PendingVisibility = [
     popup.style.visibility,
     popup.style.getPropertyPriority('visibility'),
@@ -135,11 +153,15 @@ export function deferredPlace(
 export function deferredPlaceReady(
   anchor: Element | VirtualAnchor,
   popup: HTMLElement,
-  options: AnchoredSurfaceOptions = {},
+  options: DeferredPlaceReadyOptions = {},
   onUnavailable?: () => void,
 ): DeferredOperationHandle {
-  if (options.topLayer) bumpTopLayerReleaseGeneration(popup);
-  const release = pendingConcealRelease(popup, concealPendingPopup(popup, options.strategy));
+  const { concealWhenLoaded, ...placeOptions } = options;
+  if (placeOptions.topLayer) bumpTopLayerReleaseGeneration(popup);
+  const shouldConceal = concealWhenLoaded !== false || !isAnchoredOverlayRuntimeReady();
+  const release = shouldConceal
+    ? pendingConcealRelease(popup, concealPendingPopup(popup, placeOptions.strategy))
+    : (claimPendingStrategy(popup, placeOptions.strategy), () => {});
   let active = true;
   let cleanup: (() => void) | undefined;
   let settle: ((value: boolean) => void) | undefined;
@@ -170,7 +192,7 @@ export function deferredPlaceReady(
       if (!active) return;
       try {
         const next = runtime.place(anchor, popup, {
-          ...options,
+          ...placeOptions,
           onPlaced: (result) => {
             if (!active) return;
             if (settle) {
@@ -178,7 +200,7 @@ export function deferredPlaceReady(
               settle(true);
               settle = undefined;
             }
-            options.onPlaced?.(result);
+            placeOptions.onPlaced?.(result);
           },
           onFailed: fail,
         });

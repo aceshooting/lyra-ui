@@ -166,6 +166,49 @@ export class DataGridBody<Row> {
   readonly #pagerSheet: DataGridLazySheet;
   #fastPool?: DataGridFastPool<Row>;
   #usingFastPool = false;
+  #hold?: VoidFunction;
+
+  get holdLit(): boolean {
+    return this.#hold !== undefined;
+  }
+
+  #endHold(): void {
+    this.#hold?.();
+  }
+
+  /** Keeps Lit rows mounted across a pointer press that blurs an open editor so the click target survives to click. */
+  readonly onBodyPointerDown = (event: PointerEvent): void => {
+    if (this.#usingFastPool || this.host.editingCell === null || event.button !== 0) return;
+    const doc = this.host.ownerDocument;
+    if (!doc) return;
+    this.#endHold();
+    let timer = 0;
+    const view = doc.defaultView;
+    const ac = new AbortController();
+    const done = (): void => {
+      ac.abort();
+      if (timer) view?.clearTimeout(timer);
+      timer = 0;
+      this.#hold = undefined;
+    };
+    this.#hold = done;
+    const opts = { capture: true, signal: ac.signal };
+    doc.addEventListener('pointercancel', done, opts);
+    doc.addEventListener('pointerup', () => {
+      ac.abort();
+      if (!view) {
+        done();
+        return;
+      }
+      // Keep Lit rows mounted through the trailing mouseup/click in the same task as pointerup.
+      timer = view.setTimeout(() => {
+        done();
+        if (!this.#usingFastPool && this.host.editingCell === null && this.host.isConnected) {
+          this.services.requestRender();
+        }
+      }, 0);
+    }, opts);
+  };
 
   /** Lazily loads grouping, pager styles, or error-row chunks when their features are active. */
   ensureChunks(): void {
@@ -209,6 +252,7 @@ export class DataGridBody<Row> {
     this.#poolSize = 0;
     this.#cellHandles.clear();
     this.#usingFastPool = false;
+    this.#endHold();
     this.#fastPool?.detach();
   }
 
@@ -231,7 +275,9 @@ export class DataGridBody<Row> {
       !this.host.rowDetail &&
       !this.host.rowClass &&
       normalizedGroupBy(this.host.groupBy).length === 0 &&
-      !this.cursor.editor &&
+      !this.host.cellSelection &&
+      this.host.editingCell === null &&
+      this.#hold === undefined &&
       (!this.host.error || this.host.loading) &&
       this.host.columns.length > 0 &&
       this.model.visibleColumns.length > 0 &&
@@ -739,7 +785,7 @@ export class DataGridBody<Row> {
           })}
         >
           ${this.model.selectionEnabled
-            ? html`<div part="footer-cell" role="gridcell" aria-colindex="1"></div>`
+            ? html`<div part="footer-cell" role="gridcell" aria-colindex="1" data-selection-cell></div>`
             : nothing}
           ${this.tracks.windowColumns.map(
             ({ column, id, position }) => html`

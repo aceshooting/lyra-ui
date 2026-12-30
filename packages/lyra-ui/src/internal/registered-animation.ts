@@ -89,6 +89,14 @@ export interface RegisteredAnimationRequest {
   spec: RegisteredAnimationSpec;
 }
 
+/** Whether a consumer registered an override for `animationName` on `host` or globally. */
+function hasRegisteredAnimation(host: Element, animationName: string): boolean {
+  const { defaultAnimations, elementAnimations, resolve } = animationRegistry;
+  return Boolean(
+    resolve && (elementAnimations.get(host)?.has(animationName) || defaultAnimations.has(animationName)),
+  );
+}
+
 /** The registered override for `animationName`, or the component's own `fallback` when there is none. */
 function resolveAnimation(
   host: Element,
@@ -96,8 +104,8 @@ function resolveAnimation(
   dir: 'ltr' | 'rtl',
   fallback: LyraElementAnimation,
 ): LyraResolvedElementAnimation {
-  const { defaultAnimations, elementAnimations, resolve } = animationRegistry;
-  if (resolve && (elementAnimations.get(host)?.has(animationName) || defaultAnimations.has(animationName))) {
+  const { resolve } = animationRegistry;
+  if (resolve && hasRegisteredAnimation(host, animationName)) {
     return resolve(host, animationName, { dir, fallback });
   }
   return {
@@ -190,10 +198,31 @@ export function heldSlideFinished(target: Element | null | undefined): Promise<u
 function prepareRegistered(
   registryHost: Element,
   { target, animationName, spec }: RegisteredAnimationRequest,
-  direction: 'ltr' | 'rtl',
+  direction: 'ltr' | 'rtl' | (() => 'ltr' | 'rtl'),
 ): () => Animation | undefined {
-  const fallback = fallbackAnimation(target, spec);
-  const resolved = resolveAnimation(registryHost, animationName, direction, fallback);
+  const custom = hasRegisteredAnimation(registryHost, animationName);
+  const resolvedDirection =
+    typeof direction === 'function'
+      ? custom || spec.rtlKeyframes
+        ? direction()
+        : 'ltr'
+      : direction;
+  // Without a registered override, reduced motion clamps timing to 0ms unconditionally, so reading
+  // duration/easing custom properties via getComputedStyle() would only force a style recalc.
+  const fallback: LyraElementAnimation =
+    !custom && prefersReducedMotion(target)
+      ? {
+          keyframes: spec.keyframes,
+          rtlKeyframes: spec.rtlKeyframes,
+          options: {
+            duration: 0,
+            easing: spec.fallbackEasing ?? 'linear',
+            fill: 'both',
+            ...spec.options,
+          },
+        }
+      : fallbackAnimation(target, spec);
+  const resolved = resolveAnimation(registryHost, animationName, resolvedDirection, fallback);
   if (resolved.keyframes.length === 0) return () => undefined;
   const resolvedKeyframes = resolved.keyframes.map((keyframe) => ({ ...keyframe }));
   const options = clampReducedMotion(target, {
@@ -204,7 +233,7 @@ function prepareRegistered(
     try {
       return target.animate(resolvedKeyframes, options);
     } catch {
-      const keyframes = direction === 'rtl' && fallback.rtlKeyframes
+      const keyframes = resolvedDirection === 'rtl' && fallback.rtlKeyframes
         ? fallback.rtlKeyframes
         : fallback.keyframes;
       try {
@@ -234,7 +263,7 @@ export function animateRegistered(
   registryHost: Element,
   target: HTMLElement,
   animationName: string,
-  direction: 'ltr' | 'rtl',
+  direction: 'ltr' | 'rtl' | (() => 'ltr' | 'rtl'),
   spec: RegisteredAnimationSpec,
 ): Animation | undefined {
   return prepareRegistered(registryHost, { target, animationName, spec }, direction)();
@@ -247,7 +276,7 @@ export function animateRegistered(
  */
 export function animateRegisteredTogether(
   registryHost: Element,
-  direction: 'ltr' | 'rtl',
+  direction: 'ltr' | 'rtl' | (() => 'ltr' | 'rtl'),
   requests: readonly RegisteredAnimationRequest[],
 ): Animation[] {
   return requests

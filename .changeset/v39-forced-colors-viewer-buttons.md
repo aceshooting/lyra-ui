@@ -9,4 +9,4 @@
 - `lr-csv-viewer`, `lr-dataset-viewer` and `lr-spreadsheet-viewer`: the button of a highlighted cell no longer reaches past its column.
 - `lr-ingestion-queue`: `--lr-ingestion-queue-max-height` no longer cuts a virtualized list, as documented. Set `--lr-virtual-list-height` on `::part(list)` for that one.
 - `lr-xml-viewer`: `lr-render-error` also fires when the code for `treeSource` cannot be loaded.
-- `lr-progress-bar` and `lr-progress-ring`: an invalid `size` becomes `m`, and a form in another slot no longer names the bar.
+- `lr-progress-bar` and `lr-progress-ring`: an invalid `size` becomes `m`, and a `<form>` in an unrelated slot (even with fields named like DOM properties) no longer contributes to the bar's accessible name.

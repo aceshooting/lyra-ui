@@ -14,4 +14,4 @@ Navigation, carousel, dashboard and disclosure components handle late changes an
 - `lr-dashboard-grid`: a cell with `locked` never moves, also through `resolveLyraDashboardPlacement()` and when it is locked during the same key press.
 - `lr-dashboard-grid`: when a listener replaces the cells during a move or resize, no `lr-layout-change` with the earlier cells follows. It still follows when a listener only applies the requested change or new labels.
 - `lr-accordion`: a single mode never ends with two open items when a listener opens one while another closes.
-- `lr-details` and `lr-accordion-item`: `show()`, `hide()` and the after events no longer wait for an animation that is paused, stands still or follows a scroll position.
+- `lr-details` (`show()`, `hide()`) and `lr-accordion-item` (`expand()`, `collapse()`), and their after events, no longer wait for an animation that is paused, stands still or follows a scroll position.

@@ -3,7 +3,7 @@ import { drawStoredPictures } from '../../../internal/metafile/office-pictures.j
 import { MAX_METAFILE_BYTES, type StoredPicture } from '../../../internal/office-art.js';
 import { directoryOf, parseXml, resolveTarget, ZipPartReader } from '../../../internal/zip-part-reader.js';
 import { zipEntryLookupNames } from '../../../internal/zip-resource-guard-parser.js';
-import type { ZipArchiveMetadata } from '../../../internal/zip-resource-guard.js';
+import type { VerifiedZipEntry, ZipArchiveMetadata } from '../../../internal/zip-resource-guard.js';
 import { claimPartName, replaceParts, type NewPart } from './pptx-archive-writer.js';
 import type { PptxRendererModule } from './pptx-loader.js';
 import { PPTX_ARCHIVE_ENTRY_LIMIT, PPTX_ARCHIVE_EXPANSION_LIMIT, PPTX_METAFILE_PART } from './pptx-resource-guard.js';
@@ -23,6 +23,7 @@ export async function drawPptxMetafiles(
   limits: PptxRendererModule['RECOMMENDED_ZIP_LIMITS'],
   stale: () => boolean,
   signal?: AbortSignal,
+  verifiedEntries?: readonly VerifiedZipEntry[],
 ): Promise<ArrayBuffer> {
   if (stale()) return source;
   const seenNames = new Set<string>();
@@ -42,6 +43,7 @@ export async function drawPptxMetafiles(
     maxPartBytes: MAX_METAFILE_BYTES,
     maxTotalBytes: MAX_PART_BYTES,
     signal,
+    ...(verifiedEntries ? { verifiedEntries } : {}),
   });
   const names = archive.entries.map(({ name }) => name);
   const parts = await reader.read(new Set(names.filter((name) => PPTX_METAFILE_PART.test(name))));

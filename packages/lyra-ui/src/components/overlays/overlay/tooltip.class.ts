@@ -1,5 +1,5 @@
 import { setCustomState } from '../../../internal/custom-states.js';
-import { attributeOf, safeNodeType } from '../../../internal/safe-dom-read.js';
+import { attributeOf, hasAttributeOf, safeNodeType } from '../../../internal/safe-dom-read.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { AnchoredDisclosureController } from './anchored-disclosure-controller.js';
 import {
@@ -14,7 +14,6 @@ import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
-import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import {
   acquireAriaOwnership,
   type AriaOwnershipLease,
@@ -22,6 +21,7 @@ import {
 import type { FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
 import {
   deferredPlaceReady as place,
+  isAnchoredOverlayRuntimeReady,
   syncTopLayerRelease,
   topLayerPlacement,
   waitForDeferredPlacement,
@@ -352,16 +352,24 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   /** Only the arrow shows the side, so only an arrow renders when it changes. */
   private resolvedSide: 'top' | 'bottom' | 'left' | 'right' = 'top';
   private _anchorPositioned = false;
+  /** True when the current open will place within the same turn's microtask queue (runtime
+   *  loaded, not top-layer), so `[data-hidden]` stays opacity-only without toggling inherited
+   *  `visibility` or `pointer-events`. */
+  private sameTurnPlacement = false;
   /** Applied to the popup directly: placing it needs no render of the host. */
   private get anchorPositioned(): boolean { return this._anchorPositioned; }
   private set anchorPositioned(next: boolean) {
     if (this._anchorPositioned === next) return;
     this._anchorPositioned = next;
-    this.renderRoot?.querySelector('[part~="popup"]')?.toggleAttribute('data-hidden', !this.open || !next);
+    if (next) this.sameTurnPlacement = false;
+    const popup = this.renderRoot?.querySelector('[part~="popup"]');
+    popup?.toggleAttribute('data-hidden', !this.open || !next);
+    popup?.toggleAttribute('data-placing', this.open && !next && this.sameTurnPlacement);
   }
   @state() private popupHidden = true;
   private positionedAnchor?: Element | VirtualAnchor;
   private positioningDirection?: 'ltr' | 'rtl';
+  private pendingPositioningStrategy?: PlaceStrategy;
   private directionChanged = false;
   private readonly anchorIdentity = new OverlayAnchorIdentity();
   private triggerAria?: AriaOwnershipLease;
@@ -455,11 +463,24 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     return !this.isManual && this.triggerKeywords.has(keyword);
   }
 
+  private get isDirectionSensitive(): boolean {
+    return (
+      (this.placement !== 'top' && this.placement !== 'bottom') ||
+      // Skidding runs along the text direction, so a centered popup moves with it as well.
+      finiteNumber(this.skidding, 0) !== 0 ||
+      (this.rendersArrow && (this.arrowPlacement === 'start' || this.arrowPlacement === 'end'))
+    );
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    const direction = this.open ? this.effectiveDirection : this.positioningDirection;
-    this.directionChanged = direction !== this.positioningDirection;
-    this.positioningDirection = direction;
+    if (this.open && this.isDirectionSensitive) {
+      const direction = this.effectiveDirection;
+      this.directionChanged = direction !== this.positioningDirection;
+      this.positioningDirection = direction;
+    } else {
+      this.directionChanged = false;
+    }
     this.syncNamedTriggerMode(false);
     if ((changed.has('manual') || changed.has('trigger')) && this.triggerElement) {
       this.syncClickListeners(this.triggerElement);
@@ -498,12 +519,39 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         this.positionAfterUpdate = false;
       }
     }
-    if (changed.has('open') && !this.open) this.anchorPositioned = false;
-    if (changed.has('open') && this.open) this.popupHidden = false;
+    if (changed.has('open') && !this.open) {
+      this.sameTurnPlacement = false;
+      this.anchorPositioned = false;
+      this.pendingPositioningStrategy = undefined;
+    }
+    if (changed.has('open') && this.open) {
+      this.popupHidden = false;
+      this.sameTurnPlacement =
+        this.hasUpdated &&
+        this.isConnected &&
+        !this.topLayer &&
+        isAnchoredOverlayRuntimeReady();
+    }
+    if (changed.has('topLayer') && this.topLayer) this.sameTurnPlacement = false;
     if (changed.has('open') && this.open && this.hasUpdated && this.isConnected) {
+      // Prime trigger observation and overlay stack registration before `[open]` / `inspectContent`
+      // while preserving Lit update-queue activation order across concurrent overlays.
+      if (this.triggerElement) {
+        const control = this.triggerObserver.resolveCached(
+          this.triggerElement,
+          resolveOverlayAccessibleTrigger,
+        );
+        this.triggerObserver.observe(this.triggerElement, control);
+      }
+      if (this.requiresOverlayManager && !this.overlayHandle?.isActive()) {
+        this.activateTooltipOverlay(false);
+      }
       // Reflect `[open]` before inspecting so `lr-tooltip[open]` rules apply on this pass and
       // `interactiveContent` updates `role="dialog"` within the same render.
       if (!this.hasAttribute('open')) this.setAttribute('open', '');
+      if (this.sameTurnPlacement) {
+        this.renderRoot?.querySelector('[part~="popup"]')?.setAttribute('data-placing', '');
+      }
       this.updateInteractiveContent();
     }
     if (changed.has('labelMode') && this.hasUpdated && this.isConnected) {
@@ -511,6 +559,29 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       else this.contentController.observeStructureOnly();
     }
     if (changed.has('anchor') || changed.has('for')) this.anchorPositioned = false;
+    if (
+      this.open &&
+      this.isConnected &&
+      (this.directionChanged ||
+        changed.has('open') ||
+        changed.has('placement') ||
+        changed.has('distance') ||
+        changed.has('skidding') ||
+        changed.has('for') ||
+        changed.has('anchor') ||
+        changed.has('positioningStrategy') ||
+        changed.has('topLayer') ||
+        changed.has('withoutArrow') ||
+        changed.has('arrowPlacement') ||
+        changed.has('arrowPadding') ||
+        changed.has('interactiveContent'))
+    ) {
+      this.pendingPositioningStrategy = resolveEffectivePositioningStrategy(
+        this,
+        this.strategy.authored,
+        'absolute',
+      );
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -547,7 +618,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
               if (this.open && this.isConnected) this.updateInteractiveContent();
             });
           }
-          if (this.isConnected && this.requiresOverlayManager) this.activateTooltipOverlay();
+          if (this.isConnected && this.requiresOverlayManager) {
+            this.activateTooltipOverlay(this.anchorPositioned);
+          }
         } else {
           this.positionedAnchor = undefined;
           this.finishClose();
@@ -672,7 +745,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.adoptTrigger(next);
   }
 
-  private activateTooltipOverlay(): void {
+  private activateTooltipOverlay(focusAutofocus = true): void {
     if (!this.isConnected) return;
     const restoreFocusTarget = this.restoreFocusTarget();
     if (this.overlayHandle?.isActive()) {
@@ -686,7 +759,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       restoreFocusTo: restoreFocusTarget,
       passesPress: true,
     });
-    this.overlayHandle.focusAutofocus();
+    if (focusAutofocus) this.overlayHandle.focusAutofocus();
   }
 
   private restoreFocusTarget(): HTMLElement | null | (() => HTMLElement | null) {
@@ -809,7 +882,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       return isCurrent() && positioned && this.anchorPositioned && !this.placementPending;
     },
     animate: (showing, popup) =>
-      animateRegistered(this, popup, `tooltip.${showing ? 'show' : 'hide'}`, this.effectiveDirection, {
+      animateRegistered(this, popup, `tooltip.${showing ? 'show' : 'hide'}`, () => this.effectiveDirection, {
         keyframes: showing ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
         durationProperties: ['--lr-transition-fast', '--lr-duration-fast'],
         easingProperties: ['--lr-easing-standard'],
@@ -835,6 +908,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const arrowElement = this.renderRoot.querySelector('[part~="arrow"]') as HTMLElement | null;
     const anchor = this.resolveAnchor();
     if (!this.open || !anchor || !popup) {
+      this.sameTurnPlacement = false;
       this.positionedAnchor = undefined;
       this.anchorPositioned = false;
       this.placementPending = false;
@@ -846,18 +920,24 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const arrowPadding = Math.max(0, finiteNumber(this.arrowPadding, 0));
     this.placementPending = true;
     this.placedTopLayer = syncTopLayerRelease(popup, this.placedTopLayer, this.topLayer);
-    const direction = this.effectiveDirection;
+    const direction = this.isDirectionSensitive
+      ? (this.positioningDirection ?? this.effectiveDirection)
+      : 'ltr';
+    const strategy =
+      this.pendingPositioningStrategy ??
+      resolveEffectivePositioningStrategy(this, this.strategy.authored, 'absolute');
+    this.pendingPositioningStrategy = undefined;
     const operation = place(anchor, popup, {
       placement: rtlAwarePlacement(this.placement, this, direction),
-      ...topLayerPlacement(
-        this.topLayer,
-        resolveEffectivePositioningStrategy(this, this.strategy.authored, 'absolute'),
-      ),
+      ...topLayerPlacement(this.topLayer, strategy),
+      concealWhenLoaded: !this.sameTurnPlacement,
       offset: finiteNumber(this.distance, DEFAULT_DISTANCE),
       skidding: finiteNumber(this.skidding, 0),
       arrow: this.rendersArrow && arrowElement ? arrowElement : undefined,
       arrowPadding,
       onPlaced: ({ placement, arrow }) => {
+        // Measure overflow before toggling `[data-hidden]`/`[data-placing]` or arrow insets so
+        // `scrollHeight`/`clientHeight` read from the layout Floating UI just computed.
         syncTooltipOverflowState(popup, this.rendersArrow);
         this.placementPending = false;
         this.positionedAnchor = anchor;
@@ -868,7 +948,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           enabled: this.rendersArrow,
           arrowPlacement: this.arrowPlacement,
           arrowPadding,
-          rtl: this.effectiveDirection === 'rtl',
+          rtl:
+            this.isDirectionSensitive &&
+            (this.positioningDirection ?? this.effectiveDirection) === 'rtl',
           sizeProperty: '--arrow-size',
           fallbackSizeProperty: '--lr-tooltip-arrow-size',
         });
@@ -886,20 +968,18 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     });
   }
 
-  private triggerExpanded(): boolean {
+  private triggerExpanded(resolvedOverlayTrigger?: HTMLElement | null): boolean {
     const trigger = this.triggerElement;
     if (!trigger) return false;
-    return (
-      attributeOf(trigger, 'aria-expanded') === 'true' ||
-      attributeOf(resolveOverlayAccessibleTrigger(trigger), 'aria-expanded') === 'true'
-    );
+    if (attributeOf(trigger, 'aria-expanded') === 'true') return true;
+    const overlayTrigger =
+      resolvedOverlayTrigger !== undefined
+        ? resolvedOverlayTrigger
+        : this.triggerObserver.resolveCached(trigger, resolveOverlayAccessibleTrigger);
+    return overlayTrigger !== null && attributeOf(overlayTrigger, 'aria-expanded') === 'true';
   }
 
   private syncTriggerA11y(): void {
-    if ((this.open || this.delayTimer.pendingDirection === 'show') && this.triggerExpanded()) {
-      if (this.open) void this.forceClose();
-      else this.cancelPendingTransition();
-    }
     const trigger = this.triggerElement ?? null;
     const proxy = this.contentController.proxy;
     const contribution = {
@@ -918,14 +998,18 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.releaseTriggerA11y();
       return;
     }
+    const overlayTrigger = trigger
+      ? this.triggerObserver.resolveCached(trigger, resolveOverlayAccessibleTrigger)
+      : null;
+    if ((this.open || this.delayTimer.pendingDirection === 'show') && this.triggerExpanded(overlayTrigger)) {
+      if (this.open) void this.forceClose();
+      else this.cancelPendingTransition();
+    }
     if (this.triggerAria) this.triggerAria.update(trigger, contribution);
     else this.triggerAria = acquireAriaOwnership(trigger, contribution);
 
-    const accessibleTrigger = this.accessibleTrigger;
-    this.triggerObserver.observe(
-      observe ? trigger : null,
-      observe && trigger ? resolveOverlayAccessibleTrigger(trigger) : accessibleTrigger,
-    );
+    const accessibleTrigger = this.resolveAccessibleForTrigger(trigger, overlayTrigger);
+    this.triggerObserver.observe(observe ? trigger : null, observe && trigger ? overlayTrigger : accessibleTrigger);
     const distinctAccessibleTrigger = accessibleTrigger !== trigger ? accessibleTrigger : null;
     if (this.accessibleTriggerAria) {
       this.accessibleTriggerAria.update(distinctAccessibleTrigger, contribution);
@@ -935,11 +1019,21 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (restoresFocus) this.overlayHandle?.updateRestoreFocusTo(this.restoreFocusTarget());
   }
 
+  private resolveAccessibleForTrigger(
+    trigger: HTMLElement | null,
+    overlayTrigger?: HTMLElement | null,
+  ): HTMLElement | null {
+    if (!trigger) return null;
+    if (this.labelMode !== 'label' && (hasAttributeOf(trigger, 'tabindex') || trigger.tabIndex >= 0)) {
+      return trigger;
+    }
+    return overlayTrigger !== undefined
+      ? overlayTrigger
+      : this.triggerObserver.resolveCached(trigger, resolveOverlayAccessibleTrigger);
+  }
+
   private get accessibleTrigger(): HTMLElement | null {
-    if (!this.triggerElement) return null;
-    return this.labelMode === 'label'
-      ? resolveOverlayAccessibleTrigger(this.triggerElement)
-      : resolveAccessibleTrigger(this.triggerElement);
+    return this.resolveAccessibleForTrigger(this.triggerElement ?? null);
   }
 
   private releaseTriggerA11y(): void {
@@ -1213,6 +1307,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         aria-label=${popupLabel}
         ?hidden=${this.popupHidden}
         ?data-hidden=${live(!this.open || !this.anchorPositioned)}
+        ?data-placing=${live(this.open && !this.anchorPositioned && this.sameTurnPlacement)}
         ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${popupEnter} @mouseleave=${popupLeave}
         @focusin=${popupEnter} @focusout=${popupLeave}

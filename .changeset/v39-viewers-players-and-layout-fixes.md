@@ -8,7 +8,7 @@
 - `lr-openapi-viewer`: Try it sends a chosen option in full when it is longer than `max-body-length`; it was cut and could become another option. An option that is only a tab or spaces is sent too.
 - `lr-audio-waveform`: a position set together with new `data` is kept when `src` is cleared afterwards, and `play()` or `toggle()` right after a new `src` starts the new clip.
 - `lr-av-player`: replacing the clip together with its cues no longer reports a cue for the position of the old clip. A replaced clip ends its active cue with `lr-cue-change` (`cueId: null`, `index: -1`).
-- `lr-audio-player`, `lr-av-player` and `lr-sequence-playback`: a playback speed that is not in `rates` preserves the order of the other speeds.
+- `lr-av-player` and `lr-sequence-playback`: a playback speed that is not in `rates` preserves the order of the other speeds.
 - `lr-attachment-trigger`: a click on a button whose action was replaced at the same moment no longer starts the other action.
 - `lr-map`: when a camera move hides a vertex of a drawing, the arrow keys keep moving the focused vertex and not the next one. The focused vertex also keeps its focus when the camera moves right after it was selected.
 - `lr-split-panel`: a position that the application sets while it refuses a drag step is no longer stored or reported with `lr-resize-change`.

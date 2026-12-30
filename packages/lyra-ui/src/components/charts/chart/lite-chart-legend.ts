@@ -3,6 +3,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatFastPlainInteger } from '../../../internal/intl-number-fast.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { isolateHtml, type ChartTextDirection } from './chart-bidi.js';
@@ -115,9 +116,10 @@ function renderLiteChartSliceLegend(
 ) {
   const series = model.datasets[0];
   if (!series) return nothing;
-  const numberFormat = getNumberFormat(options.locale);
+  let numberFormat: Intl.NumberFormat | undefined;
   return options.marks.map(({ index, label, value }, ordinal) => {
-    const displayLabel = normalizeLabel(label) ?? numberFormat.format(index + 1);
+    const displayLabel = normalizeLabel(label)
+      ?? (formatFastPlainInteger(options.locale, index + 1) ?? (numberFormat ??= getNumberFormat(options.locale)).format(index + 1));
     const secondary = formatLegendSecondaryText({
       display: options.legendDisplay,
       value: value ?? 0,

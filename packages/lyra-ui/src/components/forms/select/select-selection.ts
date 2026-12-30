@@ -3,6 +3,7 @@ import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { sameNodes } from '../../../internal/composed-tree.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { formatPlainList } from '../../../internal/intl-cache.js';
+import { finiteCount } from '../../../internal/numbers.js';
 import {
   capIndexedOptionWindow,
   isCatalogOptionAvailable,
@@ -12,6 +13,7 @@ import {
 } from '../../../internal/list-navigation.js';
 import { dispatchNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import {
+  batchOptionContentReads,
   OptionAdornmentCache,
   OptionCatalogMemo,
   SelectedWriteQueue,
@@ -23,6 +25,7 @@ import {
   authoredDefaultOptions,
   isOptionElement as isLyraOptionElement,
   isOptionSelectedWrite,
+  MAX_RENDERED_OPTION_ROWS,
   normalizeSelectionValues,
   RESET_OPTION_SELECTED_FROM_OWNER,
   SET_OPTION_SELECTED_FROM_OWNER,
@@ -147,7 +150,7 @@ export class SelectSelectionController {
   }
 
   get selectedLabels(): string {
-    const locale = this.bind.effectiveLocale();
+    const locale = this.selected.length > 1 && this.effectiveSelected.length > 1 ? this.bind.effectiveLocale() : '';
     return this.memo.get(
       'selectedLabels',
       [
@@ -171,15 +174,23 @@ export class SelectSelectionController {
     );
   }
 
+  private activeOptionOutsidePrefix(): LyraOption | undefined {
+    if (this.host.virtualize || !this.activeOption) return undefined;
+    const limit = finiteCount(this.host.maxRender, 200, MAX_RENDERED_OPTION_ROWS);
+    return (this.optionIndex.positions.get(this.activeOption) ?? -1) >= limit ? this.activeOption : undefined;
+  }
+
   get optionWindow(): { rows: readonly LyraOption[]; overflow: number } {
+    const activeOutsidePrefix = this.activeOptionOutsidePrefix();
     const options = this.bind.options();
+    const locale = this.host.withUnknownOption && this.selected.length > 0 ? this.bind.effectiveLocale() : '';
     return this.memo.get(
       'window',
       [
         this.callbackRefreshEpoch, options, this.selected, this.selectedOptions,
-        this.host.virtualize ? undefined : this.activeOption, this.host.maxRender, this.host.virtualize,
+        activeOutsidePrefix, this.host.maxRender, this.host.virtualize,
         this.host.withUnknownOption, this.host.loading, this.bind.optionsObserved(),
-        this.host.getUnknownLabel, this.bind.effectiveLocale(), this.host.strings,
+        this.host.getUnknownLabel, locale, this.host.strings,
       ],
       () => {
         const unknown = this.unknownOptions;
@@ -191,7 +202,7 @@ export class SelectSelectionController {
           unknown,
           this.optionIndex.positions,
           this.host.maxRender,
-          [...(this.activeOption ? [this.activeOption] : []), ...this.selectedOptions, ...unknown],
+          [...(activeOutsidePrefix ? [activeOutsidePrefix] : []), ...this.selectedOptions, ...unknown],
         );
       },
     );
@@ -768,7 +779,10 @@ export class SelectSelectionController {
     const labels = this.memo.get(
       'typeAheadLabels',
       [this.listboxOptions, locale],
-      () => new Map(this.listboxOptions.map((option) => [option, option.label])),
+      () => batchOptionContentReads(
+        this.host,
+        () => new Map(this.listboxOptions.map((option) => [option, option.label])),
+      ),
     );
     const match = this.typeBuffer.match(
       navigable,

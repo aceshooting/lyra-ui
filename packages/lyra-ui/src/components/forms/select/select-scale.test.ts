@@ -61,6 +61,44 @@ it('reuses folded type-ahead labels across keys in a thousand-option batch', asy
   } finally { for (const option of options) Reflect.deleteProperty(option, 'label'); }
 });
 
+it('keeps the capped option window and type-ahead labels stable while active stays inside the prefix', async () => {
+  const el = await fixture<LyraSelect>(html`<lr-select label="Choices"></lr-select>`);
+  const options = Array.from({ length: 300 }, (_, index) => {
+    const option = document.createElement('lr-option');
+    option.value = `v${index}`;
+    option.textContent = `item${index}`;
+    return option;
+  });
+  el.append(...options);
+  await Promise.all(options.map((option) => option.updateComplete));
+  await settle(el);
+  el.open = true;
+  await settle(el);
+
+  const seam = el as unknown as { sel: { listboxOptions: readonly unknown[]; typeAhead(char: string): void } };
+  const initialWindow = seam.sel.listboxOptions;
+  seam.sel.typeAhead('i');
+  await el.updateComplete;
+  expect(seam.sel.listboxOptions, 'active at index 0 keeps the exact window reference').to.equal(initialWindow);
+
+  let labelReads = 0;
+  const proto = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(options[0]!), 'label')!;
+  for (const option of options) {
+    Object.defineProperty(option, 'label', {
+      configurable: true,
+      get() { labelReads += 1; return proto.get!.call(this); },
+    });
+  }
+  try {
+    // Moving active across indices 0 -> 1 -> 15 inside [0, 200) must not invalidate optionWindow or typeAheadLabels.
+    for (const key of ['t', 'e', 'm', '1', '5']) seam.sel.typeAhead(key);
+    expect(seam.sel.listboxOptions, 'active inside [0, maxRender) keeps the exact window reference').to.equal(initialWindow);
+    expect(labelReads, 'typeAhead must not rebuild typeAheadLabels for active moves within the prefix').to.equal(0);
+  } finally {
+    for (const option of options) Reflect.deleteProperty(option, 'label');
+  }
+});
+
 it('navigates and commits virtualized options without full-catalog availability scans', async () => {
   const el = await fixture<LyraSelect>(html`<lr-select label="Virtual" virtualize></lr-select>`);
   const options = Array.from({ length: 1000 }, (_, index) => {

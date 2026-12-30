@@ -1,6 +1,7 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import { html, type PropertyValues } from 'lit';
 import { captureDevWarnings } from '../../test/expected-dev-warnings.js';
+import { bindHydrationForTest } from '../../test/lazy-runtime-bindings.js';
 import { LyraElement } from './lyra-element.js';
 import { discardServerMarkup, reportSeedError } from './lyra-element-chunk-fallback.js';
 import {
@@ -20,6 +21,8 @@ import {
   type HydrationHost,
 } from './lyra-element-hydration.js';
 import { defineElement, tag } from './prefix.js';
+
+bindHydrationForTest();
 
 class HydrationSeedProbe extends LyraElement {
   ran: string[] = [];

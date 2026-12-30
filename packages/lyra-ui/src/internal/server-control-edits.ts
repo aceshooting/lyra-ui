@@ -1,5 +1,3 @@
-import { activeElementIn } from './active-element.js';
-
 /** Reads and writes of a server-rendered root's native controls, held until the hydrating update ends. */
 export interface HeldServerControls {
   /** Releases the controls. After a completed update (`rendered`) it also replays the visitor's edits. */
@@ -113,7 +111,10 @@ interface InspectedValueEntry {
  *
  * Loaded by `server-control-gate.ts` for server-rendered fields only.
  */
-export function holdServerControls(root: ShadowRoot): HeldServerControls | undefined {
+export function holdServerControls(
+  root: ShadowRoot,
+  activeElementIn: (root: Document | ShadowRoot) => Element | null,
+): HeldServerControls | undefined {
   const valueEntries: HeldValueEntry[] = [];
   const deferredReleases: ((rendered: boolean) => void)[] = [];
   const selects = new Map<HTMLSelectElement, string>();

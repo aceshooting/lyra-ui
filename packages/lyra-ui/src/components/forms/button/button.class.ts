@@ -785,6 +785,27 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.#syncButtonStates();
   }
 
+  #armIconOnlyObserver(extras: ButtonExtras): void {
+    if (!this.isConnected || !this.#labelEl) return;
+    this.#iconOnlyObserver ??= new extras[2](
+      this,
+      () => this.#labelEl,
+      () => this.isIconButton,
+      (next) => this.#setIconButton(next),
+    );
+    this.#iconOnlyObserver.arm();
+  }
+
+  #applySettledIconOnly(extras: ButtonExtras, next: boolean | undefined): void {
+    if (next === undefined) {
+      this.#setIconButton(false);
+      this.#iconOnlyObserver?.disarm();
+      return;
+    }
+    this.#setIconButton(next);
+    this.#armIconOnlyObserver(extras);
+  }
+
   // Seed before the label exists. A slot change needs a fresh sample, while an ordinary
   // render only needs to attach the observer to the current label.
   #syncIconOnlyState(mode: 'seed' | 'refresh' | 'arm'): void {
@@ -798,15 +819,16 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       this.#requestExtras();
       return;
     }
-    if (mode !== 'arm') this.#setIconButton(buttonExtras[1](this));
-    if (mode === 'seed' || !this.isConnected || !this.#labelEl) return;
-    this.#iconOnlyObserver ??= new buttonExtras[2](
-      this,
-      () => this.#labelEl,
-      () => this.isIconButton,
-      (next) => this.#setIconButton(next),
-    );
-    this.#iconOnlyObserver.arm();
+    if (mode === 'seed') {
+      // Before the first render, no shadow `<slot>` exists so light-DOM children are unslotted and
+      // `getComputedStyle()` returns empty values while still forcing style recalcs across sibling
+      // mounts. Seed from DOM structure alone; `slotchange` runs the styled check once `<slot>`
+      // renders (and deferred post-hydration seeds have `hasUpdated === true`).
+      this.#setIconButton(buttonExtras[1](this, this.hasUpdated));
+      return;
+    }
+    if (mode === 'refresh') this.#setIconButton(buttonExtras[1](this));
+    this.#armIconOnlyObserver(buttonExtras);
   }
 
   // Matches either root: the native `<button>` (default) or the `<a>` rendered in anchor mode, so
@@ -1140,9 +1162,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     buttonExtrasLoad = undefined;
     buttonExtras = extras;
     if (!extras) return;
+    // Read all computed styles before mutating ElementInternals custom states or scheduling updates.
+    const sampled: Array<readonly [LyraButton, boolean | undefined]> = [];
     for (const host of waiting.items()) {
       if (!host.isConnected) continue;
-      host.updateBrowserDerivedState(() => host.#syncIconOnlyState('refresh'));
+      sampled.push([host, hasDefaultSlotElementChild(host) ? extras[1](host, host.hasUpdated) : undefined]);
+    }
+    for (const [host, next] of sampled) {
+      if (!host.isConnected) continue;
+      host.updateBrowserDerivedState(() => host.#applySettledIconOnly(extras, next));
       if (host.#baseEl && !host.#externalDescriptionLease) host.#syncDescribedByElements();
     }
   }

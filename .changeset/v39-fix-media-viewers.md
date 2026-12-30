@@ -4,7 +4,6 @@
 
 - `lr-video`: a volume, caption or speed chosen before hydration is kept.
 - `lr-flag`: a load failure is announced reliably by screen readers, also for the first failure on a page.
-- `lr-highlight-layer`: a highlight with 10,000 or more rectangles keeps its first 1,000 instead of vanishing together with the highlights after it. `itemsTruncated` stays false for an ignored item with a repeated or blank ID and for a value that is no list.
 - `lr-highlight-layer`: hit areas sized in container units follow the size of their container.
 - `lr-attachment-trigger`, `lr-av-player`, `lr-image-editor`, `lr-map`, `lr-document-compare`, `lr-document-preview`, `lr-document-viewer`, `lr-docx-viewer`, `lr-notebook-viewer`, `lr-openapi-viewer`, `lr-pdf-viewer`, `lr-pptx-viewer` and `lr-spreadsheet-viewer`: when the code of one of their parts cannot be loaded, they show and announce a message, and the next use tries again. The message goes away once the part is loaded or no longer needed. `lr-attachment-trigger`, `lr-document-compare` and `lr-image-editor` have a new part `error` for it.
 - `lr-attachment-trigger` loads its menu on first opening and leaves focus in a field the user moved to while it loaded.
@@ -14,7 +13,7 @@
 - `lr-pptx-viewer`: a binary PowerPoint file opens without the optional renderer also when neither its address nor its type announces the format.
 - `lr-dataset-viewer`, `lr-image-viewer` and `lr-spreadsheet-viewer`: small Parquet, TIFF and spreadsheet files made to use very much memory are refused.
 - `lr-include`: `aria-label`, `title`, `alt` and `data-*` attributes that contain or begin with `url(`, for example "curl(1)", are kept.
-- `lr-icon` and `lr-icon-button`: the limits on `<use>` references in slotted SVG also cover percent-encoded references.
+- `lr-icon` and `lr-icon-button`: limits on `<use>` references in slotted SVG are enforced consistently.
 - `lr-markdown`, `lr-markdown-core` and the components that use them: `without-images` also stops audio, video and MathML images from loading, and `link-schemes` also applies to MathML links.
 - `lr-image-viewer`: with `annotatable`, a click on an existing highlight activates it again instead of starting a new region.
 - `lr-pdf-viewer`: form fields and links of a page are read again after a failed read.
@@ -25,12 +24,10 @@
 - `lr-csv-viewer` and `lr-dataset-viewer`: a search that an `lr-load` listener starts or clears during a reload stays; before, the earlier query came back over it.
 - `lr-notebook-viewer` and `lr-xml-viewer`: `clearSearch()` right after `search()` also stops the scroll to the match.
 - `lr-attachment-trigger`: its menu opens in a scoped element registry.
-- `lr-audio-player`: at the first or last track, keyboard focus moves from the disabled Previous or Next button to another button of the player.
 - If the engine stylesheet fails to load, `lr-map` shows an error and `whenControlsReady()` rejects. A new style tries again.
 - `lr-map`: a `jumpTo()`, `flyTo()` or `fitBounds()` called while optional code loads no longer lands after a later camera command.
 - `lr-map`: a camera command that a listener calls while an older command runs no longer lands before a newer command.
-- `lr-ebook-viewer`: only the viewer itself sets the outside address of a link in a chapter, also for links that appear when the browser reads the chapter as HTML. Each chapter opens only the addresses of its own links.
-- `lr-ebook-viewer`: links on MathML elements follow `links`, and an SVG animation can no longer set the destination of a link in a chapter. The rules that keep a chapter from loading or opening outside pages now apply to the chapter as the browser reads it, whatever the spelling of its markup. SVG drawings in a chapter are built only from the chapter itself; pictures from the book still show.
+- `lr-ebook-viewer`: `links` and external-resource restrictions also apply to MathML links and inline SVG in chapters; pictures from the book still show.
 - `lr-spreadsheet-viewer`: a text file whose first column is called `ID` and is separated by semicolons opens. The entry that registers the element also shows `.xlsm`, `.xlsb` and `.ods` files in `lr-document-viewer`.
 - `lr-openapi-viewer`: a schema property called `__proto__` is shown and no longer changes its neighbors.
 - `lr-contact-viewer`: vCard 2.1 values marked `QUOTED-PRINTABLE` without `ENCODING=` are decoded. The same words inside a quoted parameter, or before another encoding, no longer make a line swallow the next one. A list such as `ENCODING=QUOTED-PRINTABLE,` is read to its last value, and an empty or broken `ENCODING` parameter after it ends the property at its own line.
@@ -43,8 +40,6 @@
 - `lr-diagram-viewer`: the button that switches between diagram and source is announced by the view that it shows next, without a contradicting pressed state.
 - In `lr-pdf-viewer`, `getOutline()` resolves with an empty list when the outline cannot be read.
 - `lr-icon`, `lr-image-viewer` and `lr-video`: the error page of a failed request, an answer that is no longer needed and a file that announces more than the size limit are no longer downloaded.
-- Removing `label` restores the default label on `lr-barcode-scanner`.
-- `lr-barcode-scanner`: after a move to another window, also during a scan, the next scan uses the barcode detector of the new window.
 - `lr-pptx-viewer`: when slide changes, anchor jumps and searches overlap, the one started last decides the slide, however long each takes. Scrolling by the reader counts too, and so does a slide chosen in an `lr-search-change` listener. A late failure of an older request no longer closes the presentation, and a search highlight that arrives late is dropped.
 - `lr-pptx-viewer`: when a listener of `lr-slide-change` chooses another slide during a search, the older match is no longer highlighted there. A slide event of the replaced presentation no longer fires `lr-slide-change` after new `data` or `src`.
 - `lr-map`: a camera session is not opened or continued while an accepted camera command still waits for its turn.

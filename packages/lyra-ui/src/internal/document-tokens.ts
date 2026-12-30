@@ -294,6 +294,13 @@ export const tokenReaders: TokenReaders = [
   isChromiumView,
   onRootChange,
   adopt,
+  shadowRootOf,
+  isRegisteredLyraElement,
+  isShadowRootNode,
+  DOCUMENT_TOKEN_LAYER_ID,
+  DOCUMENT_TOKEN_SCOPE_SELECTOR,
+  DOCUMENT_TOKEN_SENTINEL,
+  DEV_DIAGNOSTICS,
 ];
 
 function watchChromiumRootChange(doc: Document, state: DocumentLayerState): void {

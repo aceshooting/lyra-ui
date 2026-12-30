@@ -236,14 +236,14 @@ export class DataGridHeader<Row> {
     if (!this.model.selectionEnabled) return nothing;
     if (this.host.selectionMode !== 'multiple') {
       return html`
-        <div role="columnheader" aria-colindex="1">
+        <div role="columnheader" aria-colindex="1" data-selection-cell>
           <span class="sr-only">${this.services.localize('select')}</span>
         </div>
       `;
     }
     const { total, selected } = this.selection.pageSelectAllState();
     return html`
-      <div role="columnheader" aria-colindex="1">
+      <div role="columnheader" aria-colindex="1" data-selection-cell>
         ${// live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization
           html`
             <input

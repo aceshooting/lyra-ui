@@ -8,6 +8,7 @@ import { composedParentElement } from '../../../internal/active-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { disconnectHostPreferenceTokens, ensureHostPreferenceTokens } from '../../../internal/host-preference-tokens.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { changesForwardedSlot, defaultLabelForwardingSlots, isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -276,9 +277,14 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.requestUpdate('defaultSelected', old);
   }
 
-  #ownerRead?: readonly unknown[];
-  #pickerMetadata(): unknown[] {
-    return [this.value, this.disabled, this.group, this.title, this.searchText, this.sub, this.dotColor, this.label, this.defaultSelected, this.data];
+  /** 0 = unsynced before first update, 1 = owner synced and no metadata changed since, 2 = mutated since sync. */
+  private ownerSyncState: 0 | 1 | 2 = 0;
+
+  override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
+    if (this.ownerSyncState === 1 && name !== undefined && OWNER_READ_PROPERTIES.has(name)) {
+      this.ownerSyncState = 2;
+    }
+    super.requestUpdate(name, oldValue, options);
   }
 
   #setLiveSelected(next: boolean, dirty: boolean): void {
@@ -300,7 +306,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     if (!this.#selectedDirty) markOptionSelectedDirty(this, false);
     this.#setLiveSelected(next, false);
     // The owner has just read this option; its first update repeats only a later change.
-    if (!this.hasUpdated) this.#ownerRead = this.#pickerMetadata();
+    if (!this.hasUpdated && this.ownerSyncState === 0) this.ownerSyncState = 1;
   }
 
   /** Clears selectedness dirtiness at form reset and restores the owner's reset selection.
@@ -493,6 +499,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
 
   #createControllers(): SlotPresenceController {
     this.#independent = true;
+    ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument, this.isConnected);
     const presence = (this.#slotPresence ??= new SlotPresenceController(this, { namedOnly: true }));
     this.labelTextObserver ??= new AccessibleTextController(
       this, [], (records) => this.#handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled', 'aria-hidden'], true, false,
@@ -545,12 +552,26 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
       this.#slotPresence ??= new SlotPresenceController(this, { namedOnly: true });
     }
     super.connectedCallback();
-    if (field) this.#content = OptionContentObserver.join(field, this);
+    if (field) {
+      // Hidden text-only options inside a defined picker do not paint their own shadow root; stop
+      // tracking document preference-token updates until the option becomes independent.
+      if (OPTION_DATA_OWNER in field) disconnectHostPreferenceTokens(this.shadowRoot);
+      this.#content = OptionContentObserver.join(field, this);
+    }
     // A field that is not defined yet still displays its options.
     if (!field || !(OPTION_DATA_OWNER in field)) this.#listen();
     this.#syncOptionState();
     this.#cachedDefaultLabel = undefined;
-    this.#observedDefaultLabel = this.#label.trim() ? undefined : this.defaultLabel;
+    if (this.#label.trim()) {
+      this.#observedDefaultLabel = undefined;
+    } else if (this.isConnected && this.ownerDocument.defaultView) {
+      // Cache is empty on connect: read live DOM directly without flushing the shared observer per option.
+      const resolved = this.computeDefaultLabel();
+      this.#cachedDefaultLabel = resolved;
+      this.#observedDefaultLabel = resolved;
+    } else {
+      this.#observedDefaultLabel = this.computeDefaultLabel();
+    }
     this.#observeAncestorAvailability();
   }
 
@@ -632,9 +653,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     this.#renderDue = false;
     if (changed.has('disabled') && this.disabled) this.#hasCurrent = false;
     this.#syncOptionState();
-    const ownerRead = this.#ownerRead;
-    this.#ownerRead = undefined;
-    if (ownerRead && this.#pickerMetadata().every((value, index) => Object.is(value, ownerRead[index]))) return;
+    const skipOwnerEcho = this.ownerSyncState === 1;
+    this.ownerSyncState = 0;
+    if (skipOwnerEcho) return;
     // Echoing the owner’s selected state would trigger a redundant render.
     if ([...changed.keys()].some((key) => OWNER_READ_PROPERTIES.has(key))) {
       this.emit('lr-option-change');

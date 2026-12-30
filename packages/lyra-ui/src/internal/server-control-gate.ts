@@ -27,7 +27,7 @@ let holdLoad: Promise<void> | undefined;
 /** Loads the full hold. After a failure the next server-rendered root tries again. */
 function loadHold(): Promise<void> {
   holdLoad ??= import('./server-control-edits.js').then(
-    (mod) => { hold = mod.holdServerControls; },
+    (mod) => { hold = (root) => mod.holdServerControls(root, activeElementIn); },
     () => { holdLoad = undefined; },
   );
   return holdLoad;

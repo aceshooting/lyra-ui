@@ -13,7 +13,7 @@
 - The code that reports completed frames loads only when a scene uses it.
 - When several `setStyle()` calls overlap, only the last one is applied, also when the style URLs load out of order. A canceled style URL reports no error.
 - A `setStyle()` call made inside `transformStyle`, or by a listener of a style error, is the one that is applied.
-- TileJSON tile addresses are checked with any text in braces that is not a plain placeholder such as `{z}` left in, so a user name or another host cannot hide there.
+- TileJSON tile addresses treat only plain placeholders such as `{z}` as template tokens.
 - A style that a `setStyle()` call inside its own `transformStyle` replaces no longer reports a validation error, also with `diff: false` and for the first style.
 - When a `setStyle()` call made from the `style.load` event of another style fails, the map keeps the address of the style that it shows.
 - When a style change is stopped halfway, the map keeps the address of the style that it shows.

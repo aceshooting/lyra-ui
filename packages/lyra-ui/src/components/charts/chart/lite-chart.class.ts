@@ -369,9 +369,23 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   });
 
   #setPlotSize(width: number, height: number): void {
-    this.labelsFit.setObservedLayout(width > 0 && height > 0);
-    if (!this.#keepHydratedFitGeometry || (width > 0 && height > 0)) {
+    const hasBox = width > 0 && height > 0;
+    this.labelsFit.setObservedLayout(hasBox);
+    // Preserve the last measured plot geometry when hidden (0x0) so toggling visibility at an
+    // unchanged allocation does not tear down and rebuild the SVG marks.
+    if (!hasBox && this.plotWidth > 0 && this.plotHeight > 0 && this.isConnected) return;
+    if (!this.#keepHydratedFitGeometry || hasBox) {
+      const unchanged = !this.#keepHydratedFitGeometry && this.plotWidth === width && this.plotHeight === height;
       this.#keepHydratedFitGeometry = false;
+      if (unchanged) {
+        if (hasBox && this.labelsFit.consumeDeferredFit()) {
+          this.labelsFit.fitAxisTitles();
+          this.labelsFit.fitCategoryLabels();
+          this.labelsFit.fitPlotLabels();
+          this.labelsFit.syncStyleIfNeeded(this.model.forcedColors());
+        }
+        return;
+      }
       this.plotWidth = width;
       this.plotHeight = height;
     }
@@ -1051,6 +1065,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       if (!nonGeometryKeys.has(name)) { fitLabels = true; break; }
     }
     if (fitLabels) {
+      this.labelsFit.consumeDeferredFit();
       this.labelsFit.fitAxisTitles();
       this.labelsFit.fitCategoryLabels();
       this.labelsFit.fitPlotLabels();

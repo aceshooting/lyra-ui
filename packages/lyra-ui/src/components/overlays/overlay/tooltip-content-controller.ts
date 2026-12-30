@@ -28,6 +28,21 @@ function isBlankText(node: Node): boolean {
   return nodeTypeOf(node) === Node.TEXT_NODE && BLANK_TEXT.test((node as Text).data);
 }
 
+/** Serializes `host`'s inline styles excluding `--lr-overlay-stack-index`, which the shared
+ *  overlay stack writes on open/close purely for z-index layering and which never affects content
+ *  visibility or accessible text. */
+function hostStyleExcludingStackIndex(host: HTMLElement): string {
+  const { style } = host;
+  if (!style.length) return '';
+  const parts: string[] = [];
+  for (let index = 0; index < style.length; index += 1) {
+    const name = style[index]!;
+    if (name === '--lr-overlay-stack-index') continue;
+    parts.push(`${name}:${style.getPropertyValue(name)}!${style.getPropertyPriority(name)}`);
+  }
+  return parts.join(';');
+}
+
 export interface TooltipContentSnapshot {
   actionable: boolean;
   /** The slot has assigned nodes other than whitespace-only text. */
@@ -78,6 +93,8 @@ export class TooltipContentController {
   private _shadowContentScanFrame?: number;
   private shadowContentScanView?: Window;
   private shadowContentScanAttempts = 0;
+  private observedHostOpen = false;
+  private observedHostStyle = '';
 
   constructor(
     private readonly host: HTMLElement,
@@ -115,7 +132,8 @@ export class TooltipContentController {
             this.hooks.syncNamedTriggerMode();
             return;
           }
-          if (!accessibleTextRecordsMatter(observer, records)) return;
+          const effective = this.filterEffectiveRecords(records);
+          if (effective.length === 0 || !accessibleTextRecordsMatter(observer, effective)) return;
           this.hooks.syncNamedTriggerMode();
           this.hooks.requestUpdateInteractiveContent();
         })
@@ -194,9 +212,11 @@ export class TooltipContentController {
     this.contentSnapshot = snapshot;
     this.hooks.onSnapshot(snapshot.actionable, snapshot.blank);
     this.syncContentSlotListeners(snapshot.forwardingSlots);
+    // Update the light-DOM description proxy before binding the content observer so writing our
+    // own proxy text never triggers a self-inflicted content mutation callback on first open.
+    this.updateDescriptionProxy();
     this.bindContentObservation(snapshot);
     this.scheduleShadowContentScan(snapshot.awaitingShadowRoot);
-    this.updateDescriptionProxy();
   }
 
   cancelShadowContentScan(resetAttempts = true): void {
@@ -288,10 +308,14 @@ export class TooltipContentController {
     const previousVisibility = popup.style.getPropertyValue('visibility');
     const previousVisibilityPriority = popup.style.getPropertyPriority('visibility');
     const previousHidden = popup.hidden;
+    const openingSameTurn =
+      this.hooks.open() && popup.hasAttribute('data-placing') && !previousVisibility;
     if (bypassClosedVisibility) {
-      const hostVisibility =
-        this.host.ownerDocument.defaultView?.getComputedStyle(this.host).visibility ?? 'visible';
-      popup.style.setProperty('visibility', hostVisibility);
+      if (!openingSameTurn) {
+        // `popup` is a direct child of the tooltip's shadow root, so `visibility: inherit` resolves
+        // to the host's own computed visibility without forcing a separate `getComputedStyle(host)`.
+        popup.style.setProperty('visibility', 'inherit');
+      }
       popup.hidden = false;
     }
     try {
@@ -356,12 +380,14 @@ export class TooltipContentController {
       }
     } finally {
       if (bypassClosedVisibility) {
-        if (previousVisibility) {
-          popup.style.setProperty('visibility', previousVisibility, previousVisibilityPriority);
-        } else {
-          popup.style.removeProperty('visibility');
+        if (!openingSameTurn) {
+          if (previousVisibility) {
+            popup.style.setProperty('visibility', previousVisibility, previousVisibilityPriority);
+          } else {
+            popup.style.removeProperty('visibility');
+          }
         }
-        popup.hidden = previousHidden;
+        if (!this.hooks.open()) popup.hidden = previousHidden;
       }
     }
     return snapshot;
@@ -400,11 +426,32 @@ export class TooltipContentController {
     });
   }
 
+  /** Ignores mutations on the internal description proxy, no-op `[open]` reflections on the host
+   *  itself (Lit calls `setAttribute` again after `willUpdate()` already reflected `[open]` before
+   *  content inspection), and host `style` writes that only changed `--lr-overlay-stack-index`. */
+  private filterEffectiveRecords(records: readonly MutationRecord[]): MutationRecord[] {
+    const currentOpen = this.host.hasAttribute('open');
+    const proxy = this.descriptionProxy;
+    let currentHostStyle: string | undefined;
+    return records.filter((record) => {
+      if (proxy && (record.target === proxy || record.target.parentNode === proxy)) return false;
+      if (record.type !== 'attributes' || record.target !== this.host) return true;
+      if (record.attributeName === 'open' && currentOpen === this.observedHostOpen) return false;
+      if (record.attributeName === 'style') {
+        currentHostStyle ??= hostStyleExcludingStackIndex(this.host);
+        if (currentHostStyle === this.observedHostStyle) return false;
+      }
+      return true;
+    });
+  }
+
   private bindContentObservation(snapshot: TooltipContentSnapshot): void {
     if (!this.contentNeeded) {
       this.observeStructureOnly();
       return;
     }
+    this.observedHostOpen = this.host.hasAttribute('open');
+    this.observedHostStyle = hostStyleExcludingStackIndex(this.host);
     this.stopLabelReferenceIdentityObservation?.();
     this.stopLabelReferenceIdentityObservation = undefined;
     if (this.host.isConnected && snapshot.labelReferenceRoots.size > 0) {
@@ -432,7 +479,7 @@ export class TooltipContentController {
       };
     }
     if (!this.contentObserver) return;
-    const pendingRecords = this.contentObserver.takeRecords();
+    const pendingRecords = this.filterEffectiveRecords(this.contentObserver.takeRecords());
     const pendingMatter =
       pendingRecords.length > 0 && accessibleTextRecordsMatter(this.contentObserver, pendingRecords);
     const observer = this.contentObserver;
@@ -446,7 +493,16 @@ export class TooltipContentController {
       });
       return;
     }
-    bindAccessibleTextObserver(observer, this.host);
+    const assignedContent = new Set(this.hooks.activeContentSlot()?.assignedNodes() ?? []);
+    bindAccessibleTextObserver(
+      observer,
+      this.host,
+      [],
+      undefined,
+      undefined,
+      undefined,
+      (child) => !assignedContent.has(child),
+    );
     if (pendingMatter) {
       queueMicrotask(() => {
         if (this.host.isConnected && this.contentObserver === observer) {

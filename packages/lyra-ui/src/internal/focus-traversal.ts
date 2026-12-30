@@ -516,6 +516,35 @@ export function collectFocusableElements(root: Element | ShadowRoot): HTMLElemen
   return collectComposedFocusTargets(root).elements;
 }
 
+/**
+ * Whether `root` contains at least one rendered sequential focus target. Plain text containers
+ * (such as non-interactive tooltips) hold no actionable or tabbable descendants, so an authored-only
+ * structural pass rules them out without forcing `getComputedStyle()` or `checkVisibility()`.
+ */
+export function hasComposedFocusableElement(root: Element | ShadowRoot): boolean {
+  const isTooltipRoot = !isShadowRootNode(root) && attributeOf(root, 'role') === 'tooltip';
+  const structural = traverseComposedElements(
+    root,
+    { skipRootAncestorValidation: true },
+    (candidate, available) => {
+      if (!available || !isBrowserFocusElement(candidate) || matchesOf(candidate, ':disabled')) return false;
+      if (hasAttributeOf(candidate, 'tabindex')) {
+        if (candidate.tabIndex >= 0) return true;
+        return (
+          isActionableElement(candidate) ||
+          (!isTooltipRoot && isHtmlElement(candidate) && !isNativeAction(candidate) && !insideTooltip(candidate))
+        );
+      }
+      if (isHtmlElement(candidate) && hasAttributeOf(candidate, 'contenteditable')) return true;
+      return isActionableElement(candidate);
+    },
+    true,
+    true,
+  );
+  if (structural.elements.length === 0 && structural.reasons.size === 0) return false;
+  return collectFocusableElements(root).length > 0;
+}
+
 /** Internal companion used by overlay autofocus delegation with the same bounded traversal. */
 export function collectComposedAutofocusElements(
   root: Element | ShadowRoot,

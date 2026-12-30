@@ -462,6 +462,53 @@ describe("lr-pptx-viewer", () => {
     }
   });
 
+  it("uses a lang change made while the search query was empty when a search starts later", async () => {
+    const query = "\u0130".repeat(Math.floor(VIEWER_SEARCH_QUERY_LIMIT / 2) + 1);
+    const fake = fakeModule(2, [{ slideIndex: 0, nodeId: "n1", matchStart: 0, matchEnd: 1, text: query }]);
+    const restore = stubFetch();
+    try {
+      const wrapper = await fixture<HTMLDivElement>(
+        html`<div lang="en"><lr-pptx-viewer></lr-pptx-viewer></div>`
+      );
+      const el = wrapper.querySelector("lr-pptx-viewer") as LyraPptxViewer;
+      el.strings = {
+        loading: "Loading",
+        pptxViewerFidelityNotice: "Notice",
+        pptxViewerLabel: "Deck",
+        pptxViewerPreviousSlide: "Prev",
+        pptxViewerNextSlide: "Next",
+        pptxViewerSlideOf: "{current}/{total}",
+        pptxViewerShapeLink: "Link",
+        scrollerLabel: "Scroll",
+      };
+      el.loadRenderer = async () => fake.module;
+      const loaded = oneEvent(el, "lr-load");
+      el.src = "https://example.test/deck.pptx";
+      await loaded;
+
+      // Change ancestor language while no search is active. Under Turkish, U+0130 folds to one code
+      // unit (stays within VIEWER_SEARCH_QUERY_LIMIT); under English it expands to two and overflows.
+      wrapper.lang = "tr";
+      await twoFrames();
+      await el.updateComplete;
+
+      expect(await el.search(query)).to.equal(1);
+      expect(fake.calls.searchText).to.equal(1);
+
+      // Changing back to English while the query is active re-runs search under the new locale.
+      const reEvaluated = oneEvent(el, "lr-search-change");
+      wrapper.lang = "en";
+      expect((await reEvaluated).detail).to.deep.equal({
+        query,
+        matchCount: 0,
+        matchCountExact: false,
+        activeIndex: -1,
+      });
+    } finally {
+      restore();
+    }
+  });
+
   it("forwards recoverable peer slide/node failures through typed diagnostics without unmounting", async () => {
     const fake = fakeModule();
     const restore = stubFetch();

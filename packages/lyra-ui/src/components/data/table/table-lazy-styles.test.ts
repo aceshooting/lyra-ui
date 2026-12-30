@@ -1,8 +1,9 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from './table.class.js';
+import { TABLE_FEATURE_SHEETS } from './table-lifecycle.js';
 
 interface Row {
   readonly id: string;
@@ -67,6 +68,49 @@ describe('lr-table lazy feature stylesheets', () => {
     const filterLabel = el.shadowRoot!.querySelector<HTMLElement>('[part="filter-label"]')!;
     expect(getComputedStyle(filterLabel).display).to.equal('flex');
     expect(cells).to.equal(ROWS.length);
+  });
+
+  it('does not re-render priority rows on a wide viewport when table-controls.styles loads with no controls UI', async () => {
+    const controlsSheet = TABLE_FEATURE_SHEETS.controls as { css?: string };
+    const previousCss = controlsSheet.css;
+    delete controlsSheet.css;
+    try {
+      let cells = 0;
+      const wideCols: readonly TableColumn<Row>[] = [
+        { key: 'name', label: 'Name', cell: (row: Row) => { cells += 1; return row.name; } },
+        { key: 'status', label: 'Status', priority: 'low', cell: (row: Row) => row.status },
+      ];
+      const wide = await fixture<LyraTable<Row>>(html`<lr-table
+        aria-label="Wide priority"
+        style="display: block; width: 1000px;"
+        .columns=${wideCols}
+        .rows=${ROWS}
+      ></lr-table>`);
+      await wide.updateComplete;
+      expect(controlsSheet.css !== undefined, 'controls sheet loaded').to.equal(true);
+      expect(wide.shadowRoot!.querySelector('[part="reveal-columns-button"]') === null).to.equal(true);
+      expect(cells, 'wide priority table renders each row once').to.equal(ROWS.length);
+
+      // On a narrow viewport with cold controls styles, priority overflow still renders the styled toggle.
+      delete controlsSheet.css;
+      const narrowCols: readonly TableColumn<Row>[] = [
+        { key: 'name', label: 'Name', width: '220px', cell: (row: Row) => row.name },
+        { key: 'status', label: 'Status', priority: 'low', width: '220px', cell: (row: Row) => row.status },
+      ];
+      const narrow = await fixture<LyraTable<Row>>(html`<lr-table
+        aria-label="Narrow priority"
+        style="display: block; width: 300px;"
+        .columns=${narrowCols}
+        .rows=${ROWS}
+      ></lr-table>`);
+      await narrow.updateComplete;
+      await waitUntil(() => narrow.shadowRoot!.querySelector('[part="reveal-columns-button"]') !== null);
+      const toggle = narrow.shadowRoot!.querySelector<HTMLButtonElement>('[part="reveal-columns-button"]')!;
+      expect(narrow.hasHiddenPriorityColumns).to.equal(true);
+      expect(getComputedStyle(toggle).cursor).to.equal('pointer');
+    } finally {
+      if (previousCss !== undefined) controlsSheet.css = previousCss;
+    }
   });
 
   it('retains adopted filter and editing styles across cross-document adoptedCallback()', async () => {

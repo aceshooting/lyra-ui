@@ -1,5 +1,6 @@
 import { callerFormatterText } from './caller-format.js';
 import { getNumberFormat } from './intl-cache.js';
+import { formatFastPlainInteger } from './intl-number-fast.js';
 import { finiteNumber } from './numbers.js';
 
 /**
@@ -24,22 +25,32 @@ export function chartValueFractionDigits(value: number, base = 3, significant = 
 /**
  * Keep the usual decimal precision, adding fraction digits for small values up to the
  * 20-digit cap. Below that range, scientific notation retains three significant digits.
+ * A callback passed as `format` must resolve a plain decimal formatter for `locale` so plain
+ * non-negative integers below `1000` can bypass `Intl.NumberFormat` construction cleanly.
  */
 export function formatChartValue(
   value: number,
   locale: string,
-  format?: Intl.NumberFormat,
+  format?: Intl.NumberFormat | (() => Intl.NumberFormat),
   base = 3,
 ): string {
   const safe = finiteNumber(value, 0) + 0;
+  if ((!format || typeof format === 'function') && Number.isInteger(base) && base >= 0 && base <= 20) {
+    const fast = formatFastPlainInteger(locale, safe);
+    if (fast !== undefined) return fast;
+  }
   const magnitude = Math.abs(safe);
   if (magnitude > 0 && magnitude < 1e-18) {
     return getNumberFormat(locale, { notation: 'scientific', maximumSignificantDigits: 3 }).format(safe);
   }
   const digits = chartValueFractionDigits(safe, base);
-  return digits > base
-    ? getNumberFormat(locale, { maximumFractionDigits: digits }).format(safe)
-    : (format ?? getNumberFormat(locale, base === 3 ? undefined : { maximumFractionDigits: base })).format(safe);
+  if (digits > base) {
+    return getNumberFormat(locale, { maximumFractionDigits: digits }).format(safe);
+  }
+  const resolved = typeof format === 'function'
+    ? format()
+    : format ?? getNumberFormat(locale, base === 3 ? undefined : { maximumFractionDigits: base });
+  return resolved.format(safe);
 }
 
 /** Categorical chart palette token cycling over the 8-slot `--lr-color-chart-*` ramp. */

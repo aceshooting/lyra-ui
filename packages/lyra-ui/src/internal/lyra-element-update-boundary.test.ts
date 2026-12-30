@@ -5,6 +5,7 @@ import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { observeInheritedContext, recordInheritedDirectionRead } from './inherited-context-observer.js';
+import { bindInheritedContextForTest } from '../../test/lazy-runtime-bindings.js';
 import { registerLyraLocale } from './localization-runtime.js';
 import { LyraElement } from './lyra-element.js';
 import { tag } from './prefix.js';
@@ -30,6 +31,8 @@ import {
   DemoHostAria,
   DemoAfterUpdate,
 } from '../../test/lyra-element-fixtures.js';
+
+bindInheritedContextForTest();
 
 customElements.define(tag("demo-base"), Demo);
 

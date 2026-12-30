@@ -3,7 +3,7 @@
 '@aceshooting/lyra-map': patch
 ---
 
-The new `lr-audio-player` accepts `play()` during its first render. Pausing, toggling again or removing the player cancels a waiting start. `lr-av-player` reports cue failures during playback and drops notices for sources that have already changed.
+`lr-av-player` reports cue failures during playback and drops notices for sources that have already changed.
 
 Maps apply zoom limits to archives with an unspecified maximum and handle style changes while the previous style is still loading.
 

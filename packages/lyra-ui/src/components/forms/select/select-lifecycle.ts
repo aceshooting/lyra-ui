@@ -20,7 +20,7 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { emitPopupEvent, outsidePressHandler, PopupController } from '../../../internal/popup-controller.js';
-import type { PlaceSync } from '../../../internal/positioner.js';
+import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { resolveEffectivePositioningStrategy, type PositioningStrategyState } from '../../../internal/positioning-strategy.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
@@ -79,7 +79,8 @@ export class SelectLifecycleController {
 
   overlayHandle?: OverlayHandle;
   restoreFocusOnClose = true;
-  positionedDirection?: 'ltr' | 'rtl';
+  /** What the current placement was computed for; `undefined` while an open list still needs one. */
+  positionedDirection?: 'ltr' | 'rtl' | 'any';
   placedTopLayer?: boolean;
   isFirstUpdate = true;
   openVetoed = false;
@@ -93,6 +94,8 @@ export class SelectLifecycleController {
   lastVirtualSliceKey = '';
   localDescriptionIds = '';
   private externalDescriptionLease?: NativeControlDescriptionLease;
+  private pendingPositioningStrategy?: PlaceStrategy;
+  private overlayActivatedInUpdate = false;
 
   private readonly dismissWithoutFocus = (): void => {
     this.restoreFocusOnClose = false;
@@ -148,6 +151,8 @@ export class SelectLifecycleController {
 
   forceCloseOpenState(): void {
     this.restoreFocusOnClose = false;
+    this.pendingPositioningStrategy = undefined;
+    this.overlayActivatedInUpdate = false;
     this.bind.setListboxHidden(true);
     this.bind.setListboxRendered(false);
     const isClosing = this.bind.rawOpen() || this.pendingOpenTransitionStart === true;
@@ -243,6 +248,31 @@ export class SelectLifecycleController {
         navigable.findIndex((option) => this.sel.selectedIndex.members.has(option)),
         navigable,
       );
+    }
+    if (changed.has('open') && !this.host.open) {
+      this.pendingPositioningStrategy = undefined;
+      this.overlayActivatedInUpdate = false;
+    } else if (
+      this.host.open &&
+      this.host.isConnected &&
+      (changed.has('open') ||
+        changed.has('placement') ||
+        changed.has('positioningStrategy') ||
+        changed.has('topLayer') ||
+        changed.has('sync'))
+    ) {
+      // Read cascading positioning strategy while `[part="listbox"]` is still hidden and empty,
+      // and activate the overlay before `render()` unhides and populates option rows so stack-base
+      // reads and `--lr-overlay-stack-index` writes do not trigger redundant subtree recalcs.
+      this.pendingPositioningStrategy = resolveEffectivePositioningStrategy(
+        this.host,
+        this.bind.strategy.authored,
+        'absolute',
+      );
+      if (changed.has('open') && !this.openVetoed && this.host.hasUpdated) {
+        this.activateOverlayEntry();
+        this.overlayActivatedInUpdate = true;
+      }
     }
   }
 
@@ -340,19 +370,24 @@ export class SelectLifecycleController {
     this.popupController.unbindPointer();
   }
 
+  private isDirectionSensitivePlacement(): boolean {
+    return this.host.placement !== 'top' && this.host.placement !== 'bottom';
+  }
+
   positionListbox(): void {
     this.releasePlacement();
-    this.positionedDirection = this.bind.effectiveDirection();
+    this.positionedDirection = this.isDirectionSensitivePlacement() ? this.bind.effectiveDirection() : 'any';
     const anchor = this.host.renderRoot.querySelector('[part="trigger"]') as HTMLElement | null;
     const listbox = this.host.renderRoot.querySelector('[part="listbox"]') as HTMLElement | null;
     if (!anchor || !listbox) return;
     this.placedTopLayer = syncTopLayerRelease(listbox, this.placedTopLayer, this.host.topLayer);
+    const strategy =
+      this.pendingPositioningStrategy ??
+      resolveEffectivePositioningStrategy(this.host, this.bind.strategy.authored, 'absolute');
+    this.pendingPositioningStrategy = undefined;
     const operation = place(anchor, listbox, {
       placement: rtlAwarePlacement(this.host.placement, this.host),
-      ...topLayerPlacement(
-        this.host.topLayer,
-        resolveEffectivePositioningStrategy(this.host, this.bind.strategy.authored, 'absolute'),
-      ),
+      ...topLayerPlacement(this.host.topLayer, strategy),
       sync: this.host.sync,
     });
     this.bind.setCleanup(operation);
@@ -399,7 +434,7 @@ export class SelectLifecycleController {
     }
   };
 
-  activateListboxOverlay(): void {
+  private activateOverlayEntry(): void {
     this.releasePlacement();
     this.overlayHandle?.deactivate({ restoreFocus: false });
     this.restoreFocusOnClose = true;
@@ -410,6 +445,14 @@ export class SelectLifecycleController {
       onBackdrop: this.dismissWithoutFocus,
       restoreFocusTo: () => this.bind.triggerElement() ?? null,
     });
+  }
+
+  activateListboxOverlay(): void {
+    if (this.overlayActivatedInUpdate) {
+      this.overlayActivatedInUpdate = false;
+    } else {
+      this.activateOverlayEntry();
+    }
     this.popupController.bindPointer();
     this.positionListbox();
   }
@@ -470,7 +513,8 @@ export class SelectLifecycleController {
         changed.has('positioningStrategy') ||
         changed.has('topLayer') ||
         changed.has('sync') ||
-        this.positionedDirection !== this.bind.effectiveDirection());
+        this.positionedDirection === undefined ||
+        (this.isDirectionSensitivePlacement() && this.positionedDirection !== this.bind.effectiveDirection()));
     if (changed.has('open') && !this.openVetoed) {
       if (this.host.open && this.host.isConnected) {
         this.activateListboxOverlay();
@@ -502,9 +546,13 @@ export class SelectLifecycleController {
       this.pendingOpenTransitionStart = undefined;
       this.suppressedOpenLifecycleGeneration = undefined;
     }
+    this.pendingPositioningStrategy = undefined;
+    this.overlayActivatedInUpdate = false;
   }
 
   disconnected(): void {
+    this.pendingPositioningStrategy = undefined;
+    this.overlayActivatedInUpdate = false;
     this.adornmentObserver.disconnect();
     this.sel.selectedWrites.clear();
     markVetoGuardWrite(this.sel.selectionWriteGuard);
@@ -522,6 +570,8 @@ export class SelectLifecycleController {
   }
 
   adopted(reconnect: () => void): void {
+    this.pendingPositioningStrategy = undefined;
+    this.overlayActivatedInUpdate = false;
     markVetoGuardWrite(this.sel.selectionWriteGuard);
     this.cancelTransition();
     this.releaseExternalDescription();

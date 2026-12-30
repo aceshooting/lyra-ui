@@ -2,7 +2,7 @@ import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import type { PlaceSync } from '../../../internal/positioner.js';
+import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import type { LyraComboboxPlacement } from './combobox-types.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { layoutAxisExtent } from '../../../internal/layout-scale.js';
@@ -48,6 +48,8 @@ export class ComboboxListbox {
   #placedTopLayer?: boolean;
   #cleanup?: () => void;
   #generation = 0;
+  #pendingStrategy?: PlaceStrategy;
+  #overlayActivated = false;
   ready: Promise<boolean> = Promise.resolve(false);
   #resolveReady?: (positioned: boolean) => void;
   overlay?: OverlayHandle;
@@ -105,7 +107,26 @@ export class ComboboxListbox {
     return this.host.renderRoot.querySelector('[part="listbox"]');
   }
 
-  activate(): void {
+  /** Reads cascading strategy before `render()` unhides `[part="listbox"]`, and activates the
+   *  overlay entry ahead of row insertion when reopening an already-updated combobox. */
+  prepareOpen(activateOverlay: boolean): void {
+    this.#pendingStrategy = resolveEffectivePositioningStrategy(
+      this.host,
+      this.strategy.authored,
+      'fixed',
+    );
+    if (activateOverlay) {
+      this.#activateOverlayEntry();
+      this.#overlayActivated = true;
+    }
+  }
+
+  clearPendingOpen(): void {
+    this.#pendingStrategy = undefined;
+    this.#overlayActivated = false;
+  }
+
+  #activateOverlayEntry(): void {
     this.invalidate();
     this.overlay?.deactivate({ restoreFocus: false });
     this.restoreFocus = true;
@@ -120,6 +141,14 @@ export class ComboboxListbox {
       },
       restoreFocusTo: this.host.input,
     });
+  }
+
+  activate(): void {
+    if (this.#overlayActivated) {
+      this.#overlayActivated = false;
+    } else {
+      this.#activateOverlayEntry();
+    }
     this.popup.bindPointer();
     this.position();
   }
@@ -127,12 +156,14 @@ export class ComboboxListbox {
   position(): void {
     const anchor = this.#trigger;
     const listbox = this.#panel;
+    const preReadStrategy = this.#pendingStrategy;
+    this.#pendingStrategy = undefined;
     if (anchor && listbox) {
       const generation = this.#generation;
       this.ready = new Promise<boolean>((resolve) => {
         this.#resolveReady = resolve;
       });
-      void this.#place(generation, anchor, listbox);
+      void this.#place(generation, anchor, listbox, preReadStrategy);
     }
   }
 
@@ -155,6 +186,7 @@ export class ComboboxListbox {
     generation: number,
     anchor: HTMLElement,
     listbox: HTMLElement,
+    preReadStrategy?: PlaceStrategy,
   ): Promise<void> {
     const fail = (): void => {
       if (generation !== this.#generation || !this.#resolveReady) return;
@@ -178,12 +210,12 @@ export class ComboboxListbox {
       this.#placedTopLayer = syncTopLayerRelease(
         listbox, this.#placedTopLayer, this.host.topLayer, runtime,
       );
+      const strategy =
+        preReadStrategy ??
+        resolveEffectivePositioningStrategy(this.host, this.strategy.authored, 'fixed');
       const cleanup = place(anchor, listbox, {
         placement: `${this.host.placement === 'top' ? 'top' : 'bottom'}-start`,
-        ...topLayerPlacement(
-          this.host.topLayer,
-          resolveEffectivePositioningStrategy(this.host, this.strategy.authored, 'fixed'),
-        ),
+        ...topLayerPlacement(this.host.topLayer, strategy),
         sync: this.host.sync,
         onPlaced: () => {
           if (generation !== this.#generation) return;
@@ -223,6 +255,7 @@ export class ComboboxListbox {
   }
 
   close(restoreFocus = this.restoreFocus): void {
+    this.clearPendingOpen();
     this.invalidate();
     const shouldRestore = restoreFocus && this.#shouldRestoreFocus();
     this.#hadFocusInPanel = false;
@@ -238,6 +271,7 @@ export class ComboboxListbox {
   }
 
   detach(): void {
+    this.clearPendingOpen();
     this.#hadFocusInPanel = false;
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;
@@ -266,7 +300,9 @@ export class ComboboxListbox {
     );
     if (!listbox) return;
     const clear = (): void => {
-      listbox.style.removeProperty('max-block-size');
+      if (listbox.style.getPropertyValue('max-block-size')) {
+        listbox.style.removeProperty('max-block-size');
+      }
     };
     if (requested <= 0) return clear();
     const rows = listbox.querySelectorAll<HTMLElement>('[part="option"]');

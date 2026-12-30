@@ -51,4 +51,34 @@ for (const kind of ['select', 'combobox'] as const) {
       Reflect.deleteProperty(adornment, 'outerHTML');
     }
   });
+
+  it(`${kind} skips querySelectorAll adornment scans for text-only options`, async () => {
+    const control = await fixture<LyraSelect | LyraCombobox>(kind === 'select'
+      ? html`<lr-select label="Choice"><lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option></lr-select>`
+      : html`<lr-combobox label="Choice"><lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option></lr-combobox>`);
+    const options = [...control.querySelectorAll<LyraOption>('lr-option')];
+    await Promise.all(options.map((option) => option.updateComplete));
+    await aTimeout(0);
+    await control.updateComplete;
+
+    let queries = 0;
+    const nativeQsa = Element.prototype.querySelectorAll;
+    for (const option of options) {
+      Object.defineProperty(option, 'querySelectorAll', {
+        configurable: true,
+        value(selector: string) {
+          queries += 1;
+          return nativeQsa.call(this, selector);
+        },
+      });
+    }
+    try {
+      control.open = true;
+      await control.updateComplete;
+      await aTimeout(0);
+      expect(queries, 'text-only options have no element children to query for adornments').to.equal(0);
+    } finally {
+      for (const option of options) Reflect.deleteProperty(option, 'querySelectorAll');
+    }
+  });
 }

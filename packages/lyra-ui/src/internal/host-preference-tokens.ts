@@ -156,5 +156,8 @@ export function attachPreferredRoot(host: ReactiveElement): ShadowRoot | undefin
 export function disconnectHostPreferenceTokens(root: ShadowRoot | null | undefined): void {
   if (!root) return;
   const doc = rootDocs.get(root);
-  if (doc) docStates.get(doc)?.roots.delete(root);
+  if (doc) {
+    docStates.get(doc)?.roots.delete(root);
+    rootDocs.delete(root);
+  }
 }

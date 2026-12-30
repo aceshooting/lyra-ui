@@ -534,7 +534,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
     const hasFilters = filters.length > 0 || scope.length > 0;
     const valueFormat = hasFilters ? this.filterValueFormat() : undefined;
     this.hasLazyChildrenRendered =
-      !this.withoutMode || hasFilters || this.loading || (!this.errorText && this.empty);
+      hasFilters || this.loading || (!this.errorText && this.empty);
 
     return html`
       <div

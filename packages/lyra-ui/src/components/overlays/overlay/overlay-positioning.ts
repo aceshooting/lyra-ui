@@ -71,6 +71,12 @@ export interface PendingContentWaitHandle {
   cancel(): void;
 }
 
+/** Read-only check for whether slotted custom elements have pending asynchronous renders. */
+export function hasPendingContentUpdates(host: Element): boolean {
+  const initial = collectPendingContentUpdates(host);
+  return initial.promises.length > 0 || initial.needsMicrotask;
+}
+
 /**
  * Checks whether slotted custom elements inside `host` have pending asynchronous renders before
  * initial placement. Returns `null` synchronously when content is already settled so synchronous
@@ -158,19 +164,13 @@ export function computeArrowTipAllowance(
  */
 export function syncTooltipOverflowState(popup: HTMLElement, rendersArrow: boolean): void {
   const body = popup.querySelector<HTMLElement>('[part="body"]');
-  if (rendersArrow) {
-    popup.removeAttribute('data-overflowing');
-    if (body) {
-      body.toggleAttribute(
-        'data-overflowing',
-        body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1,
-      );
-    }
-    return;
+  const target = rendersArrow ? body : popup;
+  const other = rendersArrow ? popup : body;
+  const overflowing =
+    target !== null &&
+    (target.scrollHeight > target.clientHeight + 1 || target.scrollWidth > target.clientWidth + 1);
+  if (other && other.hasAttribute('data-overflowing')) other.removeAttribute('data-overflowing');
+  if (target && target.hasAttribute('data-overflowing') !== overflowing) {
+    target.toggleAttribute('data-overflowing', overflowing);
   }
-  body?.removeAttribute('data-overflowing');
-  popup.toggleAttribute(
-    'data-overflowing',
-    popup.scrollHeight > popup.clientHeight + 1 || popup.scrollWidth > popup.clientWidth + 1,
-  );
 }

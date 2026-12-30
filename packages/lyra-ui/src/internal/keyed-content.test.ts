@@ -68,4 +68,23 @@ describe('keyedContent', () => {
     expect(log).to.deep.equal(['gone a']);
     expect(host.textContent!.trim()).to.equal('b');
   });
+
+  it('recycles elements across keys when recycle is true and preserves the active element when switching back to keyed mode', () => {
+    const show = (key: string, text: string, recycle: boolean) =>
+      render(html`${keyedContent(key, html`<p>${text}</p>`, recycle)}`, host);
+    show('a', 'one', true);
+    const first = host.querySelector('p')!;
+    show('b', 'two', true);
+    expect(host.querySelector('p') === first).to.equal(true);
+    expect(first.textContent).to.equal('two');
+    // Turning keyed isolation back on for the same active key preserves the mounted element.
+    show('b', 'two-updated', false);
+    expect(host.querySelector('p') === first).to.equal(true);
+    expect(first.textContent).to.equal('two-updated');
+    // A subsequent key change under keyed mode replaces it cleanly.
+    show('c', 'three', false);
+    expect(host.querySelector('p') === first).to.equal(false);
+    expect(first.isConnected).to.equal(false);
+    expect(host.textContent!.trim()).to.equal('three');
+  });
 });
