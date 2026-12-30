@@ -694,6 +694,17 @@ it('gives each line to the first highlight that covers it, around lines already 
   expect(active).to.deep.equal(['low', 'middle', 'all']);
 });
 
+it('resolves a superseded search to zero while the next query is rendering', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal content="one&#10;two&#10;two"></lr-terminal>`);
+  const first = el.search('one');
+  const next = el.search('two');
+  expect(await Promise.all([first, next])).to.deep.equal([0, 2]);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  await waitUntil(() => list.shadowRoot!.querySelector('[data-match="active"]') !== null);
+  expect(list.shadowRoot!.querySelector('[data-match="active"]')!.getAttribute('data-line-number')).to.equal('2');
+  expect(list.shadowRoot!.querySelectorAll('[data-match]').length).to.equal(2);
+});
+
 it('lets a search win that an lr-search-change listener starts while an older one takes in new text', async () => {
   for (const first of ['search', 'searchNext'] as const) {
     const el = await fixture<LyraTerminal>(html`<lr-terminal content="one&#10;two"></lr-terminal>`);

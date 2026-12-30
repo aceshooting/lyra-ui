@@ -1,6 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-lite-chart.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import type { LiteChartInputs } from './lite-chart-inputs.js';
 import type { LyraChartFormatter, LyraChartFormatterContext } from './chart.class.js';
 import type { LyraPreparedSeriesData } from '../../../utilities/data-preparation.js';
 
@@ -27,6 +30,382 @@ async function mount(template: ReturnType<typeof html>): Promise<LyraLiteChart> 
 }
 
 const marks = (el: LyraLiteChart) => el.shadowRoot!.querySelectorAll('[part="bar"], [part="point"]').length;
+
+expectDevWarning(collectionTruncationWarningKey('lr-lite-chart', 'labels'));
+expectDevWarning('lr-chart-series-cap');
+
+describe('lr-lite-chart changes the history bound while replacing one input', () => {
+  const strings = {
+    chartInputLimit: 'Limited',
+    liteChartInputLimitFirst: 'Kept the start',
+    liteChartInputLimitLast: 'Kept the end',
+  };
+  const notice = (el: LyraLiteChart) => el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+  const inputs = (el: LyraLiteChart) => (el as unknown as { inputs: LiteChartInputs }).inputs;
+
+  it('leaves empty data and colors empty when aligning a collected series to shorter labels', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" follow-latest max-records="10"
+      .labels=${Array.from({ length: 10_005 }, (_, i) => String(i))}
+      .datasets=${[{ label: 'Plain', data: [], colors: [] }, { label: 'Typed', data: new Float32Array(), colors: [] }]}
+    ></lr-lite-chart>`);
+    inputs(el).windows.datasets.source = undefined;
+    el.labels = ['a'];
+    await el.updateComplete;
+    expect(el.datasets.map(series => [series.data.length, series.colors?.length])).to.deep.equal([[0, 0], [0, 0]]);
+    expect(el.datasets[1]!.data).to.be.instanceOf(Float32Array);
+    expect(notice(el)).to.equal(undefined);
+  });
+
+  for (const priorCut of [false, true]) {
+    it(`discloses a color cut ${priorCut ? 'along with an earlier cut at the other end' : 'on its own'}`, async () => {
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" zoomable follow-latest max-records="10"
+        .strings=${strings}></lr-lite-chart>`);
+      // Move the initial window five categories forward without painting the long history.
+      el.labels = new Array<string>(200_005).fill('a');
+      el.datasets = [
+        { label: 'Short', data: [], colors: new Array<string>(10_005).fill('red') },
+        ...(priorCut ? [{ label: 'Leading', data: [1] }] : []),
+      ];
+      expect(el.datasets[0]!.colors?.length).to.equal(10_005);
+      inputs(el).windows.datasets.source = undefined;
+      el.zoomable = false;
+      el.followLatest = false;
+      el.labels = ['a'];
+      await el.updateComplete;
+      expect(el.datasets[0]!.colors?.length).to.equal(10_000);
+      expect(notice(el)).to.equal(priorCut ? 'Limited' : 'Kept the start');
+      expect(el.datasets[0]!.data.length).to.equal(0);
+    });
+  }
+
+  it('rechecks the shared offset when reading held labels replaces the series during a mode change', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10"></lr-lite-chart>`);
+    let armed = false;
+    const labels = new Proxy(Array.from({ length: 10_005 }, (_, i) => `C${i}`), {
+      getOwnPropertyDescriptor(target, key) {
+        if (armed && key === '5') {
+          armed = false;
+          el.datasets = [{ label: 'B', data: Float32Array.from({ length: 10_010 }, (_, i) => i) }];
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.labels = labels;
+    await el.updateComplete;
+    armed = true;
+    el.followLatest = true;
+    await el.updateComplete;
+    expect(armed).to.equal(false);
+    expect(el.datasets[0]!.data[0]).to.equal(10);
+    expect(el.labels[0]).to.equal(labels[10]);
+    expect(el.labels.length).to.equal(9_995);
+  });
+
+  it('keeps the labels notice when only the new dataset saw a temporary mode', async () => {
+    const labels = Array.from({ length: 10_005 }, (_, i) => `C${i}`);
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10" .strings=${strings}
+      .labels=${labels} .datasets=${[{ label: 'A', data: [1] }]}></lr-lite-chart>`);
+    expect(notice(el)).to.equal('Kept the start');
+    el.zoomable = true;
+    el.followLatest = true;
+    el.datasets = [{ label: 'B', data: [2] }];
+    el.zoomable = false;
+    el.followLatest = false;
+    await el.updateComplete;
+    expect(el.labels.at(-1)).to.equal(labels[9_999]);
+    expect(notice(el)).to.equal('Kept the start');
+  });
+
+  it('keeps the typed dataset notice when only the new labels saw a temporary mode', async () => {
+    const data = Float32Array.from({ length: 10_005 }, (_, i) => i);
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10" .strings=${strings}
+      .datasets=${[{ label: 'A', data }]}></lr-lite-chart>`);
+    el.withOverview = true;
+    el.followLatest = true;
+    el.labels = ['a'];
+    el.withOverview = false;
+    el.followLatest = false;
+    await el.updateComplete;
+    expect(el.datasets[0]!.data.at(-1)).to.equal(9_999);
+    expect(notice(el)).to.equal('Kept the start');
+  });
+
+  it('remembers the retained end after the original labels have been collected', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10" .strings=${strings}
+      .labels=${Array.from({ length: 10_005 }, (_, i) => `C${i}`)}></lr-lite-chart>`);
+    inputs(el).windows.labels.source = undefined;
+    el.zoomable = true;
+    el.followLatest = true;
+    el.datasets = [{ label: 'B', data: [1] }];
+    await el.updateComplete;
+    expect(el.labels.at(-1)).to.equal('C9999');
+    expect(notice(el)).to.equal('Kept the start');
+  });
+
+  it('does not name just one end when alignment also drops leading labels without their source', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10" .strings=${strings}
+      .labels=${Array.from({ length: 10_005 }, (_, i) => `C${i}`)}></lr-lite-chart>`);
+    inputs(el).windows.labels.source = undefined;
+    el.followLatest = true;
+    el.datasets = [{ label: 'B', data: Array.from({ length: 10_005 }, (_, i) => i) }];
+    await el.updateComplete;
+    expect(el.labels[0]).to.equal('C5');
+    expect(el.labels.at(-1)).to.equal('C9999');
+    expect(notice(el)).to.equal('Limited');
+  });
+
+  for (const lost of ['labels', 'datasets'] as const) {
+    it(`bounds the restored prefix even when the ${lost} source was collected`, async () => {
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" follow-latest max-records="10" .strings=${strings}
+        .labels=${Array.from({ length: 10_005 }, (_, i) => `C${i}`)}
+        .datasets=${[{ label: 'A', data: Float32Array.from({ length: 10_005 }, (_, i) => i) }]}></lr-lite-chart>`);
+      expect(notice(el)).to.equal('Kept the end');
+      inputs(el).windows[lost].source = undefined;
+      el.followLatest = false;
+      if (lost === 'labels') el.datasets = [{ label: 'B', data: [1] }];
+      else el.labels = ['a'];
+      await el.updateComplete;
+      if (lost === 'labels') {
+        expect(el.labels.length).to.equal(10_000);
+        expect(el.labels[0]).to.equal('');
+        expect(el.labels.at(-1)).to.equal('C9999');
+      } else {
+        const values = el.datasets[0]!.data;
+        expect(values.length).to.equal(10_000);
+        expect(Number.isNaN(values[0])).to.equal(true);
+        expect(values.at(-1)).to.equal(9_999);
+      }
+      expect(notice(el)).to.equal('Limited');
+    });
+  }
+
+  for (const expanding of [true, false]) {
+    const change = expanding ? 'expands' : 'shortens';
+    const before = expanding ? 10_000 : 10_001;
+    const after = expanding ? 10_001 : 10_000;
+
+    it(`${change} labels when zoom and datasets change together`, async () => {
+      const labels = Array.from({ length: 10_001 }, (_, index) => String(index));
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10"
+        .zoomable=${!expanding} .labels=${labels} .datasets=${[{ label: 'A', data: [1] }]}></lr-lite-chart>`);
+      expect(el.labels.length).to.equal(before);
+      el.zoomable = expanding;
+      el.datasets = [{ label: 'B', data: [2] }];
+      await el.updateComplete;
+      expect(el.labels.length).to.equal(after);
+      expect(el.labels.at(-1)).to.equal(labels[after - 1]);
+      expect(el.datasets[0]!.label).to.equal('B');
+      expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(expanding ? 0 : 1);
+    });
+
+    it(`${change} series when overview and labels change together`, async () => {
+      const values = Array.from({ length: 10_001 }, (_, index) => index);
+      const datasets = [{ label: 'A', data: values }, { label: 'B', data: Float32Array.from(values) }];
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10"
+        .withOverview=${!expanding} .labels=${['old']} .datasets=${datasets}></lr-lite-chart>`);
+      expect(el.datasets.map(series => series.data.length)).to.deep.equal([before, before]);
+      el.withOverview = expanding;
+      el.labels = ['new'];
+      await el.updateComplete;
+      expect(el.datasets.map(series => series.data.length)).to.deep.equal([after, after]);
+      expect(el.datasets[1]!.data).to.be.instanceOf(Float32Array);
+      expect(el.datasets[1]!.data[after - 1]).to.equal(datasets[1]!.data[after - 1]);
+      expect(el.labels[0]).to.equal('new');
+      expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(expanding ? 0 : 1);
+    });
+  }
+
+  it('applies the shorter snapshot bound to scatter points even with an empty data array', async () => {
+    const datasets = [{ label: 'S', data: [], points: Array.from({ length: 10_001 }, (_, i) => ({ x: i, y: i })) }];
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="scatter" zoomable max-records="10"
+      .datasets=${datasets}></lr-lite-chart>`);
+    expect(el.datasets[0]!.points?.length).to.equal(10_001);
+    el.zoomable = false;
+    el.labels = ['a'];
+    await el.updateComplete;
+    const fresh = await fixture<LyraLiteChart>(html`<lr-lite-chart type="scatter" max-records="10"
+      .labels=${['a']} .datasets=${datasets}></lr-lite-chart>`);
+    expect(el.datasets.length).to.equal(fresh.datasets.length);
+    expect(notice(el)).to.equal(notice(fresh));
+  });
+
+  it('records the mode used for the copy even if a descriptor read updates the sibling', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10"></lr-lite-chart>`);
+    let updated = false;
+    const labels = new Proxy(Array.from({ length: 10_005 }, (_, i) => `C${i}`), {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0' && !updated) {
+          updated = true;
+          el.zoomable = true;
+          el.datasets = [{ label: 'B', data: [1] }];
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.labels = labels;
+    await el.updateComplete;
+    expect(updated).to.equal(true);
+    expect(el.labels.length).to.equal(labels.length);
+    expect(notice(el)).to.equal(undefined);
+  });
+
+  it('applies the shorter limit again after restoring an unavailable prefix as blanks', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" follow-latest max-records="10" .strings=${strings}
+      .labels=${Array.from({ length: 10_005 }, (_, i) => `C${i}`)}
+      .datasets=${[{ label: 'A', data: Float32Array.from({ length: 10_005 }, (_, i) => i) }]}></lr-lite-chart>`);
+    inputs(el).windows.labels.source = undefined;
+    inputs(el).windows.datasets.source = undefined;
+    el.zoomable = true;
+    el.followLatest = false;
+    await el.updateComplete;
+    expect(el.labels.length).to.equal(10_005);
+    expect(el.labels[5]).to.equal('C5');
+    expect(notice(el)).to.equal('Kept the end');
+    el.zoomable = false;
+    await el.updateComplete;
+    expect(el.labels.length).to.equal(10_000);
+    expect(el.labels.at(-1)).to.equal('C9999');
+    const values = el.datasets[0]!.data;
+    expect(values.length).to.equal(10_000);
+    expect(values.at(-1)).to.equal(9_999);
+    expect(notice(el)).to.equal('Limited');
+  });
+
+  it('bounds a collected scatter series when the labels move its window at the same time', async () => {
+    const labels = Array.from({ length: 10_005 }, (_, i) => `C${i}`);
+    const datasets = [{
+      label: 'S', data: labels.map((_, i) => i), points: Array.from({ length: 10_001 }, (_, i) => ({ x: i, y: i })),
+    }];
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="scatter" zoomable max-records="10" .strings=${strings}
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    expect(el.datasets[0]!.points?.length).to.equal(10_001);
+    inputs(el).windows.datasets.source = undefined;
+    el.zoomable = false;
+    el.followLatest = true;
+    await el.updateComplete;
+    const fresh = await fixture<LyraLiteChart>(html`<lr-lite-chart type="scatter" follow-latest max-records="10" .strings=${strings}
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    expect(el.datasets[0]?.points?.length).to.equal(fresh.datasets[0]?.points?.length);
+    expect(el.datasets[0]?.data[0]).to.equal(fresh.datasets[0]?.data[0]);
+    expect(notice(el)).to.equal(notice(fresh));
+  });
+
+  for (const input of ['labels', 'datasets'] as const) {
+    it(`keeps the original mode throughout a ${input} assignment even when reading the length changes it`, async () => {
+      const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" zoomable max-records="10" .strings=${strings}></lr-lite-chart>`);
+      let changed = false;
+      function changing<T>(value: T[]): T[] {
+        return new Proxy(value, {
+          getOwnPropertyDescriptor(target, key) {
+            if (key === 'length' && !changed) {
+              changed = true;
+              el.zoomable = false;
+            }
+            return Reflect.getOwnPropertyDescriptor(target, key);
+          },
+        });
+      }
+      const values = Array.from({ length: 10_005 }, (_, i) => i);
+      if (input === 'labels') el.labels = changing(values.map(String));
+      else el.datasets = changing([{ label: 'A', data: values }]);
+      expect(changed).to.equal(true);
+      el.zoomable = true;
+      await el.updateComplete;
+      const kept = input === 'labels' ? el.labels : el.datasets[0]?.data;
+      expect(kept?.length).to.equal(10_005);
+      expect(notice(el)).to.equal(undefined);
+    });
+  }
+
+  it('records the actual offset when a label descriptor changes which end to retain', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10" .strings=${strings}></lr-lite-chart>`);
+    el.labels = new Proxy(Array.from({ length: 10_005 }, (_, i) => `C${i}`), {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') el.followLatest = true;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    expect(el.followLatest).to.equal(true);
+    inputs(el).windows.labels.source = undefined;
+    await el.updateComplete;
+    expect(el.labels[0]).to.equal('C5');
+    expect(el.labels.at(-1)).to.equal('C9999');
+    expect(notice(el)).to.equal('Limited');
+  });
+
+  it('realigns a labels assignment when a descriptor replaces the series with a longer one', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" follow-latest max-records="10"></lr-lite-chart>`);
+    const data = Float32Array.from({ length: 10_003 }, (_, i) => i);
+    let replaced = false;
+    el.labels = new Proxy(Array.from({ length: 10_001 }, (_, i) => `C${i}`), {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '1' && !replaced) {
+          replaced = true;
+          el.datasets = [{ label: 'B', data }];
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    await el.updateComplete;
+    expect(replaced).to.equal(true);
+    expect(el.datasets[0]!.data[0]).to.equal(3);
+    expect(el.labels[0]).to.equal('C3');
+    expect(el.labels.length).to.equal(9_998);
+  });
+
+  it('checks the final mode if a held source changes it while being read again', async () => {
+    let armed = false;
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" max-records="10" .strings=${strings}></lr-lite-chart>`);
+    const labels = new Proxy(Array.from({ length: 10_005 }, (_, i) => `C${i}`), {
+      getOwnPropertyDescriptor(target, key) {
+        if (armed) {
+          armed = false;
+          el.zoomable = false;
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.labels = labels;
+    await el.updateComplete;
+    armed = true;
+    el.zoomable = true;
+    await el.updateComplete;
+    expect(el.zoomable).to.equal(false);
+    expect(el.labels.length).to.equal(10_000);
+    expect(notice(el)).to.equal('Kept the start');
+  });
+
+  it('shortens an already capped history without needing a change in its offset', async () => {
+    const labels = Array.from({ length: 200_005 }, (_, i) => `C${i}`);
+    const data = Float32Array.from({ length: labels.length }, (_, i) => i);
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" zoomable max-records="10" .strings=${strings}
+      .labels=${labels} .datasets=${[{ label: 'A', data }]}></lr-lite-chart>`);
+    expect(el.labels.length).to.equal(200_000);
+    expect(el.datasets[0]!.data.length).to.equal(200_000);
+    inputs(el).windows.labels.source = undefined;
+    inputs(el).windows.datasets.source = undefined;
+    el.zoomable = false;
+    await el.updateComplete;
+    expect(el.labels.length).to.equal(10_000);
+    expect(el.datasets[0]!.data.length).to.equal(10_000);
+    expect(el.labels.at(-1)).to.equal('C9999');
+    expect(el.datasets[0]!.data.at(-1)).to.equal(9_999);
+    expect(notice(el)).to.equal('Kept the start');
+  });
+
+  it('can shorten complete snapshots when both original arrays have been collected', async () => {
+    const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" zoomable max-records="10" .strings=${strings}
+      .labels=${Array.from({ length: 10_005 }, (_, i) => `C${i}`)}
+      .datasets=${[{ label: 'A', data: Float32Array.from({ length: 10_005 }, (_, i) => i) }]}></lr-lite-chart>`);
+    inputs(el).windows.labels.source = undefined;
+    inputs(el).windows.datasets.source = undefined;
+    el.zoomable = false;
+    await el.updateComplete;
+    expect(el.labels.length).to.equal(10_000);
+    expect(el.datasets[0]!.data.length).to.equal(10_000);
+    expect(notice(el)).to.equal('Kept the start');
+  });
+});
 
 describe('lr-lite-chart unreadable and ragged inputs', () => {
   it('normalizes an unreadable datasets collection to no series', async () => {
@@ -99,6 +478,22 @@ describe('lr-lite-chart prepared series edges', () => {
       ],
     } as LyraPreparedSeriesData;
   }
+
+  it('restores the latest ordinary series when clearing prepared data after a zoom and label change', async () => {
+    const el = await fixture<PreparedLite>(html`<lr-lite-chart type="line" max-records="10" .preparedData=${prepared()}></lr-lite-chart>`);
+    const datasets = [{ label: 'Latest', data: Array.from({ length: 10_001 }, (_, index) => index) }];
+    el.datasets = [{ label: 'Previous', data: [1] }];
+    el.datasets = datasets;
+    expect(el.datasets[0]!.data.length).to.equal(10_000);
+    el.zoomable = true;
+    el.labels = ['new'];
+    await el.updateComplete;
+    el.preparedData = null;
+    await el.updateComplete;
+    expect(el.datasets[0]!.data.length).to.equal(datasets[0]!.data.length);
+    expect(el.datasets[0]!.label).to.equal('Latest');
+    expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(0);
+  });
 
   it('centers a zero-width x domain, describes flat and falling series, and ignores appendData', async () => {
     const el = await fixture<PreparedLite>(html`<lr-lite-chart type="line" style="width:400px" .preparedData=${prepared()}></lr-lite-chart>`);

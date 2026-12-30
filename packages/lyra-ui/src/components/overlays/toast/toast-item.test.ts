@@ -899,3 +899,27 @@ it('normalizes removed or invalid size and variant attributes back to their defa
   expect([el.size, el.variant]).to.deep.equal(['m', 'neutral']);
   expect(el.getAttribute('variant')).to.equal('neutral');
 });
+
+it('announces the text changes of many toasts once each, and none of a toast that is gone', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>${[0, 1, 2, 3].map((index) =>
+    html`<lr-toast-item duration="0" variant=${index === 1 ? 'danger' : 'neutral'}><p>Start ${index}</p></lr-toast-item>`)}</div>`);
+  const toasts = [...wrapper.querySelectorAll<LyraToastItem>('lr-toast-item')];
+  await waitUntil(() => toasts.every((toast) => toast.hasAttribute('data-visible')));
+  await waitUntil(() => announcementTexts('polite').includes('Start 3'));
+  const { observe } = MutationObserver.prototype;
+  let bindings = 0;
+  MutationObserver.prototype.observe = function (target, options) {
+    if (toasts.includes(target as LyraToastItem)) bindings += 1;
+    observe.call(this, target, options);
+  };
+  try {
+    toasts.forEach((toast, index) => { toast.querySelector('p')!.textContent = `Next ${index}`; });
+    toasts[2]!.remove();
+    await waitUntil(() => announcementTexts('polite').includes('Next 3'));
+  } finally {
+    MutationObserver.prototype.observe = observe;
+  }
+  expect(bindings).to.equal(0);
+  expect(announcementTexts('polite').filter((text) => text.startsWith('Next'))).to.deep.equal(['Next 0', 'Next 3']);
+  expect(announcementTexts('assertive').filter((text) => text.startsWith('Next'))).to.deep.equal(['Next 1']);
+});

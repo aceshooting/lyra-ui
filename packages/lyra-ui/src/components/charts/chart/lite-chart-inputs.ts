@@ -64,16 +64,40 @@ function hasAnyTypedArraySeries(value: unknown): boolean {
   }
 }
 
-function shiftTypedArray(data: LyraNumericTypedArray, delta: number): LyraNumericTypedArray {
+function shiftTypedArray(data: LyraNumericTypedArray, delta: number, limit: number): LyraNumericTypedArray {
+  if (!data.length) return data;
   const Ctor = data instanceof Float32Array ? Float32Array : Float64Array;
   if (delta >= 0) {
-    return data.slice(Math.min(delta, data.length));
+    return data.slice(delta, delta + limit);
   }
-  const pad = -delta;
-  const next = new Ctor(pad + data.length);
+  const pad = Math.min(-delta, limit);
+  const next = new Ctor(Math.min(pad + data.length, limit));
   next.fill(Number.NaN, 0, pad);
-  next.set(data, pad);
+  next.set(data.subarray(0, next.length - pad), pad);
   return next;
+}
+
+type InputName = 'labels' | 'datasets';
+type Retain = NonNullable<PublicCollectionSnapshotOptions['retain']>;
+type Truncation = Retain | 'mixed' | undefined;
+interface HistoryMode {
+  readonly long: boolean;
+  readonly retain: Retain;
+}
+interface InputWindow {
+  source: WeakRef<object> | undefined;
+  mode: HistoryMode;
+  offset: number;
+  /** Which end was kept. Moving a partial window can leave gaps at both ends. */
+  truncated: Truncation;
+}
+
+function emptyWindow(): InputWindow {
+  return { source: undefined, mode: { long: false, retain: 'oldest' }, offset: 0, truncated: undefined };
+}
+
+function combinedTruncation(a: Truncation, b: Truncation): Truncation {
+  return a && b && a !== b ? 'mixed' : a ?? b;
 }
 
 /** Align the retained label and dataset windows while their source arrays change independently. */
@@ -81,173 +105,152 @@ export class LiteChartInputs {
   constructor(private readonly host: LiteChartHost, private readonly model: LiteChartModel) {}
 
   _labels: readonly string[] = Object.freeze([]);
-  labelsTruncated = false;
   _datasets: readonly LyraLiteChartSeries[] = Object.freeze([]);
-  datasetsTruncated = false;
   hasTypedArrayData = false;
   streamBuffer?: LiteChartStreamBuffer;
   #streamBufferRequested = false;
-  readonly datasetsSources = new CollectionSourceTracker();
+  readonly #bindings = new CollectionSourceTracker();
+  readonly windows = { labels: emptyWindow(), datasets: emptyWindow() };
+  #labelsExtent = 0;
+  #seriesExtent = { count: 0, domain: 0 };
 
-  /** Materializes any active ring-buffer streams back into owned snapshots and clears the buffer. */
+  #record(name: InputName, mode: HistoryMode, offset = 0, truncated?: Truncation, source?: WeakRef<object>): void {
+    const window = this.windows[name];
+    window.source = source;
+    window.mode = mode;
+    window.offset = offset;
+    window.truncated = truncated;
+  }
+
+  /** The visible notice and the announcement describe only inputs that actually lost entries. */
+  get limitState(): Truncation {
+    return combinedTruncation(this.windows.labels.truncated, this.windows.datasets.truncated);
+  }
+
+  isRebind(name: InputName, value: unknown): boolean {
+    return !this.streamBuffer && this.#bindings.matches(name, value, name === 'labels' ? this._labels : this._datasets);
+  }
+
+  /** Materialization changes the storage, never the mode that admitted the stream.
+   *  Either input can be replaced while the other still needs a shorter window. */
   materializeStreamBuffer(keepLabels: boolean, keepDatasets: boolean): void {
     const buffer = this.streamBuffer;
     if (!buffer) return;
     this.streamBuffer = undefined;
     if (keepLabels) {
-      const labels = buffer.materializeLabels();
-      this._labels = labels;
-      this.#labelsExtent = labels.length;
-      this.offsets.labels = 0;
-      this.labelsTruncated = false;
-      this.sources.delete('labels');
+      this._labels = buffer.materializeLabels();
+      this.#bindings.record('labels', this._labels);
+      this.#record('labels', this.windows.labels.mode);
     }
     if (keepDatasets) {
-      const datasets = buffer.materializeDatasets();
-      const previous = this._datasets;
-      this._datasets = datasets;
-      this.hasTypedArrayData = buffer.hasTypedArrayData;
-      this.seriesExtent = { count: datasets.length, domain: buffer.count };
-      this.offsets.datasets = 0;
-      this.datasetsTruncated = false;
-      this.sources.delete('datasets');
-      this.datasetsSources.isRebind('datasets', datasets, previous);
+      this._datasets = buffer.materializeDatasets();
+      this.#bindings.record('datasets', this._datasets);
+      this.#record('datasets', this.windows.datasets.mode);
     }
-    this.admission = this.mode().key;
   }
 
-  /** Synchronizes admission bookkeeping after a ring-buffer append without materializing snapshots. */
-  recordStreamBufferState(buffer: LiteChartStreamBuffer): void {
-    this.streamBuffer = buffer;
-    this.hasTypedArrayData = buffer.hasTypedArrayData;
-    this.#labelsExtent = buffer.count;
-    this.seriesExtent = { count: buffer.seriesCount, domain: buffer.count };
-    this.offsets.labels = 0;
-    this.offsets.datasets = 0;
-    this.labelsTruncated = false;
-    this.datasetsTruncated = false;
-    this.admission = this.mode().key;
-    this.sources.delete('labels');
-    this.sources.delete('datasets');
+  /** A successful append owns both inputs, whether they live in a ring or in frozen arrays. */
+  #recordAppend(mode: HistoryMode, count: number, seriesCount: number, truncated = false): void {
+    this.#labelsExtent = count;
+    this.#seriesExtent = { count: seriesCount, domain: count };
+    this.#record('labels', mode);
+    this.#record('datasets', mode, 0, truncated ? mode.retain : undefined);
   }
 
-  /** The bound and retained end that `labels` and `datasets` were last admitted with. */
-  admission = '';
-  /** The last assigned caller arrays, kept weakly so a mode change can admit them again. */
-  readonly sources = new Map<'labels' | 'datasets', WeakRef<object>>();
-  /** Length of the last assigned `labels`, and series count and longest series of `datasets`. */
-  #labelsExtent = 0;
-  seriesExtent = { count: 0, domain: 0 };
-  /** Leading categories each input dropped while keeping its newest entries. Both match, so labels
-   *  and every series stay aligned by category. */
-  readonly offsets = { labels: 0, datasets: 0 };
-
-  /** Whether the current modes admit a long history, and which end of a longer input they keep. */
-  mode(): { long: boolean; retain: 'oldest' | 'newest'; key: string } {
+  #mode(): HistoryMode {
     const long = this.host.zoomable || this.host.withOverview;
-    // Chronological inputs retain the newest entries.
     const retain = this.host.followLatest || this.host.timeAxis ? 'newest' : 'oldest';
-    return { long, retain, key: `${long}:${retain}` };
+    return { long, retain };
   }
 
-  /** Values one series keeps under the current modes (labels never keep more). */
-  #seriesValueBound(): number {
-    return chartSeriesValueLimit(this.seriesExtent.count, 1, this.mode().long);
+  #seriesValueBound(mode: HistoryMode): number {
+    return chartSeriesValueLimit(this.#seriesExtent.count, 1, mode.long);
   }
 
   /** Leading categories that labels and every series drop together to keep the newest entries. */
-  #newestOffset(): number {
-    if (this.mode().retain !== 'newest') return 0;
-    return Math.max(0, Math.max(this.#labelsExtent, this.seriesExtent.domain) - this.#seriesValueBound());
+  #newestOffset(mode: HistoryMode): number {
+    if (mode.retain !== 'newest') return 0;
+    return Math.max(0, Math.max(this.#labelsExtent, this.#seriesExtent.domain) - this.#seriesValueBound(mode));
   }
 
-  /** Whether admitting the last assigned input under the current modes drops any of it. */
-  #trims(name: 'labels' | 'datasets'): boolean {
-    if (this.#newestOffset() > 0) return true;
-    const long = this.mode().long;
-    return name === 'labels'
-      ? this.#labelsExtent > (long ? LONG_CHART_SNAPSHOT_CEILINGS.entries : PUBLIC_COLLECTION_ENTRY_LIMIT)
-      : this.seriesExtent.count > PUBLIC_COLLECTION_ENTRY_LIMIT || this.seriesExtent.domain > this.#seriesValueBound();
-  }
-
-  #rememberSource(name: 'labels' | 'datasets', value: unknown): void {
-    if (typeof value === 'object' && value !== null && typeof WeakRef === 'function') {
-      this.sources.set(name, new WeakRef(value));
-    } else {
-      this.sources.delete(name);
-    }
-  }
-
-  #snapshotOptions(name: 'labels' | 'datasets', onTruncate?: PublicCollectionSnapshotOptions['onTruncate']): PublicCollectionSnapshotOptions {
-    const mode = this.mode();
-    this.admission = mode.key;
+  #snapshotOptions(name: InputName, mode: HistoryMode): PublicCollectionSnapshotOptions {
     return {
       retain: mode.retain,
       onReject: report => warnRejectedEntries(this.host, name, report),
       ...(mode.long ? { ceilings: LONG_CHART_SNAPSHOT_CEILINGS } : {}),
-      ...(onTruncate ? { onTruncate } : {}),
     };
   }
 
   admitLabels(value: unknown): void {
-    const list = safeIsArray(value) ? value : undefined;
-    this.#labelsExtent = list ? readOwnArrayLength(list) ?? 0 : 0;
-    const offset = list ? Math.min(this.#newestOffset(), this.#labelsExtent) : 0;
-    const source = list && offset > 0
-      ? Array.from({ length: this.#labelsExtent - offset }, (_, entry) => readOwnDataValue(list, String(entry + offset)))
-      : value;
-    let truncated = offset > 0;
-    const options = this.#snapshotOptions('labels', () => { truncated = true; });
-    // Once labels were cut, that is what the warning tells.
-    const snapshot = snapshotPublicCollection(source, this.host.ownerDocument?.defaultView, truncated ? { ...options, onReject: undefined } : options);
-    this.labelsTruncated = truncated;
-    if (truncated && DEV_DIAGNOSTICS) {
-      devWarnOnce(collectionTruncationWarningKey(this.host.localName, 'labels'),
-        `<${this.host.localName}>: 'labels' exceeded its entry bound and kept only its ${this.mode().retain} entries.`);
-    }
-    this._labels = safeIsArray(snapshot) ? snapshot as readonly string[] : Object.freeze([]);
-    // The shared offset, even where it passes the end of a shorter `labels`.
-    this.offsets.labels = this.#newestOffset();
-    this.#rememberSource('labels', value);
-    this.#align('datasets');
+    this.#admit('labels', value);
   }
 
   admitDatasets(value: unknown): void {
-    const mode = this.mode();
-    this.seriesExtent = chartSeriesExtent(value);
-    const offset = this.#newestOffset();
-    this.model.polarScale = undefined;
-    if (hasAnyTypedArraySeries(value)) {
-      this.#admitTypedDatasets(value as readonly unknown[], mode, offset);
-      this.offsets.datasets = offset;
-      this.#rememberSource('datasets', value);
-      this.#align('labels');
-      return;
-    }
-    this.hasTypedArrayData = false;
-    const bounded = boundChartSeriesValues(value, 1, { ...mode, offset });
-    this.datasetsTruncated = bounded !== undefined;
-    const options = this.#snapshotOptions('datasets');
-    const snapped = snapshotPublicCollection(
-      bounded ?? value,
-      this.host.ownerDocument?.defaultView,
-      {
-        ...options,
-        onReject: bounded ? undefined : options.onReject,
-        onResult: result => { this.datasetsTruncated ||= result.truncated; },
-      },
-    );
-    this._datasets = normalizeLiteChartSeriesRows(snapped);
-    this.offsets.datasets = offset;
-    this.#rememberSource('datasets', value);
-    this.#align('labels');
+    this.#admit('datasets', value);
   }
 
-  #admitTypedDatasets(
-    value: readonly unknown[],
-    mode: { long: boolean; retain: 'oldest' | 'newest'; key: string },
-    offset: number,
-  ): void {
+  #admit(name: InputName, value: unknown): void {
+    // Capture the mode before reading any caller-owned descriptors.
+    const mode = this.#mode();
+    if (name === 'labels') this.#labelsExtent = safeIsArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+    else this.#seriesExtent = chartSeriesExtent(value);
+    const offset = this.#newestOffset(mode);
+    const source = typeof value === 'object' && value !== null && typeof WeakRef === 'function' ? new WeakRef(value) : undefined;
+    this.#copy(name, mode, offset, value, source);
+    this.#bindings.record(name, value);
+    // Reading a descriptor can replace the other input and move the shared window.
+    const shared = this.#newestOffset(mode);
+    if (shared !== offset) this.#reconcile(name, mode);
+    const sibling = name === 'labels' ? 'datasets' : 'labels';
+    if (this.windows[sibling].offset !== shared) this.#reconcile(sibling, mode);
+  }
+
+  #copy(name: InputName, mode: HistoryMode, offset: number, value: unknown, source?: WeakRef<object>): void {
+    const truncated = name === 'labels'
+      ? this.#copyLabels(value, mode, offset)
+      : this.#copyDatasets(value, mode, offset);
+    this.#record(name, mode, offset, truncated ? mode.retain : undefined, source);
+  }
+
+  #copyLabels(value: unknown, mode: HistoryMode, sharedOffset: number): boolean {
+    const list = safeIsArray(value) ? value : undefined;
+    const length = list ? this.#labelsExtent : 0;
+    const offset = Math.min(sharedOffset, length);
+    const source = list && offset > 0
+      ? Array.from({ length: length - offset }, (_, entry) => readOwnDataValue(list, String(entry + offset)))
+      : value;
+    let truncated = offset > 0;
+    const options = this.#snapshotOptions('labels', mode);
+    const snapshot = snapshotPublicCollection(source, this.host.ownerDocument?.defaultView, {
+      ...options,
+      onReject: truncated ? undefined : options.onReject,
+      onTruncate: () => { truncated = true; },
+    });
+    if (truncated && DEV_DIAGNOSTICS) {
+      devWarnOnce(collectionTruncationWarningKey(this.host.localName, 'labels'),
+        `<${this.host.localName}>: 'labels' exceeded its entry bound and kept only its ${mode.retain} entries.`);
+    }
+    this._labels = safeIsArray(snapshot) ? snapshot as readonly string[] : Object.freeze([]);
+    return truncated;
+  }
+
+  #copyDatasets(value: unknown, mode: HistoryMode, offset: number): boolean {
+    this.model.polarScale = undefined;
+    if (hasAnyTypedArraySeries(value)) return this.#admitTypedDatasets(value as readonly unknown[], mode, offset);
+    this.hasTypedArrayData = false;
+    const bounded = boundChartSeriesValues(value, 1, { ...mode, offset });
+    let truncated = bounded !== undefined;
+    const options = this.#snapshotOptions('datasets', mode);
+    const snapped = snapshotPublicCollection(bounded ?? value, this.host.ownerDocument?.defaultView, {
+      ...options,
+      onReject: bounded ? undefined : options.onReject,
+      onResult: result => { truncated ||= result.truncated; },
+    });
+    this._datasets = normalizeLiteChartSeriesRows(snapped);
+    return truncated;
+  }
+
+  #admitTypedDatasets(value: readonly unknown[], mode: HistoryMode, offset: number): boolean {
     const rawCount = readOwnArrayLength(value) ?? 0;
     const count = Math.min(rawCount, PUBLIC_COLLECTION_ENTRY_LIMIT);
     const limit = chartSeriesValueLimit(count, 1, mode.long);
@@ -255,7 +258,7 @@ export class LiteChartInputs {
     const common = newest ? Math.max(0, Math.floor(offset)) : 0;
     let rejected = 0;
     // Each series is read on its own; the warning counts them together.
-    const options = { ...this.#snapshotOptions('datasets'), onReject: () => { rejected += 1; } };
+    const options = { ...this.#snapshotOptions('datasets', mode), onReject: () => { rejected += 1; } };
     const view = this.host.ownerDocument?.defaultView;
     let truncated = rawCount > count;
     const rows: LyraLiteChartSeries[] = [];
@@ -318,8 +321,8 @@ export class LiteChartInputs {
         : 'A chart series past the value bound kept only its first values.');
     }
     this.hasTypedArrayData = true;
-    this.datasetsTruncated = truncated;
     this._datasets = Object.freeze(rows);
+    return truncated;
   }
 
   /** Appends one category either via the O(1) columnar ring buffer or owned snapshot fallback. */
@@ -329,6 +332,7 @@ export class LiteChartInputs {
     maxPoints: number,
     onSnapshotAppend?: () => void,
   ): { readonly usedStream: boolean; readonly priorCount: number; readonly retained: number; readonly dropped: number } {
+    const mode = this.#mode();
     const existing = this.streamBuffer;
     let priorCount = existing ? existing.count : this._labels.length;
     if (!existing) {
@@ -339,7 +343,7 @@ export class LiteChartInputs {
     const bound = chartSeriesValueLimit(
       existing ? existing.seriesCount : this._datasets.length,
       1,
-      this.mode().long,
+      mode.long,
     );
     const requested = Math.max(0, finiteCount(maxPoints, 0));
     const limit = requested > 0 ? Math.min(requested, bound) : bound;
@@ -363,7 +367,9 @@ export class LiteChartInputs {
     if (buffer) {
       const { dropped: pushDropped, count } = buffer.push(label, values, this.host.ownerDocument?.defaultView);
       const dropped = Math.max(pushDropped, priorCount + 1 - count);
-      this.recordStreamBufferState(buffer);
+      this.streamBuffer = buffer;
+      this.hasTypedArrayData = buffer.hasTypedArrayData;
+      this.#recordAppend(mode, count, buffer.seriesCount);
       if (
         dropped > 0 &&
         (this.host.selectedIndices.length ||
@@ -387,10 +393,8 @@ export class LiteChartInputs {
     labels[retained - 1] = typeof label === 'string'
       ? label
       : snapshotPublicCollection(label, this.host.ownerDocument?.defaultView) as string;
-    this.seriesExtent = { count: this._datasets.length, domain: retained };
-    this.setAppendedLabels(Object.freeze(labels));
-    this.offsets.datasets = 0;
-    this.sources.delete('datasets');
+    this._labels = Object.freeze(labels);
+    this.#bindings.record('labels', this._labels);
     this.host.requestUpdate('labels', previousLabels);
     const previous = this._datasets;
     this._datasets = Object.freeze(previous.map((series, index) => {
@@ -413,87 +417,101 @@ export class LiteChartInputs {
       data[retained - 1] = nextValue;
       return Object.freeze({ ...series, ...(colors ? { colors } : {}), data: Object.freeze(data) });
     }));
-    this.datasetsSources.isRebind('datasets', this._datasets, previous);
-    this.datasetsTruncated = false;
+    // Rolling the data already respects the new bound. Metadata carried over from
+    // a longer history, such as scatter points, still needs the smaller snapshot.
+    const shortened = this.windows.datasets.mode.long && !mode.long && this.#copyDatasets(this._datasets, mode, 0);
+    this.#bindings.record('datasets', this._datasets);
+    this.#recordAppend(mode, retained, this._datasets.length, shortened);
     this.host.requestUpdate('datasets', previous);
     if (start > 0) this.shiftIndexes(start);
     return { usedStream: false, priorCount, retained, dropped: start };
   }
 
-  /** Commits an already-owned frozen labels array produced by `appendData()` without re-walking descriptors. */
-  setAppendedLabels(labels: readonly string[]): void {
-    const previous = this._labels;
-    this._labels = labels;
-    this.#labelsExtent = labels.length;
-    this.offsets.labels = 0;
-    this.labelsTruncated = false;
-    this.admission = this.mode().key;
-    this.sources.delete('labels');
-    this.datasetsSources.isRebind('labels', labels, previous);
-  }
-
-  // Realign to the new offset using the retained source or trim and pad the snapshot with blank labels and null
-  // values.
-  #align(name: 'labels' | 'datasets'): void {
-    const offset = this.#newestOffset();
-    const delta = offset - this.offsets[name];
-    if (delta === 0) return;
-    const source = this.sources.get(name)?.deref();
-    if (!source && (name === 'labels' ? this._labels : this._datasets).length === 0) {
-      this.offsets[name] = offset;
-      return;
-    }
+  /** Move a partial snapshot whose original input is no longer available. A missing
+   *  prefix stays blank. Padding and trimming share the same per-series bound. */
+  #shift(name: InputName, mode: HistoryMode, offset: number): void {
+    const prior = this.windows[name];
+    const delta = offset - prior.offset;
+    const limit = name === 'datasets' ? this.#seriesValueBound(mode)
+      : mode.long ? LONG_CHART_SNAPSHOT_CEILINGS.entries : PUBLIC_COLLECTION_ENTRY_LIMIT;
+    const pad = Math.min(limit, Math.max(0, -delta));
+    const start = Math.max(0, delta);
+    const end = start + limit - pad;
+    let truncated = prior.truncated;
+    const account = (length: number) => {
+      if (start && length) truncated = combinedTruncation(truncated, 'newest');
+      if (length > end) truncated = combinedTruncation(truncated, 'oldest');
+    };
+    const shift = <T>(values: readonly T[], blank: T): readonly T[] =>
+      values.length ? Object.freeze([...Array.from({ length: pad }, () => blank), ...values.slice(start, end)]) : values;
     if (name === 'labels') {
-      const previous = this._labels;
-      if (source) {
-        this.admitLabels(source);
-      } else {
-        this._labels = Object.freeze([...Array.from({ length: Math.max(0, -delta) }, () => ''), ...previous.slice(Math.max(0, delta))]);
-        this.offsets.labels = offset;
-        this.labelsTruncated = true;
-      }
-      this.host.requestUpdate('labels', previous);
+      account(this._labels.length);
+      this._labels = shift(this._labels, '');
     } else {
-      const previous = this._datasets;
-      if (source) {
-        this.admitDatasets(source);
-      } else {
-        const shift = <T>(values: readonly T[], blank: T): readonly T[] =>
-          Object.freeze([...Array.from({ length: Math.max(0, -delta) }, () => blank), ...values.slice(Math.max(0, delta))]);
-        this._datasets = Object.freeze(previous.map(series => Object.freeze({
+      this._datasets = Object.freeze(this._datasets.map(series => {
+        account(series.data.length);
+        const colors = Array.isArray(series.colors) ? series.colors : undefined;
+        if (colors) account(colors.length);
+        return Object.freeze({
           ...series,
-          ...(Array.isArray(series.colors) ? { colors: shift(series.colors, '') } : {}),
-          data: isNumericTypedArray(series.data) ? shiftTypedArray(series.data, delta) : shift(series.data, null),
-        })));
-        this.datasetsSources.isRebind('datasets', this._datasets, previous);
-        this.offsets.datasets = offset;
-        this.datasetsTruncated = true;
+          ...(colors ? { colors: shift(colors, '') } : {}),
+          data: isNumericTypedArray(series.data) ? shiftTypedArray(series.data, delta, limit) : shift(series.data, null),
+        });
+      }));
+      // A smaller snapshot ceiling also applies to non-category arrays such as scatter points.
+      if (prior.mode.long && !mode.long && this.#copyDatasets(this._datasets, mode, 0)) {
+        truncated = combinedTruncation(truncated, mode.retain);
       }
-      this.host.requestUpdate('datasets', previous);
     }
+    this.#record(name, mode, offset, truncated);
   }
 
-  /** Re-admits trimmed inputs after `zoomable`, `with-overview`, `follow-latest` or `time-axis`
-   *  changed their bound. */
-  readmit(): void {
-    if (this.mode().key === this.admission) return;
-    if (this.streamBuffer) this.materializeStreamBuffer(true, true);
-    const beforeDatasets = this._datasets;
-    for (const name of ['labels', 'datasets'] as const) {
-      if (name === 'datasets' && this._datasets !== beforeDatasets) continue;
-      const truncated = name === 'labels' ? this.labelsTruncated : this.datasetsTruncated;
-      if (!truncated && !this.#trims(name) && this.offsets[name] === 0) continue;
-      const source = this.sources.get(name)?.deref();
-      if (!source) continue;
-      if (name === 'labels') {
-        const previous = this._labels;
-        this.admitLabels(source);
-        this.host.requestUpdate('labels', previous);
-      } else {
-        const previous = this._datasets;
-        this.admitDatasets(source);
-        this.host.requestUpdate('datasets', previous);
+  #reconcile(name: InputName, mode: HistoryMode): void {
+    const prior = this.windows[name];
+    const offset = this.#newestOffset(mode);
+    const source = prior.source?.deref();
+    if (offset === prior.offset) {
+      if (prior.mode.long === mode.long && prior.mode.retain === mode.retain) return;
+      const shrinking = prior.mode.long && !mode.long &&
+        (name === 'datasets' || this._labels.length > PUBLIC_COLLECTION_ENTRY_LIMIT);
+      if (!shrinking && !(prior.truncated && source)) {
+        this.#record(name, mode, offset, prior.truncated, prior.source);
+        return;
       }
+    }
+
+    const previous = name === 'labels' ? this._labels : this._datasets;
+    if (source || (!prior.truncated && prior.offset === 0)) {
+      // A complete snapshot can itself be narrowed. It must not become a substitute
+      // source for recovering entries dropped by this or a future mode change.
+      this.#copy(name, mode, offset, source ?? previous, prior.source);
+    } else {
+      this.#shift(name, mode, offset);
+    }
+    // Without a live source, the new snapshot owns the binding. A caller can
+    // still restore an earlier, longer snapshot by assigning it again.
+    if (!source) this.#bindings.record(name, name === 'labels' ? this._labels : this._datasets);
+    this.host.requestUpdate(name, previous);
+  }
+
+  /** Reconcile both inputs independently after a change of history length or retained end. */
+  readmit(): void {
+    const mode = this.#mode();
+    if (this.streamBuffer) {
+      const prior = this.windows.labels.mode;
+      if (prior.long === mode.long && prior.retain === mode.retain) return;
+      this.materializeStreamBuffer(true, true);
+    }
+    this.#reconcile('labels', mode);
+    this.#reconcile('datasets', mode);
+    // A held source can change a property inside willUpdate, where Lit coalesces
+    // it into the current update. Reconcile once more, without an unbounded retry.
+    const final = this.#mode();
+    const shared = this.#newestOffset(final);
+    if (final.long !== mode.long || final.retain !== mode.retain ||
+        this.windows.labels.offset !== shared || this.windows.datasets.offset !== shared) {
+      this.#reconcile('labels', final);
+      this.#reconcile('datasets', final);
     }
   }
 

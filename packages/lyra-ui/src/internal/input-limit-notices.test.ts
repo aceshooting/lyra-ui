@@ -67,6 +67,43 @@ async function notices(tag: string, properties: Row, part = 'limit'): Promise<st
 }
 
 describe('notices about cut input', () => {
+  it('lr-condition-builder reports only options the field can offer', async () => {
+    const options = Array.from({ length: 501 }, (_, index) => ({ value: String(index) }));
+    const field = { name: 'city', type: 'string', options };
+    const show = (entry: Row) => notices('lr-condition-builder', { fields: [entry] });
+    expect(await show({ ...field, operators: ['in'] })).to.deep.equal(['Only the first 500 items are shown.']);
+    expect(await show({ ...field, type: 'enum', options: options.map(() => ({ value: '' })) })).to.deep.equal(['Only the first 500 items are shown.']);
+    expect(await show(field)).to.deep.equal([]);
+  });
+
+  const condition = { id: 'one', field: 'city', operator: 'eq', value: 'A' };
+  const group = { id: 'one', combinator: 'and', conditions: [] };
+  const fields = [{ name: 'city', type: 'string', operators: ['eq', 'in'] }];
+  for (const [property, entry, cap] of [['conditions', condition, 2], ['groups', group, 50]] as const) {
+    it(`lr-condition-builder reports a cut after blank ids in ${property}`, async () => {
+      const entries = [...Array.from({ length: cap - 1 }, () => ({ ...entry, id: '' })), entry];
+      const show = (rows: Row[]) => notices('lr-condition-builder', {
+        fields, maxDepth: 1, maxConditions: 2, value: { combinator: 'and', conditions: [], [property]: rows },
+      });
+      expect(await show(entries)).to.deep.equal([]);
+      expect(await show([...entries, { ...entry, id: 'two' }])).to.deep.equal(['Only the first 1 items are shown.']);
+      const unusable = Array.from({ length: cap }, () => ({ ...entry, id: '' }));
+      expect(await show(unusable)).to.deep.equal([]);
+      expect(await show([...unusable, entry])).to.deep.equal([`Only the first ${cap} items are shown.`]);
+    });
+  }
+
+  it('lr-condition-builder tells when a multi-value condition was cut', async () => {
+    const show = (size: number, entry?: null) => notices('lr-condition-builder', {
+      fields, value: { combinator: 'and', conditions: [
+        { ...condition, operator: 'in', value: Array.from({ length: size }, (_, index) => entry === undefined ? String(index) : entry) },
+      ] },
+    });
+    expect(await show(500)).to.deep.equal([]);
+    expect(await show(501)).to.deep.equal(['Only the first 500 items are shown.']);
+    expect(await show(501, null)).to.deep.equal(['Only the first 500 items are shown.']);
+  });
+
   for (const property of ['nodeTypes', 'relationshipTypes']) {
     it(`lr-graph-query-builder reports the retained ${property} after duplicates`, async () => {
       const show = (types: string[]) => notices('lr-graph-query-builder', { value: { [property]: types } });
@@ -134,10 +171,12 @@ describe('notices about cut input', () => {
     });
   }
 
+  const unary = [{ name: 'city', type: 'enum', operators: ['isEmpty'], options: Array.from({ length: 501 }, (_, index) => ({ value: String(index) })) }];
   for (const [tag, property, input, others, part] of [
     ['lr-activity-feed', 'expandedEntryIds', same({}).map(() => 'one'), { entries: [{ id: 'one', text: 'Task' }] }],
     ['lr-chunk-inspector', 'expandedChunkIds', same({}).map(() => 'one'), { size: 's', chunks: [{ id: 'one', title: 'Chunk', text: 'Text', score: 0.5, sourceId: 'one' }] }],
     ['lr-sequence-strip', 'categories', same({ id: 'a', label: 'First' }), {}],
+    ['lr-condition-builder', 'fields', unary, {}],
     ['lr-agent-workspace', 'metrics', same({ id: 'cost', label: 'Cost', value: '1' }), {}, 'input-limit'],
     ['lr-agent-workspace', 'selectedRetrievalChunkIds', same({}).map(() => 'one'), {}, 'input-limit'],
   ] as [string, string, unknown, Row, string?][]) {
@@ -155,6 +194,10 @@ describe('notices about cut input', () => {
   for (const [tag, sentence, properties, part] of [
     ['lr-sequence-strip', 'Only the first 10,000 items are shown.', {
       items: many(10_001, { categoryId: '0' }), categories: many(10_001, { label: 'First' }),
+    }],
+    ['lr-condition-builder', 'Only the first 500 items are shown.', {
+      fields: [{ name: 'city', type: 'enum', options: unary[0]!.options }],
+      value: { combinator: 'and', conditions: [{ ...condition, operator: 'in', value: unary[0]!.options.map(({ value }) => value) }] },
     }],
     ['lr-message-parts', `Message content: ${count}`, {
       parts: many(10_001, { type: 'data', widget }), widgetBindingState: same({}).map((_, index) => index), maxRenderedParts: 1,

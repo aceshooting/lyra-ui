@@ -46,6 +46,49 @@ function sentinel(doc: Document, label: string): HTMLButtonElement {
   return button;
 }
 
+const isWebKit = typeof navigator !== 'undefined'
+  && /AppleWebKit/.test(navigator.userAgent)
+  && !/Chrome|Chromium|Edg/.test(navigator.userAgent);
+const nativeRaf = typeof globalThis.requestAnimationFrame === 'function'
+  ? globalThis.requestAnimationFrame
+  : undefined;
+const nativeSetTimeout = globalThis.setTimeout;
+const nativeClearTimeout = globalThis.clearTimeout;
+
+/**
+ * WebKit schedules native focus-reveal scrolling asynchronously across 1 to 2 animation frames,
+ * even for an already-visible target. Wait past that reveal so a test that scrolls right after
+ * focusing is not snapped back to the focused element.
+ */
+async function settleWebKitFocusReveal(doc: Document): Promise<void> {
+  if (!isWebKit) return;
+  const view = doc.defaultView;
+  if (!view || doc.visibilityState === 'hidden') return;
+  const nextNativeFrame = (): Promise<void> => new Promise((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = (): void => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) nativeClearTimeout.call(globalThis, timer);
+      resolve();
+    };
+    // Guard with a native timeout so fake timers or backgrounded tabs never stall the helper.
+    timer = nativeSetTimeout.call(globalThis, done, 50);
+    if (nativeRaf) {
+      try {
+        nativeRaf.call(view, done);
+        return;
+      } catch {
+        // Cross-realm or detached view: fall back to the view's own rAF or timeout.
+      }
+    }
+    if (typeof view.requestAnimationFrame === 'function') view.requestAnimationFrame(done);
+  });
+  await nextNativeFrame();
+  await nextNativeFrame();
+}
+
 /**
  * Establishes keyboard modality with a real Tab between two temporary sentinels, then focuses
  * `target` by script. Real Tab is the only key every engine treats as keyboard modality, and it
@@ -58,7 +101,7 @@ export async function focusByKeyboard(target: HTMLElement | SVGElement, scope?: 
   const second = sentinel(doc, 'keyboard sentinel 2');
   host.prepend(first, second);
   try {
-    first.focus();
+    first.focus({ preventScroll: true });
     await sendKeys({ press: 'Tab' });
     expect(deepActiveElementIn(doc) === second, 'Tab reached the second sentinel').to.equal(true);
     target.focus();
@@ -66,6 +109,7 @@ export async function focusByKeyboard(target: HTMLElement | SVGElement, scope?: 
     first.remove();
     second.remove();
   }
+  await settleWebKitFocusReveal(doc);
 }
 
 /**
@@ -74,7 +118,8 @@ export async function focusByKeyboard(target: HTMLElement | SVGElement, scope?: 
  */
 export async function focusAfterPointer(target: HTMLElement | SVGElement, scope?: Element): Promise<void> {
   const host = scope ?? sentinelScope(target);
-  const button = sentinel(target.ownerDocument, 'pointer sentinel');
+  const doc = target.ownerDocument;
+  const button = sentinel(doc, 'pointer sentinel');
   host.prepend(button);
   try {
     const rect = button.getBoundingClientRect();
@@ -90,4 +135,5 @@ export async function focusAfterPointer(target: HTMLElement | SVGElement, scope?
   } finally {
     button.remove();
   }
+  await settleWebKitFocusReveal(doc);
 }

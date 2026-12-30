@@ -1122,3 +1122,89 @@ it('gives every batched caller its result when the callback of one throws', asyn
     controller.disconnect();
   }
 });
+
+it('flushes a pending batch ahead of a direct announce without duplicating it or stealing the next batch', async () => {
+  const host = await fixture<HTMLElement>(html`<div>Source</div>`);
+  const controller = new AnnouncementSinkController(host, { register: false });
+  const direct = acquireAnnouncementSink('polite');
+  const results: boolean[] = [];
+  let textsAfterFirstMicrotask: string[] | undefined;
+  try {
+    controller.connect();
+    controller.announceBatched('First', 'polite', (accepted) => results.push(accepted));
+    controller.announceBatched('Second', 'polite', (accepted) => results.push(accepted));
+    queueMicrotask(() => {
+      textsAfterFirstMicrotask = sinkTexts('polite');
+    });
+    expect(direct.announce('Direct')).to.equal(true);
+    expect(results).to.deep.equal([true, true]);
+    expect(sinkTexts('polite')).to.deep.equal(['First', 'Second', 'Direct']);
+
+    controller.announceBatched('Next', 'polite', (accepted) => results.push(accepted));
+    expect(sinkTexts('polite'), 'the next batch still defers past synchronous execution').to.deep.equal([
+      'First',
+      'Second',
+      'Direct',
+    ]);
+
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(textsAfterFirstMicrotask, 'the superseded microtask neither duplicates nor steals the next batch').to.deep.equal([
+      'First',
+      'Second',
+      'Direct',
+    ]);
+    expect(results).to.deep.equal([true, true, true]);
+    expect(sinkTexts('polite')).to.deep.equal(['First', 'Second', 'Direct', 'Next']);
+  } finally {
+    direct.release();
+    controller.disconnect();
+  }
+});
+
+it('allows a direct announce from inside a batched onResult callback without recursion or reordering', async () => {
+  const host = await fixture<HTMLElement>(html`<div>Source</div>`);
+  const controller = new AnnouncementSinkController(host, { register: false });
+  const direct = acquireAnnouncementSink('polite');
+  const results: boolean[] = [];
+  try {
+    controller.connect();
+    controller.announceBatched('First', 'polite', (accepted) => {
+      results.push(accepted);
+      expect(direct.announce('From callback')).to.equal(true);
+    });
+    controller.announceBatched('Second', 'polite', (accepted) => results.push(accepted));
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(results).to.deep.equal([true, true]);
+    expect(sinkTexts('polite')).to.deep.equal(['First', 'Second', 'From callback']);
+
+    controller.announceBatched('Third', 'polite', (accepted) => {
+      results.push(accepted);
+      expect(direct.announce('Nested direct')).to.equal(true);
+      controller.announceBatched('Requeued', 'polite', (ok) => results.push(ok));
+    });
+    expect(direct.announce('Outer direct')).to.equal(true);
+    expect(results).to.deep.equal([true, true, true, true]);
+    expect(sinkTexts('polite')).to.deep.equal([
+      'First',
+      'Second',
+      'From callback',
+      'Third',
+      'Nested direct',
+      'Requeued',
+      'Outer direct',
+    ]);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(sinkTexts('polite')).to.deep.equal([
+      'First',
+      'Second',
+      'From callback',
+      'Third',
+      'Nested direct',
+      'Requeued',
+      'Outer direct',
+    ]);
+  } finally {
+    direct.release();
+    controller.disconnect();
+  }
+});

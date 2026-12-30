@@ -508,7 +508,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
   set labels(value: readonly string[]) {
     const hadStream = this.inputs.streamBuffer !== undefined;
-    if (!hadStream && this.inputs.datasetsSources.isRebind('labels', value, this.inputs._labels)) return;
+    if (this.inputs.isRebind('labels', value)) return;
     const previous = this.labels;
     if (hadStream) {
       this.canvasCtrl.cancelStreamRepaint();
@@ -529,7 +529,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
   set datasets(value: readonly LyraLiteChartSeries[]) {
     const hadStream = this.inputs.streamBuffer !== undefined;
-    if (!hadStream && this.inputs.datasetsSources.isRebind('datasets', value, this.inputs._datasets)) return;
+    if (this.inputs.isRebind('datasets', value)) return;
     const previous = this.datasets;
     if (hadStream) {
       this.canvasCtrl.cancelStreamRepaint();
@@ -1034,7 +1034,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.#isMounting = false;
     if (changed.has('height')) syncChartHeight(this, this.height);
     const hasCustomDataTable = this.#hasCustomDataTable();
-    const inputLimit = liteChartInputLimitMessage(this, this.model, this.inputs, this.renderMessageLocale, (key) => this.localize(key));
+    const inputLimit = liteChartInputLimitMessage(this, this.model, this.inputs.limitState, this.renderMessageLocale, (key) => this.localize(key));
     const sampling = liteChartZoomSamplingHint(this, this.model, hasCustomDataTable)
       ? ''
       : liteChartDataTruncationMessage(this, this.model, hasCustomDataTable, (key) => this.localize(key));
@@ -1243,7 +1243,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       hasCustomDataTable,
       dataTruncation: liteChartDataTruncationMessage(this, this.model, hasCustomDataTable, localize),
       zoomSamplingHint: liteChartZoomSamplingHint(this, this.model, hasCustomDataTable),
-      inputLimit: liteChartInputLimitMessage(this, this.model, this.inputs, this.renderMessageLocale, localize),
+      inputLimit: liteChartInputLimitMessage(this, this.model, this.inputs.limitState, this.renderMessageLocale, localize),
       description: this.prepared.description(),
       plotFailure: this.#plotFailureMessage(),
       localize,

@@ -292,3 +292,23 @@ console.log('migration-coverage tests passed.');
     /"lr-pager property gone" no longer matches/,
   );
 }
+
+{
+  const inventory = {
+    upstreams: { webawesome: { components: [{ tag: 'wa-pager', surface: {
+      attributes: [{ name: 'hide-single-page' }],
+    } }] } },
+    mappings: [{ upstreamTag: 'wa-pager', targetTag: 'lr-pager', classification: 'exact', rewrites: {} }],
+    components: [{
+      tag: 'lr-pager',
+      maturity: { deprecations: [{ kind: 'property', name: 'hideOnlyPage', attribute: 'hide-single-page' }] },
+    }],
+  };
+  const errors = analyzeMirroredDeprecations(inventory);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^lr-pager attribute hide-single-page is a current wa-pager name/);
+  assert.deepEqual(analyzeMirroredDeprecations(inventory, ['lr-pager attribute hide-single-page']), []);
+  delete inventory.components[0].maturity.deprecations[0].attribute;
+  assert.deepEqual(analyzeMirroredDeprecations(inventory), [],
+    'deprecating a Lyra-only property while preserving its upstream attribute is allowed');
+}

@@ -4,12 +4,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { generate, rejectedWrites } from './generate-framework-types.mjs';
+import { generate } from './generate-framework-types.mjs';
 import { SLIM_MANIFEST_FILE } from './slim-manifest.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const problems = [];
-const expected = generate({ write: false });
+const expected = generate({
+  write: false,
+  onRejectedWrite(name) {
+    problems.push(`${name}: the framework props reject a value that its setter accepts.`);
+  },
+});
 
 for (const [relative, text] of expected) {
   const file = path.join(packageDir, relative);
@@ -28,10 +33,6 @@ for (const [relative, text] of expected) {
       `      committed: ${JSON.stringify(actualLines[index] ?? '<end of file>')}\n` +
       `      generated: ${JSON.stringify(expectedLines[index] ?? '<end of file>')}`,
   );
-}
-
-for (const name of rejectedWrites()) {
-  problems.push(`${name}: the framework props reject a value that its setter accepts.`);
 }
 
 const pkg = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));

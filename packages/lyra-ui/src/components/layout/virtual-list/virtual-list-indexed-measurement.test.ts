@@ -180,6 +180,26 @@ it('answers with the final offsets right after rows came in front, without index
   expect(el.offsetForIndex(22) - el.offsetForIndex(21), 'after the render').to.equal(80);
 });
 
+it('reads each ordinary row key only for rendering when there is no previous load request', async () => {
+  let reads = 0;
+  const source = () => ({
+    count: 100,
+    itemAt: (index: number) => index,
+    keyAt(index: number) {
+      // A middle row is neither the scroll anchor nor the end of the sequence.
+      if (index === 2) reads += 1;
+      return `row-${index}`;
+    },
+  });
+  const el = await fixture<LyraVirtualList<number>>(html`<lr-virtual-list row-height="40" style="--lr-virtual-list-height:200px"
+    .source=${source()} .renderItem=${(item: number) => html`${item}`}></lr-virtual-list>`);
+  await waitUntil(() => el.renderedRows.some(row => row.dataset['rowIndex'] === '2'));
+  reads = 0;
+  el.source = source();
+  await el.updateComplete;
+  expect(reads).to.equal(1);
+});
+
 it('asks for more rows again when other rows of the same length end with the same key', async () => {
   const makeSource = (prefix: string, loaded = true) => ({
     count: 4, itemAt: (index: number) => index, keyAt: (index: number) => (index === 3 ? 'last' : loaded ? `${prefix}${index}` : index),
@@ -196,6 +216,13 @@ it('asks for more rows again when other rows of the same length end with the sam
   expect(await show(makeSource('a')), 'rows that have loaded').to.equal(0);
   expect(await show(makeSource('a')), 'the same rows').to.equal(0);
   expect(await show(makeSource('b')), 'other rows').to.equal(1);
+
+  el.hasMore = false;
+  await el.updateComplete;
+  expect(await show(makeSource('c')), 'requests temporarily disabled').to.equal(1);
+  el.hasMore = true;
+  await el.updateComplete;
+  expect(asked, 'replacement re-arms the previous end').to.equal(2);
 });
 
 it('clears cached row heights on replacement of an unkeyed indexed source', async () => {

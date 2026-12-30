@@ -1079,7 +1079,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       this.#measurements.clearRowMeasurements();
       this.#measurements.unobserveAllRows();
     } else if (isIndexedSource(this.#effectiveSource) && sequence) {
-      this.#measurements.noteReplacedRows(this.#drawn.window);
+      // Comparing the old window only serves to re-arm a previous load request.
+      if (this.#loadMoreEnd) this.#measurements.noteReplacedRows(this.#drawn.window);
       this.#measurements.reconcileIndexedMeasurements();
     }
     if (changed.has('groups')) {

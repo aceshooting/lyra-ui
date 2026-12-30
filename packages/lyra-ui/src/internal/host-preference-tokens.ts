@@ -18,6 +18,8 @@ interface DocumentPreferenceState {
 
 const docStates = /* @__PURE__ */ new WeakMap<Document, DocumentPreferenceState>();
 const rootDocs = /* @__PURE__ */ new WeakMap<ShadowRoot, Document>();
+/** Per component class, the sheets of a root created while a preference matches. */
+const preferredSheets = /* @__PURE__ */ new WeakMap<object, CSSStyleSheet[]>();
 const ownedSheets = /* @__PURE__ */ new WeakSet<CSSStyleSheet>();
 
 function queryPreferences(view: Window): MediaQueryList | undefined {
@@ -51,7 +53,7 @@ function adoptPreferenceSheet(root: ShadowRoot, doc: Document, state: DocumentPr
   try {
     const sheet = preferenceSheet(state, view);
     const current = root.adoptedStyleSheets;
-    if (!current.includes(sheet)) root.adoptedStyleSheets = withPreferences(current, sheet);
+    if (current[1] !== sheet && !current.includes(sheet)) root.adoptedStyleSheets = withPreferences(current, sheet);
   } catch {
     // A cross-realm rejection during an in-flight document move is repaired on adoption.
   }
@@ -109,13 +111,14 @@ export function ensureHostPreferenceTokens(
   }
   const state = getDocState(doc);
   if (!state) return;
-  if (track) {
-    rootDocs.set(root, doc);
-    state.roots.add(root);
-  }
   // The document's one live query list: this runs for every root.
   state.active ||= state.mql?.matches === true;
   if (state.active) adoptPreferenceSheet(root, doc, state);
+  // Only a root still without the sheet waits for a preference to change.
+  else if (track) {
+    rootDocs.set(root, doc);
+    state.roots.add(root);
+  }
 }
 
 /**
@@ -134,10 +137,14 @@ export function attachPreferredRoot(host: ReactiveElement): ShadowRoot | undefin
   const state = getDocState(doc);
   if (!state || !(state.active ||= state.mql?.matches === true)) return undefined;
   const root = host.attachShadow(shadowRootOptions);
-  root.adoptedStyleSheets = withPreferences(
-    elementStyles.map(style => (style as CSSResult).styleSheet ?? (style as CSSStyleSheet)),
-    preferenceSheet(state, window),
-  );
+  let sheets = preferredSheets.get(elementStyles);
+  if (!sheets) {
+    preferredSheets.set(elementStyles, sheets = withPreferences(
+      elementStyles.map(style => (style as CSSResult).styleSheet ?? (style as CSSStyleSheet)),
+      preferenceSheet(state, window),
+    ));
+  }
+  root.adoptedStyleSheets = sheets;
   return root;
 }
 

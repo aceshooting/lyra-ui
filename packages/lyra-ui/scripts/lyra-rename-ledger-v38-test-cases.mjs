@@ -759,6 +759,13 @@ test('v38 imports and companion members receive advice, and an edit where the el
     review('app.js', `createLocaleLoader(${loaders});`, ['createLocaleLoader']);
   }
   review('app.js', "// registerLyraLocale('no', messages);\n// import '@aceshooting/lyra-ui/all.js';", []);
+  review('app.svelte', '<lr-live-chat {hideHistory} {hideUsage} {showMetrics} />', ['hideHistory', 'hideUsage', 'showMetrics']);
+  review('app.svelte', '<lr-docx-editor {readOnly} />', ['readOnly']);
+  review('app.svelte', '<lr-live-chat {withoutHistory} {withMetrics} value={hideUsage} />', []);
+  review('app.tsx', '<lr-live-chat {...options} />', ['lr-live-chat']);
+  review('app.vue', '<lr-docx-editor v-bind="options" />', ['lr-docx-editor']);
+  review('app.ts', "document.querySelector('lr-live-chat')!.hideHistory$.subscribe(refresh);", []);
+  review('app.ts', "document.querySelector('lr-live-chat')!.showMetrics\u0301 = true;", []);
   review('app.svelte', '<lr-table bind:selectedRowKeys={keys}></lr-table>', ['selectedRowKeys']);
   const older = buildMigrationContract(checkedInventory, { ...options, lyraVersion: '38.4.0' });
   assert.equal(migrateText('<lr-live-chat hide-history></lr-live-chat>', older, { file: 'app.html', origin: ORIGIN }).warnings.length, 0);

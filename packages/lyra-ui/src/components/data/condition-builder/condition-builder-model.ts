@@ -176,14 +176,25 @@ function optionalFiniteNumber(value: unknown, positive = false): number | undefi
   return !positive || normalized > 0 ? normalized : undefined;
 }
 
-function normalizeOptions(value: unknown, cut: (limit: number) => void): readonly ConditionBuilderFieldOption[] {
-  if (!isRuntimeArray(value)) return EMPTY_OPTIONS;
-  const options = normalizeLabeledOptions(value, MAX_OPTIONS, MAX_TEXT);
-  if ((readOwnArrayLength(value) ?? 0) > MAX_OPTIONS) cut(options.length);
-  return options;
+// A retained condition can still use options that none of the field's offered operators use.
+type OptionLimit = { type: ConditionBuilderFieldType; count: number };
+
+interface FieldLimits {
+  readonly offered: ReadonlySet<number>;
+  readonly conditional: ReadonlyMap<string, OptionLimit>;
 }
 
-function normalizeOperators(value: unknown): readonly ConditionBuilderOperator[] | undefined {
+const fieldLimits = new WeakMap<readonly ConditionBuilderField[], FieldLimits>();
+
+export function limitsForFields(fields: readonly ConditionBuilderField[]): FieldLimits | undefined {
+  return fieldLimits.get(fields);
+}
+
+export function usesOptions(type: ConditionBuilderFieldType, operator: ConditionBuilderOperator | ''): boolean {
+  return isMultiOperator(operator) || (type === 'enum' && operator !== '' && !isUnaryOperator(operator));
+}
+
+function normalizeOperators(value: unknown, cuts: Set<number>): readonly ConditionBuilderOperator[] | undefined {
   if (!isRuntimeArray(value)) return undefined;
   const length = readOwnArrayLength(value);
   if (length === undefined) return undefined;
@@ -200,6 +211,7 @@ function normalizeOperators(value: unknown): readonly ConditionBuilderOperator[]
     seen.add(operator);
     result.push(operator);
   }
+  if (length > limit) cuts.add(result.length || limit);
   return result.length > 0 ? Object.freeze(result) : undefined;
 }
 
@@ -209,10 +221,8 @@ export function normalizeFields(value: unknown, cut: (limit: number) => void = (
   if (length === undefined) return EMPTY_FIELDS;
   const names = new Set<string>();
   const result: ConditionBuilderField[] = [];
-  let optionLimit = 0;
-  const cutOptions = (count: number): void => {
-    if (count > optionLimit) cut(optionLimit = count);
-  };
+  const offered = new Set<number>();
+  const conditional = new Map<string, OptionLimit>();
   const limit = Math.min(length, MAX_FIELDS);
   for (let index = 0; index < limit; index += 1) {
     const descriptor = getOwnDataDescriptor(value, String(index));
@@ -225,8 +235,19 @@ export function normalizeFields(value: unknown, cut: (limit: number) => void = (
     names.add(name);
     const label = boundedString(readOwnDataValue(candidate, 'label'));
     const placeholder = boundedString(readOwnDataValue(candidate, 'placeholder'));
-    const options = normalizeOptions(readOwnDataValue(candidate, 'options'), cutOptions);
-    const operators = normalizeOperators(readOwnDataValue(candidate, 'operators'));
+    const operators = normalizeOperators(readOwnDataValue(candidate, 'operators'), offered);
+    const rawOptions = readOwnDataValue(candidate, 'options');
+    const hasOptions = isRuntimeArray(rawOptions);
+    const options = hasOptions ? normalizeLabeledOptions(rawOptions, MAX_OPTIONS, MAX_TEXT) : EMPTY_OPTIONS;
+    if (hasOptions && (readOwnArrayLength(rawOptions) ?? 0) > MAX_OPTIONS) {
+      const fieldType = type as ConditionBuilderFieldType;
+      const count = options.length || MAX_OPTIONS;
+      if ((operators ?? defaultOperatorsForType(fieldType)).some((operator) => usesOptions(fieldType, operator))) {
+        offered.add(count);
+      } else {
+        conditional.set(name, { type: fieldType, count });
+      }
+    }
     const min = type === 'number'
       ? optionalFiniteNumber(readOwnDataValue(candidate, 'min'))
       : type === 'date'
@@ -251,10 +272,37 @@ export function normalizeFields(value: unknown, cut: (limit: number) => void = (
     }));
   }
   if (length > limit) cut(result.length || limit);
+  if (offered.size || conditional.size) fieldLimits.set(result, { offered, conditional });
   return Object.freeze(result);
 }
 
-function normalizeConditionValue(value: unknown): ConditionBuilderCondition['value'] {
+// Only a change of limits can reuse cuts from this builder's own snapshots.
+export interface ConditionBuilderCuts {
+  readonly lists: WeakMap<readonly unknown[], number>;
+  readonly omittedGroups: WeakMap<object, readonly ConditionBuilderGroup[]>;
+}
+
+function groupInput(node: object, budget: NormalizationBudget): unknown {
+  return budget.previous?.omittedGroups.get(node) ?? readOwnDataValue(node, 'groups');
+}
+
+function freezeNode<T extends GroupNode>(node: T, groups: readonly ConditionBuilderGroup[], cuts?: ConditionBuilderCuts): T {
+  if (groups.length) return Object.freeze<T>({ ...node, groups });
+  // Flat nodes omit groups, even if an empty group list was cut.
+  if (cuts?.lists.has(groups)) cuts.omittedGroups.set(node, groups);
+  return Object.freeze(node);
+}
+
+function finishList<T>(source: readonly unknown[], result: T[], limit: number, budget: NormalizationBudget): readonly T[] {
+  const cutAt = limit || budget.previous?.lists.get(source);
+  if (cutAt) {
+    budget.cuts?.lists.set(result, cutAt);
+    budget.cutAt = Math.max(budget.cutAt, result.length || cutAt);
+  }
+  return Object.freeze(result);
+}
+
+function normalizeConditionValue(value: unknown, budget: NormalizationBudget): ConditionBuilderCondition['value'] {
   if (typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number') return value;
   if (!isRuntimeArray(value)) return undefined;
@@ -267,85 +315,124 @@ function normalizeConditionValue(value: unknown): ConditionBuilderCondition['val
     if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
     if (typeof descriptor.value === 'string') result.push(boundedString(descriptor.value));
   }
-  return Object.freeze(result);
+  return finishList(value, result, length > limit ? limit : 0, budget);
+}
+
+const rejectedSlot: ConditionBuilderCondition = Object.freeze({ id: '', field: '', operator: '' });
+
+// During binding, a node consumes a slot only at depths where its parent
+// survives. The published tree has just one depth and one shared budget.
+interface TreeWindow {
+  readonly depth: number;
+  readonly conditions: Map<string, number>;
+  readonly groups: Set<string>;
+  limit: number;
 }
 
 interface NormalizationBudget {
+  readonly keepSlots: boolean;
+  readonly cuts?: ConditionBuilderCuts;
+  readonly previous?: ConditionBuilderCuts;
+  cutAt: number;
   readonly conditionLimit: number;
-  readonly maxDepth: number;
   readonly fixed: ConditionBuilderCombinator | undefined;
-  readonly conditionIds: Set<string>;
-  readonly groupIds: Set<string>;
   readonly visited: Set<object>;
-  conditionCount: number;
-  groupCount: number;
 }
 
-function normalizeConditionList(source: unknown, budget: NormalizationBudget): readonly ConditionBuilderCondition[] {
+// A full list of admitted ids can still leave room at a *smaller* limit:
+// shortening each input prefix may exclude several rows at once. Discard
+// filled limits and retain only ids visible at the largest one still open.
+function narrowFullWindow(view: TreeWindow): void {
+  const positions = new Uint16Array(view.limit);
+  for (const index of view.conditions.values()) positions[index]! += 1;
+  let count = view.conditions.size;
+  while (view.limit && count >= view.limit) {
+    view.limit -= 1;
+    count -= positions[view.limit]!;
+  }
+  for (const [id, index] of view.conditions) if (index >= view.limit) view.conditions.delete(id);
+}
+
+function takeCondition(views: TreeWindow[], budget: NormalizationBudget, id: string, index: number): boolean {
+  let retained = false;
+  for (const view of views) {
+    const { conditions } = view;
+    if (index >= view.limit || conditions.size >= view.limit) continue;
+    const previous = conditions.get(id);
+    // A later list can win only if its earlier position fits a shorter scan
+    // prefix. The two versions of the same id share one row in the budget.
+    if (previous !== undefined && (!budget.keepSlots || previous <= index)) continue;
+    conditions.set(id, index);
+    if (budget.keepSlots && conditions.size === view.limit) narrowFullWindow(view);
+    retained = true;
+  }
+  return retained;
+}
+
+function normalizeConditionList(source: unknown, budget: NormalizationBudget, views: TreeWindow[]): readonly ConditionBuilderCondition[] {
   const conditions: ConditionBuilderCondition[] = [];
   if (!isRuntimeArray(source)) return Object.freeze(conditions);
   const sourceLength = readOwnArrayLength(source) ?? 0;
-  const remaining = budget.conditionLimit - budget.conditionCount;
-  if (remaining <= 0) return Object.freeze(conditions);
+  const hasRoom = () => views.some(view => view.conditions.size < view.limit);
+  if (!hasRoom()) return Object.freeze(conditions);
   const maxEntries = Math.min(sourceLength, budget.conditionLimit);
-  for (let index = 0; index < maxEntries && budget.conditionCount < budget.conditionLimit; index += 1) {
+  for (let index = 0; index < maxEntries && hasRoom(); index += 1) {
+    // A later binding in the same update must still scan the original input positions.
+    if (budget.keepSlots) conditions.push(rejectedSlot);
     const descriptor = getOwnDataDescriptor(source, String(index));
     if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
     const candidate = descriptor.value;
     if (!isSafeNonArrayObject(candidate)) continue;
     const id = boundedString(readOwnDataValue(candidate, 'id'));
-    if (id.trim().length === 0 || budget.conditionIds.has(id)) continue;
-    budget.conditionIds.add(id);
-    budget.conditionCount += 1;
+    if (id.trim().length === 0 || !takeCondition(views, budget, id, index)) continue;
     const field = boundedString(readOwnDataValue(candidate, 'field'));
     const rawOperator = readOwnDataValue(candidate, 'operator');
     const operator = rawOperator === '' || OPERATORS.has(rawOperator as ConditionBuilderOperator)
       ? rawOperator as ConditionBuilderOperator | ''
       : '';
-    const normalizedValue = normalizeConditionValue(readOwnDataValue(candidate, 'value'));
-    conditions.push(Object.freeze({
+    const normalizedValue = normalizeConditionValue(readOwnDataValue(candidate, 'value'), budget);
+    conditions[budget.keepSlots ? index : conditions.length] = Object.freeze({
       id,
       field,
       operator,
       ...(normalizedValue !== undefined ? { value: normalizedValue } : {}),
-    }));
+    });
   }
-  return Object.freeze(conditions);
+  if (!hasRoom()) return Object.freeze(conditions);
+  return finishList(source, conditions, sourceLength > maxEntries ? maxEntries : 0, budget);
 }
 
 function normalizeGroupList(
   source: unknown,
   depth: number,
   budget: NormalizationBudget,
+  parents: TreeWindow[],
 ): readonly ConditionBuilderGroup[] {
-  if (depth > budget.maxDepth || budget.groupCount >= MAX_GROUPS || !isRuntimeArray(source)) {
-    return Object.freeze([]);
-  }
+  const views = parents.filter(view => view.depth >= depth);
+  const hasRoom = () => views.some(view => view.groups.size < MAX_GROUPS);
+  if (!hasRoom() || !isRuntimeArray(source)) return Object.freeze([]);
   const sourceLength = readOwnArrayLength(source) ?? 0;
   const maxEntries = Math.min(sourceLength, MAX_GROUPS);
   const groups: ConditionBuilderGroup[] = [];
-  for (let index = 0; index < maxEntries && budget.groupCount < MAX_GROUPS; index += 1) {
+  for (let index = 0; index < maxEntries && hasRoom(); index += 1) {
     const descriptor = getOwnDataDescriptor(source, String(index));
     if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
     const candidate = descriptor.value;
     if (!isSafeNonArrayObject(candidate) || budget.visited.has(candidate)) continue;
     const id = boundedString(readOwnDataValue(candidate, 'id'));
-    if (id.trim().length === 0 || budget.groupIds.has(id)) continue;
-    budget.groupIds.add(id);
-    budget.groupCount += 1;
+    if (id.trim().length === 0) continue;
+    const admitted = views.filter(view => view.groups.size < MAX_GROUPS && !view.groups.has(id));
+    if (!admitted.length) continue;
+    for (const view of admitted) view.groups.add(id);
     budget.visited.add(candidate);
     const combinator = budget.fixed ?? (readOwnDataValue(candidate, 'combinator') === 'or' ? 'or' : 'and');
-    const conditions = normalizeConditionList(readOwnDataValue(candidate, 'conditions'), budget);
-    const nested = normalizeGroupList(readOwnDataValue(candidate, 'groups'), depth + 1, budget);
+    const conditions = normalizeConditionList(readOwnDataValue(candidate, 'conditions'), budget, admitted);
+    const nested = normalizeGroupList(groupInput(candidate, budget), depth + 1, budget, admitted);
     budget.visited.delete(candidate);
-    groups.push(Object.freeze({
-      id,
-      combinator,
-      conditions,
-      ...(nested.length > 0 ? { groups: nested } : {}),
-    }));
+    groups.push(freezeNode({ id, combinator, conditions }, nested, budget.cuts));
   }
-  return Object.freeze(groups);
+  if (!hasRoom()) return Object.freeze(groups);
+  return finishList(source, groups, sourceLength > maxEntries ? maxEntries : 0, budget);
 }
 
 export function normalizeConditionBuilderValue(
@@ -353,26 +440,34 @@ export function normalizeConditionBuilderValue(
   limit: number,
   fixed: ConditionBuilderCombinator | undefined,
   maxDepth: number,
+  { cut, keepSlots = false, cuts, carryCuts = false }: {
+    cut?: (count: number) => void;
+    keepSlots?: boolean;
+    cuts?: ConditionBuilderCuts;
+    carryCuts?: boolean;
+  } = {},
 ): ConditionBuilderValue {
   const record = isSafeNonArrayObject(value) ? value : EMPTY_VALUE;
   const budget: NormalizationBudget = {
+    keepSlots,
+    cuts,
+    previous: carryCuts ? cuts : undefined,
+    cutAt: 0,
     conditionLimit: limit,
-    maxDepth,
     fixed,
-    conditionIds: new Set<string>(),
-    groupIds: new Set<string>(),
     visited: new Set<object>([record]),
-    conditionCount: 0,
-    groupCount: 0,
   };
+  const views = Array.from({ length: keepSlots ? maxDepth + 1 : 1 }, (_, depth) => ({
+    depth: keepSlots ? depth : maxDepth,
+    limit,
+    conditions: new Map<string, number>(),
+    groups: new Set<string>(),
+  }));
   const combinator = fixed ?? (readOwnDataValue(record, 'combinator') === 'or' ? 'or' : 'and');
-  const conditions = normalizeConditionList(readOwnDataValue(record, 'conditions'), budget);
-  const groups = normalizeGroupList(readOwnDataValue(record, 'groups'), 1, budget);
-  return Object.freeze({
-    combinator,
-    conditions,
-    ...(groups.length > 0 ? { groups } : {}),
-  });
+  const conditions = normalizeConditionList(readOwnDataValue(record, 'conditions'), budget, views);
+  const groups = normalizeGroupList(groupInput(record, budget), 1, budget, views);
+  if (budget.cutAt) cut?.(budget.cutAt);
+  return freezeNode({ combinator, conditions }, groups, cuts);
 }
 
 type GroupNode = ConditionBuilderValue | ConditionBuilderGroup;
@@ -391,6 +486,27 @@ export function walkTreeConditions(
   };
   walk(node);
   return cursor;
+}
+
+/** A limit bounds each input prefix separately, but only admitted ids count
+ *  toward the shared row budget. An unrelated change preserves value identity. */
+export function exceedsConditionLimit(value: ConditionBuilderValue, limit: number, maxDepth: number): boolean {
+  const ids = new Set<string>();
+  const groups = new Set<string>();
+  const visit = (node: GroupNode, depth: number): boolean => {
+    if (node.conditions.length > limit) return true;
+    for (const { id } of node.conditions) if (id) ids.add(id);
+    if (ids.size > limit) return true;
+    if (depth >= maxDepth) return false;
+    for (const group of node.groups ?? []) {
+      if (groups.size >= MAX_GROUPS) break;
+      if (groups.has(group.id)) continue;
+      groups.add(group.id);
+      if (visit(group, depth + 1)) return true;
+    }
+    return false;
+  };
+  return visit(value, 0);
 }
 
 export function countTreeConditions(node: GroupNode): number {
@@ -564,10 +680,11 @@ export function removeGroupFromTree(
   return value.groups ? withOptionalGroups(value, filterGroups(value.groups)) : value;
 }
 
-export function groupTreeExceedsDepth(node: GroupNode, maxDepth: number, depth = 0): boolean {
+export function groupTreeExceedsDepth(node: GroupNode, maxDepth: number, cuts?: ConditionBuilderCuts, depth = 0): boolean {
+  if (depth >= maxDepth && cuts?.omittedGroups.has(node)) return true;
   for (const group of node.groups ?? []) {
     if (depth + 1 > maxDepth) return true;
-    if (groupTreeExceedsDepth(group, maxDepth, depth + 1)) return true;
+    if (groupTreeExceedsDepth(group, maxDepth, cuts, depth + 1)) return true;
   }
   return false;
 }

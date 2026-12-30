@@ -13,7 +13,7 @@ export function rangeInView(
 
 /** Tells observers which messages are in view. Nothing is looked up while there are none. */
 export class VisibleRange {
-  readonly #observers = new Set<(range: LyraVirtualListRange | null) => void>();
+  readonly #observers = new Set<() => void>();
   readonly #read: () => LyraVirtualListRange | null;
   #current: LyraVirtualListRange | null = null;
 
@@ -22,14 +22,24 @@ export class VisibleRange {
   }
 
   observe(callback: (range: LyraVirtualListRange | null) => void): () => void {
-    // Nobody kept the range up to date while nobody observed it.
-    if (this.#observers.size === 0) this.#current = null;
-    const observer = (range: LyraVirtualListRange | null): void => callback(range);
+    // A live Set skips stopped observers. New or nested subscriptions may already have
+    // seen the current range by the time the loop reaches them.
+    let seen: LyraVirtualListRange | null | undefined;
+    const observer = (): void => {
+      if (seen === this.#current) return;
+      seen = this.#current;
+      callback(seen && { ...seen });
+    };
     this.#observers.add(observer);
-    const known = this.#current;
-    this.update();
-    if (this.#current === known) callback(known && { ...known });
-    return () => void this.#observers.delete(observer);
+    const stop = (): void => void this.#observers.delete(observer);
+    try {
+      this.update();
+      observer();
+      return stop;
+    } catch (error) {
+      stop();
+      throw error;
+    }
   }
 
   update(): void {
@@ -40,6 +50,6 @@ export class VisibleRange {
     const { start, end } = range ?? {};
     if (start === this.#current?.start && end === this.#current?.end) return;
     this.#current = range && { start: range.start, end: range.end };
-    for (const callback of [...this.#observers]) callback(range && { start: range.start, end: range.end });
+    for (const observer of this.#observers) observer();
   }
 }

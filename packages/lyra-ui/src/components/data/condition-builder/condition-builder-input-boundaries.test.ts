@@ -98,3 +98,69 @@ describe('lr-condition-builder untrusted value input', () => {
     expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('operator-select');
   });
 });
+
+describe('lr-condition-builder field limits', () => {
+  const notes = (el: LyraConditionBuilder) =>
+    Array.from(el.shadowRoot!.querySelectorAll('[part="limit"]'), (note) => note.textContent);
+  const options = Array.from({ length: 501 }, (_, i) => ({ value: i % 2 ? 'a' : 'b' }));
+
+  it('counts distinct retained operators without reading beyond the first 500 entries', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder></lr-condition-builder>`);
+    const prefix = Array.from({ length: 500 }, () => 'eq' as const);
+    let readTail = false;
+    const operators = new Proxy([...prefix, 'in'] as const, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '500') readTail = true;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.fields = [{ name: 'city', type: 'string', operators, options }];
+    await el.updateComplete;
+    expect(readTail).to.equal(false);
+    expect(el.fields[0]!.operators).to.deep.equal(['eq']);
+    expect(notes(el)).to.deep.equal(['Only the first 1 items are shown.']);
+    el.fields = [{ name: 'city', type: 'string', operators: prefix, options }];
+    await el.updateComplete;
+    expect(notes(el)).to.deep.equal([]);
+  });
+
+  it('tracks options used only by a nested condition as fields and depth change', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder></lr-condition-builder>`);
+    el.value = {
+      combinator: 'and', conditions: [],
+      groups: [{ id: 'g', combinator: 'or', conditions: [{ id: 'c', field: 'city', operator: 'eq', value: 'a' }] }],
+    };
+    el.maxDepth = 1;
+    const field = { name: 'city', type: 'enum', operators: ['isEmpty'], options } as const;
+    el.fields = [field];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('lr-select[part="value"] > lr-option').length).to.equal(2);
+    expect(notes(el)).to.deep.equal(['Only the first 2 items are shown.']);
+    el.fields = [{ ...field, options: options.slice(0, 500) }];
+    await el.updateComplete;
+    expect(notes(el)).to.deep.equal([]);
+    el.fields = [field];
+    await el.updateComplete;
+    expect(notes(el)).to.deep.equal(['Only the first 2 items are shown.']);
+    el.maxDepth = 0;
+    await el.updateComplete;
+    expect(notes(el)).to.deep.equal([]);
+  });
+
+  it('deduplicates localized operator and option notices and drops unused options', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder></lr-condition-builder>`);
+    el.fields = [{ name: 'city', type: 'string', operators: Array.from({ length: 501 }, () => 'eq' as const), options }];
+    el.value = { combinator: 'or', conditions: [{ id: 'c', field: 'city', operator: 'notIn', value: ['a'] }] };
+    await el.updateComplete;
+    expect(notes(el)).to.have.members(['Only the first 1 items are shown.', 'Only the first 2 items are shown.']);
+    el.maxConditions = 1;
+    el.strings = { treeLimit: 'Shortened', contextMeterUsedOfTotal: 'Shortened' };
+    await el.updateComplete;
+    expect(notes(el)).to.deep.equal(['Shortened']);
+    el.maxConditions = undefined;
+    el.strings = { treeLimit: 'Kept {count}' };
+    el.value = { combinator: 'or', conditions: [{ id: 'c', field: 'city', operator: 'eq', value: 'b' }] };
+    await el.updateComplete;
+    expect(notes(el)).to.deep.equal(['Kept 1']);
+  });
+});

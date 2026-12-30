@@ -9,6 +9,7 @@ import { CustomElementUpgradeObserver } from '../../../internal/custom-element-u
 import {
   composedAccessibilityTextResult,
   labelReferenceRecordsMatter,
+  onlyTextChanged,
 } from '../../../internal/accessibility-visibility.js';
 import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
 import {
@@ -399,8 +400,8 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     const MutationObserverCtor =
       this.ownerDocument.defaultView?.MutationObserver;
     this.messageObserver = MutationObserverCtor
-      ? new MutationObserverCtor(() => {
-          this.bindMessageObserverTargets();
+      ? new MutationObserverCtor((records) => {
+          if (!onlyTextChanged(records)) this.bindMessageObserverTargets();
           this.recomputeMessageText();
         })
       : undefined;

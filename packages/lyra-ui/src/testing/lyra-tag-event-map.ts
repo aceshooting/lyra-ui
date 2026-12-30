@@ -495,6 +495,7 @@ export interface LyraTagEventTypes {
   'lr-model-viewer': LyraModelViewerEventMap;
   'lr-multi-split': LyraMultiSplitEventMap;
   'lr-mutation-observer': LyraMutationObserverEventMap;
+  'lr-native-time-input': LyraInputEventMap;
   'lr-navigation-menu': LyraNavigationMenuEventMap;
   'lr-navigation-menu-item': LyraNavigationMenuItemEventMap;
   'lr-neighbor-list': LyraNeighborListEventMap;
@@ -731,6 +732,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-message-parts': { 'lr-toggle-request': true },
   'lr-model-select': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-multi-split': { 'lr-resize-request': true, 'lr-toggle-request': true },
+  'lr-native-time-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-navigation-menu': { 'lr-toggle-request': true },
   'lr-notebook-viewer': { 'lr-link-activate': true },
   'lr-notification-list': { 'lr-notification-open': true },

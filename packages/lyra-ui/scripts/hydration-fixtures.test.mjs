@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { HYDRATION_FIXTURE_ENGINES, freePorts, parseEngines, runEngine } from './hydration-fixtures.mjs';
-import { SSR_RENDER_COMMAND, SSR_WARM_COMMAND, ssrFixturePlugin } from './wtr-ssr-fixture-plugin.mjs';
+import { SSR_RENDER_COMMAND, SSR_WARM_COMMAND, fixtureModules, ssrFixturePlugin } from './wtr-ssr-fixture-plugin.mjs';
 
 test('runs every engine by default and narrows to a requested, deduplicated subset', () => {
   assert.deepEqual(parseEngines(undefined), ['chromium', 'firefox', 'webkit']);
@@ -25,6 +28,25 @@ test('the fixture plugin ignores foreign commands and rejects a malformed render
   );
   assert.notEqual(SSR_WARM_COMMAND, SSR_RENDER_COMMAND);
   await plugin.serverStop();
+});
+
+test('names every module that the elements of a test import statically, once and without the lazy ones or paths outside dist', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-fixture-modules-'));
+  const dist = join(root, 'dist');
+  try {
+    mkdirSync(join(dist, 'components'), { recursive: true });
+    mkdirSync(join(dist, 'internal'));
+    writeFileSync(join(root, 'outside.js'), 'export const outside=1;');
+    writeFileSync(join(dist, 'components/lr-one.js'), 'export*from"../internal/shared.js";import{html}from"lit";import"./lr-two.js";import"../../outside.js";const late=()=>import("../internal/late.js");');
+    writeFileSync(join(dist, 'components/lr-two.js'), 'import{a}from"../internal/shared.js";import"./lr-one.js";');
+    for (const name of ['shared', 'late']) writeFileSync(join(dist, `internal/${name}.js`), 'export const a=1;');
+    assert.deepEqual(fixtureModules('html`<lr-one></lr-one><lr-unknown></lr-unknown>`', dist), [
+      '/dist/components/lr-one.js', '/dist/components/lr-two.js', '/dist/internal/shared.js',
+    ]);
+    assert.deepEqual(fixtureModules('html`<p></p>`', dist), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('holds every port probe open until all ports are assigned', async () => {

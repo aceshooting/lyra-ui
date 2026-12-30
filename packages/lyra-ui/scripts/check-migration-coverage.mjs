@@ -33,6 +33,7 @@ const CLASSIFICATIONS = [
 ];
 // Deprecated on purpose: the shared `frame` and `query` vocabulary replaces these two grid members.
 const REVIEWED_MIRRORED_DEPRECATIONS = [
+  'lr-data-grid attribute appearance',
   'lr-data-grid property appearance',
   'lr-data-grid property searchTerm',
 ];
@@ -142,9 +143,13 @@ export function analyzeMirroredDeprecations(inventory, exempt = []) {
   const errors = [];
   for (const component of inventory?.components ?? []) {
     for (const record of component.maturity?.deprecations ?? []) {
-      const upstream = mirrored.get(`${component.tag}\u0000${record.kind}\u0000${record.name}`);
-      if (!upstream || unused.delete(`${component.tag} ${record.kind} ${record.name}`)) continue;
-      errors.push(`${component.tag} ${record.kind} ${record.name} is a current ${upstream} name; keep it as a permanent alias without a deprecation record`);
+      const members = [[record.kind, record.name]];
+      if (record.kind === 'property' && record.attribute) members.push(['attribute', record.attribute]);
+      for (const [kind, name] of members) {
+        const upstream = mirrored.get(`${component.tag}\u0000${kind}\u0000${name}`);
+        if (!upstream || unused.delete(`${component.tag} ${kind} ${name}`)) continue;
+        errors.push(`${component.tag} ${kind} ${name} is a current ${upstream} name; keep it as a permanent alias without a deprecation record`);
+      }
     }
   }
   return [...errors, ...[...unused].map((key) => `reviewed mirrored deprecation "${key}" no longer matches a record; remove it`)];

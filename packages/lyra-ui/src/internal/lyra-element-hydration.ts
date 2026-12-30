@@ -314,6 +314,7 @@ export function handleHydratedDisconnect(host: HydrationHost): void {
 
 /** Schedules the one-shot post-hydration seed drain and flag release. */
 export function scheduleHydrationDrain(host: HydrationHost): void {
+  if (!host.hasUpdated && !host.isUpdatePending) return;
   const state = getHydrationState(host);
   if (state.hydrationDrainScheduled) return;
   state.hydrationDrainScheduled = true;
@@ -321,7 +322,7 @@ export function scheduleHydrationDrain(host: HydrationHost): void {
   void host.updateComplete.then(
     () => {
       if (generation !== state.hydrationDrainGeneration) return;
-      if (!host.isConnected) {
+      if (!host.isConnected || !host.hasUpdated) {
         state.hydrationDrainScheduled = false;
         return;
       }

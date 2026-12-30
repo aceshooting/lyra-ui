@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-progress-bar.js';
 import '../../lr-progress-ring.js';
@@ -149,3 +149,87 @@ for (const name of ['lr-progress-bar', 'lr-progress-ring'] as const) {
     expect(roleName(el)).to.match(/^Uploading/);
   });
 }
+
+for (const tag of ['lr-progress-bar', 'lr-progress-ring']) {
+  it(`${tag} observes nothing while it is empty and follows a label that comes later`, async () => {
+    const { observe } = MutationObserver.prototype;
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement(tag) as LyraProgressBar | LyraProgressRing;
+    let observed = 0;
+    MutationObserver.prototype.observe = function (target, options) {
+      if (target === el) observed += 1;
+      observe.call(this, target, options);
+    };
+    try {
+      host.append(el);
+      await el.updateComplete;
+    } finally {
+      MutationObserver.prototype.observe = observe;
+    }
+    expect(observed).to.equal(0);
+    const named = (name: string) => waitUntil(() => roleName(el) === name, name);
+    await named('Progress');
+    el.textContent = 'Upload';
+    await named('Upload');
+    (el.firstChild as Text).data = 'Download';
+    await named('Download');
+    const label = document.createElement('span');
+    label.slot = 'label';
+    label.innerHTML = '<b>Copy</b>';
+    el.replaceChildren(label);
+    await named('Copy');
+    label.firstElementChild!.textContent = 'Move';
+    await named('Move');
+    host.style.visibility = 'hidden';
+    label.hidden = true;
+    await named('Progress');
+    host.style.visibility = '';
+    label.hidden = false;
+    await named('Move');
+    el.replaceChildren();
+    await named('Progress');
+    el.remove();
+    host.append(el);
+    el.textContent = 'Again';
+    await named('Again');
+  });
+}
+
+it('lr-progress-ring follows a panel that renders around it after it connected', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const outer = document.createElement('div');
+  const el = document.createElement('lr-progress-ring') as LyraProgressRing;
+  el.textContent = 'Uploading';
+  outer.append(el);
+  host.append(outer);
+  const slotted = oneEvent(el.shadowRoot!, 'slotchange');
+  const root = outer.attachShadow({ mode: 'open' });
+  root.innerHTML = '<div><slot></slot></div>';
+  await Promise.all([slotted, el.updateComplete]);
+  await el.updateComplete;
+  expect(roleName(el)).to.equal('Uploading');
+  const panel = root.querySelector('div')!;
+  panel.hidden = true;
+  await waitUntil(() => roleName(el) === 'Progress', 'hidden');
+  panel.hidden = false;
+  await waitUntil(() => roleName(el) === 'Uploading', 'shown');
+});
+
+it('lr-progress-ring observes a shadow root attached to an ancestor before a plain-text replacement', async () => {
+  const outer = await fixture<HTMLDivElement>(html`<div><lr-progress-ring>Upload</lr-progress-ring></div>`);
+  const el = outer.querySelector('lr-progress-ring') as LyraProgressRing;
+  await el.updateComplete;
+  expect(roleName(el)).to.equal('Upload');
+
+  const root = outer.attachShadow({ mode: 'open' });
+  root.innerHTML = '<section><slot></slot></section>';
+  const section = root.querySelector('section')!;
+  el.replaceChildren(new Text('Upload'));
+  await el.updateComplete;
+  await Promise.resolve();
+
+  section.hidden = true;
+  await waitUntil(() => roleName(el) === 'Progress', 'hidden after late ancestor shadow root');
+  section.hidden = false;
+  await waitUntil(() => roleName(el) === 'Upload', 'shown after late ancestor shadow root');
+});

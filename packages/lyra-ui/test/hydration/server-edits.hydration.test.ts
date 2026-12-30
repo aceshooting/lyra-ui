@@ -1,5 +1,5 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
 import type { LyraVirtualList } from '../../src/components/layout/virtual-list/virtual-list.class.js';
 
 interface Host extends HTMLElement {
@@ -760,3 +760,24 @@ describe('validity after hydration over a field that a visitor had edited', () =
     expect([submits, form.checkValidity()]).to.deep.equal([0, false]);
   });
 });
+
+for (const [tag, template] of [
+  ['lr-progress-bar', html`<form><lr-progress-bar value="40"></lr-progress-bar></form>`],
+  ['lr-progress-ring', html`<form><lr-progress-ring value="40"></lr-progress-ring></form>`],
+] as [string, Template][]) {
+  it(`${tag} follows a label that was added between its connection and its hydration`, async () => {
+    const label = document.createElement('span');
+    label.textContent = 'Step 1';
+    const form = await upgradeServed(template,
+      (page) => page.querySelector(tag)!.setAttribute('defer-hydration', ''),
+      (page) => {
+        const host = page.querySelector(tag)!;
+        host.append(label);
+        setTimeout(() => host.removeAttribute('defer-hydration'), 20);
+      });
+    const name = () => form.querySelector(tag)!.shadowRoot!.querySelector('[role="progressbar"]')!.getAttribute('aria-label');
+    await waitUntil(() => name() === 'Step 1', 'the first label');
+    label.textContent = 'Step 2';
+    await waitUntil(() => name() === 'Step 2', 'the changed label');
+  });
+}

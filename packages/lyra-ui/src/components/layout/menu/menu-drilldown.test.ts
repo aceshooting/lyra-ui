@@ -1,4 +1,4 @@
-import { expect, fixture, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-menu.js';
@@ -165,6 +165,22 @@ describe('lr-menu submenu-layout="drilldown"', () => {
     await one(root, 'share').openSubmenu('first');
     one<LyraMenu>(root, 'root').submenuLayout = 'flyout';
     await waitUntil(() => focused() === 'share' && !one(root, 'share').submenuOpen, `focus is on "${focused()}"`);
+  });
+
+  it('keeps the drilldown level open when the pointer leaves and focus is outside', async () => {
+    const root = await mount(`<button id="before">Before</button>${MENU(DRILL)}`);
+    const menu = one<LyraMenu>(root, 'root');
+    const share = one(root, 'share');
+    const list = menu.shadowRoot!.querySelector('[part="list"]')!;
+    await focusByKeyboard(one(root, 'before'));
+    share.click();
+    await waitUntil(() => share.submenuOpen && shown(root) === 'email,more');
+    expect(focused()).to.equal('before');
+
+    list.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    // wait-reason: negative assertion; a flyout would close after its 300ms pointer-leave delay.
+    await aTimeout(400);
+    expect([share.submenuOpen, shown(root), focused()]).to.deep.equal([true, 'email,more', 'before']);
   });
 
   it('has a tab stop after a touch click without focus, and gives it back', async () => {

@@ -13,7 +13,10 @@ test('building the registry source keeps the tracked output available to concurr
   const before = readFileSync(outputFile, 'utf8');
   const beforeMtime = statSync(outputFile).mtimeNs;
 
-  assert.equal(typeof buildRegistrySource(), 'string');
+  const registry = buildRegistrySource();
+  // Native time inherits its map through a shared base whose name differs from the event map.
+  assert.ok(registry.includes("'lr-native-time-input': LyraInputEventMap;"));
+  assert.match(registry, /'lr-native-time-input': \{ [^}]*'lr-change-request': true/);
   assert.equal(readFileSync(outputFile, 'utf8'), before);
   assert.equal(statSync(outputFile).mtimeNs, beforeMtime);
 });

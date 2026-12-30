@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-tag.js';
 import type { LyraTag } from '../../lr-tag.js';
 
@@ -67,6 +67,96 @@ describe('lr-tag label sampling', () => {
     expect(rendered.length > 0).to.equal(true);
     expect(rendered.filter((name) => name.includes('Ghost'))).to.deep.equal([]);
     expect(removeButton(el)?.getAttribute('aria-label')).to.equal('Remove Alpha');
+  });
+});
+
+describe('lr-tag remove name after plain text changes', () => {
+  async function removable() {
+    const host = await fixture<HTMLDivElement>(html`<div><i id="tag-source">Green</i><lr-tag with-remove>Red</lr-tag></div>`);
+    const el = host.querySelector<LyraTag>('lr-tag')!;
+    const named = (name: string) => waitUntil(() => removeButton(el)?.getAttribute('aria-label') === name, name);
+    await named('Remove Red');
+    return { host, el, named };
+  }
+
+  it('reads no style and binds nothing again', async () => {
+    const { el, named } = await removable();
+    const { getComputedStyle: original } = window;
+    const { observe } = MutationObserver.prototype;
+    let work = 0;
+    window.getComputedStyle = (...args) => { work += 1; return original.apply(window, args); };
+    MutationObserver.prototype.observe = function (target, options) {
+      if (target === el) work += 1;
+      observe.call(this, target, options);
+    };
+    try {
+      for (const name of ['Blue', 'Cyan', 'Pink']) {
+        el.textContent = name;
+        await named(`Remove ${name}`);
+      }
+      (el.firstChild as Text).data = 'Gold';
+      await named('Remove Gold');
+    } finally {
+      window.getComputedStyle = original;
+      MutationObserver.prototype.observe = observe;
+    }
+    expect(work).to.equal(0);
+  });
+
+  it('still follows children, references, hidden states and ancestors that come later', async () => {
+    const { host, el, named } = await removable();
+    for (const name of ['Blue', 'Cyan']) {
+      el.textContent = name;
+      await named(`Remove ${name}`);
+    }
+    const child = document.createElement('b');
+    child.textContent = ' sky';
+    el.append(child);
+    await named('Remove Cyan sky');
+    child.hidden = true;
+    await named('Remove Cyan');
+    child.hidden = false;
+    child.setAttribute('aria-labelledby', 'tag-source');
+    await named('Remove Cyan Green');
+    host.querySelector('i')!.textContent = 'Lime';
+    await named('Remove Cyan Lime');
+    el.textContent = 'Plain';
+    await named('Remove Plain');
+    el.setAttribute('aria-hidden', 'true');
+    await named('Remove');
+    el.removeAttribute('aria-hidden');
+    await named('Remove Plain');
+    el.append(child);
+    await named('Remove Plain Lime');
+    host.style.display = 'none';
+    host.querySelector('i')!.textContent = 'Teal';
+    host.style.display = '';
+    await named('Remove Plain Teal');
+  });
+
+  for (const slot of ['end', 'unused']) {
+    it(`follows a referenced label that forwards outer text in the slot "${slot}"`, async () => {
+      const outer = await fixture<HTMLDivElement>(html`<div>One</div>`);
+      outer.attachShadow({ mode: 'open' }).innerHTML =
+        `<lr-tag with-remove><span aria-labelledby="ref"></span><span slot="${slot}" id="ref"><slot></slot></span></lr-tag>`;
+      const button = () => outer.shadowRoot!.querySelector('lr-tag')!.shadowRoot!.querySelector('[part~="remove-button"]');
+      for (const name of ['One', 'Two', 'Three']) {
+        outer.textContent = name;
+        await waitUntil(() => button()?.getAttribute('aria-label') === `Remove ${name}`, name);
+      }
+    });
+  }
+
+  it('follows text forwarded through a slot of an outer component', async () => {
+    const outer = await fixture<HTMLDivElement>(html`<div>One</div>`);
+    outer.attachShadow({ mode: 'open' }).innerHTML = '<lr-tag with-remove><slot></slot></lr-tag>';
+    const el = outer.shadowRoot!.querySelector<LyraTag>('lr-tag')!;
+    for (const name of ['One', 'Two', 'Three']) {
+      outer.textContent = name;
+      await waitUntil(() => removeButton(el)?.getAttribute('aria-label') === `Remove ${name}`, name);
+    }
+    (outer.firstChild as Text).data = 'Four';
+    await waitUntil(() => removeButton(el)?.getAttribute('aria-label') === 'Remove Four');
   });
 });
 

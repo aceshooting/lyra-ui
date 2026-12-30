@@ -48,8 +48,10 @@ export abstract class LyraProgressBase extends LyraElement {
   // Assigned nodes do not exist in Lit's server DOM, so the text is cached once the browser can sample it.
   protected cachedVisibleLabelText = '';
   private readonly labelTextObserver = new AccessibleTextController(
-    this, ['', 'label'], () => this.recomputeVisibleLabelText(),
+    this, ['', 'label'], () => this.recomputeVisibleLabelText(), [], false,
   );
+
+  private labelObserved = false;
 
   protected abstract computeVisibleLabelText(): string;
 
@@ -64,11 +66,30 @@ export abstract class LyraProgressBase extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (!this.hasUpdated && !this.hydratingRender && this.observeLabel()) {
+      this.cachedVisibleLabelText = this.computeVisibleLabelText();
+    }
     if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every((key) => LABEL_NEUTRAL_PROPERTIES.has(key)))
       this.labelTextObserver.preserveBindingForNextUpdate();
   }
 
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    this.observeLabel(); // a slot from the server has reported content that came before this update
+    this.renderRoot.addEventListener('slotchange', () => {
+      if (this.observeLabel()) this.recomputeVisibleLabelText();
+    });
+  }
+
+  /** Observes the label once there is content: most progress elements never get any. */
+  private observeLabel(): boolean {
+    if (this.labelObserved || !this.firstChild) return false;
+    this.labelTextObserver.setEnabled(true);
+    return (this.labelObserved = true);
+  }
+
   override connectedCallback(): void {
+    this.observeLabel();
     super.connectedCallback();
     if (this.hasUpdated) this.recomputeVisibleLabelText();
     else this.seedFirstRenderState(this.sampleVisibleLabelText);

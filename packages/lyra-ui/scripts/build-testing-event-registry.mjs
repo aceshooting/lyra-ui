@@ -11,10 +11,8 @@ import { isMainModule } from './is-main-module.mjs';
 // TAG is asking. Re-running `pnpm run events` never touches this file or vice versa.
 //
 // Two facts, from two different already-existing analyses, neither reimplemented here:
-//   * The TYPE side (tag -> its own `Lyra*EventMap` interface) reuses `collectEventMaps()`
-//     (`generate-event-types.mjs`) plus the manifest's `superclass` chain, for the handful of
-//     tags (chart variants, `lr-radio-button`, `lr-drawer`, ...) that inherit their event map
-//     from a base class without redeclaring it.
+//   * The TYPE side reuses sourceEventMapReferences() to follow the component's real
+//     inheritance chain, including shared base classes without a matching map name.
 //   * The RUNTIME side (which of those events are `cancelable`) reuses
 //     `eventCancelabilityFromDescription()` (`component-inventory.mjs`) against the manifest's
 //     own authored event descriptions — the same text `check-event-contracts.mjs` already
@@ -36,7 +34,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { collectEventMaps } from './generate-event-types.mjs';
+import { sourceEventMapReferences } from './check-event-contracts.mjs';
 import { eventCancelabilityFromDescription } from './component-inventory.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 
@@ -50,61 +48,10 @@ function readManifest() {
   return JSON.parse(readFileSync(manifestFile, 'utf8'));
 }
 
-// `collectEventMaps()`'s specifiers are relative to `src/`, correct for a file living directly
-// there (like `src/events.ts`). This generator's own output lives one directory deeper, under
-// `src/testing/`, so every specifier needs the same `../` prefix instead.
-function specifierFromTesting(specifier) {
-  return specifier.replace(/^\.\//, '../');
-}
-
-/**
- * tag -> the `Lyra*EventMap` interface that governs it: either the one declared directly on its
- * own class, or (for a tag whose class inherits its event map without redeclaring it) the nearest
- * ancestor's, walked through the manifest's own `superclass` chain.
- */
-function resolveTagEventMaps({ manifest, maps }) {
-  const mapByClassName = new Map(maps.map((map) => [map.name.slice(0, -'EventMap'.length), map]));
-  const superclassByClassName = new Map();
-  for (const module of manifest.modules ?? []) {
-    for (const declaration of module.declarations ?? []) {
-      if (declaration.superclass) {
-        superclassByClassName.set(declaration.name, declaration.superclass.name);
-      }
-    }
-  }
-
-  const expanded = expandManifestInheritance(manifest);
-  const tagByClassName = new Map();
-  for (const module of expanded.modules ?? []) {
-    for (const declaration of module.declarations ?? []) {
-      if (declaration.customElement && declaration.tagName) {
-        tagByClassName.set(declaration.name, declaration.tagName);
-      }
-    }
-  }
-
-  const resolved = new Map();
-  for (const [className, tag] of tagByClassName) {
-    let current = className;
-    const seen = new Set();
-    while (current && !mapByClassName.has(current)) {
-      if (seen.has(current)) {
-        current = undefined;
-        break;
-      }
-      seen.add(current);
-      current = superclassByClassName.get(current);
-    }
-    if (current) resolved.set(tag, mapByClassName.get(current));
-  }
-  return resolved;
-}
-
 /** tag -> event name -> observed `cancelable`, `lr-*` events only, from the manifest's own prose. */
 function resolveTagCancelability(manifest) {
-  const expanded = expandManifestInheritance(manifest);
   const result = new Map();
-  for (const module of expanded.modules ?? []) {
+  for (const module of manifest.modules ?? []) {
     for (const declaration of module.declarations ?? []) {
       if (!declaration.customElement || !declaration.tagName) continue;
       const events = (declaration.events ?? []).filter((event) => event.name.startsWith('lr-'));
@@ -121,24 +68,16 @@ function resolveTagCancelability(manifest) {
 }
 
 export function buildRegistrySource() {
-  const manifest = readManifest();
-  // Keep the generated registry in the source tree while the census runs. The freshness check
-  // calls this function concurrently with other source readers, so deleting the tracked output
-  // here would expose a transient ENOENT to an otherwise unrelated check. Excluding it explicitly
-  // also keeps this safe if the generated interface names change in the future.
-  const maps = collectEventMaps({ excludeFiles: [outputFile] });
-  const tagEventMaps = resolveTagEventMaps({ manifest, maps });
+  const manifest = expandManifestInheritance(readManifest());
+  const tagEventMaps = sourceEventMapReferences(manifest);
   const tagCancelability = resolveTagCancelability(manifest);
 
   const tags = [...tagEventMaps.keys()].sort(byLocale);
-  const usedMaps = [...new Set(tags.map((tag) => tagEventMaps.get(tag)))].sort(
-    (a, b) => byLocale(a.specifier, b.specifier) || byLocale(a.name, b.name),
-  );
   const importsBySpecifier = new Map();
-  for (const map of usedMaps) {
-    const specifier = specifierFromTesting(map.specifier);
-    if (!importsBySpecifier.has(specifier)) importsBySpecifier.set(specifier, []);
-    importsBySpecifier.get(specifier).push(map.name);
+  for (const { module, name } of tagEventMaps.values()) {
+    const specifier = module.replace(/^src\//, '../').replace(/\.ts$/, '.js');
+    if (!importsBySpecifier.has(specifier)) importsBySpecifier.set(specifier, new Set());
+    importsBySpecifier.get(specifier).add(name);
   }
 
   const lines = [];

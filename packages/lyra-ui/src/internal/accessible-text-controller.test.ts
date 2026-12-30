@@ -1,5 +1,6 @@
 import { nextFrame, expect } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { onlyTextChanged } from './accessibility-visibility.js';
 import { AccessibleTextController } from './accessible-text-controller.js';
 
 function controllerHost(onAdd: (controller: ReactiveController) => void): HTMLElement & ReactiveControllerHost {
@@ -465,5 +466,51 @@ it('binds once on initial mount instead of rebinding when hostUpdated attaches t
     MutationObserver.prototype.observe = origObserve;
     controller.hostDisconnected();
     host.remove();
+  }
+});
+
+it('treats an empty record list as non-text-only and rebinds composed ancestors on slotchange', async () => {
+  expect(onlyTextChanged([])).to.equal(false);
+
+  const outer = document.createElement('div');
+  const host = controllerHost(() => undefined);
+  host.textContent = 'Plain label';
+  const hostShadow = host.attachShadow({ mode: 'open' });
+  outer.append(host);
+  document.body.append(outer);
+
+  const observedTexts: string[] = [];
+  const controller = new AccessibleTextController(host, [''], () => {
+    observedTexts.push(controller.text());
+  });
+  try {
+    controller.hostConnected();
+    controller.hostUpdated();
+    expect(controller.text()).to.equal('Plain label');
+
+    const outerShadow = outer.attachShadow({ mode: 'open' });
+    outerShadow.innerHTML = '<div><slot></slot></div>';
+    const panel = outerShadow.querySelector('div')!;
+    const slotted = new Promise<void>((resolve) => {
+      hostShadow.addEventListener('slotchange', () => resolve(), { once: true });
+    });
+    hostShadow.innerHTML = '<slot></slot>';
+    await slotted;
+
+    expect(controller.text()).to.equal('Plain label');
+    observedTexts.length = 0;
+    panel.hidden = true;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(observedTexts, 'hiding the composed ancestor added before slotchange must notify').to.include('');
+    expect(controller.text()).to.equal('');
+
+    observedTexts.length = 0;
+    panel.hidden = false;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(observedTexts, 'revealing the composed ancestor must notify again').to.include('Plain label');
+    expect(controller.text()).to.equal('Plain label');
+  } finally {
+    controller.hostDisconnected();
+    outer.remove();
   }
 });

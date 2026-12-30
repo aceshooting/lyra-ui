@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { attributeOf, nodeTypeOf, parentNodeOf, shadowRootHostOf } from './safe-dom-read.js';
+import { attributeOf, childrenOf, nodeTypeOf, parentNodeOf, shadowRootHostOf } from './safe-dom-read.js';
 import {
   type AccessibleTextReferences,
   type AccessibleTextAncestors,
@@ -7,6 +7,7 @@ import {
   accessibleTextRecordsMatter,
   bindAccessibleTextObserver,
   composedAccessibilityText,
+  onlyTextChanged,
   releaseAccessibleTextReferences,
 } from './accessibility-visibility.js';
 import { assignedSlotOf } from './composed-tree.js';
@@ -24,6 +25,9 @@ export class AccessibleTextController implements ReactiveController {
   private active = false;
   private readonly references?: AccessibleTextReferences;
   private slotRoot?: ShadowRoot;
+  /** Whether `slotRoot` has reported its first assignment, which can come without a mutation. */
+  private slotAssigned = false;
+  private ancestorChain: readonly Node[] = [];
   private preserveNextBinding = false;
   private boundOnConnect = false;
   private readonly ancestors: AccessibleTextAncestors;
@@ -36,6 +40,10 @@ export class AccessibleTextController implements ReactiveController {
       (target as Element).localName === 'slot' && (target as Element).getRootNode() === this.slotRoot,
     );
     if (!slot || !this.slots.includes(slot.name)) return;
+    // Later, only text can change without child elements, and the observer reports that itself.
+    const first = !this.slotAssigned;
+    this.slotAssigned = true;
+    if (!first && event.target === slot && this.observer && !childrenOf(this.host).length && this.ancestorChainUnchanged()) return;
     this.changed();
   };
 
@@ -113,6 +121,7 @@ export class AccessibleTextController implements ReactiveController {
     this.observer?.disconnect();
     this.observer = undefined;
     this.upgrades.disconnect();
+    this.ancestorChain = [];
     releaseAccessibleTextAncestors(this.ancestors);
     if (this.references) releaseAccessibleTextReferences(this.references);
   }
@@ -151,8 +160,38 @@ export class AccessibleTextController implements ReactiveController {
   private bindObserver(): MutationRecord[] {
     const pending = this.takeAncestorRecords();
     bindAccessibleTextObserver(this.observer, this.host, this.extraAttributes, this.upgrades, this.references, this.ancestors, this.prune);
+    this.captureAncestorChain();
     this.drainedRecords = false;
     return pending;
+  }
+
+  private captureAncestorChain(): void {
+    if (!this.ancestors.enabled) {
+      this.ancestorChain = [];
+      return;
+    }
+    const chain: Node[] = [];
+    const visited = new Set<Node>();
+    let node: Node | null = assignedSlotOf(this.host) ?? parentNodeOf(this.host) ?? shadowRootHostOf(this.host);
+    while (node && !visited.has(node)) {
+      visited.add(node);
+      chain.push(node);
+      node = assignedSlotOf(node) ?? parentNodeOf(node) ?? shadowRootHostOf(node);
+    }
+    this.ancestorChain = chain;
+  }
+
+  private ancestorChainUnchanged(): boolean {
+    if (!this.ancestors.enabled) return true;
+    const chain = this.ancestorChain;
+    let index = 0;
+    let node: Node | null = assignedSlotOf(this.host) ?? parentNodeOf(this.host) ?? shadowRootHostOf(this.host);
+    while (node) {
+      if (index >= chain.length || chain[index] !== node) return false;
+      index += 1;
+      node = assignedSlotOf(node) ?? parentNodeOf(node) ?? shadowRootHostOf(node);
+    }
+    return index === chain.length;
   }
 
   /** Preserve observation for one render known not to change content or its exposure. Pending
@@ -203,6 +242,7 @@ export class AccessibleTextController implements ReactiveController {
     this.cancelVisibilityRefresh();
     this.observer?.disconnect();
     this.upgrades.disconnect();
+    this.ancestorChain = [];
     releaseAccessibleTextAncestors(this.ancestors);
     if (this.references) releaseAccessibleTextReferences(this.references);
     const Observer = this.host.ownerDocument.defaultView?.MutationObserver;
@@ -220,6 +260,7 @@ export class AccessibleTextController implements ReactiveController {
     if (this.slotRoot === root) return;
     this.slotRoot?.removeEventListener('slotchange', this.onSlotChange);
     this.slotRoot = root;
+    this.slotAssigned = false;
     root?.addEventListener('slotchange', this.onSlotChange);
   }
 
@@ -250,7 +291,9 @@ export class AccessibleTextController implements ReactiveController {
 
   private changed(records: MutationRecord[] = []): void {
     if (!this.active || !this.enabled || !this.host.isConnected) return;
-    this.bind();
+    // New text in a host without child elements leaves everything that is observed in place,
+    // provided the composed ancestor chain did not change (for example via a late shadow root).
+    if (this.drainedRecords || childrenOf(this.host).length || !onlyTextChanged(records) || !this.ancestorChainUnchanged()) this.bind();
     if (!this.active || !this.enabled || !this.host.isConnected) return;
     this.notify(records);
   }

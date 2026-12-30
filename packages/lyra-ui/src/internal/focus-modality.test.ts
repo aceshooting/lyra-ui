@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../test/wtr-mouse.js';
 import { focusAfterPointer, focusByKeyboard } from '../../test/wtr-focus.js';
@@ -310,5 +310,49 @@ describe('isKeyboardFocusEvent', () => {
     } finally {
       recorder.stop();
     }
+  });
+});
+
+describe('focusByKeyboard and focusAfterPointer scroll stability', () => {
+  const frames = async (count: number): Promise<void> => {
+    for (let index = 0; index < count; index += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
+  };
+
+  for (const [label, focus] of [
+    ['focusByKeyboard', focusByKeyboard],
+    ['focusAfterPointer', focusAfterPointer],
+  ] as const) {
+    it(`${label} lets a caller scroll away immediately after focusing a visible target in a scrollport`, async () => {
+      const port = await fixture<HTMLDivElement>(html`
+        <div style="block-size: 160px; overflow: auto;">
+          <button type="button" style="display: block; margin-block: 8px;">Top control</button>
+          <div style="block-size: 1600px;"></div>
+        </div>
+      `);
+      const target = port.querySelector<HTMLButtonElement>('button')!;
+      for (let pass = 0; pass < 10; pass += 1) {
+        port.scrollTop = 0;
+        target.blur();
+        await focus(target);
+        port.scrollTop = 800;
+        await frames(3);
+        expect(port.scrollTop, `${label} pass ${pass}: scroll position kept after focus reveal`).to.be.greaterThan(400);
+      }
+    });
+  }
+
+  it('still scrolls an off-screen target into view when focused by keyboard', async () => {
+    const port = await fixture<HTMLDivElement>(html`
+      <div style="block-size: 160px; overflow: auto;">
+        <div style="block-size: 1200px;"></div>
+        <button type="button" style="display: block;">Bottom control</button>
+      </div>
+    `);
+    const target = port.querySelector<HTMLButtonElement>('button')!;
+    expect(port.scrollTop).to.equal(0);
+    await focusByKeyboard(target);
+    await waitUntil(() => port.scrollTop > 400, 'off-screen target scrolled into view');
   });
 });

@@ -3,8 +3,9 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
+import { withCanvasFailure } from '../../../../test/theme-fixtures.js';
 import type { LyraImageEditor } from './image-editor.class.js';
-import { defaultEditorSettings, normalizeEditorPreviewEdge, renderEditorComparison, renderEditorImage } from './image-editor-pixels.js';
+import { AdjustedImage, defaultEditorSettings, editorImageGeometry, normalizeEditorPreviewEdge, renderEditorComparison, renderEditorImage } from './image-editor-pixels.js';
 import '../../lr-image-editor.js';
 
 function source(width = 12, height = 8): string {
@@ -178,6 +179,34 @@ it('requests readback on the first split and neutral draws before later color ad
   } finally {
     HTMLCanvasElement.prototype.getContext = nativeContext;
   }
+});
+
+it('repaints an adjusted preview when a working canvas cannot get a context', async () => {
+  const image = new Image();
+  image.src = source();
+  await image.decode();
+  const settings = defaultEditorSettings();
+  settings.adjustments.exposure = -100;
+  const geometry = editorImageGeometry(image.naturalWidth, image.naturalHeight, settings);
+  const stage = document.createElement('canvas');
+  stage.width = geometry.width;
+  stage.height = geometry.height;
+  const context = stage.getContext('2d', { willReadFrequently: true })!;
+  const adjusted = new AdjustedImage();
+
+  adjusted.draw(context, image, settings, geometry);
+  expect(pixel(stage, 2)).to.deep.equal([60, 25, 15, 255]);
+  context.clearRect(0, 0, stage.width, stage.height);
+  withCanvasFailure('context', () => {
+    adjusted.draw(context, image, settings, geometry);
+  });
+  expect(pixel(stage, 2)).to.deep.equal([60, 25, 15, 255]);
+
+  // A transient failure must leave the next draw free to build the cached frame.
+  context.clearRect(0, 0, stage.width, stage.height);
+  adjusted.draw(context, image, settings, geometry);
+  expect(pixel(stage, 2)).to.deep.equal([60, 25, 15, 255]);
+  adjusted.release();
 });
 
 it('keeps an existing external 2D context and its alpha settings when adjusting a preview', async () => {

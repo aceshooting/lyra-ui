@@ -16,7 +16,7 @@ import '../../lr-menu-item.js';
 import '../../lr-menu-label.js';
 import type { LyraMenu } from '../../lr-menu.js';
 import type { LyraMenuItem } from '../../lr-menu-item.js';
-import type { ContainedMenuOwner } from '../../../internal/menu-shared.js';
+import { menuItemOwner, type ContainedMenuOwner, type MenuItemOwner } from '../../../internal/menu-shared.js';
 
 const basic = () => html`
   <lr-menu label="Row actions">
@@ -396,6 +396,40 @@ it('emits only canonical cancelable lr-select with the complete item', async () 
   expect(Object.isFrozen(event.detail)).to.equal(true);
   expect(event.cancelable).to.equal(true);
   expect([canonical, menuAlias, childAlias]).to.deep.equal([1, 0, 0]);
+});
+
+it('discards an activation sent to the former menu after an item changes slots', async () => {
+  const root = await fixture<HTMLDivElement>(html`
+    <div><lr-menu id="first" label="First"></lr-menu><lr-menu id="second" label="Second"></lr-menu></div>
+  `);
+  const first = byId<LyraMenu>(root, 'first');
+  const second = byId<LyraMenu>(root, 'second');
+  const item = document.createElement('lr-menu-item') as LyraMenuItem;
+  item.textContent = 'Save';
+  const selected: string[] = [];
+  for (const menu of [first, second]) menu.addEventListener('lr-select', () => selected.push(menu.id));
+
+  // Capture the real activation bridge so a request can arrive after reassignment.
+  const owners: MenuItemOwner[] = [];
+  const assign = item[menuItemOwner];
+  item[menuItemOwner] = function (owner, expected) {
+    if (owner) owners.push(owner);
+    assign.call(this, owner, expected);
+  };
+  try {
+    first.append(item);
+    await settle(first);
+    expect(owners[0]?.ownsItem(item)).to.equal(true);
+  } finally {
+    Reflect.deleteProperty(item, menuItemOwner);
+  }
+
+  second.append(item);
+  owners[0]!.activate(item);
+  expect(selected).to.deep.equal([]);
+  await settle(first, second);
+  item.select();
+  expect(selected).to.deep.equal(['second']);
 });
 
 it('honors preventDefault on lr-select without duplicating activation', async () => {

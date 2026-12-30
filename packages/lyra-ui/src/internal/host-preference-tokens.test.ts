@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { css } from 'lit';
+import { css, type CSSResult } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { lyraTokenLayerPending } from './document-tokens.js';
 import { tag } from './prefix.js';
@@ -315,6 +315,25 @@ describe('conditional host preference-arm adoption', () => {
       await Promise.resolve();
       await Promise.resolve();
       expect(probe.shadowRoot!.querySelector('[part="label"]')?.textContent).to.equal('Probe');
+      expect(read(probe, '--lr-duration-fast')).to.equal('0.001ms');
+    } finally {
+      probe.remove();
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('restores preference tokens on first paint when a controller replaces adoptedStyleSheets during connect', async () => {
+    await setReducedMotion('reduce');
+    const probe = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+    probe.addController({
+      hostConnected() {
+        const styles = (probe.constructor as typeof HostPrefProbe).elementStyles;
+        probe.shadowRoot!.adoptedStyleSheets = styles.map((style) => (style as CSSResult).styleSheet ?? (style as CSSStyleSheet));
+      },
+    });
+    try {
+      document.body.append(probe);
+      expect(probe.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(true);
       expect(read(probe, '--lr-duration-fast')).to.equal('0.001ms');
     } finally {
       probe.remove();

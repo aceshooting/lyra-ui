@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generate, generateFrameworkTypes } from './generate-framework-types.mjs';
-import { rejectedFrameworkWrites, setterWriteTypes } from './lib/setter-write-types.mjs';
+import { setterWriteTypes } from './lib/setter-write-types.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const packageDir = path.resolve(scriptsDir, '..');
@@ -487,9 +487,8 @@ try {
       { name: 'rows', fieldName: 'same', type: { text: 'string' } },
     ],
   }] }] };
-  let elements;
   const typesWith = (writeTypesFor) => generateFrameworkTypes(manifest, { writeTypesFor }).get('src/framework-types.ts');
-  const complete = typesWith((all) => setterWriteTypes(elements = all, setterFixture));
+  const complete = typesWith((all) => setterWriteTypes(all, setterFixture));
   assert.match(complete, /keys: Sample\['keys'\] \| Iterable<string> \| null \| undefined;/);
   assert.match(complete, /schema: Sample\['schema'\] \| boolean;/);
   assert.match(complete, /rows: Sample\['rows'\] \| readonly Row\[\];/);
@@ -501,9 +500,15 @@ try {
   assert.doesNotMatch(complete, /(?:same|plain): |'rows'\?: /, 'other properties keep their type, and an attribute does not narrow a property');
   write('src/events.ts', ['export interface LyraGlobalEventMap {}']);
   write('src/framework-types.ts', [complete]);
-  assert.deepEqual(rejectedFrameworkWrites(elements, setterFixture), []);
+  const rejectedWrites = () => {
+    const rejected = [];
+    const output = typesWith((all) => setterWriteTypes(all, setterFixture, (name) => rejected.push(name)));
+    assert.equal(output, complete, 'checking committed props must not change the generated types');
+    return rejected.sort();
+  };
+  assert.deepEqual(rejectedWrites(), []);
   write('src/framework-types.ts', [typesWith()]);
-  assert.deepEqual(rejectedFrameworkWrites(elements, setterFixture).sort(),
+  assert.deepEqual(rejectedWrites(),
     ['lr-sample.keys', 'lr-sample.mode', 'lr-sample.own', 'lr-sample.rows', 'lr-sample.schema'], 'the check names each narrower property');
 } finally {
   rmSync(setterFixture, { recursive: true, force: true });

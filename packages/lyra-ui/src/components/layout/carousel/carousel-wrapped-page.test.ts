@@ -1,5 +1,6 @@
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { holdFrames } from '../../../../test/frames.js';
 import { hoverUntilMatched, resetMouse, sendWheel } from '../../../../test/wtr-mouse.js';
 import type { LyraCarousel } from './carousel.class.js';
 import '../../lr-carousel.js';
@@ -7,18 +8,39 @@ import '../../lr-carousel-item.js';
 
 const slidesOf = (el: LyraCarousel) => [...el.children] as HTMLElement[];
 const viewportOf = (el: LyraCarousel) => el.shadowRoot!.querySelector<HTMLElement>('[part~="scroll-container"]')!;
-/** Where a slide starts inside the viewport, in pages, along the reading direction. */
+/** Distance from the viewport start in CSS pixels, along the reading direction. */
+function offsetOf(el: LyraCarousel, slide: HTMLElement, view = viewportOf(el).getBoundingClientRect()): number {
+  const box = slide.getBoundingClientRect();
+  if (el.orientation === 'vertical') return box.top - view.top;
+  return getComputedStyle(viewportOf(el)).direction === 'rtl' ? view.right - box.right : box.left - view.left;
+}
+/** Where a slide starts inside the viewport, in pages. */
 function startOf(el: LyraCarousel, slide: HTMLElement): number {
   const view = viewportOf(el).getBoundingClientRect();
-  const box = slide.getBoundingClientRect();
-  if (el.orientation === 'vertical') return (box.top - view.top) / view.height;
-  return (getComputedStyle(viewportOf(el)).direction === 'rtl' ? view.right - box.right : box.left - view.left) / view.width;
+  return offsetOf(el, slide, view) / (el.orientation === 'vertical' ? view.height : view.width);
 }
 /** Waits until slide `index` starts the page and `wrapped` slides stand behind the last one. */
 async function atRest(el: LyraCarousel, index: number, wrapped: number): Promise<void> {
-  await waitUntil(() => el.currentSlide === index && Math.abs(startOf(el, slidesOf(el)[index]!)) < 0.02 &&
-    el.querySelectorAll('[data-carousel-wrapped]').length === wrapped, `slide ${index} at rest`, { timeout: 4000 });
-  await nextFrame();
+  // A smooth scroll may still be moving as it enters the alignment tolerance.
+  const aligned = () => el.currentSlide === index && Math.abs(offsetOf(el, slidesOf(el)[index]!)) <= 2 &&
+    el.querySelectorAll('[data-carousel-wrapped]').length === wrapped;
+  await waitUntil(async () => {
+    if (!aligned()) return false;
+    const viewport = viewportOf(el);
+    const { scrollLeft, scrollTop } = viewport;
+    await nextFrame();
+    return aligned() && scrollLeft === viewport.scrollLeft && scrollTop === viewport.scrollTop;
+  }, `slide ${index} at rest`, { timeout: 4000 });
+}
+/** A second native scroll can begin after scrollend and pull the page away again. */
+async function staysAligned(el: LyraCarousel, index: number): Promise<void> {
+  const active = slidesOf(el)[index]!;
+  for (let frame = 1; frame <= 5; frame++) {
+    await nextFrame();
+    expect(el.currentSlide, `slide at frame ${frame}`).to.equal(index);
+    expect(Math.abs(offsetOf(el, active)), `offset at frame ${frame}`).to.be.at.most(2);
+  }
+  expect(getComputedStyle(viewportOf(el)).scrollSnapType).to.contain('mandatory');
 }
 const link = (name: string) => html`<a href="#${name}" style="display:block;block-size:100%">${name}</a>`;
 const plain = () => html`${['A', 'B', 'C'].map(name => html`<div>${link(name)}</div>`)}`;
@@ -56,7 +78,10 @@ for (const [name, slides, dir, orientation] of [
     await atRest(el, 1, 0);
     el.loop = true;
     el.goToSlide(2, 'instant');
-    await atRest(el, 2, 1);
+    await staysAligned(el, 2);
+    expect(startOf(el, first)).to.be.closeTo(0.5, 0.02);
+    expect(first.hasAttribute('data-carousel-wrapped')).to.equal(true);
+    expect(changes).to.deep.equal([2, 0, 2, 0, 2, 0, 2, 1, 2]);
     el.remove();
     expect(first.hasAttribute('data-carousel-wrapped')).to.equal(false);
   });
@@ -83,6 +108,81 @@ it('aligns wrapped slides and arrow keys with the scroll container direction', a
   expect(startOf(el, slidesOf(el)[0]!)).to.be.closeTo(0.5, 0.02);
   viewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   expect(el.currentSlide).to.equal(1);
+});
+
+for (const [orientation, dir, input] of [
+  ['horizontal', 'rtl', 'ArrowLeft'],
+  ['vertical', 'ltr', 'swipe'],
+] as const) {
+  it(`accepts a new ${input} before the frame after returning from the last page`, async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel loop slides-per-page="2" data-lr-motion="reduce"
+      orientation=${orientation} dir=${dir} style="inline-size:400px;block-size:240px;--slide-gap:0px">${plain()}</lr-carousel>`);
+    await atRest(el, 0, 0);
+    el.goToSlide(2, 'instant');
+    await atRest(el, 2, 1);
+    const viewport = viewportOf(el);
+    const changes: number[] = [];
+    el.addEventListener('lr-slide-change', event => changes.push(event.detail.index));
+    const release = holdFrames();
+    try {
+      el.goToSlide(0, 'smooth');
+      await el.updateComplete;
+      // The first slide just moved back from the end. Snapping to its old position
+      // can start a second native scroll after the instant correction has finished.
+      expect(Math.abs(offsetOf(el, slidesOf(el)[0]!))).to.be.at.most(2);
+      expect(getComputedStyle(viewport).scrollSnapType).to.equal('none');
+      if (input === 'swipe') {
+        viewport.dispatchEvent(new Event('touchstart'));
+        expect(getComputedStyle(viewport).scrollSnapType).to.contain('mandatory');
+        viewport.scrollBy({ top: viewport.clientHeight / 2, behavior: 'instant' });
+        viewport.dispatchEvent(new Event('scrollend'));
+      } else {
+        viewport.dispatchEvent(new KeyboardEvent('keydown', { key: input, bubbles: true }));
+      }
+      expect(el.currentSlide).to.equal(1);
+      await el.updateComplete;
+    } finally {
+      release();
+    }
+    await atRest(el, 1, 0);
+    expect(getComputedStyle(viewport).scrollSnapType).to.contain('mandatory');
+    expect(changes).to.deep.equal([0, 1]);
+  });
+}
+
+it('keeps the active slide in place when copies appear or disappear without an index change', async () => {
+  const el = await fixture<LyraCarousel>(html`<lr-carousel slides-per-page="2"
+    style="inline-size:400px;block-size:240px;--slide-gap:0px">${plain()}</lr-carousel>`);
+  await atRest(el, 0, 0);
+  el.goToSlide(1, 'instant');
+  await atRest(el, 1, 0);
+  const active = slidesOf(el)[1]!;
+  for (const loop of [true, false]) {
+    el.loop = loop;
+    await el.updateComplete;
+    expect(Math.abs(offsetOf(el, active))).to.be.at.most(2);
+    await staysAligned(el, 1);
+  }
+});
+
+it('restores snapping when removed during an instant loop correction', async () => {
+  const el = await fixture<LyraCarousel>(html`<lr-carousel loop slides-per-page="2"
+    style="inline-size:400px;block-size:240px;--slide-gap:0px">${items()}</lr-carousel>`);
+  await atRest(el, 0, 0);
+  const parent = el.parentNode!;
+  const viewport = viewportOf(el);
+  const release = holdFrames();
+  try {
+    el.goToSlide(2, 'instant');
+    await el.updateComplete;
+    el.remove();
+    parent.appendChild(el);
+    expect(getComputedStyle(viewport).scrollSnapType).to.contain('mandatory');
+  } finally {
+    release();
+  }
+  await atRest(el, 2, 1);
+  expect(getComputedStyle(viewport).scrollSnapType).to.contain('mandatory');
 });
 
 /** The part of the viewport that slides or visible copies cover, 0 to 1. */
@@ -148,7 +248,9 @@ for (const [count, perPage] of [[3, 2], [5, 3]] as const) {
       await atRest(el, last, perPage - 1);
       await scroll(1);
       // Without copies the track ends here, so the page stays as it is.
-      await atRest(el, copied ? 0 : last, copied ? 0 : perPage - 1);
+      const expected = copied ? 0 : last;
+      await atRest(el, expected, copied ? 0 : perPage - 1);
+      await staysAligned(el, expected);
       expect(covered(el)).to.be.closeTo(1, 0.02);
     });
   }

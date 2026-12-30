@@ -765,6 +765,30 @@ describe('<lr-tree-select> value in multiple mode', () => {
     expect(submitted(form)).to.deep.equal(['ds', 'ops-it']);
   });
 
+  it('preserves pristine and dirty selections when narrowing to one value', async () => {
+    const { form, el } = await mount(html`<lr-tree-select name="scopes" label="Scope" .defaultValue=${['ds', 'ops-it']} .nodes=${SAMPLE_NODES}></lr-tree-select>`);
+    await el.updateComplete;
+    expect(el.values).to.deep.equal(['ds']);
+    el.setAttribute('value', 'eng-be');
+    expect(submitted(form)).to.deep.equal(['eng-be']);
+
+    el.multiple = true;
+    el.defaultValue = ['ds', 'ops-it'];
+    form.reset();
+    el.multiple = false;
+    expect(submitted(form)).to.deep.equal(['ds']);
+    el.defaultValue = 'ops-fin';
+    expect(el.value).to.equal('ops-fin');
+
+    el.multiple = true;
+    el.value = ['ds', 'ops-it'];
+    el.multiple = false;
+    el.setAttribute('value', 'eng-be');
+    expect(submitted(form)).to.deep.equal(['ds']);
+    form.reset();
+    expect(submitted(form)).to.deep.equal(['eng-be']);
+  });
+
   it('keeps a string in single mode, also after an array was assigned', async () => {
     const { form, el } = await mount(html`<lr-tree-select name="scopes" label="Scope" value="eng-be" .nodes=${SAMPLE_NODES}></lr-tree-select>`);
     expect([el.value, el.defaultValue]).to.deep.equal(['eng-be', 'eng-be']);

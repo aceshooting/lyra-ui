@@ -28,6 +28,7 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { SlottedOverlayController } from '../../../internal/slotted-overlay-controller.js';
@@ -371,6 +372,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   private manualPending = false;
   private lastFocusedSlide?: HTMLElement;
   private readonly passiveTakeOver = { handleEvent: () => this.takeOverViewport(), passive: true };
+  private snapFrame?: OwnedFrame;
 
   constructor() {
     super();
@@ -441,6 +443,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.cancelDrag(false);
     this.stopAutoplay();
     this.cancelScrollSettle();
+    this.restoreSnapping();
     this.releaseClickSuppression?.();
     this.releaseClickSuppression = undefined;
     this.pointerInteracting = false;
@@ -522,6 +525,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.slideSlot) {
+      // Rendering can already shrink the track by removing the wrapped translation.
+      if (changed.has('loop') && this.hasAlignedOnce && this.viewport) this.deferSnapping(this.viewport, true);
       const normalized = this.normalizedIndex();
       if (this.currentSlide !== normalized) {
         // A bare `currentSlide` write is clamped silently (no event on a direct set, matching
@@ -591,6 +596,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const adoptingScroll =
       this.adoptingScrolledIndex !== undefined &&
       this.currentSlide === this.adoptingScrolledIndex &&
+      !changed.has('loop') &&
       !changed.has('slidesPerPage') &&
       !changed.has('orientation');
     if (this.loop) this.placeWrappedSlides(false);
@@ -598,11 +604,13 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       !wasDragging &&
       !adoptingScroll &&
       (changed.has('currentSlide') ||
+        changed.has('loop') ||
         changed.has('slidesPerPage') ||
         changed.has('orientation') ||
         !this.hasAlignedOnce)
     ) {
-      this.alignToActiveSlide();
+      // Adding or removing copies moves the origin even if the index stayed the same.
+      this.alignToActiveSlide(changed.has('loop') ? 'instant' : 'smooth');
     }
     if (this.loop && !this.alignTarget) this.placeWrappedSlides(true);
     // Until the slot reports its slides the page is one slide wide, including the loop copies.
@@ -1077,6 +1085,28 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     if (outermost) viewport.removeAttribute('data-placing');
   }
 
+  /** Do not let the browser follow the old snap target after an instant correction. */
+  private deferSnapping(viewport: HTMLElement, trackChanged = false): void {
+    const frame = this.snapFrame ??= new OwnedFrame(this);
+    if (frame.pending && !trackChanged) return;
+    const restore = () => viewport.removeAttribute('data-placing');
+    if (trackChanged) {
+      // Changing loop mode can clamp the old position as well as move the slides.
+      // The first callback can precede paint. Keep the new range and position
+      // free of the old snap target for two paints, even across a scrollend.
+      frame.schedule(() => frame.schedule(() => frame.schedule(restore)));
+    } else {
+      frame.schedule(restore);
+    }
+    if (frame.pending) viewport.setAttribute('data-placing', '');
+  }
+
+  private restoreSnapping(): void {
+    if (!this.snapFrame?.pending) return;
+    this.snapFrame.cancel();
+    this.viewport?.removeAttribute('data-placing');
+  }
+
   /** Emits once every slide has its new state, so that a listener can focus or read the new slide.
    *  Applying the states can move focus, and a listener of that can already have moved on. */
   private announceSlideChange(index: number, slide: HTMLElement): void {
@@ -1298,7 +1328,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     return nearest;
   }
 
-  private alignToActiveSlide(): void {
+  private alignToActiveSlide(fallback: ScrollBehavior = 'smooth'): void {
     const viewport = this.viewport;
     const targetIndex = this.normalizedIndex();
     const realSlide = this.slideElements()[targetIndex];
@@ -1319,7 +1349,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.alignTarget = target;
     this.alignMissedAt = undefined;
     const behavior = this.motionAwareScrollBehavior(
-      requestedBehavior ?? 'smooth',
+      requestedBehavior ?? fallback,
       true
     );
     if (target === realSlide) this.scrollToRealSlide(viewport, realSlide, behavior);
@@ -1333,11 +1363,10 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const wrapped = this.wrappedCount();
     const copied = this.hasCopies(wrapped);
     const instant = behavior === 'instant';
-    this.withoutSnapping(instant && wrapped > 0, () => {
-      if (!copied) this.placeWrappedSlides(true);
-      this.scrollByAxis(viewport, this.axisOffsetOf(slide, viewport), behavior);
-      if (copied && instant) this.placeWrappedSlides(true);
-    });
+    if (instant && this.loop) this.deferSnapping(viewport);
+    if (!copied) this.placeWrappedSlides(true);
+    this.scrollByAxis(viewport, this.axisOffsetOf(slide, viewport), behavior);
+    if (copied && instant) this.placeWrappedSlides(true);
   }
 
   private motionAwareScrollBehavior(
@@ -1381,6 +1410,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   }
 
   private takeOverViewport(): void {
+    this.restoreSnapping();
     this.clearAlignment();
     this.placeWrappedSlides(false);
   }

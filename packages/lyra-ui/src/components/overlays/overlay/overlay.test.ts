@@ -197,6 +197,8 @@ it('shows a tooltip after focus and describes the trigger', async () => {
   } else {
     expect(trigger.hasAttribute('aria-describedby')).to.be.true;
   }
+  // Contrast holds for the settled surface, not part-way through its fade-in.
+  el.shadowRoot!.querySelector('[part~="popup"]')!.getAnimations().forEach((animation) => animation.finish());
   await expect(el).to.be.accessible();
 });
 

@@ -365,7 +365,8 @@ describe('withRemove', () => {
     }
   });
 
-  it('matches the SSR remove label on first hydration, then preserves the action while adding context', async () => {
+  for (const [content, label] of [['plain text', (text: string) => text], ['an element', (text: string) => `<strong>${text}</strong>`]] as const)
+  it(`matches the SSR remove label on first hydration, then preserves the action while adding context from ${content}`, async () => {
     const container = (await fixture(html`<div></div>`)) as HTMLDivElement;
     const el = document.createElement('lr-tag') as LyraTag;
     el.setAttribute('with-remove', '');
@@ -373,7 +374,7 @@ describe('withRemove', () => {
     // gate covers real declarative-shadow-DOM node claiming; this focused fixture proves the
     // component's first/second-update state contract without globally installing hydration hooks.
     el.attachShadow({ mode: 'open' });
-    el.innerHTML = '<strong>Alpha</strong>';
+    el.innerHTML = label('Alpha');
     container.append(el);
 
     await el.updateComplete;
@@ -385,7 +386,7 @@ describe('withRemove', () => {
     expect(removeButton(el)?.getAttribute('aria-label')).to.equal('Remove Alpha');
 
     el.remove();
-    el.innerHTML = '<strong>Beta</strong>';
+    el.innerHTML = label('Beta');
     container.append(el);
     await el.updateComplete;
     expect(removeButton(el) === hydrationAction).to.be.true;

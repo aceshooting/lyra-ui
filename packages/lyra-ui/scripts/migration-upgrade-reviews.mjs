@@ -3,7 +3,7 @@
 // edited, on an element that the source proves.
 import { camelCase, kebabCase, moduleSpecifierContext, openingTagBraceGroups, parseNamedModuleBindings, parseTagAttributes, regexEscape, renamedBinding } from './migration-analysis.mjs';
 import { closingBracket } from './migration-lexer.mjs';
-import { TAG_API_CALL_BEFORE, bindsMember, markupMemberBinding, provenTag, receiverBefore, receiverElement } from './migration-rename-scan.mjs';
+import { TAG_API_CALL_BEFORE, bindsMember, markupMemberBinding, mayBindMember, provenTag, receiverBefore, receiverElement } from './migration-rename-scan.mjs';
 import { argumentRanges, assertsType, objectKeyOffsets, objectKeys } from './migration-static-values.mjs';
 
 const PACKAGE = '@aceshooting/lyra-ui';
@@ -91,11 +91,21 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
       review(start, tag, name, `Use ${target} instead of ${name} on ${tag}. ${reason} Not changed: ${kept}.`, target);
     };
     const proven = (offset) => (provenTag(text, offset, inComment, inLiteral) === tag ? {} : 'the element is not selected here, or its variable is also used in another way in this file');
+    const spread = (offset) => warn(offset, {
+      tag, member: tag, code: 'DYNAMIC_VALUE_REVIEW', target: null,
+      message: `This binding on ${tag} may set ${[...attributes.keys()].join(', ')}. Check the names where the values are defined.`,
+    });
     for (const token of openingTokens) {
       if (token.tag.toLowerCase() !== tag) continue;
       const own = parseTagAttributes(text, token);
-      const shorthands = openingTagBraceGroups(text, token).map((group) => group.body);
+      const groups = openingTagBraceGroups(text, token);
+      const shorthands = groups.map((group) => group.body);
+      for (const { start, body } of groups) {
+        if (/^[A-Za-z_$][\w$]*$/.test(body)) changed(text.indexOf(body, start + 1), body, 'expand the shorthand to keep the original variable');
+        else spread(start);
+      }
       for (const attribute of own) {
+        if (mayBindMember(attribute.rawName)) spread(attribute.nameStart);
         const binding = markupMemberBinding(attribute);
         if (!binding) continue;
         const start = attribute.nameStart + binding.offset;
@@ -118,7 +128,7 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
       const end = match.index + match[0].length;
       if (!inComment(match.index) && !inLiteral(match.index)) changed(end - 1 - match[2].length, match[2], assertsType(text, end) ? 'a type assertion belongs to this name' : proven(match.index + 1));
     }
-    for (const match of text.matchAll(/\.\s*(hideHistory|hideUsage|showMetrics|readOnly)\b/g)) {
+    for (const match of text.matchAll(/\.\s*(hideHistory|hideUsage|showMetrics|readOnly)(?![$\\\p{ID_Continue}\u200C\u200D])/gu)) {
       if (inComment(match.index) || inLiteral(match.index)) continue;
       const edit = proven(match.index + 1);
       // `readOnly` is also a member of every native text field.

@@ -4,9 +4,58 @@ import '../../lr-virtual-list.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { JumpScroll } from './virtual-list-jump-scroll.js';
+import { OwnScrollWatch } from './virtual-list-own-scroll.js';
+import { VirtualListScroll } from './virtual-list-scroll.js';
 
 beforeEach(async () => { await setReducedMotion('no-preference'); });
 afterEach(async () => { await setReducedMotion('no-preference'); });
+
+it('leaves the scroller alone when the reader takes over before the jump is stopped', async () => {
+  const scroller = await fixture<HTMLElement>(html`
+    <div style="height:100px;overflow:auto"><div style="height:600px"></div></div>
+  `);
+  const geometry = new VirtualListScroll({ scrollContainer: scroller }, () => undefined, () => 600);
+  const own = new OwnScrollWatch(geometry, () => undefined);
+  const noop = () => undefined;
+  const jump = new JumpScroll(scroller, geometry, own, {
+    pending: noop,
+    render: noop,
+    moveTo: noop,
+    syncMetrics: noop,
+    applyMeasurements: noop,
+    resumeMeasurements: noop,
+    correct: noop,
+    end: noop,
+    lateStepDone: noop,
+    endReplaced: noop,
+  });
+
+  // Record native writes without involving the browser's smooth-scroll animation.
+  const scrollTo = scroller.scrollTo;
+  const positions: number[] = [];
+  scroller.scrollTo = (options?: ScrollToOptions | number) => {
+    if (typeof options === 'object' && options.top !== undefined) positions.push(options.top);
+  };
+  try {
+    geometry.sentTo = 300;
+    jump.sent(3, true);
+    expect(own.onItsWay).to.equal(true);
+    jump.stop();
+    expect(positions).to.deep.equal([1, 0]);
+
+    positions.length = 0;
+    geometry.sentTo = 300;
+    jump.sent(3, true);
+    expect(own.onItsWay).to.equal(true);
+    jump.yield();
+    jump.stop();
+    expect(positions).to.deep.equal([]);
+  } finally {
+    jump.cancelWait();
+    scroller.scrollTo = scrollTo;
+  }
+});
 
 const COUNT = 400;
 const VIEW = 200;

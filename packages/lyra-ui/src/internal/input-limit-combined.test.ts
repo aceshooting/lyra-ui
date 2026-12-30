@@ -3,6 +3,7 @@ import { captureKeyedWarnings, expectDevWarning } from '../../test/expected-dev-
 import { collectionTruncationWarningKey } from './collection-snapshot.js';
 import '../components/lr-sequence-strip.js';
 import '../components/lr-graph-query-builder.js';
+import '../components/lr-condition-builder.js';
 import '../components/lr-prompt-studio.js';
 import '../components/lr-lite-chart.js';
 import '../components/lr-context-inspector.js';
@@ -51,6 +52,18 @@ describe('notices when more than one limit or input is involved', () => {
     const types = [...repeated(500, ''), 'tail'];
     const el = await mount('lr-graph-query-builder', { value: { nodeTypes: types, relationshipTypes: [...types] } });
     expect(notes(el)).to.deep.equal(['Only the first 500 items are shown.']);
+  });
+
+  it('reports cut options used by a preserved condition outside the offered operators', async () => {
+    const options = [...Array.from({ length: 500 }, (_, i) => ({ value: i % 2 ? 'a' : 'b' })), { value: 'tail' }];
+    const el = await mount('lr-condition-builder', {
+      fields: [{ name: 'city', type: 'string', operators: ['eq'], options }],
+    });
+    expect(notes(el)).to.deep.equal([]);
+    el['value'] = { combinator: 'and', conditions: [{ id: 'c', field: 'city', operator: 'in', value: ['a'] }] };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('lr-combobox[part="value"] > lr-option').length).to.equal(2);
+    expect(notes(el)).to.deep.equal(['Only the first 2 items are shown.']);
   });
 
   it('keeps one copy of the message when two prompt lists have the same localized notice', async () => {

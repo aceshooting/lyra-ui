@@ -3,6 +3,7 @@ import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import {
   AnnouncementSinkController,
+  type AnnouncementPoliteness,
 } from '../../../internal/announcer.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { closeIcon } from '../../../internal/icons.js';
@@ -261,6 +262,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   /** Set by the first arming, whether or not that mount announced: the opt-in is read once. */
   private initialMountSettled = false;
+  private announcementGeneration = 0;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private readonly contentAnnouncements = new SlottedAnnouncementController(this, {
     feeds: node => this.isAnnouncementSlotNode(node),
@@ -269,7 +271,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     seedText: controller => this.announce
       ? this.announcementText(controller)
       : this.seedAnnouncementText(controller),
-    announce: text => this.announcements.announce(text, this.effectiveContextualVariant === 'danger' ? 'assertive' : 'polite'),
+    announce: text => this.queueAnnouncement(text),
     canAnnounce: () => this.open && this.ownerDocument.defaultView !== null,
     waitForFrame: true,
     armed: controller => {
@@ -278,6 +280,58 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
       if (this.announce && this.open) controller.announceCurrent(true);
     },
   });
+
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (args[0] === 'open' && !this.open) this.announcementGeneration += 1;
+    super.requestUpdate(...args);
+  }
+
+  override disconnectedCallback(): void {
+    this.announcementGeneration += 1;
+    super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    this.announcementGeneration += 1;
+    super.adoptedCallback();
+  }
+
+  private announcementPoliteness(): AnnouncementPoliteness {
+    return this.effectiveContextualVariant === 'danger' ? 'assertive' : 'polite';
+  }
+
+  private queueAnnouncement(text: string): void {
+    const generation = ++this.announcementGeneration;
+    if (!text) return;
+    const politeness = this.announcementPoliteness();
+    const heading = this.normalizedText(this.heading);
+    const hostAriaLabel = this.normalizedText(this.hostAriaLabel);
+    const sameContext = (): boolean =>
+      this.normalizedText(this.heading) === heading &&
+      this.normalizedText(this.hostAriaLabel) === hostAriaLabel;
+    const live = (): boolean =>
+      generation === this.announcementGeneration &&
+      this.open &&
+      this.isConnected;
+    const stillMatches = (): boolean =>
+      live() && (sameContext() || this.announcementText(this.contentAnnouncements) === text);
+    this.announcements.announceBatched(
+      text,
+      politeness,
+      (accepted) => {
+        if (accepted || generation !== this.announcementGeneration) return;
+        if (stillMatches() && this.announcementPoliteness() !== politeness) {
+          this.queueAnnouncement(text);
+        } else if (!this.open || !this.isConnected || !sameContext()) {
+          this.contentAnnouncements.forgetLastText(text);
+        }
+      },
+      () => {
+        this.contentAnnouncements.flushPending();
+        return stillMatches() && this.announcementPoliteness() === politeness;
+      },
+    );
+  }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
@@ -399,7 +453,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
    * attribute wins; otherwise the nearest composed semantic ancestor wins, with brand as the
    * standalone fallback. This remains live across moves, adoption, and reconnects. */
   private get effectiveContextualVariant(): LyraVariant {
-    if (this.hasAttribute('variant')) return effectiveSemanticVariant(this.variant);
+    if (this.hasAttribute('variant') || this._variant !== 'brand') return effectiveSemanticVariant(this.variant);
     let ancestor = composedParentElement(this);
     while (ancestor) {
       const candidate = ancestor.getAttribute('variant');

@@ -98,8 +98,9 @@ On `lr-dialog`, `lr-drawer` and `lr-sheet`, `'keyboard'` is now `'escape'` and `
 `hide()` and `open = false` ask too, with the reason `'api'`, or the text that you pass to `close()`. The check above lets
 these pass, unless you call `close()` with one of its four names.
 
-On the three tool dialogs only the name changes: read `detail.reason` where you read `detail.source`. `LyraSheetCloseSource`
-now accepts any text, so give a table of reasons a fallback.
+On the three tool dialogs, move the listener to `lr-close-request` and read `detail.reason` in place of
+`detail.source`. Their dismissal reason values are the same as in v38. `LyraSheetCloseSource` now accepts any text,
+so give a table of sheet reasons a fallback.
 
 `preventDefault()` on `lr-hide` no longer keeps a dialog, drawer, lightbox, sheet, alert or toast item
 (`lr-toast-item`) open. The detail of
@@ -252,11 +253,16 @@ send the number minus 1 to a back end that counts from 0. On `lr-data-grid`, `pa
 // lr-data-grid: getState() writes formatVersion since 39, so a state without it was saved by v38.
 const old = saved.formatVersion === undefined && saved.page !== undefined;
 grid.setState(old ? { ...saved, page: saved.page + 1 } : saved);
+```
 
-// Providers of lr-graph, lr-thread-list, lr-knowledge-base and similar elements. Before:
-query: ({ page, pageSize }) => load(page * pageSize, pageSize);
-// After: `page` is gone and reading it throws
-query: ({ pageNumber, pageSize }) => load((pageNumber - 1) * pageSize, pageSize);
+In a provider's `query` callback, replace `page * pageSize` with `(pageNumber - 1) * pageSize`. Reading the old
+`page` request field throws. This example uses your existing `Row`, `Query` and `load(offset, limit)`.
+
+```ts
+import type { LyraPageSource } from '@aceshooting/lyra-ui/data-sources.js';
+
+const query: LyraPageSource<Row, Query>['query'] = ({ pageNumber, pageSize }) =>
+  load((pageNumber - 1) * pageSize, pageSize);
 ```
 
 This applies to `lr-document-library`, `lr-eval-dataset`, `lr-eval-result`, `lr-flow-canvas`, `lr-graph`,
@@ -414,6 +420,10 @@ const panel = dialog.shadowRoot?.querySelector('[part~="panel"]');
     void dropdown.show();
   });
   ```
+
+- **`lr-tab-group`** moves focus from the tab strip directly to the first tabbable control in the shown panel.
+  The panel itself is a tab stop when it has no tabbable control. In a keyboard test of a panel with controls,
+  expect the first control after one Tab from the tab strip.
 
 - **Scrollable regions** get their `tabindex`, `role` and scroll edges up to one frame after `updateComplete`. Let tests wait
   for the attribute itself.
@@ -651,10 +661,13 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`getOutline()` of `lr-pdf-viewer`** gives an empty list for an outline that cannot be read, where it rejected before.
   Show your fallback for an empty list too.
 - **`lr-spreadsheet-viewer`** shows its load error for `.xls` files that hold SYLK, DIF, RTF or dBASE data.
-- **Cell references in `lr-spreadsheet-viewer`** now count as in the workbook when a file is loaded from `src`: `B6` is the
-  workbook's B6. Before, they counted from the first used cell. If you moved stored `cell-range` anchors to match a sheet
-  that does not start at A1, store the workbook's own reference: for a table at C5, `A1` becomes `C5`. References into `workbook` and
-  `dataSource` input still count from their first row.
+- **Cell references in `lr-spreadsheet-viewer`** now use workbook coordinates when a file is loaded from `src`.
+  Convert relative v38 references in `anchor`, `highlights` and `scrollToAnchor()` calls for sheets whose used range
+  starts away from A1. For a table starting at C5, a v38 range of `A1:B2` becomes `C5:D6`. With `workbook` and
+  `dataSource` input, A1 is still the first supplied cell.
+- **`scrollToAnchor()` of `lr-csv-viewer`, `lr-dataset-viewer` and `lr-spreadsheet-viewer`** returns `false` for
+  a pending jump if you replace its document. Assign the new file or data before calling `scrollToAnchor()` for it.
+  A jump requested on an empty viewer can still wait for its first document.
 - **`lr-email-viewer`**: `detail.blob.type` in `lr-attachment-open` is `application/octet-stream` for everything except raster
   images, audio and video. To choose a viewer or a file type, read `detail.attachment.mimeType`.
 - **`lr-ebook-viewer`** shows the SVG pictures of a book from `data:` addresses. If your page has a Content Security
@@ -708,8 +721,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   If a field named `a.b` stands beside a field `b` inside `a`, `errors['a.b']` belongs to the first and
   `errors['["a","b"]']` to the second.
 - **`lr-number-input`, `lr-native-time-input` and `lr-recurrence-input`** ignore `type` and do not reflect it.
-  Select them by tag name in CSS. All three lost password reveal, with its icon slots and parts: use
-  `lr-input type="password"`. `lr-number-input` keeps `keypad` and `noSpinButtons`, but lost `keypadCommit`, `mask`, `formatValue`
+  Select them by tag name in CSS. For password reveal, use `<lr-input type="password" password-toggle>`.
+  The `show-password-icon` and `hide-password-icon` slots and the `password-toggle` and `password-toggle-button` parts
+  now belong to that input alone. `lr-number-input` keeps `keypad` and `noSpinButtons`, but lost `keypadCommit`, `mask`, `formatValue`
   and `parseValue`. `lr-recurrence-input` lost its keypad, mask and format members, `no-spin-buttons` (`without-spin-buttons` stays) and
   `--lr-keypad-key-min-size`: drop that property from its typed theme map, keep it for `lr-input` and `lr-number-input`.
   `instanceof LyraInput` is false for it and for `lr-number-input`, and `LyraNumberInput.validators` has the type
@@ -1015,7 +1029,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`@aceshooting/lyra-docs`**: `<lr-docx-editor>` uses `readonly`; `read-only` still works, but a selector must name
   the new attribute. Links other than HTTP(S), `mailto:` and places in the document are inactive, and so are those
   with a user name or password: give relative links their full address. An edit made after `lr-before-open` refuses the
-  new document with the code `stale-revision`: call `open()` again. Removing the attribute `file-actions` brings
+  new document with the code `stale-revision`: call `open()` again. Unsaved content on a page that still looks
+  blank can now trigger `lr-before-open` or the discard prompt. If a replacement is refused, handle the refusal even
+  when the page looks empty. Removing the attribute `file-actions` brings
   back New, Open and Save; to hide them, write `file-actions=""`. Replace compressed SVG pictures (`.svgz`) with plain
   ones. An SVG file that breaks the rules now stops the document from opening, even if nothing shows it.
   Percentage-stacked, multi-kind, over-64-series and over-2,000-point charts now stay as placeholders. Pasted or dropped

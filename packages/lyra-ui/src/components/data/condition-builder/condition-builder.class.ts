@@ -34,6 +34,7 @@ import {
   countTreeConditions,
   countTreeGroups,
   defaultOperatorsForType,
+  exceedsConditionLimit,
   findConditionParentGroupId,
   findGroupDepth,
   findGroupParentGroupId,
@@ -42,14 +43,17 @@ import {
   hasGroupById,
   isMultiOperator,
   isUnaryOperator,
+  limitsForFields,
   normalizeConditionBuilderValue,
   normalizeFields,
   removeConditionFromTree,
   removeGroupFromTree,
   updateConditionInTree,
   updateTreeCombinator,
+  usesOptions,
   walkTreeConditions,
   type ConditionBuilderCombinator,
+  type ConditionBuilderCuts,
   type ConditionBuilderCondition,
   type ConditionBuilderField,
   type ConditionBuilderFieldType,
@@ -84,6 +88,9 @@ export type {
 function selectValue(el: LyraSelect): string {
   return Array.isArray(el.value) ? (el.value[0] ?? '') : el.value;
 }
+
+// An internal request to reconsider the current snapshot, distinct from a new value.
+const reapplyLimits = Symbol('reapply limits');
 
 export interface LyraConditionBuilderEventMap {
   /** Fired whenever `value` changes as a result of user interaction (picking a field/operator,
@@ -171,7 +178,7 @@ export interface LyraConditionBuilderEventMap {
  * @csspart group-header - Header row of a nested group containing its combinator and remove control.
  * @csspart add-group-button - The "Add group" `lr-button`, rendered while below `maxDepth`.
  * @csspart remove-group-button - A nested group's remove `lr-icon-button`.
- * @csspart limit - The localized row-count note shown while `maxConditions` (200 when unset) or the limit of 50 groups is reached, or the notice that `fields` or the options of a field were cut at their limit.
+ * @csspart limit - The localized row-count note shown while `maxConditions` (200 when unset) or the limit of 50 groups is reached, or a notice that fields, operators, options or lists in the query were cut at their limit.
  * @csspart empty - The message shown when there are no fields, or no conditions yet.
  * @status stable
  * @since 9.0.0
@@ -250,19 +257,23 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   };
 
   private readonly fieldsSnapshot = new SnapshotProperty(EMPTY_FIELDS, normalizeFields);
-  private readonly valueSnapshot = new SnapshotProperty(EMPTY_VALUE, input =>
-    normalizeConditionBuilderValue(input, this.conditionLimit, this.fixedCombinator, this._maxDepth));
+  private readonly valueCuts: ConditionBuilderCuts = { lists: new WeakMap(), omittedGroups: new WeakMap() };
+  private readonly valueSnapshot = new SnapshotProperty(EMPTY_VALUE, (input, cut) => {
+    const carryCuts = input === reapplyLimits;
+    const source = carryCuts ? this.assignedValue ?? this._value : input;
+    return normalizeConditionBuilderValue(source, this.conditionLimit, this.fixedCombinator, this._maxDepth, {
+      cut, cuts: this.valueCuts, carryCuts,
+    });
+  });
   private _fixedCombinator?: ConditionBuilderCombinator;
   private _maxConditions?: number;
   private _maxDepth: number = DEFAULT_MAX_DEPTH;
-  /** The value assigned since the last update, before the limits below. Bindings of one template arrive
-   *  one after another, so a limit bound after `value` applies to this copy, not to an already cut one. */
+  /** Bounded copy of the input until all bindings in this update have arrived. */
   private assignedValue?: ConditionBuilderValue;
 
   /** Applies changed limits to the value assigned in this turn, or to the current one. */
   private applyLimits(): void {
-    this.valueSnapshot.assign(this, 'value', normalizeConditionBuilderValue(
-      this.assignedValue ?? this._value, this.conditionLimit, this._fixedCombinator, this._maxDepth));
+    this.valueSnapshot.assign(this, 'value', reapplyLimits);
   }
 
   /** Fixes the query combinator to `and` or `or` and hides the combinator control. A change forgets
@@ -289,7 +300,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this._maxConditions = next;
     if (next !== previous) {
       this.valueSnapshot.forgetSource();
-      if (this.assignedValue || countTreeConditions(this._value) > this.conditionLimit) this.applyLimits();
+      const limit = this.assignedValue ? Math.min(previous ?? MAX_CONDITIONS, this.conditionLimit) : this.conditionLimit;
+      const reconsiderCut = this.valueSnapshot.cutAt && this.conditionLimit < (previous ?? MAX_CONDITIONS);
+      if (reconsiderCut || exceedsConditionLimit(this.assignedValue ?? this._value, limit, this._maxDepth)) this.applyLimits();
     }
     this.requestUpdate('maxConditions', previous);
   }
@@ -304,7 +317,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this._maxDepth = next;
     if (next !== previous) {
       this.valueSnapshot.forgetSource();
-      if (this.assignedValue || groupTreeExceedsDepth(this._value, next)) this.applyLimits();
+      const depth = this.assignedValue ? Math.min(previous, next) : next;
+      const reconsiderCut = this.valueSnapshot.cutAt && next < previous;
+      if (reconsiderCut || groupTreeExceedsDepth(this.assignedValue ?? this._value, depth, this.valueCuts)) this.applyLimits();
     }
     this.requestUpdate('maxDepth', previous);
   }
@@ -359,11 +374,11 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   }
   set value(next: ConditionBuilderValue) {
     if (!this.valueSnapshot.assign(this, 'value', next)) return;
-    const whole = normalizeConditionBuilderValue(next, MAX_CONDITIONS, undefined, MAX_ALLOWED_DEPTH);
-    // Kept only when a limit took something away, so other values keep their identity.
-    this.assignedValue = this._fixedCombinator !== undefined ||
-      countTreeConditions(whole) !== countTreeConditions(this._value) ||
-      countTreeGroups(whole) !== countTreeGroups(this._value) ? whole : undefined;
+    const published = this._value;
+    const whole = normalizeConditionBuilderValue(next, MAX_CONDITIONS, undefined, MAX_ALLOWED_DEPTH, {
+      keepSlots: true, cuts: this.valueCuts,
+    });
+    if (published === this._value) this.assignedValue = whole;
   }
 
   /** Disables every editing control and blocks add, remove and edit actions. Reflects to the `disabled` attribute. */
@@ -1080,8 +1095,12 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const validationIssues = this.validationIssues;
     const issueById = new Map(validationIssues.map((issue) => [issue.conditionId, issue.code]));
     const indexById = new Map<string, number>();
+    const fieldLimits = limitsForFields(this._fields);
+    const counts = new Set(fieldLimits?.offered);
     const totalConditions = walkTreeConditions(value, (condition, index) => {
       indexById.set(condition.id, index);
+      const cut = fieldLimits?.conditional.get(condition.field);
+      if (cut && usesOptions(cut.type, condition.operator)) counts.add(cut.count);
     });
     const totalGroups = countTreeGroups(value);
     const rootGroups = value.groups ?? [];
@@ -1144,8 +1163,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                     `
                   : nothing}
               </div>
-              ${limit ? html`<p part="limit" role="note">${limit}</p>` : nothing}
-              ${renderItemLimit(this, this.fieldsSnapshot.cutAt)}
+              ${renderItemLimit(this, limit, this.fieldsSnapshot.cutAt, ...counts, this.valueSnapshot.cutAt)}
             `}
       </div>
     `;

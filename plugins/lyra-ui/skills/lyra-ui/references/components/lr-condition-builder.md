@@ -51,7 +51,7 @@ from `0` to `6`; `0` is the default for flat conditions and omits nested `groups
 normalization — set `max-depth="3"` or another positive depth up to `6` to opt into nested
 groups).
 Structured inputs are bounded (200 fields, 200 total conditions across root and groups, 50 nested
-groups, 500 options per field, 256 characters per string), malformed records and blank field
+groups, 500 operators and 500 options per field, 256 characters per string), malformed records and blank field
 names/option values/condition ids/group ids are skipped,
 duplicates use the first valid record, and unknown closed-vocabulary values normalize to their
 documented fallback. A retained, known operator and its value payload are not rewritten merely
@@ -105,7 +105,11 @@ snapshots are readonly and frozen. **CSS parts:** `load-error` (shown while the 
 `base`, `conditions`,
 `condition`, `field-select`, `operator-select`, `value`, `combinator`, `actions`, `add-button`,
 `add-group-button`, `groups`, `group`, `group-header`, `remove-group-button`, `remove-button`,
-`limit` (also shown when `fields` has more than 200 entries or a field more than 500 options), `empty`.
+`limit`, `empty`.
+
+The `limit` note also appears when `fields` has more than 200 entries, a field has more than 500
+operators, or a list in the query is cut. A field with more than 500 options triggers a note if
+an offered operator or a retained condition uses those options, including in nested groups.
 
 `conditions` is a semantic list and every `condition` is a list item, so repeated Field/Operator/
 Value labels retain a row relationship in the accessibility tree. The localized, indexed remove

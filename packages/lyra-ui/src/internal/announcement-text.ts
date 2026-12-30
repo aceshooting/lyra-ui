@@ -7,6 +7,7 @@
 import {
   composedAccessibilityTextResult,
   continuesTextRun,
+  onlyTextChanged,
   type ComposedAccessibilityTextOptions,
 } from './accessibility-visibility.js';
 
@@ -147,8 +148,7 @@ export class SlottedAnnouncementController implements ReactiveController {
     if (Observer) {
       const observer: MutationObserver = new Observer((records) => {
         if (this.observer !== observer) return;
-        if (records.some((record) =>
-          !this.host.contains(record.target) || (this.options.isRelevantMutation?.(record) ?? true))) this.refresh();
+        if (this.hasRelevantMutation(records)) this.refresh(onlyTextChanged(records));
       });
       this.observer = observer;
       this.observe();
@@ -231,6 +231,18 @@ export class SlottedAnnouncementController implements ReactiveController {
     for (const root of this.roots) observer.observe(root, init);
   }
 
+  /** Drains queued mutations synchronously before a batched announcement checks currency. */
+  flushPending(): void {
+    if (!this.connected || !this.host.isConnected) return;
+    const records = this.observer?.takeRecords();
+    if (records?.length && this.hasRelevantMutation(records)) this.refresh(onlyTextChanged(records));
+  }
+
+  /** Clears a remembered text that was queued for delivery but never announced. */
+  forgetLastText(text: string): void {
+    if (this.lastText === text) this.lastText = '';
+  }
+
   /** Announces the current text when armed, gated and different from the last (or when forced). */
   announceCurrent(force = false): void {
     if (!this.armed || !this.connected || !this.host.isConnected) return;
@@ -241,8 +253,14 @@ export class SlottedAnnouncementController implements ReactiveController {
     this.options.announce(text);
   }
 
-  private refresh(): void {
+  private hasRelevantMutation(records: readonly MutationRecord[]): boolean {
+    return records.some((record) =>
+      !this.host.contains(record.target) || (this.options.isRelevantMutation?.(record) ?? true));
+  }
+
+  private refresh(textOnly = false): void {
     this.announceCurrent();
-    this.observe();
+    // New text adds nothing to observe, except where a component could have attached its root late.
+    if (!textOnly || this.roots.size > 0) this.observe();
   }
 }

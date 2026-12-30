@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { sourceEventMapReferences } from './check-event-contracts.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
-import { rejectedFrameworkWrites, setterWriteTypes } from './lib/setter-write-types.mjs';
+import { setterWriteTypes } from './lib/setter-write-types.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const manifestFile = path.join(packageDir, 'custom-elements.json');
@@ -742,18 +742,7 @@ export function generateFrameworkTypes(manifest, { eventMapReferences = new Map(
 
 const readManifest = () => expandManifestInheritance(JSON.parse(readFileSync(manifestFile, 'utf8')));
 
-/** Properties whose setter accepts a value that the committed framework declarations reject. */
-export function rejectedWrites() {
-  const elements = collectElements({
-    modules: readManifest().modules.map((module) => ({
-      ...module,
-      declarations: (module.declarations ?? []).map((declaration) => ({ ...declaration, events: [] })),
-    })),
-  }, new Map());
-  return rejectedFrameworkWrites(elements, packageDir);
-}
-
-export function generate({ write = true } = {}) {
+export function generate({ write = true, onRejectedWrite } = {}) {
   const manifest = readManifest();
   const sharedClasses = sharedClassNames(manifest);
   const sharedOwners = { modules: manifest.modules.map((module) => ({
@@ -763,7 +752,7 @@ export function generate({ write = true } = {}) {
   const eventMapReferences = sourceEventMapReferences(sharedOwners);
   const output = generateFrameworkTypes(manifest, {
     eventMapReferences,
-    writeTypesFor: (elements) => setterWriteTypes(elements, packageDir),
+    writeTypesFor: (elements) => setterWriteTypes(elements, packageDir, onRejectedWrite),
   });
   if (write) {
     for (const [relative, text] of output) {

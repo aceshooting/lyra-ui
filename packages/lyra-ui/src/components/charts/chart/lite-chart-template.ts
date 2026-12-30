@@ -49,19 +49,20 @@ export type LiteChartMessageKey =
 export function liteChartInputLimitMessage(
   host: LiteChartHost,
   model: LiteChartModel,
-  inputs: LiteChartInputs,
+  retained: LiteChartInputs['limitState'],
   renderMessageLocale: string,
   localize: (key: LiteChartMessageKey) => string,
 ): string {
-  if (model.preparedActive || (!inputs.datasetsTruncated && !inputs.labelsTruncated)) {
+  if (model.preparedActive || !retained) {
     if (model.polar || (model.preparedActive && !model.prepared)) return '';
     const categories = model.type !== 'scatter' && model.prepared?.kind !== 'series';
     const cut = publicCollectionTruncation(host, 'annotations')
       || (categories && (publicCollectionTruncation(host, 'categoryBands') || publicCollectionTruncation(host, 'missingCategories')));
     return cut ? localize('chartInputLimit') : '';
   }
-  const newest = inputs.admission.endsWith(':newest');
+  const newest = retained === 'newest';
   if (
+    retained === 'mixed' ||
     overridesSharedInputLimit(
       host.strings,
       renderMessageLocale,

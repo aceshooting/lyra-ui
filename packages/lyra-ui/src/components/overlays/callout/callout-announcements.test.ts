@@ -2,11 +2,12 @@ import { LitElement } from 'lit';
 
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE, acquireAnnouncementSink } from '../../../internal/announcer.js';
 import { registerLyraLocaleDelta } from '../../../internal/localization.js';
 import '../../lr-callout.js';
 import type { LyraCallout } from '../../lr-callout.js';
 import { settleLiveRegion, flushMutations } from '../../../../test/callout-fixtures.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-callout', 'accessible-label');
@@ -42,8 +43,11 @@ afterEach(() => {
   document.querySelectorAll('lr-callout').forEach((callout) => callout.remove());
 });
 
-it('keeps initial content silent, then announces later mutations through light DOM', async () => {
+for (const origin of ['client', 'server'])
+it(`keeps initial content of a ${origin} render silent, then announces later mutations through light DOM`, async () => {
   const el = document.createElement('lr-callout') as LyraCallout;
+  // A shadow root before the first connection is what marks a server render.
+  if (origin === 'server') el.attachShadow({ mode: 'open' });
   el.textContent = 'Historical status';
   document.body.append(el);
   const firstUpdate = el.updateComplete;
@@ -59,7 +63,7 @@ it('keeps initial content silent, then announces later mutations through light D
   expect(polite.childElementCount).to.equal(0);
 
   el.firstChild!.textContent = 'Fresh status';
-  await Promise.resolve();
+  await flushMutations();
   expect(Array.from(polite.children, (child) => child.textContent)).to.deep.equal(['Fresh status']);
   el.remove();
 });
@@ -344,14 +348,14 @@ it('routes danger mutations assertively and ordinary mutations politely', async 
     `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`,
   )!;
   el.firstChild!.textContent = 'Danger update';
-  await Promise.resolve();
+  await flushMutations();
   expect(assertive.textContent).to.equal('Danger update');
   expect(polite.childElementCount).to.equal(0);
 
   el.variant = 'success';
   await el.updateComplete;
   el.firstChild!.textContent = 'Ordinary update';
-  await Promise.resolve();
+  await flushMutations();
   expect(polite.textContent).to.equal('Ordinary update');
 });
 
@@ -772,4 +776,139 @@ it('announces the first reveal of a message that a page rule hid, beside an SVG 
   const sink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)!;
   el.querySelector('span')!.style.display = 'block';
   await waitUntil(() => sink.lastElementChild?.textContent === 'Payment failed');
+});
+
+it('announces many changes of one task once each and in order, without a style read after a write', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>${[0, 1, 2, 3, 4, 5].map((index) =>
+    html`<lr-callout variant=${index % 2 ? 'danger' : 'neutral'}><p>Start ${index}</p></lr-callout>`)}</div>`);
+  const callouts = [...wrapper.querySelectorAll<LyraCallout>('lr-callout')];
+  for (const el of callouts) await settleLiveRegion(el);
+  const written = () => sinkTexts('polite').length + sinkTexts('assertive').length;
+  const { getComputedStyle: original } = window;
+  const before = written();
+  let late = 0;
+  window.getComputedStyle = (...args) => {
+    if (written() > before) late += 1;
+    return original.apply(window, args);
+  };
+  try {
+    callouts.forEach((el, index) => { el.querySelector('p')!.textContent = `Next ${index}`; });
+    callouts[2]!.open = false;
+    callouts[3]!.remove();
+    await waitUntil(() => sinkTexts('assertive').includes('Next 5'));
+  } finally {
+    window.getComputedStyle = original;
+  }
+  expect(late).to.equal(0);
+  expect(sinkTexts('polite').slice(-2)).to.deep.equal(['Next 0', 'Next 4']);
+  expect(sinkTexts('assertive').slice(-2)).to.deep.equal(['Next 1', 'Next 5']);
+  expect([...sinkTexts('polite'), ...sinkTexts('assertive')].filter((text) => text.startsWith('Next'))).to.have.length(4);
+});
+
+it('hears a component that attached its shadow root after the last look, once other text changes', async () => {
+  const name = 'callout-late-root';
+  if (!customElements.get(name)) customElements.define(name, class extends HTMLElement {});
+  const el = await fixture<LyraCallout>(html`<lr-callout><p>Import</p><callout-late-root></callout-late-root></lr-callout>`);
+  await settleLiveRegion(el);
+  const root = el.querySelector(name)!.attachShadow({ mode: 'open' });
+  root.innerHTML = '<span>10 rows</span>';
+  el.querySelector('p')!.textContent = 'Import running';
+  await waitUntil(() => sinkTexts().at(-1) === 'Import running 10 rows');
+  root.querySelector('span')!.textContent = '20 rows';
+  await waitUntil(() => sinkTexts().at(-1) === 'Import running 20 rows');
+});
+
+describe('changes arriving after a batched callout announcement is queued', () => {
+  it('drops the queued announcement when the callout closes before flush', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><p>Start</p></lr-callout>`);
+    await settleLiveRegion(el);
+    el.querySelector('p')!.textContent = 'First';
+    await Promise.resolve();
+    el.open = false;
+    await el.updateComplete;
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal([]);
+    expect(sinkTexts('assertive')).to.deep.equal([]);
+  });
+
+  it('announces only the replacement text when closed and reopened with new text', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><p>Start</p></lr-callout>`);
+    await settleLiveRegion(el);
+    el.querySelector('p')!.textContent = 'First';
+    await Promise.resolve();
+    el.open = false;
+    el.querySelector('p')!.textContent = 'Second';
+    el.open = true;
+    await el.updateComplete;
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['Second']);
+  });
+
+  it('announces once when closed and reopened with the same text', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><p>Start</p></lr-callout>`);
+    await settleLiveRegion(el);
+    el.querySelector('p')!.textContent = 'First';
+    await Promise.resolve();
+    el.open = false;
+    el.open = true;
+    await el.updateComplete;
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['First']);
+  });
+
+  for (const [label, markup] of [
+    ['explicit variant="neutral"', html`<lr-callout variant="neutral"><p>Start</p></lr-callout>`],
+    ['unset variant', html`<lr-callout><p>Start</p></lr-callout>`],
+  ] as const) {
+    it(`reroutes to assertive and never leaks politely when ${label} flips to danger`, async () => {
+      const el = await fixture<LyraCallout>(markup);
+      await settleLiveRegion(el);
+      el.querySelector('p')!.textContent = 'First';
+      await Promise.resolve();
+      el.variant = 'danger';
+      await el.updateComplete;
+      await flushMutations();
+      expect(sinkTexts('polite')).to.deep.equal([]);
+      expect(sinkTexts('assertive')).to.deep.equal(['First']);
+    });
+  }
+
+  it('announces nothing when the queued text is emptied before flush', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><p>Start</p></lr-callout>`);
+    await settleLiveRegion(el);
+    el.querySelector('p')!.textContent = 'First';
+    await Promise.resolve();
+    el.querySelector('p')!.textContent = '';
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal([]);
+    expect(sinkTexts('assertive')).to.deep.equal([]);
+  });
+
+  it('flushes the queued announcement ahead of a direct sink write without duplicating it', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><p>Start</p></lr-callout>`);
+    await settleLiveRegion(el);
+    const direct = acquireAnnouncementSink('polite');
+    try {
+      el.querySelector('p')!.textContent = 'First';
+      await Promise.resolve();
+      expect(direct.announce('Direct')).to.equal(true);
+      expect(sinkTexts('polite')).to.deep.equal(['First', 'Direct']);
+      await flushMutations();
+      expect(sinkTexts('polite')).to.deep.equal(['First', 'Direct']);
+    } finally {
+      direct.release();
+    }
+  });
+
+  it('announces once when aria-label is set to match the queued text before flush', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><p>Start</p></lr-callout>`);
+    await settleLiveRegion(el);
+    el.querySelector('p')!.textContent = 'Saved';
+    await Promise.resolve();
+    el.setAttribute('aria-label', 'Saved');
+    await el.updateComplete;
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['Saved']);
+    expect(sinkTexts('assertive')).to.deep.equal([]);
+  });
 });

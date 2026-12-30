@@ -7,10 +7,12 @@ import {
   beginHydratingUpdate,
   cancelHydrationDrain,
   endHydratingUpdate,
+  handleFirstUpdatedHydration,
   hasPrecedingLitNodeMarker,
   hasServerlessDataValue,
   isEmptySetOrMap,
   noteServerlessDataWrite,
+  queueHydrationSeed,
   recoverHydratingUpdateError,
   refocusReplacedServerNode,
   runPostUpdateRefocus,
@@ -482,5 +484,47 @@ describe('seeds deferred past a hydrating first render', () => {
     } finally {
       wrapper.remove();
     }
+  });
+
+  it('does not drain seeds or clear hydratingServerShadow while hydration is deferred before first update', async () => {
+    let hasUpdated = false;
+    let isUpdatePending = false;
+    let seedRuns = 0;
+    let updateRequests = 0;
+    const host = {
+      isConnected: true,
+      ownerDocument: document,
+      get hasUpdated() { return hasUpdated; },
+      get isUpdatePending() { return isUpdatePending; },
+      renderRoot: document.createElement('div'),
+      renderOptions: {},
+      updateComplete: Promise.resolve(true),
+      constructor: HydrationSeedProbe,
+      hydratingServerShadow: true,
+      requestUpdate() { updateRequests += 1; },
+    } as unknown as HydrationHost;
+
+    const flushDrain = async (): Promise<void> => {
+      await Promise.resolve();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    };
+
+    queueHydrationSeed(host, () => { seedRuns += 1; });
+    scheduleHydrationDrain(host);
+    await flushDrain();
+    expect([seedRuns, updateRequests, host.hydratingServerShadow]).to.deep.equal([0, 0, true]);
+
+    // Settling updateComplete while hasUpdated is still false must also keep seeds and flag intact.
+    isUpdatePending = true;
+    scheduleHydrationDrain(host);
+    await flushDrain();
+    expect([seedRuns, updateRequests, host.hydratingServerShadow]).to.deep.equal([0, 0, true]);
+
+    // Once firstUpdated runs with hasUpdated true, handleFirstUpdatedHydration drains the queued seed.
+    hasUpdated = true;
+    isUpdatePending = false;
+    handleFirstUpdatedHydration(host);
+    await flushDrain();
+    expect([seedRuns, updateRequests, host.hydratingServerShadow]).to.deep.equal([1, 1, false]);
   });
 });

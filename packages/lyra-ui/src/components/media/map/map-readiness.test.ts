@@ -243,6 +243,68 @@ describe('lr-map public readiness', () => {
     restoreEnv?.(); restoreEnv = undefined;
   });
 
+  it('only fails style changes for a context that stays lost past the notice deadline', async function () {
+    this.timeout(15000);
+    const recovered = await mount(el => { el.dataLayers = [{ sourceId: 'points', geojson: POINTS }]; });
+    const { element, peer } = await mount(el => { el.strings = { mapWebglUnavailable: 'Graphics unavailable' }; });
+    await load(element, peer);
+
+    // Restoration can arrive while a peer handles cancellation, before the loss notice is armed.
+    recovered.peer.prepareFeatures = (_requirements: unknown, options?: { signal?: AbortSignal }) => {
+      options?.signal?.addEventListener('abort', () => recovered.peer.fire('webglcontextrestored'), { once: true });
+      return Promise.resolve();
+    };
+    recovered.peer.ready = true;
+    recovered.peer.fire('load');
+    recovered.peer.ready = false;
+    recovered.peer.fire('webglcontextlost');
+    recovered.peer.ready = true;
+    recovered.peer.fire('style.load');
+    await recovered.element.whenStyleReady();
+
+    // The later loss also gives the first map's notice time to run.
+    peer.ready = false;
+    peer.fire('webglcontextlost');
+    const pending = outcome(element.whenStyleReady());
+    const notice = () => element.shadowRoot!.querySelector('[part="error"]')?.textContent;
+    await waitUntil(() => notice()?.includes('Graphics unavailable') === true, 'missing loss notice', { timeout: 8000 });
+    expect((pending.error as Error)?.name).to.equal('MapReadinessError');
+    recovered.peer.idle = true;
+    await recovered.element.whenIdle();
+    expect(recovered.element.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(0);
+
+    element.mapStyle = { version: 8, sources: {}, layers: [], name: 'Replacement' };
+    const replacement = outcome(element.whenStyleReady());
+    await element.updateComplete;
+    await settled(replacement);
+    expect((replacement.error as Error)?.name).to.equal('MapReadinessError');
+    peer.fire('webglcontextrestored');
+    await element.whenStyleReady();
+    await element.updateComplete;
+    expect(notice()).to.equal(undefined);
+    expect(peer.removed).to.equal(false);
+  });
+
+  it('publishes a load received during a same-task move before reporting idle', async () => {
+    const { element, peer, wrapper } = await mount();
+    const events: string[] = [];
+    element.addEventListener('lr-map-style-load', () => {
+      element.remove();
+      peer.fire('load');
+      wrapper.append(element);
+      events.push('moved');
+    }, { once: true });
+    element.addEventListener('lr-map-load', () => events.push('load'));
+    element.addEventListener('lr-map-idle', () => events.push('idle'));
+    peer.ready = true;
+    peer.idle = true;
+    peer.fire('style.load');
+    await element.whenStyleReady();
+    expect(events).to.deep.equal(['moved', 'load', 'idle']);
+    peer.fire('load');
+    expect(events).to.deep.equal(['moved', 'load', 'idle']);
+  });
+
   it('keeps waits pending through a context loss and ignores obsolete idle events', async () => {
     const { element, peer } = await mount();
     await load(element, peer);

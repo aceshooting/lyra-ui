@@ -5,6 +5,7 @@ import '../../lr-chat-message.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraChatViewport } from './chat-viewport.class.js';
+import { VisibleRange } from './visible-range.js';
 
 type Range = { start: number; end: number } | null;
 const pairs = (seen: readonly Range[]): (number[] | null)[] => seen.map(range => range && [range.start, range.end]);
@@ -79,5 +80,36 @@ describe('chat viewport: messages in view', () => {
     await waitUntil(() => seen.at(-1) === null, 'an empty list shows nothing');
     list.items = [1, 2];
     await waitUntil(() => seen.at(-1)?.end === 1, 'the rows are back');
+  });
+});
+
+describe('chat viewport: visible range subscriptions', () => {
+  it('stops a subscription even while another observer is receiving the change', () => {
+    const ranges = new VisibleRange(() => null);
+    const seen: Range[] = [];
+    ranges.observe(range => { if (range) stop(); });
+    const stop = ranges.observe(range => seen.push(range));
+    ranges.set({ start: 1, end: 3 });
+    expect(seen).to.deep.equal([null]);
+  });
+
+  it('does not keep a callback when its initial call throws before returning a stop function', () => {
+    const ranges = new VisibleRange(() => ({ start: 0, end: 2 }));
+    const seen: Range[] = [];
+    expect(() => ranges.observe(range => {
+      seen.push(range);
+      if (seen.length === 1) throw new Error('initial call');
+    })).to.throw('initial call');
+    ranges.set(null);
+    expect(pairs(seen)).to.deep.equal([[0, 2]]);
+  });
+
+  it('does not deliver an older range after a nested change', () => {
+    const ranges = new VisibleRange(() => null);
+    const seen: Range[] = [];
+    ranges.observe(range => { if (range?.start === 1) ranges.set({ start: 2, end: 4 }); });
+    ranges.observe(range => seen.push(range));
+    ranges.set({ start: 1, end: 3 });
+    expect(pairs(seen)).to.deep.equal([null, [2, 4]]);
   });
 });

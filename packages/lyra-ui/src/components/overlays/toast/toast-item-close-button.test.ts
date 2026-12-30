@@ -149,7 +149,8 @@ it('derives the close button aria-label from the toast message for a11y in multi
   expect(button.getAttribute('aria-label')).to.equal('Close: Upload complete');
 });
 
-it('matches the server close label on the first hydration render, then adopts declarative text and reconnect overrides', async () => {
+for (const [content, markup] of [['plain text', 'Upload complete'], ['an element', '<strong>Upload complete</strong>']] as const)
+it(`matches the server close label on the first hydration render, then adopts ${content} and reconnect overrides`, async () => {
   const container = (await fixture(html`<div></div>`)) as HTMLDivElement;
   const el = document.createElement('lr-toast-item') as LyraToastItem;
   el.duration = 0;
@@ -157,7 +158,7 @@ it('matches the server close label on the first hydration render, then adopts de
   // that boundary directly keeps the regression portable to engines whose imperative HTML parser
   // does not yet upgrade an empty declarative shadow root consistently in the test harness.
   el.attachShadow({ mode: 'open' });
-  el.innerHTML = '<strong>Upload complete</strong>';
+  el.innerHTML = markup;
   container.append(el);
 
   await el.updateComplete;

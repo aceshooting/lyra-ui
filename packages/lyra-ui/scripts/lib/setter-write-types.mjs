@@ -58,14 +58,24 @@ function printType(checker, type, packageDir, element, ownExports) {
  * For each property whose setter accepts more than its getter returns: the accepted types that the
  * getter type lacks, as `Map<tagName, Map<propertyName, { types, imports, coversRead }>>`. `coversRead`
  * says that `string` or `number` among them already contains the getter type, such as a union of strings.
+ * Pass onRejectedWrite to check the committed framework props in the same compiler program.
+ * Generation alone must work even when no framework declarations exist yet.
  */
-export function setterWriteTypes(elements, packageDir) {
+export function setterWriteTypes(elements, packageDir, onRejectedWrite) {
   const rows = elements.flatMap((element) => element.propertyNames.map((name) => ({ element, name })));
   const source = [
     ...elements.map(({ className, specifier }) => `import type { ${className} } from '${specifier}';`),
+    ...(onRejectedWrite ? [
+      "import type { LyraComponentTypeMap } from './framework-types.js';",
+      // The adapters intersect both parts, so an attribute with the name of a property narrows it.
+      "type Props<Tag extends keyof LyraComponentTypeMap> = Required<LyraComponentTypeMap[Tag]['properties'] & LyraComponentTypeMap[Tag]['attributeAliases']>;",
+    ] : []),
     'declare function value<T>(): T;',
-    ...rows.map(({ element: { className }, name }) =>
-      `{ const element = value<${className}>(); element${property(name)}; element${property(name)} = null!; }`),
+    ...rows.map(({ element: { className, tagName }, name }) => {
+      const field = property(name);
+      const prop = onRejectedWrite ? `value<Props<'${tagName}'>>()${field};` : '';
+      return `{ const element = value<${className}>(); element${field}; element${field} = null!; ${prop} }`;
+    }),
   ].join('\n');
   const { checker, blocks, classNames } = checkVirtualModule(packageDir, source);
   const exportsOf = ({ className }) => {
@@ -75,9 +85,12 @@ export function setterWriteTypes(elements, packageDir) {
   };
   const result = new Map();
   rows.forEach(({ element, name }, index) => {
-    const [, read, write] = blocks[index].statements;
+    const [, read, write, prop] = blocks[index].statements;
     const readType = expressionType(checker, read);
     const writeType = assignedType(checker, write);
+    if (onRejectedWrite && !checker.isTypeAssignableTo(writeType, expressionType(checker, prop))) {
+      onRejectedWrite(`${element.tagName}.${name}`);
+    }
     const added = (writeType.isUnion() ? writeType.types : [writeType])
       .filter((type) => !checker.isTypeAssignableTo(type, readType));
     if (added.length === 0) return;
@@ -98,22 +111,4 @@ export function setterWriteTypes(elements, packageDir) {
     });
   });
   return result;
-}
-
-/** Names each `tag.property` whose setter accepts a value that the generated framework props reject. */
-export function rejectedFrameworkWrites(elements, packageDir) {
-  const rows = elements.flatMap(({ tagName, propertyNames }) => propertyNames.map((name) => ({ tagName, name })));
-  const source = [
-    "import type { LyraComponentTypeMap } from './framework-types.js';",
-    'declare function value<T>(): T;',
-    // The adapters intersect both parts, so an attribute with the name of a property narrows it.
-    "type Props<Tag extends keyof LyraComponentTypeMap> = Required<LyraComponentTypeMap[Tag]['properties'] & LyraComponentTypeMap[Tag]['attributeAliases']>;",
-    ...rows.map(({ tagName, name }) =>
-      `{ const element = value<LyraComponentTypeMap['${tagName}']['element']>(); value<Props<'${tagName}'>>()${property(name)}; element${property(name)} = null!; }`),
-  ].join('\n');
-  const { checker, blocks } = checkVirtualModule(packageDir, source);
-  return rows.filter((_, index) => {
-    const [, prop, write] = blocks[index].statements;
-    return !checker.isTypeAssignableTo(assignedType(checker, write), expressionType(checker, prop));
-  }).map(({ tagName, name }) => `${tagName}.${name}`);
 }

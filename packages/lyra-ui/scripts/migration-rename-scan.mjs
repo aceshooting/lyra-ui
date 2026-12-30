@@ -609,10 +609,13 @@ export function subclassSites(text, tags, inComment) {
     .filter(({ tag, start }) => tags.has(tag) && !inComment(start));
 }
 
+/** A Vue object or computed binding, or a Lit element directive other than ref(). */
+export const mayBindMember = (rawName) => /^(?:v-bind$|(?:v-bind:|:)\[|\$\{(?!\s*ref\s*\())/.test(rawName);
+
 /** Whether the element binds the attribute or property `name`, or may do so through a spread or a computed name. */
 export function maySet(text, token, bound, name) {
   return bound.has(name) || openingTagBraceGroups(text, token).some(({ body }) => !/^[A-Za-z_$][\w$]*$/.test(body)) ||
-    parseTagAttributes(text, token).some(({ rawName }) => /^(?:v-bind$|(?:v-bind:|:)\[|\$\{(?!\s*ref\s*\())/.test(rawName));
+    parseTagAttributes(text, token).some(({ rawName }) => mayBindMember(rawName));
 }
 
 // A receiver that ends in a call which names its element: `document.querySelector('lr-x')`.

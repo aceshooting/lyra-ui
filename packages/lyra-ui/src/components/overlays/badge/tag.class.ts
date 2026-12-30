@@ -178,10 +178,11 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
   // hydrating mount can reproduce the server's bare remove name first, then add context without
   // replacing the action node on the corrective update.
   @state() private labelText = '';
+  /** A child element can name the button through a slot that does not feed the label. */
   private readonly onLabelSlotChange = (event: Event): void => {
+    if (!this.withRemove || !this.firstElementChild) return;
     const target = event.target as Element | null;
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
-    if (!this.withRemove) return;
     this.labelTextObserver.bind();
     this.updateBrowserDerivedState(() => this.recomputeLabelText());
   };

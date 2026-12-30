@@ -472,6 +472,29 @@ const batchedSinks = new WeakMap<
 >();
 const pendingAnnouncementBatches = new WeakMap<Document, BatchedAnnouncementItem[]>();
 
+function flushBatchedAnnouncements(doc: Document): void {
+  const queue = pendingAnnouncementBatches.get(doc);
+  if (!queue) return;
+  pendingAnnouncementBatches.delete(doc);
+  // Phase 1 (read-only): resolve active modal once and check visibility for every queued source
+  // with zero light-DOM writes in between, avoiding N interleaved forced layouts.
+  const owners = new Set(queue.map((entry) => modalAncestor(entry.source ?? null)));
+  let modal: HTMLDialogElement | null = null;
+  for (const own of owners) if (own || owners.size === 1) modal = getActiveNativeModal(doc, own);
+  const eligible = queue.map((entry) => entry.canDeliver(modal));
+  // Phase 2 (write-only): commit all eligible DOM additions together.
+  const results = queue.map((entry, index) => (eligible[index] ? entry.deliver(modal) : false));
+  // Phase 3: notify callers after all DOM writes have settled. One throwing callback is reported
+  // and does not keep the others from their result.
+  for (let index = 0; index < queue.length; index += 1) {
+    try {
+      queue[index]!.onResult?.(results[index]!);
+    } catch (error) {
+      if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
+    }
+  }
+}
+
 function enqueueBatchedAnnouncement(doc: Document, item: BatchedAnnouncementItem): void {
   const existing = pendingAnnouncementBatches.get(doc);
   if (existing) {
@@ -481,24 +504,7 @@ function enqueueBatchedAnnouncement(doc: Document, item: BatchedAnnouncementItem
   const queue = [item];
   pendingAnnouncementBatches.set(doc, queue);
   queueMicrotask(() => {
-    pendingAnnouncementBatches.delete(doc);
-    // Phase 1 (read-only): resolve active modal once and check visibility for every queued source
-    // with zero light-DOM writes in between, avoiding N interleaved forced layouts.
-    const owners = new Set(queue.map((entry) => modalAncestor(entry.source ?? null)));
-    let modal: HTMLDialogElement | null = null;
-    for (const own of owners) if (own || owners.size === 1) modal = getActiveNativeModal(doc, own);
-    const eligible = queue.map((entry) => entry.canDeliver(modal));
-    // Phase 2 (write-only): commit all eligible DOM additions together.
-    const results = queue.map((entry, index) => (eligible[index] ? entry.deliver(modal) : false));
-    // Phase 3: notify callers after all DOM writes have settled. One throwing callback is reported
-    // and does not keep the others from their result.
-    for (let index = 0; index < queue.length; index += 1) {
-      try {
-        queue[index]!.onResult?.(results[index]!);
-      } catch (error) {
-        if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
-      }
-    }
+    if (pendingAnnouncementBatches.get(doc) === queue) flushBatchedAnnouncements(doc);
   });
 }
 
@@ -743,6 +749,11 @@ export function acquireAnnouncementSink(
     politeness,
     messageTtlMs: finiteDuration(options.messageTtlMs ?? DEFAULT_MESSAGE_TTL_MS, DEFAULT_MESSAGE_TTL_MS),
     announce(text: string): boolean {
+      if (!released && text !== '') {
+        for (let pass = 0; pass < 4 && pendingAnnouncementBatches.has(doc); pass += 1) {
+          flushBatchedAnnouncements(doc);
+        }
+      }
       if (
         released ||
         text === '' ||

@@ -255,6 +255,12 @@ export function accessibleTextRecordsMatter(
   return false;
 }
 
+/** Whether the records only edit or replace text, so that no element or shadow root comes or goes. */
+export function onlyTextChanged(records: readonly MutationRecord[]): boolean {
+  return records.length > 0 && records.every((record) => record.type === 'characterData' || (record.type === 'childList' &&
+    ![...record.addedNodes, ...record.removedNodes].some((node) => nodeTypeOf(node) === 1)));
+}
+
 /** Shared ancestor subscriptions owned by an accessible-text controller. */
 export interface AccessibleTextAncestors {
   readonly releases: InheritedAttributeRelease[];

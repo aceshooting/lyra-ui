@@ -1,5 +1,5 @@
 import { composedAccessibilityText } from './accessibility-visibility.js';
-import { isAccessibilitySubtreeExcluded } from './accessibility-exposure.js';
+import { hasAuthoredExclusion, isAccessibilitySubtreeExcluded } from './accessibility-exposure.js';
 import { isClosedDetailsBranchBounded, isShadowRootNode } from './dom-guards.js';
 import { attributeOf, getRootNodeOf, isConnectedOf, localNameOf, nodeTypeOf, parentElementOf, parentNodeOf } from './safe-dom-read.js';
 import { tag } from './prefix.js';
@@ -72,6 +72,9 @@ export function slottedActionLabel(
   nodes: readonly Node[],
   preferLightDom: boolean,
 ): string {
+  // The host's own text has no state of its own to read, so it needs no computed style.
+  const plain = nodes.every((node) => nodeTypeOf(node) === 3 && parentNodeOf(node) === host);
+  if (plain && hasAuthoredExclusion(host)) return '';
   const availability = new Map<Element, boolean>();
   const ownsAction = (element: Element): boolean => {
     const root = getRootNodeOf(element);
@@ -91,6 +94,7 @@ export function slottedActionLabel(
     .map((run) =>
       composedAccessibilityText(run, {
         ancestorBoundary: host,
+        skipRootAncestorValidation: plain,
         isSubtreeExcluded: (element, excluded) =>
           excluded && !(hasPart(element, LABEL_PARTS) && ownsAction(element)),
         shouldPrune: (element) => hasPart(element, ACTION_PARTS) && ownsAction(element),

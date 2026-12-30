@@ -240,6 +240,23 @@ describe('sheets and files that a spreadsheet lists', () => {
       for (const id of ['undefined', '']) expect(withPicture('<picture r:id="p"/>', id)).to.equal(true);
     });
 
+    it('counts shared images once when one sheet is missing and counts an untyped relationship separately', () => {
+      const withSharedImage = (omitType: boolean): ArrayBuffer => book((sheet, parts) => {
+        const target = '../media/drawings.png';
+        parts['xl/media/drawings.png'] = drawing;
+        const worksheet = `xl/worksheets/sheet${sheet}.xml`;
+        if (sheet === 4) delete parts[worksheet];
+        else parts[worksheet] = parts[worksheet]!.replace('</worksheet>', '<picture r:id="p"/></worksheet>');
+        const relationships = related(['p', 'image', target], ['q', 'image', target]);
+        parts[`xl/worksheets/_rels/sheet${sheet}.xml.rels`] = sheet === 4 && omitType
+          ? relationships.replace(`Id="q" Type="${RELATIONS}/image"`, 'Id="q"')
+          : relationships;
+      });
+
+      expect(passes(withSharedImage(false)), 'both relationships identify the same background image').to.equal(true);
+      expect(passes(withSharedImage(true)), 'the untyped relationship is counted separately').to.equal(false);
+    });
+
     it('finds a shared part however the relationship names it', () => {
       const part = (): string => 'comments1.xml';
       for (const target of ['/xl/comments1.xml', '.././Comments1.xml', '..\\comments1.xml', '../x/../comments1.xml', '..&#x2f;comments1.xml', '../<![CDATA[comments1]]>.xml', '../comments_x0031_.xml']) {

@@ -292,10 +292,25 @@ if (typeof afterEach === 'function') afterEach(ssrFixtureCleanup);
 // The first render loads the server's complete registration graph once per run (seconds); pay it
 // in a root hook with its own budget so no individual test's timeout absorbs it. The server answers
 // `false` while it still loads; a renderer that never gets ready fails at the budget of this hook.
+// Its answer names the modules of the file's elements. They are fetched and compiled here for the same
+// reason, but not run: a test may still insert server markup before it registers an element.
+function preloadModule(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = url;
+    link.onload = () => { link.remove(); resolve(); };
+    link.onerror = () => { link.remove(); reject(new Error(`ssrFixture: ${url} could not be loaded.`)); };
+    document.head.append(link);
+  });
+}
+
 if (typeof before === 'function') {
   before(async function warmServerRenderer(this: Mocha.Context) {
     this.timeout(120_000);
-    while (!(await executeServerCommand('lyra-ssr-warm')));
+    let modules: string[] | false = false;
+    while (!modules) modules = (await executeServerCommand('lyra-ssr-warm')) as string[] | false;
+    await Promise.all(modules.map(preloadModule));
   });
 }
 

@@ -502,9 +502,14 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     const resolved = Boolean(next);
     if (old === resolved) return;
     this._multiple = resolved;
-    if (!resolved && this._values.length > 1) this.applySelection(Object.freeze([this._values[0]!]));
-    this.commitFormValue();
-    this.updateValidity();
+    if (!resolved && this._values.length > 1) {
+      // Narrow the live value without marking an untouched control as edited.
+      this._values = Object.freeze([this._values[0]!]);
+      this.restoreLiveValueCheckpoint({ value: this.value, dirty: this.captureLiveValueCheckpoint().dirty });
+    } else {
+      this.commitFormValue();
+      this.updateValidity();
+    }
     this.requestUpdate('multiple', old);
   }
 
@@ -757,7 +762,8 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     this._isFirstUpdate = !this.hasUpdated;
 
     if (this._isFirstUpdate && !this._multiple && this._values.length > 1) {
-      this.applySelection(Object.freeze([this._values[0]!]));
+      // The single value is already committed. Discard only the deferred extra entries.
+      this._values = Object.freeze([this._values[0]!]);
     }
 
     this.announceOpenTransition(changed);

@@ -26643,7 +26643,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "4262ad96fd2492e7bca8",
+      "fingerprint": "22dd672868edfd6909a3",
       "routes": [
         "src/testing/index.ts"
       ],
