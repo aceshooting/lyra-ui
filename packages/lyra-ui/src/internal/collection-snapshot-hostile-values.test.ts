@@ -15,7 +15,7 @@ describe('collection snapshots with rejected nested values', () => {
     expect(snapshot.length).to.equal(2);
     expect(Object.hasOwn(snapshot, 0)).to.equal(false);
     expect(snapshot[1]).to.deep.equal({ label: 'safe' });
-    expect(results).to.deep.equal([{ invalid: true, truncated: true }]);
+    expect(results).to.deep.equal([{ invalid: true, truncated: false }]);
   });
 
   it('omits a nested array containing an unsupported value and retains the next root row', () => {
@@ -45,8 +45,33 @@ describe('collection snapshots with rejected nested values', () => {
     expect(set.has(valid)).to.equal(false);
     expect(Object.isFrozen(map.get('valid'))).to.equal(true);
     expect(Object.isFrozen([...set][0])).to.equal(true);
-    expect(mapResults).to.deep.equal([{ invalid: true, truncated: true }]);
-    expect(setResults).to.deep.equal([{ invalid: true, truncated: true }]);
+    expect(mapResults).to.deep.equal([{ invalid: true, truncated: false }]);
+    expect(setResults).to.deep.equal([{ invalid: true, truncated: false }]);
+  });
+
+  it('tells a limit from values it cannot copy, for every kind of root', () => {
+    const rejected = new Uint8Array([1]);
+    const roots: [string, unknown][] = [
+      ['array', [rejected, 'kept', 'last']],
+      ['set', new Set<unknown>([rejected, 'kept', 'last'])],
+      ['map', new Map<unknown, unknown>([[1, rejected], [2, 'kept'], [3, 'last']])],
+    ];
+    const read = (root: unknown, limits: { entries?: number; nodes?: number } = {}) => {
+      const calls: [string, CollectionTruncation][] = [];
+      snapshotPublicCollection(root, undefined, {
+        limits,
+        onTruncate: loss => calls.push(['cut', loss]),
+        onReject: loss => calls.push(['rejected', loss]),
+      });
+      return calls;
+    };
+    for (const [kind, root] of roots) {
+      expect(read(root), kind).to.deep.equal([['rejected', { kept: 'oldest', retained: 2, source: 3 }]]);
+      expect(read(root, { entries: 2 }), kind).to.deep.equal([['cut', { kept: 'oldest', retained: 1, source: 3 }]]);
+    }
+    const record = { first: rejected, second: 2 };
+    expect(read(record)).to.deep.equal([['rejected', { kept: 'oldest', retained: 0, source: 2 }]]);
+    expect(read({ first: 1, second: 2 }, { nodes: 1 })).to.deep.equal([['cut', { kept: 'oldest', retained: 0, source: 2 }]]);
   });
 
   it('reports entry truncation inside a retained Map or Set without dropping the surrounding record', () => {
@@ -86,7 +111,7 @@ describe('collection snapshots with rejected nested values', () => {
     expect(Object.hasOwn(snapshot, 0)).to.equal(false);
     expect(snapshot[1]).to.deep.equal({ x: 1, y: 2, width: 3, height: 4, top: 2, right: 4, bottom: 6, left: 1 });
     expect(Object.isFrozen(snapshot[1])).to.equal(true);
-    expect(results).to.deep.equal([{ invalid: true, truncated: true }]);
+    expect(results).to.deep.equal([{ invalid: true, truncated: false }]);
   });
 
   it('fails closed for opaque values when optional platform constructors are unavailable', () => {

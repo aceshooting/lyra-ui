@@ -59,5 +59,5 @@ and retries on the next update.
 `segments`, `segment`, `segment-header`, `segment-label`, `segment-text`, `segment-tokens`,
 `meter` (the embedded `lr-context-meter`), `citation`, `redaction` (one redaction placeholder
 marker), `truncation-boundary`, `copy-button`, `export-button`, `empty`, `limit` (localized notice
-shown when `segments` exceeds the 500-row render ceiling or the collection input
+shown when `segments` exceeds the 500-row render ceiling, or `segments` or `exportFormats` the collection input
 limit; Copy and Export then hold only the retained segments).

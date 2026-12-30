@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'လှည့်ပတ်မှုကို ခေတ္တရပ်ရန်',
   randomContentResume: 'လှည့်ပတ်မှုကို ပြန်စရန်',
   randomContentNext: 'အခြားတစ်ခု ပြပါ',
-  exportButtonLabel: 'ထုတ်ယူရန်',
   elementPickerActive: 'အစိတ်အပိုင်းရွေးကိရိယာ ဖွင့်ထားသည်။ အစိတ်အပိုင်းတစ်ခုကို ညွှန်ပြီး ရွေးရန် နှိပ်ပါ၊ သို့မဟုတ် မြှားခလုတ်များဖြင့် ရွှေ့ပြီး Enter နှိပ်ပါ။ ပယ်ဖျက်ရန် Escape နှိပ်ပါ။',
   elementPickerPicked: '{label} ကို ရွေးပြီး',
   elementPickerCancelled: 'အစိတ်အပိုင်းရွေးခြင်း ပယ်ဖျက်ပြီး',

@@ -194,6 +194,9 @@ it('says when rows or columns beyond their limit are left out', async () => {
   el.columns = Array.from({ length: 10_001 }, () => ({ id: 'region' }));
   expect(await notices(), 'one for each').to.deep.equal([
     'Rows: only the first 10,000 of 10,001 entries are retained.', 'Columns: only the first 1,000 of 10,001 entries are retained.']);
+  el.strings = { knowledgeBaseAdminInputLimit: 'Some entries were omitted.' };
+  expect(await notices()).to.deep.equal(['Some entries were omitted.']);
+  el.strings = {};
   el.columns = columns;
   el.rows = rows;
   expect(await notices()).to.deep.equal([]);

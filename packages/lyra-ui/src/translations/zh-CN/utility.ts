@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: '暂停轮换',
   randomContentResume: '继续轮换',
   randomContentNext: '显示其他项目',
-  exportButtonLabel: '导出',
   elementPickerActive: '元素选取器已开启。指向一个元素并单击以选取，或使用方向键后按 Enter。按 Escape 取消。',
   elementPickerPicked: '已选取 {label}',
   elementPickerCancelled: '已取消选取元素',

@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Kwụsịtụ ntụgharị',
   randomContentResume: 'Gaa n’ihu na ntụgharị',
   randomContentNext: 'Gosi nke ọzọ',
-  exportButtonLabel: 'Bupụ',
   elementPickerActive: 'Ihe nhọrọ mmewere dị na ya. Tụọ aka na mmewere ma pịa ka ịhọrọ ya, ma ọ bụ jiri igodo akụ wee pịa Enter. Pịa Escape ka ịkagbu.',
   elementPickerPicked: 'Ahọrọla {label}',
   elementPickerCancelled: 'Akagbuola nhọrọ mmewere',

@@ -50,7 +50,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Pristabdyti kaitaliojimą',
   randomContentResume: 'Tęsti kaitaliojimą',
   randomContentNext: 'Rodyti kitą',
-  exportButtonLabel: 'Eksportuoti',
   elementPickerActive: 'Elementų parinkiklis įjungtas. Užveskite žymeklį ant elemento ir spustelėkite, kad jį pasirinktumėte, arba naudokite rodyklių klavišus ir paspauskite Enter. Norėdami atšaukti, paspauskite Escape.',
   elementPickerPicked: 'Pasirinkta: {label}',
   elementPickerCancelled: 'Elemento pasirinkimas atšauktas',

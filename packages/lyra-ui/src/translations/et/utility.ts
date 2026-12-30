@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Peata vahetumine',
   randomContentResume: 'Jätka vahetumist',
   randomContentNext: 'Näita teist',
-  exportButtonLabel: 'Ekspordi',
   elementPickerActive: 'Elemendivalija on sees. Osutage elemendile ja klõpsake selle valimiseks või kasutage nooleklahve ja vajutage Enter. Tühistamiseks vajutage Escape.',
   elementPickerPicked: 'Valitud: {label}',
   elementPickerCancelled: 'Elemendi valimine tühistati',

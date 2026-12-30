@@ -129,7 +129,7 @@ assigned elements.
 the field has text), `defaults-row`, `defaults-toggle`, `defaults-hint`, `body` (the
 keyboard-focusable scroll region), `empty`, `category`, `category-heading`,
 `category-count`, `category-list`, `tool-row`, `tool-checkbox`, `tool-name`, `tool-icon`,
-`tool-description`, `tool-disabled-reason`, `limit` (render limit or collection input limit reached), `load-more`, `footer`
+`tool-description`, `tool-disabled-reason`, `limit` (render limit reached, or `tools` or `selectedToolIds` above the collection input limit), `load-more`, `footer`
 
 **Themeable custom properties:** `--lr-tool-select-dialog-overlay-color` (default
 `var(--lr-color-overlay)` — the backdrop scrim color, the same shared token

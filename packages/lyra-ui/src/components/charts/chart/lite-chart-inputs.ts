@@ -1,5 +1,5 @@
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
-import { collectionTruncationWarningKey, snapshotPublicCollection, type PublicCollectionSnapshotOptions } from '../../../internal/collection-snapshot.js';
+import { collectionTruncationWarningKey, snapshotPublicCollection, warnRejectedEntries, type PublicCollectionSnapshotOptions } from '../../../internal/collection-snapshot.js';
 import { getOwnDataDescriptor, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
@@ -178,10 +178,15 @@ export class LiteChartInputs {
     }
   }
 
-  #snapshotOptions(onTruncate?: PublicCollectionSnapshotOptions['onTruncate']): PublicCollectionSnapshotOptions {
+  #snapshotOptions(name: 'labels' | 'datasets', onTruncate?: PublicCollectionSnapshotOptions['onTruncate']): PublicCollectionSnapshotOptions {
     const mode = this.mode();
     this.admission = mode.key;
-    return { retain: mode.retain, ...(mode.long ? { ceilings: LONG_CHART_SNAPSHOT_CEILINGS } : {}), ...(onTruncate ? { onTruncate } : {}) };
+    return {
+      retain: mode.retain,
+      onReject: report => warnRejectedEntries(this.host, name, report),
+      ...(mode.long ? { ceilings: LONG_CHART_SNAPSHOT_CEILINGS } : {}),
+      ...(onTruncate ? { onTruncate } : {}),
+    };
   }
 
   admitLabels(value: unknown): void {
@@ -192,7 +197,9 @@ export class LiteChartInputs {
       ? Array.from({ length: this.#labelsExtent - offset }, (_, entry) => readOwnDataValue(list, String(entry + offset)))
       : value;
     let truncated = offset > 0;
-    const snapshot = snapshotPublicCollection(source, this.host.ownerDocument?.defaultView, this.#snapshotOptions(() => { truncated = true; }));
+    const options = this.#snapshotOptions('labels', () => { truncated = true; });
+    // Once labels were cut, that is what the warning tells.
+    const snapshot = snapshotPublicCollection(source, this.host.ownerDocument?.defaultView, truncated ? { ...options, onReject: undefined } : options);
     this.labelsTruncated = truncated;
     if (truncated && DEV_DIAGNOSTICS) {
       devWarnOnce(collectionTruncationWarningKey(this.host.localName, 'labels'),
@@ -220,10 +227,15 @@ export class LiteChartInputs {
     this.hasTypedArrayData = false;
     const bounded = boundChartSeriesValues(value, 1, { ...mode, offset });
     this.datasetsTruncated = bounded !== undefined;
+    const options = this.#snapshotOptions('datasets');
     const snapped = snapshotPublicCollection(
       bounded ?? value,
       this.host.ownerDocument?.defaultView,
-      { ...this.#snapshotOptions(), onResult: result => { this.datasetsTruncated ||= result.truncated; } },
+      {
+        ...options,
+        onReject: bounded ? undefined : options.onReject,
+        onResult: result => { this.datasetsTruncated ||= result.truncated; },
+      },
     );
     this._datasets = normalizeLiteChartSeriesRows(snapped);
     this.offsets.datasets = offset;
@@ -241,7 +253,9 @@ export class LiteChartInputs {
     const limit = chartSeriesValueLimit(count, 1, mode.long);
     const newest = mode.retain === 'newest';
     const common = newest ? Math.max(0, Math.floor(offset)) : 0;
-    const options = this.#snapshotOptions();
+    let rejected = 0;
+    // Each series is read on its own; the warning counts them together.
+    const options = { ...this.#snapshotOptions('datasets'), onReject: () => { rejected += 1; } };
     const view = this.host.ownerDocument?.defaultView;
     let truncated = rawCount > count;
     const rows: LyraLiteChartSeries[] = [];
@@ -276,6 +290,7 @@ export class LiteChartInputs {
         }
         const snappedMeta = snapshotPublicCollection(meta, view, {
           ...options,
+          onReject: undefined, // the series itself stays, so it is not left out
           onResult: result => { truncated ||= result.truncated; },
         });
         const cleanMeta = typeof snappedMeta === 'object' && snappedMeta !== null && !Array.isArray(snappedMeta)
@@ -296,6 +311,7 @@ export class LiteChartInputs {
       const normalized = normalizeLiteChartSeriesRows(snapped);
       if (normalized[0]) rows.push(normalized[0]);
     }
+    if (rejected && !truncated) warnRejectedEntries(this.host, 'datasets', { kept: mode.retain, retained: rawCount - rejected, source: rawCount });
     if (truncated && DEV_DIAGNOSTICS) {
       devWarnOnce('lr-chart-series-cap', newest
         ? 'A chart series past the value bound kept only its newest values.'

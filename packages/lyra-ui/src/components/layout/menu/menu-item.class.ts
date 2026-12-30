@@ -419,8 +419,14 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  observer is what makes the item — rather than every parent that has to care — the authority on
    *  its own navigability. */
   private readonly nativeStateObserver = new OwnedMutationObserver(this, () => this.onNativeStateMutation());
+  private hasElementLabelChild(): boolean {
+    return Array.from(this.children).some((child) => isDefaultLabelNode(child));
+  }
+
   private readonly labelTextObserver = new AccessibleTextController(
-    this, [], () => this.syncSlottedLabel(), ['data-hidden', 'label', 'slot'],
+    this, [], () => this.syncSlottedLabel(), ['data-hidden', 'label', 'slot'], true, false,
+    // Page styles can hide an element of the label from further up. Plain text is named by itself.
+    () => this.hasAttribute('aria-labelledby') || this.hasElementLabelChild(),
   );
   private labelObservationGeneration = 0;
   private announcedNativeState = '';
@@ -890,8 +896,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       requireRendered,
       // A row's name comes from its own label, not from whether the menu is currently displayed.
       // An overlay popup is `visibility: hidden` while closed, which otherwise zeroes every name
-      // computed before it first opens. Authored hidden/inert/ARIA branches still prune.
+      // computed before it first opens. Plain-text rows also skip host display checks, matching
+      // lr-option, so an item mounted hidden by ancestor CSS keeps its name when revealed.
       ignoreInheritedVisibility: true,
+      skipRootAncestorValidation: !this.hasElementLabelChild(),
     })
       .replace(/\s+/g, ' ')
       .trim();

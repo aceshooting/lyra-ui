@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'ತಿರುಗುವಿಕೆಯನ್ನು ನಿಲ್ಲಿಸಿ',
   randomContentResume: 'ತಿರುಗುವಿಕೆಯನ್ನು ಮುಂದುವರಿಸಿ',
   randomContentNext: 'ಇನ್ನೊಂದನ್ನು ತೋರಿಸಿ',
-  exportButtonLabel: 'ರಫ್ತು ಮಾಡಿ',
   elementPickerActive: 'ಎಲಿಮೆಂಟ್ ಪಿಕರ್ ಆನ್ ಆಗಿದೆ. ಒಂದು ಎಲಿಮೆಂಟ್ ಕಡೆ ಸೂಚಿಸಿ ಆಯ್ಕೆ ಮಾಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ, ಅಥವಾ ಬಾಣದ ಕೀಗಳನ್ನು ಬಳಸಿ Enter ಒತ್ತಿ. ರದ್ದುಗೊಳಿಸಲು Escape ಒತ್ತಿ.',
   elementPickerPicked: '{label} ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ',
   elementPickerCancelled: 'ಎಲಿಮೆಂಟ್ ಆಯ್ಕೆ ರದ್ದಾಗಿದೆ',

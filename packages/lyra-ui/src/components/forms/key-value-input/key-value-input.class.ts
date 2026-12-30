@@ -8,7 +8,7 @@ import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/act
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { collectionSupport, type CollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, warnRejectedEntries, type CollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { autocorrectConverter, blankNumberConverter, trueDefaultSpellcheckConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -364,6 +364,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
       Math.max(this.effectiveMaxEntries, 1_000),
       this.ownerDocument?.defaultView,
       report => { loss = report; },
+      report => warnRejectedEntries(this, 'entries', report),
     );
     this.inputLoss = loss;
     this.inputLossAccepted = false;

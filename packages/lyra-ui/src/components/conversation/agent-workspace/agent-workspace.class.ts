@@ -4,6 +4,7 @@ import { containShadowChildEvents } from '../../../internal/child-event-containm
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { distinctNotices } from '../../../internal/distinct-notices.js';
 import { reuseSnapshot } from '../../../internal/snapshot-reuse.js';
 import type { MarkdownFenceRenderers, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -97,10 +98,12 @@ export interface LyraAgentWorkspaceEventMap {
 
 const INPUT_LIMIT_LABELS = {
   messages: 'agentWorkspaceConversation',
+  run: 'agentWorkspaceRun',
   tools: 'agentWorkspaceTools',
   metrics: 'agentWorkspaceRun',
   retrievalChunks: 'agentWorkspaceRetrieval',
   selectedRetrievalChunkIds: 'agentWorkspaceRetrieval',
+  groundingAssessment: 'agentWorkspaceGrounding',
   citations: 'agentWorkspaceGrounding',
   contextSegments: 'agentWorkspaceContext',
 } as const;
@@ -124,7 +127,7 @@ const INPUT_LIMIT_PROPERTIES = Object.keys(INPUT_LIMIT_LABELS) as ReadonlyArray<
  * a larger retained transcript can supply a virtualized `messages` slot. Built-in messages load no
  * images unless `without-images="false"` is set. Messages and tools retain
  * the newest admitted tail; unread indices remain relative to the original message input. Assigned
- * messages/details slots suppress fallback work. Original collection loss is disclosed in input-limit.
+ * messages/details slots suppress fallback work. The built-in panes disclose input loss in input-limit.
  * Composer value, follow state, and retrieval selection are request-only:
  * child events are forwarded, but the workspace never writes those public
  * properties. The host applies accepted state back to the component.
@@ -416,7 +419,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   @property({ attribute: 'composer-enterkeyhint', converter: declaredDefaultConverter('') }) composerEnterKeyHint = '';
 
   private readonly inputAnnouncements = new AnnouncementSinkController(this);
-  private lastInputNotice = '';
+  private lastInputNotices: readonly string[] = [];
   private lastMessagesWindowed = false;
   private inputNoticeMounted = false;
 
@@ -456,31 +459,40 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
       ensureLazyChildren(this, 'agent-workspace', true);
     }
     // The transcript's window moves with every message, so only its start is announced.
-    const windowed = this.hiddenMessageCount > 0;
-    const notice = this.inputLimitMessages(windowed && this.lastMessagesWindowed).join(' ');
+    const builtInMessages = !this.slots.hasResolved('messages');
+    const windowed = builtInMessages && this.messageWindowOffsetFor(this.effectiveMessages) > 0;
+    const notices = this.inputLimitMessages(builtInMessages, windowed);
+    const added = notices.flatMap(({ property, text }) =>
+      (property === 'messages' && windowed && this.lastMessagesWindowed) || this.lastInputNotices.includes(text)
+        ? [] : [text]);
     this.lastMessagesWindowed = windowed;
-    if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.inputAnnouncements.announcePolite(notice);
-    this.lastInputNotice = notice;
+    if (this.inputNoticeMounted && added.length) this.inputAnnouncements.announcePolite(distinctNotices(added).join(' '));
+    // Remember all visible text, even when a moving transcript window was silent.
+    this.lastInputNotices = notices.map(({ text }) => text);
     this.inputNoticeMounted = true;
   }
 
-  /** Earlier messages that the built-in transcript does not render. */
-  private get hiddenMessageCount(): number {
-    return this.slots.hasResolved('messages') ? 0 : this.messageWindowOffsetFor(this.effectiveMessages);
-  }
-
-  private inputLimitMessages(withoutMessages = false): string[] {
-    const format = getNumberFormat(this.effectiveLocale);
+  private inputLimitMessages(includeMessages: boolean, windowed: boolean): { property: keyof typeof INPUT_LIMIT_LABELS; text: string }[] {
+    const skipDetails = this.withoutDetails || this.slots.hasResolved('details');
+    let format: Intl.NumberFormat | undefined;
     return INPUT_LIMIT_PROPERTIES.flatMap((property) => {
-      if (withoutMessages && property === 'messages') return [];
+      if (property === 'messages' ? !includeMessages : skipDetails) return [];
+      if (property === 'metrics' && !this.run) return [];
+      if (property === 'selectedRetrievalChunkIds' && !this.showsRetrieval) return [];
       const loss = publicCollectionTruncation(this, property);
-      const windowed = property === 'messages' && this.hiddenMessageCount > 0;
-      const retained = windowed ? MAX_RENDERED_MESSAGES : loss?.retained;
-      return retained !== undefined ? [this.localize('agentWorkspaceInputLimit', undefined, {
+      const retained = property === 'messages' && windowed ? MAX_RENDERED_MESSAGES : loss?.retained;
+      if (retained === undefined) return [];
+      format ??= getNumberFormat(this.effectiveLocale);
+      const text = this.localize('agentWorkspaceInputLimit', undefined, {
         collection: this.localize(INPUT_LIMIT_LABELS[property]), count: format.format(retained),
         total: format.format(loss?.source ?? this.effectiveMessages.length),
-      })] : [];
+      });
+      return [{ property, text }];
     });
+  }
+
+  private get showsRetrieval(): boolean {
+    return this.effectiveRetrievalChunks.length > 0 || this.retrievalLoading || !!this.retrievalErrorText;
   }
 
   private builtInToolTimeline(): LyraToolTimeline | null {
@@ -691,7 +703,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
               <lr-tool-timeline .strings=${this.strings} .entries=${tools}></lr-tool-timeline>
             </section>`
           : nothing}
-        ${retrievalChunks.length > 0 || this.retrievalLoading || this.retrievalErrorText
+        ${this.showsRetrieval
           ? html`<section part="section">
               ${this.renderHeading(this.localize('agentWorkspaceRetrieval'), true)}
               <lr-retrieval-results .strings=${this.strings}
@@ -757,7 +769,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     const hasSlottedComposer = this.slots.has('composer');
     const hasResolvedComposer = this.slots.hasResolved('composer');
     const hasResolvedMessages = this.slots.hasResolved('messages');
-    const inputLimits = this.inputLimitMessages();
+    const windowed = !hasResolvedMessages && this.messageWindowOffsetFor(this.effectiveMessages) > 0;
+    const inputLimits = distinctNotices(this.inputLimitMessages(!hasResolvedMessages, windowed).map(({ text }) => text));
     const hasHeaderActions = this.slots.has('header-actions');
     return html`
       <div part="base" role="region" aria-label=${label}>

@@ -50,11 +50,14 @@ const MAX_RENDERED_CELLS = 200;
 const MAX_RENDERED_CATEGORIES = 200;
 const MAX_SEQUENCE_COLLECTION_ENTRIES = 10_000;
 
-/** The first `limit` own entries of an untyped array, read through data descriptors without copying
+function sequenceLength(value: unknown): number {
+  return isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+}
+
+/** The first bounded entries of an untyped array, read through data descriptors without copying
  *  it, so a throwing species constructor, proxy trap or index getter cannot escape a setter. */
-function* boundedEntries(value: unknown, limit: number): Generator<unknown> {
-  if (!isRuntimeArray(value)) return;
-  const length = Math.min(readOwnArrayLength(value) ?? 0, limit);
+function* boundedEntries(value: readonly unknown[], sourceLength: number): Generator<unknown> {
+  const length = Math.min(sourceLength, MAX_SEQUENCE_COLLECTION_ENTRIES);
   for (let index = 0; index < length; index++) yield readOwnDataValue(value, index);
 }
 
@@ -210,7 +213,7 @@ export interface LyraSequenceStripEventMap {
  * @csspart empty - Visible localized "no items" text, rendered only while `items` is empty.
  * @csspart bucket-summary - Visible item-total/range-count disclosure, rendered only while the
  * strip is past its cell cap and therefore showing ranges rather than individual items.
- * @csspart limit - Localized notice shown when `items` has more than 10,000 entries.
+ * @csspart limit - Localized notice when more than 10,000 items or in-use categories are supplied.
  * @csspart legend-limit - Visible rendered/total category count when the legend is bounded.
  * @cssprop [--lr-sequence-strip-height=var(--lr-size-1-5rem)] - Block size of the strip.
  * @cssprop [--lr-sequence-strip-marker-color=var(--lr-color-text)] - Color of the bottom marker on a `marker: true` cell, and of the marker legend row's bar.
@@ -428,6 +431,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private itemsSource?: unknown;
   private itemsCut = false;
   private categoriesSource?: unknown;
+  private categoriesCut = false;
   /** Bumped by every write, a rebind of the current value included, so a write made from inside a record getter (a reentrant
    *  assignment) is not overwritten when the outer snapshot finishes. */
   private itemsWrite = 0;
@@ -444,7 +448,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const previous = this._items;
     const seen = new Set<string>();
     const next: SequenceStripItem[] = [];
-    for (const entry of boundedEntries(value, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
+    const length = sequenceLength(value);
+    for (const entry of boundedEntries(value, length)) {
       const item = entry as SequenceStripItem | null | undefined;
       try {
         if (!item) continue;
@@ -466,7 +471,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     }
     if (write !== this.itemsWrite) return;
     this.itemsSource = value;
-    this.itemsCut = isRuntimeArray(value) && (readOwnArrayLength(value) ?? 0) > MAX_SEQUENCE_COLLECTION_ENTRIES;
+    this.itemsCut = length > MAX_SEQUENCE_COLLECTION_ENTRIES;
     this._items = Object.freeze(next);
     this.requestUpdate('items', previous);
   }
@@ -482,7 +487,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     const previous = this._categories;
     const seen = new Set<string>();
     const next: SequenceStripCategory[] = [];
-    for (const entry of boundedEntries(value, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
+    const length = sequenceLength(value);
+    for (const entry of boundedEntries(value, length)) {
       const category = entry as SequenceStripCategory | null | undefined;
       try {
         if (!category) continue;
@@ -502,6 +508,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     }
     if (write !== this.categoriesWrite) return;
     this.categoriesSource = value;
+    this.categoriesCut = length > MAX_SEQUENCE_COLLECTION_ENTRIES;
     this._categories = Object.freeze(next);
     this.requestUpdate('categories', previous);
   }
@@ -1110,8 +1117,14 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
         title=${this.localize('sequenceStripSourceKeyboardHelp')} aria-describedby="sequence-strip-source-help" aria-busy=${controller.exactPending ? 'true' : 'false'} @keydown=${(event: KeyboardEvent) => { if (current() && controller.exact === exact) this.sourceExactKey(event); }}
         @click=${() => { if (current() && exact && controller.exact === exact && !exact.item.disabled) this.emit('lr-item-activate', { index: exact.index, id: exact.item.id, item: exact.item }); }}>${exactLabel}</button>
         <span id="sequence-strip-source-help" class="source-help" aria-hidden="true">${this.localize('sequenceStripSourceKeyboardHelp')}</span>` : nothing}
+      ${renderItemLimit(this, this.categoryLimit(!!snapshot && controller.length > 0))}
       ${this.withLegend ? this.renderLegend() : nothing}
     `;
+  }
+
+  /** How many categories a cut list kept, while cells or the legend use them. */
+  private categoryLimit(hasCells: boolean): number | undefined {
+    return this.categoriesCut && (hasCells || this.withLegend) ? this._categories.length || MAX_SEQUENCE_COLLECTION_ENTRIES : undefined;
   }
 
   /** The legend re-renders only when one of its inputs changes. */
@@ -1184,7 +1197,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       ${overview === undefined
         ? nothing
         : html`<div part="bucket-summary" aria-hidden="true">${overview}</div>`}
-      ${this.itemsCut ? renderItemLimit(this, this._items.length) : nothing}
+      ${renderItemLimit(this, this.itemsCut ? this._items.length || MAX_SEQUENCE_COLLECTION_ENTRIES : undefined, this.categoryLimit(cells.length > 0))}
       ${this.withLegend ? this.renderGuardedLegend() : nothing}
     `;
   }

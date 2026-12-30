@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Pause di rotation',
   randomContentResume: 'Continue rotation',
   randomContentNext: 'Show another one',
-  exportButtonLabel: 'Export am',
   elementPickerActive: 'Element picker don on. Point for one element and click am to pick am, or use di arrow keys and press Enter. Press Escape to cancel.',
   elementPickerPicked: 'You don pick {label}',
   elementPickerCancelled: 'Element picking don cancel',

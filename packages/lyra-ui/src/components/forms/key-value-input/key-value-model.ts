@@ -188,12 +188,14 @@ export function snapshotKeyValueEntries(
   limit = MAX_SAFE_ENTRIES,
   view?: Window | null,
   onTruncate?: (loss: CollectionTruncation) => void,
+  onReject?: (loss: CollectionTruncation) => void,
 ): readonly KeyValueRow[] {
   const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), MAX_SAFE_ENTRIES);
   // One array position plus all seven public properties per entry.
   const detached = snapshotPublicCollection(input, view, {
     ceilings: { nodes: MAX_SAFE_ENTRIES * 8 },
     onTruncate,
+    onReject,
     limits: { entries: boundedLimit, depth: 8 },
   });
   if (!isRuntimeArray(detached)) return EMPTY_ROWS;

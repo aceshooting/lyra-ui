@@ -174,7 +174,7 @@ emitted. Tool errors are never announced; only `error` parts are.
 
 **CSS parts:** `window-notice` (count of omitted items), `base`, `part`, `part-streaming`, `part-interrupted`, `interruption`, `resume`, `resume-host` (the element around the resume button), `text`, `reasoning`, `tool-call`, `tool-result`,
 `tool-result-error`, `citation`, `attachment`, `data`, `audio`, `audio-control`,
-`audio-transcript`, `error`, `retry`, `limit` (localized notice shown when `parts` exceeds the collection input limit). Block display forwards five block parts:
+`audio-transcript`, `error`, `retry`, `limit` (localized notice shown when `parts` or `widgetBindingState` exceeds the collection input limit). Block display forwards five block parts:
 `tool-block-header`, `tool-block-body`, `tool-block-args`, `tool-block-result`,
 `tool-block-error`.
 

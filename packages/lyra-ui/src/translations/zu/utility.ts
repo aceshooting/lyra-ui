@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Misa ukuzungezisa',
   randomContentResume: 'Qhubeka nokuzungezisa',
   randomContentNext: 'Bonisa okunye',
-  exportButtonLabel: 'Khipha',
   elementPickerActive: 'Isikhethi sezinto sivuliwe. Khomba entweni bese uchofoza ukuze uyikhethe, noma usebenzise okhiye bemicibisholo bese ucindezela u-Enter. Cindezela u-Escape ukuze ukhansele.',
   elementPickerPicked: 'Kukhethwe {label}',
   elementPickerCancelled: 'Ukukhetha into kukhanseliwe',

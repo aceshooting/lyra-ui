@@ -73,7 +73,7 @@ percent text), `score-current` (additional part on the current row's score line)
 (omitted while `size` is `s` or smaller), `text-clamped` (additional part on a `text` preview that
 is still collapsed; dropped once expanded), `toggle` ("Show more"/"Show less", omitted while `size`
 is `s` or smaller),
-`empty` (shown when `chunks` is empty), `limit` (localized notice shown when `chunks` exceeds the collection input limit).
+`empty` (shown when `chunks` is empty), `limit` (localized notice shown when `chunks` or `expandedChunkIds` exceeds the collection input limit).
 
 Every row-level part is reachable through `::part()` in both rendering paths: above
 `virtualize-at` the row lives in the internal `lr-virtual-list`'s shadow root and its parts are

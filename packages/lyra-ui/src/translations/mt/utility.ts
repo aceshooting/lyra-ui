@@ -53,7 +53,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Waqqaf ir-rotazzjoni',
   randomContentResume: 'Kompli r-rotazzjoni',
   randomContentNext: 'Uri ieħor',
-  exportButtonLabel: 'Esporta',
   elementPickerActive: 'Is-selettur tal-elementi mixgħul. Ipponta lejn element u kklikkja biex tagħżlu, jew uża l-vleġeġ u agħfas Enter. Agħfas Escape biex tikkanċella.',
   elementPickerPicked: 'Magħżul: {label}',
   elementPickerCancelled: 'L-għażla tal-element ġiet ikkanċellata',

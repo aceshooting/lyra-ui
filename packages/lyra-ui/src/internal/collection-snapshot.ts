@@ -32,10 +32,24 @@ const readonlySnapshotWrappers = new WeakMap<object,
   | { readonly kind: 'set'; readonly backing: ReadonlySet<unknown> }
 >();
 
-/** Entry counts and optional Date realm of frozen records created here whose values are all
- * primitives, functions, or owned readonly Date snapshots. Assigning one again
- * (`el.items = [...el.items, next]`) can keep it instead of copying it and re-wrapping its dates. */
-const flatRecordSizes = new WeakMap<object, { readonly size: number; readonly dateConstructor?: DateConstructor }>();
+/** What a full copy of a frozen record or array made by this boundary spends and needs, so that
+ * assigning it again (`el.items = [...el.items, next]`) can keep it. While the first copy is being
+ * made, `depth` counts from the root, and `nodes` and `work` are what the budget had before it. */
+interface OwnedSnapshotCost {
+  keepable: boolean;
+  nodes: number;
+  work: number;
+  /** Levels of objects below the value. */
+  depth: number;
+  /** Entries of the longest array. */
+  entries: number;
+  dateConstructor: DateConstructor | undefined;
+}
+
+/** The records and arrays made by this boundary. One holding something that a second copy would not
+ * repeat exactly, such as an alias or a `Map`, has no entry, and neither has an object frozen by the
+ * caller. */
+const ownedSnapshotCosts = new WeakMap<object, OwnedSnapshotCost>();
 
 /** Keep the last host-owned source when a component writes a normalized public value back through
  * the collection boundary. The write still snapshots and updates the public property; only the
@@ -90,8 +104,10 @@ export interface CollectionTruncation {
 export interface PublicCollectionSnapshotOptions {
   /** Which end of an over-limit root array to keep. Defaults to `'oldest'`. */
   readonly retain?: CollectionRetention;
-  /** Called once when the snapshot retains fewer root entries than the source holds. */
+  /** Called once when a limit left root entries out. */
   readonly onTruncate?: (truncation: CollectionTruncation) => void;
+  /** Called once instead when no limit did, but root entries have values that cannot be copied. */
+  readonly onReject?: (rejection: CollectionTruncation) => void;
   /**
    * Raised maximums for a domain that documents its own memory budget (for example a zoomable
    * chart's long series). `limits` still lowers them. Values below the shared defaults are ignored.
@@ -118,6 +134,14 @@ interface CollectionSnapshotBudget {
   remaining: number;
   remainingWork: number;
   readonly seen: WeakMap<object, unknown>;
+  /** What the record or array being copied holds so far, for its {@link OwnedSnapshotCost}. */
+  part: OwnedSnapshotCost;
+  /** A value was kept without a look at its children or a note in `seen`. */
+  kept: boolean;
+  /** Spend exactly what a full copy does: keep only what has no object children, and note it. */
+  readonly exact: boolean;
+  /** The value, work or depth limit refused something, or was too near to keep a value. */
+  limitReached: boolean;
   readonly additions: object[];
   readonly realm: SnapshotRealm;
   readonly entryLimit: number;
@@ -132,6 +156,8 @@ interface CollectionSnapshotBudget {
   readonly retention?: CollectionRetention;
   /** What the root lost, written only by root-level code and only when it lost entries. */
   rootLoss?: CollectionTruncation;
+  /** Whether a limit caused {@link rootLoss}, not only values that cannot be copied. */
+  rootCut?: boolean;
 }
 
 function boundedSnapshotLimit(value: number | undefined, maximum: number): number {
@@ -148,18 +174,66 @@ function recordRootLoss(
   budget: CollectionSnapshotBudget,
   kept: CollectionRetention,
   source: number,
-  retained: number
+  retained: number,
+  cut: boolean
 ): void {
   if (retained < source) {
     budget.rootLoss = Object.freeze({ kept, retained, source });
-    budget.truncated = true;
+    budget.rootCut = cut;
   }
 }
 
+/** Hands on what a root lost, by its reason: a limit, or values that cannot be copied. */
+function reportRootLoss(options: PublicCollectionSnapshotOptions, loss: CollectionTruncation, cut: boolean | undefined): void {
+  (cut ? options.onTruncate : options.onReject)?.(loss);
+}
+
 function consumeSnapshotWork(budget: CollectionSnapshotBudget): boolean {
-  if (budget.remainingWork <= 0) return false;
+  if (budget.remainingWork <= 0) {
+    budget.limitReached = true;
+    return false;
+  }
   budget.remainingWork -= 1;
   return true;
+}
+
+function snapshotNodesSpent(budget: CollectionSnapshotBudget): boolean {
+  if (budget.remaining > 0) return false;
+  budget.limitReached = true;
+  return true;
+}
+
+/** Starts the cost of a record or array at `depth`; {@link finishPart} ends it. */
+function startPart(budget: CollectionSnapshotBudget, depth: number, keepable: boolean): OwnedSnapshotCost {
+  return (budget.part = {
+    keepable: keepable && !budget.recordKey,
+    nodes: budget.remaining,
+    work: budget.remainingWork,
+    depth,
+    entries: 0,
+    dateConstructor: undefined,
+  });
+}
+
+/** Adds what a finished record or array holds to its container, and remembers its own cost. */
+function finishPart(
+  budget: CollectionSnapshotBudget,
+  output: object,
+  part: OwnedSnapshotCost,
+  container: OwnedSnapshotCost,
+  depth: number
+): void {
+  budget.part = container;
+  if (part.depth > container.depth) container.depth = part.depth;
+  if (part.entries > container.entries) container.entries = part.entries;
+  container.dateConstructor ??= part.dateConstructor;
+  if (!part.keepable) container.keepable = false;
+  else if (budget.keepsOwnedRecords) {
+    part.nodes -= budget.remaining;
+    part.work -= budget.remainingWork;
+    part.depth -= depth;
+    ownedSnapshotCosts.set(output, part);
+  }
 }
 
 interface SnapshotRealm {
@@ -283,6 +357,7 @@ function snapshotReadonlyDate(
   });
   readonlySnapshotWrappers.set(snapshot, { kind: 'date', time, dateConstructor: DateConstructor });
   registerReadonlyDateSnapshot(snapshot, time);
+  budget.part.dateConstructor = DateConstructor;
   rememberSnapshot(budget, source, snapshot);
   return Object.freeze(snapshot);
 }
@@ -313,10 +388,11 @@ function snapshotTransaction<T>(
   budget: CollectionSnapshotBudget,
   create: () => T | CollectionSnapshotFailure
 ): T | CollectionSnapshotFailure {
-  const remaining = budget.remaining;
+  const { remaining, part } = budget;
   const additions = budget.additions.length;
   const result = create();
   if (!isCollectionSnapshotFailure(result)) return result;
+  budget.part = part;
   rollbackSnapshotTransaction(budget, remaining, additions);
   return result;
 }
@@ -381,8 +457,8 @@ function snapshotDataRecord(
         : new budget.realm.Object()
   ) as Record<PropertyKey, unknown>;
   rememberSnapshot(budget, value, output);
-  let flatSize = nullPrototype ? -1 : 0;
-  let flatDateConstructor: DateConstructor | undefined;
+  const container = budget.part;
+  const part = startPart(budget, depth, !nullPrototype);
   try {
     for (const key in value) {
       if (!consumeSnapshotWork(budget)) return EXHAUSTED_COLLECTION_VALUE;
@@ -393,9 +469,10 @@ function snapshotDataRecord(
         !descriptor.enumerable
       ) {
         if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) budget.invalid = true;
+        part.keepable = false;
         continue;
       }
-      if (budget.remaining <= 0) return EXHAUSTED_COLLECTION_VALUE;
+      if (snapshotNodesSpent(budget)) return EXHAUSTED_COLLECTION_VALUE;
       budget.remaining -= 1;
       const disposition = budget.recordKey?.(key, descriptor.value, depth) ?? 'copy';
       if (disposition === 'omit') {
@@ -415,36 +492,13 @@ function snapshotDataRecord(
         else budget.truncated = true;
         return entry;
       }
-      if (flatSize >= 0) {
-        if (typeof entry !== 'object' || entry === null) {
-          flatSize += 1;
-        } else {
-          const wrapper = readonlySnapshotWrappers.get(entry);
-          if (
-            wrapper?.kind === 'date' &&
-            (flatDateConstructor === undefined || flatDateConstructor === wrapper.dateConstructor)
-          ) {
-            flatDateConstructor = wrapper.dateConstructor;
-            flatSize += 1;
-          } else {
-            flatSize = -1;
-          }
-        }
-      }
       if (nullPrototype) output[key] = entry;
       else setRealmRecordEntry(output, key, entry, objectPrototype);
     }
   } catch {
     return OMIT_COLLECTION_VALUE;
   }
-  if (flatSize >= 0) {
-    flatRecordSizes.set(
-      output,
-      flatDateConstructor === undefined
-        ? { size: flatSize }
-        : { size: flatSize, dateConstructor: flatDateConstructor },
-    );
-  }
+  finishPart(budget, output, part, container, depth);
   return Object.freeze(output);
 }
 
@@ -468,15 +522,50 @@ function snapshotCollectionValue(
     return value;
   }
   if (typeof value === 'function') return value;
-  if (budget.seen.has(value)) return budget.seen.get(value);
-  if (depth > budget.depthLimit || budget.remaining <= 0)
+  if (budget.seen.has(value)) {
+    budget.part.keepable = false;
+    return budget.seen.get(value);
+  }
+  if (depth > budget.depthLimit) {
+    budget.limitReached = true;
     return EXHAUSTED_COLLECTION_VALUE;
+  }
+  if (snapshotNodesSpent(budget)) return EXHAUSTED_COLLECTION_VALUE;
+
+  // An owned value is already detached and frozen. It still spends its budget, and any policy or realm
+  // that would produce a different copy takes the full path. One node stays free, so that a full copy
+  // could not have been refused anything inside either. The root is always a new container.
+  const cost = depth > 0 && budget.keepsOwnedRecords && !budget.recordKey && !preserveRecordKeys && !preserveCollectionItemKeys
+    ? ownedSnapshotCosts.get(value)
+    : undefined;
+  if (cost !== undefined && (!budget.exact || cost.depth === 0)) {
+    const prototype: unknown = Object.getPrototypeOf(value);
+    if (
+      cost.nodes < budget.remaining && cost.work <= budget.remainingWork &&
+      cost.entries <= budget.entryLimit && depth + cost.depth <= budget.depthLimit &&
+      (prototype === budget.realm.Object.prototype || prototype === budget.realm.Array.prototype) &&
+      (cost.dateConstructor === undefined || cost.dateConstructor === budget.realm.Date)
+    ) {
+      budget.remaining -= cost.nodes;
+      budget.remainingWork -= cost.work;
+      const { part } = budget;
+      if (depth + cost.depth > part.depth) part.depth = depth + cost.depth;
+      if (cost.entries > part.entries) part.entries = cost.entries;
+      part.dateConstructor ??= cost.dateConstructor;
+      if (budget.exact) rememberSnapshot(budget, value, value);
+      else budget.kept = true;
+      return value;
+    }
+    budget.limitReached = true;
+  }
+  if (depth > budget.part.depth) budget.part.depth = depth;
 
   if (isRuntimeArray(value)) {
     if (!consumeSnapshotWork(budget)) return EXHAUSTED_COLLECTION_VALUE;
     const sourceLength = readOwnArrayLength(value);
     if (sourceLength === undefined) {
       budget.invalid = true;
+      budget.part.keepable = false;
       return allowPrefixTruncation ? emptyRealmArray(budget.realm) : OMIT_COLLECTION_VALUE;
     }
     if (
@@ -491,19 +580,26 @@ function snapshotCollectionValue(
     const arrayPrototype = budget.realm.Array.prototype;
     const output = (budget.realm.Array === Array ? [] : new budget.realm.Array()) as unknown[];
     rememberSnapshot(budget, value, output);
+    const container = budget.part;
+    const part = startPart(budget, depth, true);
+    // The array itself was one piece of work.
+    part.work += 1;
     const kept: unknown[] | undefined = newest ? [] : undefined;
     // Positions walked (the retained run), and those skipped because their value cannot cross
     // the boundary (left as holes).
     let walked = 0;
     let dropped = 0;
     for (; walked < length; walked += 1) {
-      if (budget.remaining <= 0 || !consumeSnapshotWork(budget)) {
+      if (snapshotNodesSpent(budget) || !consumeSnapshotWork(budget)) {
         if (!allowPrefixTruncation) return EXHAUSTED_COLLECTION_VALUE;
         break;
       }
       const index = newest ? sourceLength - 1 - walked : walked;
       const descriptor = getOwnDataDescriptor(value, String(index));
-      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR) continue;
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR) {
+        part.keepable = false;
+        continue;
+      }
       if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) {
         budget.invalid = true;
         if (!allowPrefixTruncation) return OMIT_COLLECTION_VALUE;
@@ -519,6 +615,7 @@ function snapshotCollectionValue(
       );
       if (isCollectionSnapshotFailure(entry)) {
         rollbackSnapshotTransaction(budget, remaining, additions);
+        budget.part = part;
         if (entry === OMIT_COLLECTION_VALUE) {
           budget.invalid = true;
           if (!allowPrefixTruncation) return OMIT_COLLECTION_VALUE;
@@ -546,24 +643,11 @@ function snapshotCollectionValue(
     if (output.length !== walked) output.length = walked;
     if (walked < sourceLength) budget.truncated = true;
     if (allowPrefixTruncation && depth === 0)
-      recordRootLoss(budget, newest ? 'newest' : 'oldest', sourceLength, walked - dropped);
+      recordRootLoss(budget, newest ? 'newest' : 'oldest', sourceLength, walked - dropped, walked < sourceLength);
+    if (dropped > 0 || walked < sourceLength) part.keepable = false;
+    if (walked > part.entries) part.entries = walked;
+    finishPart(budget, output, part, container, depth);
     return Object.freeze(output);
-  }
-
-  // An owned flat record (including one holding immutable Date snapshots created in the same
-  // realm) is already detached and frozen. It still spends its budget, and any policy or realm
-  // that would produce a different copy takes the full path.
-  const flatMeta = budget.keepsOwnedRecords ? flatRecordSizes.get(value) : undefined;
-  if (
-    flatMeta !== undefined &&
-    !budget.recordKey && !preserveRecordKeys && !preserveCollectionItemKeys &&
-    flatMeta.size <= budget.remaining && flatMeta.size <= budget.remainingWork &&
-    Object.getPrototypeOf(value) === budget.realm.Object.prototype &&
-    (flatMeta.dateConstructor === undefined || flatMeta.dateConstructor === budget.realm.Date)
-  ) {
-    budget.remaining -= flatMeta.size;
-    budget.remainingWork -= flatMeta.size;
-    return value;
   }
 
   // Plain records dominate this hot path. Classify them before Map/Set brand probes so a normal
@@ -576,6 +660,9 @@ function snapshotCollectionValue(
     existingWrapper?.kind === 'date' &&
     existingWrapper.dateConstructor === budget.realm.Date
   ) {
+    budget.part.dateConstructor = budget.realm.Date;
+    if (budget.exact) rememberSnapshot(budget, value, value);
+    else budget.kept = true;
     return value;
   }
   if (!existingWrapper && isRealmNeutralPlainRecord(value)) {
@@ -599,6 +686,8 @@ function snapshotCollectionValue(
   if (dateTime !== OMIT_COLLECTION_VALUE)
     return snapshotReadonlyDate(value, dateTime, budget);
 
+  // What holds a `Map`, `Set`, rectangle or blob is copied again each time.
+  budget.part.keepable = false;
   const entries = nativeMapEntries(value);
   if (entries)
     return snapshotDetachedMap(
@@ -656,8 +745,8 @@ function boundedRecordSize(value: object, limit = PUBLIC_COLLECTION_WORK_LIMIT):
  * One assignment retains at most 10,000 entries per array and 50,000 values in total. A root array,
  * `Map` or `Set` that exceeds either keeps a contiguous run of its entries, a root record keeps
  * nothing, and a root entry holding a value that cannot cross the boundary (a class instance, a
- * typed array) is left out. `options.onTruncate` reports any such loss, so the root is never cut
- * silently; `options.retain` chooses whether an over-limit root array keeps its leading entries
+ * typed array) is left out. `options.onTruncate` reports a cut and `options.onReject` entries left
+ * out without one, so nothing is lost silently; `options.retain` chooses whether an over-limit root array keeps its leading entries
  * (the default) or its trailing, newest ones.
  */
 export function snapshotPublicCollection(
@@ -673,27 +762,45 @@ export function snapshotPublicCollection(
     return value;
   }
   const realm = snapshotRealm(view);
-  const nodeLimit = boundedSnapshotLimit(options.limits?.nodes, raisedSnapshotCeiling(options.ceilings?.nodes, PUBLIC_COLLECTION_NODE_LIMIT));
-  const budget: CollectionSnapshotBudget = {
+  // Both passes use one policy, including when its settings come from getters.
+  const { limits, ceilings, nestedArrayPrefix = false, recordKey, retain = 'oldest' } = options;
+  const nodeLimit = boundedSnapshotLimit(limits?.nodes, raisedSnapshotCeiling(ceilings?.nodes, PUBLIC_COLLECTION_NODE_LIMIT));
+  const entryLimit = boundedSnapshotLimit(limits?.entries, raisedSnapshotCeiling(ceilings?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT));
+  const depthLimit = boundedSnapshotLimit(limits?.depth, PUBLIC_COLLECTION_DEPTH_LIMIT);
+  const createBudget = (exact: boolean): CollectionSnapshotBudget => ({
     remaining: nodeLimit,
     remainingWork: nodeLimit * 2,
     seen: new WeakMap(),
+    part: { keepable: false, nodes: 0, work: 0, depth: 0, entries: 0, dateConstructor: undefined },
+    kept: false,
+    exact,
+    limitReached: false,
     additions: [],
     realm,
-    entryLimit: boundedSnapshotLimit(options.limits?.entries, raisedSnapshotCeiling(options.ceilings?.entries, PUBLIC_COLLECTION_ENTRY_LIMIT)),
-    depthLimit: boundedSnapshotLimit(options.limits?.depth, PUBLIC_COLLECTION_DEPTH_LIMIT),
-    nestedArrayPrefix: options.nestedArrayPrefix ?? false,
+    entryLimit,
+    depthLimit,
+    nestedArrayPrefix,
     keepsOwnedRecords: true,
-    recordKey: options.recordKey,
+    recordKey,
     invalid: false,
     truncated: false,
-    retention: options.retain ?? 'oldest',
-  };
-  const snapshot = snapshotTransaction(budget, () =>
+    retention: retain,
+  });
+  const copy = (): unknown => snapshotTransaction(budget, () =>
     snapshotCollectionValue(value, budget, 0, undefined, undefined, true)
   );
+  // A record policy must see each key only once. Account for owned dates exactly from the start
+  // so even a limit immediately after a date cannot replay the callback.
+  let budget = createBudget(recordKey !== undefined);
+  let snapshot = copy();
+  // A second reference to a kept value or to a part of it was charged again. Near a limit only an
+  // exact pass tells what fits.
+  if (budget.kept && budget.limitReached) {
+    budget = createBudget(true);
+    snapshot = copy();
+  }
   if (!isCollectionSnapshotFailure(snapshot)) {
-    if (budget.rootLoss) options.onTruncate?.(budget.rootLoss);
+    if (budget.rootLoss) reportRootLoss(options, budget.rootLoss, budget.rootCut);
     options.onResult?.(Object.freeze({ invalid: budget.invalid, truncated: budget.truncated }));
     return snapshot;
   }
@@ -710,7 +817,7 @@ export function snapshotPublicCollection(
       return readonlySetFacade(new realm.Set(), realm);
     if (isRealmNeutralPlainRecord(value)) {
       const size = boundedRecordSize(value, nodeLimit * 2);
-      if (size) options.onTruncate?.(Object.freeze({ kept: 'oldest', retained: 0, source: size }));
+      if (size) reportRootLoss(options, Object.freeze({ kept: 'oldest', retained: 0, source: size }), snapshot === EXHAUSTED_COLLECTION_VALUE);
       let prototype: object | null = null;
       try {
         prototype = Object.getPrototypeOf(value);
@@ -903,15 +1010,20 @@ function nativeCollectionSize(source: object, kind: 'map' | 'set'): number | und
   }
 }
 
-/** Records a root `Map`/`Set` that kept fewer entries than its native size reports. */
+/** Records what a `Map`/`Set` lost. Like in an array, an entry omitted as invalid is `invalid` only;
+ *  `truncated` is a real cut (the entry limit, or an iterator that stopped early) leaving entries
+ *  never visited. */
 function recordNativeCollectionLoss(
   budget: CollectionSnapshotBudget,
   source: object,
   kind: 'map' | 'set',
-  retained: number
+  retained: number,
+  visited: number,
+  root: boolean
 ): void {
-  const size = nativeCollectionSize(source, kind);
-  if (size !== undefined) recordRootLoss(budget, 'oldest', size, retained);
+  const size = nativeCollectionSize(source, kind) ?? 0;
+  if (visited < size) budget.truncated = true;
+  if (root) recordRootLoss(budget, 'oldest', size, retained, visited < size);
 }
 
 function snapshotDetachedMap(
@@ -926,10 +1038,7 @@ function snapshotDetachedMap(
   const facade = readonlyMapFacade(backing, budget.realm);
   rememberSnapshot(budget, source, facade);
   const settle = (): ReadonlyMap<unknown, unknown> => {
-    if (allowPrefixTruncation) recordNativeCollectionLoss(budget, source, 'map', backing.size);
-    // Like an array, an entry omitted as invalid is `invalid` only; `truncated` is a real cut (the
-    // entry limit, or an iterator that stopped early) leaving entries never visited.
-    else if (visited < (nativeCollectionSize(source, 'map') ?? 0)) budget.truncated = true;
+    recordNativeCollectionLoss(budget, source, 'map', backing.size, visited, allowPrefixTruncation);
     return facade;
   };
   for (let count = 0; count < budget.entryLimit; count += 1) {
@@ -940,7 +1049,7 @@ function snapshotDetachedMap(
       break;
     }
     if (next.done) break;
-    if (budget.remaining <= 0 || !consumeSnapshotWork(budget))
+    if (snapshotNodesSpent(budget) || !consumeSnapshotWork(budget))
       return allowPrefixTruncation
         ? settle()
         : EXHAUSTED_COLLECTION_VALUE;
@@ -978,10 +1087,7 @@ function snapshotDetachedSet(
   const facade = readonlySetFacade(backing, budget.realm);
   rememberSnapshot(budget, source, facade);
   const settle = (): ReadonlySet<unknown> => {
-    if (allowPrefixTruncation) recordNativeCollectionLoss(budget, source, 'set', backing.size);
-    // Like an array, an entry omitted as invalid is `invalid` only; `truncated` is a real cut (the
-    // entry limit, or an iterator that stopped early) leaving entries never visited.
-    else if (visited < (nativeCollectionSize(source, 'set') ?? 0)) budget.truncated = true;
+    recordNativeCollectionLoss(budget, source, 'set', backing.size, visited, allowPrefixTruncation);
     return facade;
   };
   for (let count = 0; count < budget.entryLimit; count += 1) {
@@ -992,7 +1098,7 @@ function snapshotDetachedSet(
       break;
     }
     if (next.done) break;
-    if (budget.remaining <= 0 || !consumeSnapshotWork(budget))
+    if (snapshotNodesSpent(budget) || !consumeSnapshotWork(budget))
       return allowPrefixTruncation
         ? settle()
         : EXHAUSTED_COLLECTION_VALUE;
@@ -1102,6 +1208,10 @@ export function snapshotEventDetail(
     remaining: PUBLIC_COLLECTION_NODE_LIMIT,
     remainingWork: PUBLIC_COLLECTION_WORK_LIMIT,
     seen: new WeakMap(),
+    part: { keepable: false, nodes: 0, work: 0, depth: 0, entries: 0, dateConstructor: undefined },
+    kept: false,
+    exact: false,
+    limitReached: false,
     additions: [],
     realm: snapshotRealm(view),
     entryLimit: PUBLIC_COLLECTION_ENTRY_LIMIT,
@@ -1403,11 +1513,15 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
       const ownerView = (this as unknown as { ownerDocument?: Document })
         .ownerDocument?.defaultView;
       let truncation: CollectionTruncation | undefined;
+      let rejection: CollectionTruncation | undefined;
       const options: PublicCollectionSnapshotOptions = {
         limits: policy.limits,
         retain: policy.retainsNewest ? 'newest' : 'oldest',
         onTruncate: (report) => {
           truncation = report;
+        },
+        onReject: (report) => {
+          rejection = report;
         },
       };
       const snapshot =
@@ -1423,7 +1537,7 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
         // Refresh live identity rows while retaining the provenance of this exact owned snapshot.
         // A fresh caller array, including a former mutable source, supplies its own provenance.
         // Deep snapshots can retain rejected holes, so their length is not a retained-row count.
-        const retained = truncation?.retained ?? (policy.preservesItemIdentity
+        const retained = (truncation ?? rejection)?.retained ?? (policy.preservesItemIdentity
           ? isRuntimeArray(snapshot)
             ? readOwnArrayLength(snapshot)
             : snapshot !== null && typeof snapshot === 'object'
@@ -1440,6 +1554,7 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
       // Keep that newer assignment, including its source identity and truncation report.
       if (lastAssignments.get(this) !== previous) return;
       recordCollectionTruncation(this, name, truncation, policy.limits);
+      if (rejection) warnRejectedEntries(this, name, rejection);
       const source = normalizedCollectionWrites.get(this)?.has(name) && previous
         ? previous.source
         : restored
@@ -1486,6 +1601,18 @@ export function collectionTruncationWarningKey(tagName: string, property: Proper
   return `lyra-collection-truncated:${tagName}:${String(property)}`;
 }
 
+/** @internal Tells a developer, once per page per property, that entries were left out because their
+ *  values cannot be copied. That is a mistake of the application, so users see no notice of it. */
+export function warnRejectedEntries(host: Pick<Element, 'localName'>, property: PropertyKey, { retained, source }: CollectionTruncation): void {
+  if (!DEV_DIAGNOSTICS) return;
+  const tagName = host.localName;
+  devWarnOnce(
+    collectionTruncationWarningKey(tagName, property),
+    `<${tagName}>: '${String(property)}' left out ${source - retained} of ${source} entries, because they hold values ` +
+      'that cannot be copied, such as class instances or typed arrays.'
+  );
+}
+
 /** Remembers (or clears) what the latest assignment of an enrolled property lost, and tells a
  *  developer once per page per property; the message is a diagnostic, never shown to users. */
 function recordCollectionTruncation(
@@ -1519,7 +1646,7 @@ function recordCollectionTruncation(
 
 /**
  * @internal What the latest assignment of an enrolled collection property on `host` lost to the
- * shared boundary's limits, or `undefined` when it kept everything. A component reads this to
+ * shared boundary's limits, or `undefined` when no limit cut it. A component reads this to
  * disclose the loss, for example in a localized limit notice built from the source size.
  */
 export function publicCollectionTruncation(

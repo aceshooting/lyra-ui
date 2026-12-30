@@ -54,8 +54,11 @@ export function liteChartInputLimitMessage(
   localize: (key: LiteChartMessageKey) => string,
 ): string {
   if (model.preparedActive || (!inputs.datasetsTruncated && !inputs.labelsTruncated)) {
-    return ['annotations', 'categoryBands', 'missingCategories'].some((property) => publicCollectionTruncation(host, property))
-      ? localize('chartInputLimit') : '';
+    if (model.polar || (model.preparedActive && !model.prepared)) return '';
+    const categories = model.type !== 'scatter' && model.prepared?.kind !== 'series';
+    const cut = publicCollectionTruncation(host, 'annotations')
+      || (categories && (publicCollectionTruncation(host, 'categoryBands') || publicCollectionTruncation(host, 'missingCategories')));
+    return cut ? localize('chartInputLimit') : '';
   }
   const newest = inputs.admission.endsWith(':newest');
   if (

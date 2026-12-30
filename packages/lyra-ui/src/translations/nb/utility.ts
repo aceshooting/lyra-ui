@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Sett rotasjonen på pause',
   randomContentResume: 'Gjenoppta rotasjonen',
   randomContentNext: 'Vis en annen',
-  exportButtonLabel: 'Eksporter',
   elementPickerActive: 'Elementvelgeren er på. Pek på et element og klikk for å velge det, eller bruk piltastene og trykk Enter. Trykk Escape for å avbryte.',
   elementPickerPicked: 'Valgt: {label}',
   elementPickerCancelled: 'Valg av element avbrutt',

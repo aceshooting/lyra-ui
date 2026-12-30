@@ -16,6 +16,7 @@ import type { LyraSpatialBounds, LyraSpatialPoint, LyraSpatialPointSource, LyraS
 export type { LyraSpatialBounds, LyraSpatialPointSource, LyraSpatialPoint, LyraSpatialBin, LyraSpatialQuery, LyraSpatialBinSelectDetail } from '../../../utilities/data-spatial.js';
 import {
   snapshotPublicCollection,
+  warnRejectedEntries,
   type CollectionTruncation,
 } from '../../../internal/collection-snapshot.js';
 import { isPlainDataRecord, readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -401,12 +402,18 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const value = this.pointsSource;
     const view = this.ownerDocument?.defaultView;
     let truncation = undefined as CollectionTruncation | undefined;
+    let rejected = false;
     const snapshot = snapshotPublicCollection(value, view, {
       onTruncate: (report) => (truncation = report),
+      onReject: (report) => {
+        rejected = true;
+        warnRejectedEntries(this, 'points', report);
+      },
     }) as readonly EmbeddingPoint[];
     if (generation !== this.pointGeneration) return;
     if (!truncation || !isRuntimeArray(value)) {
-      this.publishPoints(snapshot, 0);
+      // A point that was left out is a hole.
+      this.publishPoints(rejected && isRuntimeArray(snapshot) ? Object.freeze(snapshot.filter(() => true)) : snapshot, 0);
       return;
     }
     const candidates = new Set<string>();

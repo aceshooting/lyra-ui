@@ -23846,7 +23846,9 @@ press treatment, and `[data-selected]` when
 it is `selectedIndex`), `marker` (the small bottom
 marker on a cell whose item sets `marker: true`), `tooltip` (the detail tooltip showing the active
 item's label, hidden until a cell is hovered or keyboard-focused), `empty` (visible localized "No
-items" text, rendered only while `items` is empty), `limit` (localized notice shown when `items` has more than 10,000 entries),
+items" text, rendered only while `items` is empty), `limit` (localized notice when more than 10,000
+items are supplied, or more than 10,000 categories are supplied and the cells or legend use them.
+It reports the retained count, or the scan limit if the first 10,000 entries have no usable IDs),
 `legend` (the static category key rendered below the strip when `withLegend` is set — `aria-hidden`,
 as it repeats the strip's own `aria-label`), `legend-item` (one swatch + label pair, one per
 `categories` entry, plus one trailing marker row when `markerLabel` is set), `legend-swatch` (the
@@ -26609,7 +26611,8 @@ form-associated control in this library exposes — see `lr-select`), `path-fiel
 `direction`, `filter-group`, `min-hops`, `max-hops`, `footer`, `run-button`, `save-button`,
 `save-row`, `save-name-input`, `saved-queries`, `saved-queries-label`, `saved-list`, `saved-item`,
 `saved-load-button`, `saved-delete-button`, `saved-empty`, `limit`
-(localized notice under a type filter with more than 500 options and under more than 200 saved queries).
+(localized notice when options or selected types exceed 500 entries, or saved queries exceed 200.
+If a filter loses both options and selected types, it reports each distinct retained count).
 
 **Themeable custom properties:** the Run button exposes `--lr-graph-query-builder-run-bg`,
 `--lr-graph-query-builder-run-border-color`, and `--lr-graph-query-builder-run-color` for its
@@ -69188,7 +69191,7 @@ and reconnect notices are quiet; a later changed omission is politely announced.
 composed `lr-chat-viewport`), `messages`, `messages-empty`, `details`, `details-content`, `section`
 (one run/tools/retrieval/grounding/context section), `section-heading`, `composer`,
 `composer-input` (the composed `lr-chat-composer`), `message`, `input-limit` (original collection
-admission-loss notes).
+admission-loss notes, also for `run` and `groundingAssessment`).
 
 **Themeable custom properties:** `--lr-agent-workspace-radius`, `--lr-agent-workspace-bg`,
 `--lr-agent-workspace-border-color`, and `--lr-agent-workspace-padding` style the workspace frame
@@ -69387,7 +69390,7 @@ emitted. Tool errors are never announced; only `error` parts are.
 
 **CSS parts:** `window-notice` (count of omitted items), `base`, `part`, `part-streaming`, `part-interrupted`, `interruption`, `resume`, `resume-host` (the element around the resume button), `text`, `reasoning`, `tool-call`, `tool-result`,
 `tool-result-error`, `citation`, `attachment`, `data`, `audio`, `audio-control`,
-`audio-transcript`, `error`, `retry`, `limit` (localized notice shown when `parts` exceeds the collection input limit). Block display forwards five block parts:
+`audio-transcript`, `error`, `retry`, `limit` (localized notice shown when `parts` or `widgetBindingState` exceeds the collection input limit). Block display forwards five block parts:
 `tool-block-header`, `tool-block-body`, `tool-block-args`, `tool-block-result`,
 `tool-block-error`.
 
@@ -71209,7 +71212,7 @@ assigned elements.
 the field has text), `defaults-row`, `defaults-toggle`, `defaults-hint`, `body` (the
 keyboard-focusable scroll region), `empty`, `category`, `category-heading`,
 `category-count`, `category-list`, `tool-row`, `tool-checkbox`, `tool-name`, `tool-icon`,
-`tool-description`, `tool-disabled-reason`, `limit` (render limit or collection input limit reached), `load-more`, `footer`
+`tool-description`, `tool-disabled-reason`, `limit` (render limit reached, or `tools` or `selectedToolIds` above the collection input limit), `load-more`, `footer`
 
 **Themeable custom properties:** `--lr-tool-select-dialog-overlay-color` (default
 `var(--lr-color-overlay)` — the backdrop scrim color, the same shared token
@@ -73029,7 +73032,7 @@ honors cancellation of `lr-toggle-request`.
 set the header's pointer feedback, and that of the disclosure entries.
 
 `entries` retains the newest 10,000 identities. The visible `limit` part discloses omitted entries
-through `activityFeedInputLimit`, with `count` and `total` placeholders. The existing follow and
+through `activityFeedInputLimit`, with `count` and `total` placeholders, and an `expandedEntryIds` list above its input limit. The existing follow and
 tail controls reach the newest retained entry. After changing external state read by a stable
 `renderText` or `formatTimestamp` callback, call `requestUpdate()` to refresh rendered rows. A
 `formatTimestamp` that throws, or returns `null`/`undefined`, falls back to the default time.
@@ -74079,7 +74082,7 @@ and retries on the next update.
 `segments`, `segment`, `segment-header`, `segment-label`, `segment-text`, `segment-tokens`,
 `meter` (the embedded `lr-context-meter`), `citation`, `redaction` (one redaction placeholder
 marker), `truncation-boundary`, `copy-button`, `export-button`, `empty`, `limit` (localized notice
-shown when `segments` exceeds the 500-row render ceiling or the collection input
+shown when `segments` exceeds the 500-row render ceiling, or `segments` or `exportFormats` the collection input
 limit; Copy and Export then hold only the retained segments).
 
 ## `lr-eval-dataset`
@@ -74344,7 +74347,7 @@ and retries on the next update.
 
 **CSS parts:** `load-error` (notice when a dependency fails to load),
 `base`, `empty`, `grid`, `source-status`, `selection-status`, `selection-retry`, `diff`, `diff-view`,
-`diff-labels`, `diff-label-old`, `diff-label-new`, `review`, `limit` (localized notice shown when `runs` exceeds the collection input limit).
+`diff-labels`, `diff-label-old`, `diff-label-new`, `review`, `limit` (localized notice shown when `runs`, `columns` or `rubricKeys` exceeds the collection input limit).
 
 ## `lr-eval-run`
 
@@ -74661,7 +74664,7 @@ and retries on the next update.
 **CSS parts:** `load-error` (notice when a dependency fails to load),
 `base`, `heading`, `metrics`, `metric`, `chart`, `runs`, `runs-heading`, `run`,
 `run-label`, `run-meta`, `run-status`, `run-status-message`, `metric-unavailable`, `limit` (shown when run history exceeds
-`maxRenderedRuns` or the collection input limit), `metrics-limit` (shown while some metrics have no card), `empty`.
+`maxRenderedRuns`, or `runs` or `metrics` the collection input limit), `metrics-limit` (shown while some metrics have no card), `empty`.
 
 **Additional API surface:**
 
@@ -74989,7 +74992,7 @@ save and run events still carry the workspace in full.
 **CSS parts:** `base`, `toolbar`, `editor`, `size-notice`, `messages`, `message`, `message-role`,
 `message-content`, `message-actions`, `move-message-up`, `move-message-down`, `remove-message`,
 `add-message`, `variables`, `variable`, `versions`, `version`, `preview`, `save`, `run`,
-`limit` (localized notice shown when `versions` exceeds the collection input limit).
+`limit` (localized notice shown when `messages`, `variables` or `versions` exceeds the collection input limit; at 10,000 messages the Add message button is disabled).
 
 Each `message-content` textarea deliberately keeps native vertical resizing. Prompt Studio exposes
 neither a configurable `resize` surface nor auto-grow behavior; use a dedicated editor when either
@@ -77707,7 +77710,7 @@ non-empty host `aria-label` owns the component, while a nested `role="list"` own
 name), `row` (`role="listitem"`; above `virtualizeAt` this is the internal virtual-list's own row
 wrapper, re-exported under the same name), `direction` (`aria-hidden` glyph; mirrors under RTL so an outgoing arrow points toward the neighbour), `relation`,
 `node-label`, `node-meta` (secondary type/degree text, when present), `expand-button` (only when
-`expandable`), `limit` (input-admission notice), `empty` (shown when `rows` is empty). Every part presents identically either side of
+`expandable`), `limit` (input-admission notice for the rows or `types`), `empty` (shown when `rows` is empty). Every part presents identically either side of
 `virtualizeAt`.
 Source-mode parts: `source-status` (loading, failure, empty or missing-center feedback),
 `source-summary` (exact neighborhood total and current page count), and `source-retry`
@@ -77847,7 +77850,7 @@ semantics.
 **CSS parts:** `base`, `header`, `title` (`role="heading" aria-level="3"` by default, wrapping a `<button>`),
 `member-count`, `summary` and `members` (both omitted while `size` is `s` or smaller), `member`,
 `overflow` (the "+N" chip button), `drill-button`, `actions`, `empty` (shown when `community` is
-`null`), `limit` (localized notice shown when `members` exceeds the collection input limit).
+`null`), `limit` (localized notice shown when `members` or `community` exceeds the collection input limit).
 
 **Themeable custom properties:** `--lr-community-card-bg` (default `var(--lr-color-surface)`) —
 `[part='base']`'s RESTING background, so a panel retinting its `lr-entity-card`/`lr-source-card`
@@ -77954,7 +77957,7 @@ percent text), `score-current` (additional part on the current row's score line)
 (omitted while `size` is `s` or smaller), `text-clamped` (additional part on a `text` preview that
 is still collapsed; dropped once expanded), `toggle` ("Show more"/"Show less", omitted while `size`
 is `s` or smaller),
-`empty` (shown when `chunks` is empty), `limit` (localized notice shown when `chunks` exceeds the collection input limit).
+`empty` (shown when `chunks` is empty), `limit` (localized notice shown when `chunks` or `expandedChunkIds` exceeds the collection input limit).
 
 Every row-level part is reachable through `::part()` in both rendering paths: above
 `virtualize-at` the row lives in the internal `lr-virtual-list`'s shadow root and its parts are
@@ -78237,7 +78240,7 @@ panel.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
 `base`, `section`, `header` (a section's disclosure `<button>`), `toggle` (the header's
 chevron; rotated while expanded, mirrored under RTL), `count` (a section's
 full item-count badge), `body` (stable `aria-controls` target; heavy rows mount only while expanded),
-`limit` (localized notice above 500 rows per section, or when `provenance` exceeds the collection input
+`limit` (localized notice above 500 rows per section, or when `provenance` or `types` exceeds the collection input
 limit), `entity-row` (the wrapping row of entity chips
 inside the entities section), `empty` (shown when every section is empty).
 
@@ -78862,7 +78865,7 @@ When the code of a part it uses cannot be loaded, the component shows and announ
 **CSS parts:** `load-error`, `base` (root, or the empty state's wrapper), `empty` (shown when `entity` is `null`),
 `header`, `entity-card`, `confidence` (only when `confidence` is set), `tabs`, `neighbor-list`,
 `chunk-inspector`, `provenance-panel`, `limit` (localized notice in a tab whose `neighbors`,
-`chunks` or `provenance` exceeds the collection input limit).
+`chunks` or `provenance` exceeds the collection input limit, or for `entity`, `confidence` or `types` above it).
 
 **Themeable custom properties:** shared tokens only.
 
@@ -80875,7 +80878,7 @@ corresponding selection properties.
 `chart`, `metric-unavailable` (an unmatched controlled `metricId`), `runs`, `runs-heading`, `run`,
 `limit` (localized notice that only the most recent 500
 filtered runs are shown), `metrics-limit` (localized notice that only the first 500 metric controls
-are shown), `input-limit`, `slices-limit`, `empty`.
+are shown), `input-limit` (localized notice when `runs` or `metrics` exceeds the collection input limit), `slices-limit`, `empty`.
 
 **Themeable custom properties:** `--lr-rag-eval-dashboard-selected-border-color` (default
 `var(--lr-color-brand)`) — border color shared by the controlled active slice and metric.

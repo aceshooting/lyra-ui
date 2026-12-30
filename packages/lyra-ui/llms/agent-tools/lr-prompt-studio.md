@@ -68,7 +68,7 @@ save and run events still carry the workspace in full.
 **CSS parts:** `base`, `toolbar`, `editor`, `size-notice`, `messages`, `message`, `message-role`,
 `message-content`, `message-actions`, `move-message-up`, `move-message-down`, `remove-message`,
 `add-message`, `variables`, `variable`, `versions`, `version`, `preview`, `save`, `run`,
-`limit` (localized notice shown when `versions` exceeds the collection input limit).
+`limit` (localized notice shown when `messages`, `variables` or `versions` exceeds the collection input limit; at 10,000 messages the Add message button is disabled).
 
 Each `message-content` textarea deliberately keeps native vertical resizing. Prompt Studio exposes
 neither a configurable `resize` surface nor auto-grow behavior; use a dedicated editor when either

@@ -16,7 +16,6 @@ export const LYRA_DEFAULT_diffViewTooLarge: LyraMessage = 'Diff is too large to 
 export const LYRA_DEFAULT_elementPickerActive: LyraMessage = 'Element picker on. Point at an element and click to pick it, or use the arrow keys and press Enter. Press Escape to cancel.';
 export const LYRA_DEFAULT_elementPickerCancelled: LyraMessage = 'Element picking cancelled';
 export const LYRA_DEFAULT_elementPickerPicked: LyraMessage = 'Picked {label}';
-export const LYRA_DEFAULT_exportButtonLabel: LyraMessage = 'Export';
 export const LYRA_DEFAULT_exportFormatMenuLabel: LyraMessage = '{label} format';
 export const LYRA_DEFAULT_formatIecUnit: LyraMessage = '{prefix}{symbol}';
 export const LYRA_DEFAULT_iconLoadError: LyraMessage = 'The icon failed to load.';

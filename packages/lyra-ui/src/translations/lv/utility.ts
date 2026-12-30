@@ -47,7 +47,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Pauzēt rotāciju',
   randomContentResume: 'Atsākt rotāciju',
   randomContentNext: 'Rādīt citu',
-  exportButtonLabel: 'Eksportēt',
   elementPickerActive: 'Elementu atlasītājs ir ieslēgts. Norādiet uz elementu un noklikšķiniet, lai to izvēlētos, vai izmantojiet bulttaustiņus un nospiediet Enter. Lai atceltu, nospiediet Escape.',
   elementPickerPicked: 'Izvēlēts: {label}',
   elementPickerCancelled: 'Elementa izvēle atcelta',

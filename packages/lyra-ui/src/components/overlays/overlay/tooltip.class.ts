@@ -508,6 +508,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (changed.has('open') && !this.open) this.anchorPositioned = false;
     if (changed.has('open') && this.open) this.popupHidden = false;
     if (changed.has('open') && this.open && this.hasUpdated && this.isConnected) {
+      // Reflect `[open]` before inspecting so `lr-tooltip[open]` rules apply on this pass and
+      // `interactiveContent` updates `role="dialog"` within the same render.
+      if (!this.hasAttribute('open')) this.setAttribute('open', '');
       this.updateInteractiveContent();
     }
     if (changed.has('labelMode') && this.hasUpdated && this.isConnected) {
@@ -545,12 +548,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       if (this.open && this.isConnected) this.position();
       if (changed.has('open')) {
         if (this.open) {
+          // A later opening read its content in `willUpdate()`.
           if (changed.get('open') === undefined) {
             void this.updateComplete.then(() => {
               if (this.open && this.isConnected) this.updateInteractiveContent();
             });
-          } else {
-            this.updateInteractiveContent();
           }
           if (this.isConnected && this.requiresOverlayManager) this.activateTooltipOverlay();
         } else {

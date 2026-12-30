@@ -4,7 +4,8 @@ import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
 import { FollowTailController } from '../../../internal/follow-tail-controller.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -34,7 +35,7 @@ import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { announceVia } from '../../../internal/live-region-announcement.js';
 import type { LyraVirtualList, LyraVirtualListRange } from '../../layout/virtual-list/virtual-list.class.js';
-import { renderActivityEntry, type ActivityEntry, type ActivityEntryView } from './activity-entry.js';
+import { isActivityDisclosure, renderActivityEntry, type ActivityEntry, type ActivityEntryView } from './activity-entry.js';
 import { styles } from './activity-feed.styles.js';
 import {
   literalSetConverter,
@@ -49,7 +50,7 @@ import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_activityFeedCompletedSteps, LYRA_DEFAULT_activityFeedInputLimit, LYRA_DEFAULT_activityFeedLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { ActivityEntry, ActivityEntryKind } from './activity-entry.js';
@@ -145,7 +146,7 @@ function isNonBlankString(value: unknown): value is string {
  *   new state. `detail: { id, expanded }`. Not emitted for programmatic writes.
  * @cssprop [--lr-activity-feed-header-hover-bg] - Hover fill of the header.
  * @cssprop [--lr-activity-feed-header-active-bg] - Pressed fill of the header.
- * @csspart limit - Notice of input entries omitted by retention limits.
+ * @csspart limit - Notice of input entries or expanded entry ids omitted by retention limits.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - The outer container.
  * @csspart header - The clickable header (`<button>`).
@@ -224,8 +225,10 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     activityFeedInputLimit: LYRA_DEFAULT_activityFeedInputLimit,
     activityFeedLabel: LYRA_DEFAULT_activityFeedLabel,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    details: LYRA_DEFAULT_details,
     durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
     durationSeconds: LYRA_DEFAULT_durationSeconds,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     statusDenied: LYRA_DEFAULT_statusDenied,
     statusError: LYRA_DEFAULT_statusError,
     statusIncomplete: LYRA_DEFAULT_statusIncomplete,
@@ -947,6 +950,9 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       <div part="base">
         ${renderLoadError(this.lazyParts)}
         ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
+        ${publicCollectionTruncation(this, 'expandedEntryIds') && entries.some((entry) => isActivityDisclosure(entry, this.renderDetail))
+          ? renderInputLimit(this, 'expandedEntryIds', () => this.localize('details'))
+          : nothing}
         <button
           part="header"
           type="button"

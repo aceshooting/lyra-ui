@@ -47,8 +47,8 @@ import {
 } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_graphQueryBuilderLabel, LYRA_DEFAULT_graphQueryDeleteWithContext, LYRA_DEFAULT_graphQueryDirectionLabel, LYRA_DEFAULT_graphQueryEndLabel, LYRA_DEFAULT_graphQueryHopRangeInvalid, LYRA_DEFAULT_graphQueryLoadWithContext, LYRA_DEFAULT_graphQueryMaxHopsLabel, LYRA_DEFAULT_graphQueryMinHopsLabel, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_graphQueryRelationshipTypeLabel, LYRA_DEFAULT_graphQueryRun, LYRA_DEFAULT_graphQuerySaveButton, LYRA_DEFAULT_graphQuerySaveNameLabel, LYRA_DEFAULT_graphQuerySavedQueriesLabel, LYRA_DEFAULT_graphQueryStartLabel } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_noData, LYRA_DEFAULT_select, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_graphQueryBuilderLabel, LYRA_DEFAULT_graphQueryDeleteWithContext, LYRA_DEFAULT_graphQueryDirectionLabel, LYRA_DEFAULT_graphQueryEndLabel, LYRA_DEFAULT_graphQueryHopRangeInvalid, LYRA_DEFAULT_graphQueryLoadWithContext, LYRA_DEFAULT_graphQueryMaxHopsLabel, LYRA_DEFAULT_graphQueryMinHopsLabel, LYRA_DEFAULT_graphQueryRelationshipTypeLabel, LYRA_DEFAULT_graphQueryRun, LYRA_DEFAULT_graphQuerySaveButton, LYRA_DEFAULT_graphQuerySaveNameLabel, LYRA_DEFAULT_graphQuerySavedQueriesLabel, LYRA_DEFAULT_graphQueryStartLabel } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_noData, LYRA_DEFAULT_select, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Traversal direction relative to the matched node(s): `'out'` (outgoing edges), `'in'`
@@ -148,6 +148,9 @@ function boundedString(value: unknown): string {
   return boundedRecordString(value, MAX_TEXT);
 }
 
+// Unchanged filters pass through normalization again on edits, saved queries and resets.
+const cutTypeLists = new WeakSet<readonly unknown[]>();
+
 /** Reads at most `MAX_TYPES` own data entries without running accessors, proxy `get` traps or a
  *  species constructor; whitespace-only entries would render blank chips, so they are dropped. */
 function stringArray(value: unknown): readonly string[] {
@@ -158,7 +161,11 @@ function stringArray(value: unknown): readonly string[] {
     const bounded = boundedString(entry);
     if (bounded.trim()) result.add(bounded);
   }
-  return Object.freeze([...result]);
+  const types = Object.freeze([...result]);
+  if (isRuntimeArray(value) && ((readOwnArrayLength(value) ?? 0) > MAX_TYPES || cutTypeLists.has(value))) {
+    cutTypeLists.add(types);
+  }
+  return types;
 }
 
 /** One descriptor read per hop field, so a reflective record cannot answer two different values. */
@@ -1206,10 +1213,16 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     kind: 'relationship' | 'node-type',
     options: readonly GraphQueryTypeOption[],
     selected: readonly string[],
-    disabled = this.effectiveDisabled
+    disabled: boolean,
+    emptyLimits: number[]
   ): TemplateResult | typeof nothing {
     const { cutAt } = kind === 'relationship' ? this.relationshipTypeOptionsSnapshot : this.nodeTypeOptionsSnapshot;
-    if (options.length === 0 && selected.length === 0) return renderItemLimit(this, cutAt);
+    const selectedLimit = cutTypeLists.has(selected) ? selected.length || MAX_TYPES : undefined;
+    if (options.length === 0 && selected.length === 0) {
+      // No picker separates these notices. Both empty prefixes name the same scan limit.
+      if (cutAt || selectedLimit) emptyLimits.push(MAX_TYPES);
+      return nothing;
+    }
     const pickerPart = kind === 'relationship' ? 'relationship-picker' : 'node-type-picker';
     const chipsPart = kind === 'relationship' ? 'relationship-chips' : 'node-type-chips';
     const pickerLabel =
@@ -1251,12 +1264,13 @@ export class LyraGraphQueryBuilder extends FormAssociated(
                 >${selectedLabels.get(t) ?? t}</lr-chip
               >`
             )}</lr-chip-group>`
-          : nothing}${renderItemLimit(this, cutAt)}</div>`;
+          : nothing}${renderItemLimit(this, cutAt, selectedLimit)}</div>`;
   }
 
   override render(): TemplateResult {
     const disabled = this.effectiveDisabled;
     const value = this.currentQuery;
+    const emptyLimits: number[] = [];
     const minHopsList = this.hopOptionsFor('min-hops', value.minHops);
     const maxHopsList = this.hopOptionsFor('max-hops', value.maxHops);
     const directions = this.directionOptions(value.direction);
@@ -1328,13 +1342,15 @@ export class LyraGraphQueryBuilder extends FormAssociated(
           'relationship',
           this.relationshipTypeOptions,
           value.relationshipTypes,
-          disabled
+          disabled,
+          emptyLimits
         )}${this.renderTypeFilter(
           'node-type',
           this.nodeTypeOptions,
           value.nodeTypes,
-          disabled
-        )}<lr-select
+          disabled,
+          emptyLimits
+        )}${renderItemLimit(this, ...emptyLimits)}<lr-select
           .strings=${this.strings}
           part="direction"
           label=${this.localize('graphQueryDirectionLabel')}

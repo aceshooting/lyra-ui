@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Tạm dừng luân phiên',
   randomContentResume: 'Tiếp tục luân phiên',
   randomContentNext: 'Hiện mục khác',
-  exportButtonLabel: 'Xuất',
   elementPickerActive: 'Bộ chọn phần tử đang bật. Trỏ vào một phần tử và nhấp để chọn, hoặc dùng các phím mũi tên rồi nhấn Enter. Nhấn Escape để hủy.',
   elementPickerPicked: 'Đã chọn {label}',
   elementPickerCancelled: 'Đã hủy chọn phần tử',

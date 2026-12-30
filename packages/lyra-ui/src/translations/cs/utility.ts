@@ -50,7 +50,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Pozastavit střídání',
   randomContentResume: 'Obnovit střídání',
   randomContentNext: 'Zobrazit jiný',
-  exportButtonLabel: 'Exportovat',
   elementPickerActive: 'Výběr prvku je zapnutý. Najeďte na prvek a kliknutím ho vyberte, nebo použijte šipky a stiskněte Enter. Klávesou Escape výběr zrušíte.',
   elementPickerPicked: 'Vybráno: {label}',
   elementPickerCancelled: 'Výběr prvku byl zrušen',

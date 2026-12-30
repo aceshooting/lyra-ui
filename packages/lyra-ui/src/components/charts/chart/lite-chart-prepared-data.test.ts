@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { registerLyraLocale } from '../../../internal/localization-runtime.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -27,6 +29,33 @@ async function mount(prepared = source()): Promise<PreparedLite> {
 }
 function points(element: PreparedLite): SVGCircleElement[] { return [...element.shadowRoot!.querySelectorAll<SVGCircleElement>('[part="point"]')]; }
 function activate(point: Element): void { point.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+
+for (const property of ['categoryBands', 'missingCategories'] as const) {
+  it(`only reports a cut to ${property} after switching from independent series to categories`, async () => {
+    const element = await mount();
+    expectDevWarning(collectionTruncationWarningKey('lr-lite-chart', property));
+    if (property === 'categoryBands') {
+      element.categoryBands = Array.from({ length: 10_001 }, () => ({ start: 'Later', end: 'Later', label: 'Range' }));
+    } else {
+      element.missingCategories = Array.from({ length: 10_001 }, () => 'Later');
+    }
+    await element.updateComplete;
+    const limits = () => element.shadowRoot!.querySelectorAll('[part="limit"]').length;
+    expect(limits()).to.equal(0);
+    const announced: string[] = [];
+    const sink = (element as unknown as { announcements: { announcePolite(text: string): void } }).announcements;
+    sink.announcePolite = (text) => { announced.push(text); };
+    element.preparedData = { kind: 'series' } as unknown as LyraPreparedSeriesData;
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[part~="error"]') !== null).to.equal(true);
+    expect(announced).to.deep.equal([]);
+    element.preparedData = null;
+    element.labels = ['Now'];
+    element.datasets = [{ label: 'Signal', data: [1] }];
+    await element.updateComplete;
+    expect(limits()).to.equal(1);
+  });
+}
 
 it('positions independent series by original x rather than shared sampled ordinal in line and bar modes', async () => {
   const prepared = source();

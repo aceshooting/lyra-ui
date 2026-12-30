@@ -277,7 +277,7 @@ interface ToolProjection {
  * @csspart defaults-hint - The "turn off to customize" hint, shown only while `useDefaults` is true.
  * @csspart body - The keyboard-focusable scrollable wrapper around the grouped tool list.
  * @csspart empty - The "no tools" / "no matches" message.
- * @csspart limit - Localized notice shown while additional matching tools remain unmounted, or when an input limit cut `tools`.
+ * @csspart limit - Localized notice shown while additional matching tools remain unmounted, or when an input limit cut `tools` or `selectedToolIds`.
  * @csspart load-more - Button that mounts the next bounded batch of matching tools.
  * @csspart category - A single category's wrapper (`role="group"`).
  * @csspart category-heading - A category's heading.
@@ -1107,7 +1107,8 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
                 </button>
               </div>`
             : nothing}
-          ${renderInputLimit(this, 'tools', () => this.localize('agentWorkspaceTools'))}
+          ${renderInputLimit(this, ['tools', 'selectedToolIds'], (property) =>
+            this.localize(property === 'tools' ? 'agentWorkspaceTools' : 'selectTools'))}
         </div>
         <div part="footer" ?hidden=${!this.slotPresence.has('footer')}>
           <slot name="footer"></slot>

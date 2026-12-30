@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'घुमाइ रोक्नुहोस्',
   randomContentResume: 'घुमाइ फेरि सुरु गर्नुहोस्',
   randomContentNext: 'अर्को देखाउनुहोस्',
-  exportButtonLabel: 'निर्यात गर्नुहोस्',
   elementPickerActive: 'एलिमेन्ट पिकर सक्रिय छ। कुनै एलिमेन्टमा पोइन्ट गरी छान्न क्लिक गर्नुहोस्, वा एरो कुञ्जी प्रयोग गरी Enter थिच्नुहोस्। रद्द गर्न Escape थिच्नुहोस्।',
   elementPickerPicked: '{label} छानियो',
   elementPickerCancelled: 'एलिमेन्ट छनोट रद्द गरियो',

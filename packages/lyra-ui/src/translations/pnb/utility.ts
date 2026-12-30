@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'گردش روکو',
   randomContentResume: 'گردش مڑ شروع کرو',
   randomContentNext: 'ہور وکھاؤ',
-  exportButtonLabel: 'برآمد کرو',
   elementPickerActive: 'ایلیمنٹ پکر چالو اے۔ کسے ایلیمنٹ ول اشارہ کرو تے چنن لئی کلک کرو، یا تیر والیاں کنجیاں ورت کے Enter دباؤ۔ منسوخ کرن لئی Escape دباؤ۔',
   elementPickerPicked: '{label} چنیا گیا',
   elementPickerCancelled: 'ایلیمنٹ دا چناؤ منسوخ ہو گیا',

@@ -2,6 +2,34 @@ import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-prompt-studio.js';
 import type { LyraPromptStudio } from '../../lr-prompt-studio.js';
 import { messages, versions, reorderMessages } from '../../../../test/prompt-studio-fixtures.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+
+it('does not propose or accept a message that cannot fit before Add repaints', async function () {
+  this.timeout(60_000); // It mounts 10,000 message editors to reach the limit.
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio></lr-prompt-studio>`);
+  const add = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="add-message"]')!;
+  const events: string[] = [];
+  el.addEventListener('lr-change-request', () => events.push('request'));
+  el.addEventListener('lr-change', () => events.push('change'));
+  expectDevWarning(collectionTruncationWarningKey('lr-prompt-studio', 'messages'));
+  // Click the current button during the same turn as a host replacement.
+  el.messages = Array.from({ length: 10_000 }, (_, index) => ({ id: String(index), role: 'user' as const, content: '' }));
+  const full = el.messages;
+  add.click();
+  const unchanged = el.messages === full;
+  await el.updateComplete;
+  expect(add.disabled).to.equal(true);
+  el.messages = messages;
+  await el.updateComplete;
+  expect(add.disabled).to.equal(false);
+  expect(full.length).to.equal(10_000);
+  expect(events).to.deep.equal([]);
+  expect(unchanged).to.equal(true);
+  add.click();
+  expect(events).to.deep.equal(['request', 'change']);
+  expect(el.messages.length).to.equal(messages.length + 1);
+});
 
 
 it('notifies accepted prompt state only after its cancelable request', async () => {

@@ -122,7 +122,7 @@ non-empty host `aria-label` owns the component, while a nested `role="list"` own
 name), `row` (`role="listitem"`; above `virtualizeAt` this is the internal virtual-list's own row
 wrapper, re-exported under the same name), `direction` (`aria-hidden` glyph; mirrors under RTL so an outgoing arrow points toward the neighbour), `relation`,
 `node-label`, `node-meta` (secondary type/degree text, when present), `expand-button` (only when
-`expandable`), `limit` (input-admission notice), `empty` (shown when `rows` is empty). Every part presents identically either side of
+`expandable`), `limit` (input-admission notice for the rows or `types`), `empty` (shown when `rows` is empty). Every part presents identically either side of
 `virtualizeAt`.
 Source-mode parts: `source-status` (loading, failure, empty or missing-center feedback),
 `source-summary` (exact neighborhood total and current page count), and `source-retry`

@@ -174,3 +174,52 @@ it('listens for presses only while click opens it, and to its popup only while t
     Object.assign(EventTarget.prototype, { addEventListener, removeEventListener });
   }
 });
+
+/** Opens a tooltip for the second time and returns the description as it was before each content read. */
+async function readsOfSecondOpening(el: LyraTooltip): Promise<string[]> {
+  await el.show();
+  await el.hide();
+  const access = el as unknown as { inspectContent: () => unknown };
+  const inspect = access.inspectContent.bind(el);
+  const reads: string[] = [];
+  access.inspectContent = () => {
+    reads.push(proxyText(el) ?? '');
+    return inspect();
+  };
+  await el.show();
+  await frame();
+  return reads;
+}
+
+it('reads unchanged content at most twice per opening', async () => {
+  const el = await fixture<LyraTooltip>(html`
+    <lr-tooltip trigger="manual"><button>Save</button><span slot="content">Saves</span></lr-tooltip>
+  `);
+  expect((await readsOfSecondOpening(el)).length).to.be.within(1, 2);
+  expect(proxyText(el)).to.equal('Saves');
+});
+
+it('follows page styles that hide a part of the content while it is open', async () => {
+  const wrap = await fixture<HTMLElement>(html`<div>
+    <style>lr-tooltip[open] .closed-only { display: none; }</style>
+    <lr-tooltip trigger="manual"><button>Save</button><span slot="content">Saves<b class="closed-only"> later</b></span></lr-tooltip>
+  </div>`);
+  const el = wrap.querySelector<LyraTooltip>('lr-tooltip')!;
+  await readsOfSecondOpening(el);
+  expect(proxyText(el)).to.equal('Saves');
+});
+
+it('updates the popup role before updateComplete when [open] CSS reveals an interactive control', async () => {
+  const wrap = await fixture<HTMLElement>(html`<div>
+    <style>lr-tooltip:not([open]) .open-action { display: none; }</style>
+    <lr-tooltip trigger="manual">
+      <button slot="trigger">Help</button>
+      <button class="open-action">Confirm</button>
+    </lr-tooltip>
+  </div>`);
+  const tip = wrap.querySelector<LyraTooltip>('lr-tooltip')!;
+  await tip.updateComplete;
+  tip.open = true;
+  await tip.updateComplete;
+  expect(tip.shadowRoot!.querySelector('[part~="popup"]')!.getAttribute('role')).to.equal('dialog');
+});

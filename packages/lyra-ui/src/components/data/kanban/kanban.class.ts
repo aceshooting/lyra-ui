@@ -1111,7 +1111,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
           </div>`;
         })}
       </div>
-      ${this.limitCounts.map((count) => renderItemLimit(this, count))}
+      ${renderItemLimit(this, ...this.limitCounts)}
     </div>`;
   }
 }

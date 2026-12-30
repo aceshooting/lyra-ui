@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'சுழற்சியை இடைநிறுத்து',
   randomContentResume: 'சுழற்சியைத் தொடர்',
   randomContentNext: 'வேறொன்றைக் காட்டு',
-  exportButtonLabel: 'ஏற்றுமதி செய்',
   elementPickerActive: 'உறுப்புத் தேர்வி இயக்கத்தில் உள்ளது. ஒரு உறுப்பைச் சுட்டி தேர்ந்தெடுக்க கிளிக் செய்யவும், அல்லது அம்புக்குறி விசைகளைப் பயன்படுத்தி Enter அழுத்தவும். ரத்துசெய்ய Escape அழுத்தவும்.',
   elementPickerPicked: '{label} தேர்ந்தெடுக்கப்பட்டது',
   elementPickerCancelled: 'உறுப்புத் தேர்வு ரத்துசெய்யப்பட்டது',

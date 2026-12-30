@@ -41,7 +41,7 @@ import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, op
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorEmpty, LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_chunkInspectorOpenOrdinal, LYRA_DEFAULT_chunkScore, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_scoreTierHigh, LYRA_DEFAULT_scoreTierLow, LYRA_DEFAULT_scoreTierMedium, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
@@ -175,7 +175,7 @@ const CHUNK_INSPECTOR_SORT = literalSetConverter<ChunkInspectorSort>(['score', '
  * @csspart text-clamped - Additional part on a `text` preview that is still collapsed
  * (line-clamped); dropped once that chunk is expanded.
  * @csspart toggle - The "Show more"/"Show less" button. Omitted while `size` is `s` or smaller.
- * @csspart limit - Localized notice shown when an input limit cut `chunks`.
+ * @csspart limit - Localized notice shown when an input limit cut `chunks` or `expandedChunkIds`.
  * @csspart empty - The empty-state message, shown when `chunks` is empty.
  * @cssprop [--lr-chunk-inspector-current-bg=var(--lr-color-brand-quiet)] - Background of the chunk
  *   matching `activeChunkId`. **Contrast-sensitive:** paired with
@@ -200,6 +200,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     chunkInspectorLabel: LYRA_DEFAULT_chunkInspectorLabel,
     chunkInspectorOpenOrdinal: LYRA_DEFAULT_chunkInspectorOpenOrdinal,
     chunkScore: LYRA_DEFAULT_chunkScore,
+    details: LYRA_DEFAULT_details,
     knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     retrievalShowLessWithContext: LYRA_DEFAULT_retrievalShowLessWithContext,
     retrievalShowMoreWithContext: LYRA_DEFAULT_retrievalShowMoreWithContext,
@@ -666,7 +667,8 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     );
     const embedded = this.ordinalIndex !== undefined;
     const groupRole = embedded ? undefined : retrievalSemanticRole(this, 'group');
-    const limit = renderInputLimit(this, 'chunks', () => this.localize('chunkInspectorLabel'));
+    const limit = renderInputLimit(this, sorted.length === 0 || this.dense ? 'chunks' : ['chunks', 'expandedChunkIds'], (property) =>
+      this.localize(property === 'chunks' ? 'chunkInspectorLabel' : 'details'));
     if (sorted.length === 0) {
       return html`<div part="base" tabindex="-1"
         ><lr-empty

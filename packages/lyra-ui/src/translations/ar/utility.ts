@@ -56,7 +56,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'إيقاف التدوير مؤقتًا',
   randomContentResume: 'استئناف التدوير',
   randomContentNext: 'عرض آخر',
-  exportButtonLabel: 'تصدير',
   elementPickerActive: 'أداة اختيار العناصر مفعّلة. أشر إلى عنصر وانقر لاختياره، أو استخدم مفاتيح الأسهم واضغط Enter. اضغط Escape للإلغاء.',
   elementPickerPicked: 'تم اختيار {label}',
   elementPickerCancelled: 'تم إلغاء اختيار العنصر',

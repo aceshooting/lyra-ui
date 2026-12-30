@@ -5,7 +5,7 @@ import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
-import { collectionSupport, publicCollectionTruncation, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation, snapshotPublicCollection, warnRejectedEntries } from '../../../internal/collection-snapshot.js';
 import { boundChartSeriesValues } from './chart-series-bounds.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -385,7 +385,10 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.#datasets = chartSeriesRows(snapshotPublicCollection(
       bounded ?? value,
       this.ownerDocument?.defaultView,
-      { onResult: ({ truncated }) => { this.#datasetsCut ||= truncated; } },
+      {
+        onResult: ({ truncated }) => { this.#datasetsCut ||= truncated; },
+        onReject: bounded ? undefined : (report) => warnRejectedEntries(this, 'datasets', report),
+      },
     ));
     this.requestUpdate('datasets', previous);
   }

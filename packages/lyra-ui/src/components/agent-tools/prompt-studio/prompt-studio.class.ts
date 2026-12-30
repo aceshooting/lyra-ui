@@ -4,6 +4,7 @@ import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -145,7 +146,7 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * @csspart variable - One variable row.
  * @csspart versions - Saved-version controls.
  * @csspart version - One saved version.
- * @csspart limit - Localized notice shown when an input limit cut `versions`.
+ * @csspart limit - Localized notice shown when an input limit cut messages, variables or versions.
  * @csspart preview - Resolved read-only preview.
  * @csspart save - The save action.
  * @csspart run - The run action.
@@ -515,6 +516,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
 
   private addMessage(): void {
     const messages = this.uniqueMessages();
+    if (messages.length >= PUBLIC_COLLECTION_ENTRY_LIMIT) return;
     const existingIds = new Set(messages.map((message) => message.id));
     const base = `message-${Date.now()}-${messages.length}`;
     let id = base;
@@ -888,7 +890,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             part="add-message"
             data-agent-action="neutral"
             type="button"
-            ?disabled=${this.disabled}
+            ?disabled=${this.disabled || messages.length >= PUBLIC_COLLECTION_ENTRY_LIMIT}
             @click=${this.addMessage}
             @focus=${this.relayFocus}
             @blur=${this.relayFocus}
@@ -949,7 +951,11 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                 )}
               </nav>`
             : nothing}
-          ${renderInputLimit(this, 'versions', () => this.localize('promptStudioVersions'))}
+          ${renderInputLimit(this, ['messages', 'variables', 'versions'], (property) => {
+            if (property === 'messages') return this.localize('promptStudioMessages');
+            if (property === 'variables') return this.localize('promptStudioVariables');
+            return this.localize('promptStudioVersions');
+          })}
         </div>
         <section part="preview" aria-label=${this.localize('promptStudioPreview')}>${this.renderSubheading(this.localize('promptStudioPreview'))}${previews === null
           ? html`<p>${this.localize('promptStudioPreviewLimit')}</p>`

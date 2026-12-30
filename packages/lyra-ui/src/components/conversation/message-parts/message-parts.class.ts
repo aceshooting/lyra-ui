@@ -265,7 +265,7 @@ export interface LyraMessagePartsEventMap
  * @csspart audio-transcript - An audio part's transcript.
  * @csspart error - An error part.
  * @csspart retry - A retryable error part's action.
- * @csspart limit - Localized notice shown when an input limit cut `parts`.
+ * @csspart limit - Localized notice shown when an input limit cut `parts` or `widgetBindingState`.
  * @cssprop [--lr-message-parts-streaming-color=var(--lr-color-text-quiet)] - Text color of a streaming part wrapper.
  * @cssprop [--lr-message-parts-audio-transcript-color=var(--lr-color-text-quiet)] - Text color of an audio transcript.
  * @cssprop [--lr-message-parts-error-border-color=var(--lr-color-danger)] - Border color of an error part.
@@ -856,11 +856,12 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
 
   /** Names each button after its action and message; equal names also get their position among
    *  the buttons that share them. */
-  private resolveActionNames(
+  private describeBuiltInParts(
     parts: readonly MessagePart[],
     custom: ReadonlyMap<string, unknown>,
     pairing?: ToolPairing,
-  ): ReadonlyMap<string, string> {
+  ): { names: ReadonlyMap<string, string>; hasWidget: boolean } {
+    let hasWidget = false;
     const names = new Map<string, string>();
     const sharing = new Map<string, string[]>();
     const add = (key: string, action: string, title: string | undefined): void => {
@@ -877,6 +878,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     for (const part of parts) {
       if (custom.has(part.id) || pairing?.folded.has(part.id)) continue;
       if (part.type === 'reasoning' && this.withoutReasoning) continue;
+      if (part.type === 'data' && part.widget && typeof part.widget === 'object') hasWidget = true;
       if (part.type === 'error' && part.retryable)
         add(`retry ${part.id}`, this.localize('messagePartRetry'), this.errorMessage(part));
       if (part.state === 'interrupted' && part.interruption?.resumable === true)
@@ -889,7 +891,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         item, index: number.format(index + 1), total: number.format(keys.length),
       })));
     }
-    return names;
+    return { names, hasWidget };
   }
 
   private requestRetry(part: MessagePart): void {
@@ -959,7 +961,8 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       });
     }
     const pairing = this.toolDisplay === 'block' ? this.pairTools(parts, custom) : undefined;
-    this.actionNames = this.resolveActionNames(parts, custom, pairing);
+    const { names, hasWidget } = this.describeBuiltInParts(parts, custom, pairing);
+    this.actionNames = names;
     return html`<div part="base" role="group" aria-label=${label}>
       ${omitted ? html`<p part="window-notice" data-omitted=${omitted}>${this.windowNotice}</p>` : nothing}
       ${repeat(
@@ -967,7 +970,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         (part) => part.id,
         (part, index) => this.renderOne(part, index, this.citationRanks.get(part.id) ?? 0, custom, pairing)
       )}
-      ${renderInputLimit(this, 'parts', () => this.localize('messagePartsLabel'))}
+      ${renderInputLimit(this, hasWidget ? ['parts', 'widgetBindingState'] : 'parts', () => this.localize('messagePartsLabel'))}
     </div>`;
   }
 }

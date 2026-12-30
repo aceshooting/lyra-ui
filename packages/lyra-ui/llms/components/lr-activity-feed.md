@@ -39,7 +39,7 @@ honors cancellation of `lr-toggle-request`.
 set the header's pointer feedback, and that of the disclosure entries.
 
 `entries` retains the newest 10,000 identities. The visible `limit` part discloses omitted entries
-through `activityFeedInputLimit`, with `count` and `total` placeholders. The existing follow and
+through `activityFeedInputLimit`, with `count` and `total` placeholders, and an `expandedEntryIds` list above its input limit. The existing follow and
 tail controls reach the newest retained entry. After changing external state read by a stable
 `renderText` or `formatTimestamp` callback, call `requestUpdate()` to refresh rendered rows. A
 `formatTimestamp` that throws, or returns `null`/`undefined`, falls back to the default time.

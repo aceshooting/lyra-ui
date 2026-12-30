@@ -25,7 +25,7 @@ import { styles } from './community-card.styles.js';
 import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_communityDrillIn, LYRA_DEFAULT_communityDrillInWithContext, LYRA_DEFAULT_communityMemberCount, LYRA_DEFAULT_untitledCommunity } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_communityDrillIn, LYRA_DEFAULT_communityDrillInWithContext, LYRA_DEFAULT_communityMemberCount, LYRA_DEFAULT_entityCommunity, LYRA_DEFAULT_untitledCommunity } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData, LYRA_DEFAULT_provenanceEntities, LYRA_DEFAULT_showMoreCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -76,7 +76,7 @@ const memberId = (member: LyraEntity): unknown => member?.id;
  * @csspart overflow - The "+N" overflow chip button.
  * @csspart drill-button - The built-in "Explore community" button.
  * @csspart actions - The wrapper around the `actions` slot and the drill button.
- * @csspart limit - Localized notice shown when an input limit cut `members`.
+ * @csspart limit - Localized notice shown when an input limit cut `members` or prevented retaining `community`.
  * @csspart empty - The empty state shown when `community` is `null`.
  * @cssprop [--lr-community-card-bg=var(--lr-color-surface)] - Resting background of `[part="base"]`.
  *   `frame="plain"` still paints transparent.
@@ -95,6 +95,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
     communityDrillIn: LYRA_DEFAULT_communityDrillIn,
     communityDrillInWithContext: LYRA_DEFAULT_communityDrillInWithContext,
     communityMemberCount: LYRA_DEFAULT_communityMemberCount,
+    entityCommunity: LYRA_DEFAULT_entityCommunity,
     knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     noData: LYRA_DEFAULT_noData,
     provenanceEntities: LYRA_DEFAULT_provenanceEntities,
@@ -168,6 +169,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
     if (!this.community || !isNonBlankIdentity(this.community.id)) {
       return html`<div part="base">
         <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
+        ${renderInputLimit(this, 'community', () => this.localize('entityCommunity'))}
       </div>`;
     }
     const community = this.community;

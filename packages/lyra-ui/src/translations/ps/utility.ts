@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'ګرځېدل لنډمهاله درول',
   randomContentResume: 'ګرځېدل بیا پیلول',
   randomContentNext: 'بل ښودل',
-  exportButtonLabel: 'صادرول',
   elementPickerActive: 'د عنصر غوره کوونکی فعال دی. یو عنصر ته اشاره وکړئ او د غوره کولو لپاره کلیک وکړئ، یا د غشو کیلي وکاروئ او Enter کېکاږئ. د لغوه کولو لپاره Escape کېکاږئ.',
   elementPickerPicked: '{label} غوره شو',
   elementPickerCancelled: 'د عنصر غوره کول لغوه شول',

@@ -8,7 +8,7 @@ import { loadChartCanvasRuntime } from './chart-model.js';
 import type { LyraHistogram } from './histogram.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 import type { LyraBoxPlot } from './box-plot.class.js';
-import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { captureKeyedWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 
 const CAP = 10_000;
@@ -142,6 +142,22 @@ describe('chart series longer than the snapshot bound', () => {
     expect(messages.length).to.equal(1);
   });
 
+  it('lr-lite-chart tells the developer about a cut, not about uncopyable entries, when both occur', () => {
+    const extra = new WeakMap();
+    const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+    const key = (property: string) => collectionTruncationWarningKey('lr-lite-chart', property);
+    const series = Array.from({ length: CAP + 1 }, (_, index) => ({ label: `S${index}`, data: index ? [1] : new Float64Array([1]), ...(index === 1 ? { extra } : {}) }));
+    expect(captureDevWarnings(key('datasets'), () => { el.datasets = series; }).filter((text) => text.includes('left out'))).to.deep.equal([]);
+    expect(el.datasets.length).to.equal(CAP - 1);
+    el.datasets = [{ label: 'A', data: [1] }];
+    el.followLatest = true;
+    const labels: unknown[] = labelsOf(CAP + 1);
+    labels[CAP - 1] = extra;
+    const warnings = captureDevWarnings(key('labels'), () => { el.labels = labels as string[]; });
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include("'labels' exceeded its entry bound");
+  });
+
   it('lr-lite-chart keeps the series after an over-long one', () => {
     expectDevWarning('lr-chart-series-cap');
     const el = document.createElement('lr-lite-chart') as LyraLiteChart;
@@ -179,6 +195,24 @@ describe('chart series longer than the snapshot bound', () => {
     el.datasets = snapshot;
     expect(el.datasets === snapshot).to.equal(true);
   });
+
+  for (const [count, length, kept] of [[2, 1, 1], [2, 3_751, 3_750], [CAP + 1, 2, 1]] as const) {
+    it(`lr-box-plot reports one reason for a lost series among ${count} series of up to ${length} boxes`, async () => {
+      const el = document.createElement('lr-box-plot') as LyraBoxPlot;
+      const box = { min: 1, q1: 2, median: 3, q3: 4, max: 5 };
+      const datasets = [
+        { label: 'A', data: Array.from({ length }, () => box) },
+        { label: 'B', data: [box], extra: new WeakMap() },
+      ];
+      datasets.length = count;
+      const key = collectionTruncationWarningKey('lr-box-plot', 'datasets');
+      const warnings = await captureKeyedWarnings({
+        captures: candidate => candidate === key || candidate === 'lr-chart-series-cap',
+      }, () => { el.datasets = datasets; });
+      expect(el.datasets.map(series => series.data.length)).to.deep.equal([kept]);
+      expect(warnings.map(warning => warning.key)).to.deep.equal([length > kept ? 'lr-chart-series-cap' : key]);
+    });
+  }
 
   it('lr-box-plot keeps both of two 5,000-box series', () => {
     expectDevWarning('lr-chart-series-cap');

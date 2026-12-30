@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'ማዞሩን ለጊዜው አቁም',
   randomContentResume: 'ማዞሩን ቀጥል',
   randomContentNext: 'ሌላ አሳይ',
-  exportButtonLabel: 'ወደ ውጭ ላክ',
   elementPickerActive: 'የኤለመንት መምረጫ በርቷል። ወደ አንድ ኤለመንት ያመልክቱና ለመምረጥ ጠቅ ያድርጉ፣ ወይም የቀስት ቁልፎችን ተጠቅመው Enter ይጫኑ። ለመሰረዝ Escape ይጫኑ።',
   elementPickerPicked: '{label} ተመርጧል',
   elementPickerCancelled: 'የኤለመንት ምርጫ ተሰርዟል',

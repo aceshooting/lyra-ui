@@ -147,17 +147,21 @@ it('excludes raw object-identity pass-through policy from snapshot provenance in
   expect(host.rows === object).to.equal(true);
 });
 
-it('preserves rejected-hole retained counts when an explicit deep change detector refreshes an owned snapshot', async () => {
+it('records no cut for a rejected hole when an explicit deep change detector refreshes an owned snapshot', async () => {
   const host = await fixture<ExplicitDeepLossRebindingDemo>(html`<lr-explicit-deep-loss-rebinding-demo></lr-explicit-deep-loss-rebinding-demo>`);
   let reads = 0;
   const source = [{ label: 'kept' }, { label: 'rejected' }];
   Object.defineProperty(source, 1, { get() { reads++; return { label: 'unsafe' }; } });
-  host.rows = source; await host.updateComplete;
-  expect(publicCollectionTruncation(host, 'rows')).to.deep.equal({ source: 2, retained: 1, kept: 'oldest' });
+  const warnings = await captureDevWarnings(async () => { host.rows = source; await host.updateComplete; }, [
+    collectionTruncationWarningKey(host.localName, 'rows'),
+  ]);
+  expect(warnings).to.have.length(1);
+  expect(warnings[0]).to.include(`<${host.localName}>: 'rows' left out 1 of 2 entries`);
+  expect(publicCollectionTruncation(host, 'rows')).to.equal(undefined);
   expect(host.rows.length).to.equal(2);
   expect(Object.hasOwn(host.rows, 1)).to.equal(false);
   host.rows = host.rows; await host.updateComplete;
-  expect(publicCollectionTruncation(host, 'rows')).to.deep.equal({ source: 2, retained: 1, kept: 'oldest' });
+  expect(publicCollectionTruncation(host, 'rows')).to.equal(undefined);
   expect(reads).to.equal(0);
 });
 

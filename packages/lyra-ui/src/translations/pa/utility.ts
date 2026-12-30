@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'ਘੁੰਮਣਾ ਰੋਕੋ',
   randomContentResume: 'ਘੁੰਮਣਾ ਮੁੜ ਸ਼ੁਰੂ ਕਰੋ',
   randomContentNext: 'ਕੋਈ ਹੋਰ ਦਿਖਾਓ',
-  exportButtonLabel: 'ਨਿਰਯਾਤ ਕਰੋ',
   elementPickerActive: 'ਐਲੀਮੈਂਟ ਪਿਕਰ ਚਾਲੂ ਹੈ। ਕਿਸੇ ਐਲੀਮੈਂਟ ਵੱਲ ਇਸ਼ਾਰਾ ਕਰੋ ਅਤੇ ਚੁਣਨ ਲਈ ਕਲਿੱਕ ਕਰੋ, ਜਾਂ ਤੀਰ ਕੁੰਜੀਆਂ ਵਰਤ ਕੇ Enter ਦਬਾਓ। ਰੱਦ ਕਰਨ ਲਈ Escape ਦਬਾਓ।',
   elementPickerPicked: '{label} ਚੁਣਿਆ ਗਿਆ',
   elementPickerCancelled: 'ਐਲੀਮੈਂਟ ਚੋਣ ਰੱਦ ਕੀਤੀ ਗਈ',

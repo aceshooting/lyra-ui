@@ -55,7 +55,7 @@ and retries on the next update.
 **CSS parts:** `load-error` (notice when a dependency fails to load),
 `base`, `heading`, `metrics`, `metric`, `chart`, `runs`, `runs-heading`, `run`,
 `run-label`, `run-meta`, `run-status`, `run-status-message`, `metric-unavailable`, `limit` (shown when run history exceeds
-`maxRenderedRuns` or the collection input limit), `metrics-limit` (shown while some metrics have no card), `empty`.
+`maxRenderedRuns`, or `runs` or `metrics` the collection input limit), `metrics-limit` (shown while some metrics have no card), `empty`.
 
 **Additional API surface:**
 

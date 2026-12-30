@@ -71,7 +71,7 @@ describe('MCP app metadata delivery', () => {
         el.resource = { uri: 'ui://binary', html: '<p>App</p>', metadata: { value: value() } } as McpAppResource;
         await el.updateComplete;
       });
-      expect(warnings.map(args => String(args[0]).includes(`'resource' kept 0 of 3 entries`))).to.deep.equal([true]);
+      expect(warnings.map(args => String(args[0]).includes(`'resource' left out 3 of 3 entries`))).to.deep.equal([true]);
       expect(el.shadowRoot!.querySelectorAll('iframe').length).to.equal(0);
       expect(el.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(1);
     });

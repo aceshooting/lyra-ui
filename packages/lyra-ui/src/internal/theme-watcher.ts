@@ -294,12 +294,26 @@ function flattenedPath(host: Element): [Set<Element>, Set<ObservedRoot>] {
   return [chain, roots];
 }
 
-function sheetsForRoot(root: ObservedRoot): CSSStyleSheet[] {
+const MULTI_DEEP_ADDED = Symbol('multi-deep-added');
+
+function rootContainsStyleCarrier(target: Node): boolean {
+  if (nodeTypeOf(target) === ELEMENT_NODE) {
+    return (target as Element).firstElementChild !== null && Boolean(querySelectorOf(target, 'style, link'));
+  }
+  return Boolean((target as Document | ShadowRoot).querySelector('style, link'));
+}
+
+function sheetsForRoot(root: ObservedRoot, observation?: RootObservation): CSSStyleSheet[] {
   const sheets = new Set<CSSStyleSheet>();
   if (root.nodeType === DOCUMENT_NODE) {
     for (const sheet of Array.from((root as Document).styleSheets)) sheets.add(sheet as CSSStyleSheet);
   } else {
-    for (const node of Array.from((root as ShadowRoot).querySelectorAll('style, link'))) {
+    const carriers = (root as ShadowRoot).querySelectorAll('style, link');
+    if (observation) {
+      if (carriers.length > 0) observation.hasStyleCarrierNode = true;
+      else if (observation.hasStyleCarrierNode === undefined) observation.hasStyleCarrierNode = false;
+    }
+    for (const node of Array.from(carriers)) {
       const sheet = (node as HTMLStyleElement | HTMLLinkElement).sheet;
       if (sheet) sheets.add(sheet as CSSStyleSheet);
     }
@@ -403,6 +417,9 @@ interface RootObservation {
   /** Whether a watcher's ancestry runs through this root. A host's own shadow root holds none of
    *  its ancestry, so otherwise only stylesheet carriers' attributes can matter there. */
   ancestry?: boolean;
+  /** Whether this shadow root currently holds a `<style>` or `<link>` element (`undefined` for
+   *  documents or before the first sheet scan). */
+  hasStyleCarrierNode?: boolean;
   /** Media queries this root's stylesheets declare; cleared whenever those stylesheets change. */
   mediaQueries?: ReadonlySet<string>;
   rebindQueued: boolean;
@@ -485,6 +502,9 @@ function onRootMutations(
   let stylesheet = false;
   let slotRemoved = false;
   let targets: Node[] | undefined;
+  let pendingAdded: Map<Node, Element | typeof MULTI_DEEP_ADDED> | undefined;
+  const mayHaveCarrier = observation.hasStyleCarrierNode !== false;
+  let sawAdded = false;
   for (const record of records) {
     if (record.type === 'attributes') {
       if (isStyleCarrier(record.target)) stylesheet = true;
@@ -493,15 +513,58 @@ function onRootMutations(
       // Only a <style> element's own text children are stylesheet text.
       stylesheet ||= record.target.parentElement?.localName === 'style';
     } else {
-      stylesheet ||= isStyleCarrier(record.target) ||
-        someListedNode(record.addedNodes, containsStyleCarrier) ||
-        someListedNode(record.removedNodes, containsStyleCarrier);
+      const hadEarlierAddition = sawAdded;
+      const added = record.addedNodes;
+      if (added.length > 0) sawAdded = true;
+      if (!stylesheet) {
+        if (isStyleCarrier(record.target)) {
+          stylesheet = true;
+        } else {
+          for (let index = 0; index < added.length; index += 1) {
+            const node = added[index]!;
+            if (isStyleCarrier(node)) {
+              stylesheet = true;
+              break;
+            }
+            if (nodeTypeOf(node) === ELEMENT_NODE && (node as Element).firstElementChild !== null) {
+              if (mayHaveCarrier || getRootNodeOf(node) !== observation.root) {
+                if (querySelectorOf(node, 'style, link')) {
+                  stylesheet = true;
+                  break;
+                }
+              } else {
+                const map = (pendingAdded ??= new Map());
+                map.set(record.target, map.has(record.target) ? MULTI_DEEP_ADDED : (node as Element));
+              }
+            }
+          }
+          if (!stylesheet && (mayHaveCarrier || hadEarlierAddition)) {
+            stylesheet = someListedNode(record.removedNodes, containsStyleCarrier);
+          }
+        }
+      }
       // A removed slot reassigns its nodes, but its own slotchange fires outside this root.
-      slotRemoved ||= someListedNode(record.removedNodes, nodeContainsSlot);
+      // Only a root traversed by a watched host's ancestry can carry a slot that styles it.
+      if (observation.ancestry && !slotRemoved) {
+        slotRemoved = someListedNode(record.removedNodes, nodeContainsSlot);
+      }
+    }
+  }
+  if (!stylesheet && pendingAdded) {
+    for (const [target, candidate] of pendingAdded) {
+      if (candidate === MULTI_DEEP_ADDED ? rootContainsStyleCarrier(target) : Boolean(querySelectorOf(candidate, 'style, link'))) {
+        stylesheet = true;
+        break;
+      }
     }
   }
   if (slotRemoved) queueRootRebind(registry, observation);
-  if (stylesheet) invalidateRootStyles(observation);
+  if (stylesheet) {
+    invalidateRootStyles(observation);
+    if (observation.root.nodeType !== DOCUMENT_NODE) {
+      observation.hasStyleCarrierNode = rootContainsStyleCarrier(observation.root);
+    }
+  }
   for (const target of targets ?? []) {
     const bindings = registry.ancestors.get(target as Element);
     if (bindings) for (const binding of bindings) queueChange(binding, false);
@@ -547,7 +610,11 @@ function syncRootObserver(registry: ThemeRegistry, observation: RootObservation)
   const { root } = observation;
   const ancestry = hasAncestryInRoot(observation);
   if (observation.releaseObserver && observation.ancestry === ancestry) return;
-  observation.releaseObserver?.();
+  if (observation.releaseObserver) {
+    // Reconfiguring the shared observer drops any queued records on this root.
+    observation.hasStyleCarrierNode = undefined;
+    observation.releaseObserver();
+  }
   observation.ancestry = ancestry;
   const Observer = registry.realm.MutationObserver;
   observation.releaseObserver = Observer && subscribeInheritedAttributes(root, Observer, {
@@ -642,7 +709,7 @@ function rootMediaQueries(observation: RootObservation): ReadonlySet<string> {
   if (observation.mediaQueries) return observation.mediaQueries;
   const queries = new Set<string>();
   const visited = new Set<CSSStyleSheet>();
-  for (const sheet of sheetsForRoot(observation.root)) {
+  for (const sheet of sheetsForRoot(observation.root, observation)) {
     const media = sheetMediaText(sheet);
     if (media) queries.add(media);
     if (visited.has(sheet)) continue;

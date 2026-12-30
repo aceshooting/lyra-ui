@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Постави редуването на пауза',
   randomContentResume: 'Продължи редуването',
   randomContentNext: 'Покажи друго',
-  exportButtonLabel: 'Експортирай',
   elementPickerActive: 'Инструментът за избор на елемент е включен. Посочете елемент и щракнете, за да го изберете, или използвайте клавишите със стрелки и натиснете Enter. Натиснете Escape за отказ.',
   elementPickerPicked: 'Избрано: {label}',
   elementPickerCancelled: 'Изборът на елемент е отменен',

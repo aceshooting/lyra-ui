@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Ауысуды кідірту',
   randomContentResume: 'Ауысуды жалғастыру',
   randomContentNext: 'Басқасын көрсету',
-  exportButtonLabel: 'Экспорттау',
   elementPickerActive: 'Элемент таңдағыш қосулы. Элементке меңзеп, таңдау үшін басыңыз немесе көрсеткі пернелерін пайдаланып, Enter пернесін басыңыз. Бас тарту үшін Escape пернесін басыңыз.',
   elementPickerPicked: 'Таңдалды: {label}',
   elementPickerCancelled: 'Элементті таңдаудан бас тартылды',

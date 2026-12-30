@@ -29,7 +29,7 @@ import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextInspectorCopyLabel, LYRA_DEFAULT_contextInspectorEmpty, LYRA_DEFAULT_contextInspectorLabel, LYRA_DEFAULT_contextInspectorLimit, LYRA_DEFAULT_contextInspectorRedacted, LYRA_DEFAULT_contextInspectorSegmentTokens, LYRA_DEFAULT_contextInspectorTruncatedCount } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_contextInspectorTruncated, LYRA_DEFAULT_knowledgeBaseAdminInputLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_contextInspectorTruncated, LYRA_DEFAULT_exportButtonLabel, LYRA_DEFAULT_knowledgeBaseAdminInputLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -187,7 +187,8 @@ export interface LyraContextInspectorEventMap
  * @csspart redaction - One redacted range within a segment's text (a `<mark>`).
  * @csspart truncation-boundary - The marker appended after a `truncated` segment's text.
  * @csspart empty - The empty state, shown when `segments` is empty.
- * @csspart limit - Localized notice shown when `segments` exceeds the 500-row render ceiling, or when an input limit cut `segments`; the meter, copy and export then hold only the kept segments.
+ * @csspart limit - Localized notice shown when `segments` exceeds the 500-row render ceiling or an input limit cut `segments` or `exportFormats`.
+ *   The meter, copy and export use only the retained segments.
  * @status stable
  * @since 4.1.0
  */
@@ -205,6 +206,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     contextInspectorSegmentTokens: LYRA_DEFAULT_contextInspectorSegmentTokens,
     contextInspectorTruncated: LYRA_DEFAULT_contextInspectorTruncated,
     contextInspectorTruncatedCount: LYRA_DEFAULT_contextInspectorTruncatedCount,
+    exportButtonLabel: LYRA_DEFAULT_exportButtonLabel,
     knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -221,10 +223,10 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     this.limitAnnouncements.adopted();
   }
 
-  private limitText(numberFormat: Intl.NumberFormat = getNumberFormat(this.effectiveLocale)): string {
+  private limitText(numberFormat?: Intl.NumberFormat): string {
     return this.normalizedSegments.length > MAX_RENDERED_SEGMENTS
       ? this.localize('contextInspectorLimit', undefined, {
-          count: numberFormat.format(MAX_RENDERED_SEGMENTS),
+          count: (numberFormat ?? getNumberFormat(this.effectiveLocale)).format(MAX_RENDERED_SEGMENTS),
         })
       : '';
   }
@@ -407,13 +409,12 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     const groupRole = overallSemanticRole(this, 'group');
 
     const segments = this.normalizedSegments;
-    const inputLimit = renderInputLimit(this, 'segments', () => this.localize('contextInspectorLabel'));
     if (segments.length === 0) {
       return html`
         <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
           ${renderLoadError(this.lazyParts)}
           <lr-empty part="empty" heading=${this.localize('contextInspectorEmpty')}></lr-empty>
-          ${inputLimit}
+          ${renderInputLimit(this, 'segments', () => this.localize('contextInspectorLabel'))}
         </div>
       `;
     }
@@ -452,7 +453,8 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
         ${limit
           ? html`<p part="limit" role="note">${limit}</p>`
           : nothing}
-        ${inputLimit}
+        ${renderInputLimit(this, ['segments', 'exportFormats'], (property) =>
+          this.localize(property === 'segments' ? 'contextInspectorLabel' : 'exportButtonLabel'))}
       </div>
     `;
   }

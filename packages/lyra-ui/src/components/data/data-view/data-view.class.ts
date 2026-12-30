@@ -12,6 +12,7 @@ import {
   getOwnDataDescriptor,
   readOwnArrayLength,
 } from '../../../internal/data-descriptors.js';
+import { distinctNotices } from '../../../internal/distinct-notices.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -908,10 +909,10 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
       : []);
     const rows = publicCollectionTruncation(this, 'rows');
     const columns = publicCollectionTruncation(this, 'columns')?.source ?? (isRuntimeArray(this.columns) ? this.columns.length : 0);
-    return [
+    return distinctNotices([
       ...notice(this.localize('pivotTableZoneRows'), rows?.retained ?? 0, rows?.source ?? 0),
       ...notice(this.localize('pivotTableZoneColumns'), MAX_DATA_VIEW_COLUMNS, columns),
-    ];
+    ]);
   }
 
   override render(): TemplateResult {

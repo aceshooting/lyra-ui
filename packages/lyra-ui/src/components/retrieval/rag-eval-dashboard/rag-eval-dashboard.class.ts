@@ -32,7 +32,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_ragEvalDashboardAllSlices, LYRA_DEFAULT_ragEvalDashboardEmpty, LYRA_DEFAULT_ragEvalDashboardInputLimit, LYRA_DEFAULT_ragEvalDashboardLabel, LYRA_DEFAULT_ragEvalDashboardMetricUnavailable, LYRA_DEFAULT_ragEvalDashboardMetricsLimit, LYRA_DEFAULT_ragEvalDashboardRuns, LYRA_DEFAULT_ragEvalDashboardSliceUnavailable, LYRA_DEFAULT_ragEvalDashboardSlices, LYRA_DEFAULT_ragEvalDashboardSlicesLimit } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_noData, LYRA_DEFAULT_ragEvalDashboardRunsLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData, LYRA_DEFAULT_ragEvalDashboardRunsLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraRagEvaluationMetricCategory =
@@ -111,7 +111,7 @@ const CONTROL_GROUPS: readonly string[] = ['run', 'metric', 'slice'];
  *   change `slice`. `detail: { slice }`.
  * @event lr-run-activate - An evaluation run was activated. Frozen `detail: { runId, run }`.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
- * @csspart input-limit - Original run admission-loss notice.
+ * @csspart input-limit - Notice when an input limit cut `runs` or `metrics`.
  * @csspart slices-limit - Notice of available slices outside the bounded controls.
  * @csspart base - The named dashboard region.
  * @csspart heading - The visible dashboard heading.
@@ -143,6 +143,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     noData: LYRA_DEFAULT_noData,
     ragEvalDashboardAllSlices: LYRA_DEFAULT_ragEvalDashboardAllSlices,
     ragEvalDashboardEmpty: LYRA_DEFAULT_ragEvalDashboardEmpty,
@@ -532,6 +533,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   ): TemplateResult {
     const active = this.activeMetric(metrics);
     const filtered = derived.filtered;
+    const metricLimit = inputLimitCounts(this, 'metrics');
     // Business values (the metric cards' `latestValue`) are always computed from the full
     // `filtered` set below; only the chart/run-history DOM node count is bounded here.
     const runsTruncated = filtered.length > MAX_RENDERED_RUNS;
@@ -565,6 +567,9 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
             `;
           })}
         </div>` : nothing}
+        ${metricLimit ? html`<p part="input-limit" role="note">${this.localize('knowledgeBaseAdminInputLimit', undefined, {
+          collection: this.localize('ragEvalDashboardLabel'), ...metricLimit,
+        })}</p>` : nothing}
         ${metrics.length > MAX_METRIC_CONTROLS
           ? html`<p part="metrics-limit" role="note">${this.localize('ragEvalDashboardMetricsLimit', undefined, {
               count: this.formatLocaleNumber(MAX_METRIC_CONTROLS),

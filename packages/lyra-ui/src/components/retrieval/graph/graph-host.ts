@@ -1,6 +1,7 @@
 import {
   collectionTruncationWarningKey,
   snapshotPublicCollection,
+  warnRejectedEntries,
   type CollectionTruncation,
 } from '../../../internal/collection-snapshot.js';
 import { literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
@@ -92,6 +93,7 @@ export function assignOwnedGraphCollection<T>(
     onTruncate: (report) => {
       truncation = report;
     },
+    onReject: (report) => warnRejectedEntries(host, property, report),
   }) as readonly T[];
   state.truncation = truncation;
   if (truncation && DEV_DIAGNOSTICS) {

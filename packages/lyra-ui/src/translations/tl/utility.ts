@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'I-pause ang pag-ikot',
   randomContentResume: 'Ipagpatuloy ang pag-ikot',
   randomContentNext: 'Magpakita ng iba',
-  exportButtonLabel: 'I-export',
   elementPickerActive: 'Naka-on ang pamili ng elemento. Ituro ang isang elemento at i-click para piliin ito, o gamitin ang mga arrow key at pindutin ang Enter. Pindutin ang Escape para kanselahin.',
   elementPickerPicked: 'Napili: {label}',
   elementPickerCancelled: 'Kinansela ang pagpili ng elemento',

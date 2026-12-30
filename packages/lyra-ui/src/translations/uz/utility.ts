@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Aylanishni toʻxtatib turish',
   randomContentResume: 'Aylanishni davom ettirish',
   randomContentNext: 'Boshqasini koʻrsatish',
-  exportButtonLabel: 'Eksport qilish',
   elementPickerActive: 'Element tanlagich yoqilgan. Elementga ishora qiling va tanlash uchun bosing yoki strelka tugmalaridan foydalanib Enter tugmasini bosing. Bekor qilish uchun Escape tugmasini bosing.',
   elementPickerPicked: 'Tanlandi: {label}',
   elementPickerCancelled: 'Element tanlash bekor qilindi',

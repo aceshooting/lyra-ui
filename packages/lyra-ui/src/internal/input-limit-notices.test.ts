@@ -1,5 +1,5 @@
-import { expect, fixtureSync } from '@open-wc/testing';
-import { expectDevWarning } from '../../test/expected-dev-warnings.js';
+import { expect, fixtureSync, waitUntil } from '@open-wc/testing';
+import { captureDevWarnings, expectDevWarning } from '../../test/expected-dev-warnings.js';
 import '../all.js';
 import { collectionTruncationWarningKey } from './collection-snapshot.js';
 
@@ -48,7 +48,7 @@ const mixed: [string, string, string, unknown, string[]][] = [
   ['lr-transfer-list', 'items', 'more repeated entries than it looks at', Array.from({ length: 20_001 }, () => ({ value: '1', label: 'Item' })), ['Only the first 1 items are shown.']],
   ['lr-tree-select', 'nodes', 'more levels than it keeps', [nested], ['Only the first 33 items are shown.']],
   ['lr-sequence-strip', 'items', 'repeated entries', same({ id: '1', categoryId: 'a' }), ['Only the first 1 items are shown.']],
-  ['lr-sequence-strip', 'items', 'entries without an id', same({ categoryId: 'a' }), []],
+  ['lr-sequence-strip', 'items', 'entries without an id', same({ categoryId: 'a' }), ['Only the first 10,000 items are shown.']],
   ['lr-condition-builder', 'fields', 'repeated fields', Array.from({ length: 201 }, () => ({ name: '1', type: 'string' })), ['Only the first 1 items are shown.']],
   ['lr-graph-query-builder', 'nodeTypeOptions', 'repeated options', Array.from({ length: 501 }, () => ({ value: '1', label: 'Type' })), ['Only the first 1 items are shown.']],
   ['lr-graph-query-builder', 'savedQueries', 'entries without an id, as it never read those behind the limit', Array.from({ length: 201 }, () => ({ name: 'Query', query: {} })), ['Only the first 200 items are shown.']],
@@ -57,16 +57,165 @@ const mixed: [string, string, string, unknown, string[]][] = [
 /** Components that show their empty state when the only entry is too large to keep. */
 const emptied = ['lr-context-inspector', 'lr-policy-summary', 'lr-commit-card', 'lr-eval-result', 'lr-prompt-studio', 'lr-chunk-inspector', 'lr-notification-list'];
 
-async function notices(tag: string, properties: Row): Promise<string[]> {
+async function notices(tag: string, properties: Row, part = 'limit'): Promise<string[]> {
   for (const property of Object.keys(properties)) expectDevWarning(collectionTruncationWarningKey(tag, property));
   const el = Object.assign(document.createElement(tag), { lang: 'en-US', ...properties }) as unknown as Host;
   fixtureSync('<div></div>').append(el);
   await el.updateComplete;
   await el.updateComplete;
-  return [...el.shadowRoot!.querySelectorAll('[part="limit"]')].map((part) => part.textContent!.trim());
+  return [...el.shadowRoot!.querySelectorAll(`[part="${part}"]`)].map((note) => note.textContent!.trim());
 }
 
 describe('notices about cut input', () => {
+  for (const property of ['nodeTypes', 'relationshipTypes']) {
+    it(`lr-graph-query-builder reports the retained ${property} after duplicates`, async () => {
+      const show = (types: string[]) => notices('lr-graph-query-builder', { value: { [property]: types } });
+      const types = Array.from({ length: 500 }, () => 'first');
+      expect(await show(types)).to.deep.equal([]);
+      expect(await show([...types, 'last'])).to.deep.equal(['Only the first 1 items are shown.']);
+    });
+  }
+
+  it('lr-sequence-strip reports categories omitted before computing the legend', async () => {
+    const items = [{ id: 'one', categoryId: 'last' }];
+    const categories = same({ id: 'first', label: 'First' });
+    categories[10_000] = { id: 'last', label: 'Last' };
+    expect(await notices('lr-sequence-strip', { items, categories: categories.slice(1) })).to.deep.equal([]);
+    expect(await notices('lr-sequence-strip', { items, categories })).to.deep.equal(['Only the first 1 items are shown.']);
+  });
+
+  for (const [tag, type, property, entry] of [
+    ['lr-lite-chart', 'pie', 'annotations', { axis: 'y', value: 1 }],
+    ['lr-lite-chart', 'doughnut', 'categoryBands', { start: 0, end: 0, label: 'Range' }],
+    ['lr-lite-chart', 'scatter', 'missingCategories', 'A'],
+    ['lr-chart', 'bar', 'datumKeys', 'A'],
+  ] as const) {
+    it(`${tag} ignores the ${property} limit for ${type}`, async () => {
+      expectDevWarning(collectionTruncationWarningKey(tag, property));
+      const el = Object.assign(document.createElement(tag), {
+        type, lang: 'en-US', labels: ['A'], datasets: [{ label: 'First', data: [1] }],
+        [property]: Array.from({ length: 10_001 }, () => entry),
+      }) as unknown as Host;
+      fixtureSync('<div></div>').append(el);
+      await el.updateComplete;
+      if (tag === 'lr-chart') await waitUntil(() => el.shadowRoot!.querySelector('canvas'), 'chart canvas');
+      expect((el[property] as unknown[]).length).to.be.below(10_001);
+      expect(el.shadowRoot!.textContent).not.to.contain('an input limit was reached');
+    });
+  }
+
+  const runs = [{ id: 'one', label: 'Run', status: 'passed', metrics: { score: 1 } }];
+  const metric = { id: 'score', label: 'Score', value: 1, category: 'quality' };
+  const type = { id: 'team', label: 'Team' };
+  const rows = [{ relation: 'next', direction: 'out', node: ENTITY }];
+  const provenance = { entities: [ENTITY], relationships: [], communities: [], chunks: [] };
+  const metadata: [string, string, unknown, Row, string?][] = [
+    ['lr-prompt-studio', 'messages', { id: 'one', role: 'user', content: 'Hello' }, {}],
+    ['lr-agent-eval-dashboard', 'metrics', metric, { runs }],
+    ['lr-rag-eval-dashboard', 'metrics', metric, { runs }, 'input-limit'],
+    ['lr-eval-result', 'columns', { key: 'label', label: 'Run', cell: () => 'Run' }, { runs }],
+    ['lr-eval-result', 'rubricKeys', { key: 'notes', type: 'comment', label: 'Notes' }, { runs, selectedRunId: 'one' }],
+    ['lr-context-inspector', 'exportFormats', 'json', { segments: [{ id: 'one', kind: 'user', label: 'User', tokens: 1 }] }],
+    ['lr-tool-select-dialog', 'selectedToolIds', 'one', { tools: [{ id: 'one', name: 'Tool' }], open: true, useDefaults: false }],
+    ['lr-activity-feed', 'expandedEntryIds', 'one', { entries: [{ id: 'one', text: 'Task', detail: 'Details' }] }],
+    ['lr-chunk-inspector', 'expandedChunkIds', 'one', { chunks: [{ id: 'one', title: 'Chunk', text: 'Text', score: 0.5, sourceId: 'one' }] }],
+    ['lr-entity-dossier', 'types', type, { entity: ENTITY }],
+    ['lr-neighbor-list', 'types', type, { rows }],
+    ['lr-provenance-panel', 'types', type, { provenance }],
+    ['lr-agent-workspace', 'metrics', { id: 'cost', label: 'Cost', value: '1' }, { run: { id: 'one', status: { kind: 'done' }, steps: [] } }, 'input-limit'],
+    ['lr-agent-workspace', 'selectedRetrievalChunkIds', 'one', { retrievalLoading: true }, 'input-limit'],
+  ];
+  for (const [tag, property, entry, others, part] of metadata) {
+    it(`${tag} distinguishes the input cap on ${property} from repeated entries`, async () => {
+      expect(await notices(tag, { ...others, [property]: [entry, entry] }, part)).to.deep.equal([]);
+      const input = Array.from({ length: 10_001 }, () => entry);
+      const shown = await notices(tag, { ...others, [property]: input }, part);
+      expect(shown.join()).to.contain('10,001');
+    });
+  }
+
+  for (const [tag, property, input, others, part] of [
+    ['lr-activity-feed', 'expandedEntryIds', same({}).map(() => 'one'), { entries: [{ id: 'one', text: 'Task' }] }],
+    ['lr-chunk-inspector', 'expandedChunkIds', same({}).map(() => 'one'), { size: 's', chunks: [{ id: 'one', title: 'Chunk', text: 'Text', score: 0.5, sourceId: 'one' }] }],
+    ['lr-sequence-strip', 'categories', same({ id: 'a', label: 'First' }), {}],
+    ['lr-agent-workspace', 'metrics', same({ id: 'cost', label: 'Cost', value: '1' }), {}, 'input-limit'],
+    ['lr-agent-workspace', 'selectedRetrievalChunkIds', same({}).map(() => 'one'), {}, 'input-limit'],
+  ] as [string, string, unknown, Row, string?][]) {
+    it(`${tag} shows no notice about ${property} while nothing uses them`, async () => {
+      expect(await notices(tag, { ...others, [property]: input }, part)).to.deep.equal([]);
+    });
+  }
+
+  it('lr-sequence-strip names the limit when no category within it can be used', async () => {
+    expect(await notices('lr-sequence-strip', { withLegend: true, categories: same({ id: '' }) })).to.deep.equal(['Only the first 10,000 items are shown.']);
+  });
+
+  const widget = { id: 'score', type: 'stat', props: { value: { $bind: '/score' } } };
+  const count = 'only the first 10,000 of 10,001 entries are retained.';
+  for (const [tag, sentence, properties, part] of [
+    ['lr-sequence-strip', 'Only the first 10,000 items are shown.', {
+      items: many(10_001, { categoryId: '0' }), categories: many(10_001, { label: 'First' }),
+    }],
+    ['lr-message-parts', `Message content: ${count}`, {
+      parts: many(10_001, { type: 'data', widget }), widgetBindingState: same({}).map((_, index) => index), maxRenderedParts: 1,
+    }],
+    ['lr-agent-workspace', 'Retrieved context: only 10,000 of 10,001 entries are retained.', {
+      retrievalChunks: many(10_001, { title: 'Chunk', text: 'Text' }), selectedRetrievalChunkIds: same({}).map((_, index) => String(index)),
+    }, 'input-limit'],
+  ] as [string, string, Row, string?][]) {
+    it(`${tag} shows the same sentence about two properties once`, async () => {
+      expect(await notices(tag, properties, part)).to.deep.equal([sentence]);
+    });
+  }
+
+  it('lr-prompt-studio reports a variable omitted beyond the input cap', async () => {
+    const messages = [{ id: 'one', role: 'user', content: '{{city}}' }];
+    const variables = [...Array.from({ length: 10_000 }, () => null), { name: 'city', value: 'Brussels' }];
+    expect(await notices('lr-prompt-studio', { messages, variables: variables.slice(1) })).to.deep.equal([]);
+    expect((await notices('lr-prompt-studio', { messages, variables })).join()).to.contain('10,001');
+  });
+
+  it('lr-entity-dossier reports an oversized breakdown that prevents retaining confidence', async () => {
+    const confidence = { label: 'Score', value: '1', rows: same({ label: 'Signal', value: '1' }) };
+    expect((await notices('lr-entity-dossier', { entity: ENTITY, confidence })).join()).to.contain('0 of 3');
+  });
+
+  for (const [tag, property, valid, others] of [
+    ['lr-context-inspector', 'segments', { id: 'one', kind: 'user', label: 'User', tokens: 1 }, {}],
+    ['lr-graph', 'nodes', { id: 'one', label: 'One' }, {}],
+    ['lr-embedding-explorer', 'points', { id: 'one', x: 1, y: 1 }, {}],
+    ['lr-box-plot', 'datasets', { label: 'One', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }, { labels: ['A'] }],
+    ['lr-lite-chart', 'datasets', { label: 'One', data: [1] }, { labels: ['A'] }],
+    ['lr-lite-chart', 'datasets', { label: 'One', data: new Float64Array([1]) }, { labels: ['A'] }],
+    ['lr-lite-chart', 'labels', 'A', { datasets: [{ label: 'One', data: [1, 2] }] }],
+    ['lr-log-viewer', 'entries', { message: 'One' }, {}],
+    ['lr-key-value-input', 'entries', { key: 'one', value: '1' }, {}],
+  ] as [string, string, unknown, Row][]) {
+    it(`${tag} warns the developer, not the user, about ${property} it cannot copy`, async () => {
+      const rejected = property === 'labels' ? new WeakMap() : { id: 'two', label: 'Two', data: [1], extra: new WeakMap() };
+      let shown: string[] = [];
+      const warnings = await captureDevWarnings(async () => {
+        const el = Object.assign(document.createElement(tag), { lang: 'en-US', ...others, [property]: [valid, rejected] }) as unknown as Host;
+        fixtureSync('<div></div>').append(el);
+        await el.updateComplete;
+        await el.updateComplete;
+        shown = [...el.shadowRoot!.querySelectorAll('[part="limit"], [part="data-truncation"]')].map((note) => note.textContent!.trim());
+      }, [collectionTruncationWarningKey(tag, property)]);
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.include(`<${tag}>: '${property}' left out 1 of 2 entries`);
+      expect(shown).to.deep.equal([]);
+    });
+  }
+
+  it('lr-log-viewer warns the developer about an appended entry it cannot copy', async () => {
+    const el = document.createElement('lr-log-viewer') as unknown as Host & { append(entry: unknown): void };
+    const warnings = await captureDevWarnings(() => el.append([{ message: 'One' }, { message: 'Two', extra: new WeakMap() }]), [
+      collectionTruncationWarningKey('lr-log-viewer', 'entries'),
+    ]);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include("<lr-log-viewer>: 'entries' left out 1 of 2 entries");
+  });
+
   for (const [tag, property, input, others, name] of collections) {
     it(`${tag} tells when ${property} was cut`, async () => {
       const shown = await notices(tag, { ...others, [property]: input });

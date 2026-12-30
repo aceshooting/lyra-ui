@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Telemisa rotation',
   randomContentResume: 'Bandela rotation lisusu',
   randomContentNext: 'Lakisa mosusu',
-  exportButtonLabel: 'Exporter',
   elementPickerActive: 'Moponi ya biloko efungwami. Lakisa eloko moko mpe finá mpo na kopona yango, to salela bafungola ya flɛ́shɛ mpe finá Enter. Finá Escape mpo na kokata.',
   elementPickerPicked: 'Opongi {label}',
   elementPickerCancelled: 'Kopona eloko ekatami',

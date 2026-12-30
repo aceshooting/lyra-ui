@@ -161,7 +161,7 @@ export class MapPresentation {
           view.dataLayerIssue || view.styleIssue ? html`<div part="configuration-error">${view.localize('mapInitializationFailed')}</div>` : nothing}${
           view.featureStateIssue ? html`<div part="configuration-error">${view.localize('mapFeatureStateUnavailable')}</div>` : nothing}${
           view.drawingIssue ? html`<div part="configuration-error">${session.drawing.errorMessage()}</div>` : nothing}${view.lazyParts.render('configuration-error')}${
-          renderItemLimit(view, markerLimit)}${renderItemLimit(view, anchorLimit)}</div>` : nothing}${
+          renderItemLimit(view, markerLimit, anchorLimit)}</div>` : nothing}${
         showPickBar ? html`<div part="pick-controls"><button type="button" part="pick-center" ?disabled=${view.interactionBlocked} @click=${pointer.pickMapCenter}>${view.localize('mapPickAtCenter')}</button><button
           type="button" part="pick-cancel" ?disabled=${view.interactionBlocked} @click=${pointer.cancelMapPick}>${view.localize('mapCancelPick')}</button></div>` : nothing}${
         showDrawingBar ? html`<div part="drawing-controls" role="group" aria-label=${view.localize('mapDrawingControls')}><button

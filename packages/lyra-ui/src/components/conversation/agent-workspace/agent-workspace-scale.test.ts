@@ -40,6 +40,21 @@ it('says that the transcript shows the newest 500 messages, and announces it onc
   expect(notice()).to.equal(null);
 });
 
+it('announces only the notices that are new', async function () {
+  this.timeout(30000); // As above.
+  expectDevWarning(collectionTruncationWarningKey('lr-agent-workspace', 'selectedRetrievalChunkIds'));
+  const messages = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `m${i}`, role: 'assistant' as const, text: '' }));
+  const host = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace without-composer retrieval-loading .messages=${messages(500)}></lr-agent-workspace>`);
+  const announced: string[] = [];
+  (host as unknown as { inputAnnouncements: { announcePolite(text: string): void } }).inputAnnouncements.announcePolite = (text) => { announced.push(text); };
+  host.selectedRetrievalChunkIds = Array.from({ length: 10_001 }, (_, i) => String(i)); await host.updateComplete;
+  for (const count of [501, 502]) { host.messages = messages(count); await host.updateComplete; }
+  expect(announced).to.deep.equal([
+    'Retrieved context: only 10,000 of 10,001 entries are retained.',
+    'Conversation: only 500 of 501 entries are retained.',
+  ]);
+});
+
 it('does not evaluate assigned slot fallbacks and restores them after removal and reconnect', async () => {
   const host = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace without-composer .messages=${[{ id: 'm', role: 'assistant', text: '' }]} .tools=${[{ id: 't', name: 'Tool', args: {}, status: 'success' }]}><div slot="messages">Custom messages</div><div slot="details">Custom details</div></lr-agent-workspace>`);
   expect(host.shadowRoot!.querySelectorAll('lr-chat-message,lr-tool-timeline').length).to.equal(0);
@@ -50,4 +65,30 @@ it('does not evaluate assigned slot fallbacks and restores them after removal an
   const replacement = document.createElement('div'); replacement.slot = 'messages'; host.append(replacement); parent.append(host);
   await nextFrame(); await host.updateComplete;
   expect(host.shadowRoot!.querySelectorAll('lr-chat-message').length).to.equal(0);
+});
+
+it('does not repeat a visible localized notice when a second collection reaches its limit', async function () {
+  this.timeout(30000); // Each change renders the newest 500 messages.
+  expectDevWarning(collectionTruncationWarningKey('lr-agent-workspace', 'selectedRetrievalChunkIds'));
+  const strings = { agentWorkspaceInputLimit: 'Retained part of the input.' };
+  const host = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace without-composer retrieval-loading .strings=${strings}></lr-agent-workspace>`);
+  const announced: string[] = [];
+  (host as unknown as { inputAnnouncements: { announcePolite(text: string): void } }).inputAnnouncements.announcePolite = (text) => { announced.push(text); };
+  for (const count of [501, 502]) {
+    host.messages = Array.from({ length: count }, (_, i) => ({ id: `m${i}`, role: 'assistant' as const, text: '' }));
+    await host.updateComplete;
+  }
+  const ids = Array.from({ length: 10_001 }, (_, i) => String(i));
+  host.selectedRetrievalChunkIds = ids;
+  await host.updateComplete;
+  const notes = () => [...host.shadowRoot!.querySelectorAll('[part="input-limit"]')].map(note => note.textContent);
+  expect(notes()).to.deep.equal([strings.agentWorkspaceInputLimit]);
+  expect(announced).to.deep.equal([strings.agentWorkspaceInputLimit]);
+  host.messages = [];
+  host.selectedRetrievalChunkIds = [];
+  await host.updateComplete;
+  expect(notes()).to.deep.equal([]);
+  host.selectedRetrievalChunkIds = ids;
+  await host.updateComplete;
+  expect(announced).to.deep.equal([strings.agentWorkspaceInputLimit, strings.agentWorkspaceInputLimit]);
 });

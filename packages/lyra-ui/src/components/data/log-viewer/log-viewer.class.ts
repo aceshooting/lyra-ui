@@ -11,6 +11,7 @@ import { writeClipboardText } from '../../../internal/clipboard.js';
 import {
   collectionSupport,
   snapshotPublicCollection,
+  warnRejectedEntries,
   type CollectionTruncation,
 } from '../../../internal/collection-snapshot.js';
 import {
@@ -455,6 +456,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       retain: 'newest',
       ceilings: { entries: MAX_RETAINED_ENTRIES, nodes: SNAPSHOT_NODE_CEILING },
       limits: { entries: cap, depth: SNAPSHOT_DEPTH_LIMIT },
+      onReject: (report) => warnRejectedEntries(this, 'entries', report),
       onTruncate: (report) => {
         truncation = report;
       },
@@ -553,27 +555,36 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       retain: 'newest',
       ceilings: { entries: MAX_RETAINED_ENTRIES, nodes: SNAPSHOT_NODE_CEILING },
       limits: { entries: cap, depth: SNAPSHOT_DEPTH_LIMIT },
+      onReject: (report) => warnRejectedEntries(this, 'entries', report),
       onTruncate: (report) => {
         truncation = report;
       },
     });
-    if (!Array.isArray(snapshot) || snapshot.length === 0) return;
+    if (!Array.isArray(snapshot)) return;
 
     const added: NormalizedLogRecord[] = [];
     for (let index = 0; index < snapshot.length; index += 1) {
       const normalized = normalizeLogEntry(snapshot[index], this.nextSequence++);
       if (normalized) added.push(normalized);
     }
-    if (added.length === 0) return;
+    const prevDropped = this.totalDroppedCount;
+    // Rejected rows leave holes. A shorter snapshot means the scan itself was cut.
+    if (truncation && (added.length > 0 || snapshot.length < truncation.source)) {
+      this.totalDroppedCount += Math.max(0, truncation.source - truncation.retained);
+    }
+    if (added.length === 0) {
+      if (this.totalDroppedCount !== prevDropped) {
+        this.lastEntriesSource = undefined;
+        this.scroller.markLayoutDirty();
+        this.revision += 1;
+      }
+      return;
+    }
 
     this.lastEntriesSource = undefined;
     this.entriesReadbackCache = undefined;
     const retainedBefore = this.retainedCount;
-    const prevDropped = this.totalDroppedCount;
     const prevLevelCounts = this.withoutToolbar ? undefined : { ...this.levelCounts };
-    if (truncation) {
-      this.totalDroppedCount += Math.max(0, truncation.source - truncation.retained);
-    }
 
     let appendedMatches = 0;
     const deadline = this.regexDeadline();

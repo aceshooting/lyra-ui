@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Sæt rotation på pause',
   randomContentResume: 'Genoptag rotation',
   randomContentNext: 'Vis en anden',
-  exportButtonLabel: 'Eksportér',
   elementPickerActive: 'Elementvælger slået til. Peg på et element, og klik for at vælge det, eller brug piletasterne og tryk på Enter. Tryk på Escape for at annullere.',
   elementPickerPicked: 'Valgt: {label}',
   elementPickerCancelled: 'Valg af element annulleret',

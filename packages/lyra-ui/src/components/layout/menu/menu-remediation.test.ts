@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import '../../lr-dropdown-item.js';
 import '../../lr-menu.js';
 import '../../lr-menu-item.js';
 import '../../lr-menu-label.js';
@@ -209,6 +210,77 @@ describe('menu keys, disabled press, type-ahead and label observation', () => {
     wrap.style.display = '';
     await waitUntil(() => item.getAttribute('aria-label') === 'Beta');
   });
+
+  it('names a plain text item once however often its ancestors hide, until an element joins its label', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div><lr-menu><lr-menu-item id="item">Beta<i slot="icon"></i></lr-menu-item></lr-menu></div>`);
+    const item = wrap.querySelector<LyraMenuItem>('#item')!;
+    await waitUntil(() => item.getAttribute('aria-label') === 'Beta');
+    await nextFrame();
+    const access = item as unknown as { readSlottedLabel: (...args: unknown[]) => string };
+    const read = access.readSlottedLabel.bind(item);
+    let reads = 0;
+    access.readSlottedLabel = (...args: unknown[]) => {
+      reads += 1;
+      return read(...args);
+    };
+    for (const display of ['none', '', 'none', '']) {
+      wrap.style.display = display;
+      await nextFrame();
+    }
+    // wait-reason: negative assertion; hiding an ancestor must not trigger a label re-read
+    await aTimeout(50);
+    expect([reads, item.getAttribute('aria-label')]).to.deep.equal([0, 'Beta']);
+
+    const extra = document.createElement('b');
+    extra.style.display = 'var(--menu-test-extra-display, inline)';
+    extra.textContent = ' two';
+    item.append(extra);
+    await waitUntil(() => item.getAttribute('aria-label') === 'Beta two');
+    wrap.style.setProperty('--menu-test-extra-display', 'none');
+    await waitUntil(() => item.getAttribute('aria-label') === 'Beta');
+  });
+
+  for (const tagName of ['lr-menu-item', 'lr-dropdown-item'] as const) {
+    it(`keeps plain-text ${tagName} named when mounted hidden by an ancestor style and then shown`, async () => {
+      const root = await fixture<HTMLElement>(html`<div>
+        <style>.collapsed ${tagName} { display: none; }</style>
+        <div id="wrap" class="collapsed"><lr-menu></lr-menu></div>
+      </div>`);
+      const wrap = root.querySelector<HTMLElement>('#wrap')!;
+      const item = document.createElement(tagName) as LyraMenuItem;
+      item.textContent = 'Beta';
+      wrap.querySelector('lr-menu')!.append(item);
+      await item.updateComplete;
+      await nextFrame();
+      wrap.classList.remove('collapsed');
+      await nextFrame();
+      await item.updateComplete;
+      expect(item.getAttribute('aria-label')).to.equal('Beta');
+      expect(item.getTextLabel()).to.equal('Beta');
+    });
+
+    it(`keeps plain-text ${tagName} named when hidden, edited, and then shown again`, async () => {
+      const root = await fixture<HTMLElement>(html`<div>
+        <style>.collapsed ${tagName}::part(base) { display: none; }</style>
+        <div id="wrap"><lr-menu></lr-menu></div>
+      </div>`);
+      const wrap = root.querySelector<HTMLElement>('#wrap')!;
+      const item = document.createElement(tagName) as LyraMenuItem;
+      item.textContent = 'Beta';
+      wrap.querySelector('lr-menu')!.append(item);
+      await waitUntil(() => item.getAttribute('aria-label') === 'Beta');
+      wrap.classList.add('collapsed');
+      await nextFrame();
+      item.firstChild!.textContent = 'Gamma';
+      await nextFrame();
+      await item.updateComplete;
+      wrap.classList.remove('collapsed');
+      await nextFrame();
+      await item.updateComplete;
+      expect(item.getAttribute('aria-label')).to.equal('Gamma');
+      expect(item.getTextLabel()).to.equal('Gamma');
+    });
+  }
 });
 
 describe('submenu pointer handling', () => {

@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Παύση εναλλαγής',
   randomContentResume: 'Συνέχιση εναλλαγής',
   randomContentNext: 'Εμφάνιση άλλου',
-  exportButtonLabel: 'Εξαγωγή',
   elementPickerActive: 'Ο επιλογέας στοιχείων είναι ενεργός. Δείξτε ένα στοιχείο και κάντε κλικ για να το επιλέξετε ή χρησιμοποιήστε τα πλήκτρα βέλους και πατήστε Enter. Πατήστε Escape για ακύρωση.',
   elementPickerPicked: 'Επιλέχθηκε: {label}',
   elementPickerCancelled: 'Η επιλογή στοιχείου ακυρώθηκε',

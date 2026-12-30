@@ -1,8 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-embedding-explorer.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import type { EmbeddingPoint, LyraEmbeddingExplorer } from './embedding-explorer.class.js';
 import { embeddingEngineEnvironment, embeddingPointsLoader } from './embedding-explorer-engine.js';
 import type { Engine3dInstance } from '../../../internal/engine-3d-loader.js';
@@ -58,6 +60,7 @@ it('admits an oversized source whose proxy revokes itself while it is copied', a
     },
   });
   const el = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer></lr-embedding-explorer>`);
+  expectDevWarning(collectionTruncationWarningKey('lr-embedding-explorer', 'points'));
   expect(() => { el.points = proxy; }).to.not.throw();
   await el.updateComplete;
   expect(rendered(el, '[part="point"]')).to.equal(1);

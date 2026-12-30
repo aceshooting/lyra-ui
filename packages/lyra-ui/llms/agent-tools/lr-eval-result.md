@@ -136,4 +136,4 @@ and retries on the next update.
 
 **CSS parts:** `load-error` (notice when a dependency fails to load),
 `base`, `empty`, `grid`, `source-status`, `selection-status`, `selection-retry`, `diff`, `diff-view`,
-`diff-labels`, `diff-label-old`, `diff-label-new`, `review`, `limit` (localized notice shown when `runs` exceeds the collection input limit).
+`diff-labels`, `diff-label-old`, `diff-label-new`, `review`, `limit` (localized notice shown when `runs`, `columns` or `rubricKeys` exceeds the collection input limit).

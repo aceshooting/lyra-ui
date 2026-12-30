@@ -53,7 +53,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Cuir an rothlú ar sos',
   randomContentResume: 'Atosaigh an rothlú',
   randomContentNext: 'Taispeáin ceann eile',
-  exportButtonLabel: 'Easpórtáil',
   elementPickerActive: 'Tá roghnóir na n-eilimintí ar siúl. Dírigh ar eilimint agus cliceáil chun í a roghnú, nó úsáid na saigheadeochracha agus brúigh Enter. Brúigh Escape chun cealú.',
   elementPickerPicked: 'Roghnaíodh {label}',
   elementPickerCancelled: 'Cealaíodh roghnú na heiliminte',

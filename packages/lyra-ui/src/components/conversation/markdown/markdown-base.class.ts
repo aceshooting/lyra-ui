@@ -367,6 +367,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   protected abstract warmStreamingLanguage(lang: string): void;
 
   @state() private renderedHtml: string | null = null;
+  @state() private renderedFragment: DocumentFragment | null = null;
+  private renderedFragmentSignature: string | undefined = undefined;
   @state() private renderedBlocks: Array<{ id: string; html: string }> = [];
   /** The unsettled end while it can only show as text; otherwise `liveView` holds it, rendered. */
   @state() private streamingTail: string | null = null;
@@ -447,7 +449,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
 
   constructor() {
     super();
-    new ThemeWatcher(this, () => this.refreshTheme());
+    new ThemeWatcher(this, () => {
+      if (this.hasUpdated) this.refreshTheme();
+    });
   }
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: PropertyDeclaration): void {
@@ -472,7 +476,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       nonce: () => this.ensureInstanceNonce(),
       isEnabled: () => this.codeBlockHeader,
       getChangedRoots: () => this.changedMarkdownRoots(),
-      contentVersion: () => this.progressiveSession ? this.progressiveRevision + this.provisionalCodeRevision : this.renderedHtml,
+      contentVersion: () => this.progressiveSession ? this.progressiveRevision + this.provisionalCodeRevision : (this.renderedFragment ?? this.renderedHtml),
       getContentRoot: () => this.contentRoot(),
       // Read per call, so a `localize` replaced on the element later is honoured.
       get localize() { return host.localize.bind(host); },
@@ -518,7 +522,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     const controller = new mod.MarkdownFenceController(this, {
       nonce: () => this.ensureInstanceNonce(),
       getChangedRoots: () => this.changedMarkdownRoots(),
-      contentVersion: () => this.progressiveSession ? this.progressiveRevision : this.renderedHtml,
+      contentVersion: () => this.progressiveSession ? this.progressiveRevision : (this.renderedFragment ?? this.renderedHtml),
       getContentRoot: () => this.contentRoot() as HTMLElement | null,
       changed: (deferred) => {
         this.quotes.invalidate();
@@ -655,6 +659,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   }
 
   override disconnectedCallback(): void {
+    this.depsApplyGeneration += 1;
     this.markdownVariant.connectedInstances.delete(this);
     super.disconnectedCallback();
     this.rememberedFocus = undefined;
@@ -767,19 +772,27 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     else if (!this.streaming && this.isConnected) this.loadDeps(false);
   }
 
+  private depsApplyGeneration = 0;
+
   private loadDeps(moved: boolean): void {
+    const generation = ++this.depsApplyGeneration;
     beginMarkdownDepsLoad(this, (resolved) => {
-      const retained = moved && this.deps === resolved;
-      this.deps = resolved;
-      if (retained) {
-        if (this.progressiveSession && this.streaming) this.scheduleStreamingRender();
-        return;
-      }
-      this.renderMarkdown();
-      if (!this.hasUpdated) this.connectedRenderInputs = this.renderInputSnapshot();
-      // A failed/missing peer can leave renderedHtml at the same fallback value. The dependency
-      // settlement still changes aria-busy, so it must independently schedule an update.
-      this.requestUpdate();
+      const apply = (): void => {
+        if (!this.isConnected || generation !== this.depsApplyGeneration) return;
+        const retained = moved && this.deps === resolved;
+        this.deps = resolved;
+        if (retained) {
+          if (this.progressiveSession && this.streaming) this.scheduleStreamingRender();
+          return;
+        }
+        this.renderMarkdown();
+        if (!this.hasUpdated) this.connectedRenderInputs = this.renderInputSnapshot();
+        // A failed/missing peer can leave renderedHtml at the same fallback value. The dependency
+        // settlement still changes aria-busy, so it must independently schedule an update.
+        this.requestUpdate();
+      };
+      if (!this.hasUpdated) this.seedFirstRenderState(apply);
+      else apply();
     });
   }
 
@@ -826,6 +839,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
         // Nothing paints the new source until the missing code arrives: show its text, not the former answer.
         if (changed.has('content') && !this.progressiveSession &&
             (!runtime || this.fenceLanguages && !this.fences && !this.fencesLoadFailed)) {
+          this.clearRenderedFragment();
           this.renderedHtml = null;
           this.headingTree = [];
           this.codeHeader?.setBlocks([]);
@@ -919,7 +933,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     // table-free document under a `lang` with no registered catalog would otherwise raise the
     // dev-mode locale-fallback warning on every update. Wrappers arrive only through the rendered
     // HTML/blocks, so the (cheap) existence probe reruns only when those change.
-    const renderedChanged = changed.has('renderedHtml') || changed.has('renderedBlocks') || changed.has('progressiveRevision') || changed.has('livePreview');
+    const renderedChanged = changed.has('renderedHtml') || changed.has('renderedFragment') || changed.has('renderedBlocks') || changed.has('progressiveRevision') || changed.has('livePreview');
     const changedRoots = renderedChanged ? this.changedMarkdownRoots() : [];
     if (renderedChanged) this.hasTableWrappers = changedRoots.includes(this.contentRoot()!)
       ? markdownHasTableWrappers(this.contentRoot())
@@ -960,8 +974,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     const locale = this.effectiveLocale;
     const localeChanged = this.textQuoteLocale !== undefined && this.textQuoteLocale !== locale;
     this.textQuoteLocale = locale;
-    const renderedContentChanged =
-      changed.has('renderedHtml') || changed.has('renderedBlocks') || changed.has('streamingTail') || changed.has('progressiveRevision') || changed.has('livePreview');
+    const renderedContentChanged = renderedChanged || changed.has('streamingTail');
     if (localeChanged || renderedContentChanged || changed.has('content')) {
       if (this.progressiveSession && !localeChanged) this.quotes.invalidate();
       else this.quotes.forget();
@@ -1022,6 +1035,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
         this.scheduleStreamingRender();
         return;
       }
+      this.clearRenderedFragment();
       this.renderedHtml = null;
       this.resetProgressiveMarkdown();
       this.headingTree = [];
@@ -1046,6 +1060,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.headingTree = [...session.headings];
       this.progressiveAdopted = true;
       this.syncProgressiveMarkdown(session);
+      this.clearRenderedFragment();
       this.renderedHtml = '';
       this.completedHighlights = new Map();
       const pending = session.drainHighlights();
@@ -1058,6 +1073,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     const outcome = renderMarkdownDocument({
       tag: this.markdownVariant.tag, deps, htmlMode: mode, math: this.math,
       withoutImages: this.withoutImages, linkSchemes: parseLinkSchemes(this.linkSchemes),
+      preferFragment: !this.hydratingRender && !(session && !session.failed),
       parse: (marked, pendingKeys, headingTreeOut) => this.parseMarkdown(marked, pendingKeys, headingTreeOut),
       onParsed: () => this.maybeLoadKatex(),
       isKatexConfirmedMissing: () => this.markdownVariant.katexState.isConfirmedMissing(),
@@ -1067,21 +1083,32 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     if (generation !== this.renderGeneration) return;
     if (outcome.headingTree) this.headingTree = outcome.headingTree;
     if (outcome.status === 'fallback') {
+      this.clearRenderedFragment();
       this.renderedHtml = null;
       this.resetProgressiveMarkdown();
       this.codeHeader?.setBlocks([]);
       this.reportRenderError(outcome.error);
       return;
     }
-    const adopt = session && !session.failed && session.blocks.map((block) => block.html).join('') === outcome.html &&
-      (mode !== 'trusted' || !session.blocks.some((block) => block.hasRawHtml)) &&
-      (mode === 'sanitize' || session.blocks.slice(0, -1).every((block) => block.balanced));
-    if (adopt) { this.progressiveAdopted = true; this.syncProgressiveMarkdown(session); }
-    else this.resetProgressiveMarkdown();
-    this.renderedHtml = outcome.html;
+    if (outcome.fragment) {
+      this.resetProgressiveMarkdown();
+      if (this.renderedFragment === null || outcome.fragmentSignature !== this.renderedFragmentSignature) {
+        this.renderedFragment = outcome.fragment;
+        this.renderedFragmentSignature = outcome.fragmentSignature;
+      }
+      this.renderedHtml = '';
+    } else {
+      const adopt = session && !session.failed && session.blocks.map((block) => block.html).join('') === outcome.html &&
+        (mode !== 'trusted' || !session.blocks.some((block) => block.hasRawHtml)) &&
+        (mode === 'sanitize' || session.blocks.slice(0, -1).every((block) => block.balanced));
+      if (adopt) { this.progressiveAdopted = true; this.syncProgressiveMarkdown(session); }
+      else this.resetProgressiveMarkdown();
+      this.clearRenderedFragment();
+      this.renderedHtml = outcome.html;
+      if (adopt) session.suspend();
+    }
     this.completedHighlights = new Map();
     this.codeHeader?.setBlocks(this.codeBlocks);
-    if (adopt) session.suspend();
     if (outcome.mathFailed) this.reportMathFailure();
     this.requestHighlights(outcome.pendingKeys);
   }
@@ -1172,8 +1199,14 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     return session;
   }
 
+  private clearRenderedFragment(): void {
+    this.renderedFragment = null;
+    this.renderedFragmentSignature = undefined;
+  }
+
   /** Plain streaming, for a stream that cannot be rendered block by block. */
   private showStreamedSource(): void {
+    this.clearRenderedFragment();
     this.renderedHtml = null;
     this.renderedBlocks = [];
     this.clearTail();
@@ -1205,6 +1238,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     }
     session.update(this.content ?? '');
     session.step();
+    this.clearRenderedFragment();
     this.renderedHtml = '';
     this.syncProgressiveMarkdown(session, runtime);
     if (!session.pending) this.completedHighlights = new Map();
@@ -1405,7 +1439,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.preview = undefined;
       if (this.streaming) this.scheduleStreamingRender();
       else this.renderMarkdown();
-    } else this.renderMarkdown();
+    } else if (completed.size > 0 || this.renderedFragment === null) this.renderMarkdown();
   }
 
   /** Hands the next render this pass's results together with the output the document already shows,
@@ -1531,7 +1565,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       content: this.content ?? '',
       sanitized: normalizeMarkdownHtmlMode(this.htmlMode) === 'sanitize',
       renderedHtml: this.renderedHtml,
-      fallbackSegments: !progressiveRendering && this.renderedHtml === null
+      renderedFragment: this.renderedFragment,
+      fallbackSegments: !progressiveRendering && this.renderedHtml === null && !this.renderedFragment
         ? this.fallbackCode.segments(this.content ?? '') : this.fallbackCode.reset(),
       progressive: progressiveRendering && runtime
         ? {

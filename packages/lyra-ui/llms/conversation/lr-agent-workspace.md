@@ -199,7 +199,7 @@ and reconnect notices are quiet; a later changed omission is politely announced.
 composed `lr-chat-viewport`), `messages`, `messages-empty`, `details`, `details-content`, `section`
 (one run/tools/retrieval/grounding/context section), `section-heading`, `composer`,
 `composer-input` (the composed `lr-chat-composer`), `message`, `input-limit` (original collection
-admission-loss notes).
+admission-loss notes, also for `run` and `groundingAssessment`).
 
 **Themeable custom properties:** `--lr-agent-workspace-radius`, `--lr-agent-workspace-bg`,
 `--lr-agent-workspace-border-color`, and `--lr-agent-workspace-padding` style the workspace frame

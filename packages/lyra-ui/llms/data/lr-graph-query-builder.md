@@ -98,7 +98,8 @@ form-associated control in this library exposes — see `lr-select`), `path-fiel
 `direction`, `filter-group`, `min-hops`, `max-hops`, `footer`, `run-button`, `save-button`,
 `save-row`, `save-name-input`, `saved-queries`, `saved-queries-label`, `saved-list`, `saved-item`,
 `saved-load-button`, `saved-delete-button`, `saved-empty`, `limit`
-(localized notice under a type filter with more than 500 options and under more than 200 saved queries).
+(localized notice when options or selected types exceed 500 entries, or saved queries exceed 200.
+If a filter loses both options and selected types, it reports each distinct retained count).
 
 **Themeable custom properties:** the Run button exposes `--lr-graph-query-builder-run-bg`,
 `--lr-graph-query-builder-run-border-color`, and `--lr-graph-query-builder-run-color` for its

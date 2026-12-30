@@ -1,5 +1,5 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
-import { collectionTruncationWarningKey } from './internal/collection-snapshot.js';
+import { expect, fixture, html, nextFrame, oneEvent } from '@open-wc/testing';
+import { collectionTruncationWarningKey, publicCollectionTruncation } from './internal/collection-snapshot.js';
 import { expectDevWarning } from '../test/expected-dev-warnings.js';
 
 import './components/lr-activity-feed.js';
@@ -30,6 +30,8 @@ import './components/lr-tool-timeline.js';
 import './components/lr-trace-tree.js';
 import './components/lr-date-picker.js';
 import './components/lr-claim-evidence.js';
+import './components/lr-community-card.js';
+import './components/lr-entity-dossier.js';
 import './components/lr-grounding-summary.js';
 import './components/lr-ingestion-queue.js';
 import './components/lr-memory-panel.js';
@@ -296,6 +298,63 @@ type DynamicElement = HTMLElement & Record<string, unknown>;
 function createDynamicElement(tagName: `lr-${string}`): DynamicElement {
   return document.createElement(tagName) as DynamicElement;
 }
+
+describe('visible notices for discarded records', () => {
+  const entity = { id: 'm', label: 'Marie' };
+  const widget = { id: 'score', type: 'stat', props: { value: { $bind: '/score' } } };
+  const cases = [
+    ['lr-community-card', 'community', { id: 'c', label: 'Group' }, {}],
+    ['lr-entity-dossier', 'entity', entity, {}],
+    ['lr-entity-dossier', 'confidence', { label: 'Confidence', value: '90%' }, { entity }],
+    ['lr-message-parts', 'widgetBindingState', { score: '90' }, { parts: [{ type: 'data', id: 'p', widget }] }],
+    ['lr-agent-workspace', 'run', { id: 'r', status: { kind: 'done' }, steps: [] }, { withoutComposer: true }],
+    ['lr-agent-workspace', 'groundingAssessment', { supportedClaims: 1, unsupportedClaims: 0, coverage: 1 }, { withoutComposer: true }],
+  ] as const;
+
+  for (const [tag, property, valid, setup] of cases) {
+    it(`${tag} shows the lost field count for ${property} and clears it on replacement`, async () => {
+      expectDevWarning(collectionTruncationWarningKey(tag, property));
+      const box = await fixture<HTMLElement>(html`<div></div>`);
+      const host = document.createElement(tag);
+      let tailReads = 0;
+      let metadata: object = new Proxy({}, { ownKeys() { tailReads += 1; return []; } });
+      for (let depth = 0; depth < 257; depth++) metadata = { next: metadata };
+      const record = { ...valid, metadata };
+      const source = Object.keys(record).length;
+      Object.assign(host, { lang: 'en-US' }, setup, { [property]: record });
+      box.append(host);
+      await host.updateComplete;
+      const notices = () => host.shadowRoot!.querySelectorAll<HTMLElement>('[part~="limit"][role="note"], [part~="input-limit"][role="note"]');
+      expect(publicCollectionTruncation(host, property)).to.include({ source, retained: 0 });
+      expect(tailReads, 'work beyond the nesting limit').to.equal(0);
+      expect(notices().length).to.equal(1);
+      expect(notices()[0]!.getClientRects().length).to.be.greaterThan(0);
+      expect(notices()[0]!.textContent).to.contain(`0 of ${source} entries`);
+
+      if (host.localName === 'lr-agent-workspace') {
+        host.setAttribute('without-details', '');
+        await host.updateComplete;
+        expect(notices().length, 'details disabled').to.equal(0);
+        const custom = document.createElement('div');
+        custom.slot = 'details';
+        custom.textContent = 'Other details';
+        host.append(custom);
+        host.removeAttribute('without-details');
+        await nextFrame();
+        await host.updateComplete;
+        expect(notices().length, 'details replaced').to.equal(0);
+        custom.remove();
+        await nextFrame();
+        await host.updateComplete;
+        expect(notices().length, 'built-in details restored').to.equal(1);
+      }
+
+      Object.assign(host, { [property]: valid });
+      await host.updateComplete;
+      expect(notices().length).to.equal(0);
+    });
+  }
+});
 
 describe('original component collection ownership contracts', () => {
   // Every loop below deliberately assigns past the public limits, which warns once per property.

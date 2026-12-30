@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Váltakozás szüneteltetése',
   randomContentResume: 'Váltakozás folytatása',
   randomContentNext: 'Másik megjelenítése',
-  exportButtonLabel: 'Exportálás',
   elementPickerActive: 'Az elemválasztó be van kapcsolva. Mutasson egy elemre, és kattintson a kiválasztásához, vagy használja a nyílbillentyűket, és nyomja meg az Entert. A megszakításhoz nyomja meg az Escape billentyűt.',
   elementPickerPicked: 'Kiválasztva: {label}',
   elementPickerCancelled: 'Az elem kiválasztása megszakítva',

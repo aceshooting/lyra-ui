@@ -990,7 +990,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   protected inputLimitMessage(): string {
     return this.lifecycle.inputLimitMessage()
-      || (publicCollectionTruncation(this, 'annotations') || publicCollectionTruncation(this, 'datumKeys')
+      || (publicCollectionTruncation(this, 'annotations') || (this.model.isSliceChart() && publicCollectionTruncation(this, 'datumKeys'))
         ? this.localize('chartInputLimit') : '');
   }
 

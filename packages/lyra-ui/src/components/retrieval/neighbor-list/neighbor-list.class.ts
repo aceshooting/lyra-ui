@@ -47,6 +47,7 @@ function sourceSummary(raw: unknown): LyraGraphSourceSummary {
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { revealWithinScrollParent } from '../../../internal/scroll-region.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -78,7 +79,7 @@ import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_neighborExpand, LYRA_DEFAULT_neighborGroupHeader, LYRA_DEFAULT_neighborListEmpty, LYRA_DEFAULT_neighborListLabel, LYRA_DEFAULT_neighborRowLabel, LYRA_DEFAULT_neighborSourceChoose, LYRA_DEFAULT_neighborSourceError, LYRA_DEFAULT_neighborSourceSummary } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_loading, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Source navigation registers the pager, and a long list the virtualizer, the first time either
@@ -151,7 +152,7 @@ export interface LyraNeighborListEventMap {
  * @csspart node-label - The row's node `<button>`.
  * @csspart node-meta - Secondary node text (type/degree), when present.
  * @csspart expand-button - The per-row expand-in-graph icon button, only rendered when `expandable`.
- * @csspart limit - Localized retained/source counts when the row assignment exceeds its input boundary.
+ * @csspart limit - Localized retained/source counts when rows or node types exceed their input boundary.
  * @csspart source-status - Source loading, failure, empty, or missing-center status.
  * @csspart source-summary - Exact neighborhood total and current page count.
  * @csspart source-retry - Retry action for the current failed source request.
@@ -166,6 +167,8 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     graphDataListLimit: LYRA_DEFAULT_graphDataListLimit,
+    graphQueryNodeTypeLabel: LYRA_DEFAULT_graphQueryNodeTypeLabel,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     loading: LYRA_DEFAULT_loading,
     neighborDirectionBoth: LYRA_DEFAULT_neighborDirectionBoth,
     neighborDirectionIn: LYRA_DEFAULT_neighborDirectionIn,
@@ -760,9 +763,10 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
         ></div
       >`;
     }
+    const typeLimit = renderInputLimit(this, 'types', () => this.localize('graphQueryNodeTypeLabel'));
     if (sorted.length > this.effectiveVirtualizeAt) {
       return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}
-          >${renderMissingNotice(this)}${this.renderInputLimit()}<lr-virtual-list
+          >${renderMissingNotice(this)}${this.renderInputLimit()}${typeLimit}<lr-virtual-list
             exportparts="row:row, node-label:node-label, direction:direction, relation:relation, node-meta:node-meta, expand-button:expand-button, group:group-header"
             .items=${guard([sorted], () => sorted)}
             .renderItem=${this.renderRow}
@@ -791,7 +795,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     );
     // Flush bindings: a preserving inherited `white-space` would render template indentation.
     return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}
-      >${renderMissingNotice(this)}${this.renderInputLimit()}<div role="list"
+      >${renderMissingNotice(this)}${this.renderInputLimit()}${typeLimit}<div role="list"
         >${repeat(sorted, relationshipKey, (row, i) => {
           const group = groupsByStartIndex.get(i);
           // `role="presentation"` (not `role="heading"`) -- ARIA's `list` role only owns

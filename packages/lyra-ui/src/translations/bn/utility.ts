@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'ঘোরানো থামান',
   randomContentResume: 'ঘোরানো আবার শুরু করুন',
   randomContentNext: 'অন্যটি দেখান',
-  exportButtonLabel: 'রপ্তানি করুন',
   elementPickerActive: 'উপাদান নির্বাচক চালু। একটি উপাদানের দিকে নির্দেশ করে ক্লিক করুন, অথবা তীর কী ব্যবহার করে Enter চাপুন। বাতিল করতে Escape চাপুন।',
   elementPickerPicked: '{label} নির্বাচিত হয়েছে',
   elementPickerCancelled: 'উপাদান নির্বাচন বাতিল হয়েছে',

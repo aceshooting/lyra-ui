@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'భ్రమణాన్ని ఆపండి',
   randomContentResume: 'భ్రమణాన్ని మళ్లీ ప్రారంభించండి',
   randomContentNext: 'మరొకటి చూపించండి',
-  exportButtonLabel: 'ఎగుమతి చేయండి',
   elementPickerActive: 'ఎలిమెంట్ పికర్ ఆన్‌లో ఉంది. ఒక ఎలిమెంట్‌ను సూచించి ఎంచుకోవడానికి క్లిక్ చేయండి, లేదా బాణం కీలను ఉపయోగించి Enter నొక్కండి. రద్దు చేయడానికి Escape నొక్కండి.',
   elementPickerPicked: '{label} ఎంచుకోబడింది',
   elementPickerCancelled: 'ఎలిమెంట్ ఎంపిక రద్దు చేయబడింది',

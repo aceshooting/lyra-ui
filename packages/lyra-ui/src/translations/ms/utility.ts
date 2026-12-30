@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Jeda putaran',
   randomContentResume: 'Sambung semula putaran',
   randomContentNext: 'Papar yang lain',
-  exportButtonLabel: 'Eksport',
   elementPickerActive: 'Pemilih elemen dihidupkan. Tuding pada elemen dan klik untuk memilihnya, atau gunakan kekunci anak panah dan tekan Enter. Tekan Escape untuk membatalkan.',
   elementPickerPicked: 'Dipilih: {label}',
   elementPickerCancelled: 'Pemilihan elemen dibatalkan',

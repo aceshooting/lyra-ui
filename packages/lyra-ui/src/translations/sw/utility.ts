@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Sitisha mzunguko',
   randomContentResume: 'Endelea na mzunguko',
   randomContentNext: 'Onyesha nyingine',
-  exportButtonLabel: 'Hamisha',
   elementPickerActive: 'Kichagua kipengele kimewashwa. Elekeza kwenye kipengele na ubofye ili kukichagua, au tumia vitufe vya mishale na ubonyeze Enter. Bonyeza Escape ili kughairi.',
   elementPickerPicked: 'Imechaguliwa: {label}',
   elementPickerCancelled: 'Uchaguzi wa kipengele umeghairiwa',

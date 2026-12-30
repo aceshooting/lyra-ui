@@ -1,4 +1,6 @@
 import { elementUpdated, expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { setLyraLocale } from '../../../internal/localization-runtime.js';
 import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
@@ -140,6 +142,28 @@ describe('<lr-log-viewer>', () => {
     expect(el.wrap).to.equal(false);
     expect(el.shadowRoot!.querySelectorAll('[part="timestamp"]').length).to.equal(4);
     expect(el.shadowRoot!.querySelectorAll('[part="source"]').length).to.equal(5);
+  });
+
+  it('discloses a cut append even when none of the newest entries can be copied', async () => {
+    const el = await fixture<LyraLogViewer>(html`<lr-log-viewer max-entries="1"></lr-log-viewer>`);
+    const batch = [{ message: 'valid' }, { message: 'uncopyable', extra: new WeakMap() }];
+    const notice = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent ?? null;
+    el.append(batch);
+    await elementUpdated(el);
+    expect(el.entries.length).to.equal(0);
+    expect(notice()).to.equal('Showing the newest 0 of 2 log entries.');
+
+    el.append({ message: 'kept' });
+    await elementUpdated(el);
+    const kept = el.entries;
+    el.append(batch);
+    await elementUpdated(el);
+    expect(el.entries === kept).to.equal(true);
+    expect(el.entries[0]!.message).to.equal('kept');
+    expect(notice()).to.equal('Showing the newest 1 of 5 log entries.');
+    el.clear();
+    await elementUpdated(el);
+    expect(notice()).to.equal(null);
   });
 
   it('supports incremental append(), bounded maxEntries retention, clear(), and exportJsonl()', async () => {
@@ -405,6 +429,7 @@ describe('<lr-log-viewer>', () => {
   it('survives hostile inputs: revoked proxy, throwing getter, sparse 1e7 array, cyclic object, and __proto__', async () => {
     const el = await fixture<LyraLogViewer>(html`<lr-log-viewer></lr-log-viewer>`);
 
+    expectDevWarning(collectionTruncationWarningKey('lr-log-viewer', 'entries'));
     // Revoked proxy & null as entries root and in append().
     const { proxy: revokedRoot, revoke: revokeRoot } = Proxy.revocable<LyraLogEntry[]>([], {});
     revokeRoot();

@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Rotatioun pauséieren',
   randomContentResume: 'Rotatioun weiderfueren',
   randomContentNext: 'Een anere weisen',
-  exportButtonLabel: 'Exportéieren',
   elementPickerActive: 'Elementauswiel aktiv. Weist op en Element a klickt, fir et auszewielen, oder benotzt d’Feiltasten an dréckt op Enter. Mat Escape briecht Dir of.',
   elementPickerPicked: 'Ausgewielt: {label}',
   elementPickerCancelled: 'Elementauswiel ofgebrach',

@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Dá yíyí dúró',
   randomContentResume: 'Tẹ̀síwájú yíyí',
   randomContentNext: 'Fi òmíràn hàn',
-  exportButtonLabel: 'Ṣe ìkójáde',
   elementPickerActive: 'Olùyan ẹ̀yà ti wà ní títàn. Tọ́ka sí ẹ̀yà kan kí o sì tẹ̀ láti yàn án, tàbí lo àwọn bọ́tìnnì ọfà kí o sì tẹ Enter. Tẹ Escape láti fagilé.',
   elementPickerPicked: 'A ti yan {label}',
   elementPickerCancelled: 'A ti fagilé yíyan ẹ̀yà',

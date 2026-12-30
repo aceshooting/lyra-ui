@@ -47,7 +47,7 @@ import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_provenanceChunks, LYRA_DEFAULT_provenanceCommunities, LYRA_DEFAULT_provenanceEmpty, LYRA_DEFAULT_provenancePanelLabel, LYRA_DEFAULT_provenancePanelLimit, LYRA_DEFAULT_provenanceRelationships } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_provenanceEntities } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_provenanceEntities } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -151,7 +151,7 @@ export type LyraProvenancePanelDisclosureDetail =
  * @event lr-retrieval-disclosure-change - A section or chunk disclosure changed. Detail includes
  *   `kind`, `section`, `expanded`, and `chunkId` for a chunk.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
- * @csspart limit - Localized notice when a section contains more than 500 rows, or when `provenance` exceeds an input limit and is left out.
+ * @csspart limit - Localized notice when a section contains more than 500 rows or an input limit affects `provenance` or `types`.
  * @event lr-entity-select - Surfaced unchanged from an embedded entity chip, community card or
  *   relationship path strip. `detail: { entityId, occurrenceIndex? }`; only the path strip sets
  *   `occurrenceIndex`.
@@ -185,6 +185,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    graphQueryNodeTypeLabel: LYRA_DEFAULT_graphQueryNodeTypeLabel,
     knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     provenanceChunks: LYRA_DEFAULT_provenanceChunks,
     provenanceCommunities: LYRA_DEFAULT_provenanceCommunities,
@@ -362,7 +363,9 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
       >
-        ${renderMissingNotice(this)}${this.renderSection(
+        ${renderMissingNotice(this)}
+        ${entities.length ? renderInputLimit(this, 'types', () => this.localize('graphQueryNodeTypeLabel')) : nothing}
+        ${this.renderSection(
           'entities',
           entities.length,
           () => html`<div part="entity-row" class="entity-row">

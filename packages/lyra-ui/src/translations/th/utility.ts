@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'หยุดการหมุนชั่วคราว',
   randomContentResume: 'เล่นการหมุนต่อ',
   randomContentNext: 'แสดงรายการอื่น',
-  exportButtonLabel: 'ส่งออก',
   elementPickerActive: 'เปิดตัวเลือกองค์ประกอบแล้ว ชี้ไปที่องค์ประกอบแล้วคลิกเพื่อเลือก หรือใช้ปุ่มลูกศรแล้วกด Enter กด Escape เพื่อยกเลิก',
   elementPickerPicked: 'เลือก {label} แล้ว',
   elementPickerCancelled: 'ยกเลิกการเลือกองค์ประกอบแล้ว',

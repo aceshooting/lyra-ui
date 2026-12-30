@@ -54,7 +54,7 @@ corresponding selection properties.
 `chart`, `metric-unavailable` (an unmatched controlled `metricId`), `runs`, `runs-heading`, `run`,
 `limit` (localized notice that only the most recent 500
 filtered runs are shown), `metrics-limit` (localized notice that only the first 500 metric controls
-are shown), `input-limit`, `slices-limit`, `empty`.
+are shown), `input-limit` (localized notice when `runs` or `metrics` exceeds the collection input limit), `slices-limit`, `empty`.
 
 **Themeable custom properties:** `--lr-rag-eval-dashboard-selected-border-color` (default
 `var(--lr-color-brand)`) — border color shared by the controlled active slice and metric.

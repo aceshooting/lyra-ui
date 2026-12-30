@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Dakatar da juyawa',
   randomContentResume: 'Ci gaba da juyawa',
   randomContentNext: 'Nuna wani',
-  exportButtonLabel: 'Fitarwa',
   elementPickerActive: 'Mai zaɓen abu yana kunne. Nuna wani abu ka danna don zaɓar sa, ko yi amfani da maɓallan kibiya ka danna Enter. Danna Escape don sokewa.',
   elementPickerPicked: 'An zaɓi {label}',
   elementPickerCancelled: 'An soke zaɓen abu',

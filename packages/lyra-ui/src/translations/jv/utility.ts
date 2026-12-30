@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Setop rotasi sauntara',
   randomContentResume: 'Terusake rotasi',
   randomContentNext: 'Tampilake liyane',
-  exportButtonLabel: 'Ekspor',
   elementPickerActive: 'Pamilih elemen aktif. Tudingake menyang elemen lan klik kanggo milih, utawa gunakake tombol panah banjur pencet Enter. Pencet Escape kanggo mbatalake.',
   elementPickerPicked: 'Dipilih: {label}',
   elementPickerCancelled: 'Milih elemen dibatalake',

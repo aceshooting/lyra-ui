@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Keskeytä kierto',
   randomContentResume: 'Jatka kiertoa',
   randomContentNext: 'Näytä toinen',
-  exportButtonLabel: 'Vie',
   elementPickerActive: 'Elementin valitsin on päällä. Osoita elementtiä ja valitse se napsauttamalla, tai käytä nuolinäppäimiä ja paina Enter. Peruuta painamalla Escape.',
   elementPickerPicked: 'Valittu: {label}',
   elementPickerCancelled: 'Elementin valinta peruttiin',

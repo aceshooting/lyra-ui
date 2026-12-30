@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'റൊട്ടേഷൻ നിർത്തുക',
   randomContentResume: 'റൊട്ടേഷൻ പുനരാരംഭിക്കുക',
   randomContentNext: 'മറ്റൊന്ന് കാണിക്കുക',
-  exportButtonLabel: 'എക്സ്പോർട്ട് ചെയ്യുക',
   elementPickerActive: 'എലമെന്റ് പിക്കർ ഓണാണ്. ഒരു എലമെന്റിലേക്ക് ചൂണ്ടി തിരഞ്ഞെടുക്കാൻ ക്ലിക്ക് ചെയ്യുക, അല്ലെങ്കിൽ അമ്പടയാള കീകൾ ഉപയോഗിച്ച് Enter അമർത്തുക. റദ്ദാക്കാൻ Escape അമർത്തുക.',
   elementPickerPicked: '{label} തിരഞ്ഞെടുത്തു',
   elementPickerCancelled: 'എലമെന്റ് തിരഞ്ഞെടുക്കൽ റദ്ദാക്കി',

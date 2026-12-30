@@ -1236,6 +1236,8 @@ type MarkdownRenderOutcome =
   | {
       status: 'rendered';
       html: string;
+      fragment?: DocumentFragment;
+      fragmentSignature?: string;
       headingTree: MarkdownHeadingItem[];
       /** A math token rendered its literal TeX fallback *and* the peer is confirmed missing --
        *  worth one `lr-render-error`. A fallback while the load is merely still in flight is the
@@ -1267,6 +1269,8 @@ interface RenderMarkdownOptions {
   withoutImages?: boolean;
   /** Parsed `linkSchemes` allowlist, enforced over the finished markup; `null` when unset. */
   linkSchemes?: ReadonlySet<string> | null;
+  /** Keeps the sanitized DOM fragment directly when running in a browser document. */
+  preferFragment?: boolean;
   /** The instance's own `parseMarkdown()` -- see `ParseMarkdownOptions` for what it resolves. */
   parse: (
     marked: MarkedModule,
@@ -1408,20 +1412,64 @@ export function renderMarkdownDocument(options: RenderMarkdownOptions): Markdown
     return { status: 'fallback', error, headingTree };
   }
 
-  let sanitized: string;
+  let finished: MarkdownFinishedOutput;
   try {
-    sanitized = finishMarkdownHtml(deps, policy, rawHtml, hasRawHtml, withoutImages, linkSchemes);
+    finished = finishMarkdownOutput(deps, policy, rawHtml, hasRawHtml, withoutImages, linkSchemes, options.preferFragment === true);
   } catch (error) {
     warnMarkdownSanitizerUnavailable();
     return { status: 'fallback', error, headingTree };
   }
   return {
     status: 'rendered',
-    html: sanitized,
+    html: finished.html,
+    ...(finished.fragment ? { fragment: finished.fragment, fragmentSignature: finished.fragmentSignature } : {}),
     headingTree,
     mathFailed,
     pendingKeys,
   };
+}
+
+type MarkdownFinishedOutput =
+  | { html: string; fragment?: undefined; fragmentSignature?: undefined }
+  | { html: ''; fragment: DocumentFragment; fragmentSignature: string };
+
+function appendChildrenSig(parent: ParentNode, out: string[]): void {
+  let text = '';
+  for (let child = parent.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 3) {
+      if (child.nodeValue) text += child.nodeValue;
+      continue;
+    }
+    if (text) { out.push(`N3:${text.length}:${text}`); text = ''; }
+    if (child.nodeType === 1) {
+      const el = child as Element;
+      const ns = String(el.namespaceURI);
+      const attrs = el.attributes;
+      out.push(`E${ns.length}:${ns}${el.localName.length}:${el.localName}#${attrs.length}:`);
+      for (let i = 0; i < attrs.length; i += 1) {
+        const a = attrs[i]!;
+        const ans = String(a.namespaceURI);
+        out.push(`${ans.length}:${ans}${a.localName.length}:${a.localName}=${a.value.length}:${a.value}`);
+      }
+      appendChildrenSig(el, out);
+      if (el.localName === 'template' && ns === 'http://www.w3.org/1999/xhtml') {
+        out.push('T');
+        appendChildrenSig((el as HTMLTemplateElement).content, out);
+        out.push('/');
+      }
+      out.push('/');
+    } else {
+      const data = String(child.nodeValue);
+      out.push(`N${child.nodeType}:${data.length}:${data}`);
+    }
+  }
+  if (text) out.push(`N3:${text.length}:${text}`);
+}
+
+function fragmentTreeSignature(root: DocumentFragment): string {
+  const out: string[] = [];
+  appendChildrenSig(root, out);
+  return out.join('');
 }
 
 /** Applies the same sanitizer, Shiki palette restoration, and link guards to every render path. */
@@ -1429,40 +1477,40 @@ export function finishMarkdownHtml(
   deps: MarkdownDeps, policy: Record<string, unknown> | null, rawHtml: string, hasRawHtml = true, withoutImages = false,
   linkSchemes: ReadonlySet<string> | null = null,
 ): string {
+  return finishMarkdownOutput(deps, policy, rawHtml, hasRawHtml, withoutImages, linkSchemes, false).html;
+}
+
+function finishMarkdownOutput(
+  deps: MarkdownDeps, policy: Record<string, unknown> | null, rawHtml: string, hasRawHtml = true, withoutImages = false,
+  linkSchemes: ReadonlySet<string> | null = null, preferFragment = false,
+): MarkdownFinishedOutput {
   if (typeof rawHtml !== 'string') throw new TypeError('The Markdown parser returned non-string markup.');
   const hasDocument = typeof document !== 'undefined' && typeof document.createElement === 'function';
-  if (policy !== null) {
-    if (!deps.DOMPurify) throw new Error('The HTML sanitizer is unavailable.');
-    const mayNeedInputs = /<input\b/i.test(rawHtml);
-    const mayNeedHighlights = /data-lr-shiki-/i.test(rawHtml);
-    const mayNeedRelGuard = hasRawHtml && /target/i.test(rawHtml);
-    const mayNeedLinkSchemes = linkSchemes !== null && /<(?:a|area|math)[\s/>]/i.test(rawHtml);
-    const mayNeedStripImages = withoutImages && MARKDOWN_IMAGE_MARKUP.test(rawHtml);
-    if (hasDocument && (mayNeedInputs || mayNeedHighlights || mayNeedRelGuard || mayNeedLinkSchemes || mayNeedStripImages)) {
-      const sanitized = deps.DOMPurify.sanitize(rawHtml, { ...policy, RETURN_DOM_FRAGMENT: true });
-      if (
-        typeof sanitized === 'object' &&
-        sanitized !== null &&
-        (sanitized as Partial<Node>).nodeType === 11
-      ) {
-        const root = sanitized as DocumentFragment;
-        if (mayNeedInputs) neutralizeMarkdownInputsInRoot(root);
-        if (mayNeedHighlights) restoreMarkdownHighlightStylesInRoot(root);
-        if (mayNeedRelGuard) enforceMarkdownAnchorRelGuardInRoot(root);
-        if (mayNeedLinkSchemes && linkSchemes) enforceMarkdownLinkSchemesInRoot(root, linkSchemes);
-        if (mayNeedStripImages) stripMarkdownImagesInRoot(root);
-        const template = document.createElement('template');
-        template.content.appendChild(root);
-        return template.innerHTML;
-      }
-      if (typeof sanitized !== 'string') throw new TypeError('The HTML sanitizer returned non-string markup.');
-      return postProcessMarkdownHtmlString(sanitized, true, hasRawHtml, withoutImages, linkSchemes, hasDocument);
-    }
-    const sanitized = deps.DOMPurify.sanitize(rawHtml, policy);
-    if (typeof sanitized !== 'string') throw new TypeError('The HTML sanitizer returned non-string markup.');
-    return postProcessMarkdownHtmlString(sanitized, true, hasRawHtml, withoutImages, linkSchemes, hasDocument);
+  if (policy === null) {
+    return { html: postProcessMarkdownHtmlString(rawHtml, false, hasRawHtml, withoutImages, linkSchemes, hasDocument) };
   }
-  return postProcessMarkdownHtmlString(rawHtml, false, hasRawHtml, withoutImages, linkSchemes, hasDocument);
+  if (!deps.DOMPurify) throw new Error('The HTML sanitizer is unavailable.');
+  const mayNeedInputs = /<input\b/i.test(rawHtml);
+  const mayNeedHighlights = /data-lr-shiki-/i.test(rawHtml);
+  const mayNeedRelGuard = hasRawHtml && /target/i.test(rawHtml);
+  const mayNeedLinkSchemes = linkSchemes !== null && /<(?:a|area|math)[\s/>]/i.test(rawHtml);
+  const mayNeedStripImages = withoutImages && MARKDOWN_IMAGE_MARKUP.test(rawHtml);
+  const useFragment = hasDocument && (preferFragment || mayNeedInputs || mayNeedHighlights || mayNeedRelGuard || mayNeedLinkSchemes || mayNeedStripImages);
+  const sanitized = deps.DOMPurify.sanitize(rawHtml, useFragment ? { ...policy, RETURN_DOM_FRAGMENT: true } : policy);
+  if (useFragment && typeof sanitized === 'object' && sanitized !== null && (sanitized as Partial<Node>).nodeType === 11) {
+    const root = sanitized as DocumentFragment;
+    if (mayNeedInputs) neutralizeMarkdownInputsInRoot(root);
+    if (mayNeedHighlights) restoreMarkdownHighlightStylesInRoot(root);
+    if (mayNeedRelGuard) enforceMarkdownAnchorRelGuardInRoot(root);
+    if (mayNeedLinkSchemes && linkSchemes) enforceMarkdownLinkSchemesInRoot(root, linkSchemes);
+    if (mayNeedStripImages) stripMarkdownImagesInRoot(root);
+    if (preferFragment) return { html: '', fragment: root, fragmentSignature: fragmentTreeSignature(root) };
+    const template = document.createElement('template');
+    template.content.appendChild(root);
+    return { html: template.innerHTML };
+  }
+  if (typeof sanitized !== 'string') throw new TypeError('The HTML sanitizer returned non-string markup.');
+  return { html: postProcessMarkdownHtmlString(sanitized, true, hasRawHtml, withoutImages, linkSchemes, hasDocument) };
 }
 
 function postProcessMarkdownHtmlString(
@@ -1592,6 +1640,8 @@ interface MarkdownContentOptions {
    *  still loading, or a render attempt just fell back after a failure. The two states look
    *  identical on purpose -- a consumer distinguishes them via `lr-render-error`. */
   renderedHtml: string | null;
+  /** Sanitized DOM fragment committed directly in browser builds to avoid string re-parsing. */
+  renderedFragment?: DocumentFragment | null;
   /** Independently sanitized settled groups and the unsettled end: rendered through `view`, or as
    *  plain text in `tail` when it cannot be. */
   progressive?: {
@@ -1622,7 +1672,7 @@ interface MarkdownContentOptions {
  *  live region. Only non-empty content is focusable -- an empty document is not a scrollable region
  *  worth a tab stop. */
 export function renderMarkdownContent(options: MarkdownContentOptions): TemplateResult {
-  const isFallback = !options.progressive && options.renderedHtml === null;
+  const isFallback = !options.progressive && options.renderedHtml === null && !options.renderedFragment;
   const tail = options.progressive?.tail;
   const sanitizedMaxHeight = sanitizeCssLength(options.maxHeight);
   // Flush on purpose, and kept away from formatters. While [part='content'] shows the plain-text
@@ -1649,5 +1699,6 @@ export function renderMarkdownContent(options: MarkdownContentOptions): Template
             : html`<div part="streaming-tail">${streamingTailText(tail)}</div>`}`
         : isFallback ? options.fallbackSegments?.map((segment) => segment.kind === 'prose' ? streamingTailText(segment.text)
           : segment.kind === 'block' ? html`<span class="fallback-code">${streamingTailText(segment.text)}</span>`
-          : html`<span class="fallback-inline-code">${streamingTailText(segment.text)}</span>`) ?? streamingTailText(options.content) : unsafeHTML(options.renderedHtml)}</div>${options.liveRegion}`;
+          : html`<span class="fallback-inline-code">${streamingTailText(segment.text)}</span>`) ?? streamingTailText(options.content)
+        : options.renderedFragment ?? unsafeHTML(options.renderedHtml)}</div>${options.liveRegion}`;
 }

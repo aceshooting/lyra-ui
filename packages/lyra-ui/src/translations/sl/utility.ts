@@ -50,7 +50,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Začasno ustavi menjavanje',
   randomContentResume: 'Nadaljuj menjavanje',
   randomContentNext: 'Pokaži drugega',
-  exportButtonLabel: 'Izvozi',
   elementPickerActive: 'Izbirnik elementov je vklopljen. Pokažite na element in kliknite, da ga izberete, ali uporabite puščične tipke in pritisnite Enter. Za preklic pritisnite Escape.',
   elementPickerPicked: 'Izbrano: {label}',
   elementPickerCancelled: 'Izbira elementa je preklicana',

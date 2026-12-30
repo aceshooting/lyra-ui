@@ -257,7 +257,7 @@ describe('public collection truncation is reported and can keep the newest rows'
   it('counts rows the boundary cannot own as dropped', () => {
     const reports: CollectionTruncation[] = [];
     const snapshot = snapshotPublicCollection([{ label: 'kept' }, new URL('https://example.test/'), 'kept'], undefined, {
-      onTruncate: (truncation) => reports.push(truncation),
+      onReject: (truncation) => reports.push(truncation),
     }) as readonly unknown[];
     expect(snapshot.length).to.equal(3);
     expect(reports).to.deep.equal([{ kept: 'oldest', retained: 2, source: 3 }]);
@@ -360,14 +360,14 @@ describe('public collection snapshots at hostile input boundaries', () => {
     const losses: CollectionTruncation[] = [];
     const snapshot = snapshotPublicCollection([hostile, { label: 'safe' }], undefined, {
       onResult: (result) => results.push(result),
-      onTruncate: (loss) => losses.push(loss),
+      onReject: (loss) => losses.push(loss),
     }) as unknown[];
     expect(prototypeReads).to.equal(2);
     expect(snapshot.length).to.equal(2);
     expect(0 in snapshot).to.equal(false);
     expect(snapshot[1]).to.deep.equal({ label: 'safe' });
     expect(Object.isFrozen(snapshot)).to.equal(true);
-    expect(results).to.deep.equal([{ invalid: true, truncated: true }]);
+    expect(results).to.deep.equal([{ invalid: true, truncated: false }]);
     expect(losses).to.deep.equal([{ kept: 'oldest', retained: 1, source: 2 }]);
   });
 

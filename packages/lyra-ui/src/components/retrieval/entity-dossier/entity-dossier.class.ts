@@ -43,8 +43,8 @@ import { styles } from './entity-dossier.styles.js';
 import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_neighborListLabel, LYRA_DEFAULT_provenancePanelLabel } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_groundingSummaryConfidenceLabel, LYRA_DEFAULT_neighborListLabel, LYRA_DEFAULT_provenancePanelLabel } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The three tab ids this component renders -- also `lr-tab-group`'s own `slot`/`name` values, so a
@@ -161,7 +161,7 @@ export type LyraEntityDossierDisclosureDetail =
  * @csspart neighbor-list - The nested `lr-neighbor-list`, inside the Relationships tab.
  * @csspart chunk-inspector - The nested `lr-chunk-inspector`, inside the Retrieved chunks tab.
  * @csspart provenance-panel - The nested `lr-provenance-panel`, inside the Grounding tab.
- * @csspart limit - Localized notice in a tab whose collection an input limit cut.
+ * @csspart limit - Localized notice of input limits on the entity, confidence, node types or a tab's data.
  * @csspart empty - The empty state shown when `entity` is `null`.
  * @status stable
  * @since 4.1.0
@@ -174,6 +174,8 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     chunkInspectorLabel: LYRA_DEFAULT_chunkInspectorLabel,
     details: LYRA_DEFAULT_details,
+    graphQueryNodeTypeLabel: LYRA_DEFAULT_graphQueryNodeTypeLabel,
+    groundingSummaryConfidenceLabel: LYRA_DEFAULT_groundingSummaryConfidenceLabel,
     knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     neighborListLabel: LYRA_DEFAULT_neighborListLabel,
     noData: LYRA_DEFAULT_noData,
@@ -303,6 +305,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
     if (!this.entity || !isNonBlankIdentity(this.entity.id)) {
       return html`<div part="base" role=${role} aria-label=${label}>
         ${renderMissingNotice(this)}<lr-empty part="empty" .strings=${this.strings} heading=${this.localize('noData')}></lr-empty>
+        ${renderInputLimit(this, 'entity', () => this.localize('details'))}
       </div>`;
     }
     const entity = this.entity;
@@ -337,6 +340,8 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
               ></lr-stat>`
             : nothing}
         </div>
+        ${renderInputLimit(this, ['confidence', 'types'], (property) =>
+          this.localize(property === 'confidence' ? 'groundingSummaryConfidenceLabel' : 'graphQueryNodeTypeLabel'))}
         <lr-tab-group
           part="tabs"
           aria-label=${tabsLabel}

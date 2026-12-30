@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Rotatie pauzeren',
   randomContentResume: 'Rotatie hervatten',
   randomContentNext: 'Een andere tonen',
-  exportButtonLabel: 'Exporteren',
   elementPickerActive: 'Elementkiezer aan. Wijs een element aan en klik om het te kiezen, of gebruik de pijltoetsen en druk op Enter. Druk op Escape om te annuleren.',
   elementPickerPicked: 'Gekozen: {label}',
   elementPickerCancelled: 'Element kiezen geannuleerd',

@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Döngüyü duraklat',
   randomContentResume: 'Döngüyü sürdür',
   randomContentNext: 'Başka birini göster',
-  exportButtonLabel: 'Dışa aktar',
   elementPickerActive: 'Öğe seçici açık. Bir öğenin üzerine gelip seçmek için tıklayın veya ok tuşlarını kullanıp Enter tuşuna basın. İptal etmek için Escape tuşuna basın.',
   elementPickerPicked: 'Seçildi: {label}',
   elementPickerCancelled: 'Öğe seçimi iptal edildi',

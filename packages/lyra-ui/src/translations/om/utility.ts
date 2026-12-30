@@ -44,7 +44,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Naanna\'uu dhaabi',
   randomContentResume: 'Naanna\'uu itti fufi',
   randomContentNext: 'Kan biraa agarsiisi',
-  exportButtonLabel: 'Ala baasi',
   elementPickerActive: 'Filataan elementii banameera. Elementii tokko agarsiisii filachuuf cuqaasi, ykn furtuuwwan xiyyaa fayyadamii Enter tuqi. Haquuf Escape tuqi.',
   elementPickerPicked: '{label} filatameera',
   elementPickerCancelled: 'Filannoon elementii haqameera',

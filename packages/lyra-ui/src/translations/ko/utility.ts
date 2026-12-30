@@ -41,7 +41,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: '자동 전환 일시 중지',
   randomContentResume: '자동 전환 재개',
   randomContentNext: '다른 항목 보기',
-  exportButtonLabel: '내보내기',
   elementPickerActive: '요소 선택기가 켜져 있습니다. 요소를 가리키고 클릭하여 선택하거나, 방향키로 이동한 뒤 Enter 키를 누르세요. 취소하려면 Escape 키를 누르세요.',
   elementPickerPicked: '{label} 선택됨',
   elementPickerCancelled: '요소 선택이 취소됨',

@@ -111,6 +111,16 @@ function childEntries(entry: ActivityEntry): readonly ActivityEntry[] {
   });
 }
 
+function hasDetail(entry: ActivityEntry, renderDetail: unknown): boolean {
+  // With `renderDetail`, an empty `detail` still marks an entry that has one.
+  return typeof entry.detail === 'string' && (entry.detail !== '' || !!renderDetail);
+}
+
+/** Whether a top-level entry can be opened, so `expandedEntryIds` applies to it. */
+export function isActivityDisclosure(entry: ActivityEntry, renderDetail: unknown): boolean {
+  return hasDetail(entry, renderDetail) || childEntries(entry).length > 0;
+}
+
 /** One entry. `nested` marks a child, whose own children are not shown. */
 export function renderActivityEntry(
   entry: ActivityEntry,
@@ -142,9 +152,8 @@ export function renderActivityEntry(
     devWarnOnce('lr-activity-feed:nested-children', '<lr-activity-feed> shows one level of `children`; deeper levels are ignored.');
   }
   const hasChildren = !nested && children.length > 0;
-  // With `renderDetail`, an empty `detail` still marks an entry that has one.
-  const hasDetail = typeof entry.detail === 'string' && (entry.detail !== '' || !!view.renderDetail);
-  if (!hasDetail && !hasChildren) {
+  const detailed = hasDetail(entry, view.renderDetail);
+  if (!detailed && !hasChildren) {
     return html`<div part="entry" role=${ownRole ? 'listitem' : nothing} data-variant=${variant}>${line}</div>`;
   }
 
@@ -158,7 +167,7 @@ export function renderActivityEntry(
     </button>
     ${view.opened.has(entry.id)
       ? html`<div part="entry-body" ?hidden=${!expanded}>
-          ${!hasDetail
+          ${!detailed
             ? nothing
             : view.renderDetail
               ? html`<div part="entry-detail">${callerFormatted(view.renderDetail, [entry], detail)}</div>`

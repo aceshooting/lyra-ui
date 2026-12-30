@@ -47,7 +47,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Posa en pausa la rotació',
   randomContentResume: 'Reprèn la rotació',
   randomContentNext: 'Mostra’n un altre',
-  exportButtonLabel: 'Exporta',
   elementPickerActive: 'Selector d’elements activat. Assenyaleu un element i feu clic per triar-lo, o feu servir les tecles de fletxa i premeu Retorn. Premeu Escapada per cancel·lar.',
   elementPickerPicked: 'Seleccionat: {label}',
   elementPickerCancelled: 'Selecció d’element cancel·lada',

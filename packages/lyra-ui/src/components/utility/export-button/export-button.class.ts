@@ -49,8 +49,8 @@ import { PopupController } from '../../../internal/popup-controller.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_exportFailed } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_exportButtonLabel, LYRA_DEFAULT_exportFormatMenuLabel } from '../../../internal/default-strings/utility.generated.js';
+import { LYRA_DEFAULT_exportButtonLabel, LYRA_DEFAULT_exportFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_exportFormatMenuLabel } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraExportFormat = 'csv' | 'json';

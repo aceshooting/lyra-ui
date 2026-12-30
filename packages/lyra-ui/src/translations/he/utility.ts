@@ -47,7 +47,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'השהה סיבוב',
   randomContentResume: 'המשך סיבוב',
   randomContentNext: 'הצג אחר',
-  exportButtonLabel: 'ייצא',
   elementPickerActive: 'בורר הרכיבים פעיל. יש להצביע על רכיב וללחוץ כדי לבחור בו, או להשתמש במקשי החצים ולהקיש Enter. יש להקיש Escape לביטול.',
   elementPickerPicked: 'נבחר: {label}',
   elementPickerCancelled: 'בחירת הרכיב בוטלה',

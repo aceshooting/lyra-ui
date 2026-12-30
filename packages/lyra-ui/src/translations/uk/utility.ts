@@ -50,7 +50,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Призупинити зміну',
   randomContentResume: 'Відновити зміну',
   randomContentNext: 'Показати інший',
-  exportButtonLabel: 'Експортувати',
   elementPickerActive: 'Вибір елемента ввімкнено. Наведіть вказівник на елемент і клацніть, щоб вибрати його, або скористайтеся клавішами зі стрілками й натисніть Enter. Натисніть Escape, щоб скасувати.',
   elementPickerPicked: 'Вибрано: {label}',
   elementPickerCancelled: 'Вибір елемента скасовано',

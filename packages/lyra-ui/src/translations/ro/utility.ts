@@ -47,7 +47,6 @@ const strings: LyraLocaleStrings = {
   randomContentPause: 'Întrerupeți rotația',
   randomContentResume: 'Continuați rotația',
   randomContentNext: 'Afișați altul',
-  exportButtonLabel: 'Exportați',
   elementPickerActive: 'Selectorul de elemente este activ. Indicați un element și faceți clic pentru a-l alege sau folosiți tastele săgeată și apăsați Enter. Apăsați Escape pentru a anula.',
   elementPickerPicked: 'Selectat: {label}',
   elementPickerCancelled: 'Selectarea elementului a fost anulată',

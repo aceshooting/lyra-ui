@@ -90,7 +90,7 @@ function ownMetricValue(run: AgentEvaluationDashboardRun, metricId: string): num
  * @csspart run-label - A run label.
  * @csspart run-meta - Status and metric value.
  * @csspart run-status - A run status badge.
- * @csspart limit - Visible notice when the run history exceeds `maxRenderedRuns`, or when an input limit cut `runs`.
+ * @csspart limit - Visible notice when the run history exceeds `maxRenderedRuns`, or when an input limit cut `runs` or `metrics`.
  * @csspart run-status-message - Optional caller-supplied detail for a run status.
  * @csspart empty - The empty history message.
  * @cssprop [--lr-agent-eval-dashboard-active-border-color=var(--lr-color-brand)] - Active metric border.
@@ -307,6 +307,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
             ><lr-stat .strings=${this.strings} frame="plain" .label=${metric.label} .value=${value}></lr-stat></button>`;
           })}</div>`
         : nothing}
+      ${renderInputLimit(this, 'metrics', () => this.localize('evaluationDashboardLabel'))}
       ${allMetrics.length > metrics.length
         ? html`<p part="metrics-limit" role="note">${metrics === baseMetrics
           ? this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(metrics.length) })
