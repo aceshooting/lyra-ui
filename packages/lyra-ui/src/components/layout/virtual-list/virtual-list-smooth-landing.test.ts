@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
 import '../../lr-virtual-list.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
@@ -47,7 +47,10 @@ for (const [height, external, align, otherHeight = height, firstHeight = otherHe
       step = window.setTimeout(() => scrollTo({ top: options.top!, behavior: 'instant' }), 95);
     }) as typeof scroller.scrollTo;
     try {
+      // A busy page can delay the simulated step. Measure from the scroll itself.
+      const moved = oneEvent(scroller, 'scroll');
       list.scrollToIndex(target, { align, behavior: 'smooth' });
+      await moved;
       await waitUntil(() => first !== undefined && list.offsetForIndex(target + 1) - list.offsetForIndex(target) === height);
       expect(first!.distance, 'edge on arrival').to.be.closeTo(0, 1.5);
       expect(first!.gap, 'at most one row estimate between neighbors').to.be.at.most(27);

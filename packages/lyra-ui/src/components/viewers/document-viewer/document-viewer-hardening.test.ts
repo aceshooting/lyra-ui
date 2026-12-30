@@ -3,6 +3,8 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 // register lazily, exactly as it does for an application that imports only the viewer.
 import '../../lr-document-viewer.js';
 import type { LyraDocumentViewer } from '../../lr-document-viewer.js';
+import { LyraDocumentViewer as LyraDocumentViewerClass } from './document-viewer.class.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../../utilities/scoped-registry.js';
 import {
   clearDocumentRenderers,
   createDocumentRendererAdapter,
@@ -198,5 +200,203 @@ describe('lr-document-viewer hardening', () => {
     expect(await step).to.equal(false);
     expect(searched).to.deep.equal([]);
     expect(await el.search('meant for b')).to.equal(5);
+  });
+
+  it('ignores same-reference highlight reassignments, clears synced strings on reset, and tolerates plain non-strings renderers', async () => {
+    const el = await fixture<LyraDocumentViewer>(html`
+      <lr-document-viewer inline mime-type="application/x-none" src="https://example.test/a"></lr-document-viewer>
+    `);
+    await el.updateComplete;
+    const list = [{ id: 'h1', anchor: { kind: 'page' as const, page: 1 } }];
+    el.highlights = list;
+    const snapshot = el.highlights;
+    el.highlights = list;
+    expect(el.highlights).to.equal(snapshot);
+    el.highlights = snapshot;
+    expect(el.highlights).to.equal(snapshot);
+
+    // Sync strings to fallback preview then reset strings back to empty overrides.
+    el.strings = { download: 'Fetch now' };
+    await el.updateComplete;
+    const preview = el.shadowRoot!.querySelector('lr-document-preview') as HTMLElement & { strings?: Record<string, unknown> };
+    expect(preview.strings?.['download']).to.equal('Fetch now');
+    el.strings = {};
+    await el.updateComplete;
+    expect(preview.strings?.['download']).to.equal(undefined);
+
+    // Custom renderer returning a plain HTML element without a `strings` property (!supportsStrings).
+    el.registry = new Map([['application/x-plain-el', { render: () => html`<p id="plain-target">Plain</p>` }]]);
+    el.mimeType = 'application/x-plain-el';
+    await waitUntil(() => el.shadowRoot!.querySelector('#plain-target') !== null);
+    expect(el.shadowRoot!.querySelector('#plain-target')!.textContent).to.equal('Plain');
+  });
+
+  it('suppresses resolution errors and anchor results when disconnected mid-failure and handles un-upgraded fallback previews', async () => {
+    // 1. Throwing renderer that disconnects, closes, or supersedes before throwing exits failResolution() early (L694),
+    //    while a normal throwing renderer still emits lr-render-error.
+    const errors: unknown[] = [];
+    const runFailCase = async (setup: (node: LyraDocumentViewer) => void): Promise<void> => {
+      const node = document.createElement('lr-document-viewer') as LyraDocumentViewer;
+      node.inline = true;
+      node.mimeType = 'application/x-fail-case';
+      node.src = 'https://example.test/fail';
+      node.registry = new Map([
+        ['application/x-fail-case', {
+          render: () => {
+            setup(node);
+            throw new Error('render boom');
+          },
+        }],
+      ]);
+      node.addEventListener('lr-render-error', (event) => errors.push(event));
+      document.body.append(node);
+      await node.updateComplete;
+      await Promise.resolve();
+      node.remove();
+    };
+    await runFailCase((node) => { node.remove(); });
+    expect(errors.length).to.equal(0);
+    await runFailCase((node) => { node.inline = false; });
+    expect(errors.length).to.equal(0);
+    await runFailCase(() => {});
+    expect(errors.length).to.equal(1);
+
+    // 2. Rejecting lazy renderer with file.anchor set: disconnecting inside lr-render-error causes finishAnchorResult() to exit early (L717).
+    const anchorEvents: unknown[] = [];
+    let renderErrors = 0;
+    const elLazyFail = document.createElement('lr-document-viewer') as LyraDocumentViewer;
+    elLazyFail.inline = true;
+    elLazyFail.mimeType = 'application/x-lazy-fail';
+    elLazyFail.src = 'https://example.test/lazy';
+    elLazyFail.anchor = 'region';
+    elLazyFail.registry = new Map([['application/x-lazy-fail', {
+      load: () => Promise.reject(new Error('lazy load failed')),
+    }]]);
+    elLazyFail.addEventListener('lr-render-error', () => {
+      renderErrors += 1;
+      elLazyFail.remove();
+    });
+    elLazyFail.addEventListener('lr-anchor-result', (event) => anchorEvents.push(event));
+    document.body.append(elLazyFail);
+    try {
+      await waitUntil(() => renderErrors === 1, 'lazy render error did not fire');
+      await Promise.resolve();
+      expect(anchorEvents.length).to.equal(0);
+    } finally {
+      elLazyFail.remove();
+    }
+
+    // 3. Fallback preview without upgraded scrollToAnchor returns false cleanly (L757).
+    if (supportsScopedRegistries()) {
+      const scope = createScopedRegistry({ 'lr-document-viewer': LyraDocumentViewerClass });
+      const scoped = scope.createElement('lr-document-viewer') as unknown as LyraDocumentViewer;
+      scoped.inline = true;
+      scoped.mimeType = 'application/x-none';
+      scoped.src = 'https://example.test/unupgraded';
+      document.body.append(scoped);
+      try {
+        await scoped.updateComplete;
+        const preview = scoped.shadowRoot!.querySelector<HTMLElement & { scrollToAnchor?: unknown }>('lr-document-preview');
+        expect(preview !== null).to.equal(true);
+        expect(typeof preview!.scrollToAnchor).to.equal('undefined');
+        expect(await scoped.scrollToAnchor({ kind: 'page', page: 1 })).to.equal(false);
+      } finally {
+        scoped.remove();
+      }
+    }
+  });
+
+  it('rejects malformed blob download URLs and blocks native link opening when lr-link-activate changes payload.data, payload.src, data, or src', async () => {
+    const registry = new Map([
+      ['application/x-link-body', {
+        render: () => html`<div>
+          <a id="bad-blob" href="blob://[invalid" download>Broken blob</a>
+          <a id="ext-link" href="https://example.test/target">External</a>
+        </div>`,
+      }],
+    ]);
+    const origOpen = window.open;
+    const opened: string[] = [];
+    window.open = ((url?: string | URL) => {
+      opened.push(String(url ?? ''));
+      return null;
+    }) as typeof window.open;
+    try {
+      const el = await fixture<LyraDocumentViewer>(html`
+        <lr-document-viewer inline links="native" .registry=${registry}></lr-document-viewer>
+      `);
+      const activated: string[] = [];
+      let mutateOnActivate: (() => void) | undefined;
+      el.addEventListener('lr-link-activate', (event) => {
+        activated.push((event as CustomEvent<{ href: string }>).detail.href);
+        const mutate = mutateOnActivate;
+        mutateOnActivate = undefined;
+        mutate?.();
+      });
+
+      // 1. payload.file.data source: malformed blob://[invalid download is prevented, unchanged source opens natively,
+      //    and mutating payload.file.data during lr-link-activate suppresses window.open.
+      el.payload = {
+        kind: 'document',
+        file: { name: 'a.bin', mimeType: 'application/x-link-body', data: new Blob(['hello'], { type: 'application/x-link-body' }) },
+      };
+      await waitUntil(() => el.shadowRoot!.querySelector('#bad-blob') !== null);
+      const badClick = new MouseEvent('click', { button: 0, bubbles: true, composed: true, cancelable: true });
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('#bad-blob')!.dispatchEvent(badClick);
+      expect(badClick.defaultPrevented).to.equal(true);
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('#ext-link')!.click();
+      expect(opened).to.deep.equal(['https://example.test/target']);
+
+      mutateOnActivate = () => {
+        el.payload = {
+          kind: 'document',
+          file: { name: 'a2.bin', mimeType: 'application/x-link-body', data: new Blob(['replaced'], { type: 'application/x-link-body' }) },
+        };
+      };
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('#ext-link')!.click();
+      expect(opened.length).to.equal(1);
+
+      // 2. payload.file.src source: mutating payload.file.src during lr-link-activate suppresses window.open.
+      el.payload = {
+        kind: 'document',
+        file: { name: 'b.bin', mimeType: 'application/x-link-body', src: 'https://example.test/b1' },
+      };
+      await el.updateComplete;
+      mutateOnActivate = () => {
+        el.payload = {
+          kind: 'document',
+          file: { name: 'b2.bin', mimeType: 'application/x-link-body', src: 'https://example.test/b2' },
+        };
+      };
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('#ext-link')!.click();
+      expect(opened.length).to.equal(1);
+
+      // 3. local data source: mutating data during lr-link-activate suppresses window.open.
+      el.payload = undefined;
+      el.mimeType = 'application/x-link-body';
+      el.data = new Blob(['local-1'], { type: 'application/x-link-body' });
+      await el.updateComplete;
+      mutateOnActivate = () => {
+        el.data = new Blob(['local-2'], { type: 'application/x-link-body' });
+      };
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('#ext-link')!.click();
+      expect(opened.length).to.equal(1);
+
+      // 4. plain src source: mutating src during lr-link-activate suppresses window.open, while unchanged opens natively.
+      el.data = null;
+      el.src = 'https://example.test/c1';
+      await el.updateComplete;
+      mutateOnActivate = () => {
+        el.src = 'https://example.test/c2';
+      };
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('#ext-link')!.click();
+      expect(opened.length).to.equal(1);
+      await el.updateComplete;
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('#ext-link')!.click();
+      expect(opened).to.deep.equal(['https://example.test/target', 'https://example.test/target']);
+      expect(activated.length).to.equal(6);
+    } finally {
+      window.open = origOpen;
+    }
   });
 });

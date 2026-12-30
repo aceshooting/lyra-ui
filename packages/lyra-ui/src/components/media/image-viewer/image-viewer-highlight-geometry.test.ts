@@ -403,3 +403,53 @@ it('skips a highlight record that throws or carries no usable id and draws the r
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[part="highlight"]').length).to.equal(1);
 });
+
+it('returns false without measuring or emitting lr-anchor-result when disconnected or superseded after scrollIntoView', async () => {
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  let onRevealScroll: ((target: Element) => void) | undefined;
+  Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+    originalScrollIntoView.call(this, arg);
+    if (this.hasAttribute('data-reveal-target')) onRevealScroll?.(this);
+  };
+  try {
+    // 1. Disconnecting right inside scrollIntoView exits before post-frame bounding-rect measurement.
+    const el = await viewer([region('first', { x: 10, y: 10, width: 10, height: 10 })]);
+    const results: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => { results.push(event.detail.found); });
+    let enteredDisconnect = false;
+    let rectReadsAfterRemove = 0;
+    onRevealScroll = (target) => {
+      enteredDisconnect = true;
+      const origRect = target.getBoundingClientRect.bind(target);
+      target.getBoundingClientRect = () => {
+        rectReadsAfterRemove += 1;
+        return origRect();
+      };
+      el.remove();
+    };
+    expect(await el.scrollToAnchor('first')).to.equal(false);
+    expect([enteredDisconnect, rectReadsAfterRemove]).to.deep.equal([true, 0]);
+    expect(results).to.deep.equal([]);
+
+    // 2. Superseding with a newer anchor right inside scrollIntoView rejects the older jump even while connected.
+    const el2 = await viewer([
+      region('first', { x: 10, y: 10, width: 10, height: 10 }),
+      region('second', { x: 20, y: 20, width: 10, height: 10 }),
+    ]);
+    let enteredSupersede = false;
+    let newerJump: Promise<boolean> | undefined;
+    onRevealScroll = () => {
+      if (enteredSupersede) return;
+      enteredSupersede = true;
+      newerJump = el2.scrollToAnchor('second');
+    };
+    const olderJump = el2.scrollToAnchor('first');
+    expect(await olderJump).to.equal(false);
+    expect(enteredSupersede).to.equal(true);
+    expect(newerJump !== undefined).to.equal(true);
+    expect(await newerJump!).to.equal(true);
+  } finally {
+    onRevealScroll = undefined;
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  }
+});

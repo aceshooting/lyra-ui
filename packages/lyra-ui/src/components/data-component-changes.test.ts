@@ -39,7 +39,7 @@ const USES: ((control: HTMLElement) => void)[] = [
   control => { control.dispatchEvent(pointer('pointermove', 60)); control.dispatchEvent(pointer('lostpointercapture', 60)); },
 ];
 
-/** A browser without a GPU needs seconds to paint 18 open modal panels, so these open a few at a time. */
+/** Painting open modal panels can take seconds without a GPU. Give each group its own test. */
 const MODALS = new Set(['lr-dialog', 'lr-drawer', 'lr-sheet']);
 const MODALS_AT_ONCE = 6;
 
@@ -66,16 +66,18 @@ describe('chart, data, media and overlay controls used while the application cha
     ['it is removed', 'ltr', el => el.remove()],
   ];
   for (const tag of Object.keys(DATA_COMPONENTS)) {
+    const size = MODALS.has(tag) ? MODALS_AT_ONCE : USES.length;
     for (const [change, direction, apply] of changes) {
-      it(`${tag} takes keys, clicks and drags in the task in which ${change}, then shows its data again`, async () => {
-        const box = await fixture<HTMLElement>(html`<div style="inline-size:600px" dir=${direction}></div>`);
-        const usual = create(tag);
-        box.append(usual);
-        const expected = await settled(usual);
-        const size = MODALS.has(tag) ? MODALS_AT_ONCE : USES.length;
-        for (let first = 0; first < USES.length; first += size) {
+      for (let first = 0; first < USES.length; first += size) {
+        const last = Math.min(first + size, USES.length);
+        const group = size === USES.length ? '' : ` (interactions ${first + 1}–${last})`;
+        it(`${tag} takes keys, clicks and drags in the task in which ${change}, then shows its data again${group}`, async () => {
+          const box = await fixture<HTMLElement>(html`<div style="inline-size:600px" dir=${direction}></div>`);
+          const usual = create(tag);
+          box.append(usual);
+          const expected = await settled(usual);
           // One copy per use, so that a use never meets the traces of another one.
-          const copies = USES.slice(first, first + size).map(use => ({ use, el: create(tag) }));
+          const copies = USES.slice(first, last).map(use => ({ use, el: create(tag) }));
           box.replaceChildren(...copies.map(({ el }) => el));
           for (const { el } of copies) await el.updateComplete;
           await settled(copies[0]!.el);
@@ -96,8 +98,8 @@ describe('chart, data, media and overlay controls used while the application cha
           for (const { el } of copies) await el.updateComplete;
           await settled(copies[0]!.el);
           expect(copies.filter(({ el }) => el.shadowRoot!.querySelectorAll('[part]').length > 0 !== expected > 0).length).to.equal(0);
-        }
-      });
+        });
+      }
     }
   }
 

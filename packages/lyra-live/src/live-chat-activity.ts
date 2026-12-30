@@ -203,7 +203,9 @@ export class LiveActivityController implements ReactiveController {
     const row = list && !this.following ? [...list.children].find((item): item is HTMLElement => (item as HTMLElement).offsetTop + (item as HTMLElement).offsetHeight > list.scrollTop) : undefined;
     this.held = row && list ? { row, offset: row.offsetTop - list.scrollTop } : undefined;
     const turn = this.view.turn();
-    const block = turn && isWaiting(turn) ? null : this.host.shadowRoot?.querySelector<HTMLElement>('.activity');
+    // A plain reply has no settled details to fold into.
+    const canFold = turn && !isWaiting(turn) && (turn.steps.length > 0 || !!turn.reasoning);
+    const block = canFold ? this.host.shadowRoot?.querySelector<HTMLElement>('.activity') : null;
     const message = block?.closest('[data-turn]');
     this.leaving = block && message ? { message, height: block.offsetHeight } : undefined;
   }

@@ -1236,4 +1236,155 @@ describe('TIFF resource limits', () => {
     const wide = reuse([{ ...page, width: 1, height: 16_384, tileWidth: 16_384, tileLength: 1, samplesPerPixel: 3, tileOffsets: new Array<number>(16_384).fill(0), tileByteCounts: new Array<number>(16_384).fill(1) }]);
     expect(await rejection(() => decodeTiffPage(wide, 0))).to.be.instanceOf(LyraResourceLimitError);
   });
+
+  it('skips scheduled TIFF fetch when src is cleared before the post-update task runs, and drops stale page decodes and failures', async () => {
+    const originalFetch = window.fetch;
+    const originalDecompression = globalThis.DecompressionStream;
+    const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+    const originalCreateObjectURL = URL.createObjectURL;
+    let fetchCalls = 0;
+    try {
+      // Clearing src synchronously right after update schedules tiff-load cancels it before fetch runs,
+      // while leaving src intact reaches fetch.
+      const validPage: SyntheticTiffPage = {
+        width: 2, height: 2, bitsPerSample: [8], compression: 1, photometric: 1, samplesPerPixel: 1,
+        strips: [new Uint8Array([10, 20, 30, 40])],
+      };
+      const validBytes = buildTiff([validPage]);
+      window.fetch = async () => {
+        fetchCalls += 1;
+        return new Response(validBytes, { headers: { 'content-type': 'image/tiff' } });
+      };
+      const cleared = await fixture<LyraImageViewer>(html`<lr-image-viewer></lr-image-viewer>`);
+      cleared.src = 'https://example.test/aborted-before-fetch.tif';
+      (cleared as unknown as { performUpdate(): void }).performUpdate();
+      cleared.src = '';
+      await Promise.resolve();
+      await cleared.updateComplete;
+      expect(fetchCalls).to.equal(0);
+
+      const controlLoaded = oneEvent(cleared, 'lr-load');
+      cleared.src = 'https://example.test/live-fetch.tif';
+      await controlLoaded;
+      expect(fetchCalls).to.equal(1);
+
+      // Non-stale page-2 decode failure emits lr-render-error and transitions to error state.
+      const badPage: SyntheticTiffPage = {
+        width: 2, height: 2, bitsPerSample: [8], compression: 99, photometric: 1, samplesPerPixel: 1,
+        strips: [new Uint8Array([1, 2, 3, 4])],
+      };
+      const badMultiBytes = buildTiff([validPage, badPage]);
+      window.fetch = async () => new Response(badMultiBytes, { headers: { 'content-type': 'image/tiff' } });
+      const failViewer = await fixture<LyraImageViewer>(html`<lr-image-viewer></lr-image-viewer>`);
+      const firstLoaded = oneEvent(failViewer, 'lr-load');
+      failViewer.src = 'https://example.test/corrupt-page-2.tif';
+      await firstLoaded;
+      await failViewer.updateComplete;
+      const page2Error = oneEvent(failViewer, 'lr-render-error');
+      failViewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-page"]')!.click();
+      await page2Error;
+      await waitUntil(() => failViewer.shadowRoot!.querySelector('[part="error"]') !== null);
+      expect(failViewer.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+
+      // Controllable DecompressionStream suspends decodeTiffPage across initial load, page switch, and stale rejection.
+      let releaseRead: ((mode: 'resolve' | 'reject') => void) | undefined;
+      let streamClosed = false;
+      class DeferredDecompressionStream {
+        readonly writable = {
+          getWriter: () => ({
+            write: () => Promise.resolve(),
+            close: () => Promise.resolve(),
+            releaseLock: () => {},
+          }),
+        };
+        readonly readable = {
+          getReader: () => {
+            let emitted = false;
+            return {
+              read: () => {
+                if (emitted) return Promise.resolve({ done: true as const, value: undefined });
+                emitted = true;
+                return new Promise<{ done: false; value: Uint8Array }>((resolve, reject) => {
+                  releaseRead = (mode) => {
+                    if (mode === 'reject') reject(new Error('Deferred deflate failure'));
+                    else resolve({ done: false, value: new Uint8Array([10, 20, 30, 40]) });
+                  };
+                });
+              },
+              cancel: () => Promise.resolve(),
+              releaseLock: () => { streamClosed = true; },
+            };
+          },
+        };
+      }
+      globalThis.DecompressionStream = DeferredDecompressionStream as unknown as typeof DecompressionStream;
+
+      const deflatePage: SyntheticTiffPage = {
+        width: 2, height: 2, bitsPerSample: [8], compression: 8, photometric: 1, samplesPerPixel: 1,
+        strips: [new Uint8Array([0x78, 0x9c, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01])],
+      };
+
+      let encodeCalls = 0;
+      let objectUrlCalls = 0;
+      HTMLCanvasElement.prototype.toBlob = function (...args: Parameters<typeof originalToBlob>) {
+        encodeCalls += 1;
+        return originalToBlob.apply(this, args);
+      };
+      URL.createObjectURL = function (obj: Blob | MediaSource) {
+        objectUrlCalls += 1;
+        return originalCreateObjectURL.call(this, obj);
+      };
+
+      // Stale initial decode (loadTiffSource) after decodeTiffPage resolves performs no encode, object URL, or error.
+      const singleDeflateBytes = buildTiff([deflatePage]);
+      window.fetch = async () => new Response(singleDeflateBytes, { headers: { 'content-type': 'image/tiff' } });
+      const staleInit = await fixture<LyraImageViewer>(html`<lr-image-viewer></lr-image-viewer>`);
+      let initErrors = 0;
+      staleInit.addEventListener('lr-render-error', () => { initErrors += 1; });
+      releaseRead = undefined;
+      streamClosed = false;
+      encodeCalls = 0;
+      objectUrlCalls = 0;
+      staleInit.src = 'https://example.test/stale-initial-decode.tif';
+      await waitUntil(() => releaseRead !== undefined);
+      staleInit.src = '';
+      await staleInit.updateComplete;
+      releaseRead!('resolve');
+      await waitUntil(() => streamClosed);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect([encodeCalls, objectUrlCalls, initErrors]).to.deep.equal([0, 0, 0]);
+      expect(staleInit.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+
+      // Stale page-2 decode resolution and stale page-2 decode rejection (selectTiffPage).
+      const multiDeflateBytes = buildTiff([validPage, deflatePage]);
+      window.fetch = async () => new Response(multiDeflateBytes, { headers: { 'content-type': 'image/tiff' } });
+      for (const mode of ['resolve', 'reject'] as const) {
+        const pageViewer = await fixture<LyraImageViewer>(html`<lr-image-viewer></lr-image-viewer>`);
+        let errors = 0;
+        pageViewer.addEventListener('lr-render-error', () => { errors += 1; });
+        const page1 = oneEvent(pageViewer, 'lr-load');
+        pageViewer.src = `https://example.test/stale-page-${mode}.tif`;
+        await page1;
+        await pageViewer.updateComplete;
+        releaseRead = undefined;
+        streamClosed = false;
+        encodeCalls = 0;
+        objectUrlCalls = 0;
+        pageViewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-page"]')!.click();
+        await waitUntil(() => releaseRead !== undefined);
+        pageViewer.src = '';
+        await pageViewer.updateComplete;
+        releaseRead!(mode);
+        await waitUntil(() => streamClosed);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect([encodeCalls, objectUrlCalls, errors]).to.deep.equal([0, 0, 0]);
+        expect(pageViewer.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+      }
+    } finally {
+      window.fetch = originalFetch;
+      globalThis.DecompressionStream = originalDecompression;
+      HTMLCanvasElement.prototype.toBlob = originalToBlob;
+      URL.createObjectURL = originalCreateObjectURL;
+    }
+  });
 });

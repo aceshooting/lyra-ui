@@ -114,6 +114,30 @@ describe('lr-live-chat activity', () => {
     expect(rows(element)).to.deep.equal(['done search×2', 'error searchFailed', 'done search1s']);
   });
 
+  for (const detail of [undefined, tool('search', 'done'), reasoning('Reading the report.')]) {
+    it(`measures the waiting block only for a fold target (${detail?.type ?? 'plain reply'})`, async () => {
+      const { element, send } = await ask();
+      await waitUntil(() => find(element, '[part~="activity"]') !== null, 'the waiting activity shows');
+      if (detail) await send(detail);
+      const block = find(element, '[part~="activity"]')!;
+      const height = block.offsetHeight;
+      let reads = 0;
+      Object.defineProperty(block, 'offsetHeight', {
+        configurable: true,
+        get() { reads++; return height; },
+      });
+      try {
+        await send({ type: 'text', text: 'Hello' }, doneEvent('Q', 'Hello'));
+        expect(transcript(element)).to.deep.equal(['Q', 'Hello']);
+        expect(find(element, '[part~="activity"]') === null).to.equal(true);
+        expect(find(element, '.settled') !== null).to.equal(!!detail);
+        expect(reads > 0).to.equal(!!detail);
+      } finally {
+        Reflect.deleteProperty(block, 'offsetHeight');
+      }
+    });
+  }
+
   it('folds into the closed list once words arrive, without a jump, and the block is gone then', async () => {
     const { element, send } = await ask();
     await send(...manySteps(6));

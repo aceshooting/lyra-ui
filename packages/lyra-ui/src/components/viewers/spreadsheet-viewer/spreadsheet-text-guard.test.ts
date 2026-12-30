@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { strToU8, zipSync } from 'fflate';
 import * as XLSX from 'xlsx';
 import { expectResourceLimit } from '../../../../test/zip-fixtures.js';
 import { readableSpreadsheetText } from './spreadsheet-text-guard.js';
@@ -89,5 +90,55 @@ describe('spreadsheet text guard', () => {
       await expectResourceLimit(() => admit(source, rows - 1, cells));
       await expectResourceLimit(() => admit(source, rows, cells - 1));
     }
+  });
+
+  it('bounds long ODS repeat attribute values and applies truncated repeat values on EOF', async () => {
+    const odsZip = (contentXml: string): ArrayBuffer => zipSync({
+      mimetype: [strToU8('application/vnd.oasis.opendocument.spreadsheet'), { level: 0 }],
+      'META-INF/manifest.xml': strToU8('<manifest/>'),
+      'content.xml': strToU8(contentXml),
+    }).slice().buffer;
+
+    const paddedRepeat = `<office:document-content><table:table-row table:number-rows-repeated="${'0'.repeat(63)}2   "><table:table-cell/></table:table-row></office:document-content>`;
+    const overflowRepeat = `<office:document-content><table:table-row table:number-rows-repeated="${'0'.repeat(64)}2"><table:table-cell/></table:table-row></office:document-content>`;
+    expect(await assertXlsxArchiveWithinLimits(odsZip(paddedRepeat), 10, 100_000, { maxRows: 10, maxCells: 100 })).to.equal(false);
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(odsZip(overflowRepeat), 10, 100_000, { maxRows: 10, maxCells: 100 }));
+
+    const truncatedSmall = '<office:document-content><table:table-row table:number-rows-repeated="2';
+    const truncatedHuge = '<office:document-content><table:table-row table:number-rows-repeated="1e400';
+    expect(await assertXlsxArchiveWithinLimits(odsZip(truncatedSmall), 10, 100_000, { maxRows: 10, maxCells: 100 })).to.equal(false);
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(odsZip(truncatedHuge), 10, 100_000, { maxRows: 10, maxCells: 100 }));
+  });
+
+  it('streams multi-chunk UTF-16 and plain binary package parts and tolerates incomplete Content_Types overrides', async () => {
+    // > 128 KiB UTF-16LE binary package part ensures streaming decompression delivers multiple chunks
+    // and narrows non-ASCII code points (`é` >= 0x80).
+    const utf16Text = `<m>${'é'.repeat(400)}${'<a/>'.repeat(20_000)}</m>`;
+    const utf16Bytes = new Uint8Array(utf16(utf16Text));
+    const plainBytes = strToU8(`<p>${'x'.repeat(140_000)}</p>`);
+    const makeXlsx = (contentTypes: string, extra: Record<string, Uint8Array> = {}): ArrayBuffer => zipSync({
+      '[Content_Types].xml': strToU8(contentTypes),
+      'xl/workbook.xml': strToU8('<workbook/>'),
+      ...extra,
+    }).slice().buffer;
+
+    const multiChunk = makeXlsx(
+      '<Types><Override PartName="/xl/worksheets/sheet1.xml"/><Override ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml"/></Types>',
+      { 'xl/model/item1.data': utf16Bytes, 'xl/printerSettings/printerSettings1.bin': plainBytes },
+    );
+    expect(await assertXlsxArchiveWithinLimits(multiChunk, 20, 2_000_000, { maxXmlNodes: 50_000 })).to.equal(true);
+    await expectResourceLimit(() => assertXlsxArchiveWithinLimits(multiChunk, 20, 2_000_000, { maxXmlNodes: 5_000 }));
+
+    const duplicateBlankLinks = zipSync({
+      '[Content_Types].xml': [strToU8('<Types><Override ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml"/><Override ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml"/></Types>'), { level: 0 }],
+      'xl/workbook.xml': strToU8('<workbook/>'),
+    }).slice().buffer;
+    let caught: unknown;
+    try {
+      await assertXlsxArchiveWithinLimits(duplicateBlankLinks, 20, 100_000);
+    } catch (error) {
+      caught = error;
+    }
+    expect((caught as Error | undefined)?.message).to.include('linked workbook');
   });
 });

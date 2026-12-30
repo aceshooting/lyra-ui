@@ -116,4 +116,82 @@ describe('lr-zoomable-frame boundaries', () => {
     expect(el.zoom).to.equal(1000);
     expect(el.getAttribute('zoom')).to.equal('1000');
   });
+
+  it('reuses the bound focus-boundary document without listener churn when the same iframe fires load again', async () => {
+    const el = await loaded();
+    const frame = el.shadowRoot!.querySelector('iframe')!;
+    const doc = el.contentDocument!;
+    expect(doc !== null).to.equal(true);
+    const originalAdd = doc.addEventListener.bind(doc);
+    const originalRemove = doc.removeEventListener.bind(doc);
+    let adds = 0;
+    let removes = 0;
+    doc.addEventListener = ((...args: Parameters<typeof originalAdd>) => {
+      adds += 1;
+      originalAdd(...args);
+    }) as typeof doc.addEventListener;
+    doc.removeEventListener = ((...args: Parameters<typeof originalRemove>) => {
+      removes += 1;
+      originalRemove(...args);
+    }) as typeof doc.removeEventListener;
+    try {
+      let loads = 0;
+      el.addEventListener('load', () => { loads += 1; });
+      frame.dispatchEvent(new Event('load'));
+      expect(loads).to.equal(1);
+      expect(el.contentDocument === doc).to.equal(true);
+      expect([adds, removes]).to.deep.equal([0, 0]);
+    } finally {
+      doc.addEventListener = originalAdd;
+      doc.removeEventListener = originalRemove;
+    }
+  });
+
+  it('skips restoring theme mutations when the framed document root has been replaced', async () => {
+    const previousTheme = document.documentElement.getAttribute('data-lr-theme');
+    document.documentElement.dataset['lrTheme'] = 'replaced-root';
+    try {
+      const el = await loaded(true);
+      const doc = el.contentDocument!;
+      const originalRoot = doc.documentElement;
+      await waitUntil(() => originalRoot.getAttribute('data-lr-theme') === 'replaced-root');
+      const replacementRoot = doc.createElement('html');
+      doc.replaceChild(replacementRoot, originalRoot);
+      el.withThemeSync = false;
+      await el.updateComplete;
+      expect(originalRoot.getAttribute('data-lr-theme')).to.equal('replaced-root');
+      expect(replacementRoot.hasAttribute('data-lr-theme')).to.equal(false);
+    } finally {
+      if (previousTheme === null) delete document.documentElement.dataset['lrTheme'];
+      else document.documentElement.setAttribute('data-lr-theme', previousTheme);
+    }
+  });
+
+  it('does not move focus into a non-interactive or absent iframe when zoom controls disappear', async () => {
+    const nonInteractive = await loaded();
+    nonInteractive.withoutInteraction = true;
+    await nonInteractive.updateComplete;
+    const iframe = nonInteractive.shadowRoot!.querySelector('iframe')!;
+    const origFocus = iframe.focus.bind(iframe);
+    let iframeFocusCalls = 0;
+    iframe.focus = (options?: FocusOptions) => {
+      iframeFocusCalls += 1;
+      origFocus(options);
+    };
+    try {
+      await focusByKeyboard(nonInteractive.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-in-button"]')!);
+      nonInteractive.withoutControls = true;
+      await nonInteractive.updateComplete;
+      expect(nonInteractive.shadowRoot!.activeElement === null).to.equal(true);
+      expect(iframeFocusCalls).to.equal(0);
+    } finally {
+      iframe.focus = origFocus;
+    }
+
+    const empty = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame></lr-zoomable-frame>`);
+    await focusByKeyboard(empty.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-in-button"]')!);
+    empty.withoutControls = true;
+    await empty.updateComplete;
+    expect(empty.shadowRoot!.activeElement === null).to.equal(true);
+  });
 });

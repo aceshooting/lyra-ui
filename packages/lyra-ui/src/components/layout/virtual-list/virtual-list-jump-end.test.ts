@@ -1001,16 +1001,37 @@ describe('moves that replace another move', () => {
       el.scrollToIndex(190, { align: 'start', behavior: 'smooth' });
       await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
       block();
+      const scrollTo = scroller.scrollTo.bind(scroller);
+      let corrections = 0;
       if (input) scroller.dispatchEvent(input());
-      scroller.scrollTo({ top, behavior: 'instant' });
-      block();
-      // The scrollbar sends no event of its own, so only the place where the scroller stops tells.
-      if (!input) await still(scroller);
-      moveRows();
-      // wait-reason: a jump that went on would still move, and no event reports that there is none.
-      await wait(600);
-      // The one late step of the browser is longer on a busy page. The row is at 7600.
-      expect(scroller.scrollTop).to.be.closeTo(top, 700);
+      else scroller.scrollTo = new Proxy(scroller.scrollTo, {
+        apply(target, receiver, args) {
+          corrections++;
+          return Reflect.apply(target, receiver, args);
+        },
+      });
+      try {
+        scrollTo({ top, behavior: 'instant' });
+        block();
+        if (!input) {
+          // A held thumb keeps its position across frames. Chromium can add a late step
+          // after the first write, even on a plain scroller with no list.
+          await nextFrame();
+          scrollTo({ top, behavior: 'instant' });
+          await still(scroller);
+        }
+        const stopped = scroller.scrollTop;
+        moveRows();
+        // wait-reason: a jump that went on would still move, and no event reports that there is none.
+        await wait(600);
+        expect(scroller.scrollTop).to.be.closeTo(top, 700);
+        if (!input) {
+          expect(corrections, 'the list left the scrollbar alone').to.equal(0);
+          expect(scroller.scrollTop, 'prepending rows kept the stopped position').to.be.closeTo(stopped, 1.5);
+        }
+      } finally {
+        if (!input) Reflect.deleteProperty(scroller, 'scrollTo');
+      }
     });
   }
 

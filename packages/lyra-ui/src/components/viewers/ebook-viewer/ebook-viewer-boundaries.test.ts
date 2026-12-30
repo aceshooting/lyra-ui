@@ -442,4 +442,209 @@ describe('<lr-ebook-viewer> chapter sanitization, frame lifecycle, and boundary 
     }
     expect(spineReads).to.equal(1);
   });
+
+  it('handles superseded search/source ownership, highlight work/teardown/steady-cut edges, and non-link/MathML chapter elements', async () => {
+    window.fetch = () => Promise.resolve(new Response(minimalEpubBytes));
+    let onAnnotationHighlight: (() => void) | undefined;
+    let onAnnotationRemove: (() => void) | undefined;
+    let pendingFind: ((results: Array<{ cfi: string; excerpt: string }>) => void) | undefined;
+    let mode: 'idle' | 'pending-find' | 'unload-item1' | 'unload-last' = 'idle';
+    let currentViewer!: LyraEbookViewer;
+    let renditionContentHooks: Array<() => void> = [];
+    const highlightedCfis: string[] = [];
+    let mountEl!: HTMLElement;
+
+    const mountBook = async (src: string): Promise<LyraEbookViewer> => {
+      renditionContentHooks = [];
+      const spineItem = (index: number) => ({
+        load: () => Promise.resolve(),
+        find: () => {
+          if (mode === 'pending-find') {
+            return new Promise<Array<{ cfi: string; excerpt: string }>>((resolve) => { pendingFind = resolve; });
+          }
+          return Promise.resolve([{ cfi: `epubcfi(/6/${(index + 1) * 2}!/4/2)`, excerpt: 'matched quote passage' }]);
+        },
+        unload: () => {
+          if (mode === 'unload-item1' && index === 0) {
+            mode = 'idle';
+            currentViewer.src = 'https://example.test/replaced-item1.epub';
+          } else if (mode === 'unload-last' && index === 1) {
+            mode = 'idle';
+            currentViewer.src = 'https://example.test/replaced-last.epub';
+          }
+        },
+      });
+      const book = {
+        ready: Promise.resolve(),
+        spine: {
+          spineItems: [spineItem(0), spineItem(1)],
+          hooks: { content: { register() {} }, serialize: { register() {} } },
+        },
+        load: () => Promise.resolve(),
+        renderTo: (element: HTMLElement) => {
+          mountEl = element;
+          return {
+            display: () => Promise.resolve(),
+            prev: () => Promise.resolve(),
+            next: () => Promise.resolve(),
+            on() {},
+            hooks: { content: { register: (hook: () => void) => { renditionContentHooks.push(hook); } } },
+            annotations: {
+              highlight: (cfi: string) => {
+                highlightedCfis.push(cfi);
+                onAnnotationHighlight?.();
+              },
+              remove: () => {
+                onAnnotationRemove?.();
+              },
+            },
+          };
+        },
+        destroy() {},
+      };
+      __setEpubJsForTesting(() => book as unknown as EpubBook);
+      const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer links="event" .src=${src}></lr-ebook-viewer>`);
+      currentViewer = el;
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+      return el;
+    };
+
+    // 1. Search superseded by src change (request.owned === false) inside item.find() (L1184),
+    //    inside item 1 unload() before item 2 starts (L1159), and inside last item unload() post-loop (L1220).
+    let viewer = await mountBook('https://example.test/s1.epub');
+    mode = 'pending-find';
+    pendingFind = undefined;
+    const searchMidFind = viewer.search('passage');
+    await waitUntil(() => pendingFind !== undefined, 'search find started');
+    viewer.src = 'https://example.test/replaced-find.epub';
+    pendingFind!([{ cfi: 'epubcfi(/6/2!/4/2)', excerpt: 'matched quote passage' }]);
+    mode = 'idle';
+    expect(await searchMidFind).to.equal(0);
+    viewer.remove();
+
+    viewer = await mountBook('https://example.test/s2.epub');
+    mode = 'unload-item1';
+    expect(await viewer.search('passage')).to.equal(0);
+    viewer.remove();
+
+    viewer = await mountBook('https://example.test/s3.epub');
+    mode = 'unload-last';
+    expect(await viewer.search('passage')).to.equal(0);
+    viewer.remove();
+
+    // 2. Normal search paints a search annotation; then a subsequent search whose clearSearchAnnotation()
+    //    triggers clearSearch() re-entrantly hits L1147.
+    viewer = await mountBook('https://example.test/s4.epub');
+    expect(await viewer.search('passage')).to.equal(2);
+    let reentered = false;
+    onAnnotationRemove = () => {
+      if (!reentered) {
+        reentered = true;
+        viewer.clearSearch();
+      }
+    };
+    expect(await viewer.search('passage')).to.equal(0);
+    onAnnotationRemove = undefined;
+    expect(reentered).to.equal(true);
+
+    // 3. Highlights: non-string cfi skipped (L1049), >100 painted highlights hit steady highlightCut on second pass (L1086),
+    //    and 1,000 long CFIs exhaust ViewerSearchWorkBudget (L1052).
+    const cutHighlights = (prefix: string) => [
+      { id: `${prefix}-bad`, anchor: { kind: 'cfi' as const, cfi: 123 as unknown as string } },
+      ...Array.from({ length: 105 }, (_, i) => ({ id: `${prefix}-${i}`, anchor: { kind: 'cfi' as const, cfi: `epubcfi(/6/2!/4/${i})` } })),
+    ];
+    const beforeBatchA = highlightedCfis.length;
+    viewer.highlights = cutHighlights('a');
+    await viewer.updateComplete;
+    await Promise.resolve();
+    await viewer.updateComplete;
+    expect(highlightedCfis.length - beforeBatchA).to.equal(100);
+    const limitTextA = viewer.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim() ?? '';
+    expect(limitTextA).to.include('100');
+    expect(limitTextA).to.include('105');
+
+    // Second pass with identical shown/total keeps highlightCut unchanged without scheduling a redundant highlightCut update.
+    const origRequestUpdate = viewer.requestUpdate.bind(viewer);
+    let redundantHighlightCutUpdates = 0;
+    let detachedDuringHighlight = false;
+    let updatesAfterRemove = 0;
+    let highlightsAfterRemove = 0;
+    viewer.requestUpdate = function (name?: PropertyKey, oldValue?: unknown, options?: unknown) {
+      if (name === 'highlightCut' && !detachedDuringHighlight) redundantHighlightCutUpdates += 1;
+      if (detachedDuringHighlight) updatesAfterRemove += 1;
+      return origRequestUpdate(name, oldValue, options as never);
+    };
+    try {
+      const beforeBatchB = highlightedCfis.length;
+      viewer.highlights = cutHighlights('b');
+      await viewer.updateComplete;
+      await Promise.resolve();
+      await viewer.updateComplete;
+      expect(highlightedCfis.length - beforeBatchB).to.equal(100);
+      expect(redundantHighlightCutUpdates).to.equal(0);
+
+      // Exactly 1,000 long CFIs (~4,088 chars each = 4.088M > 4M) exhaust work budget, switching the notice
+      // from a counted total ("100 of 1,000") to the uncounted budget cap ("first 100").
+      const pad = 'a'.repeat(4_065);
+      const beforeLongBatch = highlightedCfis.length;
+      viewer.highlights = Array.from({ length: 1_000 }, (_, i) => ({
+        id: `long-${i}`,
+        anchor: { kind: 'cfi' as const, cfi: `epubcfi(/6/2!/${pad}/${i})` },
+      }));
+      await viewer.updateComplete;
+      await Promise.resolve();
+      await viewer.updateComplete;
+      expect(highlightedCfis.length - beforeLongBatch).to.equal(100);
+      const limitTextLong = viewer.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim() ?? '';
+      expect(limitTextLong).to.include('100');
+      expect(limitTextLong).to.not.equal(limitTextA);
+      expect(limitTextLong).to.not.include('1,000');
+      expect(limitTextLong).to.not.include('1000');
+
+      // 4. Chapter link policy with a non-link [data-viewer-href] element and a MathML link (L1461).
+      const chapterFrame = document.createElement('iframe');
+      mountEl.append(chapterFrame);
+      const chDoc = chapterFrame.contentDocument!;
+      chDoc.body.innerHTML = '<span id="ignored" data-viewer-href="https://example.test/ignored">Plain</span>';
+      const math = chDoc.createElementNS('http://www.w3.org/1998/Math/MathML', 'math');
+      const mi = chDoc.createElementNS('http://www.w3.org/1998/Math/MathML', 'mi');
+      mi.setAttribute('href', 'https://example.test/math');
+      mi.textContent = 'x';
+      math.append(mi);
+      chDoc.body.append(math);
+      renditionContentHooks[0]!();
+      await Promise.resolve();
+      expect(chDoc.querySelector('#ignored')!.hasAttribute('role')).to.equal(false);
+      expect(mi.getAttribute('role')).to.equal('link');
+
+      // 5. Teardown before repaintHighlights()'s microtask runs suppresses any post-removal highlightCut update or paint.
+      let removalQueued = false;
+      onAnnotationHighlight = () => {
+        if (detachedDuringHighlight) {
+          highlightsAfterRemove += 1;
+          return;
+        }
+        if (!removalQueued) {
+          removalQueued = true;
+          // Queue removal ahead of repaintHighlights()'s own microtask, after updated() completes.
+          queueMicrotask(() => {
+            viewer.remove();
+            detachedDuringHighlight = true;
+          });
+        }
+      };
+      viewer.highlights = cutHighlights('teardown');
+      await viewer.updateComplete;
+      await Promise.resolve();
+      await Promise.resolve();
+      onAnnotationHighlight = undefined;
+      expect(detachedDuringHighlight).to.equal(true);
+      expect(viewer.isConnected).to.equal(false);
+      expect(updatesAfterRemove).to.equal(0);
+      expect(highlightsAfterRemove).to.equal(0);
+    } finally {
+      viewer.requestUpdate = origRequestUpdate;
+      onAnnotationHighlight = undefined;
+    }
+  });
 });

@@ -48,7 +48,7 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 502144,
+        "eagerJsBytes": 502208,
         "eagerJsGzipBytes": 182720,
         "lazyJsBytes": 3143808,
         "lazyJsGzipBytes": 1004032,

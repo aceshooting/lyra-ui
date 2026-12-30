@@ -412,3 +412,27 @@ it('plays once for a negative iterations value and keeps zero and Infinity', asy
     expect(animation?.effect?.getTiming().iterations ?? 0, String(authored)).to.equal(used);
   }
 });
+
+it('falls back to 0px rootMargin on the first observer attempt for blank or non-string margins', async () => {
+  const original = window.IntersectionObserver;
+  const margins: Array<string | undefined> = [];
+  window.IntersectionObserver = class extends original {
+    constructor(callback: IntersectionObserverCallback, init?: IntersectionObserverInit) {
+      // Record before super() so a rejected first attempt cannot be hidden by the fallback retry.
+      margins.push(init?.rootMargin);
+      super(callback, init);
+    }
+  };
+  try {
+    const el = await fixture<LyraAnimation>(html`<lr-animation name="fade-in" play-on-visible root-margin="   "><div>x</div></lr-animation>`);
+    await waitUntil(() => margins.length >= 1);
+    expect(margins).to.deep.equal(['0px']);
+    margins.length = 0;
+    Reflect.set(el, 'rootMargin', null);
+    await el.updateComplete;
+    await waitUntil(() => margins.length >= 1);
+    expect(margins).to.deep.equal(['0px']);
+  } finally {
+    window.IntersectionObserver = original;
+  }
+});

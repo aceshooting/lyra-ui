@@ -4,6 +4,8 @@ import '../../lr-openapi-viewer.js';
 import type { LyraOpenapiViewer } from '../../lr-openapi-viewer.js';
 import { stubFetch } from '../../../../test/xml-viewer-fixtures.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { setOpenapiLazyBridgeLoadersForTest } from './openapi-lazy-bridges.js';
+import { resolveOperationDetail } from './openapi-operation.js';
 import { readReference } from './openapi-reference.js';
 
 const books = { openapi: '3.1.0', paths: { '/books': { get: {} } } };
@@ -270,6 +272,155 @@ describe('OpenAPI source limits', () => {
       ownerWin.setTimeout = origOwnerSetTimeout;
       adopted.remove();
       iframe.remove();
+    }
+  });
+
+  it('records every operation-detail truncation cap in resolveOperationDetail()', () => {
+    const namedExamples = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`ex${i}`, { value: { i } }]));
+    const manyMediaTypes = Object.fromEntries(
+      Array.from({ length: 13 }, (_, i) => [
+        `application/vnd.test.${i}+json`,
+        i === 0 ? { schema: { type: 'object' }, examples: namedExamples } : { schema: { type: 'string' } },
+      ]),
+    );
+    const manyHeaders = Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`X-H-${i}`, { schema: { type: 'string' } }]));
+    const manyScopes = Array.from({ length: 65 }, (_, i) => `scope:${i}`);
+    const manySchemes = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`scheme${i}`, i === 0 ? manyScopes : []]));
+    const manyAlternatives = [manySchemes, ...Array.from({ length: 16 }, (_, i) => ({ [`alt${i}`]: [] }))];
+    const manySamples = Array.from({ length: 33 }, (_, i) => ({ lang: `lang${i}`, source: `sample ${i}` }));
+    const spec = {
+      openapi: '3.1.0',
+      paths: {
+        '/oversized': {
+          post: {
+            security: manyAlternatives,
+            'x-codeSamples': manySamples,
+            responses: {
+              '200': {
+                description: 'OK',
+                content: manyMediaTypes,
+                headers: manyHeaders,
+              },
+            },
+          },
+        },
+      },
+    };
+    const reference = readReference(spec);
+    const detail = resolveOperationDetail(reference.doc, reference.operations[0]!);
+    const kinds = new Map(detail.truncations.map((entry) => [entry.kind, entry.limit]));
+    expect(kinds.get('examples')).to.equal(4);
+    expect(kinds.get('media-types')).to.equal(12);
+    expect(kinds.get('headers')).to.equal(32);
+    expect(kinds.get('security-alternatives')).to.equal(16);
+    expect(kinds.get('security-schemes')).to.equal(16);
+    expect(kinds.get('security-scopes')).to.equal(64);
+    expect(kinds.get('samples')).to.equal(32);
+    expect(detail.responses[0]!.content.media.length).to.equal(12);
+    expect(detail.responses[0]!.content.headers.length).to.equal(32);
+    expect(detail.responses[0]!.content.media[0]!.examples.length).to.equal(4);
+    expect(detail.security?.length).to.equal(16);
+    expect(detail.security?.[0]?.length).to.equal(16);
+    expect(detail.security?.[0]?.[0]?.scopes.length).to.equal(64);
+    expect(detail.authoredSamples.length).to.equal(32);
+  });
+
+  it('renders both text and item document truncation notices, holds navigation during shadow hydration, and cancels lazy refresh on disconnect', async () => {
+    // 1. Both string ('text') and collection ('tags' -> 'items') document-level truncations.
+    const spec = {
+      openapi: '3.1.0',
+      info: { title: 'Big', description: 'd'.repeat(8_200) },
+      tags: Array.from({ length: 1_001 }, (_, i) => ({ name: `tag-${i}`, description: `desc ${i}` })),
+      paths: { '/items': { get: {} } },
+    };
+    const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${spec}></lr-openapi-viewer>`);
+    const notices = [...host.shadowRoot!.querySelectorAll('[part="limit"]')].map((node) => node.textContent ?? '');
+    expect(notices.length).to.be.at.least(2);
+    expect(notices.some((text) => text.includes('1,000') || text.includes('1000'))).to.equal(true);
+
+    // 2. Pre-attached shadow root simulates SSR hydration: navigationHeld defers navigation until post-hydration update.
+    const hydrated = document.createElement('lr-openapi-viewer') as LyraOpenapiViewer;
+    hydrated.attachShadow({ mode: 'open' });
+    hydrated.withNavigation = true;
+    hydrated.spec = books;
+    document.body.append(hydrated);
+    try {
+      await waitUntil(() => hydrated.shadowRoot!.querySelector('[part="navigation"]') !== null, 'post-hydration navigation did not render');
+      expect(hydrated.shadowRoot!.querySelectorAll('button').length).to.be.greaterThan(0);
+    } finally {
+      hydrated.remove();
+    }
+
+    // 3. Lazy-load refresh awaits an in-progress update and skips its follow-up update when disconnected before it settles.
+    let resolveTryIt!: (mod: typeof import('./openapi-try-it.js')) => void;
+    const realTryIt = await import('./openapi-try-it.js');
+    setOpenapiLazyBridgeLoadersForTest({
+      tryIt: () => new Promise((resolve) => { resolveTryIt = resolve; }),
+    });
+    let lazyHost: LyraOpenapiViewer | undefined;
+    try {
+      lazyHost = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${books}></lr-openapi-viewer>`);
+      lazyHost.operationFetcher = () => new Response('ok');
+      await waitUntil(() => resolveTryIt !== undefined, 'tryIt loader was not invoked');
+
+      // Hold the next Lit update so refreshAfterLazyLoad() suspends on super.getUpdateComplete().
+      const hostSeam = lazyHost as unknown as { scheduleUpdate: () => void | Promise<unknown> };
+      const origScheduleUpdate = hostSeam.scheduleUpdate.bind(lazyHost);
+      const origRequestUpdate = lazyHost.requestUpdate.bind(lazyHost);
+      let markScheduleEntered!: () => void;
+      const scheduleEntered = new Promise<void>((resolve) => { markScheduleEntered = resolve; });
+      let releaseHeldUpdate!: () => void;
+      let heldUpdate = false;
+      hostSeam.scheduleUpdate = () => {
+        if (!heldUpdate) {
+          heldUpdate = true;
+          const held = new Promise<void>((resolve) => { releaseHeldUpdate = resolve; });
+          markScheduleEntered();
+          return held.then(() => origScheduleUpdate());
+        }
+        return origScheduleUpdate();
+      };
+
+      let enteredRefresh = false;
+      let followUpRequests = 0;
+      lazyHost.requestUpdate = function (name?: PropertyKey, oldValue?: unknown, options?: unknown) {
+        if (enteredRefresh) followUpRequests += 1;
+        return origRequestUpdate(name, oldValue, options as never);
+      };
+
+      try {
+        lazyHost.requestUpdate();
+        expect(lazyHost.isUpdatePending).to.equal(true);
+        await scheduleEntered;
+        expect(releaseHeldUpdate !== undefined).to.equal(true);
+
+        resolveTryIt({
+          ...realTryIt,
+          OperationExecution: class extends realTryIt.OperationExecution {
+            constructor(...args: ConstructorParameters<typeof realTryIt.OperationExecution>) {
+              super(...args);
+              enteredRefresh = true;
+            }
+          },
+        });
+        await waitUntil(() => enteredRefresh, 'tryIt loader reaction did not enter refreshAfterLazyLoad');
+        await Promise.resolve();
+        // While the held update is still pending, refreshAfterLazyLoad() must wait instead of requesting another update.
+        expect(followUpRequests).to.equal(0);
+
+        lazyHost.remove();
+        releaseHeldUpdate();
+        await lazyHost.updateComplete;
+        await Promise.resolve();
+        expect(lazyHost.isConnected).to.equal(false);
+        expect(followUpRequests).to.equal(0);
+      } finally {
+        hostSeam.scheduleUpdate = origScheduleUpdate;
+        lazyHost.requestUpdate = origRequestUpdate;
+      }
+    } finally {
+      lazyHost?.remove();
+      setOpenapiLazyBridgeLoadersForTest();
     }
   });
 });

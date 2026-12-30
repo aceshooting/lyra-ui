@@ -383,4 +383,169 @@ describe('same-task moves and hostile codes', () => {
     expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
     expect(el.loading).to.equal(false);
   });
+
+  it('handles already-loaded, zero-dimension decoded, broken, stale, and detached unresolved flag edges', async () => {
+    const sizedSrc = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="4" height="3"%3E%3C/svg%3E';
+    const brokenSrc = 'data:image/png;base64,AA==';
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+
+    // Load event settles before seedFirstRenderState runs settleCompletedImage(); decode() must not be called.
+    const alreadySettled = document.createElement('lr-flag') as LyraFlag;
+    alreadySettled.label = 'Flag';
+    alreadySettled.src = sizedSrc;
+    const settledRoot = alreadySettled.attachShadow({ mode: 'open' });
+    let settledDecodeCalls = 0;
+    const settledObserver = new MutationObserver(() => {
+      const target = settledRoot.querySelector<HTMLImageElement>('[part="image"]');
+      if (!target) return;
+      settledObserver.disconnect();
+      Object.defineProperty(target, 'complete', { configurable: true, get: () => true });
+      Object.defineProperty(target, 'naturalWidth', { configurable: true, get: () => 0 });
+      Object.defineProperty(target, 'naturalHeight', { configurable: true, get: () => 0 });
+      target.decode = () => {
+        settledDecodeCalls += 1;
+        return Promise.reject(new Error('unexpected decode on settled flag'));
+      };
+      target.dispatchEvent(new Event('load'));
+    });
+    settledObserver.observe(settledRoot, { childList: true, subtree: true });
+    container.append(alreadySettled);
+    await alreadySettled.updateComplete;
+    await waitUntil(() => !alreadySettled.loading);
+    // wait-reason: lets the post-hydration seedFirstRenderState run after @load already settled
+    await aTimeout(0);
+    expect([settledDecodeCalls, alreadySettled.hasAttribute('data-error')]).to.deep.equal([0, false]);
+
+    // Pre-completed image with positive natural dimensions settles directly without load or decode().
+    const warmed = document.createElement('lr-flag') as LyraFlag;
+    warmed.label = 'Flag';
+    warmed.src = sizedSrc;
+    const warmedRoot = warmed.attachShadow({ mode: 'open' });
+    warmedRoot.addEventListener('load', (event) => { event.stopImmediatePropagation(); }, { capture: true });
+    let warmedDecodeCalls = 0;
+    const warmedObserver = new MutationObserver(() => {
+      const target = warmedRoot.querySelector<HTMLImageElement>('[part="image"]');
+      if (!target) return;
+      warmedObserver.disconnect();
+      Object.defineProperty(target, 'complete', { configurable: true, get: () => true });
+      Object.defineProperty(target, 'naturalWidth', { configurable: true, get: () => 4 });
+      Object.defineProperty(target, 'naturalHeight', { configurable: true, get: () => 3 });
+      target.decode = () => {
+        warmedDecodeCalls += 1;
+        return Promise.reject(new Error('unexpected decode on sized complete image'));
+      };
+    });
+    warmedObserver.observe(warmedRoot, { childList: true, subtree: true });
+    container.append(warmed);
+    await warmed.updateComplete;
+    await waitUntil(() => !warmed.loading, 'sized complete image never settled via settleCompletedImage');
+    expect([warmedDecodeCalls, warmed.hasAttribute('data-error'), warmedRoot.querySelector('[part="image"]')!.hasAttribute('hidden')])
+      .to.deep.equal([0, false, false]);
+
+    // Complete image with zero natural size resolves via decode().
+    const zeroSized = document.createElement('lr-flag') as LyraFlag;
+    zeroSized.label = 'Flag';
+    zeroSized.src = sizedSrc;
+    const zeroRoot = zeroSized.attachShadow({ mode: 'open' });
+    zeroRoot.addEventListener('load', (event) => { event.stopImmediatePropagation(); }, { capture: true });
+    let decodeStarted = false;
+    let resolveDecode!: () => void;
+    const decodeDeferred = new Promise<void>((resolve) => { resolveDecode = resolve; });
+    const zeroObserver = new MutationObserver(() => {
+      const target = zeroRoot.querySelector<HTMLImageElement>('[part="image"]');
+      if (!target) return;
+      zeroObserver.disconnect();
+      Object.defineProperty(target, 'complete', { configurable: true, get: () => true });
+      Object.defineProperty(target, 'naturalWidth', { configurable: true, get: () => 0 });
+      Object.defineProperty(target, 'naturalHeight', { configurable: true, get: () => 0 });
+      target.decode = () => {
+        decodeStarted = true;
+        return decodeDeferred;
+      };
+    });
+    zeroObserver.observe(zeroRoot, { childList: true, subtree: true });
+    container.append(zeroSized);
+    await zeroSized.updateComplete;
+    await waitUntil(() => decodeStarted, 'zero-dimension image never entered decode()');
+    expect(zeroSized.loading).to.equal(true);
+    expect(zeroRoot.querySelector('[part="image"]')!.hasAttribute('hidden')).to.equal(true);
+    resolveDecode();
+    await waitUntil(() => !zeroSized.loading);
+    expect(zeroRoot.querySelector('[part="image"]')!.hasAttribute('hidden')).to.equal(false);
+    expect(zeroSized.hasAttribute('data-error')).to.equal(false);
+
+    // Complete broken image with zero natural size fails via decode() rejection.
+    const broken = document.createElement('lr-flag') as LyraFlag;
+    broken.label = 'Flag';
+    broken.src = brokenSrc;
+    const brokenRoot = broken.attachShadow({ mode: 'open' });
+    brokenRoot.addEventListener('error', (event) => { event.stopImmediatePropagation(); }, { capture: true });
+    let brokenDecodeStarted = false;
+    const brokenObserver = new MutationObserver(() => {
+      const target = brokenRoot.querySelector<HTMLImageElement>('[part="image"]');
+      if (!target) return;
+      brokenObserver.disconnect();
+      Object.defineProperty(target, 'complete', { configurable: true, get: () => true });
+      Object.defineProperty(target, 'naturalWidth', { configurable: true, get: () => 0 });
+      Object.defineProperty(target, 'naturalHeight', { configurable: true, get: () => 0 });
+      target.decode = () => {
+        brokenDecodeStarted = true;
+        return Promise.reject(new DOMException('Decode failed', 'EncodingError'));
+      };
+    });
+    brokenObserver.observe(brokenRoot, { childList: true, subtree: true });
+    container.append(broken);
+    await broken.updateComplete;
+    await waitUntil(() => brokenDecodeStarted && broken.hasAttribute('data-error'));
+    expect(broken.loading).to.equal(false);
+
+    // Source replaced before obsolete decode() resolves keeps loading true and image hidden until the replacement loads.
+    const stale = document.createElement('lr-flag') as LyraFlag;
+    stale.label = 'Flag';
+    stale.src = sizedSrc;
+    const staleRoot = stale.attachShadow({ mode: 'open' });
+    let swallowStaleLoad = true;
+    staleRoot.addEventListener('load', (event) => { if (swallowStaleLoad) event.stopImmediatePropagation(); }, { capture: true });
+    let staleDecodeStarted = false;
+    let resolveStale!: () => void;
+    const staleDeferred = new Promise<void>((resolve) => { resolveStale = resolve; });
+    const staleObserver = new MutationObserver(() => {
+      const target = staleRoot.querySelector<HTMLImageElement>('[part="image"]');
+      if (!target) return;
+      staleObserver.disconnect();
+      Object.defineProperty(target, 'complete', { configurable: true, get: () => true });
+      Object.defineProperty(target, 'naturalWidth', { configurable: true, get: () => 0 });
+      Object.defineProperty(target, 'naturalHeight', { configurable: true, get: () => 0 });
+      target.decode = () => {
+        staleDecodeStarted = true;
+        return staleDeferred;
+      };
+    });
+    staleObserver.observe(staleRoot, { childList: true, subtree: true });
+    container.append(stale);
+    await stale.updateComplete;
+    await waitUntil(() => staleDecodeStarted, 'stale image never entered decode()');
+    // Hold the replacement load while the obsolete decode resolves.
+    stale.src = TEST_FLAG_SRC_REPLACEMENT;
+    await stale.updateComplete;
+    resolveStale();
+    await Promise.resolve();
+    await Promise.resolve();
+    await stale.updateComplete;
+    const replacementImg = staleRoot.querySelector<HTMLImageElement>('[part="image"]')!;
+    expect(stale.loading, 'obsolete decode must not settle replacement source').to.equal(true);
+    expect(replacementImg.hasAttribute('hidden')).to.equal(true);
+    swallowStaleLoad = false;
+    replacementImg.dispatchEvent(new Event('load'));
+    await waitUntil(() => !stale.loading);
+    expect(replacementImg.getAttribute('src')).to.equal(TEST_FLAG_SRC_REPLACEMENT);
+    expect(replacementImg.hasAttribute('hidden')).to.equal(false);
+
+    // Updating a disconnected flag to an unresolvable code reflects data-unresolved in updated().
+    const detached = await fixture<LyraFlag>(html`<lr-flag country="fr"></lr-flag>`);
+    detached.remove();
+    detached.country = 'ZZZ';
+    await detached.updateComplete;
+    expect(detached.hasAttribute('data-unresolved')).to.equal(true);
+  });
 });

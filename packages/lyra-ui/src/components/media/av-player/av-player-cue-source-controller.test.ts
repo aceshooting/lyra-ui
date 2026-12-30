@@ -299,3 +299,161 @@ describe('per-row cue availability', () => {
     } finally { test.dispose(); }
   });
 });
+
+describe('reentrant abort and microtask cancellation boundaries', () => {
+  it('stops bind and discontinuity time updates when an abort listener revokes or disconnects', async () => {
+    const test1 = setup(async () => true);
+    try {
+      let armed = false;
+      test1.control.bind(source({
+        activeAt: (_time, request) => {
+          request.signal.addEventListener('abort', () => { test1.control.revoke(); }, { once: true });
+          armed = true;
+          return new Promise(() => {});
+        },
+      }), () => true);
+      test1.control.updateTime(0);
+      await waitUntil(() => armed);
+      test1.control.bind(source({ revision: 2 }), () => true);
+      expect(test1.control.count).to.equal(0);
+    } finally { test1.dispose(); }
+
+    const test2 = setup(async () => true);
+    try {
+      let armed = false;
+      test2.control.bind(source({
+        getCue: (_index, request) => {
+          request.signal.addEventListener('abort', () => { test2.control.revoke(); }, { once: true });
+          armed = true;
+          return new Promise(() => {});
+        },
+      }), () => true);
+      void test2.control.window.ensure(0);
+      await waitUntil(() => armed);
+      test2.control.bind(source({ revision: 2 }), () => true);
+      expect(test2.control.count).to.equal(0);
+    } finally { test2.dispose(); }
+
+    const test3 = setup(async () => true);
+    try {
+      let armed = false;
+      let calls = 0;
+      const reboundTimes: number[] = [];
+      let signal: AbortSignal | undefined;
+      let resolveFirst: ((value: { index: number; cue: typeof cue; validFrom: number; validUntil: number }) => void) | undefined;
+      test3.control.bind(source({
+        activeAt: (_time, request) => {
+          calls += 1;
+          signal = request.signal;
+          request.signal.addEventListener('abort', () => {
+            test3.control.revoke();
+            test3.control.bind(source({
+              revision: 2,
+              activeAt: (time) => {
+                reboundTimes.push(time);
+                return { index: 0, cue, validFrom: 0, validUntil: 1 };
+              },
+            }), () => true);
+            test3.control.updateTime(0.5);
+          }, { once: true });
+          armed = true;
+          return new Promise((resolve) => { resolveFirst = resolve; });
+        },
+      }), () => true);
+      test3.control.updateTime(0);
+      await waitUntil(() => armed);
+      test3.control.updateTime(5, true);
+      expect(signal?.aborted).to.equal(true);
+      // Release the aborted first promise; the discontinuity must not clobber the rebound source's desired time 0.5.
+      resolveFirst!({ index: 0, cue, validFrom: 0, validUntil: 1 });
+      await waitUntil(() => reboundTimes.length === 1 && test3.control.active?.cue.cueId === 'cue-0', 'rebound active lookup lost');
+      expect(reboundTimes).to.deep.equal([0.5]);
+      expect(calls).to.equal(1);
+    } finally { test3.dispose(); }
+  });
+
+  it('skips active, search, and match provider calls canceled between pump start and dispatch, and guards navigate', async () => {
+    let activeCalls = 0;
+    let searchCalls = 0;
+    let matchCalls = 0;
+    const test = setup(async () => true);
+    const secondCue = { cueId: 'cue-1', start: 1, end: 2, text: 'Matching second' };
+    try {
+      test.control.bind(source({
+        count: 2,
+        getCue: (index) => (index === 0 ? cue : secondCue),
+        activeAt: () => { activeCalls += 1; return { index: 0, cue, validFrom: 0, validUntil: 1 }; },
+        search: (query) => {
+          if (query === 'empty') return { count: 0, getMatch: () => ({ index: 0, cue }) };
+          if (query === 'cancel-search') {
+            searchCalls += 1;
+            return { count: 1, getMatch: () => ({ index: 0, cue }) };
+          }
+          return {
+            count: 2,
+            getMatch: (ordinal) => {
+              if (ordinal === 1) matchCalls += 1;
+              return ordinal === 0 ? { index: 0, cue } : { index: 1, cue: secondCue };
+            },
+          };
+        },
+      }), () => true);
+
+      // Cancel active lookup right after pump() begins, before Promise.resolve().then runs activeAt().
+      test.control.updateTime(0);
+      queueMicrotask(() => { test.control.resetActive(); });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(activeCalls).to.equal(0);
+
+      // Cancel search right after pumpSearch() begins, before Promise.resolve().then runs search().
+      const canceledSearch = test.control.search('cancel-search', 'en');
+      queueMicrotask(() => { test.control.clearSearch(); });
+      expect(await canceledSearch).to.equal(0);
+      expect(searchCalls).to.equal(0);
+
+      // Zero-count search refuses navigate(1).
+      expect(await test.control.search('empty', 'en')).to.equal(0);
+      expect(await test.control.navigate(1)).to.equal(false);
+
+      expect(await test.control.search('Matching', 'en')).to.equal(2);
+      // Let the first match release its slot so the next lookup starts before cancellation.
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      const canceledNav = test.control.navigate(1);
+      queueMicrotask(() => { test.control.clearSearch(); });
+      expect(await canceledNav).to.equal(false);
+      expect(matchCalls).to.equal(0);
+    } finally { test.dispose(); }
+  });
+
+  it('aborts match completion if revoked just as window.ensure resolves true', async () => {
+    let failFirst = true;
+    let revokeOnRecovery = false;
+    let reveals = 0;
+    let control: AvCueSourceController | undefined;
+    const test = setup(async () => { reveals += 1; return true; }, {
+      changed: () => {
+        if (revokeOnRecovery && control && !control.unavailable) {
+          revokeOnRecovery = false;
+          control.revoke();
+        }
+      },
+    });
+    control = test.control;
+    try {
+      control.bind(source({
+        getCue: () => {
+          if (failFirst) { failFirst = false; throw new Error('Initial page failure'); }
+          return cue;
+        },
+      }), () => true);
+      expect(await control.window.ensure(0)).to.equal(false);
+      expect(control.unavailable).to.equal(true);
+      revokeOnRecovery = true;
+      expect(await control.search('Matching', 'en')).to.equal(0);
+      expect(revokeOnRecovery).to.equal(false);
+      expect(reveals).to.equal(0);
+    } finally { test.dispose(); }
+  });
+});

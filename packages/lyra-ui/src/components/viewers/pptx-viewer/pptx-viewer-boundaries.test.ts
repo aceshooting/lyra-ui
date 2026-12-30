@@ -5,8 +5,9 @@ import JSZip from 'jszip';
 import '../../lr-pptx-viewer.js';
 import type { LyraPptxViewer } from '../../lr-pptx-viewer.js';
 import type { PptxRendererModule, PptxTextSearchResult, PptxViewerApi } from './pptx-loader.js';
-import { buildEmf, buildPpt, emfRecord, longs, pictureEntry, pptShape } from '../../../../test/legacy-office-fixtures.js';
+import { buildEmf, buildPpt, concat, container, emfRecord, longs, pictureEntry, pptShape, record } from '../../../../test/legacy-office-fixtures.js';
 import { pptExample } from '../../../../test/fixtures/legacy-office-examples.js';
+import { parsePpt } from './ppt-parser.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const bytes = (): Promise<ArrayBuffer> => new JSZip().file('a', 'a').generateAsync({ type: 'arraybuffer' });
@@ -545,6 +546,187 @@ describe('lr-pptx-viewer boundaries', () => {
       hostSeam.sourceHost.readArrayBuffer = origReadBuf;
       XMLSerializer.prototype.serializeToString = origSerialize;
       globalThis.fetch = origFetch;
+    }
+  });
+
+  it('handles page-assignment races, lr-page-change teardown, rejected notes reader, and .pptx-named CFBF binary decks', async () => {
+    // 1. Page assignment when viewer is torn down (L770), assignedPage consumed after teardown (L805),
+    //    and page returning to currentSlideIndex while no drive is pending (L775) with zero extra peer drives.
+    let noMove = false;
+    const goToCalls: number[] = [];
+    const el = await mounted(async () => {
+      const p = peer({ slideCount: 3 });
+      p.goToSlide = async (index: number) => {
+        goToCalls.push(index);
+        if (noMove) return;
+        p.currentSlideIndex = index;
+        p.dispatchEvent(new CustomEvent('slidechange', { detail: { index } }));
+      };
+      return p;
+    });
+    noMove = true;
+    el.page = 2;
+    await el.updateComplete;
+    await waitUntil(() => goToCalls.length === 1);
+    expect(goToCalls).to.deep.equal([1]);
+    expect(el.page).to.equal(2);
+    // Because the peer stayed at currentSlideIndex 0, setting page back to 1 holds without driving goToSlide(0).
+    el.page = 1;
+    await el.updateComplete;
+    expect(el.page).to.equal(1);
+    expect(goToCalls).to.deep.equal([1]);
+
+    noMove = false;
+    await el.goToSlide(1);
+    await waitUntil(() => el.page === 2);
+    expect(goToCalls).to.deep.equal([1, 1]);
+    // Clearing data tears down viewer before the new page assignment is taken in,
+    // and queuing a page before tearing down skips driving the disposed peer.
+    el.page = 3;
+    el.data = null;
+    el.page = 1;
+    await el.updateComplete;
+    expect(el.page).to.equal(1);
+    expect(goToCalls).to.deep.equal([1, 1]);
+
+    // 2. lr-page-change listener tearing down data suppresses lr-slide-change (L1158).
+    const elEvents = await mounted(async () => peer({ slideCount: 3 }));
+    const pageEvents: number[] = [];
+    const slideEvents: number[] = [];
+    elEvents.addEventListener('lr-page-change', (event) => {
+      pageEvents.push((event as CustomEvent<{ page: number }>).detail.page);
+      elEvents.data = null;
+    });
+    elEvents.addEventListener('lr-slide-change', (event) => {
+      slideEvents.push((event as CustomEvent<{ index: number }>).detail.index);
+    });
+    elEvents.page = 2;
+    await waitUntil(() => pageEvents.length === 1);
+    await elEvents.updateComplete;
+    expect(pageEvents).to.deep.equal([2]);
+    expect(slideEvents).to.deep.equal([]);
+
+    // 3. loadNotesReader rejection both when aborted by a deck replacement and when active (leaving retry intact).
+    const elNotesFail = await mounted(async () => peer({ slideCount: 2 }));
+    let rejectNotes!: (error: Error) => void;
+    elNotesFail.loadNotesReader = () => new Promise((_, reject) => { rejectNotes = reject; });
+    const pendingAborted = elNotesFail.getSlideNotes(0);
+    await waitUntil(() => rejectNotes !== undefined);
+    const reloaded = oneEvent(elNotesFail, 'lr-load');
+    elNotesFail.data = await bytes();
+    rejectNotes(new Error('reader failed after abort'));
+    expect(await pendingAborted).to.equal(null);
+    await reloaded;
+
+    let replacementReaderCalls = 0;
+    elNotesFail.loadNotesReader = () => {
+      replacementReaderCalls += 1;
+      return Promise.reject(new Error('reader unavailable'));
+    };
+    expect(await elNotesFail.getSlideNotes(0)).to.equal(null);
+    expect(replacementReaderCalls).to.equal(1);
+
+    elNotesFail.loadNotesReader = async () => {
+      replacementReaderCalls += 1;
+      return {
+        readPptxSpeakerNotes: async () => new Map([[0, 'Recovered slide note']]),
+        alignPptxSpeakerNotes: () => ['Recovered slide note', ''],
+      } as unknown as typeof import('./pptx-notes.js');
+    };
+    expect(await elNotesFail.getSlideNotes(0)).to.equal('Recovered slide note');
+    expect(replacementReaderCalls).to.equal(2);
+
+    // 4. Binary CFBF (.ppt) served from a .pptx URL reads bytes after loading the PPTX peer and redirects to openBinaryPresentation (L1286).
+    const pptBytes = buildPpt({
+      slides: [{ outline: [{ type: 0, text: 'Misnamed Binary Slide' }], shapes: [pptShape([0, 0, 5_760, 1_000], { outline: 0 })] }],
+    });
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(pptBytes, {
+      status: 200,
+      headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
+    })) as typeof fetch;
+    try {
+      const elMisnamed = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+      elMisnamed.loadRenderer = async () => rendererFor(async () => peer());
+      const loaded = oneEvent(elMisnamed, 'lr-load');
+      elMisnamed.src = '/misnamed-binary.pptx';
+      await loaded;
+      await elMisnamed.updateComplete;
+      expect(elMisnamed.shadowRoot!.querySelector('[part="container"]')!.textContent).to.include('Misnamed Binary Slide');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('drops stored pictures past the picture byte budget and clamps non-finite deep group coordinates in parsePpt()', () => {
+    // 1. Stored EMF BLIP (~2.6 MiB) referenced by 17 FBSE entries exceeds MAX_PICTURE_BYTES (40 MiB) on entry 17 (L275).
+    const payload = new Uint8Array(2_600_000);
+    const metaHeader = new Uint8Array(34);
+    const metaView = new DataView(metaHeader.buffer);
+    metaView.setUint32(0, payload.length, true); // uncompressed size
+    metaView.setUint32(28, payload.length, true); // stored size
+    metaHeader[32] = 0xfe; // uncompressed
+    const emfBlip = record(0xf01a, concat(new Uint8Array(16), metaHeader, payload), 0x3d4);
+    const delayedFbse = () => {
+      const header = new Uint8Array(36);
+      new DataView(header.buffer).setUint32(28, 0, true); // offset 0 in Pictures stream
+      return record(0xf007, header, 2, 2);
+    };
+    const manyPictures = buildPpt({
+      pictures: Array.from({ length: 17 }, delayedFbse),
+      pictureStream: emfBlip,
+      slides: [{
+        shapes: Array.from({ length: 17 }, (_, index) => pptShape([0, 0, 1_000, 1_000], { picture: index + 1 })),
+      }],
+    });
+    const pictureDeck = parsePpt(manyPictures);
+    expect(pictureDeck.storedPictures.length).to.equal(16);
+
+    // 2. 31-deep nested groups pushing child shape coordinates and spans to IEEE-754 Infinity (L365-L369).
+    const MIN_I32 = -0x80000000;
+    const MAX_I32 = 0x7fffffff;
+    const childShape = (anchor: readonly [number, number, number, number], label: string): Uint8Array => container(
+      0xf004,
+      record(0xf00a, longs(3, 2), 1, 2),
+      record(0xf00f, longs(...anchor)),
+      container(0xf00d, concat(record(0x0f9f, longs(4)), record(0x0fa8, new TextEncoder().encode(label)))),
+    );
+    const nestedGroup = (
+      frame: readonly [number, number, number, number],
+      anchor: Uint8Array,
+      ...members: Uint8Array[]
+    ): Uint8Array => container(
+      0xf003,
+      container(0xf004, record(0xf009, longs(...frame), 0, 1), record(0xf00a, longs(2, 1), 0, 2), anchor),
+      ...members,
+    );
+    const wideChildAnchor = record(0xf00f, longs(MIN_I32, MIN_I32, MAX_I32, MAX_I32));
+    const wideClientAnchor = record(0xf010, longs(MIN_I32, MIN_I32, MAX_I32, MAX_I32));
+    // Depth 31 group A: frame left=-2^31 shifts x/y to +2^1023 so MAX_I32*scale + x overflows all 4 sides to Infinity.
+    const leafOverflowAll = nestedGroup(
+      [MIN_I32, MIN_I32, MIN_I32 + 1, MIN_I32 + 1],
+      wideChildAnchor,
+      childShape([MAX_I32, MAX_I32, MAX_I32, MAX_I32], 'all-inf'),
+    );
+    // Depth 31 group B: symmetric frame leaves left=-2^1023 and right=+2^1023 finite while right-left overflows to Infinity.
+    const leafOverflowSpan = nestedGroup(
+      [0, 0, 1, 1],
+      wideChildAnchor,
+      childShape([MIN_I32, MIN_I32, MAX_I32, MAX_I32], 'span-inf'),
+    );
+    let tree = nestedGroup([0, 0, 1, 1], wideChildAnchor, leafOverflowAll, leafOverflowSpan);
+    // Wrap through depths 29 down to 2 (28 levels) and depth 1 (client anchor).
+    for (let depth = 29; depth >= 2; depth -= 1) {
+      tree = nestedGroup([0, 0, 1, 1], wideChildAnchor, tree);
+    }
+    tree = nestedGroup([0, 0, 1, 1], wideClientAnchor, tree);
+    const deepDeck = parsePpt(buildPpt({ slides: [{ shapes: [tree] }] }));
+    expect(deepDeck.slides[0]!.length).to.equal(2);
+    for (const shape of deepDeck.slides[0]!) {
+      expect(Number.isFinite(shape.box.x)).to.equal(true);
+      expect(Number.isFinite(shape.box.y)).to.equal(true);
+      expect(Number.isFinite(shape.box.width)).to.equal(true);
+      expect(Number.isFinite(shape.box.height)).to.equal(true);
     }
   });
 });

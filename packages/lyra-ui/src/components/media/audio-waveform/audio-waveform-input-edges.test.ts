@@ -32,6 +32,47 @@ const atTime = (el: LyraAudioWaveform, seconds: number): number => {
 };
 
 describe('<lr-audio-waveform> focus and idle state', () => {
+  it('holds play and toggle until a hydrating first update finishes, and cancels pending play on second toggle', async () => {
+    const url = URL.createObjectURL(wav());
+    const originalPlay = HTMLMediaElement.prototype.play;
+    const playedBy = new Set<HTMLMediaElement>();
+    let playCalls = 0;
+    HTMLMediaElement.prototype.play = function () {
+      playCalls += 1;
+      playedBy.add(this);
+      return Promise.resolve();
+    };
+    try {
+      const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+      const makeHydrating = (): LyraAudioWaveform => {
+        const el = document.createElement('lr-audio-waveform') as LyraAudioWaveform;
+        el.src = url;
+        el.attachShadow({ mode: 'open' });
+        return el;
+      };
+      const playedControl = makeHydrating();
+      const canceled = makeHydrating();
+      const toggledControl = makeHydrating();
+      parent.append(playedControl, canceled, toggledControl);
+
+      const heldPlay = playedControl.play();
+      const canceledPlay = canceled.play();
+      // A second toggle while play is held cancels the pending play instead of starting playback.
+      canceled.toggle();
+      toggledControl.toggle();
+      expect(playCalls, 'play waits for the hydrating first update').to.equal(0);
+
+      await Promise.all([heldPlay, canceledPlay, playedControl.updateComplete, canceled.updateComplete, toggledControl.updateComplete]);
+      await waitUntil(() => playedBy.has(media(playedControl)) && playedBy.has(media(toggledControl)));
+      expect(playedBy.has(media(playedControl)), 'held play() starts after hydration').to.equal(true);
+      expect(playedBy.has(media(toggledControl)), 'held toggle() starts after hydration').to.equal(true);
+      expect(playedBy.has(media(canceled)), 'second toggle() canceled held play').to.equal(false);
+    } finally {
+      HTMLMediaElement.prototype.play = originalPlay;
+      URL.revokeObjectURL(url);
+    }
+  });
+
   it('focuses once rendered when asked right after connecting, and blur() releases it', async () => {
     const parent = await fixture<HTMLElement>(html`<div></div>`);
     const el = document.createElement('lr-audio-waveform') as LyraAudioWaveform;
@@ -229,5 +270,111 @@ describe('<lr-audio-waveform> decode lifetime', () => {
     parent.append(el);
     await waitUntil(() => outcomes.length > 0, 'the returned player never decoded', { timeout: 5000 });
     expect(outcomes).to.deep.equal(['lr-peaks-load']);
+  });
+
+  it('paints a zero-sized visible waveform with minimum 1px DPR bounds and skips redundant non-forced repaints', async () => {
+    const origResizeObserver = window.ResizeObserver;
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    window.ResizeObserver = class extends origResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        super(cb);
+        resizeCallbacks.push(cb);
+      }
+    };
+    const originalClearRect = CanvasRenderingContext2D.prototype.clearRect;
+    let clearCalls = 0;
+    try {
+      const el = await fixture<LyraAudioWaveform>(
+        html`<lr-audio-waveform style="display: block; inline-size: 0px; block-size: 0px" .peaks=${PEAKS}></lr-audio-waveform>`,
+      );
+      const canvas = part<HTMLCanvasElement>(el, 'waveform');
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const expectedWidth = Math.max(1, Math.round(dpr));
+      await el.updateComplete;
+      await waitUntil(() => canvas.width === expectedWidth);
+      const expectedHeight = Math.max(1, Math.round(Math.max(1, canvas.clientHeight) * dpr));
+      expect(canvas.width).to.equal(expectedWidth);
+      expect(canvas.height).to.equal(expectedHeight);
+      expect(resizeCallbacks.length).to.be.greaterThan(0);
+
+      CanvasRenderingContext2D.prototype.clearRect = function (...args: Parameters<typeof originalClearRect>) {
+        clearCalls += 1;
+        return originalClearRect.apply(this, args);
+      };
+      // Deliver a non-forced ResizeObserver notification while peaks and canvas dimensions are unchanged.
+      for (const cb of resizeCallbacks) cb([], {} as ResizeObserver);
+      expect(clearCalls, 'non-forced resize paint with unchanged peaks and canvas size skips repainting').to.equal(0);
+    } finally {
+      window.ResizeObserver = origResizeObserver;
+      CanvasRenderingContext2D.prototype.clearRect = originalClearRect;
+    }
+  });
+
+  it('applies a queued seek directly when an updated src resolves to the existing media URL', async () => {
+    const url = URL.createObjectURL(wav());
+    try {
+      const el = await player(html`<lr-audio-waveform style="inline-size: 400px" .src=${url} .peaks=${PEAKS}></lr-audio-waveform>`);
+      const audio = media(el);
+      const writes: number[] = [];
+      Object.defineProperty(audio, 'currentTime', {
+        configurable: true,
+        get: () => writes.at(-1) ?? 0,
+        set: (value: number) => { writes.push(value); },
+      });
+      el.src = ` ${url} `;
+      el.currentTime = 0.75;
+      await el.updateComplete;
+      expect(writes.includes(0.75)).to.equal(true);
+      expect(el.currentTime).to.equal(0.75);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+
+  it('discards decoded peaks when the source is replaced while AudioContext decoding is in flight', async () => {
+    const proto = BaseAudioContext.prototype;
+    const originalDecode = proto.decodeAudioData;
+    let resolveDecode: ((buffer: AudioBuffer) => void) | undefined;
+    let channelReads = 0;
+    let decodeSettled = false;
+    const fakeBuffer = {
+      length: 4,
+      duration: 1,
+      numberOfChannels: 1,
+      getChannelData: () => {
+        channelReads += 1;
+        return new Float32Array([0.2, 0.8, 0.4, 0.6]);
+      },
+    } as unknown as AudioBuffer;
+    proto.decodeAudioData = function (
+      _data: ArrayBuffer,
+      success?: DecodeSuccessCallback | null,
+    ): Promise<AudioBuffer> {
+      return new Promise<AudioBuffer>((resolve) => {
+        resolveDecode = (buffer) => {
+          success?.(buffer);
+          resolve(buffer);
+          void Promise.resolve().then(() => { decodeSettled = true; });
+        };
+      });
+    } as typeof originalDecode;
+    try {
+      const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform style="inline-size: 400px" decode></lr-audio-waveform>`);
+      let peakEvents = 0;
+      let errorEvents = 0;
+      el.addEventListener('lr-peaks-load', () => { peakEvents += 1; });
+      el.addEventListener('lr-render-error', () => { errorEvents += 1; });
+      el.data = wav();
+      await waitUntil(() => resolveDecode !== undefined, 'decode never started', { timeout: 5000 });
+      el.data = null;
+      await el.updateComplete;
+      resolveDecode!(fakeBuffer);
+      await waitUntil(() => decodeSettled);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await el.updateComplete;
+      expect([peakEvents, errorEvents, channelReads, has(el, 'waveform')]).to.deep.equal([0, 0, 0, false]);
+    } finally {
+      proto.decodeAudioData = originalDecode;
+    }
   });
 });

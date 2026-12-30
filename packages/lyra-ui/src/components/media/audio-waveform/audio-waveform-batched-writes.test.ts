@@ -143,10 +143,19 @@ it('reads a controlled position the same in either order of currentTime and dura
 
 it('keeps a seek of a new clip when its request listener starts playback', async () => {
   const el = await loaded(1);
+  await sendKeys({ press: 'a' });
   el.src = clip(4);
-  el.addEventListener('lr-seek-request', () => { void el.play(); }, { once: true });
+  let playback: Promise<void> | undefined;
+  el.addEventListener('lr-seek-request', () => { playback = el.play(); }, { once: true });
   el.seek(3);
-  expect(near(el.currentTime, 3)).to.equal(true);
-  await waitUntil(() => el.duration > 2 && el.currentTime >= 2.9, 'the new clip starts at 3 s', { timeout: 5000 });
-  el.pause();
+  const requestedTime = el.currentTime;
+  try {
+    expect(playback !== undefined).to.equal(true);
+    // Metadata can arrive before the native play promise settles. Pausing then aborts it.
+    await playback;
+    expect(near(requestedTime, 3)).to.equal(true);
+    await waitUntil(() => el.duration > 2 && el.currentTime >= 2.9, 'the new clip starts at 3 s', { timeout: 5000 });
+  } finally {
+    el.pause();
+  }
 });

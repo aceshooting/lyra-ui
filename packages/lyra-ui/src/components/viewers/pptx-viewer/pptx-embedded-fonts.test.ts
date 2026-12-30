@@ -4,6 +4,7 @@ import { COMPOSITE, eot, fontBlock, pack, TRIANGLE, u16, type Token } from '../.
 import '../../lr-pptx-viewer.js';
 import type { LyraPptxViewer } from '../../lr-pptx-viewer.js';
 import { preparePptxContent } from './pptx-content.js';
+import { replaceParts } from './pptx-archive-writer.js';
 import { EmbeddedFontAdmission } from './pptx-embedded-fonts.js';
 
 const isAdmitted = (font: Uint8Array): boolean => new EmbeddedFontAdmission().admits(font);
@@ -129,5 +130,68 @@ describe('embedded fonts of a presentation', function () {
     } finally {
       EmbeddedFontAdmission.prototype.admits = admits;
     }
+  });
+
+  it('handles MTX version 1 headers, short-encoding prefixes, full glyph/composite flag ranges, and run-length edges', () => {
+    // 1. MTX version 1 header: no leading hasRuns bit; 24-bit block lengths start at bit 0.
+    const shiftLeft1 = (bytes: readonly number[]): number[] =>
+      bytes.map((byte, index) => ((byte << 1) & 0xff) | ((bytes[index + 1] ?? 0) >>> 7));
+    const v1Block = shiftLeft1(pack(plain));
+    const v1Rest = shiftLeft1(pack([0]));
+    const be3 = (value: number): number[] => [(value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff];
+    const v1Font = [1, ...be3(1000), ...be3(10 + v1Block.length), ...be3(10 + v1Block.length + v1Rest.length), ...v1Block, ...v1Rest, ...v1Rest];
+    const v1Bytes = new Uint8Array(82 + 38 + v1Font.length);
+    v1Bytes.set(v1Font, 82 + 38);
+    const v1View = new DataView(v1Bytes.buffer);
+    [v1Bytes.length, v1Font.length, 0x20002, 4].forEach((value, index) => v1View.setUint32(index * 4, value, true));
+    v1View.setUint16(34, 0x504c, true);
+    expect(isAdmitted(v1Bytes), 'MTX v1 font').to.equal(true);
+
+    // 2. Simple glyph covering short() prefixes 253/254/255 and all 4 flag byte-count ranges (<84, 84..119, 120..123, 124..127),
+    //    plus composite glyph exercising scale/2x2 matrix flags (64 and 128).
+    const fullSimple = [
+      ...u16(1),
+      253, 0, 3, // short() === 253 -> u16(3) -> 1 + 3 = 4 points
+      1, 90, 121, 124, // 1 + 2 + 3 + 4 = 10 coordinate bytes
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+      254, 0, // short() === 254 -> 506 + u8
+      255, 0, // short() === 255 -> 253 + u8
+    ];
+    const fullComposite = [
+      ...u16(0xffff, 0, 0, 9, 9),
+      ...u16(0x60), 0, 0, 0, 0, 0, 0, 0, 0, // flags & 32 (more) + flags & 64 (4 extra bytes) -> 2 + 2 + 4 = 8 bytes
+      ...u16(0x80), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // flags & 128 (8 extra bytes) -> 2 + 2 + 8 = 12 bytes
+    ];
+    expect(
+      isAdmitted(eot(pack(fontBlock({ glyphs: 2, data: [...fullSimple, ...fullComposite] })))),
+      'full short prefixes, simple flag forms, and composite matrix flags',
+    ).to.equal(true);
+
+    // 3. Run-length stream ending immediately on the marker byte (source[at++] ?? 0), and a valid
+    //    compressible font payload (plain + trailing zero runs) that passes below EXPANDED_LIMIT (16 MiB)
+    //    and fails only once its unpacked runs cross EXPANDED_LIMIT.
+    const trailingMarker = eot(pack([200, ...plain, 200], { runs: true }));
+    expect(isAdmitted(trailingMarker), 'trailing run marker').to.equal(true);
+    const paddedRunFont = (runBytes: number): Uint8Array => {
+      const tokens: Token[] = [200, ...plain, 200, 255, 0];
+      for (let length = 3; length < runBytes; length *= 2) {
+        tokens.push([1, Math.min(length, runBytes - length)]);
+      }
+      return eot(pack(tokens, { runs: true }));
+    };
+    // 65,000 * 255 + plain.length = 16,575,198 <= 16 MiB passes both expandRuns and table validation.
+    expect(isAdmitted(paddedRunFont(195_000)), 'valid compressible font below expansion limit').to.equal(true);
+    // 66,000 * 255 + plain.length = 16,830,198 > 16 MiB fails only on the expansion limit.
+    expect(isAdmitted(paddedRunFont(198_000)), 'valid compressible font above expansion limit').to.equal(false);
+  });
+
+  it('rejects corrupt archives and oversized replacement entry names in replaceParts()', () => {
+    expect(replaceParts(new Uint8Array([1, 2, 3, 4]).buffer, new Map())).to.equal(null);
+    const validZip = zipSync({ 'a.txt': strToU8('hello') }).slice().buffer;
+    const tooLongName = 'a'.repeat(0x10000);
+    expect(replaceParts(validZip, new Map([['a.txt', { name: tooLongName, bytes: strToU8('x') }]]))).to.equal(null);
+    const updated = replaceParts(validZip, new Map([['a.txt', { name: 'b.txt', bytes: strToU8('world') }]]));
+    expect(updated).to.be.instanceOf(ArrayBuffer);
+    expect(Object.keys(unzipSync(new Uint8Array(updated!)))).to.deep.equal(['b.txt']);
   });
 });

@@ -1,8 +1,16 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { strToU8, zipSync } from 'fflate';
 import '../../lr-spreadsheet-viewer.js';
 import type { LyraSpreadsheetViewer } from '../../lr-spreadsheet-viewer.js';
+import { LyraSpreadsheetViewer as LyraSpreadsheetViewerClass } from './spreadsheet-viewer.class.js';
+import { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../../utilities/scoped-registry.js';
+import { defineLazyChildren } from '../../../internal/lazy-children.js';
 
-type Library = { read: () => unknown; utils: { sheet_to_json: (sheet: Record<string, unknown>) => unknown[][] } };
+type Library = {
+  read: (data?: unknown, opts?: Record<string, unknown>) => unknown;
+  utils: { sheet_to_json: (sheet: Record<string, unknown>) => unknown[][] };
+};
 
 function useLibrary(el: LyraSpreadsheetViewer, library: Library): void {
   (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => Promise.resolve(library);
@@ -25,6 +33,105 @@ function cellTexts(el: LyraSpreadsheetViewer): string[] {
 }
 
 describe('lr-spreadsheet-viewer remediation', () => {
+  it('exits cleanly if superseded while lazy child definitions load on SheetJS and native XLSX paths', async () => {
+    const xlsxBuf = zipSync({
+      '[Content_Types].xml': strToU8('<Types/>'),
+      'xl/workbook.xml': strToU8('<workbook/>'),
+    }).slice().buffer;
+    const origFetch = window.fetch;
+    let markVirtualListEntered!: () => void;
+    const virtualListEntered = new Promise<void>((resolve) => { markVirtualListEntered = resolve; });
+    let releaseVirtualList!: () => void;
+    let virtualListImportDone: Promise<unknown> | undefined;
+
+    let markTabGroupEntered!: () => void;
+    const tabGroupEntered = new Promise<void>((resolve) => { markTabGroupEntered = resolve; });
+    let releaseTabGroup!: () => void;
+    let tabGroupImportDone: Promise<unknown> | undefined;
+
+    defineLazyChildren('spreadsheet-viewer', {
+      'virtual-list': () => {
+        markVirtualListEntered();
+        return new Promise((resolve) => {
+          releaseVirtualList = () => {
+            virtualListImportDone = import('../../lr-virtual-list.js');
+            resolve(virtualListImportDone);
+          };
+        });
+      },
+      'tab-group': () => {
+        markTabGroupEntered();
+        return new Promise((resolve) => {
+          releaseTabGroup = () => {
+            tabGroupImportDone = import('../../lr-tab-group.js');
+            resolve(tabGroupImportDone);
+          };
+        });
+      },
+      tab: () => import('../../lr-tab.js'),
+      'tab-panel': () => import('../../lr-tab-panel.js'),
+    });
+
+    window.fetch = (() => Promise.resolve(new Response(xlsxBuf))) as typeof window.fetch;
+    try {
+      // 1. SheetJS load held while lr-virtual-list definition loads: observe entry, clear src, release, and await completion.
+      const elLib = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`);
+      let libLoads = 0;
+      elLib.addEventListener('lr-load', () => { libLoads += 1; });
+      useLibrary(elLib, {
+        read: (_data, opts) => (opts?.['bookFiles']
+          ? { SheetNames: ['One'], Directory: { workbooks: [] }, files: {} }
+          : { SheetNames: ['One'], Sheets: { One: { '!ref': 'A1:A1' } } }),
+        utils: { sheet_to_json: () => [['Cell']] },
+      });
+      elLib.src = 'https://example.test/lazy-lib.xlsx';
+      await virtualListEntered;
+      elLib.src = '';
+      releaseVirtualList();
+      await virtualListImportDone;
+      await customElements.whenDefined('lr-virtual-list');
+      await elLib.updateComplete;
+      await Promise.resolve();
+      await elLib.updateComplete;
+      expect(libLoads).to.equal(0);
+      expect(elLib.shadowRoot!.querySelector('[part="sheet"]') === null).to.equal(true);
+
+      // 2. Native XLSX 2-sheet load held while lr-tab-group definition loads: observe entry, clear src, release, and await completion.
+      const elNative = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`);
+      let nativeLoads = 0;
+      elNative.addEventListener('lr-load', () => { nativeLoads += 1; });
+      (elNative as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = () => Promise.resolve(null);
+      (elNative as unknown as {
+        loadNativeReader: () => Promise<{ read: () => Promise<Array<{ name: string; rows: unknown[][]; startRow: number; startCol: number }>> }>;
+      }).loadNativeReader = () => Promise.resolve({
+        read: async () => [
+          { name: 'Native1', rows: [['A']], startRow: 0, startCol: 0 },
+          { name: 'Native2', rows: [['B']], startRow: 0, startCol: 0 },
+        ],
+      });
+      elNative.src = 'https://example.test/lazy-native.xlsx';
+      await tabGroupEntered;
+      elNative.src = '';
+      releaseTabGroup();
+      await tabGroupImportDone;
+      await customElements.whenDefined('lr-tab-group');
+      await elNative.updateComplete;
+      await Promise.resolve();
+      await elNative.updateComplete;
+      expect(nativeLoads).to.equal(0);
+      expect(elNative.shadowRoot!.querySelector('[part="sheet"]') === null).to.equal(true);
+      expect(elNative.shadowRoot!.querySelector('[part="tabs"]') === null).to.equal(true);
+    } finally {
+      window.fetch = origFetch;
+      defineLazyChildren('spreadsheet-viewer', {
+        'virtual-list': () => import('../../lr-virtual-list.js'),
+        'tab-group': () => import('../../lr-tab-group.js'),
+        tab: () => import('../../lr-tab.js'),
+        'tab-panel': () => import('../../lr-tab-panel.js'),
+      });
+    }
+  });
+
   it('renders an invalid date as its workbook text or blank instead of failing render and search', async () => {
     const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`);
     useLibrary(el, {
@@ -179,6 +286,182 @@ describe('lr-spreadsheet-viewer remediation', () => {
       expect(malformed.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
     } finally {
       restoreMalformed();
+    }
+  });
+
+  it('ignores non-sheet and already-active tab-show events', async () => {
+    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer
+      .workbook=${{ sheets: [{ name: 'Alpha', rows: [['A'], ['1']] }, { name: 'Beta', rows: [['B'], ['2']] }] }}
+    ></lr-spreadsheet-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="tabs"]') !== null);
+    const tabs = el.shadowRoot!.querySelector<HTMLElement>('[part="tabs"]')!;
+    tabs.dispatchEvent(new CustomEvent('lr-tab-show', { detail: { name: 'other' }, bubbles: true, composed: true }));
+    tabs.dispatchEvent(new CustomEvent('lr-tab-show', { detail: { name: 'sheet-0' }, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="rows"]')?.getAttribute('data-sheet-index')).to.equal('0');
+  });
+
+  it('stops cleanly when a shifted-sheet second SheetJS pass becomes stale mid-read', async () => {
+    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer max-rows="3"></lr-spreadsheet-viewer>`);
+    let readCalls = 0;
+    let staleSheetReads = 0;
+    let loads = 0;
+    el.addEventListener('lr-load', () => { loads += 1; });
+    useLibrary(el, {
+      read: (_data, opts) => {
+        readCalls += 1;
+        if (opts && Array.isArray(opts['sheets'])) {
+          el.src = '';
+          return {
+            SheetNames: ['Shifted'],
+            Sheets: {
+              get Shifted() {
+                staleSheetReads += 1;
+                return { '!ref': 'A3:A5', A3: { t: 's', v: 'Head' } };
+              },
+            },
+          };
+        }
+        return { SheetNames: ['Shifted'], Sheets: { Shifted: { '!ref': 'A3:A4', '!fullref': 'A3:A5' } } };
+      },
+      utils: { sheet_to_json: () => [['Head'], ['Row 1'], ['Row 2']] },
+    });
+    const restore = fetchLegacyXls();
+    try {
+      el.src = 'https://example.test/shifted.xls';
+      await waitUntil(() => readCalls === 2, 'second shifted read did not execute');
+      await el.updateComplete;
+      expect(staleSheetReads).to.equal(0);
+      expect(loads).to.equal(0);
+      expect(el.shadowRoot!.querySelector('[part="sheet"]') === null).to.equal(true);
+
+      // Also verify a non-stale shifted-sheet second read finishes loading cleanly.
+      const elOk = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer max-rows="3"></lr-spreadsheet-viewer>`);
+      useLibrary(elOk, {
+        read: (_data, opts) => (opts && Array.isArray(opts['sheets'])
+          ? { SheetNames: ['Shifted'], Sheets: { Shifted: { '!ref': 'A3:A5', A3: { t: 's', v: 'Head' } } } }
+          : { SheetNames: ['Shifted'], Sheets: { Shifted: { '!ref': 'A3:A4', '!fullref': 'A3:A5' } } }),
+        utils: { sheet_to_json: () => [['Head'], ['Row 1'], ['Row 2']] },
+      });
+      const okLoaded = oneEvent(elOk, 'lr-load');
+      elOk.src = 'https://example.test/shifted-ok.xls';
+      await okLoaded;
+      expect(elOk.shadowRoot!.querySelector('[part="sheet"]') !== null).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it('aborts an OOXML package load when cleared while xlsx-sheet-guard resolves', async () => {
+    const minimalXlsx = zipSync({
+      '[Content_Types].xml': strToU8('<Types/>'),
+      'xl/workbook.xml': strToU8('<workbook/>'),
+    }).slice().buffer;
+    const origFetch = window.fetch;
+    const origSchedulerDesc = Object.getOwnPropertyDescriptor(window, 'scheduler');
+    let markYieldEntered!: () => void;
+    const yieldEntered = new Promise<void>((resolve) => { markYieldEntered = resolve; });
+    let releaseYield!: () => void;
+    const yieldHold = new Promise<void>((resolve) => { releaseYield = resolve; });
+    let yieldCalls = 0;
+
+    Object.defineProperty(window, 'scheduler', {
+      configurable: true,
+      writable: true,
+      value: {
+        yield: () => {
+          yieldCalls += 1;
+          if (yieldCalls === 1) {
+            markYieldEntered();
+            return yieldHold;
+          }
+          return Promise.resolve();
+        },
+      },
+    });
+    window.fetch = (() => Promise.resolve(new Response(minimalXlsx))) as typeof window.fetch;
+    try {
+      const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`);
+      let readCount = 0;
+      let loads = 0;
+      el.addEventListener('lr-load', () => { loads += 1; });
+      useLibrary(el, {
+        read: () => {
+          readCount += 1;
+          return { SheetNames: ['S'], Sheets: { S: { '!ref': 'A1:A1' } } };
+        },
+        utils: { sheet_to_json: () => [['x']] },
+      });
+
+      el.src = 'https://example.test/package.xlsx';
+      await yieldEntered;
+      // Release yieldViewerTask so readDocument advances into `await import('./xlsx-sheet-guard.js')`,
+      // then clear src right before that dynamic import resolves.
+      const clearAfterImportStart = yieldHold.then(() => Promise.resolve()).then(() => { el.src = ''; });
+      releaseYield();
+      await clearAfterImportStart;
+      await import('./xlsx-sheet-guard.js');
+      await Promise.resolve();
+      await Promise.resolve();
+      await el.updateComplete;
+      expect(yieldCalls).to.equal(1);
+      expect(el.src).to.equal('');
+      expect(readCount).to.equal(0);
+      expect(loads).to.equal(0);
+    } finally {
+      window.fetch = origFetch;
+      if (origSchedulerDesc) Object.defineProperty(window, 'scheduler', origSchedulerDesc);
+      else delete (window as { scheduler?: unknown }).scheduler;
+    }
+  });
+
+  it('reports missing child definitions inside a scoped registry for single-sheet and multi-sheet workbooks', async function () {
+    if (!supportsScopedRegistries()) this.skip();
+    const xlsxBuf = zipSync({
+      '[Content_Types].xml': strToU8('<Types/>'),
+      'xl/workbook.xml': strToU8('<workbook/>'),
+    }).slice().buffer;
+    const origFetch = window.fetch;
+    window.fetch = (() => Promise.resolve(new Response(xlsxBuf))) as typeof window.fetch;
+    const created: HTMLElement[] = [];
+    try {
+      // 1. Single-sheet load in scope missing lr-virtual-list (L728: missingVirtualList=true, missingTabs=false).
+      const scopeSingle = createScopedRegistry({ 'lr-spreadsheet-viewer': LyraSpreadsheetViewerClass });
+      const elSingle = scopeSingle.createElement('lr-spreadsheet-viewer') as unknown as LyraSpreadsheetViewer;
+      created.push(elSingle);
+      useLibrary(elSingle, {
+        read: (_data, opts) => (opts?.['bookFiles']
+          ? { SheetNames: ['One'], Directory: { workbooks: [] }, files: {} }
+          : { SheetNames: ['One'], Sheets: { One: { '!ref': 'A1:A1' } } }),
+        utils: { sheet_to_json: () => [['Cell']] },
+      });
+      document.body.append(elSingle);
+      const err1 = oneEvent(elSingle, 'lr-render-error');
+      elSingle.src = 'https://example.test/scope-one.xlsx';
+      const detail1 = (await err1).detail as { error: Error };
+      expect(detail1.error.message).to.include('lr-virtual-list');
+
+      // 2. Multi-sheet load in scope with lr-virtual-list but missing lr-tab-group/lr-tab/lr-tab-panel (L728).
+      const scopeMulti = createScopedRegistry({
+        'lr-spreadsheet-viewer': LyraSpreadsheetViewerClass,
+        'lr-virtual-list': LyraVirtualList,
+      });
+      const elMulti = scopeMulti.createElement('lr-spreadsheet-viewer') as unknown as LyraSpreadsheetViewer;
+      created.push(elMulti);
+      useLibrary(elMulti, {
+        read: (_data, opts) => (opts?.['bookFiles']
+          ? { SheetNames: ['One', 'Two'], Directory: { workbooks: [] }, files: {} }
+          : { SheetNames: ['One', 'Two'], Sheets: { One: { '!ref': 'A1:A1' }, Two: { '!ref': 'A1:A1' } } }),
+        utils: { sheet_to_json: () => [['Cell']] },
+      });
+      document.body.append(elMulti);
+      const err2 = oneEvent(elMulti, 'lr-render-error');
+      elMulti.src = 'https://example.test/scope-two.xlsx';
+      const detail2 = (await err2).detail as { error: Error };
+      expect(detail2.error.message).to.include('lr-tab-group');
+    } finally {
+      for (const node of created) node.remove();
+      window.fetch = origFetch;
     }
   });
 });
