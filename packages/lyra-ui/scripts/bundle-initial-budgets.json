@@ -23,9 +23,9 @@
     "dist/autoloader-cdn.js": 17.5625,
     "dist/autoloader.js": 17.4375,
     "dist/locale-loader.js": 1.3125,
-    "dist/utilities/lyra-element.js": 22.8125,
+    "dist/utilities/lyra-element.js": 21.125,
     "dist/utilities/scoped-registry-loader.js": 15.125,
-    "kit/button": 40.5,
+    "kit/button": 38.6875,
     "kit/small-form": 108.25
   },
   "$marginalGzipKb": {
