@@ -49,6 +49,6 @@ for (const [label, mutate] of [
 ]) {
   test(`refuses ${label}`, context => {
     const root = scratchRepo(context, mutate);
-    assert.throws(() => checkCdnPackage(root));
+    assert.throws(() => checkCdnPackage(root), { name: 'AssertionError' });
   });
 }

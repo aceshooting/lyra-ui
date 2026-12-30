@@ -1034,7 +1034,8 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   private applyComputedName(): void {
     this.writingComputedName = true;
     try {
-      syncOwnedAriaLabel(this, this.slottedLabel, this.ownedName, this.hasAttribute('aria-labelledby'));
+      // A covered row has no role, so it needs no computed name either.
+      syncOwnedAriaLabel(this, this.slottedLabel, this.ownedName, this.hasAttribute('aria-labelledby') || this.hasAttribute(DRILLED));
     } finally {
       this.writingComputedName = false;
     }

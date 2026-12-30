@@ -31,6 +31,7 @@ import {
   formControlSupportingState,
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
+import { createInputMemo } from '../../../internal/input-memo.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   acquireNativeControlDescription,
@@ -296,6 +297,10 @@ export class LyraTransferList extends FormAssociated(
   };
 
   private _catalog: TransferCatalog = EMPTY_TRANSFER_CATALOG;
+  /** Every scroll, click and key press asks for the panes again, mostly with nothing changed. */
+  private readonly partition = createInputMemo(partitionTransferItems);
+  private readonly filterAvailable = createInputMemo(filterTransferItems);
+  private readonly filterSelected = createInputMemo(filterTransferItems);
   private _readonly = false;
   private showCountsWritten = false;
   private _virtualRowHeight = VIRTUAL_ROW_HEIGHT;
@@ -714,13 +719,13 @@ export class LyraTransferList extends FormAssociated(
     readonly visibleAvailable: readonly NormalizedTransferItem[];
     readonly visibleSelected: readonly NormalizedTransferItem[];
   } {
-    const { available, selected } = partitionTransferItems(this._catalog, this.value);
+    const { available, selected } = this.partition(this._catalog, this.value);
     const locale = this.effectiveLocale;
     return {
       available,
       selected,
-      visibleAvailable: filterTransferItems(available, this._availableQuery, locale),
-      visibleSelected: filterTransferItems(selected, this._selectedQuery, locale),
+      visibleAvailable: this.filterAvailable(available, this._availableQuery, locale),
+      visibleSelected: this.filterSelected(selected, this._selectedQuery, locale),
     };
   }
 

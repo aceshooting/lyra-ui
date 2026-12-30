@@ -26,15 +26,14 @@ export const styles = css`
     --_lr-timeline-item-rail-gap-inline: initial;
     --_lr-timeline-item-max-inline-size: initial;
     --_lr-timeline-item-content-align: initial;
-    --_lr-timeline-item-track-justify: initial;
-    --_lr-timeline-item-rail-position: initial;
+    --_lr-timeline-item-track-display: initial;
+    --_lr-timeline-item-rail-align: initial;
     --_lr-timeline-item-rail-inline: initial;
     --_lr-timeline-item-rail-block: initial;
     --_lr-timeline-item-rail-bg: initial;
     --_lr-timeline-item-rail-halves: initial;
     --_lr-timeline-item-rail-visibility: initial;
     --_lr-timeline-item-rail-visibility-center: initial;
-    --_lr-timeline-item-track-pad: initial;
     --_lr-timeline-item-base-display: initial;
     --_lr-timeline-item-track-col: initial;
     --_lr-timeline-item-cv: initial;
@@ -80,15 +79,14 @@ export const styles = css`
   /* marker-alignment="center": the marker centers on the item's full height and the rail halves
      run above and below it as one line. */
   :host([marker-alignment='center']:not([orientation='horizontal'], [data-effective-orientation='horizontal'])) [part~='base'] {
-    --_lr-timeline-item-track-justify: center;
-    --_lr-timeline-item-rail-position: absolute;
+    --_lr-timeline-item-track-display: grid;
+    --_lr-timeline-item-rail-align: stretch;
     --_lr-timeline-item-rail-inline: 100%;
     --_lr-timeline-item-rail-block: auto;
     --_lr-timeline-item-rail-gap-block: 0;
     --_lr-timeline-item-rail-bg: transparent;
     --_lr-timeline-item-rail-halves: '';
     --_lr-timeline-item-rail-visibility-center: visible;
-    --_lr-timeline-item-track-pad: var(--_lr-timeline-item-gap-block-end);
   }
 
   /* marker-placement="alternate": three equal columns, rail in the middle, content on alternating

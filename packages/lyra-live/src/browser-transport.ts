@@ -137,6 +137,17 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   let revision = 0;
   /** Why a provider's models could not be listed the last time. */
   const listErrors = new Map<string, LiveErrorCode>();
+  /** Models that refused Anthropic titles per preset and base URL; cleared when config reloads (for example after a key change). */
+  const refusedTitles = new Map<string, Set<string>>();
+  const refusedFor = (preset: LiveProviderPreset): Set<string> => {
+    const slot = `${preset.id}\0${preset.baseUrl}`;
+    let models = refusedTitles.get(slot);
+    if (!models) {
+      models = new Set<string>();
+      refusedTitles.set(slot, models);
+    }
+    return models;
+  };
   /** The latest append; the next one waits for it, since the reader may ask again before it ends. */
   let appending: Promise<unknown> = Promise.resolve();
 
@@ -159,14 +170,19 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   const connect = async (preset: LiveProviderPreset): Promise<LiveConnector | LiveErrorCode> => {
     const apiKey = o.keys.get(preset.id);
     if (!apiKey && !preset.selfHosted) return 'provider-auth';
-    const { createConnector } = await import('./providers.js');
+    const common = { browser: true, ...(apiKey ? { apiKey } : {}), ...(o.fetch ? { fetch: o.fetch } : {}) };
+    let create: () => LiveConnector;
+    if (preset.kind === 'anthropic') {
+      // Taken before the import: a reload of the config meanwhile starts a new memory.
+      const refused = refusedFor(preset);
+      const { createAnthropicConnectorWithRefusedTitles } = await import('./anthropic.js');
+      create = () => createAnthropicConnectorWithRefusedTitles({ apiKey: apiKey!, version: o.anthropicVersion!, baseUrl: preset.baseUrl, ...common }, refused);
+    } else {
+      const { createConnector } = await import('./providers.js');
+      create = () => createConnector(preset, common);
+    }
     try {
-      return createConnector(preset, {
-        ...(apiKey ? { apiKey } : {}),
-        ...(o.anthropicVersion ? { anthropicVersion: o.anthropicVersion } : {}),
-        browser: true,
-        ...(o.fetch ? { fetch: o.fetch } : {}),
-      });
+      return create();
     } catch {
       // A missing base URL or anthropic-version: host configuration, not something the user can fix.
       return 'request';
@@ -210,6 +226,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   return {
     mode: 'browser',
     async config(signal: AbortSignal, provider?: string): Promise<LiveTransportConfig> {
+      refusedTitles.clear();
       const selected = provider ?? presets[0];
       const providers = (await Promise.all(presets.map(id => describe(id, signal, selected)))).filter((p): p is LiveProviderConfig => p !== undefined);
       return { protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'client', history: o.history !== undefined, ...(providers[0] ? { defaultProvider: providers[0].id } : {}), providers, limits: { maxContextBytes: MAX_CONTEXT_BYTES } };

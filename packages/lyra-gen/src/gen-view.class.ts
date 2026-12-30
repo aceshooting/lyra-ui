@@ -20,7 +20,7 @@ import type { LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
 import { LiveValues } from './live-values.js';
 import { QueryRuns, type LyraGenQueryProvider, type LyraGenQueryRequest } from './query-runs.js';
-import { memberOf, placeChildren, type RenderedNode } from './rendered-node.js';
+import { assignProperties, memberOf, placeChildren, syncNodeText, type RenderedNode } from './rendered-node.js';
 import {
   admitViewTransition,
   repeatsCommitted,
@@ -861,7 +861,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
               this.#committedInputs = inputs;
               if (!this.#host.acceptedPreview) {
                 this.#reportRefusedValues(accepted.root);
-                if (step.value.cut) this.#reportCutRepeat(accepted, step.value.cut);
+                const reportedCut = step.value.cut ?? step.value.hiddenCut;
+                if (reportedCut) this.#reportCutRepeat(accepted, reportedCut);
               }
               if (!current()) return;
               this.#checkReadiness();
@@ -910,6 +911,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return {
       generation: this.#host.generation,
       accepted: this.#host.accepted!,
+      preview: this.#host.acceptedPreview,
       catalog: this.#host.acceptedCatalog!,
       locale: this.effectiveLocale,
       limits: this.limits,
@@ -933,7 +935,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const capturedFocus = captureSurfaceFocus(this.shadowRoot, surface);
     const prepareCtx = this.#prepareContext();
     for (const prepared of plan.commits) {
-      applyPreparedNode(prepareCtx, prepared);
+      if (prepared.reused) {
+        prepared.record.node = prepared.next.node;
+        assignProperties(prepared.record);
+        syncNodeText(prepared.record);
+      } else applyPreparedNode(prepareCtx, prepared);
       if (prepared.record.ready && prepared.record.node.type !== LYRA_GEN_ISOLATED_TYPE) {
         const toolbar = this.editable && !this.#host.acceptedPreview ? this.#editController?.toolbarFor(prepared.record.node.id) : undefined;
         placeChildren(prepared.record.childMount ?? prepared.record.element, [

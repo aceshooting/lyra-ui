@@ -191,3 +191,21 @@ describe('radios joining before the first render', () => {
     expect([owner.validationMessage, failed.validity.valid]).to.deep.equal(['Not available', true]);
   });
 });
+
+it('a radio that leaves a named slot before the first render joins at once, and leaves the same way', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  host.innerHTML = '<lr-radio-group label="Plan" name="plan" required><lr-radio slot="hint" value="a">A</lr-radio></lr-radio-group>';
+  const owner = host.querySelector('lr-radio-group')!;
+  const [item] = radiosOf(owner);
+  const state = (): unknown[] => [item!.effectiveName, item!.effectiveRequired, holdsStop(item!)];
+  item!.removeAttribute('slot');
+  expect(state()).to.deep.equal(['plan', true, true]);
+  item!.checked = true;
+  expect(owner.value).to.equal('a');
+  item!.slot = 'hint';
+  expect([owner.value, item!.effectiveRequired]).to.deep.equal(['', false]);
+  item!.slot = '';
+  expect(owner.value).to.equal('a');
+  await settled(owner);
+  expect(stops(owner)).to.deep.equal(['a']);
+});

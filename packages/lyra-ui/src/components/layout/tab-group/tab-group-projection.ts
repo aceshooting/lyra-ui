@@ -95,6 +95,27 @@ export interface TabGroupProjectionHost extends HTMLElement {
   active: string;
 }
 
+/** The attributes of a tab, its label content or a panel that the strip depends on. */
+const PROJECTION_ATTRIBUTES = [
+  'alt',
+  'aria-hidden',
+  'aria-label',
+  'aria-labelledby',
+  'class',
+  'closable',
+  'disabled',
+  'hidden',
+  'href',
+  'inert',
+  'id',
+  'label',
+  'name',
+  'open',
+  'panel',
+  'slot',
+  'style',
+];
+
 export interface TabGroupProjectionDeps {
   readonly tabs: () => TabDef[];
   readonly setTabs: (next: TabDef[]) => void;
@@ -152,6 +173,9 @@ export class TabGroupProjectionController {
     });
     this.projectedSourceObserver = new OwnedMutationObserver(host, () => this.deps.onSyncTabs());
     this.mutationObserver = new OwnedMutationObserver(host, (records) => {
+      if (records.some((record) => record.type === 'childList' && record.target === this.host)) {
+        this.observeHost();
+      }
       if (
         this.deps.overflow() === 'drawer' &&
         records.some(
@@ -220,32 +244,21 @@ export class TabGroupProjectionController {
     return this._projectionPending;
   }
 
+  /** Follows the tabs in depth, for their labels and badges, but a panel only by its own attributes:
+   *  the content of a panel changes often and never changes the strip. */
   observeHost(): void {
-    this.mutationObserver.observe(this.host, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      characterData: true,
-      attributeFilter: [
-        'alt',
-        'aria-hidden',
-        'aria-label',
-        'aria-labelledby',
-        'class',
-        'closable',
-        'disabled',
-        'hidden',
-        'href',
-        'inert',
-        'id',
-        'label',
-        'name',
-        'open',
-        'panel',
-        'slot',
-        'style',
-      ],
-    });
+    this.mutationObserver.clear();
+    this.mutationObserver.observe(this.host, { childList: true, attributeFilter: PROJECTION_ATTRIBUTES });
+    for (const child of Array.from(this.host.children)) {
+      const deep = localNameOf(child) === tag('tab');
+      this.mutationObserver.observe(child, {
+        childList: deep,
+        subtree: deep,
+        characterData: deep,
+        attributes: true,
+        attributeFilter: PROJECTION_ATTRIBUTES,
+      });
+    }
   }
 
   onDisconnected(): void {
@@ -596,7 +609,7 @@ export class TabGroupProjectionController {
     if (labelledBy) for (const id of asciiWhitespaceTokens(labelledBy)) this.labelIds.add(id);
     const references = resolveIdReferencesIn(tab.getRootNode(), labelledBy);
     for (const reference of references) this.labelTargets.add(reference);
-    const referenced = this.readLabelText(references, { referencedRoots: true }).trim();
+    const referenced = references.length ? this.readLabelText(references, { referencedRoots: true }).trim() : '';
     const explicit = tab.getAttribute('aria-label')?.trim();
     if (referenced) return referenced;
     if (explicit) return explicit;

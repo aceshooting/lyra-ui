@@ -377,7 +377,26 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  menu was focused at all, so a background change never pulls focus into an untouched menu. */
   private focusedItem: LyraMenuItem | null = null;
   /** Whether focus is anywhere in this submenu. A removed level can no longer ask the document. */
-  private holdsFocus = false;
+  private get holdsFocus(): boolean {
+    return this.focusHeldIn !== undefined;
+  }
+  private set holdsFocus(held: boolean) {
+    const doc = held ? this.ownerDocument : undefined;
+    if (doc === this.focusHeldIn) return;
+    for (const type of ['focusin', 'pointerdown']) {
+      this.focusHeldIn?.removeEventListener(type, this.onFocusElsewhere, true);
+      doc?.addEventListener(type, this.onFocusElsewhere, true);
+    }
+    this.focusHeldIn = doc;
+  }
+  private focusHeldIn: Document | undefined;
+  /** Removing the focused element is no focus change that this menu hears of. The focus stays its own
+   *  until something else takes it or the page is pressed. The page element itself takes none. */
+  private readonly onFocusElsewhere = (event: Event): void => {
+    const focused = this.focusedElement();
+    if (event.composedPath().includes(this) || composedContains(this, focused)) return;
+    if (event.type === 'pointerdown' || !isFocusLost(focused, this.ownerDocument)) this.holdsFocus = false;
+  };
   private readonly listId = nextId('menu-list');
   private readonly owningMenu: MenuItemOwner = {
     // Items register only once the rendered default slot assigns them.
@@ -1049,7 +1068,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private heldFocus(item: LyraMenuItem, focused: Element | null): boolean {
     if (focused === item || composedContains(item, focused)) return true;
     return (
-      (focused === null || focused === this.ownerDocument.body) &&
+      isFocusLost(focused, this.ownerDocument) &&
       this.focusedItem === item
     );
   }
@@ -1176,7 +1195,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     // The slot settles first: the row may only have moved.
     queueMicrotask(() => {
       const focused = this.focusedElement();
-      if (!this.interactionOpen || (focused && focused !== this.ownerDocument.body)) return;
+      if (!this.interactionOpen || !isFocusLost(focused, this.ownerDocument)) return;
       // A dropdown that closed meanwhile keeps its rows only until its next update.
       if (rootMenu(this)?.dropdownOwner?.open === false) return;
       const item = this.nearestNavigable(order, index) ?? this.nearestNavigable(this.items, index);

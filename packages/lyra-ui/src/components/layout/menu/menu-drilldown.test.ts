@@ -101,7 +101,7 @@ describe('lr-menu submenu-layout="drilldown"', () => {
       await Promise.all(surfaceElement.getAnimations().map((animation) => animation.finished));
       await expect(menu).to.be.accessible();
       const covered = one(root, id);
-      expect(['role', 'aria-expanded', 'aria-haspopup', 'tabindex'].filter((name) => covered.hasAttribute(name)), 'only the open level is exposed').to.deep.equal([]);
+      expect(['role', 'aria-label', 'aria-expanded', 'aria-haspopup', 'tabindex'].filter((name) => covered.hasAttribute(name)), 'only the open level is exposed').to.deep.equal([]);
       expect(menu.shadowRoot!.querySelector('[part="list"]')!.hasAttribute('role')).to.equal(false);
       const [panel, surface] = [menu, surfaceElement]
         .map((element) => element.getBoundingClientRect());
@@ -291,6 +291,7 @@ describe('lr-menu submenu-layout="drilldown"', () => {
       const root = await mount(`<span id="name">Share this page</span>${MENU(DRILL).replace('id="share"', `id="share" ${attributes}`)}`);
       await one(root, 'share').openSubmenu('first');
       expect(back(one<LyraMenu>(root, 'level1'))!.getAttribute('aria-label')).to.equal(expected);
+      await expect(one(root, 'root')).to.be.accessible();
     });
   }
 

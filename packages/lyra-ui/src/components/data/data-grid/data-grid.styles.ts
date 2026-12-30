@@ -469,6 +469,11 @@ export const styles = css`
     display: contents;
   }
 
+  /* The browser's margin would make a row with a selection control taller than one without. */
+  [aria-labelledby^="select-row-label"] {
+    margin-block: 0;
+  }
+
   /* Formatter and row-detail content renders inside this shadow root, where page styles and
      ::part() cannot reach a nested anchor. :where() keeps the nested selector low-specificity so
      a formatter's inline colour still wins. */

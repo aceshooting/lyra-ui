@@ -498,7 +498,6 @@ export class ComboboxLifecycleController {
     this.host.open = false;
     this.state.listboxHidden = true;
     this.state.listboxRendered = false;
-    this.state.listboxPositioned = false;
     this.listbox.cancelTransition();
   }
 
@@ -665,7 +664,7 @@ export class ComboboxLifecycleController {
       this.listbox.restoreFocus = true;
     }
     if (
-      (changed.has('topLayer') || changed.has('sync')) &&
+      (changed.has('topLayer') || changed.has('sync') || this.listbox.placementFailed) &&
       (!changed.has('open') || this.openVetoed) &&
       this.host.open &&
       this.host.isConnected
@@ -787,8 +786,6 @@ export class ComboboxLifecycleController {
         return;
       }
     }
-    const closeAfterPositioningFailure = !this.host.open && this.listbox.placementFailed;
-    this.listbox.placementFailed = false;
     if (!changed.has('open') || this.isFirstUpdate) return;
     const opening = this.host.open;
     if (changed.get('open') === opening) {
@@ -803,7 +800,7 @@ export class ComboboxLifecycleController {
       if (!opening) emitPopupEvent(this.host, 'lr-hide', false);
       return;
     }
-    if (closeAfterPositioningFailure) {
+    if (!opening && this.listbox.placementFailed) {
       emitPopupEvent(this.host, 'lr-hide', false);
       return;
     }

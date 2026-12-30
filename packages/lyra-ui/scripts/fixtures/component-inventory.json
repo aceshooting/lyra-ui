@@ -158015,6 +158015,16 @@
             "default": "start"
           },
           {
+            "name": "toolbar-overflow",
+            "property": "toolbarOverflow",
+            "type": "ChatComposerToolbarOverflow",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "wrap"
+          },
+          {
             "name": "toolbar-placement",
             "property": "toolbarPlacement",
             "type": "ChatComposerToolbarPlacement",
@@ -158473,6 +158483,16 @@
             "default": "start"
           },
           {
+            "name": "toolbarOverflow",
+            "attribute": "toolbar-overflow",
+            "type": "ChatComposerToolbarOverflow",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "wrap"
+          },
+          {
             "name": "toolbarPlacement",
             "attribute": "toolbar-placement",
             "type": "ChatComposerToolbarPlacement",
@@ -158565,6 +158585,10 @@
           },
           {
             "name": "toolbar",
+            "deprecated": null
+          },
+          {
+            "name": "toolbar-overflow",
             "deprecated": null
           }
         ],

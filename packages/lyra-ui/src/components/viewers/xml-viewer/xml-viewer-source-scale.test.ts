@@ -252,6 +252,22 @@ it('resolves canonical element and exact attribute anchors and paints only their
   expect(await el.scrollToAnchor({ kind: 'node-path', path: [] })).to.equal(true);
 });
 
+it('reports the highlights admitted for a tree source and clears the notice at the limit', async () => {
+  const { provider } = canonicalSource();
+  const highlights = Array.from({ length: 105 }, (_, index) => ({
+    id: String(index), anchor: { kind: 'node-path' as const, path: [0] },
+  }));
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer lang="en-US" .treeSource=${provider}
+    .highlights=${highlights}></lr-xml-viewer>`);
+  await ready(el);
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="highlight-action"]').length === 100, 'the source row has 100 actions');
+  const notice = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+  expect(notice()).to.equal('Showing 100 of 105 highlights.');
+  el.highlights = highlights.slice(0, 100);
+  await el.updateComplete;
+  expect(notice()).to.equal(undefined);
+});
+
 it('counts a repeated source highlight once and keeps its first canonical path', async () => {
   const { provider } = canonicalSource();
   const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .treeSource=${provider}

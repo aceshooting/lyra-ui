@@ -35,10 +35,10 @@ it('reuses caret mirror nodes for 100 measurements of a 5,000-character anchor',
  const anchor=await fixture<HTMLTextAreaElement>(html`<textarea style="width:300px;height:100px"></textarea>`);
  anchor.value='x'.repeat(5000);anchor.setSelectionRange(5000,5000);
  const el=await fixture<LyraMentionPopover>(html`<lr-mention-popover .anchor=${anchor}></lr-mention-popover>`);
- const seam=el as unknown as {resolveAnchorElement():unknown};seam.resolveAnchorElement();
+ const seam=el as unknown as {resolveAnchorElement():Element};seam.resolveAnchorElement().getBoundingClientRect();
  const original=document.createElement;let allocations=0;
  document.createElement=function(...args:Parameters<typeof original>){allocations++;return original.apply(this,args);};
- try {for(let i=0;i<100;i++)seam.resolveAnchorElement();recordScaleMeasurement('lr-mention-popover','caret@5000',{allocations});expect(allocations).to.equal(0);}
+ try {for(let i=0;i<100;i++){anchor.setSelectionRange(i,i);seam.resolveAnchorElement().getBoundingClientRect();}recordScaleMeasurement('lr-mention-popover','caret@5000',{allocations});expect(allocations).to.equal(0);}
  finally {document.createElement=original;}
 });
 it('selects a candidate using its cached source position', async () => {

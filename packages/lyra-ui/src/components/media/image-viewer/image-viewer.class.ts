@@ -481,11 +481,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   /** Suppresses initial-mount change events for declarative attribute values. */
   private connectionEventBaselinePending = true;
 
+  protected override anchorSource(): unknown { return this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
-    // Replacing the image retires navigation that was requested against the previous one, so a
-    // retry cannot land its region on the new picture. A request made after the replacement was
-    // assigned (including a declarative anchor applied by the inherited hook below) survives.
-    if (changed.has('src') && changed.get('src')) this.cancelFormerAnchor();
     this.declarativeAnchorUpdate = true;
     try { super.willUpdate(changed); } finally { this.declarativeAnchorUpdate = false; }
     // The embedded frame bounds its own scale silently, so keep this property and its reflected

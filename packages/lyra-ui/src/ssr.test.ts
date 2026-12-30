@@ -355,6 +355,32 @@ describe('diagnoseLyraHydration', () => {
     expect(divider.shadowRoot?.textContent).to.equal('Served');
   });
 
+  it('reports an unavailable first update for an un-upgraded detached Declarative Shadow DOM host', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const iframeDoc = iframe.contentDocument!;
+      const iframeWin = iframe.contentWindow! as Window & typeof globalThis;
+      const container = iframeDoc.createElement('div');
+      if (typeof container.setHTMLUnsafe === 'function') {
+        container.setHTMLUnsafe('<lr-badge><template shadowrootmode="open">Served DSD</template></lr-badge>');
+      } else {
+        container.innerHTML = '<lr-badge></lr-badge>';
+        container.firstElementChild!.attachShadow({ mode: 'open' }).textContent = 'Served DSD';
+      }
+      const host = container.firstElementChild!;
+      iframeWin.customElements.define('lr-badge', class extends iframeWin.HTMLElement {});
+      expect(host instanceof iframeWin.customElements.get('lr-badge')!).to.equal(false);
+      expect(host.shadowRoot?.textContent).to.equal('Served DSD');
+      const [diagnostic] = await diagnoseLyraHydration(container);
+      expect(diagnostic?.tag).to.equal('lr-badge');
+      expect(diagnostic?.status).to.equal('update-failed');
+      expect((diagnostic?.error as DOMException).name).to.equal('InvalidStateError');
+    } finally {
+      iframe.remove();
+    }
+  });
+
   it('keeps a globally created host registered in an empty scope', async () => {
     const { container, cleanup } = withContainer();
     try {
@@ -567,6 +593,29 @@ describe('diagnoseLyraHydration', () => {
       expect((diagnostics[0]?.error as Error).message).to.equal('synthetic callout synchronous failure');
     } finally {
       cleanup();
+    }
+  });
+
+  it('does not read a rejecting updateComplete on a detached host whose first update is blocked', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (event: PromiseRejectionEvent): void => {
+      event.preventDefault();
+      unhandled.push(event.reason);
+    };
+    window.addEventListener('unhandledrejection', onUnhandled);
+    try {
+      const detached = document.createElement('lr-card') as HTMLElement & { hasUpdated?: boolean };
+      detached.hasUpdated = false;
+      const diagnostics = await diagnoseLyraHydration(detached);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(diagnostics.length).to.equal(1);
+      expect(diagnostics[0]?.tag).to.equal('lr-card');
+      expect(diagnostics[0]?.status).to.equal('update-failed');
+      expect(diagnostics[0]?.error).to.be.instanceOf(DOMException);
+      expect((diagnostics[0]?.error as DOMException).name).to.equal('InvalidStateError');
+      expect(unhandled).to.deep.equal([]);
+    } finally {
+      window.removeEventListener('unhandledrejection', onUnhandled);
     }
   });
 

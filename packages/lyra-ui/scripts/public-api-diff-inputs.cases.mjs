@@ -36,6 +36,23 @@ test('a new required member is breaking exactly where the application creates th
     ['export declare class Sample { readonly item: Item; private hidden: Item; }', 'minor'],
     ['export declare function watch(listener: (item: Item) => void): void;', 'minor'],
     ['export declare function handle(event: CustomEvent<Item>): void;', 'minor'],
+    ['export declare function emit(detail: CustomEvent<Item>["detail"]): void;', 'major'],
+    ['export type SampleEvent = CustomEvent<Item>; export declare function emit(detail: SampleEvent["detail"]): void;', 'major'],
+    ['export declare function emit(inner: CustomEvent<{ item: Item }>["detail"]["item"]): void;', 'major'],
+    ['export declare function readEventType(type: CustomEvent<Item>["type"]): void;', 'minor'],
+    ['export interface Listener<T> { onItem(item: T): void; } export declare function attach(l: Listener<Item>): void;', 'minor'],
+    ['export interface Listener<T> { onItem(fn: (item: T) => void): void; } export declare function attach(l: Listener<Item>): void;', 'major'],
+    ['export interface Action<T> { send(item: T): void; } export declare function create(): Action<Item>;', 'major'],
+    ['export interface Box<T> { item: T; } export declare function read(): Box<Item>;', 'minor'],
+    ['export interface Box<T> { item: T; } export declare function write(box: Box<Item>): void;', 'major'],
+    ['interface Box<T> { value: T; } type Wrap<T> = Box<T>; export declare function put(x: Wrap<string>, y: Wrap<Item>): void;', 'major'],
+    ['export interface Node<T> { value: T; next?: Node<T>; } export declare function put(node: Node<Item>): void;', 'major'],
+    ['export interface Loop<T> { value: T; next?: Loop<T[]>; } export declare function put(loop: Loop<Item>): void;', 'major'],
+    ['export declare class Options<T> { readonly item: T; } export declare function put(x: Options<Item>): void;', 'major'],
+    ['export declare class Base<T> { readonly item: T; } export declare class Sub<T> extends Base<T> {} export declare function put(x: Sub<Item>): void;', 'major'],
+    ['export declare class StaticOnly<T> { static readonly item: T; readonly label: string; } export declare function put(x: StaticOnly<Item>): void;', 'minor'],
+    ['export declare class Store<T> { item: T; } export declare function getStore(): Store<Item>;', 'major'],
+    ['export declare class Reader<T> { readonly item: T; } export declare function getReader(): Reader<Item>;', 'minor'],
     ['export declare function patch(item: Partial<Item>): void;', 'minor'],
     ['export declare function read(name: keyof Item, value: Item["a"]): void;', 'minor'],
   ]) assert.equal(requiredMember(`${item} ${use}`), bump, use);
@@ -111,6 +128,18 @@ test('a new condition that holds conditions of its own does not pass as an addit
   assert.equal(minimumRequiredBump(diffPublicApi(before, after)), 'major');
 });
 
+test('adding a condition to a single-key route checks compatibility and never treats declarations as runtime targets', () => {
+  const source = 'export declare class Sample { value: string; }';
+  const single = snapshot(source, './dist/sample.js');
+  const badNode = snapshot(source, { node: './dist/ssr/empty.js', default: './dist/sample.js' },
+    { 'dist/ssr/empty.d.ts': 'export interface OnlyType {}' });
+  assert.equal(minimumRequiredBump(diffPublicApi(single, badNode)), 'major');
+  const withTypes = snapshot(source, { types: './dist/sample.d.ts', default: './dist/sample.js' });
+  assert.equal(minimumRequiredBump(diffPublicApi(single, withTypes)), 'minor');
+  const runtimePointsAtDts = snapshot(source, { types: './dist/sample.d.ts', node: './dist/sample.d.ts', default: './dist/sample.js' });
+  assert.equal(minimumRequiredBump(diffPublicApi(withTypes, runtimePointsAtDts)), 'major');
+});
+
 test('a server entry packed without a declaration counts by what its script exports', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'lyra-api-server-entry-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -141,4 +170,9 @@ test('a server entry packed without a declaration counts by what its script expo
     const changes = diffPublicApi(api({ types, default: main }, '', declaration), api(route, server, declaration));
     assert.equal(minimumRequiredBump(changes), bump, `${Object.keys(route)} ${server} ${declaration}`);
   }
+  const stringRouteChanges = diffPublicApi(
+    api('./dist/sample.js', '', named),
+    api({ node, default: main }, forward, named),
+  );
+  assert.equal(minimumRequiredBump(stringRouteChanges), 'minor');
 });

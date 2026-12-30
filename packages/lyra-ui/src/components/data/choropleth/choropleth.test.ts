@@ -589,6 +589,61 @@ it('reuses fitted SVG geometry when switching palette', async () => {
   expect(cachedFitAfter === cachedFitBefore).to.equal(true);
 });
 
+it('reuses label placement on a palette change and refits labels on resize', async () => {
+  const features = Array.from({ length: 12 }, (_, i) => ({
+    type: 'Feature', id: String(i), properties: { name: `R${i}`, value: i - 4 },
+    geometry: { type: 'Polygon', coordinates: [square(i % 4, Math.floor(i / 4), 0.9)] },
+  }));
+  const geography = { type: 'FeatureCollection', features };
+  const el = await fixture<LyraChoropleth>(html`
+    <lr-choropleth style="inline-size: 480px" .geography=${geography}></lr-choropleth>
+  `);
+  const plot = await settledPlot(el);
+  const boxes = () => [...plot.querySelectorAll('foreignObject')].map(box =>
+    [box.textContent, ...['x', 'y', 'width', 'height'].map(key => box.getAttribute(key))]);
+  const before = boxes();
+  expect(before.length).to.equal(features.length);
+  const fill = () => getComputedStyle(path(el, 'R0')).fill;
+  const sequential = fill();
+
+  // Count visits to accepted [left, top, width] boxes only during this chart's synchronous projection.
+  const project = el['projectChart'];
+  let visits = 0;
+  el['projectChart'] = () => {
+    const some = Array.prototype.some;
+    Array.prototype.some = function (this: unknown[], predicate, receiver) {
+      const first = this[0];
+      if (!Array.isArray(first) || first.length !== 3 || !first.every(Number.isFinite)) {
+        return some.call(this, predicate, receiver);
+      }
+      return some.call(this, (entry, index, entries) => {
+        visits++;
+        return predicate.call(receiver, entry, index, entries);
+      });
+    };
+    try {
+      return project.call(el);
+    } finally {
+      Array.prototype.some = some;
+    }
+  };
+  try {
+    el.palette = 'diverging';
+    await el.updateComplete;
+    expect(fill()).not.to.equal(sequential);
+    expect(boxes()).to.deep.equal(before);
+    expect(visits).to.equal(0);
+
+    el.style.inlineSize = '320px';
+    await settledPlot(el);
+    expect(boxes().length).to.equal(features.length);
+    expect(boxes()).not.to.deep.equal(before);
+    expect(visits).to.be.greaterThan(0);
+  } finally {
+    el['projectChart'] = project;
+  }
+});
+
 it('restores default field, labelField, object, projection and palette values when attributes are removed or invalid', async () => {
   const topology = {
     ...TOPOLOGY,

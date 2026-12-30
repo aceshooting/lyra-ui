@@ -1,7 +1,7 @@
 import type { NavigationRequest } from '../../../internal/navigation-intent.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
-import { sanitizePercentRect } from '../../../internal/safe-css.js';
+import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
 import { prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
 import { rangeFromTextQuoteMatch, rangesFromTextQuoteMatches, type TextQuoteMatch } from '../../../internal/text-quote.js';
 import { normalizeQuoteText, TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
@@ -573,7 +573,10 @@ export class PdfSearch {
   }
 
   resolveMountedPageHighlights(): void {
-    const candidates = prioritizedHighlightCandidates(this.host.highlights, this.host.activeHighlightId);
+    let incomplete = false;
+    const candidates = prioritizedHighlightCandidates(this.host.highlights, this.host.activeHighlightId, kind => {
+      if (kind === 'region' || kind === 'page' || kind === 'text-quote') incomplete = true;
+    });
     if (candidates.length === 0) {
       for (const layer of this.#layers.values()) {
         if (layer.items.length > 0) layer.items = [];
@@ -610,6 +613,7 @@ export class PdfSearch {
     interface ResolutionOption {
       pageNumber: number;
       pageRect: DOMRect;
+      region?: SafePercentRect;
       match?: TextQuoteMatch;
       range?: Range | null;
     }
@@ -628,7 +632,10 @@ export class PdfSearch {
           pageRects.set(pageNumber, pageRect);
         }
         if (highlight.anchor.kind === 'text-quote') {
-          if (budget.remainingResolutionAttempts <= 0) break;
+          if (budget.remainingResolutionAttempts <= 0) {
+            if (!options.length) incomplete = true;
+            break;
+          }
           if (!textIndexes.has(pageNumber)) {
             if (container.querySelector('mark[part~="search-match"]')) {
               searchPaintPages.add(pageNumber);
@@ -647,8 +654,13 @@ export class PdfSearch {
           textOptionsByPage.set(pageNumber, pageOptions);
           continue;
         }
-        options.push({ pageNumber, pageRect });
+        if (highlight.anchor.kind === 'region') {
+          const region = sanitizePercentRect(highlight.anchor.rect);
+          if (region) options.push({ pageNumber, pageRect, region });
+        } else options.push({ pageNumber, pageRect });
       }
+      if (budget.work.exhausted && !options.length) incomplete = true;
+      budget.work.exhausted = false;
       plans.push({ highlight, options });
     }
     // Validate the potentially million-unit scope once per page, then materialize matches in bulk.
@@ -662,16 +674,21 @@ export class PdfSearch {
         options[position]!.range = ranges[position]!;
       }
     }
+    let omitted = 0;
     candidateLoop: for (const { highlight, options } of plans) {
-      if (budget.remainingItems <= 0 || budget.remainingRects <= 0) break;
-      for (const { pageNumber, pageRect, range } of options) {
+      let cut = false;
+      for (const { pageNumber, pageRect, range, region } of options) {
+        if (highlight.anchor.kind === 'text-quote' && (!range || !(pageRect.width > 0 && pageRect.height > 0))) continue;
+        if (budget.remainingItems <= 0 || budget.remainingRects <= 0) { cut = true; break; }
         const rects = this.resolveHighlightRectsForPage(
           highlight.anchor,
           pageNumber,
           pageRect,
           budget,
           range,
+          region,
         );
+        if (!rects) { cut = true; continue; }
         if (rects.length === 0) continue;
         results.get(pageNumber)!.push({
           id: highlight.id,
@@ -683,11 +700,11 @@ export class PdfSearch {
         // Admit each highlight once, including quotes that could match multiple pages.
         continue candidateLoop;
       }
+      // Another page may still have fit the same quote. Count only one cut per unpainted entry.
+      if (cut) omitted++;
     }
-    const full = budget.remainingItems <= 0 || budget.remainingRects <= 0;
-    // Only the candidates were looked at: with more highlights nobody knows how many belong here.
-    this.#setHighlightsCut(VIEWER_PAINTED_HIGHLIGHT_LIMIT - budget.remainingItems,
-      full && candidates.length < this.host.highlights.length ? Infinity : full ? plans.filter(({ options }) => options.length > 0).length : 0);
+    const shown = VIEWER_PAINTED_HIGHLIGHT_LIMIT - budget.remainingItems;
+    this.#setHighlightsCut(shown, incomplete && pages.length ? Infinity : shown + omitted);
     for (const [pageNumber, pageItems] of results) {
       this.highlights.set(pageNumber, pageItems);
       const layer = this.#layers.get(pageNumber);
@@ -736,14 +753,15 @@ export class PdfSearch {
     pageRect: DOMRect,
     budget: PdfHighlightPaintBudget,
     range?: Range | null,
-  ): { x: number; y: number; width: number; height: number }[] {
+    region?: SafePercentRect,
+  ): SafePercentRect[] | null {
     if (anchor.kind === 'page' && anchor.page === pageNumber) {
       if (budget.remainingRects <= 0) return [];
       budget.remainingRects--;
       return [{ x: 0, y: 0, width: 100, height: 100 }];
     }
     if (anchor.kind === 'region' && (anchor.page ?? pageNumber) === pageNumber) {
-      const rect = sanitizePercentRect(anchor.rect);
+      const rect = region ?? sanitizePercentRect(anchor.rect);
       if (!rect || budget.remainingRects <= 0) return [];
       budget.remainingRects--;
       return [rect];
@@ -758,7 +776,7 @@ export class PdfSearch {
       for (const rect of range.getClientRects()) {
         // Enumerate at most one past the remaining ceiling so a logical highlight is either exact
         // or omitted; never return a visually misleading prefix of its rectangles.
-        if (rects.length >= budget.remainingRects) return [];
+        if (rects.length >= budget.remainingRects) return null;
         rects.push({
           x: ((rect.left - pageRect.left) / pageRect.width) * 100,
           y: ((rect.top - pageRect.top) / pageRect.height) * 100,

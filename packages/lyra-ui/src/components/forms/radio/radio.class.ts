@@ -369,12 +369,22 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   /** @internal Whether the last write to `checked` came from the attribute. */
   checkedByAttribute = false;
 
+  static override get observedAttributes(): string[] {
+    // In a set, as the manifest would list a plain array entry as an attribute of this component's own.
+    return [...new Set([...super.observedAttributes, 'slot'])];
+  }
+
   override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
     this.readingAttribute = name === 'checked';
     try {
       super.attributeChangedCallback(name, old, value);
     } finally {
       this.readingAttribute = false;
+    }
+    // Moved into or out of the options of its group, which hears of it only after this task.
+    if (name === 'slot' && this.renderRoot && this.isConnected) {
+      this.group();
+      this.syncStandaloneRadios();
     }
   }
 

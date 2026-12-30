@@ -14,7 +14,7 @@ import { getListFormat } from '../../../internal/intl-cache.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { AllocationObserverController, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
+import { AllocationObserverController, watchDevicePixelRatio, watchFontLoads } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import {
@@ -39,6 +39,7 @@ import {
 import {
   paintFlameGraph,
   resolveFlamePalette,
+  type FlameScene,
   type LyraFlamePaintStats,
   type ResolvedFlamePalette,
 } from './flame-graph-painter.js';
@@ -217,6 +218,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   private readonly settled = new SettledAnnouncements((message) => this.announcer.announcePolite(message));
   private readonly paintFrame = new OwnedFrame(this);
   private stopDprWatch?: () => void;
+  private stopFontWatch?: () => void;
   private stageWidth = 0;
   private readonly helpId = nextId('flame-graph-help');
   private readonly tableId = nextId('flame-graph-table');
@@ -249,6 +251,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     readonly hoverIndex: number | null;
     readonly canvasFocused: boolean;
     readonly paletteVersion: number;
+    readonly scene: FlameScene;
   };
   private lastStats: LyraFlamePaintStats | null = null;
 
@@ -305,6 +308,8 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.paletteVersion += 1;
     this.stopDprWatch?.();
     this.stopDprWatch = watchDevicePixelRatio(this.ownerDocument.defaultView, this.requestRedraw);
+    this.stopFontWatch?.();
+    this.stopFontWatch = watchFontLoads(this.ownerDocument, this.requestRedraw);
     // At an unchanged width nothing else repaints the pixels of the previous theme and focus state.
     if (this.hasUpdated) this.scheduleDraw();
   }
@@ -320,6 +325,8 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     this.paintFrame.cancel();
     this.stopDprWatch?.();
     this.stopDprWatch = undefined;
+    this.stopFontWatch?.();
+    this.stopFontWatch = undefined;
     this.cachedPalette = undefined;
     this.lastPaintSignature = undefined;
     this.hoverIndex = null;
@@ -433,7 +440,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     const cssWidth = this.measureCanvasWidth();
     const rtl = this.effectiveDirection === 'rtl';
     const prev = this.lastPaintSignature;
-    if (
+    const sameFrames =
       !force &&
       prev &&
       prev.canvas === canvas &&
@@ -443,13 +450,16 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       prev.differential === this.differential &&
       prev.rtl === rtl &&
       prev.cssWidth === cssWidth &&
+      prev.paletteVersion === this.paletteVersion;
+    if (
+      sameFrames &&
       prev.activeIndex === this.activeIndex &&
       prev.hoverIndex === this.hoverIndex &&
-      prev.canvasFocused === this.canvasFocused &&
-      prev.paletteVersion === this.paletteVersion
+      prev.canvasFocused === this.canvasFocused
     ) {
       return;
     }
+    const scene: FlameScene = sameFrames ? prev.scene : { backdrops: [] };
     const palette = (this.cachedPalette ??= resolveFlamePalette(this));
     this.lastPaintSignature = {
       canvas,
@@ -463,6 +473,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       hoverIndex: this.hoverIndex,
       canvasFocused: this.canvasFocused,
       paletteVersion: this.paletteVersion,
+      scene,
     };
     this.lastStats = paintFlameGraph({
       host: this,
@@ -477,6 +488,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
       hoverIndex: this.hoverIndex,
       canvasFocused: this.canvasFocused,
       palette,
+      scene,
     });
   }
 
@@ -906,6 +918,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
             @keydown=${this.onCanvasKeyDown}
             @focus=${this.onCanvasFocus}
             @blur=${this.onCanvasBlur}
+            @contextrestored=${this.requestRedraw}
           ></canvas>
           ${hoveredFrame
             ? html`

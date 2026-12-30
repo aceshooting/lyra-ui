@@ -223,9 +223,8 @@ function normalizeLinks(
       (value.id === undefined || isNonBlankIdentity(value.id))
     );
   });
-  const explicitIds = new Set(
-    valid.flatMap((value) => (value.id === undefined ? [] : [value.id])),
-  );
+  const explicitIds = new Set<string>();
+  for (const value of valid) if (value.id !== undefined) explicitIds.add(value.id);
   // Every identity an edge can claim without disambiguation: explicit ids and implicit
   // `source->target` keys. A disambiguated key avoids all of them and every key it already
   // assigned, so it can never collide with (and drop) an unrelated edge.

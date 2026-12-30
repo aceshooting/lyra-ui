@@ -1,5 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { centerOf } from '../../../../test/geometry.js';
+import { countCalls } from '../../../../test/scale-budgets.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { sinkTexts } from '../../../../test/announcements.js';
@@ -564,6 +566,63 @@ describe('lr-lite-chart zoom gesture lifetime', () => {
     target.dispatchEvent(new PointerEvent(type, { pointerId: 71, isPrimary: true, bubbles: true, composed: true, cancelable: true,
       button: type === 'pointermove' ? -1 : 0, buttons: 1, clientX, clientY: target.getBoundingClientRect().top + 20, ...init }));
   };
+
+  it('moves the SVG brush over unchanged canvas bars and repaints them on release', async () => {
+    const columns = datasets.map(series => ({ ...series, data: Float32Array.from(series.data) }));
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable type="bar" renderer="canvas" grid="x"
+      style="width:600px" height="16rem" .labels=${labels} .datasets=${columns}></lr-lite-chart>`);
+    const grid = () => root(chart).querySelectorAll('[part="grid-line"][data-axis="x"]');
+    await waitUntil(() => grid().length === labels.length);
+    const canvas = root(chart).querySelector<HTMLCanvasElement>('[part="plot-canvas"]')!;
+    const context = canvas.getContext('2d')!;
+    await waitUntil(() => context.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0));
+    await chart.updateComplete;
+    const svg = root(chart).querySelector('svg')!;
+    const centers = Array.from(grid(), centerOf);
+    const [start, clientY] = centers[1]!;
+    const pixels = canvas.toDataURL();
+    const clears = countCalls(context, 'clearRect');
+    try {
+      pointer('pointerdown', svg, start, { clientY });
+      let width = 0;
+      for (const index of [3, 5, 7]) {
+        pointer('pointermove', svg, centers[index]![0], { clientY });
+        await chart.updateComplete;
+        const band = root(chart).querySelector('[part="zoom-selection"]');
+        const next = Number(band?.getAttribute('width'));
+        expect(next).to.be.greaterThan(width);
+        width = next;
+      }
+      expect(chart.xRange).to.equal(null);
+      expect(canvas.toDataURL() === pixels).to.equal(true);
+      const brushClears = clears.calls;
+
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.dispatchEvent(new Event('contextrestored'));
+      await chart.updateComplete;
+      expect(canvas.toDataURL() === pixels, 'restored context').to.equal(true);
+      const afterRestore = clears.calls;
+
+      // A resized backing store loses its pixels even when the plot layout stays the same.
+      const originalWidth = canvas.width;
+      canvas.width = originalWidth + 1;
+      pointer('pointermove', svg, centers[8]![0], { clientY });
+      await chart.updateComplete;
+      expect(canvas.width).to.equal(originalWidth);
+      expect(canvas.toDataURL() === pixels).to.equal(true);
+      expect(clears.calls).to.be.greaterThan(afterRestore);
+      const restoredClears = clears.calls;
+      pointer('pointerup', svg, centers[8]![0], { clientY, buttons: 0 });
+      await chart.updateComplete;
+      expect(chart.xRange).to.deep.equal({ startIndex: 1, endIndex: 8 });
+      expect(root(chart).querySelector('[part="zoom-selection"]') === null).to.equal(true);
+      expect(clears.calls).to.be.greaterThan(restoredClears);
+      expect(canvas.toDataURL() === pixels).to.equal(false);
+      expect(brushClears).to.equal(0);
+    } finally {
+      clears.restore();
+    }
+  });
 
   for (const change of ['loading', 'invalid data', 'reversed categories', 'lost capture', 'new window'] as const) {
     it(`discards a brush on ${change} and accepts another across compatible data updates`, async () => {

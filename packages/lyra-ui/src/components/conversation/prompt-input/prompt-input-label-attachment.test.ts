@@ -178,6 +178,31 @@ it("inserts nothing when the suggestions are replaced while one is picked", asyn
   expect(popover.open).to.equal(false);
 });
 
+for (const refused of [false, true]) {
+  it(`tells a capture listener of ${refused ? "no pick that it refuses" : "one pick, with its trigger"}`, async () => {
+    const el = await fixture<LyraPromptInput>(html`
+      <lr-prompt-input .mentionItems=${[{ suggestionId: "ada", label: "Ada", insertText: "ada" }]}></lr-prompt-input>
+    `);
+    const composer = el.shadowRoot!.querySelector("lr-chat-composer") as LyraChatComposer;
+    composer.value = "@a";
+    await composer.updateComplete;
+    composer.setSelectionRange(2, 2);
+    composer.dispatchEvent(new CustomEvent("lr-input", { bubbles: true, composed: true, detail: { value: "@a" } }));
+    await el.updateComplete;
+    const popover = el.shadowRoot!.querySelector("lr-mention-popover") as LyraMentionPopover;
+    await popover.updateComplete;
+    const heard: unknown[] = [];
+    for (const type of ["lr-mention-select", "lr-mention-close"])
+      el.addEventListener(type, (event: Event) => heard.push([type, (event as CustomEvent).detail?.trigger]), true);
+    if (refused) el.addEventListener("click", () => { el.mentionItems = []; }, { capture: true, once: true });
+    popover.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click();
+    await el.updateComplete;
+    await popover.updateComplete;
+    expect(heard).to.deep.equal(refused ? [] : [["lr-mention-select", "@"]]);
+    expect(el.value).to.equal(refused ? "@a" : "@ada ");
+  });
+}
+
 it("does not revive a stale suggestion session after disable and re-enable", async () => {
   const el = (await fixture(html`
     <lr-prompt-input

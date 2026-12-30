@@ -96,13 +96,16 @@ test('release dispatch forwards token mode only for one exact selected package',
     let serial = 0;
     const run = (vars = {}) => {
       const log = path.join(fixture, `log-${serial++}`);
-      const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', env: { ...process.env, PATH: `${fixture}:${process.env.PATH}`,
+      const env = { ...process.env, PATH: `${fixture}:${process.env.PATH}`,
         GITHUB_REPOSITORY: 'example/library', GITHUB_RUN_ATTEMPT: '1', GITHUB_STEP_SUMMARY: path.join(fixture, 'summary'), DISPATCH_LOG: log,
-        TOKEN_AUTH_PACKAGE: 'lyra-gen', TAGS: 'lyra-gen@1.0.0', BOOTSTRAP: 'false', ...vars } });
+        TOKEN_AUTH_PACKAGE: 'lyra-gen', TAGS: 'lyra-gen@1.0.0', BOOTSTRAP: 'false', ...vars };
+      if (vars.GITHUB_RUN_ATTEMPT === undefined && Object.hasOwn(vars, 'GITHUB_RUN_ATTEMPT')) delete env.GITHUB_RUN_ATTEMPT;
+      const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', env });
       let calls = ''; try { calls = readFileSync(log, 'utf8'); } catch { /* Rejected dispatches make no call. */ }
       return { ...result, calls };
     };
     assert.equal(run().calls, 'workflow run publish.yml --repo example/library --ref lyra-gen@1.0.0 -f tag=lyra-gen@1.0.0 -f token_auth_package=lyra-gen\n');
+    assert.equal(run({ GITHUB_RUN_ATTEMPT: undefined }).status, 0);
     for (const vars of [{ TOKEN_AUTH_PACKAGE: 'all' }, { TOKEN_AUTH_PACKAGE: 'lyra-ui' }, { BOOTSTRAP: 'true' },
       { TAGS: 'lyra-gen@1.0.0 lyra-ui@30.3.0' }, { TAGS: 'lyra-gen@1.0.0-beta.1' }, { TAGS: '' }]) {
       const rejected = run(vars); assert.notEqual(rejected.status, 0, JSON.stringify(vars)); assert.equal(rejected.calls, '');

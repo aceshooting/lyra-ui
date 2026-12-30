@@ -53,7 +53,7 @@ export interface DocxTextRuntimeHooks {
   ) => string;
   readonly emitSearchChange: (detail: LyraSearchChangeDetail) => void;
   readonly emitHighlightActivate: (highlightId: string) => void;
-  readonly setResolvedHighlightActions: (highlights: LyraHighlight[]) => void;
+  readonly setResolvedHighlightActions: (highlights: LyraHighlight[], total?: number) => void;
   readonly getResolvedHighlightActions: () => readonly LyraHighlight[];
 }
 
@@ -65,6 +65,8 @@ export class DocxTextRuntime {
   highlightHandle?: HighlightHandle;
   resolvedHighlightRanges: ResolvedHighlightRange[] = [];
   private pendingResolvedHighlightActions: LyraHighlight[] = [];
+  private pendingHighlightTotal = 0;
+  private reportedHighlightTotal = 0;
   private resolvedHighlightActionSyncPending = false;
 
   paintedSearchMarks: HTMLElement[] = [];
@@ -146,6 +148,7 @@ export class DocxTextRuntime {
     }
     const root = this.hooks.contentRoot();
     const handle = this.highlightHandle ??= acquireHighlightHandle(this.host, this.host.ownerDocument, { part: 'highlight' });
+    let total = 0;
     if (root) {
       if (handle.prepareRepaint()) this.textIndexMappingDirty = true;
       this.resolvedHighlightRanges = paintResolvedHighlights({
@@ -153,6 +156,7 @@ export class DocxTextRuntime {
         index: this.currentTextIndex(root).index,
         highlights: this.host.highlights,
         activeHighlightId: this.host.activeHighlightId,
+        reportTotal: count => { total = count; },
       });
       if (!supportsCustomHighlights(this.host.ownerDocument)) this.textIndexMappingDirty = true;
     } else {
@@ -160,7 +164,7 @@ export class DocxTextRuntime {
       handle.prepareRepaint();
       paintHighlightTones(handle, [], null);
     }
-    this.syncResolvedHighlightActions(this.resolvedHighlightRanges.map(({ highlight }) => highlight));
+    this.syncResolvedHighlightActions(this.resolvedHighlightRanges.map(({ highlight }) => highlight), total);
   }
 
   updateActiveHighlight(): void {
@@ -186,8 +190,9 @@ export class DocxTextRuntime {
     }
   }
 
-  private syncResolvedHighlightActions(highlights: LyraHighlight[]): void {
+  private syncResolvedHighlightActions(highlights: LyraHighlight[], total = 0): void {
     this.pendingResolvedHighlightActions = [...new Set(highlights)];
+    this.pendingHighlightTotal = total;
     if (this.resolvedHighlightActionSyncPending) return;
     this.resolvedHighlightActionSyncPending = true;
     queueMicrotask(() => {
@@ -196,16 +201,19 @@ export class DocxTextRuntime {
       const next = this.pendingResolvedHighlightActions;
       const current = this.hooks.getResolvedHighlightActions();
       if (
-        next.length === current.length
+        this.pendingHighlightTotal === this.reportedHighlightTotal
+        && next.length === current.length
         && next.every((highlight, index) => highlight === current[index])
       ) return;
-      this.hooks.setResolvedHighlightActions(next);
+      this.reportedHighlightTotal = this.pendingHighlightTotal;
+      this.hooks.setResolvedHighlightActions(next, this.reportedHighlightTotal);
     });
   }
 
   resetResolvedHighlightActions(): void {
     this.resolvedHighlightRanges = [];
     this.pendingResolvedHighlightActions = [];
+    this.pendingHighlightTotal = this.reportedHighlightTotal = 0;
     this.hooks.setResolvedHighlightActions([]);
   }
 

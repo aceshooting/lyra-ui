@@ -318,3 +318,16 @@ describe('lr-condition-builder nested group edits', () => {
     expect(el.value.groups).to.have.lengthOf(1);
   });
 });
+
+it('tells about cut fields and options whatever the entries after them look like', async () => {
+  const many = (count: number, value: string) => Array.from({ length: count }, (_, index) => ({ value: value && `${value}${index}` }));
+  const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder .fields=${[
+    { name: 'full', type: 'enum', options: many(501, 'o') },
+    { name: 'blank', type: 'enum', options: many(501, '') },
+  ]}></lr-condition-builder>`);
+  const note = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent ?? null;
+  expect(note()).to.equal('Only the first 500 items are shown.');
+  el.fields = Array.from({ length: 201 }, () => ({ name: '', type: 'string' as const }));
+  await el.updateComplete;
+  expect([el.shadowRoot!.querySelector('[part="empty"]') !== null, note()]).to.deep.equal([true, 'Only the first 200 items are shown.']);
+});

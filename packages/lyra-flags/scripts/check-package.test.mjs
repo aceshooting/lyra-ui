@@ -45,8 +45,19 @@ test('Node resolves the artwork with and without a query, and refuses the loader
   for (const file of ['fr.svg', 'detailed/es.svg', 'compact/es.webp']) {
     for (const query of ['', '?url']) assert.ok(resolve(file + query).endsWith(`/lyra-flags/flags/${file}${query}`), file + query);
   }
-  for (const file of ['generated.js', 'generated.d.ts', 'loaders/fr.js', 'detailed/loaders/es.js']) {
-    assert.throws(() => resolve(file), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' }, file);
+  for (const file of [
+    'generated.js',
+    'generated.d.ts',
+    'generated-compact.js',
+    'eager.js',
+    'eager-compact.js',
+    'loaders/fr.js',
+    'compact/loaders/es.js',
+    'detailed/loaders/es.js',
+  ]) {
+    for (const query of ['', '?url', '?raw']) {
+      assert.throws(() => resolve(file + query), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' }, file + query);
+    }
   }
 });
 

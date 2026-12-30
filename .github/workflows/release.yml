@@ -313,7 +313,7 @@ jobs:
           git fetch --quiet --depth=1 origin "$SHA"
           # A re-run after a later step failed finds the tags of its first attempt. It continues only
           # when every tag is this workflow's annotated tag on this commit; a tag is never replaced.
-          if (( GITHUB_RUN_ATTEMPT > 1 )); then
+          if (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )); then
             existing=0
             for tag in $TAGS; do
               [[ -n "$(git ls-remote origin "refs/tags/$tag")" ]] || continue
@@ -347,7 +347,7 @@ jobs:
           set -euo pipefail
           for tag in $TAGS; do
             dest="$RUNNER_TEMP/release-assets/${tag%@*}"
-            if (( GITHUB_RUN_ATTEMPT > 1 )) && draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"; then
+            if (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )) && draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"; then
               if [[ "$draft" == false ]]; then
                 published="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.digest)"')"
                 for file in "$dest"/*; do
@@ -386,7 +386,7 @@ jobs:
             fi
           fi
           for tag in $TAGS; do
-            if (( GITHUB_RUN_ATTEMPT > 1 )); then
+            if (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )); then
               dispatched="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow publish.yml --branch "$tag" --event workflow_dispatch --json databaseId --jq length)"
               if [[ "$dispatched" != 0 ]]; then
                 echo "- \`$tag\`: publish.yml was dispatched by an earlier attempt." >> "$GITHUB_STEP_SUMMARY"

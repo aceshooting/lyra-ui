@@ -209,6 +209,10 @@ export function normalizeFields(value: unknown, cut: (limit: number) => void = (
   if (length === undefined) return EMPTY_FIELDS;
   const names = new Set<string>();
   const result: ConditionBuilderField[] = [];
+  let optionLimit = 0;
+  const cutOptions = (count: number): void => {
+    if (count > optionLimit) cut(optionLimit = count);
+  };
   const limit = Math.min(length, MAX_FIELDS);
   for (let index = 0; index < limit; index += 1) {
     const descriptor = getOwnDataDescriptor(value, String(index));
@@ -221,7 +225,7 @@ export function normalizeFields(value: unknown, cut: (limit: number) => void = (
     names.add(name);
     const label = boundedString(readOwnDataValue(candidate, 'label'));
     const placeholder = boundedString(readOwnDataValue(candidate, 'placeholder'));
-    const options = normalizeOptions(readOwnDataValue(candidate, 'options'), cut);
+    const options = normalizeOptions(readOwnDataValue(candidate, 'options'), cutOptions);
     const operators = normalizeOperators(readOwnDataValue(candidate, 'operators'));
     const min = type === 'number'
       ? optionalFiniteNumber(readOwnDataValue(candidate, 'min'))
@@ -246,7 +250,7 @@ export function normalizeFields(value: unknown, cut: (limit: number) => void = (
       ...(step !== undefined ? { step } : {}),
     }));
   }
-  if (length > limit) cut(result.length);
+  if (length > limit) cut(result.length || limit);
   return Object.freeze(result);
 }
 

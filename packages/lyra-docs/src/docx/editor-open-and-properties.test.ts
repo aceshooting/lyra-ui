@@ -262,6 +262,39 @@ test('syncSession clears openInProgress, openingFile and applies pending filenam
   ]);
 });
 
+test('a part of the editor that fails to follow a state holds up neither the others nor lr-change', () => {
+  const at = (value: number, status = 'ready') => ({
+    status, activity: null, revision: { documentId: 'doc', value }, dirty: true, readOnly: false, composing: false,
+    table: null, image: null, selection: { kind: 'caret', version: 0 }, commands: {}, error: null,
+  });
+  const failure = new Error('step'), fail = () => { throw failure; }, paint = { refresh() {}, disconnect() {} };
+  type Harness = ReturnType<typeof editor>;
+  for (const [step, status, prepare] of [
+    ['toolbar selection', 'ready', ({ i }: Harness) => { i['toolbarSelection'] = { release: fail } as never; }],
+    ['stale intents', 'ready', ({ i }: Harness) => { i.controllers['syncStaleIntents'] = fail; }],
+    ['paint refresh', 'ready', ({ i }: Harness) => { i['paragraphPaint'] = { ...paint, refresh: fail }; }],
+    ['paint start', 'ready', ({ i }: Harness) => { i['paragraphPaint'] = null; i['observeParagraphPaintFn'] = fail; }],
+    ['paint end', 'error', ({ i }: Harness) => { i['paragraphPaint'] = { ...paint, disconnect: fail }; }],
+    ['commands', 'ready', ({ i }: Harness) => { (i.controllers['commands'] as Record<string, unknown>)['refresh'] = fail; }],
+  ] as const) {
+    const next = at(2, status), told: string[] = [], reported: unknown[] = [];
+    const harness = editor({ session: session({ snapshot: () => next }), currentSnapshot: at(1), mount: {}, editError: 'content-left-out' } as never), { i, stub } = harness;
+    const search = i.controllers['search'] as { results: unknown }, panels = i.controllers['panels'] as { outlineReport: unknown };
+    search.results = {};
+    panels.outlineReport = {};
+    i['observeParagraphPaintFn'] = () => paint;
+    Object.defineProperty(i, 'ownerDocument', { configurable: true, value: { defaultView: { reportError: (error: unknown) => { reported.push(error); } } } });
+    stub('emit', (name: string) => { told.push(name); return { defaultPrevented: false }; });
+    prepare(harness);
+    (i['syncSession'] as () => void)();
+    assert.equal(told[0], 'lr-change', step);
+    assert.equal(i.currentSnapshot === (next as unknown), true, step);
+    assert.deepEqual([search.results, panels.outlineReport, i.editError], [null, null, null], step);
+    assert.equal(reported.length === 1 && reported[0] === failure, true, step);
+    if (step === 'paint end') assert.equal(i['paragraphPaint'], null, step);
+  }
+});
+
 test('the notice about left-out content goes away with the next change of the document', () => {
   const at = (value: number, version: number, status = 'ready') => ({
     status, activity: null, revision: { documentId: 'doc', value }, dirty: true, readOnly: false, composing: false,

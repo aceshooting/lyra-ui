@@ -288,6 +288,18 @@ describe('declarative dialog and drawer actions', () => {
     expect([inner.open, outer.open], 'stopped before the document').to.deep.equal([false, false]);
     page.querySelector('button')!.dispatchEvent(stopped);
     expect([inner.open, outer.open]).to.deep.equal([false, true]);
+    outer.open = false;
+    await outer.updateComplete;
+    const again = new MouseEvent('click', { bubbles: true, composed: true });
+    root.querySelector('button')!.dispatchEvent(again);
+    inner.remove();
+    outer.remove();
+    page.querySelector('button')!.addEventListener('click', () => {
+      root.append(inner);
+      page.append(outer);
+    });
+    page.querySelector('button')!.dispatchEvent(again);
+    expect([inner.open, outer.open], 'overlays that arrive during the second dispatch').to.deep.equal([false, true]);
   });
 
   it('installs one document listener per phase for every overlay and removes both with the last one', async () => {

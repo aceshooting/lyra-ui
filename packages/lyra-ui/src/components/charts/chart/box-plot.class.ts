@@ -26,7 +26,7 @@ export type { ChartJsModule } from './chart-core-loader.js';
 import { onAnnotationPluginRegistered } from './chart-annotation-registration.js';
 import { styles } from './box-plot.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
+import { formatPlainList, getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterCell, callerFormatterText } from '../../../internal/caller-format.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
@@ -1562,9 +1562,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       .map((index) => normalizeLabel(this.datasets[index]!.label))
       .filter((label): label is string => label !== undefined);
     const label = this.#accessibleName(
-      (boxLabels.length
-        ? getListFormat(this.effectiveLocale, { type: 'conjunction' }).format(boxLabels)
-        : '') || this.localize('boxPlot'),
+      formatPlainList(this.effectiveLocale, boxLabels, { type: 'conjunction' }) || this.localize('boxPlot'),
     );
     const description = this.boxPlotDescription();
     const hasCustomDataTable = this.#hasCustomDataTable();

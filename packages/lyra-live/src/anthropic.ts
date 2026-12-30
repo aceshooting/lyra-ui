@@ -378,16 +378,28 @@ function modelInfo(entry: unknown): LiveModelInfo | undefined {
   return info;
 }
 
-/**
- * Create an Anthropic connector. Every failure is a `LiveProviderError` whose message names only a
- * code and HTTP status: the key, the request and the provider's response body never reach it.
- *
- * With `effort`, a request asks for adaptive thinking with omitted display plus
- * `output_config.effort`; it never sends a thinking token budget. With `reasoning`, it asks for
- * adaptive thinking with that display, also without an effort. A model that answers a request for
- * titles with 400 is asked once more without them, and never again unless that is refused too.
- */
-export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveConnector {
+function hasRefusedTitles(refused: Set<string>, model: string): boolean {
+  if (!refused.has(model)) return false;
+  refused.delete(model);
+  refused.add(model);
+  return true;
+}
+
+function rememberRefusedTitles(refused: Set<string>, model: string): void {
+  // The latest refusal goes last, also one that a parallel turn has noted already.
+  refused.delete(model);
+  refused.add(model);
+  for (const oldest of refused) {
+    if (refused.size <= MAX_REFUSED_MODELS) break;
+    refused.delete(oldest);
+  }
+}
+
+/** @internal Shared with `browserTransport` so refused-title memory survives across turns without keeping the key. */
+export function createAnthropicConnectorWithRefusedTitles(
+  opts: AnthropicConnectorOptions,
+  refusedTitles: Set<string>,
+): LiveConnector {
   if (typeof opts.apiKey !== 'string' || !opts.apiKey) throw new TypeError('createAnthropicConnector needs an apiKey.');
   if (typeof opts.version !== 'string' || !opts.version) throw new TypeError('createAnthropicConnector needs the anthropic-version value.');
   const base = normalizeBaseUrl(opts.baseUrl ?? DEFAULT_BASE_URL, 'createAnthropicConnector');
@@ -396,7 +408,6 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
     const list = typeof opts.betas === 'function' ? opts.betas(model) : opts.betas;
     return (Array.isArray(list) ? list : []).filter(beta => typeof beta === 'string' && beta).join(',');
   };
-  const refusedTitles = new Set<string>();
   const headers = (betas = ''): Record<string, string> => ({
     'x-api-key': opts.apiKey,
     'anthropic-version': opts.version,
@@ -418,29 +429,48 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
       return listProviderModels(send, `${base}/v1/models?limit=1000`, modelHeaders, signal, modelInfo);
     },
     async *stream(req, signal) {
-      let remembered = false;
-      if (req.reasoning !== 'titles' || !refusedTitles.has(req.model)) {
+      let fallbackFrom400 = false;
+      if (req.reasoning !== 'titles' || !hasRefusedTitles(refusedTitles, req.model)) {
         try {
           return yield* call(req, signal);
         } catch (error) {
           // Only an HTTP failure has a status, so nothing has been streamed yet.
           if (req.reasoning !== 'titles' || !(error instanceof LiveProviderError) || error.status !== 400) throw error;
-          // Remembered before the repeat: if its connection fails, the turn's retry goes without titles.
-          if (refusedTitles.size < MAX_REFUSED_MODELS && !refusedTitles.has(req.model)) {
-            refusedTitles.add(req.model);
-            remembered = true;
-          }
+          fallbackFrom400 = true;
         }
       }
       const plain = { ...req };
       delete plain.reasoning;
+      let committed = false;
       try {
-        yield* call(plain, signal);
+        for await (const event of call(plain, signal)) {
+          if (fallbackFrom400 && !committed) {
+            committed = true;
+            rememberRefusedTitles(refusedTitles, req.model);
+          }
+          yield event;
+        }
       } catch (error) {
-        // Refused without titles too, so they were not the reason.
-        if (remembered && error instanceof LiveProviderError && error.status !== undefined) refusedTitles.delete(req.model);
+        // Remember on transport failure (no HTTP status) so the turn's retry skips titles;
+        // an HTTP refusal without titles means titles were not the reason, so leave the cache untouched.
+        if (fallbackFrom400 && !committed && (!(error instanceof LiveProviderError) || error.status === undefined)) {
+          rememberRefusedTitles(refusedTitles, req.model);
+        }
         throw error;
       }
     },
   };
+}
+
+/**
+ * Create an Anthropic connector. Every failure is a `LiveProviderError` whose message names only a
+ * code and HTTP status: the key, the request and the provider's response body never reach it.
+ *
+ * With `effort`, a request asks for adaptive thinking with omitted display plus
+ * `output_config.effort`; it never sends a thinking token budget. With `reasoning`, it asks for
+ * adaptive thinking with that display, also without an effort. A model that answers a request for
+ * titles with 400 is asked once more without them, and never again unless that is refused too.
+ */
+export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveConnector {
+  return createAnthropicConnectorWithRefusedTitles(opts, new Set<string>());
 }

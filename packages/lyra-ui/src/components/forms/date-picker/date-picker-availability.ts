@@ -87,6 +87,8 @@ export class DatePickerAvailability {
   private disabledWeekdaysSource?: string;
   private disabledWeekdaysSet = new Set<number>();
   private readonly viewPeriodCache = new Map<string, boolean>();
+  /** Changes with every answer that `viewPeriodDisabled` may give differently. */
+  periodRevision = 0;
 
   constructor(private readonly host: DatePickerAvailabilityHost) {}
 
@@ -110,24 +112,30 @@ export class DatePickerAvailability {
   }
 
   clearPeriodCache(): void {
+    this.periodRevision++;
     this.viewPeriodCache.clear();
   }
 
   invalidatePeriod(start: Date, end: Date): void {
+    this.periodRevision++;
     this.viewPeriodCache.delete(`${formatISO(start)}/${formatISO(end)}`);
   }
 
   invalidatePeriodCacheIfNeeded(changed: PropertyValues): void {
-    // The value only changes availability through a pending day range (minRange/maxRange).
+    // The value only changes availability through a pending day range (minRange/maxRange), or through
+    // a predicate that reads it.
     const valueNeutral =
-      this.host.effectiveMode !== 'range' || this.host.effectiveGranularity !== 'day';
+      this.host.effectiveMode !== 'range' ||
+      this.host.effectiveGranularity !== 'day' ||
+      (!this.host.isDateDisabled &&
+        finiteCount(this.host.minRange, 0) === 0 && finiteCount(this.host.maxRange, 0) === 0);
     if (
       changed.size === 0 ||
       [...changed.keys()].some(
         (key) => !AVAILABILITY_NEUTRAL_KEYS.has(key) && !(key === 'value' && valueNeutral),
       )
     ) {
-      this.viewPeriodCache.clear();
+      this.clearPeriodCache();
     }
   }
 

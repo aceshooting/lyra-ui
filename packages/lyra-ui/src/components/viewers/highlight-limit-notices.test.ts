@@ -33,6 +33,24 @@ describe('notices about highlights, chart data and map content that is left out'
     }, 'lr-virtual-list', (count) => range(count, (index) => ({ id: String(index), anchor: { kind: 'node-path', path: [index] } })), 100, { notebook: null }],
   ];
   for (const [tag, properties, ready, highlights, limit, gone] of viewers) {
+    if (tag === 'lr-xml-viewer' || tag === 'lr-notebook-viewer' || tag === 'lr-svg-viewer') {
+      it(`${tag} counts only highlights that can be drawn`, async () => {
+        const extra = range(5, index => ({
+          id: `extra-${index}`,
+          anchor: tag === 'lr-svg-viewer'
+            ? { kind: 'region', rect: { x: 1, y: 1, width: -1, height: 5 } }
+            : { kind: 'node-path', path: [tag === 'lr-notebook-viewer' ? 0 : 999] },
+        }));
+        const el = mount(tag, { ...properties, highlights: [...highlights(105), ...extra] });
+        await waitUntil(() => el.shadowRoot!.querySelector(ready), `${tag} content`);
+        await waitUntil(() => notices(el).length > 0, `${tag} notice`);
+        const aboveLimit = notices(el);
+        el['highlights'] = [...highlights(100), ...extra];
+        await el.updateComplete;
+        expect([aboveLimit, notices(el)]).to.deep.equal([['Showing 100 of 105 highlights.'], []]);
+      });
+    }
+
     it(`${tag} tells how many highlights it draws`, async () => {
       const el = mount(tag, { ...properties, highlights: highlights(limit + 5) });
       await waitUntil(() => el.shadowRoot!.querySelector(ready), `${tag} content`);
@@ -47,6 +65,31 @@ describe('notices about highlights, chart data and map content that is left out'
       await waitUntil(() => notices(el).length === 0, `${tag} without its document`);
     });
   }
+
+  it('reports an XML path budget only when another path was left out', async () => {
+    const highlights = range(26, index => ({ id: String(index), anchor: { kind: 'node-path', path: [0, 0, 0] } }));
+    const el = mount('lr-xml-viewer', { xml: '<a><b><c><d/></c></b></a>', maxNodes: 100, highlights: highlights.slice(0, 25) });
+    const actions = () => el.shadowRoot!.querySelectorAll('[part="highlight-action"]').length;
+    await waitUntil(() => actions() === 25, 'each path takes four steps');
+    expect(notices(el)).to.deep.equal([]);
+    el['highlights'] = highlights;
+    await el.updateComplete;
+    expect(actions()).to.equal(25);
+    expect(notices(el)).to.have.lengthOf(1);
+  });
+
+  it('reports a candidate cut even when fewer than 100 XML highlights were drawn', async () => {
+    const other = range(950, index => ({ id: `page-${index}`, anchor: { kind: 'page', page: 1 } }));
+    const paths = range(51, index => ({ id: String(index), anchor: { kind: 'node-path', path: [] } }));
+    const el = mount('lr-xml-viewer', { xml: '<a/>', highlights: [...other, ...paths] });
+    const actions = () => el.shadowRoot!.querySelectorAll('[part="highlight-action"]').length;
+    await waitUntil(() => actions() === 50, 'the first 1,000 candidates contain 50 paths');
+    expect(notices(el)).to.have.lengthOf(1);
+    el['highlights'] = paths;
+    await el.updateComplete;
+    expect(actions()).to.equal(51);
+    expect(notices(el)).to.deep.equal([]);
+  });
 
   it('lr-box-plot tells when boxes were cut, also for its export', async () => {
     expectDevWarning('lr-chart-series-cap');

@@ -276,3 +276,23 @@ it('never leaves two items open in a single mode when a listener of a close open
   void single.items[2].expand();
   expect(open(single.items).length).to.equal(1);
 });
+
+it('asks each open item of a single accordion once when collapseAll() follows an append', async () => {
+  const { accordion, items } = await threeItems();
+  accordion.mode = 'single';
+  await items[0]!.expand();
+  const added = document.createElement('lr-accordion-item') as LyraAccordionItem;
+  added.label = 'Four';
+  added.expanded = true;
+  const asked: string[] = [];
+  accordion.addEventListener('lr-collapse', (event) => {
+    asked.push((event as CustomEvent<{ item: LyraAccordionItem }>).detail.item.label);
+    event.preventDefault();
+  });
+  accordion.append(added);
+  accordion.collapseAll();
+  expect(asked).to.deep.equal(['One', 'Four']);
+  await added.updateComplete;
+  await aTimeout(0);
+  expect(asked, 'after the slot reported the item').to.deep.equal(['One', 'Four']);
+});

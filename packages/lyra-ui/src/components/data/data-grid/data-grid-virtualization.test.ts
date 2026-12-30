@@ -151,23 +151,15 @@ it("resolves sizing and virtualization styles through the adopted owner window",
       configurable: true,
       value: 100,
     });
-    let scrollTop = -1;
-    Object.defineProperty(body, "scrollTo", {
-      configurable: true,
-      value: (options: ScrollToOptions) => {
-        scrollTop = Number(options.top ?? 0);
-      },
-    });
 
     element.sizeColumnsToFit();
     expect(element.getState().widths).to.deep.equal({ name: 290, team: 290 });
-    // A measurement can ask for one more render, and a jump waits for it.
-    await waitUntil(() => !element.isUpdatePending, "no render is due");
     element.scrollToIndex(90, { align: "start" });
     // One-line rows retain the 20px estimate, while a wrapped measured row may legitimately add
     // to a distant target's offset. The lower bound proves the adopted owner's 2rem estimate still
     // participates without pinning variable-height measurement to one engine's line metrics.
-    expect(scrollTop).to.be.at.least(1800);
+    // A jump waits for a render that a measurement asked for.
+    await waitUntil(() => body.scrollTop >= 1800, "the grid jumps to row 90");
 
     maxHeight = "none";
     element.requestUpdate();

@@ -9,6 +9,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
+import { COPY_BUTTON_RESET, type ResettableCopyButton } from '../../../internal/record-copy-feedback.js';
 import type { Citation } from '../../../ai/types.js';
 import type { ContextMeterSegment, ContextMeterTone } from '../../data/context-meter/context-meter.class.js';
 import type { LyraCitationBadgeEventMap } from '../../retrieval/citation-badge/citation-badge.class.js';
@@ -104,6 +105,21 @@ function normalizeRedactions(
   return merged;
 }
 
+
+function sameCopyContent(
+  previous: readonly ContextInspectorSegment[],
+  next: readonly ContextInspectorSegment[],
+): boolean {
+  if (previous === next) return true;
+  if (previous.length !== next.length) return false;
+  for (let i = 0; i < previous.length; i += 1) {
+    const a = previous[i]!;
+    const b = next[i]!;
+    if (a === b) continue;
+    if (String(a.label) !== String(b.label) || String(a.text) !== String(b.text)) return false;
+  }
+  return true;
+}
 
 /** Ceiling on segment rows actually mounted into the DOM, matching this family's established
  *  `MAX_RENDERED_*` convention (`trace-tree`/`span-waterfall`'s `MAX_RENDERED_LYRA_SPANS`,
@@ -219,9 +235,17 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
+  private lastCopySource?: ContextInspectorSegment[];
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     void this.lazyParts.children('context-inspector');
+    const source = this.derivedViews.source;
+    if (this.lastCopySource !== undefined && !sameCopyContent(this.lastCopySource, source)) {
+      const copyButton = this.renderRoot.querySelector<HTMLElement & Partial<ResettableCopyButton>>('[part="copy-button"]');
+      copyButton?.[COPY_BUTTON_RESET]?.();
+    }
+    this.lastCopySource = source;
     const text = this.limitText();
     this.limitAnnouncements.transition('limit', text ? 'limited' : 'complete', text, 'polite');
   }

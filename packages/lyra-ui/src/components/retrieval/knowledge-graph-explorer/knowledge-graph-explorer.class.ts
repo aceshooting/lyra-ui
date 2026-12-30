@@ -970,15 +970,27 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     this.fit();
   }
 
-  /** Centers the camera on node `id` through the composed graph's `focusNode()`. */
+  /** Centers the camera on node `id`. A call just before insertion waits for the first render. */
   async focusNode(id: string, options?: { zoom?: number | undefined }): Promise<boolean> {
-    if (!this.hasUpdated && !this.isConnected) return false;
     if (this.graphSource === undefined) {
       const node = this.index.graphModel(this.#indexInputs()).nodes.find((candidate) => candidate.id === id);
       if (!node || !this.index.isVisibleGraphNode(node, this.hiddenTypes)) return false;
     }
     return new Promise((resolve) => {
-      this.#cameraMove.run(() => resolve(this.graphEl?.focusNode(id, options) ?? false), () => resolve(false));
+      let pending = true;
+      this.#cameraMove.run(() => {
+        pending = false;
+        resolve(this.graphEl?.focusNode(id, options) ?? false);
+      }, () => {
+        pending = false;
+        resolve(false);
+      });
+      // The first update waits for connection. A later fit or focus owns its own request.
+      if (!this.hasUpdated && !this.isConnected) {
+        queueMicrotask(() => {
+          if (pending && !this.isConnected) this.#cameraMove.cancel();
+        });
+      }
     });
   }
 

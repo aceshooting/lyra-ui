@@ -917,18 +917,21 @@ test('a re-run release job continues with its own tags, and refuses any other ta
     const push = (attempt, tags = 'lyra-ui@1.0.0 lyra-map@1.0.0', target = commit) => {
       const scratch = path.join(root, `run-${runs += 1}`);
       mkdirSync(scratch);
+      const env = {
+        ...process.env, RUNNER_TEMP: scratch, GITHUB_REPOSITORY: 'example/components',
+        GH_TOKEN: 'unused', SHA: target, TAGS: tags,
+        GIT_COMMITTER_DATE: `2026-01-01T00:00:${String(runs).padStart(2, '0')}Z`,
+        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.file://${root}/.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/',
+      };
+      if (attempt === undefined) delete env.GITHUB_RUN_ATTEMPT;
+      else env.GITHUB_RUN_ATTEMPT = String(attempt);
       // GitHub accepts a push from a shallow clone; a local repository does not.
       return spawnSync('bash', ['-c', releaseStep('Push annotated release tags atomically').replaceAll(' --depth=1', '')], {
         encoding: 'utf8',
-        env: {
-          ...process.env, RUNNER_TEMP: scratch, GITHUB_RUN_ATTEMPT: String(attempt), GITHUB_REPOSITORY: 'example/components',
-          GH_TOKEN: 'unused', SHA: target, TAGS: tags,
-          GIT_COMMITTER_DATE: `2026-01-01T00:00:${String(runs).padStart(2, '0')}Z`,
-          GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.file://${root}/.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/',
-        },
+        env,
       });
     };
-    const first = push(1);
+    const first = push(undefined);
     assert.equal(first.status, 0, first.stderr);
     const tags = git(remote, 'show-ref', '--tags');
     assert.notEqual(push(1).status, 0, 'a first attempt never accepts an existing tag');
@@ -969,19 +972,23 @@ esac
     const run = (step, attempt, served = digest) => {
       const calls = path.join(root, 'calls');
       writeFileSync(calls, '');
+      const env = {
+        ...process.env, PATH: `${root}:${process.env.PATH}`, CALLS: calls, DIGEST: served, RUNNER_TEMP: root,
+        GITHUB_REPOSITORY: 'example/components', GITHUB_STEP_SUMMARY: path.join(root, 'summary'), BOOTSTRAP: 'false', TOKEN_AUTH_PACKAGE: '',
+        TAGS: tags.map((name) => `${name}@1.0.0`).join(' '),
+      };
+      if (attempt === undefined) delete env.GITHUB_RUN_ATTEMPT;
+      else env.GITHUB_RUN_ATTEMPT = String(attempt);
       const result = spawnSync('bash', ['-c', releaseStep(step)], {
         encoding: 'utf8',
-        env: {
-          ...process.env, PATH: `${root}:${process.env.PATH}`, CALLS: calls, DIGEST: served, RUNNER_TEMP: root, GITHUB_RUN_ATTEMPT: String(attempt),
-          GITHUB_REPOSITORY: 'example/components', GITHUB_STEP_SUMMARY: path.join(root, 'summary'), BOOTSTRAP: 'false', TOKEN_AUTH_PACKAGE: '',
-          TAGS: tags.map((name) => `${name}@1.0.0`).join(' '),
-        },
+        env,
       });
       const log = readFileSync(calls, 'utf8').split('\n').filter(Boolean)
         .map((line) => `${/release create|release delete|workflow run/u.exec(line)[0]} ${/lyra-\w+@1\.0\.0/u.exec(line)[0]}`);
       return { status: result.status, stdout: result.stdout, log };
     };
     const createAll = tags.map((name) => `release create ${name}@1.0.0`);
+    assert.deepEqual(run('Create GitHub Releases', undefined).log, createAll);
     assert.deepEqual(run('Create GitHub Releases', 1).log, createAll);
     assert.deepEqual(run('Create GitHub Releases', 2).log, ['release delete lyra-map@1.0.0', ...createAll.slice(1)]);
     const wrong = run('Create GitHub Releases', 2, '0'.repeat(64));
@@ -989,6 +996,7 @@ esac
     assert.match(wrong.stdout, /does not hold this run's package\.tgz/u);
     assert.deepEqual(wrong.log, []);
     const dispatchAll = tags.map((name) => `workflow run ${name}@1.0.0`);
+    assert.deepEqual(run('Dispatch npm publish for each tag', undefined).log, dispatchAll);
     assert.deepEqual(run('Dispatch npm publish for each tag', 1).log, dispatchAll);
     assert.deepEqual(run('Dispatch npm publish for each tag', 2).log, dispatchAll.slice(1));
   } finally { rmSync(root, { recursive: true, force: true }); }

@@ -155,7 +155,64 @@ describe('lr-date-picker bounded availability scans', () => {
     expect(el.value).to.equal('2026-07-15');
     expect(calls).to.be.below(5_000);
   });
+
+  it('asks a predicate that reads the value again after a range pick', async () => {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown" mode="range"
+      focused-date="2026-07-10"></lr-date-picker>`);
+    el.isDateDisabled = (date) => !!el.value && date.getMonth() === 7;
+    await el.updateComplete;
+    const august = (): boolean =>
+      el.shadowRoot!.querySelector<HTMLSelectElement>('[part="month-select"]')!.options[7]!.disabled;
+    expect(august()).to.equal(false);
+    day(el, '2026-07-15').click();
+    await el.updateComplete;
+    expect([el.value, august()]).to.deep.equal(['2026-07-15', true]);
+  });
+
+  for (const [action, value, run] of [
+    ['a day hover', '2026-07-10', (cell: HTMLElement) => cell.dispatchEvent(new PointerEvent('pointerenter'))],
+    ['a range pick without length limits', '', (cell: HTMLElement) => cell.click()],
+  ] as const) {
+    it(`formats no caption option for ${action}`, async () => {
+      const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown" mode="range"
+        focused-date="2026-07-10" value=${value}></lr-date-picker>`);
+      const native = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format')!;
+      let formats = 0;
+      Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
+        configurable: true,
+        get(this: Intl.DateTimeFormat) {
+          formats++;
+          return native.get!.call(this) as unknown;
+        },
+      });
+      try {
+        run(day(el, '2026-07-14'));
+        await el.updateComplete;
+      } finally {
+        Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', native);
+      }
+      expect(el.shadowRoot!.querySelectorAll('[part~="day-range-preview"], [part~="day-selected"], [part~="day-range-start"]').length).to.be.above(0);
+      expect(formats).to.be.below(100);
+    });
+  }
 });
+
+for (const when of ['later', 'in lr-change']) {
+  it(`asks isDateDisabled again for requestUpdate('isDateDisabled') ${when}`, async () => {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown"
+      focused-date="2026-07-10"></lr-date-picker>`);
+    el.isDateDisabled = (date) => !!el.value && date.getMonth() === 7;
+    await el.updateComplete;
+    if (when === 'in lr-change') el.addEventListener('lr-change', () => el.requestUpdate('isDateDisabled'));
+    day(el, '2026-07-15').click();
+    await el.updateComplete;
+    if (when === 'later') {
+      el.requestUpdate('isDateDisabled');
+      await el.updateComplete;
+    }
+    expect(el.shadowRoot!.querySelector<HTMLSelectElement>('[part="month-select"]')!.options[7]!.disabled).to.equal(true);
+  });
+}
 
 describe('lr-date-picker keyboard paging and caption selects', () => {
   it('PageUp walks back from a disabled day instead of returning to the current month', async () => {
@@ -201,6 +258,17 @@ describe('lr-date-picker keyboard paging and caption selects', () => {
     await el.updateComplete;
     expect(months.value, 'a disabled picker keeps its month').to.equal(shown);
   });
+});
+
+it('shows the year in view again when a listener undoes a caption pick', async () => {
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown"
+    value="2026-07-15"></lr-date-picker>`);
+  el.addEventListener('lr-view-change', () => { el.focusedDate = '2026-07-15'; });
+  const year = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="year-select"]')!;
+  year.value = '2030';
+  year.dispatchEvent(new Event('change', { bubbles: true }));
+  await el.updateComplete;
+  expect(year.value).to.equal('2026');
 });
 
 describe('lr-date-picker read-only previews', () => {

@@ -9,6 +9,7 @@ import {
 import { contrastRatio, type Rgb } from '../../../internal/color-math.js';
 import { createForcedColorPattern, forcedColorsActive } from '../../../internal/forced-color-chart.js';
 import { finiteNumber } from '../../../internal/numbers.js';
+import { currentFonts } from '../../../internal/owned-observer.js';
 import {
   FLAME_MIN_VISIBLE_PX,
   FLAME_ROW_HEIGHT,
@@ -86,6 +87,22 @@ export interface ResolvedFlamePalette {
   readonly forcedAncestorPattern: CanvasPattern | string;
 }
 
+/** The pixels below one outline, in device pixels of the canvas. */
+interface FlameBackdrop {
+  readonly pixels: HTMLCanvasElement;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What a paint leaves for the next one, so that moving an outline does not paint every frame again. */
+export interface FlameScene {
+  /** Unset until the frames are painted. */
+  stats?: LyraFlamePaintStats;
+  /** The fonts of the document when the frames were painted. */
+  fonts?: readonly FontFace[];
+  backdrops: readonly FlameBackdrop[];
+}
+
 /** Paint inputs for one `<lr-flame-graph>` canvas redraw. */
 export interface FlamePaintOptions {
   readonly host: Element;
@@ -100,6 +117,8 @@ export interface FlamePaintOptions {
   readonly hoverIndex: number | null;
   readonly canvasFocused: boolean;
   readonly palette?: ResolvedFlamePalette;
+  /** The scene of the last paint while only the outlines changed, or a new one. */
+  readonly scene?: FlameScene;
 }
 
 /** Measured statistics returned by `paintFlameGraph()`. */
@@ -392,27 +411,56 @@ function drawFrameRect(
   }
 }
 
-function drawOutline(
+/** Copies the pixels between the given device coordinates, or returns nothing without a canvas to copy to. */
+function saveBackdrop(canvas: HTMLCanvasElement, left: number, top: number, right: number, bottom: number): FlameBackdrop | undefined {
+  const x = Math.max(0, Math.floor(left));
+  const y = Math.max(0, Math.floor(top));
+  const pixels = canvas.ownerDocument.createElement('canvas');
+  pixels.width = Math.max(1, Math.min(canvas.width, Math.ceil(right)) - x);
+  pixels.height = Math.max(1, Math.min(canvas.height, Math.ceil(bottom)) - y);
+  const context = pixels.getContext('2d');
+  context?.drawImage(canvas, -x, -y);
+  return context ? { pixels, x, y } : undefined;
+}
+
+/** Draws the hover outline and, above it, the active one. The canvas must show the bare frames. */
+function drawOutlines(
   ctx: CanvasRenderingContext2D,
-  frame: FlameFrame,
-  view: FlameZoomView,
-  tree: FlameTree,
-  width: number,
-  mode: LyraFlameGraphMode,
-  rtl: boolean,
+  { canvas, tree, view, mode, rtl, activeIndex, hoverIndex, canvasFocused, scene }: FlamePaintOptions,
+  palette: ResolvedFlamePalette,
+  cssWidth: number,
   rowPitch: number,
   rowHeight: number,
-  color: string,
-  lineWidth: number,
+  scaleX: number,
+  scaleY: number,
 ): void {
-  const bounds = frameHorizontalBounds(frame, view, width, rtl);
-  if (!bounds || bounds.w < FLAME_MIN_VISIBLE_PX) return;
-  const y = frameRowY(frame.depth, tree.maxDepth, mode, rowPitch);
-  const inset = lineWidth / 2;
-  const drawW = Math.max(1, (bounds.w > 1.5 ? bounds.w - 1 : bounds.w) - lineWidth);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.strokeRect(bounds.x + inset, y + inset, drawW, rowHeight - lineWidth);
+  const outlines: { x: number; y: number; w: number; color: string; lineWidth: number }[] = [];
+  const add = (index: number | null, color: string, lineWidth: number): void => {
+    const frame = index === null ? undefined : tree.frames[index];
+    const bounds = frame && frameHorizontalBounds(frame, view, cssWidth, rtl);
+    if (!bounds || bounds.w < FLAME_MIN_VISIBLE_PX) return;
+    outlines.push({
+      x: bounds.x,
+      y: frameRowY(frame.depth, tree.maxDepth, mode, rowPitch),
+      w: Math.max(1, (bounds.w > 1.5 ? bounds.w - 1 : bounds.w) - lineWidth),
+      color,
+      lineWidth,
+    });
+  };
+  if (hoverIndex !== activeIndex) add(hoverIndex, palette.hoverRing, 2);
+  add(activeIndex, palette.focusRing, canvasFocused ? 2.5 : 1.5);
+  if (scene) {
+    // Both before the first stroke: the two outlines can overlap.
+    const saved = outlines.map(({ x, y, w, lineWidth }) => saveBackdrop(
+      canvas, (x - 1) * scaleX, (y - 1) * scaleY, (x + w + lineWidth + 1) * scaleX, (y + rowHeight + 1) * scaleY));
+    scene.backdrops = saved.filter((backdrop) => backdrop !== undefined);
+    if (scene.backdrops.length < saved.length) scene.stats = undefined;
+  }
+  for (const { x, y, w, color, lineWidth } of outlines) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.strokeRect(x + lineWidth / 2, y + lineWidth / 2, w, rowHeight - lineWidth);
+  }
 }
 
 function resolveCanvasMinBlockSize(canvas: HTMLCanvasElement): number {
@@ -428,7 +476,7 @@ function resolveCanvasMinBlockSize(canvas: HTMLCanvasElement): number {
  * (`width < 0.75px` skipped) so 10,000+ frames paint cleanly at 60fps.
  */
 export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats {
-  const { host, canvas, tree, view, mode, differential, rtl, activeIndex, hoverIndex, canvasFocused } = options;
+  const { host, canvas, tree, view, mode, differential, rtl, scene } = options;
   const cssWidth = Math.max(1, Math.floor(finiteNumber(options.cssWidth, 320)));
   const rowCount = tree.maxDepth + 1;
   const naturalHeight = Math.max(FLAME_ROW_PITCH, rowCount * FLAME_ROW_PITCH);
@@ -447,6 +495,7 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
     maxPixels: MAX_CANVAS_PIXELS,
   });
 
+  const sameSize = canvas.width === allocation.pixelWidth && canvas.height === allocation.pixelHeight;
   if (canvas.width !== allocation.pixelWidth) canvas.width = allocation.pixelWidth;
   if (canvas.height !== allocation.pixelHeight) canvas.height = allocation.pixelHeight;
   canvas.style.blockSize = `${cssHeight}px`;
@@ -457,14 +506,27 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
   }
 
   const palette = options.palette ?? resolveFlamePalette(host);
-  const hasSearch = view.query.length > 0;
-  const widthCache = new Map<string, number>();
 
   ctx.save();
+  ctx.font = palette.labelFont;
+  const fonts = currentFonts(host.ownerDocument, scene?.fonts);
+  const painted = scene?.stats;
+  if (scene && painted && sameSize && painted.cssWidth === cssWidth && painted.cssHeight === cssHeight && scene.fonts === fonts) {
+    for (const { pixels, x, y } of scene.backdrops) {
+      ctx.clearRect(x, y, pixels.width, pixels.height);
+      ctx.drawImage(pixels, x, y);
+    }
+    ctx.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
+    drawOutlines(ctx, options, palette, cssWidth, rowPitch, rowHeight, allocation.scaleX, allocation.scaleY);
+    ctx.restore();
+    return painted;
+  }
+
+  const hasSearch = view.query.length > 0;
+  const widthCache = new Map<string, number>();
   ctx.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, cssWidth, cssHeight);
-  ctx.font = palette.labelFont;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
 
@@ -525,39 +587,18 @@ export function paintFlameGraph(options: FlamePaintOptions): LyraFlamePaintStats
     }
   }
 
-  if (hoverIndex !== null && hoverIndex !== activeIndex) {
-    const hovered = tree.frames[hoverIndex];
-    if (hovered) {
-      drawOutline(ctx, hovered, view, tree, cssWidth, mode, rtl, rowPitch, rowHeight, palette.hoverRing, 2);
-    }
-  }
-
-  if (activeIndex !== null) {
-    const active = tree.frames[activeIndex];
-    if (active) {
-      drawOutline(
-        ctx,
-        active,
-        view,
-        tree,
-        cssWidth,
-        mode,
-        rtl,
-        rowPitch,
-        rowHeight,
-        palette.focusRing,
-        canvasFocused ? 2.5 : 1.5,
-      );
-    }
-  }
-
-  ctx.restore();
-
-  return Object.freeze({
+  const stats = Object.freeze({
     drawnFrames,
     culledFrames,
     cssWidth,
     cssHeight,
     dpr: allocation.scale,
   });
+  if (scene) {
+    scene.stats = stats;
+    scene.fonts = fonts;
+  }
+  drawOutlines(ctx, options, palette, cssWidth, rowPitch, rowHeight, allocation.scaleX, allocation.scaleY);
+  ctx.restore();
+  return stats;
 }

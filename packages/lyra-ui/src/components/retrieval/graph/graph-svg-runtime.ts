@@ -9,7 +9,7 @@ import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { admittedLinkDash, EXPAND_BADGE_OFFSET, EXPAND_BADGE_R, ownGraphText, sanitizeNodeColor, shapeHalfSide } from './graph-model.js';
 import { hasD3Force, type D3Modules } from './graph-loader.js';
 import type { GraphHost, GraphMessages } from './graph-host.js';
-import { type GraphScene, type SimNode, FOCUS_HALO_PADDING, HULL_PADDING, NODE_LABEL_MIN_ZOOM } from './graph-scene.js';
+import { type GraphScene, type SimNode, FOCUS_HALO_PADDING, HULL_PADDING, NODE_LABEL_MIN_ZOOM, identitySet } from './graph-scene.js';
 import type { GraphViewport } from './graph-viewport.js';
 import type { GraphActions } from './graph-actions.js';
 
@@ -57,6 +57,8 @@ export class GraphSvgRuntime {
   #communityHullHitEls: SVGPathElement[] = [];
   #communityLabelEls: SVGTextElement[] = [];
   private linkEls: SVGLineElement[] = [];
+  readonly #nodesById = new Map<string, SVGElement>();
+  readonly #linksById = new Map<string, SVGElement>();
   #linkHitEls: SVGLineElement[] = [];
   linkLabelEls: (SVGTextElement | null)[] = [];
   /** Per-simLink-index flip cache for the length declutter gate -- `onTick()` only writes
@@ -84,10 +86,51 @@ export class GraphSvgRuntime {
     }
   }
 
+  // Keep these attributes out of the template: a later keyed render can reuse a shape
+  // after its selection changed twice without Lit seeing the intermediate value.
+  #paintSelection(el: SVGElement, selected: boolean): void {
+    const interactive = el.hasAttribute('tabindex');
+    const pressed = this.host.selectionMode !== 'none';
+    // A selected stroke must not make a zero-width link visible.
+    el.toggleAttribute('data-selected', selected && el.getAttribute('stroke-width') !== '0');
+    if (interactive && pressed) el.setAttribute('aria-pressed', String(selected));
+    else el.removeAttribute('aria-pressed');
+    if (interactive && !pressed && selected) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  }
+
+  #syncVisuals(changed?: PropertyValues): void {
+    for (const [property, elements, selection] of [
+      ['selectedNodeIds', this.#nodesById, true],
+      ['selectedEdgeIds', this.#linksById, true],
+      ['dimmedNodeIds', this.#nodesById, false],
+      ['dimmedEdgeIds', this.#linksById, false],
+    ] as const) {
+      if (changed && !changed.has(property)) continue;
+      const after = identitySet(this.host[property]);
+      const paint = (el: SVGElement | undefined, active: boolean) => {
+        if (!el) return;
+        if (selection) this.#paintSelection(el, active);
+        else el.toggleAttribute('data-dimmed', active);
+      };
+      if (!changed) {
+        for (const [id, el] of elements) paint(el, after.has(id));
+        continue;
+      }
+      const before = identitySet((changed.get(property) as readonly string[] | undefined) ?? []);
+      for (const id of before) if (!after.has(id)) paint(elements.get(id), false);
+      for (const id of after) if (!before.has(id)) paint(elements.get(id), true);
+    }
+  }
+
   /** Bind drag and refresh tick targets after structural renders. Let zoom write directly to the SVG. */
-  applyInteractions(changed: PropertyValues): void {
+  applyInteractions(changed: PropertyValues, reuseDrawing = false): void {
     if (!this.viewport.d3) return;
     if (this.host.renderer !== 'svg') return;
+    if (reuseDrawing) {
+      this.#syncVisuals(changed);
+      return;
+    }
 
     const svgEl = this.host.renderRoot.querySelector('svg');
     const reboundSurface = svgEl && svgEl !== this.viewport.zoomedEl;
@@ -144,8 +187,10 @@ export class GraphSvgRuntime {
         changed.has('nodeLabels') ||
         changed.has('communities')
       )
-    )
+    ) {
+      if (svgEl) this.#syncVisuals();
       return;
+    }
 
     const nodeEls = Array.from(
       this.host.renderRoot.querySelectorAll('[part="node"]')
@@ -171,6 +216,17 @@ export class GraphSvgRuntime {
     this.linkEls = Array.from(
       this.host.renderRoot.querySelectorAll('[part="link"]:not([data-dangling])')
     ) as SVGLineElement[];
+    this.#nodesById.clear();
+    this.#linksById.clear();
+    this.scene.simNodes.forEach((node, i) => {
+      const el = nodeEls[i];
+      if (el) this.#nodesById.set(node.id, el);
+    });
+    this.scene.simLinks.forEach((link, i) => {
+      const el = this.linkEls[i];
+      if (el) this.#linksById.set(this.scene.linkKey(link), el);
+    });
+    this.#syncVisuals();
     this.#linkHitEls = Array.from(
       this.host.renderRoot.querySelectorAll('[data-hit-area="link"]')
     ) as SVGLineElement[];
@@ -268,6 +324,8 @@ export class GraphSvgRuntime {
     this.gEl = undefined;
     this.#focusHaloEl = undefined;
     this.nodeEls = [];
+    this.#nodesById.clear();
+    this.#linksById.clear();
     this.#nodeHitEls = [];
     this.#nodeLabelEls = [];
     this.#expandIndicatorEls = [];
@@ -405,9 +463,7 @@ export class GraphSvgRuntime {
     const navigableIndexByLink = new Map(
       this.scene.navigableLinks().map((link, index) => [link, index])
     );
-    // A cursor move hands the same template back. `repeat` would evaluate every item again for it.
-    const drawing = [{}];
-    return html`<div part="base"
+    const drawing = html`<div part="base"
         ><svg
           part="svg"
           role=${hostOwnsGraphSemantics ? nothing : 'group'}
@@ -488,7 +544,7 @@ export class GraphSvgRuntime {
               )}</text>
               </g>`;
             })}
-            ${guard(drawing, () => repeat(this.scene.simLinks, (link) => this.scene.linkKey(link), (l) => {
+            ${repeat(this.scene.simLinks, (link) => this.scene.linkKey(link), (l) => {
               const navigableIndex = navigableIndexByLink.get(l) ?? -1;
               const interactive = navigableIndex >= 0;
               const itemIndex = interactive
@@ -541,16 +597,6 @@ export class GraphSvgRuntime {
                     interactive ? this.scene.linkAccessibleText(l) : nothing
                   }
                   aria-hidden=${interactive ? nothing : 'true'}
-                  aria-pressed=${
-                    interactive && this.host.selectionMode !== 'none'
-                      ? String(this.scene.isSelected('link', this.scene.linkKey(l)))
-                      : nothing
-                  }
-                  aria-current=${interactive ? this.scene.paintedCurrent('link', this.scene.linkKey(l)) : nothing}
-                  ?data-selected=${
-                    this.scene.safeLinkWidth(l) > 0 && this.scene.isSelected('link', this.scene.linkKey(l))
-                  }
-                  ?data-dimmed=${this.scene.isDimmed('link', this.scene.linkKey(l))}
                   stroke-width=${this.scene.safeLinkWidth(l)}
                   stroke-dasharray=${dash ?? nothing}
                   marker-end=${
@@ -594,7 +640,7 @@ export class GraphSvgRuntime {
               return labelPos
                 ? svg`<g>${hitLineEl}${lineEl}<text part="link-label" aria-hidden="true" text-anchor="middle" x=${labelPos.x} y=${labelPos.y}>${visibleLabel}</text></g>`
                 : svg`${hitLineEl}${lineEl}`;
-            }))}
+            })}
             ${this.scene.danglingLinks.map((l) => {
               const source = l.source as SimNode;
               const target = l.target as SimNode;
@@ -608,7 +654,7 @@ export class GraphSvgRuntime {
                 y2=${target.y ?? 0}
               ></line>`;
             })}
-            ${guard(drawing, () => repeat(this.scene.simNodes, (node) => node.id, (n, nodeIndex) => {
+            ${repeat(this.scene.simNodes, (node) => node.id, (n, nodeIndex) => {
               const shape = this.scene.nodeShape(n);
               const fill = this.scene.nodeFill(n);
               const itemIndex = nodeIndex;
@@ -641,14 +687,6 @@ export class GraphSvgRuntime {
                       role="button"
                       tabindex=${tabindex}
                       aria-label=${label}
-                      aria-pressed=${
-                        this.host.selectionMode !== 'none'
-                          ? String(this.scene.isSelected('node', n.id))
-                          : nothing
-                      }
-                      aria-current=${this.scene.paintedCurrent('node', n.id)}
-                      ?data-selected=${this.scene.isSelected('node', n.id)}
-                      ?data-dimmed=${this.scene.isDimmed('node', n.id)}
                       r=${this.scene.nodeRadius(n)}
                       cx=${n.x ?? 0}
                       cy=${n.y ?? 0}
@@ -668,14 +706,6 @@ export class GraphSvgRuntime {
                       role="button"
                       tabindex=${tabindex}
                       aria-label=${label}
-                      aria-pressed=${
-                        this.host.selectionMode !== 'none'
-                          ? String(this.scene.isSelected('node', n.id))
-                          : nothing
-                      }
-                      aria-current=${this.scene.paintedCurrent('node', n.id)}
-                      ?data-selected=${this.scene.isSelected('node', n.id)}
-                      ?data-dimmed=${this.scene.isDimmed('node', n.id)}
                       d=${
                         shape === 'square'
                           ? squarePath(this.scene.nodeRadius(n))
@@ -732,7 +762,7 @@ export class GraphSvgRuntime {
                     : ''
                 }
               </g>`;
-            }))}
+            })}
             <circle
               part="focus-halo"
               aria-hidden="true"
@@ -744,5 +774,8 @@ export class GraphSvgRuntime {
           </g>
         </svg
         >${this.scene.renderDataList()}${limitNotices}</div>`;
+    // A cursor or controlled state update reuses this template. Skip walking the
+    // whole drawing, including community labels and the accessible list.
+    return html`${guard([drawing], () => drawing)}`;
   }
 }

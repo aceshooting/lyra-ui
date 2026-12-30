@@ -51,7 +51,6 @@ const DECODED_PROPERTIES = new Set(['VERSION', 'FN', 'N', 'ORG', 'TEL', 'EMAIL',
 
 interface ParsedProperty {
   name: string;
-  parameters: Map<string, string[]>;
   types: string[];
   value: string;
 }
@@ -228,10 +227,11 @@ function parseProperty(line: string): ParsedProperty {
   const name = rawName.slice(rawName.lastIndexOf('.') + 1).toUpperCase();
   if (!/^[A-Z][A-Z0-9-]*$/.test(name)) throw malformed('invalid property name');
 
-  const parameters = new Map<string, string[]>();
+  let encoding: string | undefined;
+  let charset: string | undefined;
   const types: string[] = [];
   let value = line.slice(colon + 1);
-  if (!DECODED_PROPERTIES.has(name)) return { name, parameters, types, value };
+  if (!DECODED_PROPERTIES.has(name)) return { name, types, value };
   for (const rawParameter of head) {
     if (!rawParameter.trim()) throw malformed('empty parameter');
     const equals = rawParameter.indexOf('=');
@@ -239,7 +239,7 @@ function parseProperty(line: string): ParsedProperty {
       // vCard 2.1 permits bare type tokens such as `TEL;HOME;VOICE:`.
       const type = unquoteParameter(rawParameter).toLowerCase();
       if (!type) throw malformed('empty type parameter');
-      if (BARE_ENCODINGS.has(type)) parameters.set('ENCODING', [type]);
+      if (BARE_ENCODINGS.has(type)) encoding = type;
       else types.push(type);
       continue;
     }
@@ -247,20 +247,20 @@ function parseProperty(line: string): ParsedProperty {
     if (!/^[A-Z][A-Z0-9-]*$/.test(key)) throw malformed('invalid parameter name');
     const values = parameterValues(rawParameter.slice(equals + 1));
     if (!values.length) throw malformed(`empty ${key} parameter`);
-    parameters.set(key, [...(parameters.get(key) ?? []), ...values]);
-    if (key === 'TYPE') types.push(...values.map((item) => item.toLowerCase()));
+    if (key === 'ENCODING') encoding = values.at(-1);
+    else if (key === 'CHARSET') charset = values.at(-1);
+    else if (key === 'TYPE') types.push(...values.map((item) => item.toLowerCase()));
   }
 
-  const encoding = parameters.get('ENCODING')?.at(-1)?.toUpperCase();
+  encoding = encoding?.toUpperCase();
   if (encoding && !TEXT_ENCODINGS.has(encoding.toLowerCase())) {
     throw malformed(`unsupported encoding ${encoding}`);
   }
-  const charset = parameters.get('CHARSET')?.at(-1) ?? 'utf-8';
-  if (encoding === 'QUOTED-PRINTABLE') value = decodeQuotedPrintable(value, charset);
-  else if (parameters.has('CHARSET') && !/^(?:UTF-8|US-ASCII)$/i.test(charset)) {
+  if (encoding === 'QUOTED-PRINTABLE') value = decodeQuotedPrintable(value, charset ?? 'utf-8');
+  else if (charset !== undefined && !/^(?:UTF-8|US-ASCII)$/i.test(charset)) {
     throw malformed(`charset ${charset} requires quoted-printable encoding`);
   }
-  return { name, parameters, types, value };
+  return { name, types, value };
 }
 
 function structured(value: string, count: number): string[] {

@@ -1,6 +1,6 @@
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { getListFormat } from '../../../internal/intl-cache.js';
+import { formatPlainList } from '../../../internal/intl-cache.js';
 import { writeCatalogProperty, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
 import { styles } from '../catalog-picker-base.styles.js';
@@ -138,7 +138,7 @@ export class LyraCurrencyPicker extends LyraCatalogPickerBase {
       .filter((text): text is string => Boolean(text) && text !== row.code);
     return {
       label: row.code,
-      sub: parts.length <= 1 ? parts[0] ?? '' : getListFormat(this.effectiveLocale, { type: 'unit', style: 'narrow' }).format(parts),
+      sub: formatPlainList(this.effectiveLocale, parts, { type: 'unit', style: 'narrow' }),
     };
   }
 }

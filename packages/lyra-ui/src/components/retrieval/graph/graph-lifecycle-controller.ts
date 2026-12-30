@@ -67,7 +67,7 @@ export class GraphLifecycleController {
   d3LoadFailed = false;
   /** Code of the 2D view that could not be fetched: its runtime, or the surface of a renderer. */
   readonly #failedChunks = new Set<'runtime' | 'svg' | 'canvas'>();
-  cursorUpdate = false;
+  reuseDrawing = false;
   paintUpdate = true;
   #detachReleaseTimer?: ReturnType<typeof globalThis.setTimeout>;
   #detachedReleased = false;
@@ -556,10 +556,17 @@ export class GraphLifecycleController {
     if (changed.has('fitTo') && this.host.fitTo !== 'container') this.hooks.setContainerSize(null);
     if (this.host.fitTo === 'container' && !this.hooks.containerSize()) this.viewport.measureHostBox();
     const explicitRefresh = this.hooks.consumeExplicitRefresh();
-    const cursorOnly =
+    // The SVG runtime can project controlled state onto the existing drawing. A style
+    // invalidation can change which links are interactive even without a new edge list.
+    const svg = this.host.renderer === 'svg' && this.host.view === '2d';
+    this.reuseDrawing =
       !explicitRefresh &&
+      (!svg || (!sourceSceneChanged && this.scene.navigableLinksCache !== undefined)) &&
       changed.size > 0 &&
-      [...changed.keys()].every((key) => key === 'activeGraphItem' || key === 'graphLiveText');
+      [...changed.keys()].every((key) =>
+        key === 'activeGraphItem' || key === 'graphLiveText' ||
+        (svg && (key === 'selectedNodeIds' || key === 'selectedEdgeIds' || key === 'dimmedNodeIds' || key === 'dimmedEdgeIds'))
+      );
     this.paintUpdate =
       explicitRefresh ||
       ![...changed.keys()].every((key) =>
@@ -577,7 +584,6 @@ export class GraphLifecycleController {
           'selectionMode',
         ].includes(String(key)),
       );
-    this.cursorUpdate = cursorOnly;
     if (this.paintUpdate) {
       const geometryOnly =
         !explicitRefresh &&
@@ -689,6 +695,6 @@ export class GraphLifecycleController {
     }
 
     if (changed.has('fitTo') || changed.has('renderer')) this.viewport.syncHostResizeObserver();
-    this.reconciler?.reconcileUpdated(changed, this.cursorUpdate, this.paintUpdate);
+    this.reconciler?.reconcileUpdated(changed, this.reuseDrawing, this.paintUpdate);
   }
 }

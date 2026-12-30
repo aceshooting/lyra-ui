@@ -2,7 +2,7 @@ import { noteWrite, writeDefault } from '../../../internal/early-property-writes
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { sameNodes } from '../../../internal/composed-tree.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
-import { getPlainListFormat } from '../../../internal/intl-cache.js';
+import { formatPlainList } from '../../../internal/intl-cache.js';
 import {
   capIndexedOptionWindow,
   isCatalogOptionAvailable,
@@ -158,8 +158,7 @@ export class SelectSelectionController {
         this.host.getUnknownLabel, this.host.loading, locale,
         this.host.strings, this.callbackRefreshEpoch,
       ],
-      () => getPlainListFormat(locale, { type: 'unit' }).format(
-        this.selectionEntries().map(({ value, index }) => this.labelFor(value, index))),
+      () => formatPlainList(locale, this.selectionEntries().map(({ value, index }) => this.labelFor(value, index)), { type: 'unit' }),
     );
   }
 

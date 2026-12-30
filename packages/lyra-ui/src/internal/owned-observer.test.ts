@@ -7,9 +7,11 @@ import {
   OwnedMutationObserver,
   OwnedResizeObserver,
   VisibilityGate,
+  currentFonts,
   readInlineSize,
   readIntersecting,
   watchDevicePixelRatio,
+  watchFontLoads,
 } from './owned-observer.js';
 
 type Fakeable = Record<string, unknown>;
@@ -324,6 +326,45 @@ describe('observer controllers', () => {
       target['IntersectionObserver'] = original;
     }
   });
+});
+
+it('does nothing for a document without fonts', () => {
+  const owner = {} as Document;
+  expect(() => watchFontLoads(owner, () => undefined)()).to.not.throw();
+  expect(currentFonts(owner)).to.deep.equal([]);
+});
+
+it('counts a font once it has loaded, and returns the known fonts while they are the same', () => {
+  const [a, b] = [{ status: 'loaded' }, { status: 'loading' }];
+  const fonts = new Set([a, b]);
+  const owner = { fonts } as unknown as Document;
+  const known = currentFonts(owner);
+  expect(known).to.deep.equal([a]);
+  expect(currentFonts(owner, known) === known).to.equal(true);
+  b.status = 'loaded';
+  const both = currentFonts(owner, known);
+  expect(both).to.deep.equal([a, b]);
+  fonts.delete(a);
+  fonts.add(a);
+  expect(currentFonts(owner, both), 'another order').to.deep.equal([b, a]);
+  fonts.delete(a);
+  expect(currentFonts(owner, both), 'removed').to.deep.equal([b]);
+});
+
+it('reports a font load that is under way, and nothing after it is disposed', async () => {
+  let loaded = (): void => undefined;
+  const fonts = Object.assign(new EventTarget(), { status: 'loading', ready: new Promise<void>(resolve => { loaded = resolve; }) });
+  const owner = { fonts } as unknown as Document;
+  const calls: string[] = [];
+  watchFontLoads(owner, () => calls.push('kept'));
+  const dispose = watchFontLoads(owner, () => calls.push('disposed'));
+  dispose();
+  loaded();
+  await fonts.ready;
+  expect(calls).to.deep.equal(['kept']);
+  fonts.dispatchEvent(new Event('loading'));
+  await fonts.ready;
+  expect(calls).to.deep.equal(['kept', 'kept']);
 });
 
 describe('watchDevicePixelRatio', () => {

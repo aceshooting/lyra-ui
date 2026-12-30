@@ -15,6 +15,7 @@ import { waitForReadiness } from './eigenpal-readiness.js';
 import { createDocumentInspection } from './eigenpal-document-inspection.js';
 import type { DocxBatchPlanStep } from './eigenpal-batch.js';
 import { isDocxReviewAction, normalizeDocxReviewAction } from './review-types.js';
+import { packageHasContent } from './document-content.js';
 import { chartPlacements, type DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxEngineModule } from './engine-loader.js';
 import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort } from './engine-port.js';
@@ -1051,6 +1052,11 @@ export async function openEigenpalDocument(
         const { insertRowBelow, insertColumnRight } = labels;
         current().setTableInteractionLabel(key => key === 'table.insertRowBelow' ? insertRowBelow : insertColumnRight);
         return true;
+      },
+      hasContent() {
+        if (destroyed || !owned()) return true;
+        const surface = current().surface;
+        return !surface || packageHasContent(surface.session.currentPackage());
       },
       charts() {
         if (destroyed || !owned()) return [];

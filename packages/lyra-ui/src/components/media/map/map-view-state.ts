@@ -508,7 +508,7 @@ export function createMapViewState(
 
 export function attachMapHoverReadout(
   host: HTMLElement,
-  session: { trackUiLoad(promise: Promise<unknown>): void; readonly view: Pick<MapViewState, 'lazyPart' | 'lazyParts'> },
+  session: { hoverReadoutLoading: boolean; trackUiLoad(promise: Promise<unknown>): void; readonly view: Pick<MapViewState, 'lazyPart' | 'lazyParts'> },
   hasFormatter: () => boolean,
   getReadout: () => MapHoverReadout<LyraMapHoverReadoutDetail> | undefined,
   setReadout: (readout: MapHoverReadout<LyraMapHoverReadoutDetail>) => void,
@@ -521,7 +521,11 @@ export function attachMapHoverReadout(
     setReadout(new loaded.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
     return;
   }
-  session.trackUiLoad(session.view.lazyPart('hover-readout', loadHoverReadoutModule(), hasFormatter).then((mod) => {
+  // Every update asks for a readout that is missing; one load answers them all.
+  if (session.hoverReadoutLoading) return;
+  session.hoverReadoutLoading = true;
+  const load = loadHoverReadoutModule().finally(() => { session.hoverReadoutLoading = false; });
+  session.trackUiLoad(session.view.lazyPart('hover-readout', load, hasFormatter).then((mod) => {
     if (!mod || !hasFormatter() || getReadout()) return;
     setReadout(new mod.MapHoverReadout<LyraMapHoverReadoutDetail>(host as never, bumpRevision));
   }));

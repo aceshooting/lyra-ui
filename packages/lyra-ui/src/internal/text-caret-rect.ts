@@ -1,3 +1,5 @@
+import { currentFonts } from './owned-observer.js';
+
 /** A native text control whose caret position can be measured. */
 export type CaretTextControl = HTMLTextAreaElement | HTMLInputElement;
 
@@ -39,6 +41,19 @@ const MIRROR_CSS_PROPS = [
 const scaleOf = (visual: number, layout: number): number =>
   Math.abs(visual - layout) < 1 ? 1 : visual / layout;
 
+interface CaretMirror {
+  mirror: HTMLDivElement;
+  prefix: Text;
+  marker: HTMLSpanElement;
+  suffix: Text;
+  /** What `caret` was measured for. */
+  key?: string;
+  fonts?: readonly FontFace[];
+  /** The caret in the mirror, without any scale. */
+  caret?: { left: number; top: number; lineHeight: number };
+}
+const caretMirrors = new WeakMap<CaretTextControl, CaretMirror>();
+
 /**
  * Measures exactly where `el`'s caret (`selectionStart`, or the text `index`) paints,
  * in viewport coordinates, via the classic "hidden mirror div + marker span"
@@ -49,10 +64,10 @@ const scaleOf = (visual: number, layout: number): number =>
  * inserted at the caret's text offset, its rect is measured relative to the
  * mirror's own rect (so the absolute off-screen position of the mirror
  * itself never matters), and that local offset is applied to `el`'s real
- * `getBoundingClientRect()` minus its current scroll offset, scaled as `el` is. Returns `null`
- * for a zero-size (e.g. `display: none`) control.
+ * `getBoundingClientRect()` minus its current scroll offset, scaled as `el` is. The mirror is
+ * laid out again only when the text, the caret, the font or the width differ from the last call.
+ * Returns `null` for a zero-size (e.g. `display: none`) control.
  */
-const caretMirrors = new WeakMap<CaretTextControl, { mirror: HTMLDivElement; prefix: Text; marker: HTMLSpanElement; suffix: Text }>();
 export function caretClientRect(el: CaretTextControl, index: number = el.selectionStart ?? el.value.length): DOMRect | null {
   const owner = el.ownerDocument;
   const view = owner.defaultView;
@@ -71,18 +86,6 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
     cached = { mirror, prefix, marker, suffix };
     caretMirrors.set(el, cached);
   }
-  const { mirror, prefix, marker, suffix } = cached;
-  mirror.style.position = 'absolute';
-  mirror.style.visibility = 'hidden';
-  mirror.style.top = '0';
-  mirror.style.left = '-9999px';
-  // A <textarea> soft-wraps unless `wrap="off"`; a single-line <input> never does -- mismatching
-  // this makes the mirror wrap where the real control wouldn't (or vice
-  // versa), throwing off every offset past the first line/character run.
-  mirror.style.whiteSpace = el.localName === 'textarea' ? computed.whiteSpace || 'pre-wrap' : 'pre';
-  for (const prop of MIRROR_CSS_PROPS) {
-    mirror.style.setProperty(prop, computed.getPropertyValue(prop));
-  }
   const px = (prop: string): number => parseFloat(computed.getPropertyValue(prop)) || 0;
   const borderLeft = px('border-left-width');
   const borders = borderLeft + px('border-right-width');
@@ -99,12 +102,51 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
   const layoutHeight = exact(outerSize('height', 'top', 'bottom'), el.offsetHeight);
   // A content-box width may leave the scrollbar out already.
   if (width > el.offsetWidth - scrollbar + 2) width -= scrollbar;
-  mirror.style.boxSizing = 'border-box';
-  mirror.style.width = `${width}px`;
   // An RTL control may have its scrollbar on the left.
   const scrollbarLeft = scrollbar ? Math.max(0, el.clientLeft - borderLeft) : 0;
 
   const offset = Math.min(Math.max(Number.isFinite(index) ? Math.trunc(index) : el.value.length, 0), el.value.length);
+  // A <textarea> soft-wraps unless `wrap="off"`; a single-line <input> never does -- mismatching
+  // this makes the mirror wrap where the real control wouldn't (or vice
+  // versa), throwing off every offset past the first line/character run.
+  const style = [
+    'position:absolute;visibility:hidden;top:0;left:-9999px;box-sizing:border-box',
+    `width:${width}px`,
+    `white-space:${el.localName === 'textarea' ? computed.whiteSpace || 'pre-wrap' : 'pre'}`,
+    ...MIRROR_CSS_PROPS.map((prop) => `${prop}:${computed.getPropertyValue(prop)}`),
+  ].join(';');
+  const key = `${style}|${offset}|${el.value}`;
+  // A web font that arrives changes the width of the text, not the style.
+  const fonts = currentFonts(owner, cached.fonts);
+  const caret = cached.key === key && cached.fonts === fonts && cached.caret
+    ? cached.caret : measureCaret(el, cached, style, width, offset, computed);
+  Object.assign(cached, { caret, key, fonts });
+
+  const scaleX = scaleOf(elRect.width, layoutWidth);
+  const scaleY = scaleOf(elRect.height, layoutHeight);
+  // Inputs center their only line inside the padding, while textareas flow from the top.
+  const lineTop = el.localName === 'input'
+    ? px('border-top-width') + (el.clientHeight + px('padding-top') - px('padding-bottom') - caret.lineHeight) / 2
+    : caret.top;
+  return new view.DOMRect(
+    elRect.left + (caret.left + scrollbarLeft - el.scrollLeft) * scaleX,
+    elRect.top + (lineTop - el.scrollTop) * scaleY,
+    1,
+    caret.lineHeight * scaleY,
+  );
+}
+
+/** Lays the text out in the mirror, which is in the document only for this call. */
+function measureCaret(
+  el: CaretTextControl,
+  { mirror, prefix, marker, suffix }: CaretMirror,
+  style: string,
+  width: number,
+  offset: number,
+  computed: CSSStyleDeclaration,
+): NonNullable<CaretMirror['caret']> {
+  const owner = el.ownerDocument;
+  mirror.style.cssText = style;
   const before = el.value.slice(0, offset);
   const newline = el.value.indexOf('\n', offset);
   const after = (newline === -1 ? el.value.slice(offset) : el.value.slice(offset, newline)) || '\u200b';
@@ -112,39 +154,23 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
   if (suffix.textContent !== after) suffix.textContent = after;
   // A control with a box is rendered, so its document has an element to hold the mirror.
   (owner.body ?? owner.documentElement).appendChild(mirror);
-
-  let mirrorRect: DOMRect;
-  let markerRect: DOMRect;
-  let anchorX: number;
-  let mirrorScaleX: number;
-  let mirrorScaleY: number;
   try {
-    mirrorRect = mirror.getBoundingClientRect();
-    markerRect = marker.getClientRects()[0] ?? marker.getBoundingClientRect();
-    mirrorScaleX = scaleOf(mirrorRect.width, width);
+    const mirrorRect = mirror.getBoundingClientRect();
+    const markerRect = marker.getClientRects()[0] ?? marker.getBoundingClientRect();
     // Let the browser resolve the run at the caret. Its direction can differ
     // from the paragraph's, so the far edge of the suffix can stay put as we type.
-    const caret = owner.createRange();
-    caret.setStart(suffix, 0);
-    caret.collapse(true);
-    const boundary = caret.getClientRects()[0];
-    anchorX = boundary?.height ? boundary.left : computed.direction === 'rtl' ? markerRect.right : markerRect.left;
-    mirrorScaleY = scaleOf(mirrorRect.height, mirror.offsetHeight);
+    const range = owner.createRange();
+    range.setStart(suffix, 0);
+    range.collapse(true);
+    const boundary = range.getClientRects()[0];
+    const left = boundary?.height ? boundary.left : computed.direction === 'rtl' ? markerRect.right : markerRect.left;
+    const scaleY = scaleOf(mirrorRect.height, mirror.offsetHeight);
+    return {
+      left: (left - mirrorRect.left) / scaleOf(mirrorRect.width, width),
+      top: (markerRect.top - mirrorRect.top) / scaleY,
+      lineHeight: parseFloat(computed.lineHeight) || markerRect.height / scaleY || 16,
+    };
   } finally {
     mirror.remove();
   }
-
-  const lineHeight = parseFloat(computed.lineHeight) || markerRect.height / mirrorScaleY || 16;
-  const scaleX = scaleOf(elRect.width, layoutWidth);
-  const scaleY = scaleOf(elRect.height, layoutHeight);
-  // Inputs center their only line inside the padding, while textareas flow from the top.
-  const lineTop = el.localName === 'input'
-    ? px('border-top-width') + (el.clientHeight + px('padding-top') - px('padding-bottom') - lineHeight) / 2
-    : (markerRect.top - mirrorRect.top) / mirrorScaleY;
-  return new view.DOMRect(
-    elRect.left + ((anchorX - mirrorRect.left) / mirrorScaleX + scrollbarLeft - el.scrollLeft) * scaleX,
-    elRect.top + (lineTop - el.scrollTop) * scaleY,
-    1,
-    lineHeight * scaleY,
-  );
 }

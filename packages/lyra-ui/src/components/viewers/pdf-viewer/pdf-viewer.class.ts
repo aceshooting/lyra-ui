@@ -642,11 +642,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       || changed.has('standardFontDataUrl');
   }
 
+  protected override anchorSource(): unknown { return this.data ?? this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
-    if (
-      (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
-      || (this.data == null && changed.has('src') && changed.get('src'))
-    ) this.cancelFormerAnchor();
     super.willUpdate(changed);
     this.#focusedToolbarPart = captureFocusedButtonPart(this);
     // An anchor assigned in this same update has already counted the page and stays.

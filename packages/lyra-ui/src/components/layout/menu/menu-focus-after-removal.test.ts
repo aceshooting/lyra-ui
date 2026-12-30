@@ -240,6 +240,75 @@ for (const layout of ['flyout', 'drilldown']) {
   }
 }
 
+for (const layout of ['flyout', 'drilldown']) {
+  for (const place of ['a button takes the focus and loses it', 'the page is pressed'] as const) {
+    it(`lr-menu leaves the focus alone in a ${layout} when its focused element was removed and ${place}`, async () => {
+      const one = await nested('ltr', layout);
+      const input = Object.assign(document.createElement('input'), { slot: 'header' });
+      input.setAttribute('aria-label', 'Filter');
+      one('level1').append(input);
+      await settle(one('level1'));
+      await focusByKeyboard(input);
+      input.remove();
+      await nextFrame();
+      const outside = one('outside');
+      if (place === 'the page is pressed') outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      else {
+        outside.focus();
+        outside.blur();
+      }
+      one('level1').remove();
+      await settle(one('root'));
+      expect(focusedPlace()).to.equal('body');
+    });
+  }
+
+  for (const [how, leave] of [
+    ['is removed', (level: Host) => { level.remove(); }],
+    ['loses its slot', (level: Host) => { level.removeAttribute('slot'); }],
+  ] as const) {
+    it(`lr-menu takes the focus back from the page itself when a ${layout} without its focused element ${how}`, async () => {
+      const one = await nested('ltr', layout);
+      const input = Object.assign(document.createElement('input'), { slot: 'header' });
+      input.setAttribute('aria-label', 'Filter');
+      one('level1').append(input);
+      await settle(one('level1'));
+      await focusByKeyboard(input);
+      const page = document.documentElement;
+      page.tabIndex = -1;
+      try {
+        input.remove();
+        await nextFrame();
+        page.focus();
+        await nextFrame();
+        expect(document.activeElement === page).to.equal(true);
+        leave(one('level1'));
+        await waitUntil(() => focusedPlace() === 'opener', 'the opener').catch(() => undefined);
+        expect(focusedPlace()).to.equal('opener');
+      } finally {
+        page.removeAttribute('tabindex');
+      }
+    });
+  }
+
+  it(`lr-menu counts a focus on the page itself as lost in a ${layout}`, async () => {
+    const one = await nested('ltr', layout);
+    const page = document.documentElement;
+    page.tabIndex = -1;
+    try {
+      for (const [id, expected] of [['level1', 'opener'], ['opener', 'last']] as const) {
+        one(id).remove();
+        page.focus();
+        expect(document.activeElement === page).to.equal(true);
+        await waitUntil(() => focusedPlace() === expected, 'the next place').catch(() => undefined);
+        expect(focusedPlace()).to.equal(expected);
+      }
+    } finally {
+      page.removeAttribute('tabindex');
+    }
+  });
+}
+
 describe('lr-menu that was a submenu before', () => {
   const mount = async (): Promise<(id: string) => Host> => {
     const root = await fixture<HTMLElement>(html`<div><lr-menu id="a"><lr-menu-item id="old">Old<lr-menu slot="submenu" id="b">

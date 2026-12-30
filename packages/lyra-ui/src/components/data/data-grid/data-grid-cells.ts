@@ -136,6 +136,11 @@ export class DataGridCells<Row> {
     }
   }
 
+  /** The column of the roving cell in a row: a group row has one spanning cell. */
+  #columnIn(row: number): number {
+    return this.model.displayItemAt(row)?.kind === 'group' ? 0 : this.cursor.column;
+  }
+
   #focusedCellMatchesRoving(active: Element): boolean {
     if (!active.hasAttribute('data-focus-cell')) return false;
     const role = active.getAttribute('role');
@@ -145,11 +150,10 @@ export class DataGridCells<Row> {
         active.getAttribute('data-column-position') === String(this.cursor.column)
       );
     }
-    const expectedColumn = this.model.displayItemAt(this.cursor.row)?.kind === 'group' ? 0 : this.cursor.column;
     return (
       role === 'gridcell' &&
       active.getAttribute('data-row-position') === String(this.cursor.row) &&
-      active.getAttribute('data-column-position') === String(expectedColumn)
+      active.getAttribute('data-column-position') === String(this.#columnIn(this.cursor.row))
     );
   }
 
@@ -291,12 +295,10 @@ export class DataGridCells<Row> {
       this.host.editingCell === null &&
       this.host.hasUpdated
     ) {
-      const targetColumn =
-        this.model.displayItemAt(this.cursor.row)?.kind === 'group' ? 0 : this.cursor.column;
       const selector =
         this.cursor.row < 0
           ? `[role="columnheader"][data-column-position="${this.cursor.column}"][tabindex="0"]`
-          : `[role="gridcell"][data-row-position="${this.cursor.row}"][data-column-position="${targetColumn}"][tabindex="0"]`;
+          : `[role="gridcell"][data-row-position="${this.cursor.row}"][data-column-position="${this.#columnIn(this.cursor.row)}"][tabindex="0"]`;
       const target = this.host.renderRoot?.querySelector<HTMLElement>(selector);
       if (target) {
         target.focus();
@@ -578,7 +580,7 @@ export class DataGridCells<Row> {
     }
     const part = kind === 'control' ? ROW_CONTROL
       : kind === 'editor' ? `[data-column-id="${CSS.escape(before.columnId ?? '')}"] ${EDITOR}`
-      : `[data-focus-cell][data-column-position="${this.cursor.column}"]`;
+      : `[data-focus-cell][data-column-position="${this.#columnIn(this.cursor.row)}"]`;
     const target = this.host.renderRoot.querySelector<HTMLInputElement>(`${sameRow} ${part}`);
     if (target) {
       // The row can be mounted outside the visible part, where the focus must not scroll to it.
@@ -598,16 +600,17 @@ export class DataGridCells<Row> {
           !mayRestoreHostFocus(this.host, before.element)) return;
       // The focused row stays mounted even out of view. Focus it before the next update
       // can move the tab stop back to the visible rows.
+      const known = this.model.displayIndexes.get(before.rowKey);
       if (!before.rowsChanged) {
         const cell = this.host.renderRoot.querySelector<HTMLElement>(
-          `${sameRow} [data-focus-cell][data-column-position="${this.cursor.column}"]`,
+          `${sameRow} [data-focus-cell][data-column-position="${this.#columnIn(known ?? -1)}"]`,
         );
         if (cell) {
           cell.focus({ preventScroll: true });
           return;
         }
       }
-      const row = this.model.displayIndexes.get(before.rowKey) ?? Math.min(before.position, this.model.displayCount - 1);
+      const row = known ?? Math.min(before.position, this.model.displayCount - 1);
       const column = before.columnId === undefined ? -1 : this.model.visibleColumns.findIndex(({ id }) => id === before.columnId);
       this.focusCell(row, column < 0 ? this.cursor.column : column);
     });

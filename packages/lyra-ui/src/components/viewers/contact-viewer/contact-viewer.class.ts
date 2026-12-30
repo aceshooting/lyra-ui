@@ -175,11 +175,12 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
     if (this.hasUpdated) this.scrollRegions.sync();
   }
 
+  protected override anchorSource(): unknown { return this.src; }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.sourceHost.announceLoad(this.fetchState);
     if (changed.has('src') || changed.has('maxContacts')) {
-      if (changed.get('src')) this.cancelFormerAnchor();
       // Retire a superseded fetch now, not one deferred hop later, so it cannot commit meanwhile.
       const srcChanged = changed.has('src');
       if (srcChanged) this.sourceHost.cancel();

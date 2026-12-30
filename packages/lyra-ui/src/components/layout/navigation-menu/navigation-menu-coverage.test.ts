@@ -158,7 +158,7 @@ describe('lr-navigation-menu coverage backfill', () => {
     await menu.updateComplete;
   });
 
-  it('handles font loading updates, cross-document auto-font rebinding, disconnect after firstUpdated, and empty uncollapse focus', async () => {
+  it('handles cross-document adoption, disconnect after firstUpdated, and empty uncollapse focus', async () => {
     const menu = await fixture<LyraNavigationMenu>(html`
       <lr-navigation-menu mobile-breakpoint="auto">
         <lr-navigation-menu-item href="#only" @click=${(e: Event) => e.preventDefault()}>Only</lr-navigation-menu-item>
@@ -166,18 +166,14 @@ describe('lr-navigation-menu coverage backfill', () => {
     `);
     await menu.updateComplete;
     await nextFrame();
-    document.fonts.dispatchEvent(new Event('loadingdone'));
-    await nextFrame();
 
-    // Adopt into an iframe document, then replace its fonts reference while connected so autoFonts unbinds cleanly.
+    // Adopt into an iframe document.
     const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size:480px;block-size:120px"></iframe>`);
     const frameDoc = iframe.contentDocument!;
     frameDoc.body.append(menu);
     await menu.updateComplete;
     await nextFrame();
     expect(menu.ownerDocument === frameDoc).to.equal(true);
-    const replacementFonts = new EventTarget();
-    Object.defineProperty(frameDoc, 'fonts', { configurable: true, value: replacementFonts });
     menu.append(document.createElement('lr-navigation-menu-item'));
     await menu.updateComplete;
     await nextFrame();

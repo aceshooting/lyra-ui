@@ -1,7 +1,7 @@
-import { DoubleSide, Color, InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
+import { DoubleSide, Color, ColorManagement, InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
 import type { Lyra3dState } from '../core/contract.js';
 import { createPickColors } from '../core/picking.js';
-import type { ResolvedLyra3dStyle } from '../core/style.js';
+import type { Lyra3dRgba, ResolvedLyra3dStyle } from '../core/style.js';
 import { isThreePerspectiveCamera } from '../core/three-brands.js';
 import type { AdmittedPointsData } from './data.js';
 import { markAttributeFull, markAttributeRows } from '../core/attribute-updates.js';
@@ -62,6 +62,15 @@ void main() {
   #endif
 }`;
 
+const sameRgb = (a: Lyra3dRgba, b: Lyra3dRgba): boolean => a.r === b.r && a.g === b.g && a.b === b.b;
+
+/** Point attributes store RGB only. In forced colors the foreground replaces the palette. */
+function samePointColors(a: ResolvedLyra3dStyle, b: ResolvedLyra3dStyle, explicit: boolean): boolean {
+  if (a.forcedColors !== b.forcedColors || !sameRgb(a.focus, b.focus) || !sameRgb(a.accent, b.accent)) return false;
+  if (b.forcedColors) return sameRgb(a.foreground, b.foreground);
+  return explicit || a.palette.length === b.palette.length && a.palette.every((value, i) => sameRgb(value, b.palette[i]!));
+}
+
 /** One shared attribute geometry for normal and ID passes, without per-point matrices or objects. */
 export function createPointBatch(data: AdmittedPointsData) {
   const count = data.positions.length / 3;
@@ -93,30 +102,33 @@ export function createPointBatch(data: AdmittedPointsData) {
     if (!style.forcedColors && state.dimmed.has(row)) color.multiplyScalar(0.3);
     pointColors.setXYZ(row, color.r, color.g, color.b);
   };
+  let managed = ColorManagement.enabled;
+  let space = ColorManagement.workingColorSpace;
+  const encodingChanged = () => managed !== ColorManagement.enabled || space !== ColorManagement.workingColorSpace;
+  const paintColors = (style: ResolvedLyra3dStyle, state: Lyra3dState, rows: VisualStateRows) => {
+    const paintColor = createPaintColors(style);
+    if (rows === null || encodingChanged()) {
+      for (let row = 0; row < count; row++) paintRow(row, style, state, paintColor);
+      markAttributeFull(pointColors);
+      managed = ColorManagement.enabled;
+      space = ColorManagement.workingColorSpace;
+    } else {
+      for (const row of rows) if (Number.isInteger(row) && row >= 0 && row < count) paintRow(row, style, state, paintColor);
+      markAttributeRows(pointColors, rows);
+    }
+  };
   return {
     mesh, pick, resources,
     resize(width: number, height: number) { viewportSize.set(Math.max(1, width), Math.max(1, height)); },
-    paint(style: ResolvedLyra3dStyle, state: Lyra3dState) {
-      const paintColor = createPaintColors(style);
-      const colors = geometry.getAttribute('pointColor') as InstancedBufferAttribute;
-      const sizes = geometry.getAttribute('pointSize') as InstancedBufferAttribute;
-      for (let row = 0; row < count; row += 1) paintRow(row, style, state, paintColor);
-      markAttributeFull(colors);
-      if (!data.sizes) {
+    paint(style: ResolvedLyra3dStyle, state: Lyra3dState, previous?: ResolvedLyra3dStyle) {
+      if (!previous || encodingChanged() || !samePointColors(previous, style, !!data.colors)) paintColors(style, state, null);
+      if (!data.sizes && previous?.pointSize !== style.pointSize) {
+        const sizes = geometry.getAttribute('pointSize') as InstancedBufferAttribute;
         (sizes.array as Float32Array).fill(style.pointSize);
         markAttributeFull(sizes);
       }
     },
-    paintState(style: ResolvedLyra3dStyle, state: Lyra3dState, rows: VisualStateRows) {
-      const paintColor = createPaintColors(style);
-      if (rows === null) {
-        for (let row = 0; row < count; row++) paintRow(row, style, state, paintColor);
-        markAttributeFull(pointColors);
-      } else {
-        for (const row of rows) if (Number.isInteger(row) && row >= 0 && row < count) paintRow(row, style, state, paintColor);
-        markAttributeRows(pointColors, rows);
-      }
-    },
+    paintState: paintColors,
     dispose() { disposePointBatchResources(resources); },
   };
 }

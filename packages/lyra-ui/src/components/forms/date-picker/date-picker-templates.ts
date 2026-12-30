@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { assignedConsumerNodes } from '../../../internal/slot-content.js';
+import { guard } from 'lit/directives/guard.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { isoWeekNumber } from '../../../internal/calendar-date.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -286,6 +287,8 @@ export interface DatePickerMonthTemplateHost extends DatePickerDayTemplateHost {
   readonly titleIds: readonly string[];
   readonly titleDescriptionId: string;
   readonly captionLayout: DatePickerCaptionLayout;
+  /** Everything the caption options depend on, so a day hover leaves them alone. */
+  readonly captionKey: unknown[];
   readonly effectiveLocale: string;
   readonly min: string;
   readonly max: string;
@@ -470,14 +473,14 @@ function renderDatePickerCaption(
         ?disabled=${host.disabled}
         @change=${(event: Event) => host.onMoveCaption(event, false)}
       >
-        ${Array.from({ length: 12 }, (_, index) => {
+        ${guard(host.captionKey, () => Array.from({ length: 12 }, (_, index) => {
           const start = localDate(year, index, 1);
           return html`<option
             value=${index}
             .selected=${liveBooleanProperty(index === month)}
             ?disabled=${host.viewPeriodDisabled(start, localDate(year, index + 1, 0))}
           >${monthFormat.format(start)}</option>`;
-        })}
+        }))}
       </select>`;
   let years = html`<span part="month-label" aria-hidden="true">${yearFormat.format(shown)}</span>`;
   if (layout !== 'dropdown-months') {
@@ -497,7 +500,7 @@ function renderDatePickerCaption(
       ${year < first || year > last
         ? html`<option value=${year} selected disabled hidden>${yearFormat.format(shown)}</option>`
         : nothing}
-      ${Array.from({ length: last - first + 1 }, (_, index) => {
+      ${guard(host.captionKey, () => Array.from({ length: last - first + 1 }, (_, index) => {
         const value = first + index;
         const start = localDate(value, 0, 1);
         return html`<option
@@ -505,7 +508,7 @@ function renderDatePickerCaption(
           .selected=${liveBooleanProperty(value === year)}
           ?disabled=${host.viewPeriodDisabled(start, localDate(value, 11, 31))}
         >${yearFormat.format(start)}</option>`;
-      })}
+      }))}
     </select>`;
   }
   return html`<div class="caption">

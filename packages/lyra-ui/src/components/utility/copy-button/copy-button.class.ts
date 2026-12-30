@@ -1,4 +1,4 @@
-import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
+import { COPY_BUTTON_RESET, copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -430,6 +430,11 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   private cancelFeedbackTimer(): void {
     this.feedbackTimer.cancel();
+  }
+
+  /** @internal Resets displayed feedback and retires in-flight writes when an enclosing component replaces its source. */
+  [COPY_BUTTON_RESET](): void {
+    this.resetFeedback();
   }
 
   private resetFeedback(): void {

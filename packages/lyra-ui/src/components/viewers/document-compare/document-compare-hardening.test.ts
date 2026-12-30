@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-document-compare.js';
 import type { LyraDocumentCompare } from '../../lr-document-compare.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
@@ -159,6 +159,80 @@ describe('lr-document-compare hardening', () => {
       el.view = 'diff';
       expect(await el.scrollToAnchor({ kind: 'line-range', start: 1 })).to.equal(true);
     });
+
+    for (const [name, change] of [
+      ['the same anchor is set again', (el) => { el.anchor = null; el.anchor = 'former'; }],
+      ['the view changes and comes back', (el) => { el.view = 'diff'; el.view = 'side-by-side'; }],
+    ] as [string, (el: LyraDocumentCompare) => void][]) {
+      it(`gives way to the anchor when ${name}`, async () => {
+        const { el, jumps, results } = await compare('former');
+        change(el);
+        await waitUntil(() => results.length === 1, 'the anchor');
+        expect(await el.scrollToAnchor('latest')).to.equal(true);
+        change(el);
+        await waitUntil(() => results.length === 3, 'the anchor again');
+        expect(jumps).to.deep.equal(['former', 'latest', 'former']);
+      });
+    }
+
+    const farLine = { kind: 'line-range', start: 15 } as const;
+    const rest = Array.from({ length: 20 }, (_, index) => `line ${index}`).join('\n');
+    for (const [name, change] of [
+      ['the same anchor is set again', (el) => { el.anchor = null; el.anchor = farLine; }],
+      ['the view changes and comes back', (el) => { el.view = 'side-by-side'; el.view = 'diff'; }],
+    ] as [string, (el: LyraDocumentCompare) => void][]) {
+      it(`gives way to the anchor in the diff view when ${name}`, async () => {
+        const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare .anchor=${farLine}
+          .oldVersion=${{ id: 'a', name: 'Old', text: `a\n${rest}` }} .newVersion=${{ id: 'b', name: 'New', text: `b\n${rest}` }}></lr-document-compare>`);
+        await aTimeout(20); // wait-reason: the jump to the first anchor is over
+        const results: boolean[] = [];
+        el.addEventListener('lr-anchor-result', (event) => results.push((event as CustomEvent<{ found: boolean }>).detail.found));
+        const near = { kind: 'line-range', start: 1 } as const;
+        expect(await el.scrollToAnchor(near)).to.equal(true);
+        change(el);
+        await waitUntil(() => results.length === 2, 'the anchor again');
+        const running = el.scrollToAnchor(near);
+        change(el);
+        expect(await running).to.equal(false);
+        await waitUntil(() => results.length === 3, 'the anchor after a running jump');
+        await aTimeout(20); // wait-reason: a second jump would follow at once
+        expect(results).to.deep.equal([true, true, true]);
+      });
+    }
+
+    for (const [name, change] of [
+      ['another anchor', (el) => { el.anchor = 'other'; el.anchor = null; }],
+      ['the diff view', (el) => { el.view = 'diff'; el.view = 'side-by-side'; }],
+    ] as [string, (el: LyraDocumentCompare) => void][]) {
+      it(`ends when ${name} is set after the call, even for a moment`, async () => {
+        const { el, jumps, results } = await compare(null);
+        const jump = el.scrollToAnchor('earlier');
+        change(el);
+        expect(await jump).to.equal(false);
+        expect(jumps).to.deep.equal([]);
+        expect(results).to.deep.equal([]);
+      });
+    }
+
+    for (const [name, before, change] of [
+      ['an anchor in folded lines was set', {}, { anchor: farLine }],
+      ['the view changed', { view: 'side-by-side', anchor: farLine }, { view: 'diff' }],
+    ] as [string, Partial<LyraDocumentCompare>, Partial<LyraDocumentCompare>][]) {
+      it(`runs alone in the diff view, while the panes are still loading, after ${name}`, async () => {
+        const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view=${before.view ?? 'diff'} .contextLines=${1} .anchor=${before.anchor ?? null}
+          .oldVersion=${{ id: 'a', name: 'Old', text: `a\n${rest}` }} .newVersion=${{ id: 'b', name: 'New', text: `b\n${rest}` }}></lr-document-compare>`);
+        await aTimeout(20); // wait-reason: the jump to the first anchor is over
+        const results: boolean[] = [];
+        el.addEventListener('lr-anchor-result', (event) => results.push((event as CustomEvent<{ found: boolean }>).detail.found));
+        Object.assign(el, change, { childRegistration: aTimeout(20) });
+        expect(await el.scrollToAnchor({ kind: 'line-range', start: 1 })).to.equal(true);
+        el.copyable = true;
+        await el.updateComplete;
+        await aTimeout(20); // wait-reason: a second jump would follow at once
+        expect(results).to.deep.equal([true]);
+        expect(el.shadowRoot!.querySelector('lr-diff-view')!.shadowRoot!.querySelectorAll('[data-type="fold"]').length).to.equal(1);
+      });
+    }
 
     it('gives way to an anchor that is set after the call', async () => {
       const { el, jumps, results } = await compare('former');

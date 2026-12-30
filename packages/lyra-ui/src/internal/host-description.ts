@@ -64,6 +64,9 @@ export class HostDescription {
   /** The control that has the elements directly, with the list it reads as and its own state from before. */
   private direct?: { target: HTMLElement; list: readonly Element[]; attribute: string | null; own: readonly Element[] };
 
+  /** Whether the host reads its description again on a focus, which {@link assign} starts. */
+  private following = false;
+
   private stopObserving?: (() => void) | undefined;
 
   constructor(
@@ -105,8 +108,11 @@ export class HostDescription {
 
   /** The load an update has to wait for, if any: one per description and per connection. */
   pending(): Promise<void> | undefined {
-    if (!this.missing) this.withdraw();
-    if (Bridge || !this.missing) return undefined;
+    if (!this.missing) {
+      this.withdraw();
+      return undefined;
+    }
+    if (Bridge) return undefined;
     // A detached host is not observed, so a list assigned to it could outlive its description.
     if (this.host.isConnected && (this.host as { hasUpdated?: boolean }).hasUpdated) this.assign();
     const description = [this.host.getAttribute('aria-describedby'), ...(this.host.ariaDescribedByElements ?? [])];
@@ -117,8 +123,11 @@ export class HostDescription {
   }
 
   sync(): void {
-    if (!this.missing) this.withdraw();
-    if (!this.host.isConnected || !this.missing) return;
+    if (!this.missing) {
+      this.withdraw();
+      return;
+    }
+    if (!this.host.isConnected) return;
     if (Bridge) {
       this.withdraw();
       // Registering with a connected, rendered host forwards the description at once.
@@ -137,6 +146,7 @@ export class HostDescription {
     // An id can move to another element without a change of the host, so a focus reads it again,
     // before the control itself has the event. Only a host with a description listens.
     this.host.addEventListener('focus', this.follow, true);
+    this.following = true;
     const target = this.target();
     const elements = described(this.host);
     const own = target ? described(target) : undefined;
@@ -150,7 +160,9 @@ export class HostDescription {
 
   private withdraw(): void {
     // Nothing waits without a description, and its help elements must not stay in memory.
-    if (!this.missing) this.attempted = undefined;
+    if (this.attempted && !this.missing) this.attempted = undefined;
+    if (!this.following) return;
+    this.following = false;
     this.host.removeEventListener('focus', this.follow, true);
     const { direct } = this;
     this.direct = undefined;

@@ -1,7 +1,7 @@
 // The quote that an attribute added to an opening tag can use where that tag stands.
 
 import { htmlCommentEnd } from './html-comments.mjs';
-import { closingBracket, codeCommentEnd, isQuote } from './migration-lexer.mjs';
+import { closingBracket, codeCommentEnd, commentRanges, HEX_QUOTE_ESCAPE, isQuote } from './migration-lexer.mjs';
 
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx|json)$/i;
 const JSX_FILE = /\.(?:[cm]?js|[jt]sx|astro)$/i;
@@ -85,6 +85,22 @@ function closingReader(text) {
 }
 
 /**
+ * Returns `[start, end)` comment ranges for `file`, reusing the same JSX/HTML/script/style
+ * walker as `attributeQuoteReader` so `//` and `/*` in JSX or HTML text nodes stay live.
+ * If the walker encounters an ambiguous `/` that only a full parser can resolve, the tail
+ * falls back to `commentRanges(text)` so no later tag can be hidden by a guessed comment.
+ */
+export function scanCommentRanges(text, file = '') {
+  if (!JSX_FILE.test(file) && !MARKUP_FILE.test(file)) return commentRanges(text);
+  const state = { ranges: [], uncertainAt: -1 };
+  attributeQuoteReader(text, null, file, state)({ start: text.length, end: -1 });
+  if (state.uncertainAt < 0) return state.ranges;
+  const at = state.uncertainAt;
+  const tail = commentRanges(text.slice(at), { sameLineStrings: true }).map(([start, end]) => [at + start, at + end]);
+  return [...state.ranges, ...tail];
+}
+
+/**
  * Returns a reader that takes the opening tags in source order and gives the quote for attributes added to each:
  * `"` or `'`, `''` for an unquoted value, or null where the tag is split across strings. Quotes open strings in code and
  * attribute values, never in the text of an element; only Markdown and unknown files are judged by the characters around them.
@@ -92,7 +108,7 @@ function closingReader(text) {
  *
  * Where only a full parser could tell what the code means, all later tags get null too: they are reported, never guessed.
  */
-export function attributeQuoteReader(text, ignoredRanges, file = '') {
+export function attributeQuoteReader(text, ignoredRanges, file = '', comments = null) {
   const root = CODE_FILE.test(file) ? 'code' : MARKUP_FILE.test(file) ? 'text' : 'prose';
   const markup = MARKUP_FILE.test(file);
   const newFrame = (kind, more) => ({ kind, depth: 0, parens: [], jsx: JSX_FILE.test(file), ...more });
@@ -124,13 +140,24 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
     value = isValue;
   };
   const ignoredEnd = () => {
+    if (!ignoredRanges) return -1;
     while (range < ignoredRanges.length && ignoredRanges[range][1] <= index) range += 1;
     return range < ignoredRanges.length && index >= ignoredRanges[range][0] ? ignoredRanges[range][1] : -1;
   };
   const commentEnd = (kind) => {
     if (kind === 'prose' || quote === '`') return ignoredEnd();
     if (quote || kind === 'tag') return -1;
-    if (kind === 'code') return codeCommentEnd(text, index);
+    if (kind === 'style') {
+      if (!text.startsWith('/*', index)) return -1;
+      const close = text.indexOf('*/', index + 2);
+      return close < 0 ? text.length : close + 2;
+    }
+    if (kind === 'code') {
+      const codeEnd = codeCommentEnd(text, index);
+      if (codeEnd > index) return codeEnd;
+      return comments && text.startsWith('<!--', index) && (before < 0 || expressionStarts(text, before))
+        ? htmlCommentEnd(text, index) : -1;
+    }
     return text.startsWith('<!--', index) ? htmlCommentEnd(text, index) : -1;
   };
   /** `<T extends U>` holds type parameters. `<T>(` does when no such element is closed further on. */
@@ -152,7 +179,7 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
     if (!match) return;
     const [, closing, name] = match;
     if (frame.kind === 'code') {
-      if (closing && markup && frames.length > 1 && !frame.jsx) {
+      if (closing && markup && frames.length > 1 && (!frame.jsx || (frame.script && name?.toLowerCase() === 'script'))) {
         // A brace in the text around this tag opened no expression, or a script ends here.
         if (!frame.script || name?.toLowerCase() === 'script') frames.pop();
         else return;
@@ -167,9 +194,12 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
     if (tag.closing) {
       if (parent.kind === 'text' && frames.length > 1) frames.pop();
     } else if (text[before] !== '/') {
-      const attributes = markup && tag.name?.toLowerCase() === 'script' ? text.slice(tag.start, index) : null;
-      if (attributes !== null) {
+      const lower = markup ? tag.name?.toLowerCase() : null;
+      if (lower === 'script') {
+        const attributes = text.slice(tag.start, index);
         if (!DATA_SCRIPT.test(attributes)) frames.push(newFrame('code', { script: true, jsx: /\slang\s*=\s*["']?[jt]sx/i.test(attributes) }));
+      } else if (lower === 'style') {
+        frames.push(newFrame('style', { jsx: false }));
       } else if (parent.kind === 'code' || frames.length > 1) frames.push(newFrame('text', { jsx: tag.jsx }));
     }
   };
@@ -193,7 +223,7 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
       }
     }
   };
-  const readString = (character, escaped) => {
+  const readString = (character, escaped, charStart = index) => {
     if (character === quote && !escaped) quote = '';
     else if (quote === '`' && !escaped && text.startsWith('${', index)) {
       const { kind, jsx } = frames.at(-1);
@@ -201,7 +231,7 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
       quote = '';
       index += 1;
     } else if (character === nested && !escaped) nested = '';
-    else if (!nested && character !== quote && (character === '"' || character === "'") && !/\w/.test(text[index - 1]) &&
+    else if (!nested && character !== quote && (character === '"' || character === "'") && !/\w/.test(text[charStart - 1] ?? '') &&
       (before === start || expressionStarts(text, before))) nested = character;
   };
   const readProseQuote = (character) => {
@@ -215,6 +245,14 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
   const readCharacter = (character) => {
     const frame = frames.at(-1);
     const { kind } = frame;
+    if (kind === 'style') {
+      if (character === '<' && /^<\/\s*style\b/i.test(text.slice(index))) {
+        const end = text.indexOf('>', index);
+        frames.pop();
+        if (end >= 0) index = end;
+      } else if (character === '"' || character === "'") open(character, false);
+      return;
+    }
     const script = kind === 'code' || kind === 'prose';
     if (isQuote(character)) {
       if (kind === 'code') open(character, false);
@@ -248,18 +286,32 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
     for (; index < token.start && !uncertain; index += 1) {
       const comment = commentEnd(frames.at(-1).kind);
       if (comment > index) {
+        if (comments) comments.ranges.push([index, comment]);
         index = comment - 1;
         continue;
       }
       let character = text[index];
       let escaped = false;
+      const charStart = index;
       if (quote && !value && character === '\\') {
         const from = index;
         while (text[index] === '\\') index += 1;
-        // An even run is an escaped backslash here, and an escape only for the string inside this one.
-        escaped = text[index] !== quote || (index - from) % 2 === 1;
-        if (text.startsWith('\r\n', index)) index += 1;
-        character = text[index] ?? '';
+        const slashes = index - from;
+        const hexQuote = slashes % 2 === 1 ? HEX_QUOTE_ESCAPE.exec(text.slice(index - 1, index + 24))?.[0] : null;
+        if (hexQuote) {
+          if (slashes > 1) {
+            uncertain = true;
+            continue;
+          }
+          index += hexQuote.length - 2;
+          character = hexQuote.endsWith('2') || hexQuote.endsWith('2}') ? '"' : "'";
+          escaped = character === quote;
+        } else {
+          // An even run is an escaped backslash here, and an escape only for the string inside this one.
+          escaped = text[index] !== quote || (index - from) % 2 === 1;
+          if (text.startsWith('\r\n', index)) index += 1;
+          character = text[index] ?? '';
+        }
       }
       if (/\s/.test(character)) {
         if (character === '\n' || character === '\r') {
@@ -269,11 +321,12 @@ export function attributeQuoteReader(text, ignoredRanges, file = '') {
         }
         continue;
       }
-      if (quote) readString(character, escaped);
+      if (quote) readString(character, escaped, charStart);
       else readCharacter(character);
       before = index;
       newLine = false;
     }
+    if (comments && uncertain && comments.uncertainAt < 0) comments.uncertainAt = index;
     if (token.end < 0 || uncertain) return null;
     const around = quote || loose;
     if (!around) return '"';

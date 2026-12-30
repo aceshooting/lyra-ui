@@ -508,6 +508,37 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
     await remove(id);
   });
 
+  await check('unsaved text is asked about while its page is blank, an emptied document is not', async () => {
+    const id = 'contracts-blank-page';
+    await createEditor(page, id);
+    await type(id, 'Keep me');
+    await page.waitForFunction(id => document.getElementById(id).snapshot()?.dirty, id);
+    const seen = await host(id).evaluate(async first => {
+      const bytes = (await first.exportBytes()).value, rows = [];
+      for (const [text, blank] of [['Keep me changed', false], ['Keep me changed', true], ['', false]]) {
+        const el = document.createElement('lr-docx-editor');
+        first.parentNode.append(el);
+        await el.updateComplete;
+        await el.open(bytes);
+        const edited = el.replaceMatch(el.find('Keep me').value.matches[0].id, text).ok, { dirty } = el.snapshot();
+        // As before the first paint: the document has the text, its page does not show it yet.
+        if (blank) for (const sheet of el.querySelectorAll('.docx-page')) sheet.replaceChildren();
+        let asked = 0;
+        el.addEventListener('lr-before-open', event => { asked++; event.preventDefault(); });
+        const { ok } = await el.open(bytes);
+        rows.push([text, blank, edited, dirty, asked, ok]);
+        el.remove();
+      }
+      return rows;
+    });
+    assert.deepEqual(seen, [
+      ['Keep me changed', false, true, true, 1, false],
+      ['Keep me changed', true, true, true, 1, false],
+      ['', false, true, true, 0, true],
+    ]);
+    await remove(id);
+  });
+
   await check('whatever a listener calls while a document is replaced, each document is announced once and the editor stays usable', async () => {
     const id = 'contracts-replace-listeners';
     await createEditor(page, id);
@@ -528,12 +559,17 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
         openTwice: (el, _, more) => { more.push(el.open(bytes), el.open(bytes)); },
       };
       for (const when of ['before', 'new', 'ready']) for (const [action, act] of Object.entries(actions)) {
-        const el = document.createElement('lr-docx-editor'), problems = [];
+        const el = document.createElement('lr-docx-editor'), problems = [], thrown = [], follow = el.syncSession;
+        // The session goes on when a listener throws, so a failure in there shows only here.
+        el.syncSession = function () { try { follow.call(this); } catch (error) { thrown.push(String(error?.stack ?? error)); throw error; } };
+        const failed = ({ error }) => { if (error) thrown.push(String(error?.stack ?? error)); };
+        window.addEventListener('error', failed);
         first.parentNode.append(el);
         await el.updateComplete;
         const start = await el.open(bytes), old = start.value?.documentId;
         const match = el.find('Keep me').value.matches[0];
-        el.replaceMatch(match.id, 'Keep me changed');
+        const edit = el.replaceMatch(match.id, 'Keep me changed'), pages = [...el.querySelectorAll('.docx-page')].map(sheet => sheet.textContent.trim());
+        if (!edit.ok || !el.snapshot().dirty) problems.push('not edited');
         const abort = new AbortController(), more = [], ready = [];
         let done = false, last = el.snapshot();
         const listen = (type, name, matches = () => true) => {
@@ -554,6 +590,7 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
         if (new Set(ready).size !== ready.length) problems.push('ready twice');
         if (ready.length < opened) problems.push(`ready ${ready.length} of ${opened}`);
         if (last !== el.snapshot() && el.snapshot()) problems.push('the last change is not the state');
+        const states = [last, el.snapshot()].map(state => state && [state.status, state.revision?.value, state.dirty, state.activity, state.selection.version]);
         if (when === 'before' && opened === 0 && !['remove', 'move'].includes(action)) {
           if (el.find('Keep me changed').value?.matches.length !== 1 && action !== 'edit') problems.push('changes lost');
           if (!el.snapshot()?.commands.undo.enabled) problems.push('undo lost');
@@ -570,7 +607,9 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
         if (!again.ok || ready.join() !== again.value.documentId || !(await el.exportBytes()).ok) problems.push(`again ${again.code} ${ready.length}`);
         // A revision or match of an earlier document never applies to this one.
         if (el.replaceMatch(match.id, 'Wrong').ok || el.applyEdits && (await el.exportBytes({ expectedRevision: start.value })).ok) problems.push('an old revision was accepted');
-        if (problems.length) found.push([when, action, result.code ?? 'ok', ...problems]);
+        window.removeEventListener('error', failed);
+        if (thrown.length) problems.push('an exception');
+        if (problems.length) found.push([when, action, result.code ?? 'ok', ...problems, JSON.stringify({ edit: edit.code ?? 'ok', pages, states, thrown })]);
         el.remove();
       }
       return found;

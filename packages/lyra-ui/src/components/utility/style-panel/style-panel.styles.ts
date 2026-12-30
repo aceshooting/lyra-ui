@@ -138,7 +138,10 @@ export const styles = css`
 
   .launcher-end {
     display: contents;
-    --lr-icon-button-size-scope: var(--lr-style-panel-launcher-size, var(--_lr-touch-target-min));
+    /* A size set around the panel comes through as inherited. With none set, the touch-target
+       minimum takes the place of the theme size, as for the built-in launchers. */
+    --lr-icon-button-size-scope: var(--lr-style-panel-launcher-size, inherit);
+    --lr-theme-icon-button-size: var(--_lr-touch-target-min);
   }
 
   .controls {

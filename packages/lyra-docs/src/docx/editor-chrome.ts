@@ -129,16 +129,18 @@ export function sameRevision(a: Readonly<DocxSnapshot> | null, b: Readonly<DocxS
   return a?.revision?.documentId === b?.revision?.documentId && a?.revision?.value === b?.revision?.value;
 }
 
-/** Dirty content worth confirming: an edited single page with no text, picture or table has nothing to lose. */
+/** Dirty content worth confirming: an edited single page has nothing to lose if neither the page nor the document has any. */
 export function hasUnsavedDocumentContent(
   snapshot: Readonly<DocxSnapshot> | null,
   mount: HTMLElement | null,
+  documentHasContent: () => boolean,
 ): boolean {
   if (!snapshot?.dirty || snapshot.status === 'destroyed') return false;
   const pages = mount?.querySelectorAll('.docx-page');
   if (pages?.length !== 1) return true;
   const page = pages[0]!;
-  return Boolean(page.textContent?.trim()) || page.querySelector('img, svg, table, .docx-drawing, .docx-table') !== null;
+  // The page can be blank for a moment while it is painted, so the document has the last word.
+  return Boolean(page.textContent?.trim()) || page.querySelector('img, svg, table, .docx-drawing, .docx-table') !== null || documentHasContent();
 }
 
 let zoomLabelsCache: { locale: string; labels: ReadonlyMap<number, string> } | null = null;

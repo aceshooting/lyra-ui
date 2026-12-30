@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { nextFrame } from '../../../../test/frames.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
@@ -445,4 +446,36 @@ it('reflects without-legend and omits the built-in legend while keeping nodes, l
   await el.updateComplete;
   expect(el.hasAttribute('with-data-table')).to.equal(false);
   expect(el.hasAttribute('data-table-toggle')).to.equal(false);
+});
+
+it('keeps its marks while only the tooltip changes and renews them with every other change', async () => {
+  const el = await fixture<LyraSankey>(html`<lr-sankey .nodes=${NODES} .links=${LINKS} .valueFormatter=${formatValue}></lr-sankey>`);
+  await nextFrame();
+  await el.updateComplete;
+  const chart = el['chart'] as unknown as { mark: (...args: unknown[]) => unknown };
+  let built = 0;
+  const build = chart.mark.bind(chart);
+  chart.mark = (...args) => { built += 1; return build(...args); };
+  const calls = async () => { await el.updateComplete; const count = built; built = 0; return count; };
+  const plot = () => el.shadowRoot!.querySelector('[part="base"]')!.innerHTML.replace(/<!--.*?-->/g, '');
+  const total = NODES.length + LINKS.length;
+
+  for (const name of ['Direct trials', 'Referred trials']) {
+    mark(el, 'link', name).dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    expect(await calls(), name).to.equal(0);
+    expect(partText(el, 'tooltip')).to.include(name);
+    const kept = plot();
+    el.requestUpdate();
+    expect(await calls()).to.equal(total);
+    expect(plot()).to.equal(kept);
+  }
+  await focusByKeyboard(mark(el, 'node', 'Paid'));
+  expect(await calls()).to.be.greaterThan(0);
+  expect(mark(el, 'node', 'Paid').getAttribute('tabindex')).to.equal('0');
+  el.valueFormatter = (value: number) => `${value} visitors`;
+  expect(await calls()).to.equal(total);
+  expect(mark(el, 'node', 'Paid').getAttribute('aria-label')).to.include('100 visitors');
+  el.links = LINKS.slice(0, 2);
+  expect(await calls()).to.be.greaterThan(0);
+  expect(marks(el, 'link').length).to.equal(2);
 });

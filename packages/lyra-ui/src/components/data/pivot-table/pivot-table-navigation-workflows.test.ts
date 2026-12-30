@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraPivotTable } from '../../lr-pivot-table.js';
+import '../../../translations/ar.js';
 import '../../lr-pivot-table.js';
 
 const fields = ['region', 'city', 'store', 'channel'].map(id => ({ id, label: id }));
@@ -82,4 +83,59 @@ it('keeps a field drag active while another control owns Escape, then cancels on
   }
   expect(pivot.rows).to.deep.equal(['region', 'city', 'store']);
   expect(commits).to.equal(0);
+});
+
+it('keeps the values during a focus move and renews them with every other change', async () => {
+  let suffix = '';
+  const labelled = fields.map(field => field.id === 'city' ? { ...field, format: (value: unknown) => `${String(value)}${suffix}` } : field);
+  const pivot = await fixture<LyraPivotTable>(html`<lr-pivot-table with-builder .fields=${labelled} .data=${data}
+    .rows=${['region', 'city']} .columns=${['channel']}></lr-pivot-table>`);
+  const root = pivot.shadowRoot!;
+  const body = () => root.querySelector('tbody')!;
+  const markup = () => body().innerHTML.replace(/<!--.*?-->/g, '');
+  let reads = 0;
+  const gridFor = pivot['gridFor'].bind(pivot);
+  // One stand-in per grid, so that it is the same object as long as the grid is.
+  const counted = new WeakMap<object, ReturnType<typeof gridFor>>();
+  pivot['gridFor'] = model => {
+    const grid = gridFor(model);
+    if (!counted.has(grid)) {
+      counted.set(grid, new Proxy(grid, {
+        get: (target, key) => {
+          if (key === 'value') reads += 1;
+          return Reflect.get(target, key) as unknown;
+        },
+      }));
+    }
+    return counted.get(grid)!;
+  };
+  const read = async () => { await pivot.updateComplete; const count = reads; reads = 0; return count; };
+  pivot.requestUpdate();
+  await read();
+
+  await focusByKeyboard(root.querySelector<HTMLElement>('[data-chip="r:region"]')!);
+  suffix = '!';
+  await sendKeys({ press: 'ArrowDown' });
+  expect(await read()).to.equal(0);
+  expect(root.querySelector('[part~="chip"][tabindex="0"]')!.getAttribute('data-chip')).to.equal('c:channel');
+  expect(body().textContent, 'the format function of the caller runs with every render').to.include('Oslo!');
+  await focusByKeyboard(root.querySelectorAll<HTMLElement>('[part~="toggle"]')[1]!);
+  expect(await read()).to.equal(0);
+  expect(root.querySelectorAll('[part~="toggle"][tabindex="0"]').length).to.equal(1);
+  const partial = markup();
+  pivot['gridMemo'] = undefined;
+  pivot.requestUpdate();
+  expect(await read()).to.be.greaterThan(0);
+  expect(markup()).to.equal(partial);
+
+  for (const [name, change, text] of [
+    ['data', () => { pivot.data = [...data, { region: 'East', city: 'Kyoto', store: 'Hall', channel: 'Online' }]; }, 'Kyoto!'],
+    ['texts', () => { pivot.strings = { pivotTableGrandTotal: 'Everything' }; }, 'Everything'],
+    ['language', () => { pivot.locale = 'ar-EG'; }, new Intl.NumberFormat('ar-EG').format(2)],
+  ] as const) {
+    pivot['activeChip'] = null;
+    change();
+    expect(await read(), name).to.be.greaterThan(0);
+    expect(body().textContent, name).to.include(text);
+  }
 });

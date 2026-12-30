@@ -51,7 +51,7 @@ const mixed: [string, string, string, unknown, string[]][] = [
   ['lr-sequence-strip', 'items', 'entries without an id', same({ categoryId: 'a' }), []],
   ['lr-condition-builder', 'fields', 'repeated fields', Array.from({ length: 201 }, () => ({ name: '1', type: 'string' })), ['Only the first 1 items are shown.']],
   ['lr-graph-query-builder', 'nodeTypeOptions', 'repeated options', Array.from({ length: 501 }, () => ({ value: '1', label: 'Type' })), ['Only the first 1 items are shown.']],
-  ['lr-graph-query-builder', 'savedQueries', 'entries without an id', Array.from({ length: 201 }, () => ({ name: 'Query', query: {} })), []],
+  ['lr-graph-query-builder', 'savedQueries', 'entries without an id, as it never read those behind the limit', Array.from({ length: 201 }, () => ({ name: 'Query', query: {} })), ['Only the first 200 items are shown.']],
   ['lr-neighbor-list', 'rows', 'repeated rows', same({ relation: 'next', direction: 'out', node: ENTITY }), ['Showing 1 of 10,001 graph items.']],
 ];
 /** Components that show their empty state when the only entry is too large to keep. */

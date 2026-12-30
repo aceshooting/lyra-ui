@@ -35,7 +35,7 @@ import {
 import { hasFormatHint, hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
-import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
@@ -240,12 +240,13 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     this.sourceHost.adopted();
   }
 
+  protected override anchorSource(): unknown { return this.src; }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.scrollRegions.sync();
     this.sourceHost.announceLoad(this.fetchState);
     if (changed.has('src')) {
-      if (changed.get('src')) this.cancelFormerAnchor();
       // Retire the previous source now; its successor starts once the update settles.
       this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });
@@ -352,6 +353,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   }
 
   private regionHighlightMemo?: { highlights: readonly LyraHighlight[]; active: string | null; resolved: ResolvedRegionHighlight[] };
+  private regionHighlightTotal = 0;
 
   /** Resolved once per `highlights`/`activeHighlightId` pair, then shared by render and hit-target sync. */
   private regionHighlights(): ResolvedRegionHighlight[] {
@@ -364,15 +366,21 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
 
   private resolveRegionHighlights(): ResolvedRegionHighlight[] {
     // The `highlights` snapshot already holds unique ids.
-    const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId);
+    let total = 0;
+    const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId, kind => {
+      if (kind === 'region') total = Infinity;
+    });
     const resolved: ResolvedRegionHighlight[] = [];
     for (const highlight of candidates) {
+      if (total === Infinity && resolved.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
       if (highlight.anchor.kind !== 'region') continue;
       const rect = sanitizePercentRect(highlight.anchor.rect);
       if (!rect) continue;
+      total++;
+      if (resolved.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) continue;
       resolved.push({ ...highlight, anchor: { ...highlight.anchor, rect } });
-      if (resolved.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
     }
+    this.regionHighlightTotal = total;
     return resolved;
   }
 
@@ -442,7 +450,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
       : 'region';
     return html`<div part="base" role=${viewerSemanticRole(this, surfaceRole) ?? nothing} aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('svgViewerLabel')) ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${styleMap(maxHeight ? { '--lr-svg-viewer-max-height': maxHeight } : {})}>
       <div part="body">${this.renderBody(regionHighlights)}</div>
-      ${this.fetchState.kind === 'loaded' ? renderPaintedHighlightLimit(this, regionHighlights.length, 'region') : nothing}${this.renderAnchorLiveRegion()}
+      ${this.fetchState.kind === 'loaded' ? renderHighlightLimit(this, regionHighlights.length, this.regionHighlightTotal) : nothing}${this.renderAnchorLiveRegion()}
     </div>`;
   }
 }

@@ -11,7 +11,7 @@ import {
   optionalSizeConverter,
   type LyraSize,
 } from '../../../internal/variants.js';
-import { getListFormat, getSegmenter } from '../../../internal/intl-cache.js';
+import { formatPlainList, getSegmenter } from '../../../internal/intl-cache.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { finiteNumber, finiteRange, finiteRatio } from '../../../internal/numbers.js';
 import { resolveThresholdVariant } from '../../../internal/thresholds.js';
@@ -586,10 +586,7 @@ export class LyraGauge extends LyraElement {
   }
 
   #joinText(parts: string[]): string {
-    const items = parts.filter(Boolean);
-    return items.length < 2
-      ? items[0] ?? ''
-      : getListFormat(this.effectiveLocale, { type: 'unit' }).format(items);
+    return formatPlainList(this.effectiveLocale, parts.filter(Boolean), { type: 'unit' });
   }
 
   #referenceText(): string {
@@ -604,7 +601,8 @@ export class LyraGauge extends LyraElement {
       ));
     }
     if (this.#visibleThresholds.length) {
-      const thresholds = getListFormat(this.effectiveLocale).format(
+      const thresholds = formatPlainList(
+        this.effectiveLocale,
         this.#visibleThresholds.map((value) => this.#formatNumber(value)),
       );
       parts.push(this.localize('gaugeThresholds', undefined, { thresholds }));
@@ -736,7 +734,8 @@ export class LyraGauge extends LyraElement {
   private renderUncertainPattern(): TemplateResult | typeof nothing {
     if (!this.uncertain) return nothing;
     const size = UNCERTAIN_PATTERN_SIZE;
-    return svg`<defs>
+    // Share the fill's custom properties with its paint server. Keep the stroke first in tree order.
+    return svg`<defs part="fill">
       <pattern id="gauge-uncertain-pattern" width=${size} height=${size}
         patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
         <path class="uncertain-stripe" d=${`M 0 ${size / 2} H ${size}`}></path>
@@ -779,9 +778,9 @@ export class LyraGauge extends LyraElement {
       aria-hidden="true"
     >
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
-      ${this.renderUncertainPattern()}
       ${track}
       ${this.#hatched((hatch) => fill(dashLength * (1 - this.#ratio), hatch))}
+      ${this.renderUncertainPattern()}
       ${normalizeLabel(this.label)
         ? svg`<text
             part="label"
@@ -853,7 +852,6 @@ export class LyraGauge extends LyraElement {
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
       <svg width="100%" height="100%" viewBox="0 0 100 20" preserveAspectRatio="none"
         class=${hasMarks ? 'track-with-marks' : nothing}>
-        ${this.renderUncertainPattern()}
         <line part="track" x1=${startX} y1=${LINEAR_BAR_Y} x2=${endX} y2=${LINEAR_BAR_Y} stroke-width=${LINEAR_STROKE}></line>
         ${this.#hatched((hatch) => svg`<line
           part=${hatch ? nothing : 'fill'}
@@ -866,6 +864,7 @@ export class LyraGauge extends LyraElement {
           stroke-dasharray=${LINEAR_LENGTH}
           stroke-dashoffset=${dashoffset}
         ></line>`)}
+        ${this.renderUncertainPattern()}
         ${hasMarks ? this.renderLinearMarks(startX, endX) : nothing}
       </svg>
       ${normalizeLabel(this.label)

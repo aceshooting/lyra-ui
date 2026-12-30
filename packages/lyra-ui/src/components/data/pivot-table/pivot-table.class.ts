@@ -1,6 +1,7 @@
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { guard } from 'lit/directives/guard.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -869,7 +870,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       }
     }
     const specCount = colSpecs.length;
-    const renderCells = (row: PivotNode, rowHeaders: string, totalRow: boolean): TemplateResult[] => {
+    // A focus move renders the rows again, for their labels and the tab stop, but not the values.
+    const renderCells = (row: PivotNode, rowHeaders: string, totalRow: boolean) => guard([grid, layout, ...formatters], () => {
       const out = new Array<TemplateResult>(specCount);
       for (let s = 0; s < specCount; s += 1) {
         const spec = colSpecs[s]!;
@@ -882,7 +884,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
           >${value === null ? '' : spec.formatter.format(value)}</td>`;
       }
       return out;
-    };
+    });
     return html`<tbody @keydown=${this.onTableKeyDown}>
       ${repeat(grid.rows, (row) => row.key, (row, index) => {
         const id = `pt-r-${index}`;

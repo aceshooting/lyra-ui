@@ -7,7 +7,7 @@ import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { isolateHtml, type ChartTextDirection } from './chart-bidi.js';
 import type { LyraChartLegendDisplay } from './chart-host.js';
-import type { LiteChartHost } from './lite-chart-host.js';
+import type { LiteChartHost, LyraLiteChartNumericData } from './lite-chart-host.js';
 import type { InteractiveMark, LiteChartModel } from './lite-chart-model.js';
 
 export interface LiteChartLegendOptions {
@@ -148,6 +148,22 @@ interface CartesianLegendGroup {
   readonly total: number;
 }
 
+// Cartesian totals describe the whole column, independent of the visible window. The model
+// owns frozen array snapshots, but a typed column can change in place between renders.
+const columnTotals = new WeakMap<LyraLiteChartNumericData, number>();
+
+function columnTotal(data: LyraLiteChartNumericData): number {
+  const cached = columnTotals.get(data);
+  if (cached !== undefined) return cached;
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 1) {
+    const value = data[i];
+    if (typeof value === 'number' && Number.isFinite(value)) sum = finiteAdd(sum, value);
+  }
+  if (Array.isArray(data) && Object.isFrozen(data)) columnTotals.set(data, sum);
+  return sum;
+}
+
 function buildCartesianLegendGroups(
   model: LiteChartModel,
   legendIndexes: readonly number[],
@@ -172,11 +188,7 @@ function buildCartesianLegendGroups(
         const count = model.seriesLength(datasetIndex);
         for (let i = 0; i < count; i += 1) sum = finiteAdd(sum, model.scatterPointAt(datasetIndex, i)?.y ?? 0);
       } else {
-        const data = model.datasets[datasetIndex]!.data;
-        for (let i = 0; i < data.length; i += 1) {
-          const value = data[i];
-          if (typeof value === 'number' && Number.isFinite(value)) sum = finiteAdd(sum, value);
-        }
+        sum = columnTotal(model.datasets[datasetIndex]!.data);
       }
     }
     const groupKey = model.seriesLegendGroup(datasetIndex);

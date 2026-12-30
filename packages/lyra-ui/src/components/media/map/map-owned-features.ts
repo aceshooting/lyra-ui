@@ -127,6 +127,33 @@ export class MapOwnedFeatures {
   ownsLayer(id: string): boolean { return this.#resources.ownsLayer(id); }
   ownsGeoJsonSource(id: string): boolean { return this.#resources.ownsGeoJsonSource(id); }
 
+  /** Advance the geometry of a private drawing or playback source only if the previous
+   * frame is still the one installed. All structural changes go through reconcile. */
+  updateGeometry(map: MapLibreMapCapability, style: unknown, id: string, previousData: unknown,
+    data: unknown, isCurrent: () => boolean): boolean {
+    const committed = this.#committedResources, epoch = this.#epoch;
+    if (!committed || this.#abort || this.#disposing || committed.map !== map ||
+        !Object.is(committed.style, style) || !previousData) return false;
+    const previous = committed.overlays.sources.find(row => row.id === id);
+    if (!previous || previous.source['data'] !== previousData || previous.source['type'] !== 'geojson') return false;
+    const admitted = admitMapOverlays({ sources: [{ id, source: { type: 'geojson', data } }] });
+    if (!admitted.ok) return false;
+    const next = admitted.overlays.sources[0]!;
+    const current = () => epoch === this.#epoch && this.#committedResources === committed && isCurrent();
+    if (!this.#resources.updateGeometry(previous, next, current)) {
+      if (this.#committedResources === committed) {
+        this.#interactionResources = undefined;
+        this.#committedResources = undefined;
+      }
+      return false;
+    }
+    const sources = committed.overlays.sources.map(row => row === previous ? next : row);
+    const overlays = Object.freeze({ sources: Object.freeze(sources), layers: committed.overlays.layers });
+    this.#committedResources = { ...committed, overlays };
+    this.#interactionResources = this.#committedResources;
+    return true;
+  }
+
   /** A GeoJSON data refresh can keep the committed hit routes while preparation waits. */
   canRetainInteractions(map: MapLibreMapCapability, style: unknown, overlays: MapOwnedOverlaySnapshot): boolean {
     const committed = this.#interactionResources;

@@ -195,6 +195,12 @@ function addHighlight(byPath: Map<string, ResolvedXmlHighlight[]>, key: string, 
   else byPath.set(key, [entry]);
 }
 
+export interface XmlHighlightResolution {
+  readonly byPath: Map<string, readonly ResolvedXmlHighlight[]>;
+  readonly shown: number;
+  readonly total: number;
+}
+
 /** Resolves `node-path` highlights for either source mode or a loaded XML document. A row lists every
  *  highlight on it or on its attributes; the first one, the active one if it is there, tints the row. */
 export function resolveXmlHighlights(options: {
@@ -203,35 +209,38 @@ export function resolveXmlHighlights(options: {
   readonly highlights: readonly LyraHighlight[];
   readonly activeHighlightId: string | null;
   readonly maxNodes: number;
-}): Map<string, readonly ResolvedXmlHighlight[]> {
+}): XmlHighlightResolution {
   const byPath = new Map<string, ResolvedXmlHighlight[]>();
-  const candidates = prioritizedHighlightCandidates(options.highlights, options.activeHighlightId);
-  if (options.sourceMode) {
-    const admitted: Array<{ highlight: LyraHighlight; key: string }> = [];
-    for (const highlight of candidates) {
-      const key = highlight.anchor.kind === 'node-path' ? sourcePathKey(highlight.anchor.path) : undefined;
-      if (key !== undefined) admitted.push({ highlight, key });
-      if (admitted.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
-    }
-    admitted.forEach(({ highlight, key }, index) => {
-      addHighlight(byPath, key, { highlight, index, total: admitted.length });
-    });
-    return byPath;
-  }
-  if (!options.root) return byPath;
+  if (!options.sourceMode && !options.root) return { byPath, shown: 0, total: 0 };
+  let total = 0;
+  const candidates = prioritizedHighlightCandidates(options.highlights, options.activeHighlightId, kind => {
+    if (kind === 'node-path') total = Infinity;
+  });
   const resolved: Array<{ highlight: LyraHighlight; pathKey: string }> = [];
   const resolutionBudget: PathResolutionBudget = { remaining: options.maxNodes };
   for (const highlight of candidates) {
+    if (total === Infinity && resolved.length === VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
     if (highlight.anchor.kind !== 'node-path') continue;
-    if (!resolvePath(options.root, highlight.anchor.path, resolutionBudget)) continue;
-    resolved.push({
-      highlight,
-      pathKey: JSON.stringify(highlight.anchor.path.filter((s): s is number => typeof s === 'number')),
-    });
-    if (resolved.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
+    const path = highlight.anchor.path;
+    if (options.sourceMode) {
+      const pathKey = sourcePathKey(path);
+      if (pathKey === undefined) continue;
+      total++;
+      if (resolved.length < VIEWER_PAINTED_HIGHLIGHT_LIMIT) resolved.push({ highlight, pathKey });
+    } else {
+      if (!resolvePath(options.root!, path, resolutionBudget)) {
+        // A final step can use up the budget exactly. Only a refused step makes the total unknown.
+        if (resolutionBudget.remaining < 0) { total = Infinity; break; }
+        continue;
+      }
+      total++;
+      if (resolved.length < VIEWER_PAINTED_HIGHLIGHT_LIMIT) {
+        resolved.push({ highlight, pathKey: JSON.stringify(path.filter((s): s is number => typeof s === 'number')) });
+      }
+    }
   }
   resolved.forEach(({ highlight, pathKey }, index) => {
     addHighlight(byPath, pathKey, { highlight, index, total: resolved.length });
   });
-  return byPath;
+  return { byPath, shown: resolved.length, total };
 }

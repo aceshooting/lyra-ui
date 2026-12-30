@@ -145,6 +145,33 @@ export class MapOwnedResources {
   /** Whether `id` is an applied GeoJSON source of this registry. */
   ownsGeoJsonSource(id: string): boolean { return this.#applied.sources.get(id)?.source['type'] === 'geojson'; }
 
+  /** One admitted geometry change to a settled source, with no change to layers or images.
+   * Keep the same interruption journal as reconcile: a setter may cancel its owner or throw
+   * after changing the source. In that case the next reconciliation must replace it. */
+  updateGeometry(previous: LyraMapOverlaySource, next: LyraMapOverlaySource, current: () => boolean): boolean {
+    const peer = this.#peer, { id } = previous;
+    if (!peer || this.#active || this.#mutating || this.#disposing || this.#uncertain ||
+        this.#interruptedSourceUpdates.size || this.#interruptedLayerUpdates.size ||
+        this.#applied.sources.get(id) !== previous || next.id !== id || !current()) return false;
+    this.#mutating = true;
+    try {
+      const apply = peer.planSourceUpdate?.(id, previous.source, next.source, () => {
+        if (!current()) throw new ResourceFailure('aborted');
+      });
+      if (!apply || !current()) return false;
+      this.#interruptedSourceUpdates.add(id);
+      apply();
+      if (!current()) return false;
+      this.#applied.sources.set(id, next);
+      this.#interruptedSourceUpdates.delete(id);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.#mutating = false;
+    }
+  }
+
   async reconcile(
     peer: MapOwnedResourcePeer,
     style: unknown,

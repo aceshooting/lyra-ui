@@ -169,6 +169,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.#onAvailabilityMutation(records)
   );
   #panelsInitialized = false;
+  /** `collapseAll()` bound these items before their `slotchange` and asked each open one already. */
+  #askedToCollapse = false;
   /** Counts `mode` writes, so that one from a listener of a close wins over the write that closed. */
   #modeWrites = 0;
   @query('slot:not([name])') private itemsSlot?: HTMLSlotElement;
@@ -288,7 +290,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
 
   /** Collapse every direct expanded item. */
   collapseAll(): void {
-    this.#bindLivePanels();
+    this.#bindLivePanels(true);
     for (const panel of this.panels) {
       if (!panel.expanded || !this.#isLiveMember(panel)) continue;
       this.#requestCollapse(panel);
@@ -302,14 +304,22 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   }
 
   /** Binds items that were added or removed since the slot last reported, or before it exists. */
-  #bindLivePanels(): void {
+  #bindLivePanels(collapsing = false): void {
     if (this.hasUpdated && !this.isConnected) return;
     const assigned = this.itemsSlot?.assignedElements({ flatten: true }) ?? futureSlotElements(this);
-    const items = new Set<Element>(assigned.filter((element) => element.localName === tag('accordion-item')));
-    if (items.size !== this.panels.size || [...this.panels].some((panel) => !items.has(panel))) this.#bindPanels(assigned);
+    if (!this.#hasBound(assigned)) {
+      this.#bindPanels(assigned, collapsing);
+      this.#askedToCollapse = collapsing;
+    }
   }
 
-  #bindPanels(assigned: Element[]): void {
+  #hasBound(assigned: readonly Element[]): boolean {
+    const items = new Set<Element>(assigned.filter((element) => element.localName === tag('accordion-item')));
+    return items.size === this.panels.size && [...this.panels].every((panel) => items.has(panel));
+  }
+
+  /** `collapsing` skips the single-open pass: `collapseAll()` asks every open item itself. */
+  #bindPanels(assigned: Element[], collapsing = false): void {
     const itemTag = tag('accordion-item');
     const next = assigned.filter(
       (element): element is LyraAccordionItem => element.localName === itemTag
@@ -335,7 +345,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     if (this.#rovingItem && !this.panels.has(this.#rovingItem)) this.#rovingItem = undefined;
     if (this.#lastFocusedItem && !this.panels.has(this.#lastFocusedItem)) this.#lastFocusedItem = undefined;
     this.#syncPresentation();
-    this.#reconcileExpandedPanels(!this.#panelsInitialized);
+    if (!collapsing || !this.#panelsInitialized) this.#reconcileExpandedPanels(!this.#panelsInitialized);
     this.#panelsInitialized = true;
     const successor = stranded ? this.#survivingNeighbour(previousOrder, lastFocused) : undefined;
     const active = this.#syncRovingTabIndex(successor);
@@ -563,7 +573,10 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
 
   #bindPanelsFromSlot(slot: HTMLSlotElement): void {
     if (!this.isConnected) return;
-    this.#bindPanels(slot.assignedElements({ flatten: true }));
+    const assigned = slot.assignedElements({ flatten: true });
+    const asked = this.#askedToCollapse && this.#hasBound(assigned);
+    this.#askedToCollapse = false;
+    this.#bindPanels(assigned, asked);
   }
 
   // N owned items toggling `disabled` in the same synchronous tick each notify independently, so

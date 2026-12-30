@@ -106,6 +106,8 @@ export class SvgChartInteraction implements ReactiveController {
   private projection?: SvgChartOptions;
   private indexedMarks?: readonly SvgChartMark[];
   private marksById = new Map<string, SvgChartMark>();
+  /** Whether the open detail changes how any mark looks. */
+  private highlights = false;
   private errorText = '';
   private size: SvgChartPlotSize;
   private observedPlot?: Element;
@@ -284,6 +286,7 @@ export class SvgChartInteraction implements ReactiveController {
     if (this.indexedMarks !== marks) {
       this.indexedMarks = marks;
       this.marksById = new Map(marks.map(mark => [mark.id, mark]));
+      this.highlights = marks.some(mark => mark.highlightWhen !== undefined);
     }
     if (!this.focusedId || !this.marksById.has(this.focusedId)) {
       this.focusedId = options.initialId && this.marksById.has(options.initialId)
@@ -298,7 +301,8 @@ export class SvgChartInteraction implements ReactiveController {
       ${options.status ? html`<p part=${options.status.part}>${options.status.text}</p>` : html`
         <div class="graphic"><svg part="plot" role="group" aria-label=${options.name}
           aria-describedby=${options.description ? 'description' : nothing} viewBox=${options.viewBox}
-        >${options.plotDefinitions ?? nothing}${repeat(marks, mark => mark.id, (mark, index) => this.mark(mark, index))}</svg>
+        >${options.plotDefinitions ?? nothing}${guard([marks, this.focusedId, this.highlights ? this.detailId : undefined],
+          () => repeat(marks, mark => mark.id, (mark, index) => this.mark(mark, index)))}</svg>
         ${detail ? html`<div part="tooltip" role="tooltip">${bdi(detail.label)}</div>` : nothing}</div>
         ${options.legend?.length ? html`<ul part="legend" aria-label=${options.legendLabel}>
           ${guard([options.legend], () => options.legend?.map(entry => html`<li part="legend-item"><span part="legend-swatch" aria-hidden="true" data-encoding=${entry.encoding ?? nothing}

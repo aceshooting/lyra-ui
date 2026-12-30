@@ -211,3 +211,24 @@ it('takes the end of the text for a control that has no selection', async () => 
   expect(end.left).to.be.greaterThan(caretClientRect(input, 0)!.left);
   expect(end.height).to.be.greaterThan(0);
 });
+
+it('follows a web font of another width that arrives after the first measurement', async () => {
+  const area = await fixture<HTMLTextAreaElement>(html`<textarea
+    style="inline-size: 500px; block-size: 80px; font: 16px/20px 'Lyra Caret Test', monospace"></textarea>`);
+  area.value = '𝐀𝐀𝐀';
+  const sheet = document.createElement('style');
+  sheet.textContent = `@font-face { font-family: 'Lyra Caret Test'; src: url("${new URL('../../test/fixtures/unicode-title.ttf', import.meta.url).href}?caret"); }`;
+  document.head.append(sheet);
+  try {
+    const left = (): number => caretClientRect(area, area.value.length)!.left - area.getBoundingClientRect().left;
+    const fallback = left();
+    const faces = document.fonts.size;
+    expect((await document.fonts.load("16px 'Lyra Caret Test'", '𝐀')).length).to.equal(1);
+    expect(document.fonts.size, 'the font was in the set from the start').to.equal(faces);
+    // Each letter is two em wide in this font.
+    expect(left()).to.be.within(96, 110);
+    expect(left()).to.be.greaterThan(fallback + 10);
+  } finally {
+    sheet.remove();
+  }
+});

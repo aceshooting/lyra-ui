@@ -425,15 +425,24 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     return complete;
   }
 
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    super.requestUpdate(...args);
+    // Also when the former value comes back before the update.
+    const [name, former] = args;
+    if ((name === 'anchor' || name === 'view') && this[name] !== former) this.anchorGeneration++;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.childRegistration = this.lazyParts.children('document-compare') ?? this.childRegistration;
     const anchor = this.anchor;
     // A jump asked for after these changes is the newest request, also newer than the anchor.
     const jumpFollows = this.latestJump?.() ?? false;
-    // Leaving side-by-side, or clearing the shared anchor, retires a pane jump still in flight.
-    if (!jumpFollows && ((changed.has('view') && this.view !== 'side-by-side')
-      || (changed.has('anchor') && anchor == null && changed.get('anchor') != null))) this.anchorGeneration++;
+    if (this.diffEl && (changed.has('anchor') || changed.has('view'))) {
+      // Cleared first, so that the same anchor counts as a new one.
+      this.diffEl.anchor = null;
+      if (!jumpFollows) this.diffEl.anchor = anchor;
+    }
     if (this.view !== 'side-by-side') return;
     const sourceChanged = (property: 'oldVersion' | 'newVersion'): boolean =>
       changed.has(property)
@@ -510,14 +519,14 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     return this.jumpPanes(target, isCurrent);
   }
 
-  /** Starts a jump: whether it is still the newest one, with the view, versions and anchor it was made for. */
+  /** Starts a jump: whether it is still the newest one, with the versions it was made for. */
   private jumpCheck(): () => boolean {
     const generation = ++this.anchorGeneration;
-    const { view, oldVersion, newVersion, anchor } = this;
+    const { view, oldVersion, newVersion } = this;
     // The diff view shows the text itself.
     const same = (before: DocumentCompareVersion | undefined, now: DocumentCompareVersion | undefined): boolean =>
       versionSourceIdentity(before) === versionSourceIdentity(now) && (view === 'side-by-side' || before?.text === now?.text);
-    return this.latestJump = () => this.isConnected && generation === this.anchorGeneration && view === this.view && anchor === this.anchor
+    return this.latestJump = () => this.isConnected && generation === this.anchorGeneration
       && same(oldVersion, this.oldVersion) && same(newVersion, this.newVersion);
   }
 
@@ -595,7 +604,6 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
         .languageLoaders=${this.languageLoaders}
         .contextLines=${this.contextLines}
         max-height=${this.maxHeight || nothing}
-        .anchor=${this.anchor}
         .strings=${this.strings}
       ></lr-diff-view>
     `;

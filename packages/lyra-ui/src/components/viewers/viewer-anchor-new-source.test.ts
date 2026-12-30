@@ -105,7 +105,7 @@ describe('a jump and a new document in one task', () => {
 
   for (const [tag, subject] of Object.entries(subjects)) {
     /** Shows a document and returns what puts the second one, which has the place, in its stead. */
-    async function start(former = ['alpha']): Promise<{ el: Viewer; replace(): void; results: boolean[] }> {
+    async function start(former = ['alpha']): Promise<{ el: Viewer; replace(): void; restore(): void; results: boolean[] }> {
       const files = new Map<string, BodyInit>();
       const add = async (texts: string[]): Promise<string> => {
         const file = await subject.file(texts);
@@ -130,7 +130,7 @@ describe('a jump and a new document in one task', () => {
       await el.updateComplete;
       const results: boolean[] = [];
       el.addEventListener('lr-anchor-result', (event) => { results.push((event as CustomEvent<{ found: boolean }>).detail.found); });
-      return { el, results, replace: () => { subject.read?.(el as never, second); el.src = to; } };
+      return { el, results, replace: () => { subject.read?.(el as never, second); el.src = to; }, restore: () => { el.src = from; } };
     }
 
     it(`${tag} jumps in the document that was set before the call`, async () => {
@@ -149,6 +149,26 @@ describe('a jump and a new document in one task', () => {
       expect(results).to.deep.equal([]);
     });
 
+    it(`${tag} does not jump in the former document when that comes back after the call`, async () => {
+      const { el, replace, restore, results } = await start(['alpha', 'beta', 'there']);
+      replace();
+      const jump = el.scrollToAnchor(subject.there);
+      restore();
+      expect(await jump).to.equal(false);
+      await aTimeout(300); // wait-reason: a jump that is still looking would try again and report a result
+      expect(results).to.deep.equal([]);
+    });
+
+    it(`${tag} applies its anchor to a document that was set after a call`, async () => {
+      const { el, replace, results } = await start();
+      el.anchor = { ...subject.there };
+      const jump = el.scrollToAnchor(subject.there);
+      replace();
+      expect(await jump).to.equal(false);
+      await waitUntil(() => results.length > 0, 'the anchor', { timeout: 5000 });
+      expect(results).to.deep.equal([true]);
+    });
+
     if (!subject.prose) continue;
     it(`${tag} does not jump to the same text in the document that was replaced before the call`, async () => {
       const { el, replace, results } = await start();
@@ -165,6 +185,54 @@ describe('a jump and a new document in one task', () => {
       replace();
       expect(await el.search!('gone')).to.equal(0);
       expect(counts.filter((count) => count > 0)).to.deep.equal([]);
+    });
+  }
+
+  const events = (title: string): object => ({ events: [{ title, start: '2026-07-14' }] });
+  const feature = (text: string): object => ({ data: { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] }, properties: { text } } });
+  async function show(tag: string, properties: object): Promise<{ el: Viewer; results: boolean[] }> {
+    const el = Object.assign(document.createElement(tag) as Viewer, subjects[tag]!.properties, properties);
+    (await fixture(html`<div></div>`)).append(el);
+    await el.updateComplete;
+    await aTimeout(50); // wait-reason: the first document is shown, or refused
+    const results: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => { results.push((event as CustomEvent<{ found: boolean }>).detail.found); });
+    return { el, results };
+  }
+
+  for (const [tag, former, next, ignored] of [
+    ['lr-calendar-viewer', events('alpha'), events('there'), { src: 'https://example.test/other' }],
+    ['lr-geojson-viewer', feature('alpha'), feature('there'), { src: 'https://example.test/other' }],
+    ['lr-av-player', { src: URL.createObjectURL(wav(1)) }, { src: URL.createObjectURL(wav(3)) }, { mimeType: 'video/mp4' }],
+  ] as const) {
+    it(`${tag} keeps a jump when a property is set that the document does not use`, async () => {
+      const { el, results } = await show(tag, former);
+      Object.assign(el, next);
+      const jump = el.scrollToAnchor(subjects[tag]!.there);
+      Object.assign(el, ignored);
+      expect(await jump).to.equal(true);
+      expect(results).to.deep.equal([true]);
+    });
+  }
+
+  const xml = '<a><b/><b/><b/></a>';
+  const notebook = JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells: [{ cell_type: 'raw', id: 'there', metadata: {}, source: 'there' }] });
+  const address = (text: string): string => URL.createObjectURL(new Blob([text]));
+  const [xmlAddress, notebookAddress] = [address(xml), address(notebook)];
+  for (const [tag, name, former, next] of [
+    ['lr-geojson-viewer', 'data', { data: { type: Number.NaN } }, feature('there')],
+    ['lr-xml-viewer', 'empty text', { xml: '' }, { xml }],
+    ['lr-xml-viewer', 'text that equals the address', { src: xmlAddress, xml: xmlAddress }, { xml: undefined }],
+    ['lr-notebook-viewer', 'empty text', { notebook: '' }, { notebook }],
+    ['lr-notebook-viewer', 'text that equals the address', { src: notebookAddress, notebook: notebookAddress }, { notebook: undefined }],
+  ] as const) {
+    it(`${tag} does not make a jump in the next document that was asked of refused ${name}`, async () => {
+      const { el, results } = await show(tag, former);
+      const jump = el.scrollToAnchor(subjects[tag]!.there);
+      Object.assign(el, next);
+      expect(await jump).to.equal(false);
+      await aTimeout(300); // wait-reason: a jump that is still looking would try again and report a result
+      expect(results).to.deep.equal([]);
     });
   }
 });

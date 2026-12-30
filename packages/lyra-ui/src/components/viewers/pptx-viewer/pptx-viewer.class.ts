@@ -577,13 +577,9 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     }
   }
 
+  protected override anchorSource(): unknown { return this.data ?? this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
-    // Replacing a deck retires navigation aimed at it. This runs before the inherited hook applies
-    // a declarative anchor assigned in the same update, which must survive.
-    if (
-      (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
-      || (this.data == null && changed.has('src') && changed.get('src'))
-    ) this.cancelFormerAnchor();
     // A page the application assigns is newer than a pending jump; an anchor assigned with it stays.
     this.takeInAssignments();
     super.willUpdate(changed);

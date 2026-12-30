@@ -24,6 +24,7 @@ import { normalizeLabel, labelWithVisibleText } from '../../../internal/accessib
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AGENT_STATUS_VARIANTS } from '../../../internal/agent-status-variants.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { agentStatusKind } from '../agent-status-presentation.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
@@ -550,16 +551,23 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
   /** The label under the pointer; only this one can have a `title`. */
   private hoveredLabel?: HTMLElement;
+  private readonly labelSize = new OwnedResizeObserver(this, () => this.syncLabelTitle());
 
   private readonly onLabelMove = (event: PointerEvent): void => {
     if (event.pointerType === 'touch') return;
-    this.hoveredLabel = event.currentTarget as HTMLElement;
+    const label = event.currentTarget as HTMLElement;
+    if (label !== this.hoveredLabel) {
+      this.onLabelLeave();
+      this.hoveredLabel = label;
+      this.labelSize.observe(label);
+    }
     this.syncLabelTitle();
   };
 
   private readonly onLabelLeave = (): void => {
     this.hoveredLabel?.removeAttribute('title');
     this.hoveredLabel = undefined;
+    this.labelSize.clear();
   };
 
   private syncLabelTitle(): void {

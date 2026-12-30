@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { accessibleName } from '../../../../test/accessible-name.js';
 import '../../lr-subagent-panel.js';
 import type { LyraSubagentPanel, SubagentRun } from '../../lr-subagent-panel.js';
@@ -79,6 +79,15 @@ describe('lr-subagent-panel truncate', () => {
     await el.updateComplete;
     el.parentElement!.style.inlineSize = '1200px';
     expect(hoveredTitle(label), 'a wide panel').to.equal(null);
+  });
+
+  it('follows a new width while the pointer rests on the label', async () => {
+    const { el, label } = await render(long, 240, true, true, 'ltr');
+    expect(hoveredTitle(label)).to.equal(long);
+    el.parentElement!.style.inlineSize = '1200px';
+    await waitUntil(() => !label.hasAttribute('title'), 'the label fits now');
+    el.parentElement!.style.inlineSize = '240px';
+    await waitUntil(() => label.title === long, 'the label is cut again');
   });
 
   it('cuts nested, selected and unlinked navigation rows beside their details', async () => {

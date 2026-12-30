@@ -336,7 +336,19 @@ export class LyraGenChatController {
         if (node.children) authorized['children'] = node.children.map(rewrite);
         return authorized as unknown as LyraGenNode;
       }
-      return node.children ? { ...node, children: node.children.map(rewrite) } : node;
+      if (!node.children) return node;
+      let nextChildren: LyraGenNode[] | undefined;
+      for (let index = 0; index < node.children.length; index += 1) {
+        const child = node.children[index]!;
+        const rewritten = rewrite(child);
+        if (rewritten !== child) {
+          nextChildren ??= node.children.slice(0, index);
+          nextChildren.push(rewritten);
+        } else if (nextChildren) {
+          nextChildren.push(child);
+        }
+      }
+      return nextChildren ? { ...node, children: nextChildren } : node;
     };
     return rewrite(root);
   }

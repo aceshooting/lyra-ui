@@ -1063,7 +1063,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
     const dataChanged = syncKeys.some(name => changed.has(name));
     this.chartSync.update(this.syncGroup, !this.loading && !this.prepared.invalid && this.model.prepared?.kind !== 'series', dataChanged);
-    this.canvasCtrl.syncPaint();
+    this.canvasCtrl.syncPaint(changed.size === 1 && changed.has('pendingZoom'));
     if (this.isConnected && this.svgEl) this.#ensureExportRuntimes();
   }
 
@@ -1166,6 +1166,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (!this.model) return super.requestUpdate(...args);
+    // An explicit refresh can share an update with a brush move without adding a changed key.
+    if (args[0] === undefined) this.canvasCtrl?.invalidatePaint();
     if (args[0] === undefined || preparedDataKeys.has(args[0])) {
       this.model.dirty = true;
       this.prepared.refreshRequests();

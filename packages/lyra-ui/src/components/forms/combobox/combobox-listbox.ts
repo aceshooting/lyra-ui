@@ -93,7 +93,8 @@ export class ComboboxListbox {
     else this.cancelTransition();
   }
 
-  /** A positioning failure cannot keep the listbox open, even if ordinary dismissal is vetoed. */
+  /** A positioning failure cannot keep the listbox open, even if ordinary dismissal is vetoed.
+   *  An update that finds the listbox open again positions it anew. */
   placementFailed = false;
 
   get #trigger(): HTMLElement | null {
@@ -137,6 +138,7 @@ export class ComboboxListbox {
 
   invalidate(): void {
     this.#generation++;
+    this.placementFailed = false;
     this.#cleanup?.();
     this.#cleanup = undefined;
     this.#resolveReady?.(false);
@@ -154,12 +156,19 @@ export class ComboboxListbox {
     anchor: HTMLElement,
     listbox: HTMLElement,
   ): Promise<void> {
+    const fail = (): void => {
+      if (generation !== this.#generation || !this.#resolveReady) return;
+      this.#settlePlacement(false);
+      this.settling = undefined;
+      this.placementFailed = true;
+      void this.host.hide();
+    };
     try {
       const runtime = await loadAnchoredOverlayRuntime();
       const { place } = runtime;
+      // A list that is closed right now may be open again before its update, which decides.
       if (
         generation !== this.#generation ||
-        !this.host.open ||
         !this.host.isConnected ||
         this.#trigger !== anchor ||
         this.#panel !== listbox
@@ -180,18 +189,15 @@ export class ComboboxListbox {
           if (generation !== this.#generation) return;
           this.positioned();
           void this.host.updateComplete.then(() => {
-            if (generation !== this.#generation || !this.host.open) return;
-            this.#settlePlacement(true);
+            if (generation === this.#generation) this.#settlePlacement(true);
           });
         },
+        onFailed: fail,
       });
       if (generation !== this.#generation) cleanup();
       else this.#cleanup = cleanup;
     } catch {
-      if (generation !== this.#generation || !this.host.open) return;
-      this.#settlePlacement(false);
-      this.placementFailed = true;
-      void this.host.hide();
+      fail();
     }
   }
 

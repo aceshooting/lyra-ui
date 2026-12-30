@@ -1,6 +1,6 @@
 // What the Lyra rename profile reads out of a text: string literals, selectors, elements and template bindings.
 
-import { VOID_HTML_TAGS, camelCase, commentRanges, findTagEnd, kebabCase, locationAt, openingTagBraceGroups, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
+import { VOID_HTML_TAGS, camelCase, findTagEnd, kebabCase, locationAt, openingTagBraceGroups, parseTagAttributes, regexEscape, scanCommentRanges } from './migration-analysis.mjs';
 import { closingBracket, htmlCommentRanges, mergeRanges, quotedEnd, rangeTester, templateLiteralRanges } from './migration-lexer.mjs';
 import { argumentRanges, objectKeys, staticStrings, unwrappedRange } from './migration-static-values.mjs';
 
@@ -29,7 +29,7 @@ export function taggedTemplateRanges(text, tags, inComment) {
  * blocks. Names inside them are never rewritten, and they can carry acknowledgements.
  */
 export function renameIgnoredRanges(text, file) {
-  const base = mergeRanges(commentRanges(text));
+  const base = mergeRanges(scanCommentRanges(text, file));
   const inBase = rangeTester(base);
   const extra = [];
   const addHtmlComments = (start, end) => {

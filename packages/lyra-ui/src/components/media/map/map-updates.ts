@@ -18,11 +18,11 @@ declare module './map-session-context.js' {
 type Session = Pick<MapServices, 'map' | 'library' | 'styleGeneration' | 'styleLoaded'
   | 'anchors' | 'camera' | 'chrome' | 'controls' | 'controlsReadiness' | 'drawing' | 'engine' | 'image'
   | 'layers' | 'lease' | 'legend' | 'markers' | 'model' | 'paint' | 'pointer' | 'readiness'
-  | 'resources' | 'scene' | 'state' | 'symbols' | 'view'>;
+  | 'playback' | 'resources' | 'scene' | 'state' | 'symbols' | 'view'>;
 
 const STYLE = ['activeMapStyle', 'projection', 'terrain'];
 const LIMITS = ['minZoom', 'maxZoom', 'maxBounds', 'cameraPadding'];
-const DATA = ['dataLayers', 'choropleth', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'];
+const DATA = ['dataLayers', 'choropleth', 'overlays', 'playbackFrame', 'images', 'styleOverrides', 'interactiveBasemapLayers'];
 const ANCHOR = ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'anchorCloseAppearance', 'activeMapStyle', 'dir'];
 const LABELS = ['label', 'lang', 'locale', 'strings'];
 const LEGEND = ['legend', 'legendGradient', 'choropleth', 'choroplethLegend'];
@@ -231,6 +231,18 @@ export class MapUpdates {
       changed.has('overlays') || changed.has('images') || changed.has('styleOverrides') || changed.has('interactiveBasemapLayers') ||
       (changed.has('imageProvider') && resources.preparingFeatures))) {
       void resources.reconcileGeneratedLayers();
+    } else if (session.styleLoaded && changed.has('playbackFrame')) {
+      const { map, playback, styleGeneration } = session;
+      const frame = playback.frameSource;
+      // An active state owner must retire its old source identity and replay its routes.
+      const live = () => host.isConnected && session.map === map && session.styleLoaded &&
+        session.styleGeneration === styleGeneration && playback.frameSource === frame;
+      const current = () => live() &&
+        !state.routes && !resources.preparingFeatures && !view.dataLayerIssue;
+      const updated = map && frame && current() && resources.ownedFeatures?.updateGeometry(
+        map, styleGeneration, frame.id, changed.get('playbackFrame'), frame.source['data'], current,
+      );
+      if (!updated && live()) void resources.reconcileGeneratedLayers();
     }
     controls.sceneControlsRequestPending = false;
     controls.controlLifecycle?.refreshSceneControls();

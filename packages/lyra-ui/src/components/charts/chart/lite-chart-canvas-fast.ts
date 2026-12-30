@@ -588,6 +588,7 @@ export class LiteChartCanvasFast {
   readonly #pathCache = new Map<number, CachedLinePath>();
   #scatterIndex?: ScatterIndexCache;
   #streamStyle?: CachedStreamPaintStyle;
+  #lastBarPaint?: readonly unknown[];
   #barMinY?: Float64Array;
   #barMaxY?: Float64Array;
   #barHas?: Uint8Array;
@@ -599,12 +600,18 @@ export class LiteChartCanvasFast {
     this.#tokens = new ChartTokenCache(host);
   }
 
+  invalidatePaint(): void {
+    this.#lastBarPaint = undefined;
+  }
+
   clearThemeCache(): void {
+    this.invalidatePaint();
     this.#tokens.clear();
     this.#streamStyle = undefined;
   }
 
   dispose(): void {
+    this.invalidatePaint();
     this.#pathCache.clear();
     this.#scatterIndex = undefined;
     this.#streamStyle = undefined;
@@ -627,14 +634,31 @@ export class LiteChartCanvasFast {
     model: LiteChartModel,
     host: LiteChartHost,
     options: CanvasPaintOptions,
+    brushOnly = false,
   ): boolean {
+    const previous = this.#lastBarPaint;
+    this.invalidatePaint();
     const dpr = devicePixelRatioOf(host);
     const pixelW = Math.max(1, Math.round(geom.width * dpr));
     const pixelH = Math.max(1, Math.round(geom.height * dpr));
+    const resized = canvas.width !== pixelW || canvas.height !== pixelH;
     if (canvas.width !== pixelW) canvas.width = pixelW;
     if (canvas.height !== pixelH) canvas.height = pixelH;
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
+
+    // The pending brush lives in SVG. Reuse the bitmap only while every bar input still matches.
+    const inputs = geom.kind === 'bar' && host.zoomable && !model.activeStream() && !ctx.isContextLost?.() ? [
+      canvas, ctx, dpr, geom.width, geom.height, geom.plotX, geom.plotY, geom.plotW, geom.plotH,
+      geom.startIndex, geom.endIndex, geom.lo, geom.hi, geom.slot, geom.reversed, geom.bandCentered,
+      model.seriesVisibility(), model.effectiveYScale(), model.forcedColors(), host.stacked, host.skipZero,
+      options.groupGap, options.maxBarWidth, options.minBarHeight, ...geom.selectedIndices,
+    ] : undefined;
+    if (brushOnly && !resized && inputs && previous?.length === inputs.length &&
+      inputs.every((value, index) => value === previous[index]) && !this.hasThemeChanged()) {
+      this.#lastBarPaint = previous;
+      return true;
+    }
 
     this.#tokens.beginThemeDraw();
     ctx.save();
@@ -652,6 +676,7 @@ export class LiteChartCanvasFast {
     }
     ctx.restore();
     this.#tokens.rememberTheme();
+    this.#lastBarPaint = inputs;
     this.paintCount += 1;
     return true;
   }
@@ -668,6 +693,7 @@ export class LiteChartCanvasFast {
     host: LiteChartHost,
     options: CanvasPaintOptions,
   ): boolean {
+    this.invalidatePaint();
     const dpr = devicePixelRatioOf(host);
     const pixelW = Math.max(1, Math.round(geom.width * dpr));
     const pixelH = Math.max(1, Math.round(geom.height * dpr));

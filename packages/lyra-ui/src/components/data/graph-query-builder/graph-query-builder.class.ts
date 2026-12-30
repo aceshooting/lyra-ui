@@ -185,7 +185,7 @@ function normalizeGraphQuery(value: unknown): GraphQuery {
 function normalizeTypeOptions(value: unknown, cut: (limit: number) => void): readonly GraphQueryTypeOption[] {
   if (!isRuntimeArray(value)) return EMPTY_OPTIONS;
   const options = normalizeLabeledOptions(value, MAX_TYPES, MAX_TEXT);
-  if ((readOwnArrayLength(value) ?? 0) > MAX_TYPES) cut(options.length);
+  if ((readOwnArrayLength(value) ?? 0) > MAX_TYPES) cut(options.length || MAX_TYPES);
   return options;
 }
 
@@ -215,7 +215,7 @@ function normalizeSavedQueries(value: unknown, cut: (limit: number) => void): re
     EMPTY_SAVED,
     (item) => item.id
   );
-  if (isRuntimeArray(value) && (readOwnArrayLength(value) ?? 0) > MAX_SAVED_QUERIES) cut(rows.length);
+  if (isRuntimeArray(value) && (readOwnArrayLength(value) ?? 0) > MAX_SAVED_QUERIES) cut(rows.length || MAX_SAVED_QUERIES);
   return rows;
 }
 
@@ -1208,7 +1208,8 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     selected: readonly string[],
     disabled = this.effectiveDisabled
   ): TemplateResult | typeof nothing {
-    if (options.length === 0 && selected.length === 0) return nothing;
+    const { cutAt } = kind === 'relationship' ? this.relationshipTypeOptionsSnapshot : this.nodeTypeOptionsSnapshot;
+    if (options.length === 0 && selected.length === 0) return renderItemLimit(this, cutAt);
     const pickerPart = kind === 'relationship' ? 'relationship-picker' : 'node-type-picker';
     const chipsPart = kind === 'relationship' ? 'relationship-chips' : 'node-type-chips';
     const pickerLabel =
@@ -1229,7 +1230,6 @@ export class LyraGraphQueryBuilder extends FormAssociated(
       this.typeFilterMemo.set(kind, memo);
     }
     const { selectedValues, available, selectedLabels } = memo;
-    const { cutAt } = kind === 'relationship' ? this.relationshipTypeOptionsSnapshot : this.nodeTypeOptionsSnapshot;
     const onSelectChange = kind === 'relationship' ? this.onRelationshipPickerChange : this.onNodeTypePickerChange;
     const onRemove = kind === 'relationship' ? this.onRelationshipChipRemove : this.onNodeTypeChipRemove;
     return html`<div part="filter-group" data-kind=${kind}><lr-select

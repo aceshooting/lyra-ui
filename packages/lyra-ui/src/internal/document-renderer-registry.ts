@@ -493,8 +493,9 @@ export function adaptDocumentRenderer(
 class ImmutableDocumentRendererRegistry implements ReadonlyMap<string, LyraDocumentRendererDefinition> {
   readonly #entries: Map<string, LyraDocumentRendererDefinition>;
 
-  constructor(entries: Iterable<readonly [string, LyraDocumentRendererDefinition]>) {
-    this.#entries = new Map(entries);
+  /** Takes over `entries`; the caller keeps no reference. */
+  constructor(entries: Map<string, LyraDocumentRendererDefinition>) {
+    this.#entries = entries;
     rememberDocumentRendererRegistry(this, this.#entries);
   }
 

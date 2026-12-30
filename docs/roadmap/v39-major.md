@@ -24,12 +24,12 @@ JavaScript and shadow-CSS floor to preserve zero-stylesheet compatibility on uns
 
 | Module | Role | Source size in 38.4.0 | Why every component carried it |
 |---|---|---|---|
-| `packages/lyra-ui/src/internal/document-token-css.generated.ts` | Full fallback document token stylesheet injected into `document.adoptedStyleSheets` on first connect | ~25 KiB | Guarantees styled rendering when consumers omit `theme-core.css` / `theme.css` |
-| `packages/lyra-ui/src/internal/document-tokens.ts` | Document & shadow-root token adoption, scope detection, and recovery | ~36 KiB | Tracks dynamic theme scopes and adopts fallback sheets across realms |
-| `packages/lyra-ui/src/internal/document-tokens.generated.ts` (`HOST_TOKEN_CSS`) | Host-local tokens plus `@media` preference arms (`forced-colors`, `prefers-contrast`, `prefers-reduced-motion`) | ~15 KiB | Re-declares preference arms inside every shadow root so unlayered `:root` app styles cannot defeat user preferences |
-| `packages/lyra-ui/src/internal/lyra-element.ts` | Shared base class (`LyraElement`) | ~73 KiB | Bundles localization, prefix, events, direction, document-token bootstrap, and theme-scope observation |
-| `packages/lyra-ui/src/internal/aria-controls.ts` | Host-to-shadow ARIA description/control bridging | ~36 KiB | Imported eagerly by base form/overlay utilities |
-| `packages/lyra-ui/src/internal/inherited-context-observer.ts` | Ancestor attribute/style mutation observation for nested scopes | ~27 KiB | Observes `<html>` / ancestor scope changes even when apps rely purely on CSS cascade |
+| `packages/lyra-ui/src/internal/document-token-css.generated.ts` | Full fallback document token stylesheet injected into `document.adoptedStyleSheets` on first connect | ~25 KB | Guarantees styled rendering when consumers omit `theme-core.css` / `theme.css` |
+| `packages/lyra-ui/src/internal/document-tokens.ts` | Document & shadow-root token adoption, scope detection, and recovery | ~36 KB | Tracks dynamic theme scopes and adopts fallback sheets across realms |
+| `packages/lyra-ui/src/internal/document-tokens.generated.ts` (`HOST_TOKEN_CSS`) | Host-local tokens plus `@media` preference arms (`forced-colors`, `prefers-contrast`, `prefers-reduced-motion`) | ~14 KB | Re-declares preference arms inside every shadow root so unlayered `:root` app styles cannot defeat user preferences |
+| `packages/lyra-ui/src/internal/lyra-element.ts` | Shared base class (`LyraElement`) | ~73 KB | Bundles localization, prefix, events, direction, document-token bootstrap, and theme-scope observation |
+| `packages/lyra-ui/src/internal/aria-controls.ts` | Host-to-shadow ARIA description/control bridging | ~36 KB | Imported eagerly by base form/overlay utilities |
+| `packages/lyra-ui/src/internal/inherited-context-observer.ts` | Ancestor attribute/style mutation observation for nested scopes | ~27 KB | Observes `<html>` / ancestor scope changes even when apps rely purely on CSS cascade |
 
 Implemented reductions, none of which changes a public API or the rendering without a stylesheet:
 
@@ -53,10 +53,11 @@ document-level rules, and splitting `LyraElement` in a way that changes its publ
 Implemented:
 
 - **Legacy Word and PowerPoint (`.doc`, `.ppt`):** the bounded reader described above.
-- **Visio (`.vsdx`):** pages and shapes rendered into sanitized SVG, with strict ZIP entry,
-  inflation-ratio and byte ceilings.
-- **Windows metafiles (`.emf`, `.wmf`):** a lazy viewer for the metafile format; `@aceshooting/lyra-docs`
-  already qualifies a browser decoder for metafiles embedded in DOCX.
+- **Visio (`.vsdx`, `.vsdm`):** pages and shapes built directly as SVG DOM nodes, with strict ZIP
+  entry, byte, XML, page and shape ceilings.
+- **Windows metafiles (`.emf`, `.wmf`):** lazy browser decoders in `@aceshooting/lyra-ui` used by
+  `lr-svg-viewer`, `lr-docx-viewer` and `lr-pptx-viewer`; `@aceshooting/lyra-docs` keeps embedded
+  metafiles as placeholders.
 
 `lr-document-viewer` keeps its safe download preview for formats no viewer claims. Every decoder must
 enforce `safeFetchUrlFor` origin checks, hard byte, entry, pixel and work ceilings, and localized failure and
@@ -153,7 +154,7 @@ remove. Its own changes follow [RFC 0003](../rfcs/0003-lyra-v21-migration-profil
      name-collision correction), plus the exceptions named in [section 6](#6-public-api-consistency).
    - Recorded in the `lyra-v38` profile inside `packages/lyra-ui/scripts/fixtures/lyra-renames.json`
      using `propertyChanges`, `detailChanges`, `retiredEvents` (`direct: true` when no prior
-     deprecation record existed), and `globals`. No structural rules: the theme
+     deprecation record existed), `defaults`, and `globals`. No structural rules: the theme
      stylesheet stays optional.
    - All earlier profiles (`lyra-v21`, `lyra-v22`, `lyra-v25`, `lyra-v26`, `lyra-v31`, `lyra-v32`) remain
      intact so multi-major upgraders run them sequentially without losing rewrites.
@@ -206,7 +207,7 @@ in the public stress suite.
    because parts, headings and code blocks appear during streaming, not at its end; `plain` keeps the
    text form.
 3. **Lean first load.** Implemented: the five-component kit (button, input, dialog, checkbox, badge)
-   dropped from about 109 to 105 KiB of gzipped JavaScript, and `bundle-initial-budgets.json` keeps a
+   shrank (see the size table of the release), and `bundle-initial-budgets.json` keeps a
    ceiling for the kit and for one button. The accessible-text engine left the kit, and the ARIA
    relationship bridge loads with the first described host, which waits for it before it renders.
    The token fallback stays ([section 1](#1-base-layer-token-sheet-and-runtime-restructuring)).
@@ -245,30 +246,43 @@ review entry, and none removes a feature.
 The first five cannot coexist with the old form. The last four can, and are removed without a deprecation
 cycle as an exception to the standing policy, recorded with `direct: true`.
 
-1. **Close veto.** `lr-sheet`, `lr-tool-approval-dialog`, `lr-tool-result-dialog` and `lr-tool-select-dialog`
-   dispatch `lr-close-request { reason }` in place of `lr-request-close { source }`. Dialog and drawer
-   keep only `lr-close-request` too; their `lr-request-close` and the veto on `lr-hide` are removed.
-2. **Choice-control veto.** Checkbox, switch, radio, checkbox group, toggle, toggle group and chip dispatch
-   `lr-change-request`, as 22 other controls do. Groups contain the event of their children.
+1. **Close veto.** `lr-sheet`, `lr-tool-approval-dialog`, `lr-tool-result-dialog`, `lr-tool-select-dialog`
+   and `lr-tour` dispatch `lr-close-request { reason }` in place of `lr-request-close` / `lr-tour-end-request`.
+   Dialog and drawer keep only `lr-close-request` too. Dialog, drawer, lightbox, sheet, alert and toast item lose the
+   veto on `lr-hide`, which now reports `{ reason }`.
+2. **Choice-control veto.** Checkbox, switch, radio, radio button, checkbox group, toggle, toggle group and chip
+   dispatch `lr-change-request`, as 22 other controls do. Groups contain the event of their children.
 3. **Scheduler range.** `lr-range-change` carries `Date` values with an exclusive end, as in `lr-gantt`.
 4. **Approval veto.** `lr-approval-decision-request` in approval queue, tool timeline, agent workspace and
    eval run, which keeps `exampleId`. `lr-confirm-bar` and `lr-tool-approval-dialog` keep
    `lr-approve-request` and `lr-deny-request`.
 5. **Table keys.** `selectedRowKeys` and `expandedRowKeys` read as arrays and accept any iterable.
-6. **Input surface.** Number, native time and recurrence inputs lose password reveal and the writable `type`.
+6. **Input surface.** Number, native time and recurrence inputs lose password reveal and the writable `type`;
+   `lr-number-input` and `lr-recurrence-input` no longer extend `LyraInput` and lose the mask and format members
+   and `keypadCommit`; the recurrence input loses its whole keypad.
 7. **Copy failures.** Copy buttons inside other components report only `lr-copy-error`. The editing-module
    failure of `lr-data-grid` has its own event, `lr-editing-error`.
 8. **Duplicate resize events.** `lr-reposition-request` (split panel) and `lr-resize-input` (dock panel) go.
 9. **Peer loaders.** Package subpaths keep the documented preload helpers and the types public properties use.
 
+Other direct changes (1-based paging and `sourcePageNumber`, retired event aliases, `-request` proposal
+renames and updated defaults) are listed in the
+[upgrade guide](../../packages/lyra-ui/llms/shared/v38-to-v39-migration.md) and
+[migration reference](../../packages/lyra-ui/llms/migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38).
+
 ### New name in `39.0.0`, old name deprecated until `41.0.0`
 
-- `without-*` in place of booleans that default to `true`, including country picker `flags`.
-- `readonly`, `maxlength` and `minlength` properties on the chat composer, prompt input and agent workspace.
+- `without-*` in place of booleans that default to `true`, including country picker `flags` and `non-modal` on `lr-sheet`.
+- `readonly`, `maxlength` and `minlength` on chat composer and prompt input (`composerReadonly`, `composerMaxlength`
+  and `composerMinlength` on `lr-agent-workspace`).
 - `autocorrect: boolean` on the six components with `autoCorrect: string`, keeping "unset" as a state.
-- `query` in every search event detail, and one tab identifier in the entity dossier and knowledge-base admin.
-- `with-week-numbers`, `with-data-table`, `without-restore` and `without-copy` everywhere.
-- Bar list `selectedKey`; lite chart `scaleType` only; sequence playback `intervalMs` only.
+- `query` in search properties and event details, and one tab identifier in entity dossier and knowledge-base admin.
+- `with-week-numbers`, `with-data-table`, `without-restore`, `without-copy`, `slot="error"` and `size` / `frame` / `fill-style`
+  reconciliations across the affected components.
+- `selectedKey` (`lr-bar-list`, `lr-chart-3d`, `lr-gantt`, `lr-waterfall-chart`), `scaleType` (`lr-lite-chart`,
+  `scale` deprecated) and `intervalMs` (`lr-sequence-playback`, `autoplayInterval` deprecated); see the
+  [migration reference](../../packages/lyra-ui/llms/migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38)
+  for the complete alias, type and protected-member list.
 
 Left as they are because the gain is small: `null` for "nothing selected", the `follow` default of the log
 viewer, and class subpaths that differ from the tag.

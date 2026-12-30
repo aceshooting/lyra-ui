@@ -146,17 +146,32 @@ function interpolationEnd(text, open, limit) {
   return -1;
 }
 
+/** Leading hex or Unicode escape representing `"` or `'` inside a JS/JSON string literal. */
+export const HEX_QUOTE_ESCAPE = /^\\(?:x22|u0022|u\{0*22\}|x27|u0027|u\{0*27\})/i;
+
 /**
- * Index just past the closing quote of an attribute value starting at `open` (`"` or `'`),
- * skipping balanced `${…}` interpolations (and their inner quotes/templates), or -1 when unclosed.
+ * Index just past the closing quote of an attribute value starting at `open` (`"`, `'`, or a
+ * hex/Unicode quote escape such as `\x22` / `\u0022`), skipping balanced `${…}` interpolations
+ * (and their inner quotes/templates), or -1 when unclosed.
  */
 export function quotedAttributeEnd(text, open, limit = text.length) {
   // An attribute inside a JS or JSON string can use escaped delimiters. Match the
   // opening delimiter's escape depth so the string's own quote cannot close it.
-  let start = open;
-  while (text[start - 1] === '\\') start -= 1;
-  const delimiter = text.slice(start, open + 1);
-  let index = open + 1;
+  let delimiter;
+  let index;
+  if (text[open] === '\\') {
+    const hex = HEX_QUOTE_ESCAPE.exec(text.slice(open, open + 25))?.[0];
+    if (!hex) return -1;
+    let start = open;
+    while (text[start - 1] === '\\') start -= 1;
+    delimiter = text.slice(start, open) + hex;
+    index = open + hex.length;
+  } else {
+    let start = open;
+    while (text[start - 1] === '\\') start -= 1;
+    delimiter = text.slice(start, open + 1);
+    index = open + 1;
+  }
   while (index < limit) {
     const character = text[index];
     if (text.startsWith(delimiter, index)) return index + delimiter.length;

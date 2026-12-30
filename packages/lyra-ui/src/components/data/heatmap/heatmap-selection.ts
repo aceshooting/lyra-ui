@@ -65,6 +65,8 @@ export class HeatmapSelection {
   private connection = 0;
 
   pendingRepaint?: CellPos[];
+  /** The single selection on the canvas, kept by value: a caller may reuse its object. */
+  private paintedSingle?: CellPos;
 
   constructor(
     private readonly host: SelectionHost,
@@ -124,6 +126,11 @@ export class HeatmapSelection {
     }
     const position = this.cells.selectedMatrixPosition();
     return position ? [position] : [];
+  }
+
+  /** Records what the canvas shows now. */
+  painted(): void {
+    this.paintedSingle = this.host.multiple ? undefined : this.paintPositions()[0];
   }
 
   private rebuild(): void {
@@ -424,6 +431,10 @@ export class HeatmapSelection {
           [...this.positions.keys()].some((key) => !this.proposedKeys?.has(key)))) {
         this.anchorAt(this.actions.focused);
       }
+    }
+    if (changed.has('selectedCell') && !this.host.multiple) {
+      const cells = [this.paintedSingle, this.paintPositions()[0]].filter(pos => pos !== undefined);
+      this.pendingRepaint = !collectionChanged && cells.length ? cells : undefined;
     }
   }
 }

@@ -282,7 +282,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   /** Row keys of the videos that took over a seeded row. */
   private readonly seedRows = new WeakMap<LyraVideo, number>();
   @state() private activeIndex = -1;
-  @state() private navigationIndex = -1;
+  private navigationIndex = -1;
 
   private activeVideo?: LyraVideo;
   protected readonly childObserver = new HostChildrenObserver(this, {
@@ -557,6 +557,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     // drops focus to `<body>` -- beyond reach of the list's own keydown handler, leaving the
     // playlist keyboard-dead. Hand focus to the row that replaced it instead.
     if (navigationHadFocus && keptNavigation < 0 && this.navigationIndex >= 0) {
+      this.requestUpdate();
       this.focusItem(this.navigationIndex);
     }
 
@@ -929,7 +930,6 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const target = this.playlistVideos[index]!;
     const retainsFocus = captureFocusContinuity(this);
     this.navigationIndex = index;
-    this.requestUpdate();
     void this.updateComplete.then(() => {
       if (this.navigationIndex !== index || this.playlistVideos[index] !== target || !retainsFocus()) return;
       this.shadowRoot?.querySelector<HTMLButtonElement>(`[data-index="${index}"]`)?.focus();

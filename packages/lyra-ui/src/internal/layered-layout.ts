@@ -94,11 +94,14 @@ function neighbor(value: number, step: 1n | -1n): number {
 /** The smallest representable number that is not below the exact sum of non-negative `values`. */
 function checkedSumUp(label: string, ...values: number[]): number {
   let result = values.reduce((sum, value) => sum + value, 0);
-  while (exactSumSign([...values, -result]) > 0) result = neighbor(result, 1n);
-  while (result > 0) {
-    const lower = neighbor(result, -1n);
-    if (exactSumSign([...values, -lower]) > 0) break;
-    result = lower;
+  // An exact sum needs no search for its neighbours.
+  if (exactSumSign([...values, -result]) !== 0) {
+    while (exactSumSign([...values, -result]) > 0) result = neighbor(result, 1n);
+    while (result > 0) {
+      const lower = neighbor(result, -1n);
+      if (exactSumSign([...values, -lower]) > 0) break;
+      result = lower;
+    }
   }
   if (result > MAX_LAYOUT_VALUE) {
     throw new RangeError(`layeredLayout(): ${label} exceeds the supported numeric range.`);

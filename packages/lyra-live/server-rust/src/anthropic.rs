@@ -2,7 +2,7 @@
 //! Anthropic content blocks, streams one model call into neutral events, and replays reasoning
 //! and server-tool blocks unchanged so their signatures and encrypted content stay valid.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -94,8 +94,9 @@ pub struct AnthropicConnector {
     web_fetch: Option<AnthropicServerTool>,
     betas: Option<ModelHook>,
     extra_body: Option<BodyHook>,
-    /// The models that answered 400 to a request for titles, but not to its repeat without them.
-    refused_titles: Arc<Mutex<HashSet<String>>>,
+    /// The models that answered 400 to a request for titles, but not to its repeat without them,
+    /// ordered from least to most recently used.
+    refused_titles: Arc<Mutex<Vec<String>>>,
 }
 
 impl fmt::Debug for AnthropicConnector {
@@ -225,22 +226,32 @@ impl AnthropicConnector {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
         };
-        if req.reasoning == Reasoning::Titles && refused().contains(&req.model) {
-            req.reasoning = Reasoning::Off;
+        if req.reasoning == Reasoning::Titles {
+            let mut refused = refused();
+            if let Some(position) = refused.iter().position(|model| model == &req.model) {
+                let model = refused.remove(position);
+                refused.push(model);
+                req.reasoning = Reasoning::Off;
+            }
         }
         match send(self.call(&req)).await {
             Err(error) if req.reasoning == Reasoning::Titles && error.status == Some(400) => {
                 req.reasoning = Reasoning::Off;
-                // Remembered before the repeat: if its connection fails, the turn's retry goes
-                // without titles.
-                let remembered = {
-                    let mut refused = refused();
-                    refused.len() < MAX_REFUSED_MODELS && refused.insert(req.model.clone())
-                };
                 let result = send(self.call(&req)).await;
-                // Refused without titles too, so they were not the reason.
-                if remembered && matches!(&result, Err(error) if error.status.is_some()) {
-                    refused().remove(&req.model);
+                // Remember only after the plain repeat is accepted or fails without an HTTP status
+                // (transport failure, so the turn's retry skips titles); an HTTP refusal without
+                // titles means titles were not the reason, so leave the cache untouched.
+                if matches!(&result, Ok(_) | Err(ProviderError { status: None, .. })) {
+                    let mut refused = refused();
+                    if let Some(position) = refused.iter().position(|model| model == &req.model) {
+                        let model = refused.remove(position);
+                        refused.push(model);
+                    } else {
+                        if refused.len() >= MAX_REFUSED_MODELS {
+                            refused.remove(0);
+                        }
+                        refused.push(req.model);
+                    }
                 }
                 result
             }
@@ -1687,6 +1698,41 @@ mod tests {
         assert_eq!(betas, [true, false, false, true]);
         let plain = connector.body(&asking(None, Reasoning::Off));
         assert_eq!([&asked[1].1, &asked[2].1], [&plain, &plain]);
+    }
+
+    #[tokio::test]
+    async fn refused_titles_remember_a_65th_model_by_evicting_the_oldest() {
+        let (connector, asked) = refusing(400).await;
+        for index in 0..MAX_REFUSED_MODELS {
+            assert_eq!(
+                status_of(&connector, &format!("model-{index}"), Reasoning::Titles).await,
+                None
+            );
+        }
+        // An unrelated 400 that also fails without titles must not evict the oldest confirmed model.
+        assert_eq!(
+            status_of(&connector, "broken", Reasoning::Titles).await,
+            Some(400)
+        );
+        asked.lock().unwrap().clear();
+        assert_eq!(
+            status_of(&connector, "model-0", Reasoning::Titles).await,
+            None
+        );
+        let betas: Vec<bool> = std::mem::take(&mut *asked.lock().unwrap())
+            .into_iter()
+            .map(|(beta, _)| beta.is_some())
+            .collect();
+        assert_eq!(betas, [false]);
+        for _ in 0..2 {
+            assert_eq!(
+                status_of(&connector, "model-64", Reasoning::Titles).await,
+                None
+            );
+        }
+        let asked = std::mem::take(&mut *asked.lock().unwrap());
+        let betas: Vec<bool> = asked.iter().map(|(beta, _)| beta.is_some()).collect();
+        assert_eq!(betas, [true, false, false]);
     }
 
     #[tokio::test]

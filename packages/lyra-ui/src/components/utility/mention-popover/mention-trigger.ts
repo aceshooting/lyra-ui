@@ -1,4 +1,4 @@
-import { mentionBindings } from './mention-binding.js';
+import { mentionBindings } from '../../../internal/mention-binding.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains, ownerView } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';

@@ -442,15 +442,22 @@ export function resolveHighlightRanges<T extends LyraHighlight>(
   index: TextQuoteIndex,
   highlights: readonly T[],
   activeHighlightId: string | null,
+  reportTotal?: (total: number) => void,
 ): { readonly ranges: ResolvedHighlightRange<T>[]; readonly active: Range | null } {
   const budget = index.createWorkBudget();
   const accepted: T[] = [];
   const matches: TextQuoteMatch[] = [];
-  for (const highlight of prioritizedHighlightCandidates(highlights, activeHighlightId)) {
-    if (matches.length >= TEXT_QUOTE_PAINT_LIMIT) break;
+  let omitted = 0;
+  const candidates = prioritizedHighlightCandidates(highlights, activeHighlightId, reportTotal ? kind => {
+    if (kind === 'text-quote') omitted = Infinity;
+  } : undefined);
+  for (const highlight of candidates) {
+    if (matches.length >= TEXT_QUOTE_PAINT_LIMIT && (!reportTotal || omitted === Infinity || budget.exhausted)) break;
     const anchor = highlight.anchor;
     const match = anchor.kind === 'text-quote' ? index.resolve(anchor, budget) : null;
     if (!match) continue;
+    // Count further matches under the same work budget without allocating more DOM ranges.
+    if (matches.length >= TEXT_QUOTE_PAINT_LIMIT) { omitted++; continue; }
     accepted.push(highlight);
     matches.push(match);
   }
@@ -464,6 +471,7 @@ export function resolveHighlightRanges<T extends LyraHighlight>(
     ranges.push({ id: highlight.id, highlight, tone: highlight.tone ?? 'accent', range });
     if (highlight.id === activeHighlightId) active = range;
   }
+  reportTotal?.(budget.exhausted ? Infinity : ranges.length + omitted);
   return { ranges, active };
 }
 
@@ -488,8 +496,9 @@ export function paintResolvedHighlights<T extends LyraHighlight>(options: {
   readonly index: TextQuoteIndex;
   readonly highlights: readonly T[];
   readonly activeHighlightId: string | null;
+  readonly reportTotal?: (total: number) => void;
 }): ResolvedHighlightRange<T>[] {
-  const { ranges, active } = resolveHighlightRanges(options.index, options.highlights, options.activeHighlightId);
+  const { ranges, active } = resolveHighlightRanges(options.index, options.highlights, options.activeHighlightId, options.reportTotal);
   paintHighlightTones(options.handle, ranges, active);
   return ranges;
 }

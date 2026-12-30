@@ -73,6 +73,48 @@ test('chart placements skip chart-free documents, parse each chart part once and
   const first = chartPlacements({ ...charts, partBytes }), second = chartPlacements({ ...charts, partBytes });
   assert.equal(first.length, 1);
   assert.equal(second[0]?.model, first[0]!.model);
+  assert.equal(second[0], first[0]);
+});
+
+test('chart placements preserve placement wrapper identity and skip untouched frozen paragraphs across prose edits', () => {
+  const result = store.readOoxmlPackage(chartFixture());
+  assert(result.ok);
+  const pkg = result.package;
+  const main = pkg.parts.get(pkg.mainDocumentPart)!;
+  const body = main.root.children.find(c => c.kind !== 'textValue' && c.localName === 'body')!;
+  assert(body.kind !== 'textValue');
+  let childReads = 0;
+  const trackedParagraph = Object.freeze({
+    kind: 'generic' as const,
+    id: 'p-tracked',
+    namespaceUri: body.namespaceUri,
+    localName: 'p',
+    attributes: Object.freeze([]),
+    namespaceBindings: Object.freeze([]),
+    get children() { childReads += 1; return Object.freeze([]); },
+  });
+  const makePkg = (suffix: string) => {
+    const editedParagraph = Object.freeze({
+      kind: 'generic' as const,
+      id: `p-edit-${suffix}`,
+      namespaceUri: body.namespaceUri,
+      localName: 'p',
+      attributes: Object.freeze([]),
+      namespaceBindings: Object.freeze([]),
+      children: Object.freeze([]),
+    });
+    const nextBody = Object.freeze({ ...body, children: Object.freeze([...body.children, trackedParagraph, editedParagraph]) });
+    const nextMain = { ...main, root: Object.freeze({ ...main.root, children: Object.freeze(main.root.children.map(c => c === body ? nextBody : c)) }) } as typeof main;
+    return { ...pkg, parts: new Map(pkg.parts).set(pkg.mainDocumentPart, nextMain) };
+  };
+  const first = chartPlacements(makePkg('0'));
+  childReads = 0;
+  for (let k = 1; k <= 10; k += 1) {
+    const next = chartPlacements(makePkg(String(k)));
+    assert.equal(next.length, first.length);
+    assert.equal(next[0], first[0]);
+  }
+  assert.equal(childReads, 0, 'untouched frozen paragraphs must not be descended into on subsequent prose edits');
 });
 
 test('blank or non-integer indexes, outer category levels, CDATA and cell-linked titles keep their meaning', () => {

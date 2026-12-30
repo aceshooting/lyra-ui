@@ -19,7 +19,7 @@ interface GraphOrdinaryResources {
   disposed: boolean;
 }
 export interface GraphOrdinaryBatch {
-  updateTransforms(view: GraphOrdinaryView, positions: Float32Array, revision: number): void;
+  updateTransforms(view: GraphOrdinaryView, positions: Float32Array, revision: number, movedNode?: number): void;
   paint(style: ResolvedLyra3dStyle, state: Lyra3dState, rows?: VisualStateRows): void;
   allocationBuffers(): readonly ArrayBufferLike[];
   dispose(): void;
@@ -37,6 +37,24 @@ interface OrdinaryColumns {
 }
 function ordinaryColumns(data: OrdinaryColumns): OrdinaryColumns {
   return { nodeCount: data.nodeCount, source: data.source, target: data.target, sizes: data.sizes, categories: data.categories };
+}
+/** Build on the first single-node move. Filling backwards turns the end offsets into
+ * start offsets in place and leaves each node's edge rows sorted for upload. */
+function incidentEdges({ nodeCount, source, target }: OrdinaryColumns) {
+  const offsets = new Uint32Array(nodeCount + 1);
+  for (let edge = 0; edge < source.length; edge++) {
+    const a = source[edge]!, b = target[edge]!;
+    offsets[a]!++;
+    if (a !== b) offsets[b]!++;
+  }
+  for (let node = 1; node <= nodeCount; node++) offsets[node]! += offsets[node - 1]!;
+  const rows = new Uint32Array(offsets[nodeCount]!);
+  for (let edge = source.length - 1; edge >= 0; edge--) {
+    const a = source[edge]!, b = target[edge]!;
+    rows[--offsets[a]!] = edge;
+    if (a !== b) rows[--offsets[b]!] = edge;
+  }
+  return { offsets, rows };
 }
 function resourceMeshes(resources: GraphOrdinaryResources): OrdinaryMesh[] {
   return [resources.nodes, resources.nodePick, resources.edges, resources.edgePick];
@@ -74,6 +92,7 @@ function createOrdinaryController(data: OrdinaryColumns, meshes: readonly Ordina
   let lastYaw = Number.NaN, lastPitch = Number.NaN, lastDistance = Number.NaN;
   let lastTargetX = Number.NaN, lastTargetY = Number.NaN, lastTargetZ = Number.NaN;
   let lastStyle: ResolvedLyra3dStyle | undefined;
+  let incident: ReturnType<typeof incidentEdges> | undefined;
   const viewMatches = (view: GraphOrdinaryView, revision: number) => {
     const orbit = view.orbit;
     return lastRevision === revision && lastWidth === view.width && lastHeight === view.height &&
@@ -120,15 +139,35 @@ function createOrdinaryController(data: OrdinaryColumns, meshes: readonly Ordina
   };
   return {
     writeRow, paintRow, pickRow,
-    quiesce() { columns = undefined; lastRevision = -1; lastStyle = undefined; },
-    updateTransforms(view: OrdinaryProjection, positions: Float32Array, revision: number) {
+    quiesce() { columns = undefined; incident = undefined; lastRevision = -1; lastStyle = undefined; },
+    allocationBuffers() {
+      const buffers = ordinaryBuffers(meshes);
+      if (incident) buffers.push(incident.offsets.buffer, incident.rows.buffer);
+      return buffers;
+    },
+    updateTransforms(view: OrdinaryProjection, positions: Float32Array, revision: number, movedNode?: number) {
       if (!columns) return;
       if (viewMatches(view, revision) && lastStyle === view.style) return;
+      if (movedNode !== undefined && viewMatches(view, revision - 1) && lastStyle === view.style) {
+        writeRow(0, movedNode, view, positions);
+        markAttributeRows(meshes[0]!.instanceMatrix, [movedNode]);
+        markAttributeRows(meshes[1]!.instanceMatrix, [movedNode]);
+        if (columns.source.length) {
+          incident ??= incidentEdges(columns);
+          const { rows, offsets } = incident;
+          const edges = rows.subarray(offsets[movedNode], offsets[movedNode + 1]);
+          for (const edge of edges) writeRow(1, edge, view, positions);
+          markAttributeRows(meshes[2]!.instanceMatrix, edges);
+          markAttributeRows(meshes[3]!.instanceMatrix, edges);
+        }
+        lastRevision = revision;
+        return;
+      }
       rememberView(view, revision); lastStyle = view.style;
       for (let kind = 0; kind < 2; kind++) {
         const mesh = meshes[kind * 2]!, pick = meshes[kind * 2 + 1]!;
         for (let row = 0; row < mesh.count; row++) writeRow(kind, row, view, positions);
-        mesh.instanceMatrix.needsUpdate = true; pick.instanceMatrix.needsUpdate = true;
+        markAttributeFull(mesh.instanceMatrix); markAttributeFull(pick.instanceMatrix);
       }
     },
     paint(style: ResolvedLyra3dStyle, state: Lyra3dState, rows?: VisualStateRows) {
@@ -227,14 +266,14 @@ export function createGraphOrdinaryBatch(viewport: Lyra3dViewport, data: Ordinar
     meshes: owner.meshes,
     initializeLive() { initialize(); },
     initializeStaging(positions, state) { initialize(positions, state); },
-    updateTransforms(view, positions, revision) {
+    updateTransforms(view, positions, revision, movedNode) {
       if (closed || !initialized || !current) return;
       const viewport = current;
       owner.controller!.updateTransforms({ width: view.width, height: view.height, orbit: view.orbit, style: view.style,
-        project: point => viewport.project(point) }, positions, revision);
+        project: point => viewport.project(point) }, positions, revision, movedNode);
     },
     paint(style, state, rows) { if (!closed && initialized) owner.controller!.paint(style, state, rows); },
-    allocationBuffers() { return ordinaryBuffers(owner.meshes); },
+    allocationBuffers() { return owner.controller?.allocationBuffers() ?? []; },
     dispose,
   };
 }

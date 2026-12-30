@@ -6,7 +6,7 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '@aceshooti
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { nextId } from '@aceshooting/lyra-ui/utilities/a11y.js';
 import { loadDocumentControls } from './editor-controls.js';
-import { internalDocxLeaseActive, internalDocxParagraphIndexes, internalDocxPendingInput, onInternalDocxContentLeftOut, setInternalDocxZoom } from './session-bridge.js';
+import { internalDocxHasContent, internalDocxLeaseActive, internalDocxParagraphIndexes, internalDocxPendingInput, onInternalDocxContentLeftOut, setInternalDocxZoom } from './session-bridge.js';
 import { DOCX_LIMITS } from './docx-limits.js';
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
 import type { DocxEditPreviewResult } from './edit-preview.js';
@@ -587,12 +587,15 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const previous = this.currentSnapshot;
     const next = owner.snapshot();
     if (next === previous) return;
-    if (next.selection.version !== previous?.selection.version ||
-        next.revision?.documentId !== previous?.revision?.documentId || next.revision?.value !== previous?.revision?.value)
-      this.releaseToolbarSelection();
-    this.controllers.syncStaleIntents(owner, next);
+    const { revision } = next, changed = !sameRevision(next, previous);
+    // One part of the editor that fails must not hold up the others, nor what the application is told.
+    const follow = (step: () => void) => {
+      try { step(); } catch (error) { this.ownerDocument?.defaultView?.reportError?.(error); }
+    };
+    if (changed || next.selection.version !== previous?.selection.version) follow(() => this.releaseToolbarSelection());
+    follow(() => this.controllers.syncStaleIntents(owner, next));
     if (!this.isConnected || this.session !== owner || this.currentSnapshot !== previous || owner.snapshot() !== next) return;
-    this.controllers.panels?.releaseStaleIntent(next);
+    follow(() => this.controllers.panels?.releaseStaleIntent(next));
     this.currentSnapshot = next;
     // A document that is about to be replaced can still change; the request for the next one goes on.
     if (this.openInProgress && this.replacing !== owner && (next.status === 'ready' || next.status === 'error' || next.status === 'destroyed')) {
@@ -601,23 +604,23 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       if (next.status === 'ready' && this.pendingFilename !== null) this.filename = this.pendingFilename;
       this.pendingFilename = null;
     }
-    if (next.status !== 'ready') {
-      this.paragraphPaint?.disconnect();
-      this.paragraphPaint = null;
-    } else if (next.revision && this.mount && this.observeParagraphPaintFn) {
-      if (!this.paragraphPaint) this.paragraphPaint = this.observeParagraphPaintFn(this.mount, next.revision,
-        () => internalDocxParagraphIndexes(owner), detail => this.emit('lr-paint', detail));
-      else if (next.revision.value !== previous?.revision?.value) this.paragraphPaint.refresh(next.revision);
-    }
-    this.controllers.commands?.refresh();
     const current = () => this.isConnected && this.session === owner && this.currentSnapshot === next && owner.snapshot() === next;
     if (next.image && this.controllers.images) this.controllers.images.imageNavigationEmpty = false;
-    if (previous?.revision?.documentId !== next.revision?.documentId ||
-        previous?.revision?.value !== next.revision?.value) {
-      this.controllers.search?.invalidateResults();
-      this.controllers.panels?.invalidateReports();
-      // A paste changes the document before it reports what it left out.
-      if (this.editError === 'content-left-out') this.editError = null;
+    // A paste changes the document before it reports what it left out.
+    if (changed && this.editError === 'content-left-out') this.editError = null;
+    const { mount, paragraphPaint, observeParagraphPaintFn } = this;
+    if (next.status !== 'ready') {
+      this.paragraphPaint = null;
+      follow(() => paragraphPaint?.disconnect());
+    } else if (revision && mount && observeParagraphPaintFn) follow(() => {
+      if (!paragraphPaint) this.paragraphPaint = observeParagraphPaintFn(mount, revision,
+        () => internalDocxParagraphIndexes(owner), detail => this.emit('lr-paint', detail));
+      else if (revision.value !== previous?.revision?.value) paragraphPaint.refresh(revision);
+    });
+    follow(() => this.controllers.commands?.refresh());
+    if (changed) {
+      follow(() => this.controllers.search?.invalidateResults());
+      follow(() => this.controllers.panels?.invalidateReports());
     }
     this.emit('lr-change', { snapshot: next });
     // A listener that changed the state again has had the rest told for the newer state.
@@ -1071,9 +1074,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   /** Return keyboard focus to the editing surface. */
   focusEditor(): DocxResult<void> { return this.session?.focus() ?? refused('not-ready'); }
 
-  /** Dirty content worth confirming: an edited single page with no text, picture or table has nothing to lose. */
   private hasUnsavedContent(): boolean {
-    return hasUnsavedDocumentContent(this.currentSnapshot, this.mount) || internalDocxPendingInput(this.session);
+    return hasUnsavedDocumentContent(this.currentSnapshot, this.mount, () => internalDocxHasContent(this.session)) || internalDocxPendingInput(this.session);
   }
 
   private releaseToolbarSelection(): void {

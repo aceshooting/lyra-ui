@@ -853,3 +853,27 @@ describe('app rail focus fallback', () => {
     }
   });
 });
+
+for (const later of [false, true]) {
+  it(`leaves the focus where the page puts it ${later ? 'a frame ' : ''}after its close listener removed the rail`, async () => {
+    const { rail, trigger, cleanup } = await hostWithHidingTrigger({ reShow: true });
+    const elsewhere = document.createElement('button');
+    elsewhere.id = 'elsewhere';
+    document.body.append(elsewhere);
+    try {
+      await openFromTrigger(rail, trigger);
+      rail.addEventListener('lr-toggle', () => {
+        rail.remove();
+        if (later) requestAnimationFrame(() => elsewhere.focus());
+        else elsewhere.focus();
+      }, { once: true });
+      await sendKeys({ press: 'Escape' });
+      await waitUntil(() => deepActive() === elsewhere, 'the page moves the focus');
+      await settleFrames();
+      expect(describeActive()).to.equal('button#elsewhere');
+    } finally {
+      elsewhere.remove();
+      cleanup();
+    }
+  });
+}

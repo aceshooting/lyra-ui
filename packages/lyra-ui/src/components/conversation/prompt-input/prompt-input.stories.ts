@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import '../../lr-button.js';
 import '../../lr-prompt-input.js';
 import type { LyraPromptInput } from './prompt-input.class.js';
 
@@ -105,6 +106,17 @@ export const NativeTextareaFacade: Story = {
 export const InputLimit: StoryObj = {
   parameters: { docs: { description: { story: 'The wrapper reports original catalog loss even when its deep-input budget is reached before the child picker row ceiling.' } } },
   render: () => html`<lr-prompt-input .modelCatalog=${Array.from({ length: 1000 }, (_, index) => ({ id: `model${index}`, label: `Model ${index}`, metadata: Array.from({ length: 100 }, () => 'detail') }))}></lr-prompt-input>`,
+};
+
+export const FoldingToolbar: Story = {
+  render: () => html`
+    <lr-prompt-input toolbar-overflow="collapse" style="inline-size: 220px; max-inline-size: 100%">
+      ${['Search the web', 'Add a document', 'Change the style', 'Read aloud'].map((label) => html`<lr-button slot="toolbar">${label}</lr-button>`)}
+    </lr-prompt-input>
+  `,
+  parameters: {
+    docs: { description: { story: 'Toolbar controls that do not fit on one row move into a popup behind one button, and back when there is room.' } },
+  },
 };
 
 export const BottomToolbar: Story = {

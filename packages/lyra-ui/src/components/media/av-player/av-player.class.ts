@@ -720,14 +720,14 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     return safe ? `${this.detectedKind()}:${safe}` : safe === null ? `refused:${src}` : `${this.detectedKind()}:`;
   }
 
+  protected override anchorSource(): unknown { return this.resolveMediaIdentity(); }
+
   protected override willUpdate(changed: PropertyValues): void {
     const identity = this.resolveMediaIdentity();
     // An ignored `mime-type` or an equal URL keeps the element, and with it the metadata and playback.
     this.mediaReplaced = this.hasUpdated && identity !== this.mediaIdentity &&
       (changed.has('src') || changed.has('kind') || changed.has('mimeType'));
     this.mediaIdentity = identity;
-    // Cancel seeks waiting for old metadata before the anchor mixin sees the new source.
-    if (this.mediaReplaced) this.cancelFormerAnchor();
     super.willUpdate(changed);
     this.captureWaveform();
     this.captureCueSource();

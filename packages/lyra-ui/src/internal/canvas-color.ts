@@ -21,6 +21,16 @@ function variableChain(color: string): string[] | undefined {
   return color.split(')').length - 1 === names.length ? names : undefined;
 }
 
+/** An empty computed value and a missing variable serialize identically. Only a missing
+ *  variable lets the literal shortcut advance to the next arm of a var() chain. */
+function hasVariable(scope: Element, style: CSSStyleDeclaration, name: string): boolean {
+  if (typeof scope.computedStyleMap === 'function') return scope.computedStyleMap().has(name);
+  for (let index = style.length - 1; index >= 0; index--) {
+    if (style.item(index) === name) return true;
+  }
+  return false;
+}
+
 /** The computed form of an opaque hex or integer `rgb()` literal, which needs no DOM probe:
  *  neither the theme nor forced colors (the probe opts out of them) can change it. */
 function opaqueLiteralColor(color: string): string | undefined {
@@ -53,7 +63,16 @@ export function resolveCanvasColor(scope: Element, color: string, fallback: stri
   if (variables) {
     const style = view.getComputedStyle(scope);
     text = '';
-    for (const name of variables) if ((text = style.getPropertyValue(name).trim().toLowerCase())) break;
+    for (let index = 0; index < variables.length; index++) {
+      const name = variables[index]!;
+      const value = style.getPropertyValue(name);
+      if (value) {
+        text = value.trim().toLowerCase();
+        break;
+      }
+      // Let the browser resolve a defined empty value through the normal color probe.
+      if (index + 1 < variables.length && hasVariable(scope, style, name)) break;
+    }
   }
   const literal = opaqueLiteralColor(text);
   if (literal) return literal;

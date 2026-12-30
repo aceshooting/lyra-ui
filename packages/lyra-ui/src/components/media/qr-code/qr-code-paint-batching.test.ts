@@ -322,3 +322,20 @@ describe('lr-qr-code input normalization', () => {
     });
   }
 });
+
+it('draws the loading and the empty state once per new value', async () => {
+  const el = await fixture<LyraQrCode>(html`<lr-qr-code size="40"></lr-qr-code>`);
+  Object.assign(el, { loadLibrary: () => new Promise(() => undefined) });
+  let draws = 0;
+  const render = el.render.bind(el);
+  el.render = () => { draws += 1; return render(); };
+  for (const [value, busy] of [['first', 'true'], ['second', 'true'], ['', 'false'], ['third', 'true']] as const) {
+    draws = 0;
+    el.value = value;
+    await el.updateComplete;
+    await aTimeout(0);
+    await el.updateComplete;
+    expect(draws, `draws for "${value}"`).to.equal(1);
+    expect(el.getAttribute('aria-busy')).to.equal(busy);
+  }
+});

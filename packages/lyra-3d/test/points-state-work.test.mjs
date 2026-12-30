@@ -44,6 +44,58 @@ for (const explicitSizes of [false, true]) test(`hover updates only two color ro
   } finally { writes.restore(); gpu.dispose(); f.engine.dispose(); }
 });
 
+test('changing only the background leaves point colors and default sizes untouched', async t => {
+  const f = await fixture(8, false, state(), { background: '#000000', palette: ['#ff0000'], pointSize: 6 });
+  try {
+    const geometry = f.viewport.world.children[0].geometry;
+    const colors = geometry.getAttribute('pointColor'), sizes = geometry.getAttribute('pointSize');
+    const colorVersion = colors.version, sizeVersion = sizes.version;
+    const colorWrites = t.mock.method(colors, 'setXYZ'), sizeFills = t.mock.method(sizes.array, 'fill');
+    assert.deepEqual(f.viewport.style.background, { r: 0, g: 0, b: 0, a: 1 });
+    f.engine.setStyle({ background: '#ffffff', palette: ['#ff0000'], pointSize: 6 });
+    assert.deepEqual(f.viewport.style.background, { r: 1, g: 1, b: 1, a: 1 });
+    assert.deepEqual([colorWrites.mock.callCount(), sizeFills.mock.callCount()], [0, 0], 'no RGB writes or size fills');
+    assert.deepEqual([colors.version, sizes.version], [colorVersion, sizeVersion]);
+
+    f.engine.setStyle({ background: '#ffffff', palette: ['#00ff00'], pointSize: 6 });
+    assert.ok(colors.version > colorVersion);
+    assert.deepEqual(Array.from(colors.array.slice(0, 3)), [0, 1, 0]);
+    assert.equal(sizes.version, sizeVersion);
+    const greenVersion = colors.version;
+    f.engine.setStyle({ background: '#ffffff', palette: ['#00ff00'], pointSize: 9 });
+    assert.ok(sizes.version > sizeVersion);
+    assert.ok(sizes.array.every(size => size === 9));
+    assert.equal(colors.version, greenVersion);
+  } finally { f.engine.dispose(); }
+});
+
+test('style refresh keeps encoding and forced point colors current without dirtying sizes', async () => {
+  const enabled = three.ColorManagement.enabled;
+  const base = { background: '#ffffff', palette: ['#808080'], pointSize: 6 };
+  const f = await fixture(4, false, state({ hover: 0, focus: 1 }), base);
+  try {
+    const geometry = f.viewport.world.children[0].geometry;
+    const colors = geometry.getAttribute('pointColor'), sizes = geometry.getAttribute('pointSize');
+    const sizeVersion = sizes.version;
+    const original = colors.array[6];
+    three.ColorManagement.enabled = !enabled;
+    f.engine.setStyle({ ...base, background: '#000000' });
+    assert.notEqual(colors.array[6], original);
+    three.ColorManagement.enabled = enabled;
+    f.engine.setStyle(base);
+    assert.equal(colors.array[6], original);
+    const forced = { ...base, forcedColors: true, accent: '#ff0000', focus: '#00ff00', foreground: '#0000ff' };
+    f.engine.setStyle(forced);
+    assert.deepEqual([...colors.array], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1]);
+    const version = colors.version;
+    f.engine.setStyle({ ...forced, background: '#333333', palette: ['#ffffff'] });
+    assert.equal(colors.version, version);
+    f.engine.setStyle({ ...forced, foreground: '#ffffff', accent: '#0000ff', focus: '#ff0000' });
+    assert.deepEqual([...colors.array], [0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1]);
+    assert.equal(sizes.version, sizeVersion);
+  } finally { three.ColorManagement.enabled = enabled; f.engine.dispose(); }
+});
+
 test('reordering dimmed membership does not invalidate or update point attributes', async () => {
   const f = await fixture(64, false, state({ dimmed: new Set([1, 2]) }));
   const attrs = attributesOf(f.viewport), writes = countWrites(attrs), gpu = uploadRecorder(attrs, WebGLAttributes);

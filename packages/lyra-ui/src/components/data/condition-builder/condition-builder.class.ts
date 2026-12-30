@@ -1096,7 +1096,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         aria-invalid=${validationIssues.length > 0 ? 'true' : 'false'}
       >
         ${renderMissingNotice(this)}${!hasFields
-          ? html`<p part="empty">${this.localize('queryBuilderNoFields')}</p>`
+          ? html`<p part="empty">${this.localize('queryBuilderNoFields')}</p>${renderItemLimit(this, this.fieldsSnapshot.cutAt)}`
           : html`
               ${!this.fixedCombinator && rootBranchCount > 1 ? this.renderCombinator(value.combinator) : nothing}
               ${rootBranchCount === 0

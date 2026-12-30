@@ -256,10 +256,9 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     `${(item as ArchiveEntry).name}\u0000${index}`
   );
 
+  protected override anchorSource(): unknown { return this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
-    // Replacing or clearing an archive retires navigation aimed at it. This runs before the
-    // inherited hook applies a declarative anchor assigned in the same update, which must survive.
-    if (changed.has('src') && changed.get('src')) this.cancelFormerAnchor();
     super.willUpdate(changed);
     if (changed.has('src')) {
       this.pendingSearchResetEvent ||= this.archiveSearchQuery !== ''

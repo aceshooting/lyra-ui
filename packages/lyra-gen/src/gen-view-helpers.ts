@@ -202,6 +202,8 @@ export interface PreparedNode {
   readonly next: RenderedNode;
   readonly loading: LoadState;
   readonly fresh: boolean;
+  /** True when the node and its DOM properties/attributes are unchanged and need no DOM rewrite on commit. */
+  readonly reused?: boolean;
   readonly children: PreparedNode[];
   parent?: PreparedNode;
   canAssemble: boolean;
@@ -219,14 +221,17 @@ export interface RenderPlan {
   readonly records: Map<string, RenderedNode>;
   readonly commits: PreparedNode[];
   readonly items: ReadonlyMap<string, JsonValue>;
-  /** The first repeat that left out items. */
+  /** The first shown repeat that left out items. */
   readonly cut: CutRepeat | undefined;
+  /** The first hidden repeat that left out items, for programmatic diagnostics without a visible limit note. */
+  readonly hiddenCut: CutRepeat | undefined;
 }
 
 /** The inputs one preparation read; a later preparation re-prepares only the nodes whose sources differ. */
 export interface RenderInputs {
   readonly generation: number;
   readonly accepted: LyraGenView;
+  readonly preview: boolean;
   readonly catalog: LyraGenCatalog;
   readonly locale: string;
   readonly limits?: Partial<LyraGenLimits>;
@@ -243,6 +248,8 @@ export interface SourceChanges {
   readonly live: boolean;
   readonly queries: ReadonlySet<string>;
   readonly items: ReadonlyMap<string, JsonValue>;
+  /** True when the accepted view or generation changed (for example after `applyViewPatch` or a partial preview). */
+  readonly treeChanged?: boolean;
 }
 
 /** A validated computation argument entry without a `source` is a literal `{ value }`. */

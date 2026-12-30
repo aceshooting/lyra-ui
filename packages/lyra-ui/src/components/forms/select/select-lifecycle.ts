@@ -357,8 +357,13 @@ export class SelectLifecycleController {
     });
     this.bind.setCleanup(operation);
     void operation.ready.then((positioned) => {
-      if (this.bind.cleanup() !== operation || !this.host.open || !this.host.isConnected) return;
+      if (this.bind.cleanup() !== operation || !this.host.isConnected) return;
+      // A list that is closed right now may be open again before its update, which decides. Without a
+      // direction, that update positions an open list anew.
       if (!positioned) {
+        this.positionedDirection = undefined;
+        this.settling = undefined;
+        if (!this.host.open) return;
         this.restoreFocusOnClose = false;
         const generation = this.openStateGeneration + 1;
         this.forceCloseOpenState();

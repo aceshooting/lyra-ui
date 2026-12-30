@@ -70,6 +70,7 @@ import {
   resolveXmlHighlights,
   type ResolvedXmlHighlight,
   type SearchState,
+  type XmlHighlightResolution,
 } from './xml-search.js';
 import {
   XmlTreeSourceController,
@@ -81,7 +82,7 @@ import {
   type XmlFlatProjection,
   type XmlFlatRow,
 } from './xml-legacy-rows.js';
-import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_collapse, LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_countAtLeast, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_expand, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_showMoreCollapsed, LYRA_DEFAULT_sourceSearchUnavailable, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
@@ -383,11 +384,14 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (value === this._xml) return;
     const old = this._xml;
     this._xml = value;
+    this.inlineSource = value === undefined ? undefined : {};
     this.clearActiveTarget();
     this.requestUpdate('xml', old);
     if (value !== undefined) this.parseInline(value);
   }
   private _xml?: string;
+  /** Stands for the inline text, which can be empty or equal to the address. */
+  private inlineSource?: object;
   private inlineLimits?: { bytes: number; nodes: number };
 
   private clearActiveTarget(): void {
@@ -431,6 +435,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   /** The attribute an anchor names, while it lies past the rendered ones. It takes the last place on its row. */
   private extraAttr: Attr | null = null;
   private renderedHighlights = new Map<string, readonly ResolvedXmlHighlight[]>();
+  private highlightCount = 0;
+  private highlightTotal = 0;
   private searchState: SearchState = EMPTY_SEARCH;
   private lastSearchLocale = '';
   private pendingSearchStateEvent = false;
@@ -505,10 +511,11 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     return this.expandDepth === undefined ? undefined : finiteCount(this.expandDepth);
   }
 
+  protected override anchorSource(): unknown { return this.treeSource ?? this.inlineSource ?? this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
     const wasSource = this.sourceController.sourceMode;
     this.sourceController.syncSource();
-    if (changed.has('src') && changed.get('src') && this._xml === undefined && this.treeSource === undefined) this.cancelFormerAnchor();
     super.willUpdate(changed);
     if (this.copyable) this.rowCopyLabel = this.localize('copy');
     if (this.treeSource !== undefined) {
@@ -755,7 +762,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     return true;
   }
 
-  private resolveHighlights(): Map<string, readonly ResolvedXmlHighlight[]> {
+  private resolveHighlights(): XmlHighlightResolution {
     return resolveXmlHighlights({
       sourceMode: this.treeSource !== undefined,
       root: this.xmlState.kind === 'loaded' ? this.xmlState.doc.documentElement : null,
@@ -1245,7 +1252,10 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const highlightDeps = [state, this.highlights, this.activeHighlightId, this.effectiveMaxNodes];
     if (!this.highlightDeps || highlightDeps.some((value, index) => value !== this.highlightDeps![index])) {
       this.highlightDeps = highlightDeps;
-      this.renderedHighlights = this.resolveHighlights();
+      const highlights = this.resolveHighlights();
+      this.renderedHighlights = highlights.byPath;
+      this.highlightCount = highlights.shown;
+      this.highlightTotal = highlights.total;
     }
     const viewport = this.legacyVirtual.detectViewport(
       state.kind === 'loaded' && Boolean(state.doc.documentElement),
@@ -1289,7 +1299,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
             : state.kind === 'error'
               ? html`<div part="error">${state.message()}</div>`
               : html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`}
-        ${loadedTree ? renderPaintedHighlightLimit(this, this.renderedHighlights.values().next().value?.[0]?.total ?? 0, 'node-path') : nothing}${this.renderAnchorLiveRegion()}
+        ${loadedTree ? renderHighlightLimit(this, this.highlightCount, this.highlightTotal) : nothing}${this.renderAnchorLiveRegion()}
       </div>
     `;
   }

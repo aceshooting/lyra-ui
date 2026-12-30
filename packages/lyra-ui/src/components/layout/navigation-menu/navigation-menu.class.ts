@@ -4,7 +4,7 @@ import { layoutScale } from '../../../internal/layout-scale.js';
 import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
-import { AllocationObserverController, OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { AllocationObserverController, OwnedMutationObserver, OwnedResizeObserver, watchFontLoads } from '../../../internal/owned-observer.js';
 import { DocumentPointerListener, listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -378,7 +378,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (this.compactMode === 'icons') this.refreshItemPresentation();
     this.queueAutoAllocation();
   });
-  private autoFonts?: FontFaceSet;
+  private stopFontWatch?: () => void;
 
   constructor() {
     super();
@@ -427,8 +427,6 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     return typeof value === 'string' && value.trim().toLowerCase() === 'auto';
   }
 
-  private readonly onFontsLoaded = (): void => this.queueAutoAllocation();
-
   /** Observes what can change the one-row natural size while `mobile-breakpoint="auto"` is set. */
   private syncAutoObservation(): void {
     if (!this.autoMode || !this.isConnected) {
@@ -443,19 +441,14 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       this.autoContentObserver.observe(this, { childList: true, characterData: true, subtree: true,
         attributeFilter: ['slot', 'lang', 'dir', 'aria-label', 'aria-hidden', 'alt', 'name', 'class', 'style', 'hidden'] });
     }
-    const fonts = this.ownerDocument.fonts as FontFaceSet | undefined;
-    if (fonts !== this.autoFonts) {
-      this.autoFonts?.removeEventListener('loadingdone', this.onFontsLoaded);
-      this.autoFonts = fonts;
-      fonts?.addEventListener('loadingdone', this.onFontsLoaded);
-    }
+    this.stopFontWatch ??= watchFontLoads(this.ownerDocument, () => this.queueAutoAllocation());
   }
 
   private stopAutoObservation(): void {
     this.autoItemObserver.clear();
     this.autoContentObserver.clear();
-    this.autoFonts?.removeEventListener('loadingdone', this.onFontsLoaded);
-    this.autoFonts = undefined;
+    this.stopFontWatch?.();
+    this.stopFontWatch = undefined;
   }
 
   private queueAutoAllocation(): void {

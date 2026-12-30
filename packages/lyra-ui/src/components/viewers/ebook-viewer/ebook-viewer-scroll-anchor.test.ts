@@ -3,6 +3,7 @@ import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/t
 import '../../lr-ebook-viewer.js';
 import { __setEpubJsForTesting } from './ebook-loader.js';
 import type { LyraEbookViewer } from '../../lr-ebook-viewer.js';
+import { VIEWER_SEARCH_QUERY_LIMIT } from '../viewer-search-limits.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
 import { fakeBook, stubFetch, deferred, fakeBookWithFeatures, fakeBookWithLoadBinding } from '../../../../test/ebook-viewer-fixtures.js';
@@ -748,6 +749,48 @@ describe("scrollToAnchor (ebook)", () => {
     }
   });
 
+  it('counts usable CFIs after trimming and ignores blank and overlong entries', async () => {
+    const fake = fakeBookWithFeatures({ 'ch1.xhtml': 'hello world' });
+    __setEpubJsForTesting(fake.factory as never);
+    const restore = stubFetch();
+    try {
+      const el = await fixture<LyraEbookViewer>(
+        html`<lr-ebook-viewer lang="en-US" src="https://example.test/book.epub"></lr-ebook-viewer>`
+      );
+      await twoFrames();
+      const entry = (id: string, cfi: string) => ({ id, anchor: { kind: 'cfi' as const, cfi } });
+      const notice = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+      const padded = 'epubcfi(/6/2!)';
+      const full = [
+        entry('padded', `\t${padded}${' '.repeat(VIEWER_SEARCH_QUERY_LIMIT)}`),
+        ...Array.from({ length: 99 }, (_, index) => entry(String(index), `epubcfi(/6/${4 + index * 2}!)`)),
+        entry('blank', '  '),
+        entry('long', 'x'.repeat(VIEWER_SEARCH_QUERY_LIMIT + 1)),
+      ];
+      el.highlights = [...full, entry('last', 'epubcfi(/6/202!)')];
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(fake.highlightCalls).to.have.lengthOf(100);
+      expect(fake.highlightCalls[0]?.cfi).to.equal(padded);
+      const above = notice();
+      el.highlights = full;
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(fake.highlightCalls).to.have.lengthOf(200);
+      expect([above, notice()]).to.deep.equal(['Showing 100 of 101 highlights.', undefined]);
+
+      const blanks = Array.from({ length: 998 }, (_, index) => entry(`blank-${index}`, ' '));
+      fake.highlightCalls.length = 0;
+      el.highlights = [...full.slice(0, 2), ...blanks, full[2]!];
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(fake.highlightCalls).to.have.lengthOf(2);
+      expect(notice()).to.equal('Only the first 2 items are shown.');
+    } finally {
+      restore();
+    }
+  });
+
   it("bounds cfi painting while retaining the active highlight in the candidate lookahead", async () => {
     const fake = fakeBookWithFeatures({ "ch1.xhtml": "hello world" });
     __setEpubJsForTesting(fake.factory as never);
@@ -774,8 +817,12 @@ describe("scrollToAnchor (ebook)", () => {
       );
       const notice = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
       await waitUntil(() => notice() !== undefined, "limit notice");
-      expect(notice()).to.match(/^Showing 100 of 1,00\d highlights\.$/);
+      expect(notice()).to.equal('Only the first 100 items are shown.');
       const many = el.highlights;
+      el.highlights = many.slice(1);
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(notice()).to.equal('Showing 100 of 1,000 highlights.');
       el.highlights = many.slice(0, 5);
       await waitUntil(() => notice() === undefined, "no limit notice");
       el.highlights = many;

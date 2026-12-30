@@ -248,6 +248,9 @@ test('an added attribute keeps every enclosing string and its JSON valid', () =>
     [String.raw`'{"html":"<p>It\'s small</p><wa-widget></wa-widget>"}'`, small],
     [String.raw`'{"html":"<p class=\\"a\\">x</p><wa-widget></wa-widget>"}'`, '<p class="a">x</p><wa-widget></wa-widget>'],
     [String.raw`'{\"html\":\"<wa-widget></wa-widget>\"}'`, '<wa-widget></wa-widget>'],
+    [String.raw`'{"html":\x22<wa-widget></wa-widget>\x22}'`, '<wa-widget></wa-widget>'],
+    [String.raw`'{"html":\u0022<wa-widget></wa-widget>\u0022}'`, '<wa-widget></wa-widget>'],
+    [String.raw`'{"html":\u{22}<wa-widget></wa-widget>\u{22}}'`, '<wa-widget></wa-widget>'],
     [String.raw`/* It's */ '{"html":"<wa-widget/>"}'`, '<wa-widget/>'],
     [String.raw`"{\"html\":\"x = '<wa-widget></wa-widget>'\"}"`, "x = '<wa-widget></wa-widget>'"],
   ];
@@ -358,6 +361,10 @@ test('text in an element never opens a string, whatever word or sign stands befo
     ['a.tsx', `const view = <p>it's</p>; const html = "<wa-widget></wa-widget>";`, `const view = <p>it's</p>; const html = "<lr-widget placement='start'></lr-widget>";`],
     ['a.tsx', `const v = <p>(The case's label: " <wa-widget />)</p >;`, `const v = <p>(The case's label: " <lr-widget  placement="start"/>)</p >;`],
     ['a.tsx', `const view = <p>it's {"<wa-widget></wa-widget>"} // it's</p>;`, `const view = <p>it's {"<lr-widget placement='start'></lr-widget>"} // it's</p>;`],
+    ['a.tsx', `export const V = () => <p>a // b <wa-widget></wa-widget></p>;`, `export const V = () => <p>a // b <lr-widget placement="start"></lr-widget></p>;`],
+    ['a.tsx', `export const V = () => <p>a // b <wa-widget>\n</wa-widget></p>;`, `export const V = () => <p>a // b <lr-widget placement="start">\n</lr-widget></p>;`],
+    ['a.html', `<p>See https://example.com <wa-widget></wa-widget></p>`, `<p>See https://example.com <lr-widget placement="start"></lr-widget></p>`],
+    ['a.vue', `<script lang="tsx">const a = 1;</script><template><p>a // b <wa-widget></wa-widget></p></template>`, `<script lang="tsx">const a = 1;</script><template><p>a // b <lr-widget placement="start"></lr-widget></p></template>`],
     ['a.tsx', `const view = <p title="C:\\">"<wa-widget /></p>;`, `const view = <p title="C:\\">"<lr-widget  placement="start"/></p>;`],
     ['a.ts', `const a = <string>"<wa-widget></wa-widget>";`, `const a = <string>"<lr-widget placement='start'></lr-widget>";`],
     ['a.js', `if (y) /["]/.test("<i>ok</i><wa-widget></wa-widget>");`, `if (y) /["]/.test("<i>ok</i><lr-widget placement='start'></lr-widget>");`],
@@ -378,10 +385,20 @@ test('a tag after code that only a full parser could read is reported and stays 
     'const n = f<number> / 2; f("<wa-widget></wa-widget>");',
     '{ f(a) } /["]/.test("<wa-widget></wa-widget>");',
     'type F = <T>(a: T) => T;\nconst a = f("<wa-widget></wa-widget>"); // <T></T>',
+    String.raw`JSON.parse('{"html":"5\\\x22 <wa-widget></wa-widget>"}')`,
+    String.raw`JSON.parse('{"html":"5\\\\\x22 <wa-widget></wa-widget>"}')`,
+    String.raw`JSON.parse('{"html":"5\\\u0022 <wa-widget></wa-widget>"}')`,
   ]) {
     const result = migrateText(source, contract, { file: 'a.tsx' });
     assert.equal(result.content, source);
     assert.ok(result.warnings.some((entry) => /split across strings/.test(entry.message)), source);
+  }
+  {
+    const source = 'export const A = () => <p>/*</p>;\nconst r = {valueOf:()=>1} / "y" /;\n// <wa-widget></wa-widget>\nexport const B = () => <wa-widget></wa-widget>;';
+    const result = migrateText(source, contract, { file: 'a.tsx' });
+    assert.equal(result.content, source);
+    assert.ok(result.warnings.some((entry) => entry.line === 4 && /split across strings/.test(entry.message)));
+    assert.ok(result.warnings.every((entry) => entry.line === 4));
   }
   for (const source of [
     'const n = {valueOf:()=>1} / 2; ',

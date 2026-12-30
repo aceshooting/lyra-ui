@@ -67,6 +67,14 @@ const LIKENESS: readonly ((item: LyraTodoItem) => string)[] = [
   item => JSON.stringify([commandOf(item), item.text]),
 ];
 
+/** Whether both say the same, by a look that is far cheaper than the texts of {@link LIKENESS}. */
+function saysTheSame(a: LyraTodoItem, b: LyraTodoItem): boolean {
+  const names = Object.keys(a) as (keyof LyraTodoItem)[];
+  const others = Object.keys(b);
+  return names.length === others.length && names.every((name, index) => name === others[index]
+    && (a[name] === b[name] || (typeof a[name] === 'object' && typeof b[name] === 'object')));
+}
+
 /** The commands that only one of the items has. */
 function soleCommands(items: readonly LyraTodoItem[]): ReadonlySet<string> {
   const sole = new Set<string>();
@@ -83,7 +91,13 @@ function soleCommands(items: readonly LyraTodoItem[]): ReadonlySet<string> {
  *  on it. The most alike go first. An item with a command of its own may change its text. */
 function keyRows(items: readonly LyraTodoItem[], previous: readonly TodoRow[], nextKey: () => number): readonly TodoRow[] {
   const keys = new Array<number | undefined>(items.length);
-  let left = previous;
+  // Rows alike pair up in their order, so what is unchanged from the start keeps its rows at once.
+  let same = 0;
+  while (same < items.length && same < previous.length && saysTheSame(items[same]!, previous[same]!.item)) {
+    keys[same] = previous[same]!.key;
+    same += 1;
+  }
+  let left = previous.slice(same);
   const match = (likeness: (item: LyraTodoItem) => string, mayMatch: (text: string) => boolean): void => {
     if (left.length === 0) return;
     const rows = new Map<string, TodoRow[]>();

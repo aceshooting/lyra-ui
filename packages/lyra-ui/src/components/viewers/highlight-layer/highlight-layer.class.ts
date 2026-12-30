@@ -420,7 +420,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
           (item) => item.id === this.activeHighlightId && item.rects.length > 0,
         )
       : -1;
-    const renderedPosition = new Map(renderedIndexes.map((itemIndex, position) => [itemIndex, position]));
+    let position = -1;
     const interactive = !this.withoutInteraction;
     const useActionList = interactive && this.actionList;
     // A non-empty host label makes the host the named group (one owner, never a copy).
@@ -437,7 +437,8 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
       >
         ${this.items.map((item, index) => {
           const isActive = activeIndex === index;
-          const isFlash = this.flashingId === item.id;
+          const flash = this.flashingId !== item.id ? nothing : prefersReducedMotion(this) ? 'reduced' : '';
+          if (item.rects.length > 0) position++;
           // Rect coordinates are physical percent-of-box over content that never mirrors (a
           // rendered image/page), so position with physical left/top -- logical
           // inset-inline-start would flip the overlay under RTL while the content stays put.
@@ -458,7 +459,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
                       role=${isPrimary ? 'button' : nothing}
                       tabindex=${isPrimary ? (tabStop === index ? '0' : '-1') : nothing}
                       aria-label=${isPrimary
-                        ? this.rectLabel(item, renderedPosition.get(index)!, renderedIndexes.length)
+                        ? this.rectLabel(item, position, renderedIndexes.length)
                         : nothing}
                       style=${styleMap({
                         left: `calc(${rect.x}% + ${rect.width / 2}%)`,
@@ -480,7 +481,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
                 ?data-primary=${isPrimary}
                 data-tone=${item.tone ?? 'accent'}
                 ?data-active=${isActive}
-                data-flash=${isFlash ? (prefersReducedMotion(this) ? 'reduced' : '') : nothing}
+                data-flash=${flash}
                 aria-hidden="true"
                 style=${styleMap({
                   left: `${rect.x}%`,
@@ -495,9 +496,9 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
         ${useActionList
           ? html`
               <div part="highlight-actions">
-                ${renderedIndexes.map((index) => {
+                ${renderedIndexes.map((index, position) => {
                   const item = this.items[index]!;
-                  const label = this.rectLabel(item, renderedPosition.get(index)!, renderedIndexes.length);
+                  const label = this.rectLabel(item, position, renderedIndexes.length);
                   return html`
                     <button
                       part="highlight-action"

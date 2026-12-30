@@ -12,13 +12,19 @@ export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Fl
   const prefix = `terrain-points-${++identity}`;
   let disposed = false, stamp, revision = 0, mutation = 0, serial = 0, batch = null;
   const owners = new Map(), points = new Map(), leases = new Set(), backings = new WeakSet();
+  const pending = new Set();
+  let cursor;
   const release = lease => { if (leases.delete(lease)) lease.release(); };
   function retire(owner) {
     if (!owner.live) return;
     owner.live = false;
     for (const point of owner.points) {
       point.references--;
-      if (point.references === 0) points.delete(point.key);
+      if (point.references === 0) {
+        points.delete(point.key);
+        pending.delete(point);
+        if (!pending.size) cursor = undefined;
+      }
     }
     const retiredLeases = owner.leases; owner.leases = []; owner.storage = null;
     let failure;
@@ -46,7 +52,8 @@ export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Fl
       if (!value || typeof value !== 'object') fail();
       if (disposed || value === stamp) return;
       stamp = value; revision++; batch = null;
-      for (const point of points.values()) { point.state = 'queued'; point.height = null; }
+      pending.clear(); cursor = undefined;
+      for (const point of points.values()) { point.state = 'queued'; point.height = null; pending.add(point); }
     },
     request(ownerID, samples) {
       valid();
@@ -82,7 +89,11 @@ export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Fl
         // Preserve shared cached identities while replacing this owner's references.
         for (const item of admitted) {
           let point = points.get(item.key);
-          if (!point) { point = { key: item.key, coordinate: Object.freeze([item.x, item.y]), references: 0, state: 'queued', height: null }; points.set(item.key, point); }
+          if (!point) {
+            point = { key: item.key, coordinate: Object.freeze([item.x, item.y]), references: 0, state: 'queued', height: null };
+            points.set(item.key, point);
+            pending.add(point);
+          }
           const index = record.points.length;
           if (record.storage[0]) {
             record.storage[0][index * 3] = item.x; record.storage[0][index * 3 + 1] = item.y; record.storage[0][index * 3 + 2] = item.offset;
@@ -107,13 +118,13 @@ export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Fl
       return handle;
     },
     beginBatch() {
-      if (disposed || batch) return null;
+      if (disposed || batch || !pending.size) return null;
+      // An unfinished batch stays at the head. On full completion the live iterator already
+      // points to the next batch, even when requests arrive or retire between calls.
+      cursor ??= pending.values();
       const selected = [];
-      for (const point of points.values()) {
-        if (point.state === 'queued') selected.push(point);
-        if (selected.length === 8) break;
-      }
-      if (!selected.length) return null;
+      const count = Math.min(8, pending.size);
+      while (selected.length < count) selected.push(cursor.next().value);
       const token = Object.freeze({});
       batch = { token, revision, selected };
       return Object.freeze({ token, points: Object.freeze(selected.map(point => point.coordinate)) });
@@ -130,18 +141,20 @@ export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Fl
       }
       for (let index = 0; index < count; index++) {
         const point = current.selected[index];
+        pending.delete(point);
         point.state = rgba[index * 4 + 3] === 1 ? 'resolved' : 'blocked'; point.height = rgba[index * 4];
       }
+      if (!pending.size || count < current.selected.length) cursor = undefined;
       batch = null; return true;
     },
-    cancelBatch(token) { if (batch?.token === token) batch = null; },
+    cancelBatch(token) { if (batch?.token === token) { batch = null; cursor = undefined; } },
     dispose() {
       if (disposed) return;
       disposed = true; revision++; batch = null;
       const retired = [...owners.values()]; owners.clear();
       let failure;
       for (const record of retired) { try { retire(record); } catch (error) { failure ??= error; } }
-      points.clear();
+      points.clear(); pending.clear(); cursor = undefined;
       for (const lease of [...leases]) { try { release(lease); } catch (error) { failure ??= error; } }
       if (failure) throw new Error('Terrain cleanup unavailable.');
     }

@@ -100,10 +100,13 @@ export class MapLayerInputs {
     return ownedFeaturesRequested(overlays, images, styleOverrides);
   }
 
-  overlayGroupsChanged(): void {
+  overlayGroupsChanged(previousFrame?: unknown): void {
     this.#overlayGroupRevision += 1;
     this.#ownedInputCache = undefined;
-    this.host.requestUpdate('overlays', OVERLAY_GROUP_CHANGE);
+    // Keep the latest frame available for a style replay. Lit retains the first previous
+    // value across coalesced seeks, and a concurrent catalog change still wins.
+    if (previousFrame) this.host.requestUpdate('playbackFrame', previousFrame);
+    else this.host.requestUpdate('overlays', OVERLAY_GROUP_CHANGE);
   }
 
   /** `overlays`, `images` and `styleOverrides` with every group merged in; the properties

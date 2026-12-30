@@ -164,11 +164,16 @@ export class LiteChartCanvasController {
     };
   }
 
-  paint(): void {
+  invalidatePaint(): void {
+    this.#canvasFast?.invalidatePaint();
+  }
+
+  paint(brushOnly = false): void {
     const geom = this.#geometry;
     const canvas = this.hooks.canvasEl();
     if (!geom || !canvas || !this.#canvasFast) return;
-    this.#checkPaint(this.#canvasFast.paint(canvas, geom, this.model, this.host, this.paintOptions()));
+    const reuse = brushOnly && !this.streamPending && !this.inputs.streamBuffer && !this.#unavailable;
+    this.#checkPaint(this.#canvasFast.paint(canvas, geom, this.model, this.host, this.paintOptions(), reuse));
   }
 
   /** Draws the marks as SVG once painting has failed. */
@@ -179,15 +184,16 @@ export class LiteChartCanvasController {
     queueMicrotask(() => { if (this.host.isConnected) this.hooks.requestStreamUpdate(); });
   }
 
-  syncPaint(): void {
+  syncPaint(brushOnly = false): void {
     const canvas = this.hooks.canvasEl();
     if (!this.#geometry || !canvas) {
+      this.invalidatePaint();
       this.#lastHit = undefined;
       this.#canvasFast?.hideCrosshair(this.hooks.crosshairEl());
       return;
     }
     if (this.#canvasFast) {
-      this.paint();
+      this.paint(brushOnly);
       return;
     }
     if (liteChartParts.canvas.loaded) {

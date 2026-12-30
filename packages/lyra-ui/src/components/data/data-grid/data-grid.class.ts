@@ -23,6 +23,7 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
+import { hostDirection } from '../../../internal/host-direction.styles.js';
 import { devWarnOnce, warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // The registration entry supplies menu elements. Keep this class import type-only.
@@ -436,7 +437,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     ...viewAccessors('selectedRows'),
   };
 
-  static override styles = [LyraElement.styles, missingNoticeStyles, sizes, srOnly, styles];
+  static override styles = [LyraElement.styles, hostDirection, missingNoticeStyles, sizes, srOnly, styles];
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {

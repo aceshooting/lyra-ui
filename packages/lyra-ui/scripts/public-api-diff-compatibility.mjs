@@ -430,17 +430,37 @@ function conditionOrderBump(id, before, after, baseline, current) {
   const values = Object.entries(baseline.entries).filter(([key, entry]) => key.startsWith(route)
     && entry.semantic === 'export' && entry.value.kind === 'value').map(([key]) => key.slice(route.length))
     .filter((name) => !name.includes(':'));
-  const files = before.map((key) => baseline.entries[`package-export:${specifier}:${key}`]?.value)
-    // A nested condition has no file of its own.
-    .filter((file) => file !== undefined);
+  const files = before
+    .filter((key) => key !== 'types')
+    .map((key) => baseline.entries[`package-export:${specifier}:${key}`]?.value)
+    // A nested condition has no file of its own, and a declaration file never stands for a runtime entry.
+    .filter((file) => file !== undefined && !/\.d\.[cm]?ts$/u.test(file));
   return added.every((key) => {
     const target = current.entries[`package-export:${specifier}:${key}`]?.value;
+    if (key === 'types') return after.indexOf('types') === 0 && typeof target === 'string' && /\.d\.[cm]?ts$/u.test(target);
     return files.includes(target)
       // `export *` does not pass on a default export.
       || (files.includes(current.runtimeForwards?.[target]) && !values.includes('default'))
       || (values.length > 0 && values.every((name) =>
         current.entries[`${route}${key}:${name}`]?.value.kind === 'value'));
   }) ? 'minor' : 'major';
+}
+
+/** Single-key export routes omit `:condition-order`; recover their prior key(s) when a second condition appears. */
+function addedConditionOrderBump(id, after, baseline, current) {
+  const match = /^package-export:(.*):([^:]*):condition-order$/.exec(id);
+  if (!match) return 'minor';
+  const [, specifier, parents] = match;
+  const prefix = parents === 'root'
+    ? `package-export:${specifier}:`
+    : `package-export:${specifier}:${parents}.`;
+  const prior = [];
+  for (const key of Object.keys(baseline.entries)) {
+    if (!key.startsWith(prefix) || key.endsWith(':condition-order') || key.endsWith(':wildcard')) continue;
+    const head = key.slice(prefix.length).split('.')[0];
+    if (head && !prior.includes(head)) prior.push(head);
+  }
+  return prior.length > 0 ? conditionOrderBump(id, prior, after, baseline, current) : 'minor';
 }
 
 /** Members that an application must now add to the objects it passes in. The contract comparison
@@ -526,7 +546,9 @@ export function diffPublicApi(baseline, current) {
       changes.push({
         id,
         surface: afterEntry.surface,
-        bump: 'minor',
+        bump: afterEntry.semantic === 'order'
+          ? addedConditionOrderBump(id, afterEntry.value, baseline, current)
+          : 'minor',
         kind: 'added',
         before: null,
         after: afterEntry.value,

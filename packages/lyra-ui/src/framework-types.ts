@@ -14489,6 +14489,7 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'submitDisabled'
       | 'toolbarAlign'
+      | 'toolbarOverflow'
       | 'toolbarPlacement'
       | 'value'
       | 'voice'
@@ -14533,6 +14534,7 @@ export interface LyraComponentTypeMap {
       'min-rows'?: LyraPromptInput['minRows'];
       'submit-disabled'?: LyraPromptInput['submitDisabled'];
       'toolbar-align'?: LyraPromptInput['toolbarAlign'];
+      'toolbar-overflow'?: LyraPromptInput['toolbarOverflow'];
       'toolbar-placement'?: LyraPromptInput['toolbarPlacement'];
       'without-enter-submit'?: LyraPromptInput['withoutEnterSubmit'];
       'without-stop'?: LyraPromptInput['withoutStop'];

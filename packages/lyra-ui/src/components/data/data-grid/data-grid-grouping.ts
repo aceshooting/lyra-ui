@@ -169,7 +169,7 @@ export function renderGroupRow<Row>(
         data-focus-cell
         data-row-position=${rowPosition}
         data-column-position="0"
-        @focus=${() => {
+        @focusin=${() => {
           cursor.row = rowPosition;
           cursor.column = 0;
         }}

@@ -633,3 +633,38 @@ it('joins the copy text only when somebody copies', async () => {
   await el.updateComplete;
   expect(copyButton.valueProvider === provider, 'one provider per assignment').to.equal(true);
 });
+
+it('resets copy feedback when segments change without dropping it on unrelated updates', async () => {
+  const el = await fixture<LyraContextInspector>(html`<lr-context-inspector .segments=${segments}></lr-context-inspector>`);
+  const copyButton = el.shadowRoot!.querySelector('lr-copy-button') as LyraCopyButton;
+  const original = navigator.clipboard;
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async () => {} },
+  });
+  try {
+    const copied = oneEvent(copyButton, 'lr-copy');
+    copyButton.click();
+    await copied;
+    await copyButton.updateComplete;
+    expect(copyButton.shadowRoot!.querySelector('[part="success-icon"]')).to.exist;
+
+    el.total = 500;
+    await el.updateComplete;
+    await copyButton.updateComplete;
+    expect(copyButton.shadowRoot!.querySelector('[part="success-icon"]')).to.exist;
+
+    // A parent re-render passing a new array with identical copied label/text keeps "Copied" feedback.
+    el.segments = segments.map((segment) => ({ ...segment, tokens: segment.tokens + 5 }));
+    await el.updateComplete;
+    await copyButton.updateComplete;
+    expect(copyButton.shadowRoot!.querySelector('[part="success-icon"]')).to.exist;
+
+    el.segments = [{ id: 's2', label: 'Next', text: 'Updated context', tokens: 12 }];
+    await el.updateComplete;
+    await copyButton.updateComplete;
+    expect(copyButton.shadowRoot!.querySelector('[part="success-icon"]') === null).to.equal(true);
+  } finally {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: original });
+  }
+});

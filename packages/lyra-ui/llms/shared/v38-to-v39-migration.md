@@ -215,6 +215,9 @@ These events have stopped in some cases:
   between its controls. To follow each move, listen for `focusin` on `pager.shadowRoot`.
 - **`lr-eval-run`** keeps the open and close events of the approvals in its tool trace inside. In 38 a capture listener
   outside could still receive them.
+- **`lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker` and `lr-period-picker`** keep the
+  `lr-change-request` of their inner control inside, and **`lr-checkbox-group` and `lr-toggle-group`** keep the `lr-change`
+  of their options inside. A capture listener outside now receives only the outer element's event.
 - **`lr-model-settings-panel`** corrects a `temperature` from your code without `lr-change`. Await `updateComplete` and read
   the property before you store it.
 - **`lr-attachment-trigger` and `lr-file-input`** keep the `input` event of their hidden file picker inside. Listen for
@@ -241,8 +244,9 @@ These events carry other data:
 ### Convert stored page numbers
 
 Every page now counts from 1. Convert the numbers that you saved from `lr-data-grid` and from the source pages below, and
-send the number minus 1 to a back end that counts from 0. `lr-table` and `lr-pagination` already counted from 1: leave their
-numbers. In a grid request, `page` keeps its name and `offset` has not changed.
+send the number minus 1 to a back end that counts from 0. On `lr-data-grid`, `page` now defaults to `1`, and `lr-activate`,
+`lr-before-page-change`, `lr-page-change`, `lr-request` and `lr-data-error` report 1-based page numbers. `lr-table` and
+`lr-pagination` already counted from 1: leave their numbers. In a grid request, `page` keeps its name and `offset` has not changed.
 
 ```ts
 // lr-data-grid: getState() writes formatVersion since 39, so a state without it was saved by v38.
@@ -420,8 +424,9 @@ const panel = dialog.shadowRoot?.querySelector('[part~="panel"]');
 
 ### Tables, trees and transcripts
 
-- **`lr-claim-evidence`** shows the first 20 citations of a claim, and up to 500 of the selected claim. The user can show the
-  others of these with a button, `::part(evidence-toggle)`. Code that counts citations must read your own data.
+- **`lr-claim-evidence`** shows the first 20 citations of an unselected claim and up to 500 of the selected claim. On an
+  unselected claim with more than 20 citations, the user can show up to 500 with `::part(evidence-toggle)`; code that counts
+  citations must read your own data.
 - **`lr-table` reuses rows** that hold only native content, so a `<tr>` can show another record later. Ask
   `rowElement()` for a row instead of keeping one that you found, or set `without-row-reuse`.
 - **`lr-tree` and `lr-file-tree` with more than 500 nodes** and **`lr-transcript-feed` with more than 200
@@ -653,7 +658,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`lr-email-viewer`**: `detail.blob.type` in `lr-attachment-open` is `application/octet-stream` for everything except raster
   images, audio and video. To choose a viewer or a file type, read `detail.attachment.mimeType`.
 - **`lr-ebook-viewer`** shows the SVG pictures of a book from `data:` addresses. If your page has a Content Security
-  Policy, allow `data:` in `img-src`.
+  Policy, allow `data:` in `img-src`. In the drawings of a book, movement, size and opacity still
+  animate, but some other animations are left out. Write references to parts of a drawing plainly, as `url(#id)`.
 - **`lr-pptx-viewer`** needs the optional package `dompurify` to show SVG pictures. Install it, or a placeholder
   appears in their place.
 - **`lr-docx-viewer`** measures the converted document too, so a file that repeats large pictures or notes can now be too
@@ -828,9 +834,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   own `localeNativeName`.
 - **`lr-kanban`** has at most 10,000 cells (columns times lanes). With more, it shows the leading lanes that fit, says so
   in the `limit` part, and moves no card: split such a board, or pass only the lanes that the user looks at.
+- **`lr-knowledge-graph-explorer`** disables pinning once 10,000 nodes are pinned, and **`lr-graph-query-builder`** disables
+  its type picker once a query holds 500 types. To add more, unpin a node or remove a type first.
 - **`page` and `offset` of `lr-pagination`.** `page` wins when you assign both in one step, now also when it keeps its
   value or is `1` before the first render. To page by `offset`, assign only `offset`.
-- **`lr-files` of `lr-drop-zone`.** `target` is an `EventTarget`, because a file control inside the zone can be the
+- **`lr-files` of `lr-drop-zone`.** `target` is `EventTarget | null`, because a file control inside the zone can be the
   source: read `event.currentTarget` in the listener, or keep a reference to the zone.
 - **Events that you construct in TypeScript** need `query` in their detail beside the old name:
 
@@ -856,11 +864,16 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   }
   ```
 
+  On `LyraElement`, the protected helpers `beginAbortableLoad()`, `endAbortableLoad()`, `resumeInterruptedLoad()` and
+  `effectiveIntlLocale` are deprecated and stay at least until 41.0.0; see the [migration reference](../migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38)
+  for their replacements.
+
 - **`createLyraEvent('lr-table', …)`** and other code that builds these events must pass the new detail fields:
   `lr-column-resize` needs `columnId` (the same value as `columnKey`) and `finished` (`true` for the final width,
   `false` during a drag), `lr-column-resize-request` needs `columnId`, and `lr-cell-edit` needs `rowKey` and `columnId`.
   On `lr-data-grid`, `lr-sort-request` and `lr-sort-change` need `phase` (`'request'` or `'commit'`), `sortKey` and `sortDir` beside
-  `sort`, taken from its first entry or `''` and `'asc'`. Each change of a cell edit needs `columnKey`, equal to `columnId`.
+  `sort`, taken from its first entry or `''` and `'asc'`, and `lr-row-expand-request`, `lr-row-expand` and `lr-row-collapse`
+  (`DataGridRowDetail`) need `rowKey` beside `key`. Each change of a cell edit needs `columnKey`, equal to `columnId`.
 - **`lr-style-panel`** in an iframe or popup styles only that document and saves nothing.
 - **`FormErrorSummaryController`** calls `onChange` for a reset only when no listener can cancel it any more: just after
   `form.reset()` returns, no longer inside the call. If you need the result in the same step, read `controller.errors`.
@@ -895,6 +908,10 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   | `hide-history` / `hideHistory` | `without-history` / `withoutHistory` |
   | `hide-usage` / `hideUsage` | `without-usage` / `withoutUsage` |
   | `show-metrics` / `showMetrics` | `with-metrics` / `withMetrics` |
+
+  Below `45rem`, `<lr-live-chat>` now defaults to `narrow-layout="switch"` (switching between conversation and dashboard)
+  and no longer auto-focuses the composer on phones; set `narrow-layout="stacked"` to restore the stacked layout. The
+  activity indicator now defaults to `activity="steps"`; set `activity="dots"` for the earlier typing dots.
 
   A Node handler with `store` or `transcripts` throws at startup unless it can identify callers or you explicitly
   share history. Keep your existing `providers`, `catalog` and `authorize` in `options`.
@@ -943,6 +960,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   A server with `transcripts`, on Node or in Rust, runs one turn of a conversation at a time. A second turn, or a
   `DELETE` of the conversation, waits up to 2 seconds and then answers 429 `rate-limited` with `retry-after`. A client of your
   own sends it again after the running turn. When several processes share a store, send the requests of a conversation to the same one.
+  `POST /history` answers 409 `conflict` for a hosted conversation, now also before its first turn is stored. A retry gets
+  the same answer: store browser turns under another conversation id. `POST /chat` sends no line above 512 KiB: long text is
+  split, and a tool step goes without a very large input. `GET /config` lists at most 200 models of a provider and marks a
+  shortened list with `modelsTruncated`. On Node, a call whose approval request does not fit in a line is denied, and
+  `GET /config` leaves out providers after the first 200 and ids that are empty or longer than 200 characters.
 
   The weather tools answer `No place found` when no place fits the country or region asked for, where they took the
   first place of that name before.
@@ -984,10 +1006,10 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`@aceshooting/lyra-map`** checks TileJSON and styles. A source fails with malformed fields, bounds far outside the world, or tile
   addresses with a script, `file:` or remote `data:` scheme. With `pmtiles`, tile addresses can omit the extension.
   If present, it must be mvt, pbf, mlt, png, jpg, jpeg, webp or avif, and TileJSON has at most 64 levels and 50,000 nodes.
-  Every TileJSON has at most 64 tile addresses and 2,048 `vector_layers`, with zooms from 0 to 30. Tile addresses cannot use `blob:`, `ftp:`, `ws:` or `wss:`.
+  Every TileJSON has at most 64 tile addresses and 2,048 `vector_layers`, with zooms from 0 to 30. Tile addresses cannot use `blob:`, `about:`, `mailto:`, `tel:`, `sms:`, `ftp:`, `ws:` or `wss:`.
   Base64 `data:` images work only for `raster` and `raster-dem` tiles that the style itself lists. For PMTiles, `maxZoom`
   must reach the lowest zoom of the archive.
-  A style has at most 100,000 values, excluding inline GeoJSON `data`. The `data` of all its sources together has at most 5,000,000.
+  A style has at most 256 nesting levels and, without inline GeoJSON `data`, 100,000 values. The `data` of all its sources together has at most 5,000,000.
 - **`@aceshooting/lyra-ide`**: in `custom-elements.json`, read `rationale` and `graduationCriteria` from
   `element.maturity`, and what is missing there from `maturityProfiles[element.maturity.profile]`.
 - **`@aceshooting/lyra-docs`**: `<lr-docx-editor>` uses `readonly`; `read-only` still works, but a selector must name
@@ -996,6 +1018,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   new document with the code `stale-revision`: call `open()` again. Removing the attribute `file-actions` brings
   back New, Open and Save; to hide them, write `file-actions=""`. Replace compressed SVG pictures (`.svgz`) with plain
   ones. An SVG file that breaks the rules now stops the document from opening, even if nothing shows it.
+  Percentage-stacked, multi-kind, over-64-series and over-2,000-point charts now stay as placeholders. Pasted or dropped
+  web content comes in without SVG images, remote images and embedded parts that the editor cannot open. A command that
+  is called while such content goes in returns `busy`: call it again.
 - **The guides in the package**: `llms/shared.md` is now an index with a link from each section to the guide in
   `llms/shared/` that holds the text. Old links and anchors still work. A tool that reads the text from this file
   must read `llms/shared/*.md`.

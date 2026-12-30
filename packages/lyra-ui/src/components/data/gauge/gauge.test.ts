@@ -55,6 +55,39 @@ it('takes fill tokens set through ::part(fill) and ::part(base) while uncertain'
   expect(strokes).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)']);
 });
 
+it('takes the stripe color from the fill part over the inherited uncertainty color', async () => {
+  for (const shape of ['radial', 'ring', 'linear'] as const) {
+    const box = await fixture<HTMLElement>(html`<div>
+      <style>
+        .local-hatch::part(fill) {
+          --lr-gauge-fill: rgb(1, 2, 3);
+          --lr-gauge-uncertain-pattern: rgb(4, 5, 6);
+          stroke-dasharray: 1 3;
+          stroke-dashoffset: 5;
+          stroke-linejoin: bevel;
+          stroke-linecap: round;
+          stroke-opacity: 0.4;
+          pointer-events: none;
+        }
+      </style>
+      <lr-gauge shape=${shape} uncertain value="63" style="--lr-gauge-uncertain-pattern: rgb(7, 8, 9)"></lr-gauge>
+    </div>`);
+    const el = box.querySelector<LyraGauge>('lr-gauge')!;
+    await el.updateComplete;
+    const stripe = () => getComputedStyle(el.shadowRoot!.querySelector('pattern path')!).stroke;
+    expect(stripe(), shape).to.equal('rgb(7, 8, 9)');
+    el.classList.add('local-hatch');
+    expect(await fillStroke(el), shape).to.equal('rgb(1, 2, 3)');
+    expect(stripe(), shape).to.equal('rgb(4, 5, 6)');
+    const fill = getComputedStyle(el.shadowRoot!.querySelector('[part="fill"]')!);
+    const hatch = getComputedStyle(el.shadowRoot!.querySelector('pattern path')!);
+    expect(fill.strokeDasharray, shape).not.to.equal('none');
+    expect([hatch.strokeDasharray, hatch.strokeOpacity, hatch.strokeLinecap], shape).to.deep.equal(['none', '1', 'butt']);
+    el.classList.remove('local-hatch');
+    expect(stripe(), shape).to.equal('rgb(7, 8, 9)');
+  }
+});
+
 it('localizes uncertainty alongside caller value text and keeps linear reference marks', async () => {
   const el = (await fixture(html`<lr-gauge uncertain shape="linear" value="72"
     value-text="72°F" target="80" aria-valuetext="Seventy-two degrees"

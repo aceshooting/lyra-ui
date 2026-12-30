@@ -70,8 +70,12 @@ export function assignProperties(record: RenderedNode): void {
   const card = node.type === 'panel' && definition.tag === 'lr-widget';
   if (card) {
     const span = values['span'];
-    if (span === 2 || span === 'full') element.dataset['genPanelSpan'] = String(span);
-    else delete element.dataset['genPanelSpan'];
+    if (span === 2 || span === 'full') {
+      const nextSpan = String(span);
+      if (element.dataset['genPanelSpan'] !== nextSpan) element.dataset['genPanelSpan'] = nextSpan;
+    } else if ('genPanelSpan' in element.dataset) {
+      delete element.dataset['genPanelSpan'];
+    }
   }
   const initialChanged = initial?.some(name => Object.hasOwn(values, name)
     ? !(record.initialApplied?.has(name) && jsonEqual(record.initialApplied.get(name), values[name]))
@@ -99,6 +103,13 @@ export function assignProperties(record: RenderedNode): void {
     if (once && !held) (record.initialApplied ??= new Map()).set(name, value);
     if (!held && !Object.is(propertyOf(record, member), value)) setProperty(record, member, value);
     assigned.add(name);
+  }
+}
+
+/** Restore a node's authored text content when its DOM Text node has drifted. */
+export function syncNodeText(record: RenderedNode): void {
+  if (record.text && record.node.text !== undefined && record.text.data !== record.node.text) {
+    record.text.data = record.node.text;
   }
 }
 

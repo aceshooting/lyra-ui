@@ -5,6 +5,7 @@ import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { RangeDragController, rangePointerRatio, nearestRangeEnd, rangeKeyAction } from '../../../internal/range-drag.js';
 import type { RangeDragState } from '../../../internal/range-drag.js';
 import { isRtl } from '../../../internal/rtl.js';
+import { hostDirection } from '../../../internal/host-direction.styles.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -362,7 +363,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   static get validators(): LyraFormValidator<LyraSlider>[] {
     return [currentValidityValidator('required', 'disabled', 'value', 'min', 'max', 'step')];
   }
-  static override styles = [LyraElement.styles, sizes, styles];
+  static override styles = [LyraElement.styles, hostDirection, sizes, styles];
 
   // Synchronous accessors keep the live value and
   // ElementInternals form value aligned before Lit's next update.

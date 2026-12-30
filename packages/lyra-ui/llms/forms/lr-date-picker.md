@@ -211,7 +211,9 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   bordered calendar surface; `plain` removes the background and border, inherits the host's corner
   radius and drops the padding (still settable through `--lr-date-picker-padding`), so a picker
   placed in a surface that already frames it (`lr-popover`, a card, a drawer) draws one frame.
-- `isDateDisabled?: (date: Date) => boolean` (JS only)
+- `isDateDisabled?: (date: Date) => boolean` (JS only) — the picker keeps which months and years have a
+  free day. When the answer also depends on the value or on something outside the picker, call
+  `requestUpdate('isDateDisabled')` after that changed.
 - `locale: string = ''` (reflected; malformed tags fall back to the platform locale)
 - `max: string = ''` and `min: string = ''` (reflected ISO bounds)
 - `maxRange: number = 0` and `minRange: number = 0` (attributes `max-range`/`min-range`, reflected;

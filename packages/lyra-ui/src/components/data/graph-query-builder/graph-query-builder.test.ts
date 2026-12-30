@@ -625,3 +625,14 @@ it('uses a custom validity message verbatim, survives an unserializable value an
   await el.updateComplete;
   await waitUntil(() => el.shadowRoot!.activeElement?.closest<HTMLElement>('[data-query-id]')?.dataset['queryId'] === 'one');
 });
+
+it('tells about cut lists of which no entry could be used', async () => {
+  const blank = (length: number) => Array.from({ length }, () => ({ id: '', value: '', name: '', query: {} }));
+  const el = (await fixture(html`<lr-graph-query-builder
+    .relationshipTypeOptions=${blank(501)} .savedQueries=${blank(201)}></lr-graph-query-builder>`)) as LyraGraphQueryBuilder;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="saved-empty"]') !== null).to.equal(true);
+  expect([...el.shadowRoot!.querySelectorAll('[part="limit"]')].map((note) => note.textContent)).to.deep.equal([
+    'Only the first 500 items are shown.', 'Only the first 200 items are shown.',
+  ]);
+});

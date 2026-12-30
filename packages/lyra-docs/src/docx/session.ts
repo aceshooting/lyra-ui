@@ -174,6 +174,7 @@ class InternalDocxSession implements DocxSession {
       selectedImageElement: () => this.selectedImageElement(),
       paragraphIndexes: () => this.paragraphIndexes(),
       leaseActive: lease => this.leaseActive(lease),
+      hasContent: () => { try { return this.engine?.hasContent?.() ?? true; } catch { return true; } },
       pendingInput: () => Boolean(this.engine?.pendingInput?.()),
       onContentLeftOut: listener => { this.contentLeftOut = listener; },
     });

@@ -13,7 +13,9 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { finiteCount, finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
-import { OwnedIntersectionObserver, OwnedResizeObserver, readIntersecting, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
+import {
+  OwnedIntersectionObserver, OwnedResizeObserver, currentFonts, readIntersecting, watchDevicePixelRatio, watchFontLoads,
+} from '../../../internal/owned-observer.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
@@ -665,6 +667,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   });
   private drawFrameRequest?: OwnedAnimationFrame;
   private stopWatchingDpr?: () => void;
+  private stopWatchingFonts?: () => void;
 
   constructor() {
     super();
@@ -702,7 +705,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     });
     this.painter = new HeatmapPainter(this, this.cells, this.layout, this.selection, {
       get canvas() { return host.canvas; },
-      painted: () => { this.canvasHasContent = true; },
+      painted: () => { this.canvasHasContent = true; this.selection.painted(); },
       redraw: () => this.drawMatrix(),
       focus: this.ringedCell,
       locale: () => this.effectiveLocale,
@@ -736,6 +739,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** Dirty-cell repaint requires a completed canvas pass. */
   private canvasHasContent = false;
+  private paintedFonts?: readonly FontFace[];
   private canvasVisible = true;
   private drawDirty = false;
   /** Bumped when other cells come into place; the canvas shows those of `drawnRevision`. */
@@ -824,6 +828,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.intersectionObserver.observe(this);
     this.painter.resetTheme();
     this.watchDpr();
+    this.stopWatchingFonts?.();
+    this.stopWatchingFonts = watchFontLoads(this.ownerDocument, this.scheduleDraw);
     if (this.drawDirty && !this.resizeObserver.active) this.scheduleDraw();
   }
 
@@ -845,6 +851,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.canvasVisible = true;
     this.stopWatchingDpr?.();
     this.stopWatchingDpr = undefined;
+    this.stopWatchingFonts?.();
+    this.stopWatchingFonts = undefined;
+    this.paintedFonts = undefined;
     this.cancelDrawFrame();
   }
 
@@ -1102,12 +1111,15 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       )
         return;
       const smallSelection = this.selection.pendingRepaint;
-      const onlySelectionAndFocus = [...changed.keys()].every(key => ['selectedCells', 'focusedCell', 'liveText'].includes(String(key)));
+      const onlySelectionAndFocus = [...changed.keys()].every(key => ['selectedCell', 'selectedCells', 'focusedCell', 'liveText'].includes(String(key))) &&
+        // The caller's colours may follow its selection, and other tokens than the painted ones need a full paint.
+        (!changed.has('selectedCell') || (!this.cellColor && this.painter.themeSignature() === this.painter.paintedTheme));
       const repainted = !localeChanged && !this.windowChanged && smallSelection !== undefined && onlySelectionAndFocus &&
         (!changed.has('focusedCell') || this.repaintFocusRing(changed.get('focusedCell') as CellPos | null | undefined)) &&
         smallSelection.every(pos => this.repaintCell(pos));
       this.selection.pendingRepaint = undefined;
-      if (!repainted) this.requestDraw();
+      if (repainted) this.selection.painted();
+      else this.requestDraw();
     }
     this.navigation.restorePendingFocus();
   }
@@ -1129,6 +1141,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.drawDirty = false;
     this.drawnRevision = this.cellRevision;
     this.canvasHasContent = false;
+    this.paintedFonts = currentFonts(this.ownerDocument);
     this.painter.paintedTheme ??= this.painter.themeSignature();
     if (this.cells.mode === 'calendar') this.drawCalendar();
     else this.drawMatrix();
@@ -1166,12 +1179,23 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (!this.repaintFocusRing(blurred ? this.focusedCell : null)) this.requestDraw();
   };
 
+  /** A restored context starts with a blank canvas. */
+  private readonly onContextRestored = (): void => {
+    this.canvasHasContent = false;
+    this.scheduleDraw();
+  };
+
+  /** Whether the canvas shows a complete paint with the current fonts, so that single cells can be painted over it. */
+  private get canPaintCells(): boolean {
+    return this.canvasHasContent && !this.drawDirty && this.paintedFonts === currentFonts(this.ownerDocument, this.paintedFonts);
+  }
+
   /**
    * Restore fills and persistent rings beneath both focus rectangles. Return false when the
    * canvas needs a full repaint.
    */
   private repaintFocusRing(previous: CellPos | null | undefined): boolean {
-    if (!this.canvasHasContent || !this.canvas || this.drawDirty) return false;
+    if (!this.canvas || !this.canPaintCells) return false;
     const current = this.ringedCell();
     if (this.cells.mode === 'calendar') {
       if (
@@ -1302,7 +1326,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** Repaints one cell's bounded neighbourhood; false when a complete draw is still required. */
   private repaintCell(pos: CellPos): boolean {
-    if (!this.canvasHasContent || !this.canvas || this.drawDirty) return false;
+    if (!this.canvas || !this.canPaintCells) return false;
     if ('week' in pos) this.repaintCalendarFocusCell(pos);
     else this.repaintMatrixFocusCell(pos);
     return true;
@@ -1390,6 +1414,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       onCanvasClick: this.onCanvasClick,
       onCanvasKeyDown: this.navigation.onKeyDown,
       onCanvasFocusChange: this.onCanvasFocusChange,
+      onContextRestored: this.onContextRestored,
     });
   }
 

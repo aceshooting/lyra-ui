@@ -464,3 +464,12 @@ it('handles null source and missing shadow frame/canvas directly in exported sou
   el.matrixSource = savedSource;
   await ready(el);
 });
+
+it('paints the overview again on a restored canvas context', async () => {
+  const el = await mount();
+  const picture = canvas(el).toDataURL();
+  canvas(el).getContext('2d')!.clearRect(0, 0, canvas(el).width, canvas(el).height);
+  expect(canvas(el).toDataURL() === picture).to.equal(false);
+  canvas(el).dispatchEvent(new Event('contextrestored'));
+  expect(canvas(el).toDataURL() === picture).to.equal(true);
+});

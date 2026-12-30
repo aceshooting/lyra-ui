@@ -1,8 +1,12 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { render } from 'lit';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import type { LyraLiteChartSeries } from './lite-chart-host.js';
+import { renderLiteChartLegend } from './lite-chart-legend.js';
+import { LiteChartModel } from './lite-chart-model.js';
 
 async function chart(type: 'line' | 'bar' = 'bar') {
   const host = await fixture<LyraLiteChart>(html`<lr-lite-chart type=${type} dir="rtl" with-legend stacked
@@ -135,6 +139,52 @@ it('renders timeComparison bands with data-encoding="band", dashed swatches, leg
   expect(bandSwatches[0]!.closest('[part~="legend-item"]')?.textContent?.trim()).to.equal('P10–P90');
   const medSwatch = cmp.shadowRoot!.querySelector('button[part~="legend-item"] [part="legend-swatch"]');
   expect(medSwatch?.getAttribute('data-dash')).to.equal('8 4');
+});
+
+it('reuses whole-series legend totals across overview windows and refreshes changed columns', () => {
+  const reads = { flights: 0, walks: 0 };
+  const column = (name: keyof typeof reads, values: number[]) => new Proxy(Object.freeze(values), {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads[name]++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const live = new Float64Array([1, 2, 3, 4]);
+  // Supply the already admitted columns directly so the counter sees only the legend's reads.
+  class LegendModel extends LiteChartModel {
+    columns: LyraLiteChartSeries[] = [
+      { label: 'Flights', data: column('flights', [2, 4, 6, 8]) },
+      { label: 'Walks', data: column('walks', [1, 1, 1, 1]) },
+      { label: 'Runs', data: live },
+    ];
+    override get datasets() { return this.columns; }
+  }
+  const host = document.createElement('lr-lite-chart');
+  host.type = 'line';
+  host.withOverview = true;
+  const model = new LegendModel(host, {
+    locale: () => 'en', direction: () => 'ltr', localize: key => key, width: () => 400,
+  });
+  const root = document.createElement('div');
+  const showWindow = (startIndex: number) => {
+    host.xRange = { startIndex, endIndex: startIndex + 1 };
+    const { legendIndexes, rowIndexes } = model.recordSample();
+    expect(rowIndexes).to.deep.equal([startIndex, startIndex + 1]);
+    reads.flights = reads.walks = 0;
+    render(renderLiteChartLegend(host, model, {
+      direction: 'ltr', locale: 'en', legendDisplay: 'value', marks: [], legendIndexes,
+      focusMark: () => {}, toggleDatasets: () => {}, localize: key => key,
+    }), root);
+    return [...root.querySelectorAll('[part="legend-text"]')].map(node => node.textContent);
+  };
+  expect(showWindow(0)).to.deep.equal(['20', '4', '10']);
+  expect(reads).to.deep.equal({ flights: 4, walks: 4 });
+  live[0] = 9;
+  expect(showWindow(1)).to.deep.equal(['20', '4', '18']);
+  expect(reads).to.deep.equal({ flights: 0, walks: 0 });
+  model.columns = [{ label: 'Flights', data: column('flights', [3, 4, 6, 8]) }, ...model.columns.slice(1)];
+  expect(showWindow(2)).to.deep.equal(['21', '4', '18']);
+  expect(reads).to.deep.equal({ flights: 4, walks: 0 });
 });
 
 it('totals the plotted points of a scatter series', async () => {

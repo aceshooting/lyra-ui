@@ -60,6 +60,10 @@ export const styles = css`
     stroke: url(#gauge-uncertain-pattern);
   }
   .uncertain-stripe {
+    /* A dash or a faded stroke on the fill must not break up the pattern's own straight line. */
+    stroke-dasharray: none;
+    stroke-opacity: 1;
+    stroke-linecap: butt;
     stroke: var(--lr-gauge-uncertain-pattern, var(--lr-color-surface));
     stroke-width: var(--lr-border-width-medium);
   }

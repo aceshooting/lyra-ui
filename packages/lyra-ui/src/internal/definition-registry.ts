@@ -1,5 +1,5 @@
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
-import { getRootNodeOf, ownerDocumentOf, safeNodeType } from './safe-dom-read.js';
+import { getRootNodeOf, localNameOf, ownerDocumentOf, safeNodeType } from './safe-dom-read.js';
 
 /** A DOM root whose currently rendered Lyra elements can be inspected or loaded. */
 export type LyraDefinitionRoot = Document | DocumentFragment | Element;
@@ -17,8 +17,19 @@ function documentOf(root: LyraDefinitionRoot): Document | null {
   return type === undefined ? root.ownerDocument : ownerDocumentOf(root);
 }
 
+const elementCustomElementRegistryGetter = () =>
+  typeof Element === 'undefined'
+    ? undefined
+    : Object.getOwnPropertyDescriptor(Element.prototype, 'customElementRegistry')?.get;
+
 function explicitRegistry(value: unknown): CustomElementRegistry | undefined {
   if (!value || typeof value !== 'object') return undefined;
+  // A `<form>` answers property reads with named controls, so never read `customElements` or
+  // own/named `customElementRegistry` off it directly.
+  if (safeNodeType(value) === 1 && localNameOf(value as Element) === 'form') {
+    const get = elementCustomElementRegistryGetter();
+    return get ? (get.call(value) as CustomElementRegistry | null | undefined) ?? undefined : undefined;
+  }
   const candidate = value as RegistryBearingRoot;
   return candidate.customElementRegistry ?? candidate.customElements;
 }

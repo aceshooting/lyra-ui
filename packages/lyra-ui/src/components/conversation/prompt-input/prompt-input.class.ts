@@ -54,10 +54,12 @@ import type {
   LyraMentionPopover,
   LyraMentionSelectDetail,
 } from '../../utility/mention-popover/mention-popover.class.js';
+import { ownedMentionPopovers } from '../../../internal/mention-binding.js';
 import { normalizeChatComposerStatus } from '../../../internal/chat-composer-status.js';
 import type {
   ChatComposerActionsLayout,
   ChatComposerToolbarAlign,
+  ChatComposerToolbarOverflow,
   ChatComposerToolbarPlacement,
   ChatComposerFrame,
   ChatComposerSelectionDirection,
@@ -105,6 +107,10 @@ const PROMPT_INPUT_TOOLBAR_PLACEMENT = literalSetConverter<ChatComposerToolbarPl
 const PROMPT_INPUT_TOOLBAR_ALIGN = literalSetConverter<ChatComposerToolbarAlign>(
   ['start', 'end'],
   'start',
+);
+const PROMPT_INPUT_TOOLBAR_OVERFLOW = literalSetConverter<ChatComposerToolbarOverflow>(
+  ['wrap', 'collapse'],
+  'wrap',
 );
 
 const PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES: readonly string[] = Object.freeze([
@@ -206,6 +212,8 @@ type LyraPromptInputCustomEventName = Exclude<
  *   attachment trigger.
  * @slot toolbar - Auxiliary controls forwarded to the composed composer; toolbarPlacement selects
  * the upper toolbar or, with actionsLayout below, the bottom action row.
+ * @slot toolbar-overflow - Reserved for `toolbar-overflow="collapse"`: toolbar controls that do not fit are
+ * moved here and back by their `slot` attribute. Put controls in `toolbar`.
  * @slot chips - Replaces the data-driven attachment chips.
  * @slot end - Custom send/stop action replacing the built-in composer action.
  * @slot footer - Content below the composer.
@@ -497,6 +505,18 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     converter: PROMPT_INPUT_TOOLBAR_ALIGN,
   })
   toolbarAlign: ChatComposerToolbarAlign = 'start';
+
+  /** What the forwarded toolbar does when its controls do not fit on one row. `'wrap'` continues them on
+   *  further rows. `'collapse'` keeps one row: the controls first get a `data-compact` attribute, and
+   *  trailing ones that still do not fit move into a popup behind one button.
+   *  @default 'wrap' */
+  @property({
+    reflect: true,
+    useDefault: true,
+    attribute: 'toolbar-overflow',
+    converter: PROMPT_INPUT_TOOLBAR_OVERFLOW,
+  })
+  toolbarOverflow: ChatComposerToolbarOverflow = 'wrap';
   /** Minimum visible rows forwarded to the composed composer (default `1`). */
   // numeric-guard-exempt: pass-through to <lr-chat-composer>, which normalizes its row limits.
   @property({ converter: blankNumberConverter(1), attribute: 'min-rows' }) minRows = 1;
@@ -742,6 +762,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     this.focusedBeforeReadOnly = undefined;
     if (focused) void this.repairReadOnlyFocus(focused);
     const popover = this.suggestionPopover;
+    if (popover) ownedMentionPopovers.add(popover);
     if (popover && this.suggestionAnchor) {
       popover.anchor = this.suggestionAnchor;
     }
@@ -1324,14 +1345,17 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
         .actionsLayout=${this.actionsLayout}
         .toolbarPlacement=${this.toolbarPlacement}
         .toolbarAlign=${this.toolbarAlign}
+        .toolbarOverflow=${this.toolbarOverflow}
         aria-label=${label}
         @lr-input=${this.onInput}
         @lr-change=${this.onChange}
         @lr-submit=${this.onSubmit}
         @lr-stop=${this.onStop}
       >
-        ${this.slotPresence.has('toolbar')
-          ? html`<slot name="toolbar" slot="toolbar"></slot>`
+        ${this.slotPresence.has('toolbar') || this.slotPresence.has('toolbar-overflow')
+          ? html`<slot name="toolbar" slot="toolbar"></slot>${this.toolbarOverflow === 'collapse'
+              ? html`<slot name="toolbar-overflow" slot="toolbar-overflow"></slot>`
+              : nothing}`
           : nothing}
         <span slot="start" part="start">
           <slot name="start">${hasCustomStart ? nothing : this.renderDefaultAttachmentTrigger()}</slot>

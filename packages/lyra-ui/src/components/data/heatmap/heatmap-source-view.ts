@@ -577,7 +577,8 @@ function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages,
     ${viewport && !controller.error ? html`<div class="source-axes" aria-hidden="true"><span>${number(viewport.columnStart + 1)}</span><span>${number(viewport.columnStart + Math.floor((viewport.columnEnd - viewport.columnStart - 1) / 2) + 1)}</span><span>${number(viewport.columnEnd)}</span></div>` : nothing}
     <canvas part="canvas" ?data-source-entry=${!h.accessibleCells} tabindex=${h.accessibleCells ? '-1' : '0'} role=${h.accessibleCells ? nothing : 'application'}
       aria-hidden=${h.accessibleCells ? 'true' : nothing} aria-label=${h.accessibleCells ? nothing : authoredName ?? summary}
-      @click=${(e: MouseEvent) => sourceClick(h, e)} @mousemove=${(e: MouseEvent) => sourceHover(h, e)} @mouseleave=${() => { h.sourceTooltip = null; }} @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}></canvas>
+      @click=${(e: MouseEvent) => sourceClick(h, e)} @mousemove=${(e: MouseEvent) => sourceHover(h, e)} @mouseleave=${() => { h.sourceTooltip = null; }} @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}
+      @contextrestored=${() => paintSource(h)}></canvas>
     ${h.sourceTooltip && tooltipAnchor ? html`<div part="tooltip" class=${tooltipAnchor.below ? 'tooltip-below' : nothing} dir=${h.effectiveDirection} style=${styleMap(tooltipAnchor.style)}>${sourceRangeLabel(h, messages, h.sourceTooltip.tile)}</div>` : nothing}
     ${h.accessibleCells ? html`<p>${windowLabel}</p><div part="source-exact-window" role="grid" aria-label=${authoredName ?? windowLabel}
       aria-multiselectable=${h.multiple ? 'true' : 'false'} aria-rowcount=${controller.rows} aria-colcount=${controller.cols} tabindex=${entry ? '-1' : '0'} data-source-entry @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}>

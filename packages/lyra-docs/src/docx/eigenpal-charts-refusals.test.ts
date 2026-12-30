@@ -57,3 +57,18 @@ test('returns no placements when reading the package throws', () => {
   const hostile = { ...pkg, get mainDocumentPart(): string { throw new Error('unreadable package'); } };
   assert.deepEqual(chartPlacements(hostile), []);
 });
+
+test('keeps the charts found before the node limit and reads nothing after it', () => {
+  const pkg = readPackage(), main = pkg.parts.get(pkg.mainDocumentPart)!;
+  const body = main.root.children.find(child => child.kind !== 'textValue' && child.localName === 'body')!;
+  assert(body.kind !== 'textValue');
+  const empty = { kind: 'generic' as const, namespaceUri: body.namespaceUri, attributes: [], namespaceBindings: [], children: [] };
+  const run = { ...empty, id: 'run', localName: 'r' };
+  const long = { ...empty, id: 'long', localName: 'p', children: Array.from({ length: 200_000 }, () => run) };
+  const place = (children: typeof body.children) => {
+    const root = { ...main.root, children: main.root.children.map(child => child === body ? { ...body, children } : child) };
+    return chartPlacements({ ...pkg, parts: new Map(pkg.parts).set(main.name, { ...main, root } as typeof main) }).map(placement => placement.model.type);
+  };
+  assert.deepEqual(place([...body.children, long]), ['bar', 'line']);
+  assert.deepEqual(place([long, ...body.children]), []);
+});

@@ -214,8 +214,12 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     this.statusAssignedInCommit = false;
 
     this.questionReplaced = this.hasUpdated && ['requestId', 'requester', 'message'].some((name) => changed.has(name));
-    if (this.questionReplaced) this.questionRevision += 1;
-    const focused = shadowFocusTarget(this)?.getAttribute('part');
+    const focusTarget = shadowFocusTarget(this);
+    if (this.questionReplaced) {
+      this.questionRevision += 1;
+      this.keyFromBefore = focusTarget !== null;
+    }
+    const focused = focusTarget?.getAttribute('part');
     this.questionUnread = this.questionReplaced || (this.questionUnread && focused === 'status');
     this.restoreActionFocus = this.status === 'pending' &&
       ((changed.get('status') === 'submitted' && focused === 'status') || (this.questionReplaced && focused === 'action'));
@@ -226,6 +230,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
     for (const type of ['input', 'change', 'lr-change', 'lr-invalid']) root.addEventListener(type, containShadowChildEvent);
+    root.addEventListener('keydown', this.onAnyKeyDown, true);
     return root;
   }
 
@@ -233,6 +238,14 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   /** Another question gets new buttons, so a press begun on the old ones ends nowhere. */
   private questionRevision = 0;
   private questionReplaced = false;
+  /** No key was pressed since the question was replaced under the focus, so one that repeats was
+   *  meant for the old one. A held Tab still moves on. */
+  private keyFromBefore = false;
+  private readonly onAnyKeyDown = (event: Event): void => {
+    const { key, repeat } = event as KeyboardEvent;
+    if (!repeat) this.keyFromBefore = false;
+    else if (this.keyFromBefore && key !== 'Tab') event.preventDefault();
+  };
   /** Replaced while the focus is on the submitted message, which it has not left since. */
   private questionUnread = false;
   private submittedFocusAnchor: Element | null = null;

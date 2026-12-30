@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { buildMigrationContract, migrateText, readExportDeprecations, readRenameLedger } from './migrate-wa.mjs';
-import { staticStrings } from './migration-static-values.mjs';
+import { objectKeyOffsets, staticStrings } from './migration-static-values.mjs';
 import { checkedCompatibilityContext, checkedInventory, run } from './lyra-rename-ledger-test-fixtures.mjs';
 
 const codes = (result) => result.warnings.map((site) => `${site.warningCode}:${site.upstreamMember}`);
@@ -69,6 +69,12 @@ for (const [state, rows] of Object.entries(slotForms)) {
     }
   });
 }
+
+test('the keys of an object literal come with the place of their names', () => {
+  const text = "{ async sync() {}, async a() {}, 'b': 1, c }";
+  assert.deepEqual(objectKeyOffsets(text, 0, text.length).map(({ key, offset }) => [key, text.slice(offset, offset + key.length + 1)]),
+    [['sync', 'sync('], ['a', 'a('], ['b', "b'"], ['c', 'c ']]);
+});
 
 test('the renamed slot itself is rewritten in every static form, and reported where it is computed or typed', () => {
   const migrate = (file, form) => outcome(file, `<${OPEN}><b ${form}>A</b></${PANEL}>`);

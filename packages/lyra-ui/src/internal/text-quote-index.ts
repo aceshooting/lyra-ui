@@ -309,6 +309,8 @@ function scanOccurrences(
 
 export interface TextQuoteWorkBudget {
   remainingCodeUnits: number;
+  /** Set only on a refused scan, so an exact fit does not signal lost work. */
+  exhausted?: boolean;
 }
 
 /** Reusable per-content/per-locale occurrence index. Cached queries allocate packed offsets; a
@@ -400,7 +402,10 @@ export class TextQuoteIndex {
   }
 
   private consumeWork(budget: TextQuoteWorkBudget, amount: number): boolean {
-    if (!Number.isFinite(budget.remainingCodeUnits) || budget.remainingCodeUnits < amount) return false;
+    if (!Number.isFinite(budget.remainingCodeUnits) || budget.remainingCodeUnits < amount) {
+      budget.exhausted = true;
+      return false;
+    }
     budget.remainingCodeUnits -= amount;
     return true;
   }

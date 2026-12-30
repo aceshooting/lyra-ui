@@ -27,6 +27,7 @@ import {
   reportEntry,
   scanAllOpeningTags,
   scanApiTagReferences,
+  scanCommentRanges,
   scanDirectElementChildren,
   scanImports,
   scanLocalMigrationHazards,
@@ -518,7 +519,7 @@ function migrateLocalText(original, contract, options) {
   const profiles = contract.localMigrations.get(origin);
   invariant(profiles, `unknown local migration origin ${String(origin)}`);
   const starts = lineStarts(original);
-  const ignoredRanges = commentRanges(original);
+  const ignoredRanges = scanCommentRanges(original, file);
   const unsafe = [];
   const openingTokens = scanAllOpeningTags(original, ignoredRanges, { unsafe, file }).filter((token) => profiles.has(token.tag));
   const hazards = scanLocalMigrationHazards(original, profiles, ignoredRanges, openingTokens);
@@ -723,7 +724,7 @@ export function migrateText(original, contract, options = {}) {
   const rewriteBarePackages = options.rewriteBarePackages ?? new Set();
   const rootRegistrationMappings = options.rootRegistrationMappings ?? new Map();
   const starts = lineStarts(original);
-  const ignoredRanges = commentRanges(original);
+  const ignoredRanges = scanCommentRanges(original, file);
   const htmlStyleRanges = htmlTemplateStyleRanges(original);
   const cssTemplates = cssTemplateRanges(original, ignoredRanges);
   const cssTemplateComments = templateCssCommentRanges(original, cssTemplates);

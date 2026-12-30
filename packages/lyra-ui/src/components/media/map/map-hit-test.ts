@@ -139,12 +139,12 @@ function select(
 ): MapHitResult {
   const count = length(features, MAX_FEATURES); if (count === undefined) return invalid('features');
   if (count === 0) return status('none');
-  const live = existing.length > 4 ? new Set(existing) : undefined;
   let enabled: ReadonlyMap<string, MapHitRule>;
   if (byLayerIndex && existing.length === byLayerIndex.size) {
     enabled = byLayerIndex;
   } else {
     const map = new Map<string, MapHitRule>();
+    const live = existing.length > 4 ? new Set(existing) : undefined;
     for (const rule of rules) {
       if (!rule.interactive) continue;
       if (live ? live.has(rule.layerId) : existing.includes(rule.layerId)) map.set(rule.layerId, rule);

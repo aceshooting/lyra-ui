@@ -179,6 +179,71 @@ describe('PDF pages that are still being read', () => {
     }
   }
 
+  async function highlightPages(pages: string[]) {
+    const viewer = await create('lr-pdf-viewer') as unknown as LyraPdfViewer;
+    viewer.lang = 'en-US';
+    viewer.style.blockSize = '900px';
+    installFakeLoader(viewer, fakeDocumentWithText(pages));
+    viewer.src = 'https://example.test/a.pdf';
+    await waitFor(viewer, 'lr-virtual-list');
+    await waitUntil(() => listShadowRoot(viewer).querySelectorAll('[part~="text-layer"] span:first-of-type').length === pages.length, 'all page texts are mounted');
+    const painted = () => [...listShadowRoot(viewer).querySelectorAll<LyraHighlightLayer>('lr-highlight-layer')]
+      .flatMap(layer => layer.items.map(item => item.id));
+    const notice = () => viewer.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+    return { viewer, painted, notice };
+  }
+
+  it('counts valid PDF regions only, including after the last painted highlight', async () => {
+    const { viewer, painted, notice } = await highlightPages(['First']);
+    const pages = Array.from({ length: 100 }, (_, index): LyraHighlight => ({
+      id: String(index), anchor: { kind: 'page', page: 1 },
+    }));
+    const region = (width: number): LyraHighlight => ({
+      id: 'region', anchor: { kind: 'region', page: 1, rect: { x: 1, y: 1, width, height: 5 } },
+    });
+    viewer.highlights = [...pages, region(5)];
+    await waitUntil(() => notice() === 'Showing 100 of 101 highlights.', 'one region exceeds the cap');
+    expect(painted()).to.have.lengthOf(100);
+    viewer.highlights = [...pages, region(-1)];
+    await viewer.updateComplete;
+    await viewer.updateComplete;
+    expect(painted()).to.have.lengthOf(100);
+    expect(notice()).to.equal(undefined);
+  });
+
+  it('reports a PDF quote that cannot fit the rectangle budget without drawing a partial quote', async () => {
+    // One span per word, enough to exceed 1,000 rectangles within the quote length limit.
+    const quote = Array.from({ length: 1_100 }, () => 'x').join(' ');
+    const { viewer, painted, notice } = await highlightPages([`${quote} end`]);
+    const end: LyraHighlight = { id: 'end', anchor: { kind: 'text-quote', page: 1, quote: 'end' } };
+    viewer.highlights = [{ id: 'long', anchor: { kind: 'text-quote', page: 1, quote } }, end];
+    await waitUntil(() => painted().includes('end'), 'the short quote is drawn');
+    expect(painted()).to.deep.equal(['end']);
+    expect(notice()).to.be.a('string').and.not.equal('');
+    viewer.highlights = [end];
+    await waitUntil(() => notice() === undefined, 'the remaining quote fits');
+  });
+
+  it('reports unexamined PDF quotes but stays silent when the last attempt finishes the list', async () => {
+    const { viewer, painted, notice } = await highlightPages(['First', 'Second']);
+    const misses = Array.from({ length: 500 }, (_, index): LyraHighlight => ({
+      id: String(index), anchor: { kind: 'text-quote', quote: 'absent' },
+    }));
+    const first: LyraHighlight = { id: 'first', anchor: { kind: 'page', page: 1 } };
+    const last: LyraHighlight = { id: 'last', anchor: { kind: 'text-quote', quote: 'Second' } };
+    viewer.highlights = [first, ...misses.slice(1), last];
+    await waitUntil(() => painted().includes('last'), 'the last quote matches on attempt 1,000');
+    expect(painted()).to.deep.equal(['first', 'last']);
+    expect(notice()).to.equal(undefined);
+    viewer.highlights = [first, ...misses, last];
+    await viewer.updateComplete;
+    await viewer.updateComplete;
+    expect(painted()).to.deep.equal(['first']);
+    expect(notice()).to.be.a('string').and.not.equal('');
+    viewer.highlights = [first, last];
+    await waitUntil(() => painted().includes('last') && notice() === undefined, 'the last quote now fits');
+  });
+
   it('paints as many highlights as the work limits allow and none in part', async () => {
     const viewer = await create('lr-pdf-viewer') as unknown as LyraPdfViewer;
     viewer.style.blockSize = '900px';

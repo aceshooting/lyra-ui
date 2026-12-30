@@ -516,7 +516,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** Weekdays to disable, as comma- or space-separated names or numbers (`0` = Sunday, e.g. `sat,sun`).
    * From script, a single integer `0`-`6` or an array of names or digits also works; any other non-string value disables nothing. */
   @property({ attribute: 'disabled-days-of-week', converter: declaredDefaultConverter('') }) disabledDaysOfWeek = '';
-  /** Optional JavaScript predicate that disables matching calendar dates. */
+  /** Optional JavaScript predicate that disables matching calendar dates. The picker keeps which months and
+   *  years have a free day: when the answer also depends on the value or on something outside the picker,
+   *  call `requestUpdate('isDateDisabled')` after that changed. */
   @property({ attribute: false }) isDateDisabled?: (date: Date) => boolean;
   /** Optional JavaScript renderer for individual calendar-day content. A day showing custom
    *  content is named from that content followed by a visually hidden full date. */
@@ -633,6 +635,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     1
   );
   @state() private rangePreview: Date | null = null;
+  /** A pick changes the native select itself, so its options are bound again even if a listener undoes it. */
+  private captionPicks = 0;
   private focusedViewStart = '';
   private focusPending = false;
   private viewFocusPending = false;
@@ -1347,6 +1351,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
         titleIds: this.titleIds,
         titleDescriptionId: this.titleDescriptionId,
         captionLayout: normalizeCaptionLayout(this.captionLayout),
+        captionKey: [this.viewDate.getTime(), this.effectiveLocale, this.availability.periodRevision, this.captionPicks],
         effectiveLocale: this.effectiveLocale,
         min: this.min,
         max: this.max,
@@ -1359,7 +1364,10 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
         viewPeriodDisabled: (start, end) => this.availability.viewPeriodDisabled(start, end),
         onNav: (delta) => this.nav(delta),
         onAdvanceView: () => advanceDatePickerView(this.navigationHost()),
-        onMoveCaption: (event, year) => moveDatePickerCaption(this.navigationHost(), event, year),
+        onMoveCaption: (event, year) => {
+          this.captionPicks++;
+          moveDatePickerCaption(this.navigationHost(), event, year);
+        },
         onGridKey: this.onGridKey,
       },
       offset,

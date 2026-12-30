@@ -7,6 +7,7 @@ import {
   countNodes,
   definitionsIn,
   formatComputed,
+  hasEntries,
   hostOwnedDefaults,
   literalArgument,
   liveNodeTextOf,
@@ -31,7 +32,7 @@ import type { LYRA_GEN_STRINGS } from './localization.js';
 import { diffViews, type LyraGenViewChanges } from './runtime.js';
 import { changedQueries, type QueryRuns } from './query-runs.js';
 import { readPointer } from './references.js';
-import { assignProperties, elementProperty, memberOf, type RenderedNode } from './rendered-node.js';
+import { assignProperties, elementProperty, memberOf, syncNodeText, type RenderedNode } from './rendered-node.js';
 import { escapePointerSegment, snapshotJson, validateSchema } from './schema.js';
 import { keepSeriesKey } from './normalization.js';
 import type { JsonValue, LyraGenComponent, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValueRef, LyraGenView } from './types.js';
@@ -65,6 +66,13 @@ export interface GenViewPrepareContext {
   forwardStrings(record: RenderedNode): void;
 }
 
+function sameNodeSpec(previous: LyraGenNode, next: LyraGenNode): boolean {
+  if (previous === next) return true;
+  const { id: _previousId, children: _previousChildren, ...previousOwn } = previous;
+  const { id: _nextId, children: _nextChildren, ...nextOwn } = next;
+  return jsonEqual(previousOwn, nextOwn);
+}
+
 /** The committed node without preparing it again, when none of the sources it reads changed. */
 function reusePrepared(
   ctx: GenViewPrepareContext,
@@ -73,11 +81,19 @@ function reusePrepared(
   parent?: PreparedNode,
 ): PreparedNode | undefined {
   const previous = ctx.nodes.get(node.id);
-  if (!previous?.ready || previous.node.type !== node.type) return undefined;
+  if (
+    !previous?.ready ||
+    previous.node.type !== node.type ||
+    node.type === LYRA_GEN_ISOLATED_TYPE ||
+    ctx.failedNodes.has(node.id)
+  ) return undefined;
   const definition = ctx.definitionOf(node);
   if (previous.definition !== definition) return undefined;
   const loading = ctx.load(definition);
-  if (loading.status !== 'ready' || readsChangedSource(node, changes)) return undefined;
+  if (loading.status !== 'ready') return undefined;
+  // A new document revision resets live-refusal tracking, so live readers and repeats must prepare again.
+  if (changes.treeChanged && (hasEntries(node.liveReads) || node.repeat !== undefined || !sameNodeSpec(previous.node, node))) return undefined;
+  if (readsChangedSource(node, changes)) return undefined;
   if (ctx.getItemValue(node.id) !== changes.items.get(node.id)) return undefined;
   const ancestorRoles = definition.accessibleName?.fromAncestor;
   const ancestorProperty = definition.accessibleName?.properties?.[0];
@@ -87,8 +103,14 @@ function reusePrepared(
     const expected = inherited !== undefined && ancestorSchema && validateSchema(inherited, ancestorSchema, ctx.resolvedLimits).ok ? inherited : undefined;
     if (expected !== previous.preparedInputs?.values[ancestorProperty]) return undefined;
   }
-  // Committing re-applies the kept values, so a bound control whose edit the state refused is restored.
-  return { record: previous, next: previous, loading, fresh: false, children: [], canAssemble: false };
+  const partial = ctx.previewNodes.has(node.id);
+  const partialChanged =
+    partial !== ctx.partialBusy.has(previous.element) ||
+    (partial && Element.prototype.getAttribute.call(previous.element, 'aria-busy') !== 'true');
+  // Skip attribute and text writes when the node is unchanged; commit still calls assignProperties() and syncNodeText().
+  const reused = !partialChanged;
+  const next = previous.node === node ? previous : { ...previous, node };
+  return { record: previous, next, loading, fresh: false, reused, children: [], canAssemble: false };
 }
 
 const MAX_REPEAT_ITEMS = 200;
@@ -193,10 +215,8 @@ export function applyPreparedNode(ctx: GenViewPrepareContext, prepared: Prepared
   part.toggle('query-pending', run?.status === 'pending');
   part.toggle('query-failed', run?.status === 'error');
   assignProperties(record);
-  if (record.text && node.text !== undefined) {
-    if (record.text.data !== node.text) record.text.data = node.text;
-    if (prepared.fresh) element.appendChild(record.text);
-  }
+  syncNodeText(record);
+  if (prepared.fresh && record.text && node.text !== undefined) element.appendChild(record.text);
   ctx.forwardStrings(record);
 }
 
@@ -372,13 +392,14 @@ export function* prepareTree(ctx: GenViewPrepareContext, root: LyraGenNode, chan
   const items = new Map<string, JsonValue>();
   ctx.setItemValues(items);
   // Every module the view needs starts loading now, not only once the component around it has rendered.
-  if (!changes) for (const definition of definitionsIn(root, node => ctx.definitionOf(node))) ctx.load(definition);
+  if (!changes || changes.treeChanged) for (const definition of definitionsIn(root, node => ctx.definitionOf(node))) ctx.load(definition);
   const pending: { nodes: readonly LyraGenNode[]; index: number; shown: boolean; parent?: PreparedNode }[] = [{ nodes: [root], index: 0, shown: true }];
-  // Hidden repeats come last: they get the room that the shown ones leave, and are not reported.
+  // Hidden repeats come last: they get the room that the shown ones leave, and still report a warning when cut.
   const hiddenRepeats: PreparedNode[] = [];
   // Validation counted every declared node, each repeat template once. Further items use what is left.
   let spare: number | undefined;
   let cut: CutRepeat | undefined;
+  let hiddenCut: CutRepeat | undefined;
   const pushChildren = (parent: PreparedNode, shown: boolean): void => {
     const { node } = parent.next;
     let nodes = node.children!;
@@ -387,7 +408,10 @@ export function* prepareTree(ctx: GenViewPrepareContext, root: LyraGenNode, chan
       spare ??= ctx.resolvedLimits.maxComponents - countNodes(root);
       const expanded = expandRepeat(ctx, node, nodes[0]!, 1 + Math.floor(spare / size));
       spare -= (expanded.nodes.length - 1) * size;
-      if (expanded.cut && shown) cut ??= { node, count: expanded.nodes.length, by: expanded.cut };
+      if (expanded.cut) {
+        if (shown) cut ??= { node, count: expanded.nodes.length, by: expanded.cut };
+        else hiddenCut ??= { node, count: expanded.nodes.length, by: expanded.cut };
+      }
       nodes = expanded.nodes;
     }
     pending.push({ nodes, index: 0, shown, parent });
@@ -423,7 +447,7 @@ export function* prepareTree(ctx: GenViewPrepareContext, root: LyraGenNode, chan
     }
     yield;
   }
-  return { root: ordered[0]!, records, commits, items, cut };
+  return { root: ordered[0]!, records, commits, items, cut, hiddenCut };
 }
 
 /**
@@ -501,20 +525,24 @@ export function computeSourceChanges(
 ): SourceChanges | undefined {
   if (
     !previous?.items ||
-    previous.generation !== inputs.generation ||
-    previous.accepted !== inputs.accepted ||
+    previous.accepted.surfaceId !== inputs.accepted.surfaceId ||
+    previous.preview !== inputs.preview ||
     previous.catalog !== inputs.catalog ||
     previous.locale !== inputs.locale ||
     previous.limits !== inputs.limits ||
     previous.functions !== inputs.functions ||
     readinessErrorGeneration === inputs.generation
   ) return undefined;
-  for (const record of nodes.values()) if (!record.ready) return undefined;
+  const treeChanged = previous.generation !== inputs.generation || previous.accepted !== inputs.accepted;
+  if (!treeChanged) {
+    for (const record of nodes.values()) if (!record.ready) return undefined;
+  }
   return {
     state: previous.state !== inputs.state,
     live: previous.live !== inputs.live,
     queries: changedQueries(previous.queries, inputs.queries),
     items: previous.items,
+    treeChanged,
   };
 }
 

@@ -77,6 +77,7 @@ export function snapshotGraphLayoutInput(input: GraphLayoutInput): {
   readonly target: Uint32Array;
   readonly positions?: Float32Array;
   readonly pinned?: Uint8Array;
+  readonly unpinned: number;
   readonly options: Required<GraphLayoutOptions>;
 } {
   const nodeCount = input.nodeCount;
@@ -106,6 +107,7 @@ export function snapshotGraphLayoutInput(input: GraphLayoutInput): {
   }
   let pinned: Uint8Array | undefined;
   const rawPinned = input.pinned;
+  let unpinned = rawPinned === undefined && !positions ? nodeCount : 0;
   if (rawPinned !== undefined) {
     const checkedPinned = inspectTypedArray(rawPinned, ['Uint8Array']);
     if (!checkedPinned || checkedPinned.length !== nodeCount) {
@@ -113,10 +115,11 @@ export function snapshotGraphLayoutInput(input: GraphLayoutInput): {
     }
     pinned = copyTypedArray(checkedPinned);
     for (const pin of pinned) {
-      if (pin !== 0 && pin !== 1) throw new TypeError('Graph pinned mask must contain one 0 or 1 per node');
+      if (pin === 0) unpinned++;
+      else if (pin !== 1) throw new TypeError('Graph pinned mask must contain one 0 or 1 per node');
     }
   }
-  return { nodeCount, source, target, positions, pinned, options };
+  return { nodeCount, source, target, positions, pinned, unpinned, options };
 }
 
 /** Validate and own the whole transaction before altering numerical state or epochs. */

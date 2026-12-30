@@ -209,6 +209,20 @@ describe('<lr-style-panel> openAccentPicker()', () => {
     });
   }
 
+  it('closes without its anchor although the page keeps popovers open', async () => {
+    const { panel, anchor } = await toolbar('display: none');
+    await panel.openAccentPicker(anchor);
+    let asked = 0;
+    popoverOf(panel).addEventListener('lr-hide', (event) => {
+      asked += 1;
+      event.preventDefault();
+    });
+    anchor.remove();
+    await waitUntil(() => !popoverOf(panel).open, 'nothing is left to stay open beside');
+    await waitUntil(() => !panel.hasAttribute('data-accent-only'));
+    expect([asked, popoverOf(panel).disabled]).to.deep.equal([1, false]);
+  });
+
   it('moves from an outside anchor to its own button', async () => {
     const { panel, anchor } = await toolbar('');
     await panel.openAccentPicker(anchor);

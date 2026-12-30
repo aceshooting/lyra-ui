@@ -64,7 +64,7 @@ import {
 import type {
   EbookTocItem,
 } from './ebook-viewer-types.js';
-import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
@@ -314,7 +314,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     () => this.navigation, () => this.anchor, () => this.replaceAnchor(),
   );
   private paintedHighlightCfis: string[] = [];
-  @state() private paintedHighlightCount = 0;
+  @state() private highlightCut?: { shown: number; total: number } | undefined;
   private searchAnnotationCfi?: string;
   private activatingLink = false;
   private readonly chapterLinkDestinations = new WeakMap<Element, string>();
@@ -380,15 +380,11 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   /** Whether an enabled chapter button had focus when the current update started. */
   private chapterButtonFocused = false;
 
+  protected override anchorSource(): unknown { return this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
-    // Replacing or clearing a book retires navigation aimed at it, including a retry loop that
-    // would otherwise resolve against the next book. This runs before the inherited hook applies
-    // a declarative anchor assigned in the same update, which must survive.
     this.takeInAssignments();
     const previousSrc = changed.get('src');
-    if (changed.has('src') && typeof previousSrc === 'string' && previousSrc !== '') {
-      this.cancelFormerAnchor();
-    }
     super.willUpdate(changed);
     this.anchors.settle();
     // A location belongs to the book it was read from; one assigned with the new `src` stays.
@@ -453,7 +449,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.navigationToken++;
     this.resetSearchState();
     this.paintedHighlightCfis = [];
-    this.paintedHighlightCount = 0;
+    this.highlightCut = undefined;
     if (shouldEmitSearchReset && this.isConnected) this.emitSearchChange();
   }
 
@@ -1040,11 +1036,20 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       }
       return value;
     };
-    for (const highlight of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
+    let total = 0;
+    const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId, kind => {
+      if (kind === 'cfi') total = Infinity;
+    });
+    for (const highlight of candidates) {
+      if (total === Infinity && painted >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
       if (highlight.anchor.kind !== 'cfi') continue;
-      if (painted >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
-      const cfi = highlight.anchor.cfi.trim();
-      if (!cfi || cfi.length > VIEWER_SEARCH_QUERY_LIMIT || !work.consume(cfi)) continue;
+      const raw = inheritedDataValue(highlight.anchor, 'cfi');
+      if (typeof raw !== 'string') continue;
+      const cfi = raw.trim();
+      if (!cfi || cfi.length > VIEWER_SEARCH_QUERY_LIMIT) continue;
+      if (!work.consume(cfi)) { total = Infinity; break; }
+      total++;
+      if (painted >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) continue;
       const tone = highlight.tone ?? 'accent';
       const active = highlight.id === this.activeHighlightId;
       const styles: Record<string, string> = { fill: resolveFill(TONE_FILL_TOKEN[tone]) };
@@ -1072,8 +1077,14 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.paintedHighlightCfis.push(cfi);
       painted++;
     }
-    // Only a full pass needs its notice, and thus another render after the one that painted.
-    queueMicrotask(() => { if (this.rendition === rendition) this.paintedHighlightCount = painted < VIEWER_PAINTED_HIGHLIGHT_LIMIT ? 0 : painted; });
+    // Annotations are applied after render. Only a change to the notice needs another update.
+    queueMicrotask(() => {
+      if (this.rendition !== rendition) return;
+      if (total <= painted) this.highlightCut = undefined;
+      else if (this.highlightCut?.total !== total || this.highlightCut.shown !== painted) {
+        this.highlightCut = { shown: painted, total };
+      }
+    });
   }
 
   private repaintSearchAnnotation(): void {
@@ -1537,7 +1548,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
           ${ref(this.mountRef)}
         ></div>
         ${this.renderStatus()}
-        ${this.ebookState.kind === 'ready' ? renderPaintedHighlightLimit(this, this.paintedHighlightCount, 'cfi') : nothing}${this.renderAnchorLiveRegion()}
+        ${this.ebookState.kind === 'ready' && this.highlightCut ? renderHighlightLimit(this, this.highlightCut.shown, this.highlightCut.total) : nothing}${this.renderAnchorLiveRegion()}
       </div>
     `;
   }

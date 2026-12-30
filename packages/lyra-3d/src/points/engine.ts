@@ -185,7 +185,9 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     for (let index = 0; index < lines.length; index += 1) lines[index]!.update(viewport.style, viewport.width, viewport.height, lines[index]!.mesh.userData['axis'] === true);
     labels?.update(state);
   };
-  const paint = () => { if (viewport) { points?.paint(viewport.style, state); frame(); viewport.invalidate(); } };
+  const paint = (previous?: Lyra3dViewport['style']) => {
+    if (viewport) { points?.paint(viewport.style, state, previous); frame(); viewport.invalidate(); }
+  };
   const build = () => {
     viewport?.invalidate(true);
     clear(); if (!viewport || !data) return;
@@ -386,7 +388,8 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
       const owned = snapshotLyra3dStyle(next);
       if (disposed) return;
       closeNativeDraw(); style = owned; profileEpoch++;
-      try { viewport?.setStyle(owned); paint(); }
+      const previous = viewport?.style;
+      try { viewport?.setStyle(owned); paint(previous); }
       finally { cancelPendingLabels(); }
       exitNative();
     },

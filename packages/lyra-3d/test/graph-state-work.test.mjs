@@ -17,6 +17,72 @@ async function fixture(spatial, translucent, next = state(), yaw = 0, extra = {}
   return { ...h, engine };
 }
 
+test('moving a pinned leaf updates just its node and incident edge in both classic passes', async t => {
+  const chain = graphData(8);
+  // Remove the closing edge. Explicit positions keep every node pinned.
+  chain.source = chain.source.slice(0, -1);
+  chain.target = chain.target.slice(0, -1);
+  const f = await fixture(false, false, state(), 0, chain);
+  f.viewport.tick(0);
+  const gpu = uploadRecorder(attributesOf(f.viewport), WebGLAttributes);
+  try {
+    const writes = [];
+    for (const root of [f.viewport.world, f.viewport.pickWorld]) {
+      const [nodes, edges] = root.children;
+      assert.deepEqual([nodes.count, edges.count], [8, 7]);
+      writes.push(t.mock.method(nodes, 'setMatrixAt'), t.mock.method(edges, 'setMatrixAt'));
+    }
+    for (const y of [5, 10, 15]) {
+      const positions = new Float32Array([70, y, 0]);
+      f.engine.setPins({ indices: new Uint32Array([7]), positions, pinned: new Uint8Array([1]) });
+      f.viewport.tick(y);
+      assert.deepEqual(f.engine.positionOf(7), { x: 70, y, z: 0 });
+      chain.positions.set(positions, 7 * 3);
+      const control = await fixture(false, false, state(), 0, chain);
+      try {
+        control.viewport.tick(y);
+        gpu.flush();
+        assert.deepEqual(gpu.mirrors(), visualSnapshot(control.viewport).attributes, 'both passes match a full rebuild');
+      } finally { control.engine.dispose(); }
+    }
+    assert.deepEqual(writes.map(write => write.mock.callCount()), [3, 3, 3, 3], 'one matrix per mesh per move');
+  } finally { gpu.dispose(); f.engine.dispose(); }
+});
+
+test('classic pin uploads merge across moves and preserve a pending full camera refresh', async () => {
+  const data = {
+    ...graphData(6),
+    source: new Uint32Array([0, 1, 2, 1, 3]),
+    target: new Uint32Array([1, 1, 3, 0, 4]),
+  };
+  const f = await fixture(false, false, state(), 0, data);
+  const gpu = uploadRecorder(attributesOf(f.viewport), WebGLAttributes);
+  const move = (index, y) => {
+    const positions = new Float32Array([index * 10, y, 0]);
+    f.engine.setPins({ indices: new Uint32Array([index]), positions, pinned: new Uint8Array([1]) });
+    data.positions.set(positions, index * 3);
+  };
+  const compare = async yaw => {
+    const reference = await fixture(false, false, state(), yaw, data);
+    try { assert.deepEqual(gpu.mirrors(), visualSnapshot(reference.viewport).attributes); }
+    finally { reference.engine.dispose(); }
+  };
+  try {
+    move(1, 10); // Incoming, loop and outgoing edge.
+    move(5, 20); // Isolated node.
+    const bytes = gpu.flush().reduce((sum, call) => sum + call.bytes, 0);
+    await compare(0);
+    assert.equal(bytes, 2 * (2 + 3) * 16 * Float32Array.BYTES_PER_ELEMENT);
+    move(4, 30);
+    f.engine.setCamera({ ...orbit.DEFAULT_ORBIT_CAMERA, yaw: 0.6 });
+    move(2, 40);
+    move(0, 50);
+    f.viewport.tick(1);
+    gpu.flush();
+    await compare(0.6);
+  } finally { gpu.dispose(); f.engine.dispose(); }
+});
+
 test('classic directed edge hover repaints only its base and arrow colors', async () => {
   const extra = { directed: new Uint8Array(128).fill(1) };
   const f = await fixture(false, false, state({ hover: 128 }), 0, extra);

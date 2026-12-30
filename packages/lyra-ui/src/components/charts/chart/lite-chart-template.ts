@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
 import { publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { getListFormat } from '../../../internal/intl-cache.js';
+import { formatPlainList } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { isolateHtml, type ChartTextDirection } from './chart-bidi.js';
@@ -171,9 +171,7 @@ export function renderLiteChartTemplate(ctx: LiteChartTemplateContext): Template
       ? ''
       : (normalizeLabel(ctx.hostAccessibleLabel) ??
           (normalizeLabel(host.label) ||
-            (datasetLabels.length
-              ? getListFormat(ctx.locale, { type: 'conjunction' }).format(datasetLabels)
-              : '') ||
+            formatPlainList(ctx.locale, datasetLabels, { type: 'conjunction' }) ||
             ctx.localize('chart')));
   const marksForA11y = showCanvas ? EMPTY_MARKS : model.interactiveMarks();
   const showTableTotals = model.type === 'bar' && host.stacked && host.tableTotals;
@@ -241,7 +239,7 @@ export function renderLiteChartTemplate(ctx: LiteChartTemplateContext): Template
         ${renderedPlot.content}
       </svg>
       ${showCanvas
-        ? html`<canvas part="plot-canvas" aria-hidden="true"></canvas><div part="canvas-crosshair" aria-hidden="true" hidden></div>`
+        ? html`<canvas part="plot-canvas" aria-hidden="true" @contextrestored=${() => host.requestUpdate()}></canvas><div part="canvas-crosshair" aria-hidden="true" hidden></div>`
         : nothing}
       ${overview}
       ${resettable

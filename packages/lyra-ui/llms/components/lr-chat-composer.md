@@ -93,9 +93,11 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   are the same elements: the composer changes their `slot` attribute to `toolbar-overflow` and back, so
   state and listeners stay. Send and Stop are never folded, and focus moves to the button when the focused
   control folds away. Put each control in the `toolbar` slot itself: one wrapper around all of them folds as
-  a whole. The content of a forwarded `<slot slot="toolbar">` belongs to another component and is never
-  moved: it stays on the row, the other controls fold first, and then it gets shorter (a long
-  `lr-button` label ends in an ellipsis). A select or popover inside the popup opens above it, and
+  a whole. A component that forwards its own slot, `<slot name="tools" slot="toolbar">`, adds
+  `<slot name="tools-overflow" slot="toolbar-overflow">` beside it: its controls then fold one by one too,
+  between those two slot names. Without the second slot the forwarded content stays on the row, the other
+  controls fold first, and then it gets shorter (a long `lr-button` label ends in an ellipsis). If your slot
+  has fallback content, its first control always stays on the row, so the fallback never shows. A select or popover inside the popup opens above it, and
   Escape closes the inner one first.
 - `chipsPlacement: ChatComposerChipsPlacement = 'above'` (attribute `chips-placement`, reflected) —
   `'above' | 'inline'`. `'inline'` puts the chips beside the draft while all of them fit there on one

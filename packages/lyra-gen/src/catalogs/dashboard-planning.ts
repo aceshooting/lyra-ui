@@ -311,7 +311,7 @@ export const dashboardPlanningRoles: Readonly<Record<string, LyraGenComponent>> 
     displayData: ['spec'],
     accessibleName: { required: true, properties: ['ariaLabel'] },
     minimumBlockSize: '16rem',
-    useWhen: 'Render an inline OpenAPI JSON specification at most six containers deep, the spec itself included: servers, endpoints, parameter names, response codes and flat component schemas fit; a schema inside a parameter, request or response does not. Never pass remote src URLs.',
+    useWhen: 'Render an inline OpenAPI JSON specification at most six containers deep, the spec itself included: servers, endpoints, parameter names, flat path-level parameter schemas, response codes and flat component schemas fit; a schema inside an operation parameter, request or response does not. Never pass remote src URLs.',
     examples: [example('api-doc', 'openapi-viewer', {
       ariaLabel: 'Billing API reference',
       spec: { openapi: '3.1.0', info: { title: 'Billing API', version: '1.0.0' }, paths: { '/invoices': { get: { summary: 'List invoices' } } } },

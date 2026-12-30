@@ -1,6 +1,7 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { countCalls } from '../../../../test/scale-budgets.js';
 import '../../lr-map.js';
 import '../../../translations/de/shared.js';
 import '../../../translations/de/media.js';
@@ -174,6 +175,124 @@ describe('lr-map application parity', () => {
       const { element, peer } = await mount(el => { el.overlays = overlays('color-mix(in srgb, rgb(255, 0, 0), rgb(0, 0, 255))'); });
       await settle(element, peer); expect(fill(peer)).to.match(/^rgb\(128, 0, 128\)$|^rgb\(127, 0, 128\)$|^rgb\(128, 0, 127\)$/u);
       expect(((peer.layers.get('area-fill') as Layer).paint!['fill-color'] as unknown[])[3]).to.equal('#000000');
+    });
+  });
+
+  describe('updates to an installed GeoJSON source', () => {
+    function withStations(element: LyraMap) {
+      element.overlays = {
+        sources: [{ id: 'stations', source: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } }],
+        layers: [{ layer: { id: 'station-dots', type: 'circle', source: 'stations' } }],
+      };
+    }
+
+    async function checkUpdates(peer: ParityMap, id: string, advance: (step: number) => Promise<void>) {
+      const source = peer.getSource(id)!;
+      const stations = peer.getSource('stations')!;
+      const dots = peer.getLayer('station-dots');
+      expect(dots !== undefined).to.equal(true);
+      const writes = countCalls(source, 'setData');
+      const unrelatedWrites = countCalls(stations, 'setData');
+      const preparations = countCalls(peer, 'prepareFeatures');
+      const styleReads = countCalls(peer, 'getStyle');
+      try {
+        for (const step of [1, 2, 3]) {
+          await advance(step);
+          expect(writes.calls).to.equal(step);
+        }
+        expect(peer.getSource(id) === source).to.equal(true);
+        expect(peer.getSource('stations') === stations && peer.getLayer('station-dots') === dots).to.equal(true);
+        expect([unrelatedWrites.calls, preparations.calls, styleReads.calls]).to.deep.equal([0, 0, 0]);
+      } finally {
+        styleReads.restore();
+        preparations.restore();
+        unrelatedWrites.restore();
+        writes.restore();
+      }
+    }
+
+    it('advances the playback head and trail without preparing the overlay catalog again', async () => {
+      const { element, peer } = await mount(withStations);
+      element.playbackTrack = [0, 1, 2, 3].map(i => ({ time: i * 1000, longitude: i, latitude: 40 }));
+      await settle(element, peer);
+      const id = 'lyra-track-playback';
+      await checkUpdates(peer, id, async step => {
+        expect(element.seekTrack(step * 1000)).to.equal(true);
+        await settle(element, peer);
+        const data = peer.data.get(id) as { features: { geometry: { coordinates: unknown } }[] };
+        expect(data.features.map(feature => feature.geometry.coordinates)).to.deep.equal([
+          Array.from({ length: step + 1 }, (_, i) => [i, 40]), [step, 40],
+        ]);
+      });
+    });
+
+    it('keeps the latest track frame through a coalesced seek, catalog change and style replacement', async () => {
+      const { element, peer } = await mount(withStations);
+      element.playbackTrack = [0, 1, 2, 3].map(i => ({ time: i * 1000, longitude: i, latitude: 40 }));
+      await settle(element, peer);
+      const id = 'lyra-track-playback';
+      const head = () => (peer.data.get(id) as { features: { geometry: { coordinates: unknown } }[] })
+        .features.at(-1)?.geometry.coordinates;
+      const writes = countCalls(peer.getSource(id)!, 'setData');
+      try {
+        element.seekTrack(1000);
+        element.seekTrack(2000);
+        await settle(element, peer);
+        expect(writes.calls).to.equal(1);
+        expect(head()).to.deep.equal([2, 40]);
+      } finally { writes.restore(); }
+      element.seekTrack(3000);
+      element.overlays = { sources: [], layers: [] };
+      await settle(element, peer);
+      expect(peer.getSource('stations') === undefined).to.equal(true);
+      expect(head()).to.deep.equal([3, 40]);
+      element.seekTrack(1000);
+      await settle(element, peer);
+      element.mapStyle = { ...BASEMAP } as LyraMapStyleSpecification;
+      await element.updateComplete;
+      await element.whenStyleReady();
+      await settle(element, peer);
+      expect(peer.getSource(id) !== undefined).to.equal(true);
+      expect(head()).to.deep.equal([1, 40]);
+    });
+
+    it('replaces a track source if its native update fails after writing', async () => {
+      const { element, peer } = await mount(withStations);
+      element.playbackTrack = [0, 1, 2].map(i => ({ time: i * 1000, longitude: i, latitude: 40 }));
+      await settle(element, peer);
+      const id = 'lyra-track-playback';
+      const source = peer.getSource(id)!;
+      const write = source.setData;
+      let interrupted = false;
+      source.setData = (value: unknown) => {
+        write(value);
+        interrupted = true;
+        throw new Error('Interrupted after writing');
+      };
+      try {
+        element.seekTrack(1000);
+        await settle(element, peer);
+        expect(interrupted).to.equal(true);
+        expect(peer.getSource(id) !== source).to.equal(true);
+        element.seekTrack(2000);
+        await settle(element, peer);
+        const data = peer.data.get(id) as { features: { geometry: { coordinates: unknown } }[] };
+        expect(data.features.at(-1)?.geometry.coordinates).to.deep.equal([2, 40]);
+      } finally { source.setData = write; }
+    });
+
+    it('moves the drawing preview without preparing its layers or reading the full style again', async () => {
+      const { element, peer } = await drawing('line', withStations);
+      await vertices(element, peer, [[0, 0]]);
+      const id = drawingSource(peer)!;
+      await checkUpdates(peer, id, async step => {
+        const previous = peer.data.get(id);
+        peer.fire('mousemove', { point: { x: 1, y: 2 }, lngLat: { lng: step, lat: 4 } });
+        await waitUntil(() => peer.data.get(id) !== previous, 'preview reached the drawing source');
+        await settle(element, peer);
+        const data = peer.data.get(id) as { features: { properties: Record<string, unknown>; geometry: { coordinates: unknown } }[] };
+        expect(data.features.find(feature => feature.properties['preview'])?.geometry.coordinates).to.deep.equal([[0, 0], [step, 4]]);
+      });
     });
   });
 

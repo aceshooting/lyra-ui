@@ -1,4 +1,4 @@
-import { expect, fixture, html, nextFrame } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-data-grid.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
@@ -80,6 +80,21 @@ const cellAt = (grid: LyraDataGrid<Reading>, row: number, id: string) =>
   )!;
 const placeOf = (element: Element | null) =>
   element && `${element.getAttribute('data-row-position')}/${element.getAttribute('data-column-id')}`;
+
+/** The first visible row and its distance from the top of the body. Newly measured heights can change `scrollTop` alone. */
+function topRowOf(grid: LyraDataGrid<Reading>): { row: string | null; offset: number } {
+  const top = bodyOf(grid).getBoundingClientRect().top;
+  const [first] = [...bodyOf(grid).querySelectorAll('[role="row"]')]
+    .map((element) => ({ element, box: element.getBoundingClientRect() }))
+    .filter(({ box }) => box.height > 0 && box.bottom > top + 1)
+    .sort((one, other) => one.box.top - other.box.top);
+  return { row: first!.element.getAttribute('aria-rowindex'), offset: first!.box.top - top };
+}
+function expectTopRow(grid: LyraDataGrid<Reading>, before: ReturnType<typeof topRowOf>): void {
+  const after = topRowOf(grid);
+  expect(after.row, 'the first visible row').to.equal(before.row);
+  expect(after.offset, 'its place').to.be.closeTo(before.offset, 1);
+}
 
 /** Everything a user or assistive technology gets from the cells, whatever order they are created in. */
 function cellsOf(grid: LyraDataGrid<Reading>): string[] {
@@ -274,6 +289,59 @@ for (const count of [20, 200]) {
       expect(bodyOf(grid).scrollTop).to.equal(top);
     });
 
+    it('keeps focus in a group row without scrolling when its checkbox is removed out of view', async () => {
+      const grid = await gridWith(count, columnsOf());
+      grid.groupBy = 'site';
+      grid.expandAllRows();
+      await settle(grid);
+      const checkbox = () => grid.shadowRoot!.querySelector<HTMLElement>('[part="group-row"] input');
+      await waitUntil(checkbox, 'the group rows');
+      await focusByKeyboard(cellAt(grid, 2, 'status'));
+      await focusByKeyboard(checkbox()!);
+      bodyOf(grid).scrollTop = 2400;
+      await settle(grid);
+      const top = topRowOf(grid);
+      grid.selectable = 'none';
+      await settle(grid);
+      const active = grid.shadowRoot!.activeElement;
+      expect(`${active?.getAttribute('part')} ${active?.getAttribute('data-row-position')}`).to.equal('group-value 0');
+      expectTopRow(grid, top);
+    });
+
+    it('keeps focus in a group row without scrolling when the roving column is not the first', async () => {
+      const grid = await gridWith(count, columnsOf());
+      grid.groupBy = 'site';
+      grid.expandAllRows();
+      await settle(grid);
+      const checkbox = () => grid.shadowRoot!.querySelector<HTMLElement>('[part="group-row"] input');
+      await waitUntil(checkbox, 'the group rows');
+      const place = () => {
+        const active = grid.shadowRoot!.activeElement;
+        return `${active?.getAttribute('part')} ${active?.getAttribute('data-row-position')}`;
+      };
+      await focusByKeyboard(checkbox()!);
+      bodyOf(grid).scrollTop = 2400;
+      await settle(grid);
+      grid.columns = columnsOf().reverse();
+      await settle(grid);
+      const top = topRowOf(grid);
+      grid.selectable = 'none';
+      await settle(grid);
+      expect(place()).to.equal('group-value 0');
+      expectTopRow(grid, top);
+      await sendKeys({ press: 'End' });
+      await settle(grid);
+      bodyOf(grid).scrollTop = 2400;
+      await settle(grid);
+      const later = topRowOf(grid);
+      for (const rowClass of [() => 'marked', null]) {
+        grid.rowClass = rowClass;
+        await settle(grid);
+        expect(place()).to.equal('group-value 0');
+        expectTopRow(grid, later);
+      }
+    });
+
     it('leaves focus on the cell when the next column reuses the same button', async () => {
       const formatter = (value: unknown) => html`<button type="button">${String(value)}</button>`;
       const grid = await gridWith(count, columnsOf().map((column) =>
@@ -449,5 +517,20 @@ for (const count of [20, 200]) {
         expect(placeOf(grid.shadowRoot!.activeElement), name).to.equal('2/site');
       }
     });
+  });
+}
+
+for (const selectable of ['single', 'multiple'] as const) {
+  it(`keeps the row height when a small text gets a selection control: ${selectable}`, async () => {
+    const grid = await fixture<LyraDataGrid<Reading>>(html`
+      <lr-data-grid label="Readings" row-key="id" style="font: 12px / 15px sans-serif; --row-height: 24px"
+        .columns=${columnsOf()} .data=${readings(20)}></lr-data-grid>`);
+    await settle(grid);
+    const height = (): number => bodyOf(grid).scrollHeight;
+    const before = height();
+    grid.selectable = selectable;
+    await settle(grid);
+    expect(bodyOf(grid).querySelectorAll('input').length).to.equal(20);
+    expect(height()).to.equal(before);
   });
 }

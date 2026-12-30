@@ -21,9 +21,11 @@ import { closeIcon } from '../../../internal/icons.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { styles } from './tab-group.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
+  collectFocusableElements,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import type { LyraTab } from './tab.class.js';
@@ -531,9 +533,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.overflowController.onConnected();
     } else this.seedFirstRenderState(this.syncTabs);
     this.projection.observeHost();
+    this.followTabKeys();
   }
 
   override disconnectedCallback(): void {
+    this.followTabKeys();
     this.overflowController.onDisconnected();
     this.projection.onDisconnected();
     this.pendingPanelFocus = null;
@@ -715,6 +719,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       }
     }
     this.overflowController.onUpdated(changed);
+    this.followTabKeys();
     const panelFocus = this.panelFocusRepair;
     this.panelFocusRepair = null;
     if (panelFocus && (!panelFocus.owner.isConnected || panelFocus.owner.hasAttribute('hidden'))) {
@@ -1056,7 +1061,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private renderTab(tab: TabDef, rovingTab: string): TemplateResult {
     const selected = tab.slotName === this.active;
     const collapsed = this.overflowController.isCollapsed(tab.slotName);
-    const closable = this.projection.isNavigable(tab) && tab.closable;
+    const closable = tab.closable && this.projection.isNavigable(tab);
     const href = !collapsed && this.projection.isNavigable(tab) && tab.href;
     const control = href ? literal`a` : literal`button`;
     return staticHtml`<${control}
@@ -1084,6 +1089,33 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         : nothing}
     </${control}>`;
   }
+
+  /** A panel is a tab stop only while nothing in it is one. Tab is the one key that can tell, so nothing is
+   *  read before. */
+  private readonly onTabKey = (event: KeyboardEvent): void => {
+    if (event.key !== 'Tab') return;
+    const panel = this.renderRoot.querySelector<HTMLElement>('[part="panel"][role]:not([hidden])');
+    if (!panel || event.composedPath()[0] === panel) return;
+    const content = panel.querySelector('slot')!.assignedElements();
+    panel.tabIndex = event.composedPath().includes(panel) ||
+      content.some((element) => collectFocusableElements(element).length > 0) ? -1 : 0;
+  };
+
+  /** Without a tab to reach, the focus enters the panel straight from the page, whose keys then count too. */
+  private tabKeyDocument?: Document | undefined;
+  private followTabKeys(): void {
+    const next = this.isConnected && !this.withoutPanels && this.tabs.length > 0 && !this.rovingTab ? this.ownerDocument : undefined;
+    if (next === this.tabKeyDocument) return;
+    this.tabKeyDocument?.removeEventListener('keydown', this.onTabKey, true);
+    next?.addEventListener('keydown', this.onTabKey, true);
+    this.tabKeyDocument = next;
+  }
+
+  /** Its content can change while the focus is elsewhere. */
+  private readonly onGroupFocusOut = (event: FocusEvent): void => {
+    if (composedContains(this, event.relatedTarget as Element | null)) return;
+    for (const panel of this.renderRoot.querySelectorAll<HTMLElement>('[part="panel"][role]')) panel.tabIndex = 0;
+  };
 
   private renderPanel(tab: TabDef): TemplateResult {
     const selected = tab.slotName === this.active;
@@ -1128,7 +1160,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             )
             }${staticStrip ? html`<slot name="nav"></slot>` : nothing}${menuMode ? this.overflowController.renderMore(rovingTab) : nothing
           }</div>`;
-    return html`${staticStrip ? nothing : html`<slot ?hidden=${this.tabs.length > 0 || this.withoutPanels}></slot>`}<div part="base tab-group"
+    return html`${staticStrip ? nothing : html`<slot ?hidden=${this.tabs.length > 0 || this.withoutPanels}></slot>`}<div part="base tab-group" @keydown=${this.onTabKey} @focusout=${this.onGroupFocusOut}
         ><div part="nav"
           ><div data-descriptor-staging inert aria-hidden="true"><slot name=${this.stagingSlotName} @slotchange=${this.queueProjectionReconciliation}></slot></div
           ><div part="nav-start"><slot name="nav-start"></slot></div

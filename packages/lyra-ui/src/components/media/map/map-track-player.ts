@@ -43,12 +43,17 @@ export class MapTrackPlayer {
     this.host.requestUpdate('playbackTrack', previous);
   }
 
-  paintTrack(): void {
+  get frameSource() {
+    return this.session.model.overlayGroups.get(this.#groupKey)?.group.sources?.[0];
+  }
+
+  paintTrack(advance = false): void {
     const { model } = this.session;
     if (!this.host.isConnected || !this.trackHead) return;
+    const previous = advance ? this.frameSource?.source['data'] : undefined;
     const group = trackOverlay(this.points, this.#trackIndex, this.trackHead, this.paint);
     model.overlayGroups.set(this.#groupKey, { group, order: 0, sequence: -1 });
-    model.overlayGroupsChanged();
+    model.overlayGroupsChanged(previous);
   }
 
   resetPlayback(): void {
@@ -67,9 +72,10 @@ export class MapTrackPlayer {
       if (!host.isConnected || this.points !== points) return;
       const reduced = prefersReducedMotion(host);
       if (!tick || moved || !reduced) {
+        const advance = this.trackHead !== undefined;
         this.trackHead = trackPosition(points, detail, reduced);
         this.#trackIndex = detail.index;
-        this.paintTrack();
+        this.paintTrack(advance);
         this.followTrackHead();
       }
       if (!host.isConnected || this.points !== points) return;

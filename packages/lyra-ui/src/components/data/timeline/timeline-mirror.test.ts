@@ -128,12 +128,60 @@ describe('lr-timeline wa-timeline mirror: container', () => {
     const usableHeight = c.height - gap;
     expect(Math.abs(m.top + m.height / 2 - (c.top + usableHeight / 2))).to.be.lessThan(3);
     const rail = parts(b!, '[part~="rail"]');
-    expect(getComputedStyle(rail).position).to.equal('absolute');
+    expect(rect(rail).top).to.be.closeTo(c.top, 1);
+    expect(rect(rail).bottom).to.be.closeTo(c.bottom, 1);
+    expect(rect(rail).left + rect(rail).width / 2).to.be.closeTo(m.left + m.width / 2, 1);
     expect(getComputedStyle(rail, '::before').content).to.not.equal('none');
     // first item draws no half above its marker; last draws none below
     expect(getComputedStyle(parts(items(el)[0]!, '[part~="rail"]'), '::before').display).to.equal('none');
     expect(getComputedStyle(parts(items(el)[2]!, '[part~="rail"]'), '::after').display).to.equal('none');
     expect(getComputedStyle(parts(items(el)[2]!, '[part~="rail"]'), '::before').display).to.not.equal('none');
+  });
+
+  it('keeps both centered rail ends clear when only the marker part changes size', async () => {
+    const host = await fixture<HTMLElement>(html`<div>
+      <style>
+        .large-marker::part(marker) { --lr-timeline-marker-size: 48px; }
+        .tall-item::part(content) { min-block-size: 160px; }
+        .high-marker::part(marker) { --lr-timeline-marker-size: 128px; }
+      </style>
+      <lr-timeline marker-alignment="center" style="--lr-timeline-marker-size: 16px; --lr-timeline-connector-gap: 6px">
+        <lr-timeline-item>First</lr-timeline-item>
+        <lr-timeline-item class="tall-item">Middle</lr-timeline-item>
+        <lr-timeline-item>Last</lr-timeline-item>
+      </lr-timeline>
+    </div>`);
+    const timeline = host.querySelector<LyraTimeline>('lr-timeline')!;
+    await timeline.updateComplete;
+    const middle = items(timeline)[1]!;
+    await middle.updateComplete;
+    const rail = parts(middle, '[part~="rail"]');
+    for (const size of [16, 48, 16]) {
+      middle.classList.toggle('large-marker', size === 48);
+      await twoFrames();
+      const m = rect(marker(middle));
+      const r = rect(rail);
+      const upper = parseFloat(getComputedStyle(rail, '::before').blockSize);
+      const lower = parseFloat(getComputedStyle(rail, '::after').blockSize);
+      expect(m.height).to.be.closeTo(size, 0.5);
+      expect(m.top - (r.top + upper), 'above the marker').to.be.closeTo(6, 1);
+      expect(r.bottom - lower - m.bottom, 'below the marker').to.be.closeTo(6, 1);
+    }
+    const last = items(timeline)[2]!;
+    last.classList.add('tall-item', 'high-marker');
+    await twoFrames();
+    const lastRail = parts(last, '[part~="rail"]');
+    const top = parseFloat(getComputedStyle(lastRail, '::before').blockSize);
+    const end = rect(marker(last));
+    expect(end.height).to.be.closeTo(128, 0.5);
+    expect(top).to.be.greaterThan(0);
+    expect(end.top - (rect(lastRail).top + top)).to.be.closeTo(6, 1);
+    expect(getComputedStyle(lastRail, '::after').display).to.equal('none');
+    last.classList.remove('tall-item');
+    await twoFrames();
+    expect(rect(marker(last)).height).to.be.closeTo(128, 0.5);
+    expect(rect(lastRail).height).to.be.at.least(128);
+    expect(getComputedStyle(lastRail, '::after').display).to.equal('none');
   });
 
   it('start alignment keeps the rail a normal flex segment (no halves)', async () => {

@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import '../../lr-icon-button.js';
 import '../../lr-style-panel.js';
 import '../../media/flag/flag-peer.js';
 import type { LyraStylePanel } from './style-panel.class.js';
@@ -20,7 +21,7 @@ it('omits language on request and keeps application controls in launcher order a
   expect(end.assignedElements().map(element => element.textContent)).to.deep.equal(['Currency', 'Account']);
   const group = root.querySelector<HTMLElement>('[role="group"]')!;
   group.style.setProperty('--_lr-touch-target-min', '43px');
-  expect(getComputedStyle(buttons[0]!).getPropertyValue('--lr-icon-button-size-scope').trim()).to.equal('43px');
+  expect(getComputedStyle(buttons[0]!).getPropertyValue('--lr-theme-icon-button-size').trim()).to.equal('43px');
   expect(getComputedStyle(end.parentElement!).display).to.equal('contents');
   expect(buttons[0]!.getBoundingClientRect().right).to.be.at.most(buttons[1]!.getBoundingClientRect().left);
 
@@ -135,3 +136,23 @@ it('orders the launchers language, mode, accent, design, then application contro
   expect(design!.querySelector(':scope > svg'), 'the design trigger draws its own palette glyph').to.not.equal(null);
 });
 
+for (const [name, outer, own, size] of [
+  ['the touch-target minimum', '', '', 44],
+  ['the touch-target minimum in place of a theme size', '--lr-theme-icon-button-size: 30px', '', 44],
+  ['the size set around the panel', '--lr-icon-button-size-scope: 60px', '', 60],
+  ['its own launcher size', '--lr-icon-button-size-scope: 60px', '--lr-style-panel-launcher-size: 52px', 52],
+] as const) {
+  it(`gives icon buttons of the application the size of the built-in ones: ${name}`, async () => {
+    const around = await fixture<HTMLElement>(html`<div style=${outer}>
+      <lr-style-panel layout="launcher" axes="mode" without-reset without-language style=${own}>
+        <lr-icon-button slot="end" label="Account">A</lr-icon-button>
+      </lr-style-panel></div>`);
+    const panel = around.querySelector('lr-style-panel')!;
+    await panel.updateComplete;
+    const sizes = [panel.shadowRoot!.querySelector('lr-icon-button')!, panel.querySelector('lr-icon-button')!].map(button => {
+      const { width, height } = button.getBoundingClientRect();
+      return [Math.round(width), Math.round(height)];
+    });
+    expect(sizes).to.deep.equal([[size, size], [size, size]]);
+  });
+}

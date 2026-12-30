@@ -3,6 +3,7 @@ import { activeFocusFromHost, shadowFocusTarget } from './active-element.js';
 import { composedContains } from './composed-tree.js';
 import { isHtmlElement, isSvgElement } from './dom-guards.js';
 import { nearestFirst, repairUnavailableControlFocus } from './focus-navigation.js';
+import { firstChildOf } from './safe-dom-read.js';
 
 type FocusFallback = HTMLElement | null | undefined;
 
@@ -92,6 +93,7 @@ export class ControlFocusRepairController implements ReactiveController {
 
   /** The focused element of the page inside the host's slotted content. */
   private slottedFocus(): Element | null {
+    if (!firstChildOf(this.host)) return null;
     const active = activeFocusFromHost(this.host);
     return active !== this.host && composedContains(this.host, active) ? active : null;
   }

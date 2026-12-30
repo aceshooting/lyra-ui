@@ -27,25 +27,21 @@ export const styles = css`
 
   [part='track'] {
     position: relative;
-    display: flex;
+    display: var(--_lr-timeline-item-track-display, flex);
     flex-direction: var(--_lr-timeline-item-track-direction, column);
-    justify-content: var(--_lr-timeline-item-track-justify, flex-start);
     align-items: center;
     flex: 0 0 auto;
     grid-column: var(--_lr-timeline-item-track-col, auto);
     grid-row: 1;
-    /* The marker's resting size, which the rail halves of a centered marker measure around. */
-    --_lr-timeline-marker-extent: var(--lr-timeline-marker-size, var(--lr-size-1em));
-    padding-block-end: calc(var(--_lr-timeline-item-track-pad, 0) * var(--lr-timeline-gap, var(--lr-space-l)));
-  }
-  [part='track'][data-has-icon] {
-    --_lr-timeline-marker-extent: var(--lr-timeline-icon-marker-size, calc(2 * var(--lr-size-1em)));
-  }
-  [part='track'][data-ordered] {
-    --_lr-timeline-marker-extent: var(--lr-timeline-ordered-marker-size, var(--lr-timeline-marker-size, var(--lr-size-1-5rem)));
+    /* A centered marker sizes its own row, including when styled directly through its part.
+       Equal tracks center it in the content. The last row extends the rail across the item gap. */
+    grid-template-rows: minmax(0, 1fr) max-content minmax(0, 1fr)
+      calc(var(--_lr-timeline-item-gap-block-end, 0) * var(--lr-timeline-gap, var(--lr-space-l)));
   }
 
   [part='marker'] {
+    grid-area: 2 / 1;
+    justify-self: center;
     --_lr-ti-marker-size: var(--lr-timeline-marker-size, var(--lr-size-1em));
     --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--lr-timeline-marker-neutral-color, var(--lr-color-text-quiet)));
     inline-size: var(--_lr-ti-marker-size);
@@ -121,10 +117,12 @@ export const styles = css`
 
   [part~='rail'] {
     --_lr-ti-connector-gap: var(--lr-timeline-connector-gap, var(--lr-size-0-35em));
-    --_lr-ti-gap: calc(var(--_lr-timeline-item-gap-block-end, 0) * var(--lr-timeline-gap, var(--lr-space-l)));
     flex: 1 1 auto;
-    position: var(--_lr-timeline-item-rail-position, static);
-    inset: 0;
+    display: var(--_lr-timeline-item-track-display, block);
+    align-self: var(--_lr-timeline-item-rail-align, auto);
+    grid-area: 1 / 1 / -1;
+    grid-template-rows: subgrid;
+    justify-items: center;
     inline-size: var(--_lr-timeline-item-rail-inline, var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium))));
     block-size: var(--_lr-timeline-item-rail-block, var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium))));
     margin-block: var(--_lr-timeline-item-rail-gap-block, var(--_lr-ti-connector-gap));
@@ -142,25 +140,17 @@ export const styles = css`
   [part~='rail']::before,
   [part~='rail']::after {
     content: var(--_lr-timeline-item-rail-halves, none);
-    position: absolute;
-    inset-inline: 0;
-    margin-inline: auto;
+    min-block-size: 0;
     inline-size: var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium)));
     background: var(--lr-timeline-connector-color, var(--lr-timeline-rail-color, var(--lr-color-border-subtle)));
   }
   [part~='rail']::before {
-    inset-block-start: 0;
-    block-size: calc(
-      (100% - var(--_lr-ti-gap)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
-        var(--_lr-ti-connector-gap)
-    );
+    grid-row: 1;
+    margin-block-end: var(--_lr-ti-connector-gap);
   }
   [part~='rail']::after {
-    inset-block-end: 0;
-    block-size: calc(
-      (100% + var(--_lr-ti-gap)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
-        var(--_lr-ti-connector-gap)
-    );
+    grid-row: 3 / -1;
+    margin-block-start: var(--_lr-ti-connector-gap);
   }
   :host(:first-child) [part~='rail']::before,
   :host(:last-child) [part~='rail']::after {

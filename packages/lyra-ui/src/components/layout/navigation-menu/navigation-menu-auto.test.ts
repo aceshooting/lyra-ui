@@ -1,5 +1,6 @@
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { nothing } from 'lit';
+import { LATE_FAMILY, addLateFont, fontListenersLeft } from '../../../../test/late-font.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import type { LyraNavigationMenu } from './navigation-menu.class.js';
 import type { LyraNavigationMenuItem } from '../../lr-navigation-menu-item.js';
@@ -409,4 +410,43 @@ it('reuses the measured bar width while a wide disclosure is open in the collaps
   await waitUntil(() => !menu.collapsed && !catalog.open);
   expect(menu.expanded).to.equal(false);
   expect(menu.shadowRoot!.querySelector('[part="toggle"]') === null).to.equal(true);
+});
+
+for (const open of [false, true]) {
+  it(`leaves the collapsed layout when a narrower font arrives while its list is ${open ? 'open' : 'closed'}`, async () => {
+    // Without the late font every letter is 1.5em wide, with it 0.5em.
+    const url = new URL('../../../../test/fixtures/arabic-widths.ttf', import.meta.url).href;
+    const wide = document.createElement('style');
+    wide.textContent = `@font-face { font-family: 'Lyra Wide Test'; src: url("${url}"); size-adjust: 300%; }`;
+    document.head.append(wide);
+    await document.fonts.load("16px 'Lyra Wide Test'", 'ب');
+    let removeFont: (() => void) | undefined;
+    try {
+      const frame = await fixture<HTMLDivElement>(html`<div style="inline-size:560px;--lr-font:'${LATE_FAMILY}','Lyra Wide Test'">
+        <lr-navigation-menu mobile-breakpoint="auto">
+          ${['#a', '#b', '#c'].map(href => html`<lr-navigation-menu-item href=${href}>${'ب'.repeat(10)}</lr-navigation-menu-item>`)}
+        </lr-navigation-menu></div>`);
+      const menu = frame.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+      await waitUntil(() => menu.collapsed, 'the wide letters do not fit');
+      if (open) menu.shadowRoot!.querySelector<HTMLElement>('[part~="toggle"]')!.click();
+      await settle();
+      expect(menu.expanded).to.equal(open);
+      expect(menu.collapsed).to.equal(true);
+      removeFont = await addLateFont(false);
+      await waitUntil(() => !menu.collapsed, 'the narrow letters fit');
+    } finally {
+      removeFont?.();
+      wide.remove();
+    }
+  });
+}
+
+it('listens for fonts only with an automatic breakpoint and while connected', async () => {
+  const { frame, menu } = await autoFixture(400);
+  menu.remove();
+  expect(await fontListenersLeft(document, async () => { frame.append(menu); await settle(); }), 'connected').to.equal(1);
+  menu.remove();
+  expect(await fontListenersLeft(document, async () => { frame.append(menu); await settle(); menu.remove(); }), 'removed').to.equal(0);
+  menu.mobileBreakpoint = '300px';
+  expect(await fontListenersLeft(document, async () => { frame.append(menu); await settle(); }), 'fixed breakpoint').to.equal(0);
 });

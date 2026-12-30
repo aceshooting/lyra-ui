@@ -52,6 +52,66 @@ test('one in-flight FIFO batch has at most eight points and prefix completion pr
   queue.cancelBatch(second.token); assert.deepEqual(queue.beginBatch().points, second.points); queue.dispose();
 });
 
+test('draining terrain batches and polling the empty queue visit each point only once', () => {
+  const { queue } = setup();
+  const samples = Array.from({ length: 80 }, (_, i) => sample(i / 100));
+  const owner = queue.request('route', samples);
+  const first = queue.beginBatch();
+  queue.complete(first.token, { count: 8, rgba: rgba(Array(8).fill(0)) });
+  queue.setStamp({});
+
+  // Count yielded points only during synchronous batch selection, including any skipped prefix.
+  const iterators = [new Map(), new Set()].map(collection => Object.getPrototypeOf(collection.values()));
+  const original = iterators.map(prototype => prototype.next);
+  let visits = 0;
+  function select() {
+    try {
+      iterators.forEach((prototype, i) => {
+        prototype.next = function () {
+          const entry = original[i].call(this);
+          if (!entry.done && entry.value?.coordinate) visits++;
+          return entry;
+        };
+      });
+      return queue.beginBatch();
+    } finally {
+      iterators.forEach((prototype, i) => { prototype.next = original[i]; });
+    }
+  }
+
+  try {
+    for (let start = 0; start < samples.length; start += 8) {
+      const batch = select();
+      if (start === 0) assert.equal(visits, 8, 'the probe sees the first batch');
+      assert.deepEqual(batch.points, samples.slice(start, start + 8).map(point => point.coordinate));
+      assert.equal(queue.complete(batch.token, { count: 8, rgba: rgba(Array(8).fill(1)) }), true);
+    }
+    assert.equal(select(), null);
+    assert.deepEqual(owner.resolve(), { status: 'resolved', altitudes: Array(80).fill(1) });
+    assert.equal(visits, samples.length);
+  } finally {
+    queue.dispose();
+  }
+});
+
+test('a live terrain batch skips retired points and leaves newly requested coordinates for the next turn', () => {
+  const { queue } = setup();
+  const route = Array.from({ length: 10 }, (_, i) => sample(i / 100));
+  const short = queue.request('first', route);
+  const rest = queue.request('last', [route[4], route[9], sample(.5)]);
+  const first = queue.beginBatch();
+  short.release();
+  const again = queue.request('again', [route[1]]);
+  assert.equal(queue.complete(first.token, { count: 8, rgba: rgba(Array(8).fill(3)) }), true);
+  const second = queue.beginBatch();
+  assert.deepEqual(second.points, [route[9].coordinate, [.5, .5], route[1].coordinate]);
+  assert.equal(queue.complete(second.token, { count: 3, rgba: rgba([4, 5, 6]) }), true);
+  assert.deepEqual(rest.resolve(), { status: 'resolved', altitudes: [3, 4, 5] });
+  assert.deepEqual(again.resolve(), { status: 'resolved', altitudes: [6] });
+  assert.equal(queue.beginBatch(), null);
+  queue.dispose();
+});
+
 test('absent coverage blocks only its coordinates until an external stamp change', () => {
   const { queue } = setup(); const a = queue.request('a', [sample(.1)]), b = queue.request('b', [sample(.2)]);
   const batch = queue.beginBatch(); queue.complete(batch.token, { count: 2, rgba: new Float32Array([NaN, 0, 0, 0, 0, 0, 0, 1]) });

@@ -1122,7 +1122,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     // On an initial single-line empty mount, defer gutter height measurement to the already-attached
     // ResizeObserver instead of forcing synchronous layout on every mount.
     const skipInitialEmptyGutter = !this.hasMeasuredGutter && this.value === '' && !this.wrapsText;
-    const gutterPlan = skipInitialEmptyGutter ? null : this.readGutterGeometry();
+    // A caret move changes no text and no size; the observers follow the sizes.
+    const caretOnly = this.hasMeasuredGutter && changed.size === 1 && changed.has('caretOffset');
+    const gutterPlan = skipInitialEmptyGutter || caretOnly ? null : this.readGutterGeometry();
     if (gutterPlan) this.hasMeasuredGutter = true;
     const isFocused = Boolean(this.textarea) && shadowFocusTarget(this) === this.textarea;
     const caretDelta = isFocused && (changed.has('caretOffset') || changed.has('value'))

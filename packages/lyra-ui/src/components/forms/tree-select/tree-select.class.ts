@@ -28,7 +28,8 @@ import {
   formControlSupportingState,
   renderFormControlHintError,
 } from '../../../internal/form-control-template.js';
-import { getPlainListFormat } from '../../../internal/intl-cache.js';
+import { createInputMemo } from '../../../internal/input-memo.js';
+import { formatPlainList } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { noteWrite } from '../../../internal/early-property-writes.js';
 import {
@@ -316,6 +317,11 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   @placedAttribute('[part="popup"]', 'data-positioned') private _popupPositioned = false;
   @state() private _loadErrorNodeId: string | null = null;
   @state() private _treeRevision = 0;
+  /** The active row moves with every arrow key; the rows and their check states do not. */
+  private readonly projectRows = createInputMemo(
+    (_loaderState: string, ...inputs: Parameters<typeof projectVisibleRows>) => projectVisibleRows(...inputs),
+  );
+  private readonly checkStates = createInputMemo(computeTreeSelectCheckStates);
 
   private readonly triggerId = 'tree-select-trigger';
   private readonly popupId = 'tree-select-popup';
@@ -1034,14 +1040,16 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     readonly rows: readonly VisibleTreeSelectRow[];
     readonly autoExpandedIds: ReadonlySet<string>;
   } {
-    void this._treeRevision;
-    return projectVisibleRows(
+    const { loadingIds, errorIds } = this.lazyLoader;
+    return this.projectRows(
+      // The loader changes its two sets in place.
+      `${this._treeRevision}/${loadingIds.size}/${errorIds.size}`,
       this._index,
       this._expandedIds,
       this._searchQuery,
       this.effectiveLocale,
-      this.lazyLoader.loadingIds,
-      this.lazyLoader.errorIds,
+      loadingIds,
+      errorIds,
     );
   }
 
@@ -1218,12 +1226,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   private removeSelectionValue(value: string): void {
     const matchedNode = this._index.primaryByValue.get(value);
     if (matchedNode && this._multiple && this.cascade !== 'none') {
-      const checkState = computeTreeSelectCheckStates(
-        this._index,
-        this._values,
-        this.cascade,
-        true,
-      ).get(matchedNode.id);
+      const checkState = this.checkStates(this._index, this._values, this.cascade, true).get(matchedNode.id);
       if (checkState === 'true') {
         const toggled = toggleTreeSelectNode(this._index, matchedNode.id, this._values, {
           multiple: true,
@@ -1381,12 +1384,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
 
     const hasSelection = this._values.length > 0;
     const entries = this.selectedTagEntries();
-    const joinedSelectedLabels =
-      entries.length > 0
-        ? getPlainListFormat(this.effectiveLocale, { type: 'unit' }).format(
-            entries.map((entry) => entry.label),
-          )
-        : '';
+    const joinedSelectedLabels = formatPlainList(this.effectiveLocale, entries.map((entry) => entry.label), { type: 'unit' });
     const displayText = hasSelection
       ? this.labelForValue(this._values[0]!)
       : placeholderText || this.localize('select');
@@ -1414,7 +1412,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       rows.length === 0 ? -1 : this._activeIndex >= rows.length ? rows.length - 1 : this._activeIndex;
     const activeRowId = clampedActive >= 0 ? `${this.rowIdPrefix}-${clampedActive}` : undefined;
     const checkStates = showsRows
-      ? computeTreeSelectCheckStates(this._index, this._values, this.cascade, this._multiple)
+      ? this.checkStates(this._index, this._values, this.cascade, this._multiple)
       : NO_CHECK_STATES;
 
     const invalid =

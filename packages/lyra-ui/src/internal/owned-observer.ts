@@ -461,3 +461,34 @@ export function watchDevicePixelRatio(view: Window | null, cb: () => void): () =
     release();
   };
 }
+
+/** Fonts of a document; a document without a renderer has none. */
+const fontsOf = (owner: Document): FontFaceSet | undefined => owner.fonts as FontFaceSet | undefined;
+
+/**
+ * Calls `cb` whenever fonts of `owner` have finished loading: a canvas keeps the glyphs of the
+ * fallback font until it is painted again. Returns the disposer.
+ */
+export function watchFontLoads(owner: Document, cb: () => void): () => void {
+  const fonts = fontsOf(owner);
+  if (!fonts) return () => undefined;
+  let disposed = false;
+  // WebKit reports only the start of a load, never `loadingdone`.
+  const onLoading = (): void => void fonts.ready.then(() => { if (!disposed) cb(); });
+  fonts.addEventListener('loading', onLoading);
+  if (fonts.status === 'loading') onLoading();
+  return () => {
+    disposed = true;
+    fonts.removeEventListener('loading', onLoading);
+  };
+}
+
+/**
+ * The fonts of `owner` that have loaded, in the order in which they apply, or `known` itself while
+ * they are the same. No event reports a font that is added, removed or exchanged when it has already
+ * loaded.
+ */
+export function currentFonts(owner: Document, known?: readonly FontFace[]): readonly FontFace[] {
+  const fonts = [...(fontsOf(owner) ?? [])].filter((font) => font.status === 'loaded');
+  return known?.length === fonts.length && fonts.every((font, index) => font === known[index]) ? known : fonts;
+}

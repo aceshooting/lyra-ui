@@ -9,6 +9,7 @@ render (a declarative `active`), whenever it changes (keyboard, click or a write
 tabs are added later and after the scroll controls appear. The page does not scroll.
 
 Screen-reader users can activate the named close button for each closable tab after the tablist, including for an inactive tab. Keyboard users can press Delete on the focused tab.
+Tab moves from the tabs to the first control in the shown panel. A panel without a control is a tab stop itself, so its text can be read and scrolled.
 
 A descriptor’s `aria-labelledby` or `aria-label` names its rendered tab. The default slot supplies the fallback name.
 

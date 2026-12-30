@@ -217,6 +217,31 @@ it('keeps logical gutter lines aligned after preceding source wraps and allocati
   await waitUntil(aligned, 'the gutter did not restore unwrapped line positions');
 });
 
+it('measures wrapped gutter rows for new text, not for a caret move', async () => {
+  const text = Array.from({ length: 80 }, (_, index) => `line ${index} ${'word '.repeat(12)}`).join('\n');
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor wrap="soft" resize="none"
+    style="inline-size: 250px; block-size: 160px" .value=${text}></lr-code-editor>`);
+  const native = Range.prototype.getBoundingClientRect;
+  let reads = 0;
+  Range.prototype.getBoundingClientRect = function () {
+    reads++;
+    return native.call(this);
+  };
+  try {
+    for (const caret of [10, 700, 1500]) {
+      el.input!.setSelectionRange(caret, caret);
+      el.input!.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+      await el.updateComplete;
+    }
+    expect(reads, 'three caret moves').to.be.below(10);
+    el.value = `new\n${text}`;
+    await el.updateComplete;
+    expect(reads, 'new text').to.be.above(80);
+  } finally {
+    Range.prototype.getBoundingClientRect = native;
+  }
+});
+
 it('keeps the final logical gutter line visible when scrolling a large wrapped source', async () => {
   const el = await fixture<LyraCodeEditor>(html`<lr-code-editor wrap="soft" resize="none"
     style="inline-size: 250px; block-size: 160px"

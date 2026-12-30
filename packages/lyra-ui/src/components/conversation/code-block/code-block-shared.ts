@@ -1215,9 +1215,9 @@ export class CodeBlockInteractionController {
     this.lineSource = source;
     this.lineButtons.clear();
     this.focusedLine = focusedLine;
+    if (!interactive || !source) return;
     this.countedCode = this.options.host.sourceCode;
     this.countedLines = countLines(this.countedCode);
-    if (!interactive || !source) return;
     for (const button of source.querySelectorAll<HTMLElement>('[part~="line-button"][data-line]')) {
       const line = Number(button.dataset['line']);
       this.lineButtons.set(line, button);

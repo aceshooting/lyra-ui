@@ -2,10 +2,11 @@
 import path from 'node:path';
 import { invariant } from './migration-contract.mjs';
 import { htmlCommentEnd } from './html-comments.mjs';
-import { attributeQuoteReader } from './migration-attribute-quotes.mjs';
-import { codeCommentEnd, commentRanges, isQuote, locationAt, mergeRanges, quotedAttributeEnd, quotedEnd, rangeTester } from './migration-lexer.mjs';
+import { attributeQuoteReader, scanCommentRanges } from './migration-attribute-quotes.mjs';
+import { codeCommentEnd, commentRanges, HEX_QUOTE_ESCAPE, isQuote, locationAt, mergeRanges, quotedAttributeEnd, quotedEnd, rangeTester } from './migration-lexer.mjs';
 
 export { lineStarts, locationAt } from './migration-lexer.mjs';
+export { scanCommentRanges };
 
 export function ecosystemForTag(tag) {
   return tag.startsWith('wa-') ? 'webawesome' : 'shoelace';
@@ -141,6 +142,10 @@ export function findTagEnd(text, start) {
         continue;
       }
     } else if (character === '"' || character === "'") {
+      const end = quotedAttributeEnd(text, index);
+      index = (end < 0 ? text.length : end) - 1;
+      continue;
+    } else if (character === '\\' && HEX_QUOTE_ESCAPE.test(text.slice(index, index + 25))) {
       const end = quotedAttributeEnd(text, index);
       index = (end < 0 ? text.length : end) - 1;
       continue;

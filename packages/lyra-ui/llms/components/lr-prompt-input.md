@@ -53,9 +53,10 @@ registration.
 `'above' | 'actions'` to that composer; `'actions'` takes effect with `actions-layout="below"`.
 `toolbarAlign: ChatComposerToolbarAlign = 'start'` (attribute `toolbar-align`) forwards
 `'start' | 'end'`; `'end'` places the bottom toolbar beside the composer's end actions.
-A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The composer's
-`toolbar-overflow="collapse"` is not available here, so these controls wrap or scroll and never fold into
-a popup. The separate data-driven
+`toolbarOverflow: ChatComposerToolbarOverflow = 'wrap'` (attribute `toolbar-overflow`) forwards
+`'wrap' | 'collapse'`; `'collapse'` keeps the slotted `toolbar` controls on one row, first compact, then in
+a popup behind one "More" button, as in `lr-chat-composer`.
+A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The separate data-driven
 model, voice and source controls remain above the composer regardless of toolbar placement;
 `spellcheck: boolean = true` (string-aware true-default converter), `autocapitalize: string = ''`,
 `autocorrect: boolean = true` (legacy string writes `'off'`/`'false'` normalize to `false`),
@@ -133,6 +134,8 @@ host can play its own TTS preview (call `preventDefault()`) for catalog entries 
 **Slots:** `controls`; `toolbar` (forwarded to the composer's `toolbar` slot); `start` (attachment-control content before the textarea); `chips`; `end`
 (custom send/stop action); and `footer`. `start` replaces the default attachment trigger and `end`
 replaces the built-in composer action.
+`toolbar-overflow` is reserved: `toolbar-overflow="collapse"` moves toolbar controls there and back by
+their `slot` attribute.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
 (`load-error` part), and its next update tries again.

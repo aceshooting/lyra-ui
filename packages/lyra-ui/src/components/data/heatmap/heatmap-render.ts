@@ -204,6 +204,7 @@ export function renderHeatmapGridSurface(params: {
   readonly onCanvasClick: (event: MouseEvent) => void;
   readonly onCanvasKeyDown: (event: KeyboardEvent) => void;
   readonly onCanvasFocusChange: (event: FocusEvent) => void;
+  readonly onContextRestored: () => void;
 }): TemplateResult {
   const surface = html`
     <canvas
@@ -218,11 +219,12 @@ export function renderHeatmapGridSurface(params: {
       @keydown=${params.onCanvasKeyDown}
       @focus=${params.onCanvasFocusChange}
       @blur=${params.onCanvasFocusChange}
+      @contextrestored=${params.onContextRestored}
     ></canvas>
     ${guard([params.overlayRevision, params.accessibleStart], params.renderAccessibleCells)}
-    ${params.freezesRowLabels ? html`<canvas part="row-labels" aria-hidden="true"></canvas>` : nothing}
+    ${params.freezesRowLabels ? html`<canvas part="row-labels" aria-hidden="true" @contextrestored=${params.onContextRestored}></canvas>` : nothing}
     ${params.axisTargets.rows}
-    ${params.freezesColLabels ? html`<canvas part="col-labels" aria-hidden="true"></canvas>` : nothing}
+    ${params.freezesColLabels ? html`<canvas part="col-labels" aria-hidden="true" @contextrestored=${params.onContextRestored}></canvas>` : nothing}
     ${params.axisTargets.cols}
   `;
   if (!params.hasScrollport) {

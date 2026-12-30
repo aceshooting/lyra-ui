@@ -988,7 +988,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   override render(): TemplateResult {
     if (this.catalog.navigatorOnly) return html`<div class="source-layout source-list">${this.catalog.renderSourceNavigator()}</div>`;
     const svg = this.view === '2d' && this.renderer === 'svg';
-    const result = svg && this.#lifecycle.cursorUpdate && this.#svgTemplate
+    const result = svg && this.#lifecycle.reuseDrawing && this.#svgTemplate
       ? this.#svgTemplate
       : renderGraphTemplate({
           view: this.view,

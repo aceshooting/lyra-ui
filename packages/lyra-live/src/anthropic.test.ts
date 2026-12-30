@@ -344,6 +344,7 @@ test('listModels reads the models endpoint and keeps supported efforts in order'
 test('the connector requires a key and a version', () => {
   assert.equal(connector(() => sseResponse('')).provider, 'anthropic');
   assert.throws(() => createAnthropicConnector({ apiKey: '', version: VERSION }), TypeError);
+  assert.throws(() => createAnthropicConnector({ apiKey: undefined as unknown as string, version: VERSION }), TypeError);
   assert.throws(() => createAnthropicConnector({ apiKey: KEY, version: '' }), TypeError);
 });
 

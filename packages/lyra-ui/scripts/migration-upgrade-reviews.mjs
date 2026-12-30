@@ -211,7 +211,7 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
         ? 'graph-gl2 throws on nodeMeshes; use @aceshooting/lyra-3d/graph for node meshes.'
         : `graph-gl2 removed ${field}; use @aceshooting/lyra-3d/graph if you need edge labels or particles.`;
     const reportGl2Field = (offset, field) => {
-      if (seenGl2.has(offset) || inComment(offset) || inLiteral(offset)) return;
+      if (seenGl2.has(offset) || inComment(offset)) return;
       seenGl2.add(offset);
       review(offset, null, field, gl2Message(field));
     };
@@ -235,10 +235,10 @@ export function reportUpgradeReviews(text, { openingTokens, mentioned, inComment
         for (const arg of argumentRanges(text, text.indexOf('(', match.index))) scanGl2Object(...arg);
       }
       for (const match of text.matchAll(/(?<![$\w.])(edgeLabels|withEdgeLabels|edgeLabelMinZoom|particlesPerEdge|particleSpeed|nodeMeshes)(?=\s*\??\s*:(?!:))/g)) {
-        reportGl2Field(match.index, match[1]);
+        if (!inLiteral(match.index)) reportGl2Field(match.index, match[1]);
       }
       for (const match of text.matchAll(/\.\s*(edgeLabels|withEdgeLabels|edgeLabelMinZoom|particlesPerEdge|particleSpeed|nodeMeshes)(?![$\w])/g)) {
-        reportGl2Field(match.index + match[0].indexOf(match[1]), match[1]);
+        if (!inLiteral(match.index)) reportGl2Field(match.index + match[0].indexOf(match[1]), match[1]);
       }
     }
   }

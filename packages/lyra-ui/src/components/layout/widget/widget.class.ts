@@ -835,21 +835,19 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     if (changed.has('views') || changed.has('activeViewId')) {
       const focusedId = this.focusedViewIdBeforeUpdate;
       this.focusedViewIdBeforeUpdate = undefined;
-      const activeToggle = Array.from(
-        this.renderRoot.querySelectorAll<HTMLElement>('[part="view-toggle"]')
-      ).find((toggle) => toggle.dataset['viewId'] === this.activeViewId);
-      if (
-        focusedId &&
-        !this.views.some((view) => view.viewId === focusedId)
-      ) {
-        activeToggle?.focus();
-      }
-      // Focus inside a view pane that is now hidden, or on a toggle that no longer exists, would
-      // otherwise fall to the document -- outside the modal while fullscreen. The new active
-      // view's toggle takes it, else the first control left in the widget.
-      if (this.viewChangeHadFocus) {
-        this.viewChangeHadFocus = false;
-        restoreComposedFocus(this, true, activeToggle);
+      const focusedToggleRemoved = focusedId && !this.views.some((view) => view.viewId === focusedId);
+      if (focusedToggleRemoved || this.viewChangeHadFocus) {
+        const activeToggle = Array.from(
+          this.renderRoot.querySelectorAll<HTMLElement>('[part="view-toggle"]')
+        ).find((toggle) => toggle.dataset['viewId'] === this.activeViewId);
+        if (focusedToggleRemoved) activeToggle?.focus();
+        // Focus inside a view pane that is now hidden, or on a toggle that no longer exists, would
+        // otherwise fall to the document -- outside the modal while fullscreen. The new active
+        // view's toggle takes it, else the first control left in the widget.
+        if (this.viewChangeHadFocus) {
+          this.viewChangeHadFocus = false;
+          restoreComposedFocus(this, true, activeToggle);
+        }
       }
     }
   }

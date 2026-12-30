@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
-import { getListFormat } from '../../../internal/intl-cache.js';
+import { formatPlainList } from '../../../internal/intl-cache.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
@@ -480,9 +480,7 @@ export class ChartCanvasRenderer {
       model.datasetLabel(effective.datasets[index]!, index)
     );
     const label = this.text.accessibleName(
-      (seriesLabels.length
-        ? getListFormat(state.effectiveLocale, { type: 'conjunction' }).format(seriesLabels)
-        : '') || state.localize('chart')
+      formatPlainList(state.effectiveLocale, seriesLabels, { type: 'conjunction' }) || state.localize('chart')
     );
     const description = surface.chartDescription();
     const inputLimit = state.inputLimitMessage();

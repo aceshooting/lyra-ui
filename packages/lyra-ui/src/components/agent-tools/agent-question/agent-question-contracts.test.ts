@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-agent-question.js';
@@ -142,5 +143,58 @@ it('gives the focus to Decline when a question that arrived as submitted can be 
     el.status = 'pending';
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement?.getAttribute('data-action')).to.equal('decline');
+  }
+});
+
+it('keeps a key held since the previous question out of the next one', async () => {
+  const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q" message="Your name?" .schema=${schema}></lr-agent-question>`);
+  const form = el.shadowRoot!.querySelector('lr-tool-param-form')!;
+  await form.updateComplete;
+  const input = (): HTMLInputElement => form.shadowRoot!.querySelector<HTMLInputElement>('input.control')!;
+  await focusByKeyboard(input());
+  await sendKeys({ down: 'a' });
+  await sendKeys({ down: 'a' });
+  expect(input().value, 'a held key repeats').to.equal('aa');
+  el.message = 'The name of your team?';
+  await el.updateComplete;
+  await form.updateComplete;
+  const before = input().value;
+  await sendKeys({ down: 'a' });
+  expect(input().value).to.equal(before);
+  await sendKeys({ up: 'a' });
+  await sendKeys({ down: 'b' });
+  await sendKeys({ down: 'b' });
+  await sendKeys({ up: 'b' });
+  expect(input().value, 'a new press counts').to.equal(`${before}bb`);
+});
+
+it('lets a held Tab go on, into a replaced question and through it', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><input>
+    <lr-agent-question request-id="q" message="One?" .schema=${schema}></lr-agent-question><input></div>`);
+  const el = wrapper.querySelector('lr-agent-question')!;
+  const form = el.shadowRoot!.querySelector('lr-tool-param-form')!;
+  await form.updateComplete;
+  const place = (): string => `${wrapper.contains(document.activeElement) ? [...wrapper.children].indexOf(document.activeElement!) : 'page'}/${
+    el.shadowRoot!.activeElement?.getAttribute('data-action') ?? form.shadowRoot!.activeElement?.localName ?? ''}`;
+  const replace = async (message: string): Promise<void> => {
+    el.message = message;
+    await el.updateComplete;
+    await form.updateComplete;
+  };
+  await focusByKeyboard(wrapper.querySelector('input')!);
+  await replace('Two?');
+  try {
+    await sendKeys({ down: 'Tab' });
+    const entered = place();
+    expect(entered).to.match(/^1\//);
+    await sendKeys({ down: 'Tab' });
+    const next = place();
+    expect(next, 'a replacement before the focus came').to.not.equal(entered);
+    await replace('Three?');
+    const kept = place();
+    await sendKeys({ down: 'Tab' });
+    expect(place(), 'a replacement under the focus').to.not.equal(kept);
+  } finally {
+    await sendKeys({ up: 'Tab' });
   }
 });

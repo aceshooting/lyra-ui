@@ -36,7 +36,7 @@ const thoughtReply = (...blocks: string[][]): string => sse([
   { type: 'message_stop' },
 ]);
 
-const anthropic = (respond: (call: number) => Response, captured: Captured[] = [], opts: Partial<AnthropicConnectorOptions> = {}) =>
+const anthropic = (respond: (call: number) => Response | Promise<Response>, captured: Captured[] = [], opts: Partial<AnthropicConnectorOptions> = {}) =>
   createAnthropicConnector({ apiKey: 'sk-test', version: '2023-06-01', fetch: fakeFetch(respond, captured), ...opts });
 const shown = (events: (LiveStreamEvent | LiveWireEvent)[]): string[] =>
   events.flatMap(event => (event.type === 'reasoning-delta' || event.type === 'reasoning' ? [event.text] : []));
@@ -238,6 +238,181 @@ test('the browser transport asks the provider and stores none', async () => {
     assert.equal(records.length, 1);
     assert.equal(JSON.stringify(records).includes('Look it up'), false);
   }
+});
+
+test('the browser transport remembers a model that refused titles across turns until config reloads', async () => {
+  let currentKey = 'sk-org-a';
+  const captured: Captured[] = [];
+  const keys = { get: () => currentKey, set: () => undefined, remembered: () => false, forget: () => undefined };
+  const transport = browserTransport({
+    presets: ['anthropic'], anthropicVersion: '2023-06-01', keys, catalog: liveDashboardCatalog, reasoning: 'titles',
+    fetch: fakeFetch(call => {
+      const url = captured[call]?.url ?? '';
+      if (url.includes('/v1/models')) return jsonResponse({ data: [{ id: 'model-a', display_name: 'Model A' }] });
+      const hasTitles = header(captured, 'anthropic-beta', call)?.includes(TITLES_BETA) ?? false;
+      return hasTitles && currentKey === 'sk-org-a' ? jsonResponse({}, 400) : sseResponse(fixture('anthropic-text'));
+    }, captured),
+  });
+  const sendTurn = async () => {
+    const events: LiveWireEvent[] = [];
+    for await (const event of transport.send({ provider: 'anthropic', model: 'model-a', prompt: 'Hi', history: [] }, live())) events.push(event);
+    assert.equal(events.at(-1)?.type, 'done');
+  };
+  await sendTurn();
+  await sendTurn();
+  assert.deepEqual(captured.map((_, call) => header(captured, 'anthropic-beta', call)), [TITLES_BETA, undefined, undefined]);
+  // Switching to another org's key and reloading config tries titles again.
+  currentKey = 'sk-org-b';
+  await transport.config?.(live(), 'anthropic');
+  captured.length = 0;
+  await sendTurn();
+  assert.equal(header(captured, 'anthropic-beta', 0), TITLES_BETA);
+});
+
+test('Anthropic remembers a 65th model that refuses titles by evicting the oldest', async () => {
+  const captured: Captured[] = [];
+  const connector = anthropic(call => {
+    const hasTitles = header(captured, 'anthropic-beta', call)?.includes(TITLES_BETA) ?? false;
+    return hasTitles ? jsonResponse({}, 400) : sseResponse(fixture('anthropic-text'));
+  }, captured);
+  for (let i = 0; i < 64; i += 1) {
+    await collect(connector.stream(request({ model: `model-${i}`, reasoning: 'titles' }), live()));
+  }
+  captured.length = 0;
+  await collect(connector.stream(request({ model: 'model-64', reasoning: 'titles' }), live()));
+  await collect(connector.stream(request({ model: 'model-64', reasoning: 'titles' }), live()));
+  assert.deepEqual(captured.map((_, call) => header(captured, 'anthropic-beta', call)), [TITLES_BETA, undefined, undefined]);
+});
+
+test('Anthropic does not evict confirmed refusals or suppress parallel turns on an unrelated 400, and still remembers on plain transport failure', async () => {
+  const captured: Captured[] = [];
+  let releaseRetry!: () => void;
+  let retryPaused!: () => void;
+  const paused = new Promise<void>(resolve => { retryPaused = resolve; });
+  const resumeRetry = new Promise<void>(resolve => { releaseRetry = resolve; });
+  const connector = anthropic(async call => {
+    const body = sentBody(captured, call);
+    const model = String(body['model']);
+    const hasTitles = header(captured, 'anthropic-beta', call)?.includes(TITLES_BETA) ?? false;
+    if (model === 'unrelated-400') return jsonResponse({}, 400);
+    if (model === 'parallel-ok') {
+      if (hasTitles && call === 0) return jsonResponse({}, 400);
+      if (!hasTitles) {
+        retryPaused();
+        await resumeRetry;
+        return jsonResponse({}, 400);
+      }
+      return sseResponse(fixture('anthropic-text'));
+    }
+    if (model === 'shaky') {
+      if (hasTitles) return jsonResponse({}, 400);
+      if (call === 1) throw new TypeError('offline');
+      return sseResponse(fixture('anthropic-text'));
+    }
+    return hasTitles ? jsonResponse({}, 400) : sseResponse(fixture('anthropic-text'));
+  }, captured);
+
+  // Parallel call during an unrelated 400 retry still asks for titles.
+  const firstTurn = collect(connector.stream(request({ model: 'parallel-ok', reasoning: 'titles' }), live())).catch(error => error);
+  await paused;
+  await collect(connector.stream(request({ model: 'parallel-ok', reasoning: 'titles' }), live()));
+  releaseRetry();
+  const failed = await firstTurn;
+  assert.equal((failed as { status?: number })?.status, 400);
+  assert.equal(header(captured, 'anthropic-beta', 2), TITLES_BETA);
+
+  // Plain transport failure after a 400 still remembers so the next retry skips titles.
+  captured.length = 0;
+  await assert.rejects(() => collect(connector.stream(request({ model: 'shaky', reasoning: 'titles' }), live())));
+  await collect(connector.stream(request({ model: 'shaky', reasoning: 'titles' }), live()));
+  assert.deepEqual(captured.map((_, call) => header(captured, 'anthropic-beta', call)), [TITLES_BETA, undefined, undefined]);
+
+  // Filling the cache to 64 and hitting an unrelated 400 on a new model must not evict model-0.
+  const fullCaptured: Captured[] = [];
+  const full = anthropic(call => {
+    const model = String(sentBody(fullCaptured, call)['model']);
+    const hasTitles = header(fullCaptured, 'anthropic-beta', call)?.includes(TITLES_BETA) ?? false;
+    if (model === 'unrelated-65') return jsonResponse({}, 400);
+    return hasTitles ? jsonResponse({}, 400) : sseResponse(fixture('anthropic-text'));
+  }, fullCaptured);
+  for (let i = 0; i < 64; i += 1) {
+    await collect(full.stream(request({ model: `model-${i}`, reasoning: 'titles' }), live()));
+  }
+  fullCaptured.length = 0;
+  await assert.rejects(() => collect(full.stream(request({ model: 'unrelated-65', reasoning: 'titles' }), live())));
+  fullCaptured.length = 0;
+  await collect(full.stream(request({ model: 'model-0', reasoning: 'titles' }), live()));
+  assert.deepEqual(fullCaptured.map((_, call) => header(fullCaptured, 'anthropic-beta', call)), [undefined]);
+});
+
+test('two turns refused titles at the same time both answer, and the next one asks without titles', async () => {
+  const captured: Captured[] = [];
+  let bothAsked!: () => void;
+  const asked = new Promise<void>(resolve => { bothAsked = resolve; });
+  const connector = anthropic(async call => {
+    if (!header(captured, 'anthropic-beta', call)) return sseResponse(fixture('anthropic-text'));
+    if (call === 1) bothAsked();
+    await asked;
+    return jsonResponse({}, 400);
+  }, captured);
+  const turn = () => collect(connector.stream(request({ reasoning: 'titles' }), live()));
+  const replies = await Promise.all([turn(), turn()]);
+  for (const events of replies) assert.deepEqual(events.at(-1), { type: 'stop', reason: 'end' });
+  assert.deepEqual(await turn(), replies[0]);
+  assert.deepEqual(captured.map((_, call) => header(captured, 'anthropic-beta', call)), [TITLES_BETA, TITLES_BETA, undefined, undefined, undefined]);
+});
+
+test('Anthropic reasoning over the size limit ends the reply as a failure', async () => {
+  const connector = anthropic(() => sseResponse(thoughtReply(Array.from({ length: 5 }, () => 'a'.repeat(900_000)))));
+  const shownFirst: string[] = [];
+  const error = await failure(async () => {
+    for await (const event of connector.stream(request({ reasoning: 'summary' }), live())) if (event.type === 'reasoning-delta') shownFirst.push(event.text);
+  });
+  assert.equal(error.code, 'provider-stream');
+  assert.deepEqual(shownFirst.map(text => text.length), [900_000, 900_000, 900_000, 900_000]);
+});
+
+test('browser transport captures the refused-title slot alongside the key before async config reset', async () => {
+  let currentKey = 'sk-org-a';
+  const captured: Captured[] = [];
+  const keys = { get: () => currentKey, set: () => undefined, remembered: () => false, forget: () => undefined };
+  let releaseFirstFetch!: () => void;
+  let firstFetchStarted!: () => void;
+  const started = new Promise<void>(resolve => { firstFetchStarted = resolve; });
+  const resumeFirst = new Promise<void>(resolve => { releaseFirstFetch = resolve; });
+  const transport = browserTransport({
+    presets: ['anthropic'], anthropicVersion: '2023-06-01', keys, catalog: liveDashboardCatalog, reasoning: 'titles',
+    fetch: fakeFetch(async call => {
+      const url = captured[call]?.url ?? '';
+      if (url.includes('/v1/models')) return jsonResponse({ data: [{ id: 'model-a', display_name: 'Model A' }] });
+      const key = header(captured, 'x-api-key', call);
+      const hasTitles = header(captured, 'anthropic-beta', call)?.includes(TITLES_BETA) ?? false;
+      if (key === 'sk-org-a') {
+        if (hasTitles) {
+          firstFetchStarted();
+          await resumeFirst;
+          return jsonResponse({}, 400);
+        }
+        return sseResponse(fixture('anthropic-text'));
+      }
+      return sseResponse(fixture('anthropic-text'));
+    }, captured),
+  });
+  const sendTurn = async () => {
+    const events: LiveWireEvent[] = [];
+    for await (const event of transport.send({ provider: 'anthropic', model: 'model-a', prompt: 'Hi', history: [] }, live())) events.push(event);
+    return events;
+  };
+  const turnA = sendTurn();
+  await started;
+  // Switching keys and calling config() while turn A is in flight must not let turn A suppress titles for turn B.
+  currentKey = 'sk-org-b';
+  await transport.config?.(live(), 'anthropic');
+  releaseFirstFetch();
+  await turnA;
+  captured.length = 0;
+  await sendTurn();
+  assert.equal(header(captured, 'anthropic-beta', 0), TITLES_BETA);
 });
 
 test('the server transport drops a reasoning event without text', async () => {

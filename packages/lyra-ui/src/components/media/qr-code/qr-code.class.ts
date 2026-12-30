@@ -85,6 +85,10 @@ type QrCodeState =
   | { kind: 'ready'; modules: QrModules; image?: HTMLImageElement }
   | { kind: 'error'; key: 'qrCodeMissingLibrary' | 'qrCodeGenerationFailed' };
 
+/** One object each, so that entering the same state twice draws once. */
+const EMPTY: QrCodeState = { kind: 'empty' };
+const LOADING: QrCodeState = { kind: 'loading' };
+
 /**
  * Clones the bounded bit matrix consumed by paint. No peer-owned object or getter survives this
  * boundary, so later mutation cannot alter redraws and malformed/hostile shapes fail inside the
@@ -320,7 +324,7 @@ export class LyraQrCode extends LyraElement {
     return this.renderRoot?.querySelector('canvas') as HTMLCanvasElement;
   }
 
-  @state() private loadState: QrCodeState = { kind: 'empty' };
+  @state() private loadState: QrCodeState = EMPTY;
   private readonly announcements = new AnnouncementSinkController(this);
   private pendingLoadingAnnouncement = false;
   private readonly accessibilityInternals?: ElementInternals;
@@ -364,7 +368,7 @@ export class LyraQrCode extends LyraElement {
     // `value` is synchronously observable on both server and client. Initialize the matching
     // honest pending state before Lit's first lifecycle pass so hydration never has to replace an
     // empty branch from inside `willUpdate()`.
-    if (this.value && this.loadState.kind === 'empty') this.transitionTo({ kind: 'loading' });
+    if (this.value && this.loadState.kind === 'empty') this.transitionTo(LOADING);
     else this.setAttribute('aria-busy', this.loadState.kind === 'loading' ? 'true' : 'false');
     super.connectedCallback();
     if (this.detached.cancel()) return;
@@ -460,7 +464,7 @@ export class LyraQrCode extends LyraElement {
       this.clearEmbeddedImage();
     }
     if (changed.has('value') || changed.has('errorCorrection') || changed.has('image')) {
-      this.transitionTo(this.value ? { kind: 'loading' } : { kind: 'empty' });
+      this.transitionTo(this.value ? LOADING : EMPTY);
     }
   }
 
@@ -475,13 +479,13 @@ export class LyraQrCode extends LyraElement {
     const generation = ++this.generation;
     if (!this.value) {
       this.clearEmbeddedImage();
-      this.transitionTo({ kind: 'empty' });
+      this.transitionTo(EMPTY);
       return;
     }
     // Only a code with a value can load or fail; mount both regions before any announcement.
     this.announcements.current('assertive');
     this.announcements.current('polite');
-    this.transitionTo({ kind: 'loading' });
+    this.transitionTo(LOADING);
     const { value, errorCorrection, image: embedded } = this;
     // A changed input is encoded by its own update.
     const isCurrent = (): boolean => generation === this.generation && this.isConnected &&

@@ -1406,7 +1406,11 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       popover.anchor = anchor;
       popover.toggleAttribute('data-anchored', true);
       this.accentAnchor.observe(this, anchor, '', () => popover.anchor, (removed) => {
-        if (removed) void popover.hide();
+        if (!removed) return;
+        // A disabled popover closes without a veto: nothing is left to open beside.
+        const { disabled } = popover;
+        popover.disabled = true;
+        popover.disabled = disabled;
       });
       if (!this.hasAttribute('data-accent-only')) {
         const { display, visibility } = getComputedStyle(this);

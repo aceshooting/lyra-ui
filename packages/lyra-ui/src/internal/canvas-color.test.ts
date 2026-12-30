@@ -148,6 +148,27 @@ it('disambiguates true transparent colors from IACVT custom properties without f
   }
 });
 
+for (const typedStyles of [true, false]) {
+  it(`stops a canvas color fallback chain at a defined empty custom property, ${typedStyles ? 'with' : 'without'} computedStyleMap()`, () => {
+    const { scope, dispose } = countingScope();
+    // An engine without typed styles is asked for the names in its computed style instead.
+    if (!typedStyles) Object.defineProperty(scope, 'computedStyleMap', { configurable: true, value: undefined });
+    try {
+      scope.style.setProperty('--backup', '#f00');
+      const resolve = () => resolveCanvasColor(scope, 'var(--primary, var(--backup))', '#123456');
+      expect(resolve()).to.equal('rgb(255, 0, 0)');
+      scope.style.setProperty('--primary', 'var(--missing,)');
+      expect(resolve()).to.equal('#123456');
+      scope.style.setProperty('--primary', 'var(--missing)');
+      expect(resolve()).to.equal('rgb(255, 0, 0)');
+      scope.style.setProperty('--primary', 'transparent');
+      expect(resolve()).to.equal('rgba(0, 0, 0, 0)');
+    } finally {
+      dispose();
+    }
+  });
+}
+
 it('resolves a token color to its authored value while forced colors are active', async function () {
   await setForcedColors('active');
   const scope = document.createElement('div');

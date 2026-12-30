@@ -130,10 +130,8 @@ export function objectKeyOffsets(text, start, end) {
   if (text[from] !== '{') return [];
   return argumentRanges(text, from).flatMap(([first, last]) => {
     const [keyStart, keyEnd] = trimmed(text, first, last);
-    const match = /^(?:async\s+)?(['"]?)([\w$-]+)\1\s*(?:[:(,]|$)/.exec(text.slice(keyStart, keyEnd));
-    if (!match) return [];
-    const offset = keyStart + match[0].indexOf(match[2]);
-    return [{ key: match[2], offset }];
+    const match = /^(?:async\s+)?(['"]?)([\w$-]+)\1\s*(?:[:(,]|$)/d.exec(text.slice(keyStart, keyEnd));
+    return match ? [{ key: match[2], offset: keyStart + match.indices[2][0] }] : [];
   });
 }
 

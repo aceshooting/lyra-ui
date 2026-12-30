@@ -48,7 +48,7 @@ import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owne
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { DocxTextBridge } from './docx-lazy-bridge.js';
-import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -277,6 +277,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   @state() private fetchState: FetchState = { kind: 'idle' };
   @state() private resolvedHighlightActions: LyraHighlight[] = [];
+  private highlightTotal = 0;
   private readonly lazyParts = new LazyPartFailures(this, () => this.sourceHost.announcements, () => this.localize('agentQuestionFormLoadFailed'),
     () => this.fetchState.kind !== 'idle' && this.fetchState.kind !== 'error');
   /** Orders everything that moves the document. One that waits for its replacement is not moved any more. */
@@ -292,7 +293,10 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     localize: (key, fallback, values) => this.localize(key, fallback, values),
     emitSearchChange: (detail) => this.emit('lr-search-change', detail),
     emitHighlightActivate: (highlightId) => this.emit('lr-highlight-activate', { highlightId }),
-    setResolvedHighlightActions: (highlights) => { this.resolvedHighlightActions = highlights; },
+    setResolvedHighlightActions: (highlights, total = 0) => {
+      this.highlightTotal = total;
+      this.resolvedHighlightActions = highlights;
+    },
     getResolvedHighlightActions: () => this.resolvedHighlightActions,
   }, this.lazyParts, this.navigation);
 
@@ -381,16 +385,13 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.sourceHost.adopted(); // a move into another document reloads there
   }
 
+  protected override anchorSource(): unknown { return this.data ?? this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
     const sourceChanged = changed.has('data') || (this.data == null && changed.has('src'));
     this.takeInAnchor();
-    // Replacing or clearing a document retires navigation aimed at it. This runs before the
-    // inherited hook applies a declarative anchor assigned in the same update, which must survive.
-    if (sourceChanged) {
-      const previousData = changed.has('data') ? changed.get('data') as Blob | ArrayBuffer | null | undefined : this.data;
-      const previousSrc = changed.has('src') ? changed.get('src') as string | undefined : this.src;
-      if (previousData != null || previousSrc) this.cancelFormerAnchor();
-    }
+    // Not left to the inherited hook: it also takes back the assignment that is read next.
+    this.cancelFormerAnchor();
     const assigned = this.assignedAnchor;
     this.assignedAnchor = undefined;
     if (assigned?.withdrawn) {
@@ -743,7 +744,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
         style=${styleMap(maxHeight ? { '--lr-docx-viewer-max-height': maxHeight } : {})}
       >
         ${this.lazyParts.render()}<div part="body">${this.renderBody()}${this.textRuntime.renderHighlightActions()}</div>
-        ${this.fetchState.kind === 'loaded' ? renderPaintedHighlightLimit(this, this.resolvedHighlightActions.length, 'text-quote') : nothing}${this.renderAnchorLiveRegion()}
+        ${this.fetchState.kind === 'loaded' ? renderHighlightLimit(this, this.resolvedHighlightActions.length, this.highlightTotal) : nothing}${this.renderAnchorLiveRegion()}
       </div>
     `;
   }

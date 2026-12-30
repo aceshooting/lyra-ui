@@ -99,6 +99,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   let data: GraphEngineData | undefined;
   let positions: Float32Array = new Float32Array();
   let pins: Uint8Array = new Uint8Array();
+  let unpinned = 0;
   let style: Lyra3dStyle = DEFAULT_LYRA_3D_STYLE;
   let camera = DEFAULT_ORBIT_CAMERA;
   let state: Lyra3dState = { selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 };
@@ -192,7 +193,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     roots: readonly Object3D[], composite: typeof spatialComposite, candidatePins = pins,
     candidateOwners: readonly { allocationBuffers(): readonly ArrayBufferLike[] }[] = []) => {
     if (!(next.spatialAppearance && graphSpatialNodeMeshData(next.spatialAppearance)) && !data?.spatialAppearance?.nodeMeshes) return;
-    const previousOwners = [...(spatialNodes ? [spatialNodes] : []), ...(spatialEdges ? [spatialEdges] : []), ...(decorations ? [decorations] : [])];
+    const previousOwners = [...(ordinary ? [ordinary] : []), ...(spatialNodes ? [spatialNodes] : []), ...(spatialEdges ? [spatialEdges] : []), ...(decorations ? [decorations] : [])];
     const previous = presentationStorage([current.scene, current.pickScene], spatialComposite, data, positions, pins, previousOwners);
     const candidate = presentationStorage(roots, composite, next, coordinates, candidatePins, candidateOwners);
     const unique = new Set([...previous.buffers, ...candidate.buffers]);
@@ -225,7 +226,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     ordinary?.paint(viewport.style, state, rows);
     viewport.invalidate();
   };
-  const transforms = (stateRows?: VisualStateRows) => {
+  const transforms = (stateRows?: VisualStateRows, movedNode?: number) => {
     if (!viewport || !data || (!spatialNodes && meshes.length === 0)) return;
     if (spatialNodes && spatialEdges) {
       // Geometry, style and visual state have independent invalidations. Camera-only frames
@@ -248,7 +249,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       lastSpatialRevision = positionRevision; lastTransformStyle = viewport.style; lastTransformState = state;
       spatialComposite?.update(viewport); return;
     }
-    ordinary?.updateTransforms(viewport, positions, positionRevision);
+    ordinary?.updateTransforms(viewport, positions, positionRevision, movedNode);
   };
   const preparePresentation = (current: Lyra3dViewport, next: GraphEngineData, coordinates: Float32Array, isCurrent: () => boolean, candidatePins = pins) => {
     refuseNestedPresentation();
@@ -391,7 +392,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   };
   const start = () => {
     stop(); epoch = 0; layoutSettled = false;
-    if (!viewport || !data || disposed || !pins.some((pin) => pin === 0)) return;
+    if (!viewport || !data || disposed || unpinned === 0) return;
     if (viewport.lost) { resumeLayoutOnRestore = true; return; }
     const active = generation;
     const current = viewport, nodeCount = data.nodeCount;
@@ -449,12 +450,14 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     }
     for (let i = 0; i < copy.indices.length; i += 1) {
       const index = copy.indices[i]!;
+      unpinned += pins[index]! - copy.pinned[i]!;
       positions.set(copy.positions.subarray(i * 3, i * 3 + 3), index * 3); pins[index] = copy.pinned[i]!;
     }
     epoch += 1; positionRevision += 1;
+    const movedNode = !task && unpinned === 0 && copy.indices.length === 1 ? copy.indices[0] : undefined;
     if (task) { layoutSettled = false; task.update({ type: 'pins', update: copy }); }
-    else if (pins.some((pin) => pin === 0)) start();
-    transforms(); viewport?.invalidate();
+    else if (unpinned) start();
+    transforms(undefined, movedNode); viewport?.invalidate();
   };
   type NodePress = { id: number; item: number; x: number; y: number; scaleX: number; scaleY: number; position: { x: number; y: number; z: number }; pinned: number; moved: boolean };
   const attachDrag = (current: Lyra3dViewport, replaced?: NodePress) => {
@@ -671,7 +674,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
         const previousDetach = detach, previousTask = task;
         detach = undefined; cancelDrag = undefined; task = undefined; generation++;
         prepared.owner.published = true;
-        revision = nextRevision; data = nextData; positions = nextPositions; pins = nextPins; positionRevision++;
+        revision = nextRevision; data = nextData; positions = nextPositions; pins = nextPins; unpinned = layout.unpinned; positionRevision++;
         let failed = false, press: NodePress | undefined;
         try {
           // New ownership is reachable by dispose before any retired-owner callback runs.
@@ -688,7 +691,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       revision = nextRevision;
       data = nextData;
       positionRevision += 1;
-      positions = nextPositions; pins = nextPins;
+      positions = nextPositions; pins = nextPins; unpinned = layout.unpinned;
     },
     setStyle(next) {
       if (disposed) return;

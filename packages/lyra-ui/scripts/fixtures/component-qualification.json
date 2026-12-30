@@ -67,6 +67,7 @@
     "On 2026-12-08 the maintainer approved the media-pan-zoom--slotted-content light, dark and RTL captures. The zoom controls take token padding instead of the reverted native padding, so the minus and plus buttons are 2px narrower; the candidate and diff images showed no other change. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light 417484c8c3042546fcafdcdc5772fb94e5f8edc497c017a6eac9de82646a4545; dark 9daa520e93caf4b3be1f4c3b92011536b52d8d62c20492b529357f73c3e810ce; RTL 3bb5e2229e78b9cc24f2586ba43c8720a72cf6674285f25344c6ed88c01a9b2e. No other retained baseline or evidence-only capture was approved.",
     "Review on 2026-12-08 under maintainer authorization covered ONLY the three overlay-popover--default light/dark/RTL captures. The popover arrow now points upward toward the trigger instead of inward into the popover panel; the candidate, baseline and diff images showed no other change (0.005-0.007% of pixels). The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light c5556f65ebe7fc22189842e8c4d5a99aa602309f8d69789ce2d23bc8a0bb6e0e; dark 142e8a4f99ee7ecbbd26b2fde33529d482998c92eb7483619e92196e4f3db2d6; RTL 5e405cc45891d907a1ecd8c8090c410dc9a18e6041d74cc85811def7571249c1. No other retained baseline or evidence-only capture was approved.",
     "Review on 2026-12-08 under maintainer authorization covered ONLY these 13 captures across 5 stories, which no longer matched their retained baselines: archiveviewer--default RTL, card--outlined light/dark/RTL, dialog--open-initially light/dark/RTL, disclosure-accordion--default light/dark/RTL, and jsonviewer--default light/dark/RTL. Every candidate image was visually inspected. The changes are intended: archive viewer aligns filenames to RTL inline-start beside their icons; Storybook Tailwind v4 no longer leaks :root --spacing: 0.25rem into card, dialog, and accordion padding; dialogs suppress the programmatic browser-default panel focus outline; and JSON viewer aligns disclosure chevrons to the first text line with compact leaf rows. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: archiveviewer--default/rtl.png d28bc14e0de6709e29ce95a9222c9ac322b847347d2ebfe421243173235523ab; card--outlined/dark.png 0cef1ac21bf236ed5c6915995c9de4687e1efc5b56822eb070bde792a1db9e58; card--outlined/light.png a0dddd3e433414e96ddd5160ee53d43b3f7db5c304114cc0d9d7a49b3103e818; card--outlined/rtl.png 3f4fd899d1547883f195f7ecafc8341783a5e570c5bedfb7417b5e50bac38235; dialog--open-initially/dark.png 23c770d591faae0cf4cdfc495fb1ca66f624d1fe10b63aae5a19d08bd5f88d58; dialog--open-initially/light.png b6af4fe9f55324248f966726b8ee315414f77e6c8e54c031dba53d188cb898d2; dialog--open-initially/rtl.png 22103627e1b57b636bb2c517decb6af40660423f02f882526d6d9720be051570; disclosure-accordion--default/dark.png ab7661b04c781274e4db6972d4d2259b8a7e29a3d37111b79b4d296e0c03deef; disclosure-accordion--default/light.png f2c3ec6145eb5d063503d870ae75c9b4451bc55bd6e25850b8caf701de260500; disclosure-accordion--default/rtl.png 090f700ac28603e89ea5cdabd77a628cb2b83c68a392ad11dd17217504db2642; jsonviewer--default/dark.png 799fb19195f87c8031a11bcebcdaa093dcddd3e0b655b4298e5556d7762f4fdc; jsonviewer--default/light.png 76a7a47e894bb6a09e2069a55c83baa219d3b4cf1556f965fb312e0b6ffe94cd; jsonviewer--default/rtl.png bb61bcdb92e7586cb9613e4a317d7588df7ec2e192967d5b3fa1f8df7b221295. No other retained baseline or evidence-only capture was approved.",
+    "Human review on 2026-12-30 by aceshooting (explicit approval: \"arrows ok\") covered ONLY the three neighbor-list--default light/dark/RTL captures. The direction arrows are now drawn icons instead of text characters (0.016-0.017% of pixels); nothing else changed. The promoted files are the unmodified CI candidates (Linux Playwright). Approved SHA-256: light 37272aef9af38c741b0e4d8298331de7d8d71afe2c2c32d3eec1ce552103b063; dark 79b17c119fe3d737877bbc67027d1675333e49a207eba900e5dc48c343aeb525; RTL 53f738026a404f2d0ecfa7a848b9760a4c54d9b6565adf2a03d9c7f76a5b36bf. No other retained baseline or evidence-only capture was approved.",
     "No assistive technology pairing has been manually verified.",
     "Firefox and WebKit run a per-commit contract subset; their complete suites are weekly/manual.",
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
@@ -1153,8 +1154,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/agent-question/agent-question.test.ts",
-              "test": "moves focus from the ${response} button to the submitted message and then to the next control",
+              "file": "src/components/agent-tools/agent-question/agent-question-contracts.test.ts",
+              "test": "keeps a key held since the previous question out of the next one",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -6139,6 +6140,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -7366,6 +7368,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -8500,6 +8503,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -11387,6 +11391,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -11876,6 +11881,7 @@
           "src/components/conversation/chat-composer/chat-composer-chips-tray.test.ts",
           "src/components/conversation/chat-composer/chat-composer-inline-alignment.test.ts",
           "src/components/conversation/chat-composer/chat-composer-interaction.test.ts",
+          "src/components/conversation/chat-composer/chat-composer-late-popup.test.ts",
           "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
           "src/components/conversation/chat-composer/chat-composer-resize-boundary.test.ts",
           "src/components/conversation/chat-composer/chat-composer-toolbar-collapse.test.ts",
@@ -12705,7 +12711,8 @@
           "src/components/forms/checkbox-group/checkbox-group-late-definition.test.ts",
           "src/components/forms/checkbox-group/checkbox-group-pending-value.test.ts",
           "src/components/forms/checkbox-group/checkbox-group-selection-cost.test.ts",
-          "src/components/forms/checkbox-group/checkbox-group.test.ts"
+          "src/components/forms/checkbox-group/checkbox-group.test.ts",
+          "src/components/forms/checkbox-group/moved-option-wrapper.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -15477,7 +15484,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 161,
+              "line": 160,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19795,7 +19802,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid-cells.ts",
-              "line": 309,
+              "line": 311,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22710,7 +22717,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 520,
+              "line": 529,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23979,6 +23986,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -25469,7 +25477,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 470,
+              "line": 466,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29299,8 +29307,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/flame-graph/flame-graph.test.ts",
-              "test": "supports keyboard tree navigation, RTL arrow reversal, Escape reset, and live announcements",
+              "file": "src/components/data/flame-graph/flame-graph-outlines.test.ts",
+              "test": "moves the outlines without painting the frames again (${mode}, ${dir}, query \"${query}\")",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -29310,8 +29318,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/flame-graph/flame-graph.test.ts",
-              "test": "supports keyboard tree navigation, RTL arrow reversal, Escape reset, and live announcements",
+              "file": "src/components/data/flame-graph/flame-graph-outlines.test.ts",
+              "line": 71,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -29427,6 +29435,7 @@
         "tests": [
           "src/components/data/flame-graph/flame-graph-boundaries.test.ts",
           "src/components/data/flame-graph/flame-graph-model.test.ts",
+          "src/components/data/flame-graph/flame-graph-outlines.test.ts",
           "src/components/data/flame-graph/flame-graph-qualification.test.ts",
           "src/components/data/flame-graph/flame-graph.test.ts"
         ],
@@ -33687,6 +33696,7 @@
           "src/components/data/heatmap/heatmap-selection-ownership.test.ts",
           "src/components/data/heatmap/heatmap-selection.test.ts",
           "src/components/data/heatmap/heatmap-signed-data-domain.test.ts",
+          "src/components/data/heatmap/heatmap-single-selection-paint.test.ts",
           "src/components/data/heatmap/heatmap-source-view-boundaries.test.ts",
           "src/components/data/heatmap/heatmap-tooltip-anchor.test.ts",
           "src/components/data/heatmap/heatmap-value-formatter.test.ts",
@@ -34483,6 +34493,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -34876,6 +34887,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -39594,6 +39606,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -40135,6 +40148,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -41289,6 +41303,7 @@
           "src/components/media/map/map-hit-admission-boundaries.property.test.ts",
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
+          "src/components/media/map/map-hover-readout-load.test.ts",
           "src/components/media/map/map-hover-readout.test.ts",
           "src/components/media/map/map-idle-runtimes.test.ts",
           "src/components/media/map/map-image-export-controller.test.ts",
@@ -41713,6 +41728,7 @@
           "src/components/media/map/map-hit-admission-boundaries.property.test.ts",
           "src/components/media/map/map-hit-test.test.ts",
           "src/components/media/map/map-hostile-input-boundaries.test.ts",
+          "src/components/media/map/map-hover-readout-load.test.ts",
           "src/components/media/map/map-hover-readout.test.ts",
           "src/components/media/map/map-idle-runtimes.test.ts",
           "src/components/media/map/map-image-export-controller.test.ts",
@@ -43462,8 +43478,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/mention-popover/mention-popover.test.ts",
-              "test": "mirrors option icon/label ordering under dir=\"rtl\" through logical flex flow, not DOM reordering",
+              "file": "src/components/utility/mention-popover/mention-popover-typing.test.ts",
+              "line": 13,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -43548,7 +43564,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1074,
+              "line": 1078,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43595,6 +43611,7 @@
           "src/components/utility/mention-popover/mention-popover-scale.test.ts",
           "src/components/utility/mention-popover/mention-popover-surface-anchor.test.ts",
           "src/components/utility/mention-popover/mention-popover-top-layer.test.ts",
+          "src/components/utility/mention-popover/mention-popover-typing.test.ts",
           "src/components/utility/mention-popover/mention-popover.test.ts",
           "src/components/utility/mention-popover/mention-trigger-completion.test.ts",
           "src/components/utility/mention-popover/mention-trigger-lifecycle.test.ts",
@@ -47148,7 +47165,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1054,
+              "line": 1047,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47544,7 +47561,7 @@
         },
         "visual": {
           "applicability": "applicable",
-          "status": "pending-human-review",
+          "status": "complete",
           "stories": [
             "neighbor-list--default"
           ],
@@ -47557,11 +47574,32 @@
             {
               "file": "visual-baselines/manifest.json",
               "kind": "automated screenshot enrollment"
+            },
+            {
+              "file": "visual-baselines/neighbor-list--default/light.png",
+              "kind": "human-reviewed capture",
+              "sha256": "37272aef9af38c741b0e4d8298331de7d8d71afe2c2c32d3eec1ce552103b063",
+              "reviewer": "aceshooting",
+              "reviewedAt": "2026-12-30"
+            },
+            {
+              "file": "visual-baselines/neighbor-list--default/dark.png",
+              "kind": "human-reviewed capture",
+              "sha256": "79b17c119fe3d737877bbc67027d1675333e49a207eba900e5dc48c343aeb525",
+              "reviewer": "aceshooting",
+              "reviewedAt": "2026-12-30"
+            },
+            {
+              "file": "visual-baselines/neighbor-list--default/rtl.png",
+              "kind": "human-reviewed capture",
+              "sha256": "53f738026a404f2d0ecfa7a848b9760a4c54d9b6565adf2a03d9c7f76a5b36bf",
+              "reviewer": "aceshooting",
+              "reviewedAt": "2026-12-30"
             }
           ],
-          "reviewer": null,
-          "reviewedAt": null,
-          "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
+          "reviewer": "aceshooting",
+          "reviewedAt": "2026-12-30",
+          "limitation": "Human review covers the listed retained capture bytes."
         },
         "peerFailure": {
           "applicability": "not-applicable",
@@ -47596,7 +47634,7 @@
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
-        "Automated captures are enrolled, but complete human visual approval is not recorded.",
+        "Human review covers the listed retained capture bytes.",
         "The component declares no optional peer dependencies.",
         "No optional-peer or remote-content trust boundary was detected in the component directory.",
         "No forced-colors visual capture is enrolled for this tag.",
@@ -49055,7 +49093,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 161,
+              "line": 160,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52011,6 +52049,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -52209,7 +52248,7 @@
           "evidence": [
             {
               "file": "src/components/data/pivot-table/pivot-table.class.ts",
-              "line": 676,
+              "line": 677,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52653,6 +52692,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -54190,6 +54230,12 @@
               "test": "keeps the composed source picker inspectable and accessible while readonly",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/prompt-input/prompt-input-toolbar-overflow.test.ts",
+              "test": "folds the forwarded toolbar controls and brings them back (${dir})",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -54210,8 +54256,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/prompt-input/prompt-input.test.ts",
-              "test": "centers the source disclosure content within its retained touch-target floor in RTL",
+              "file": "src/components/conversation/prompt-input/prompt-input-toolbar-overflow.test.ts",
+              "line": 41,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -54286,7 +54332,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 839,
+              "line": 860,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54333,6 +54379,7 @@
           "src/components/conversation/prompt-input/prompt-input-register.test.ts",
           "src/components/conversation/prompt-input/prompt-input-registration.test.ts",
           "src/components/conversation/prompt-input/prompt-input-status-submit.test.ts",
+          "src/components/conversation/prompt-input/prompt-input-toolbar-overflow.test.ts",
           "src/components/conversation/prompt-input/prompt-input-toolbar-placement.test.ts",
           "src/components/conversation/prompt-input/prompt-input.test.ts"
         ],
@@ -55254,7 +55301,7 @@
           "evidence": [
             {
               "file": "src/components/media/qr-code/qr-code.class.ts",
-              "line": 487,
+              "line": 491,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55687,6 +55734,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -61071,6 +61119,7 @@
           "src/components/charts/chart/lite-chart-scatter-features.test.ts",
           "src/components/charts/chart/lite-chart-semantics-geometry.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
+          "src/components/charts/chart/lite-chart-series-name.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.property.test.ts",
           "src/components/charts/chart/lite-chart-stream-buffer.test.ts",
           "src/components/charts/chart/lite-chart-stream-cost.test.ts",
@@ -63817,7 +63866,7 @@
           "evidence": [
             {
               "file": "src/components/forms/slider/slider.class.ts",
-              "line": 905,
+              "line": 906,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68317,7 +68366,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 278,
+              "line": 291,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68370,6 +68419,7 @@
           "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-edge-cases.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+          "src/components/layout/tab-group/tab-group-panel-content.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
@@ -68612,7 +68662,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 278,
+              "line": 291,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68665,6 +68715,7 @@
           "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-edge-cases.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+          "src/components/layout/tab-group/tab-group-panel-content.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
@@ -68830,7 +68881,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 278,
+              "line": 291,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68883,6 +68934,7 @@
           "src/components/layout/tab-group/tab-group-no-panels.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-edge-cases.test.ts",
           "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
+          "src/components/layout/tab-group/tab-group-panel-content.test.ts",
           "src/components/layout/tab-group/tab-group-part-aliases.test.ts",
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
@@ -76466,6 +76518,7 @@
           "src/components/forms/transfer-list/transfer-list-boundaries.test.ts",
           "src/components/forms/transfer-list/transfer-list-interactions.test.ts",
           "src/components/forms/transfer-list/transfer-list-qualification.test.ts",
+          "src/components/forms/transfer-list/transfer-list-work.test.ts",
           "src/components/forms/transfer-list/transfer-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -77505,6 +77558,7 @@
           "src/components/forms/tree-select/tree-select-interactions.test.ts",
           "src/components/forms/tree-select/tree-select-model.property.test.ts",
           "src/components/forms/tree-select/tree-select-qualification.test.ts",
+          "src/components/forms/tree-select/tree-select-work.test.ts",
           "src/components/forms/tree-select/tree-select.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -78659,7 +78713,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist.class.ts",
-              "line": 581,
+              "line": 582,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

@@ -200,14 +200,14 @@ describe('generated view repeat', () => {
     }
   });
 
-  it('says nothing about a list that is not shown, and gives its room to the lists that are', async () => {
+  it('reports a cut hidden list via lr-gen-warning without a visible limit note, and gives its room to the lists that are shown', async () => {
     const data = (open: boolean) => ({ open, hosts: Array.from({ length: 30 }, (_, index) => ({ name: `h${index}`, load: 1 })) });
     const repeated = (id: string, extra: Partial<LyraGenNode> = {}): LyraGenNode => ({ id, type: 'stack', repeat: { items: '/hosts', key: '/name' }, children: [{ id: `${id}-host`, type: 'total', props: { value: 0 } }], ...extra });
     const open = { source: 'live', pointer: '/open', op: 'equals', value: true } as const;
     const rows = (element: LyraGenViewElement, id: string): Element[] => [...element.shadowRoot!.querySelectorAll(`[data-gen-id^="${id}-host@"]`)];
-    for (const [name, first] of [
-      ['a hidden list', repeated('first', { visible: open })],
-      ['a list in a hidden part', { id: 'part', type: 'stack', visible: open, children: [repeated('first')] }],
+    for (const [name, first, expectedPath] of [
+      ['a hidden list', repeated('first', { visible: open }), '/root/children/0/repeat'],
+      ['a list in a hidden part', { id: 'part', type: 'stack', visible: open, children: [repeated('first')] }, '/root/children/0/children/0/repeat'],
     ] as const) {
       const warnings: string[] = [];
       const view = { ...listDocument, root: { ...listDocument.root, children: [first, repeated('second')] } };
@@ -217,7 +217,7 @@ describe('generated view repeat', () => {
         @lr-gen-warning=${(event: CustomEvent<LyraGenWarningDetail>) => warnings.push(...event.detail.diagnostics.map(item => item.path))}></lr-gen-view>`);
       await waitUntil(() => element.status === 'ready');
       expect([rows(element, 'first').length, rows(element, 'second').length], name).to.deep.equal([6, 30]);
-      expect([limitText(element), warnings.length], name).to.deep.equal([undefined, 0]);
+      expect([limitText(element), warnings], name).to.deep.equal([undefined, [expectedPath]]);
       const kept = rows(element, 'first')[0];
       element.liveData = data(true);
       await waitUntil(() => limitText(element) === 'Only the first 6 items are shown.', name);

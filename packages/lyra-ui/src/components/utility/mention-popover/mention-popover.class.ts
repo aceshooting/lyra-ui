@@ -1,5 +1,5 @@
 import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
-import { mentionBindings } from './mention-binding.js';
+import { mentionBindings, ownedMentionPopovers } from '../../../internal/mention-binding.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { getOwnDataDescriptor, readOwnArrayLength } from '../../../internal/data-descriptors.js';
@@ -15,12 +15,12 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, type LyraEmitArgs, type LyraEmittedEvent } from '../../../internal/lyra-element.js';
 import {
-  deferredPlaceReady as place,
+  deferredPlaceSession as place,
   syncTopLayerRelease,
   topLayerPlacement,
-  type DeferredOperationHandle,
+  type DeferredPlacementSession,
 } from '../../../internal/anchored-overlay-runtime.js';
 import type { VirtualAnchor } from '../../../internal/positioner-geometry.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -473,7 +473,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private listboxHideSettle?: { cancel(): void };
 
   private readonly _listId = nextId('mention-popover-listbox');
-  private cleanup?: DeferredOperationHandle;
+  private cleanup?: DeferredPlacementSession;
   private _isFirstUpdate = true;
   // Set by commit() immediately before it flips `open` false, so updated()'s
   // open-transition handling below (which otherwise fires lr-mention-close
@@ -603,8 +603,12 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
         }
         this._silentClose = false;
       }
-    } else if (this.open && (changed.has('anchor') || changed.has('query') || changed.has('topLayer'))) {
+    } else if (this.open && (changed.has('anchor') || changed.has('topLayer'))) {
       this.reposition();
+    } else if (this.open && changed.has('query')) {
+      // Typing moves the caret, not the anchor: the running placement only measures again.
+      if (this.cleanup?.isActive()) this.cleanup.update();
+      else this.reposition();
     }
     // Keyed separately from the open/anchor/query branch above: a plain
     // ArrowDown/ArrowUp only ever changes activeIndex (see handleKeyDown), so
@@ -1195,6 +1199,16 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     return `${this._listId}-opt-${index}`;
   }
 
+  protected override emit<K extends keyof LyraMentionPopoverEventMap>(
+    name: K,
+    ...args: LyraEmitArgs<LyraMentionPopoverEventMap, K>
+  ): LyraEmittedEvent<LyraMentionPopoverEventMap, K> {
+    if (!ownedMentionPopovers.has(this)) return super.emit(name, ...args);
+    const event = new CustomEvent(name, { detail: args[0] ?? null, bubbles: true });
+    this.dispatchEvent(event);
+    return event as LyraEmittedEvent<LyraMentionPopoverEventMap, K>;
+  }
+
   private commit(item: Readonly<LyraMentionItem>): void {
     if (item.disabled || !this.open || !this.isConnected) return;
     const index = this.itemPositions.get(item)!; // committed rows are snapshots normalizeItems() indexed
@@ -1276,25 +1290,22 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
 
   /** Resolves what to actually hand `place()` -- a caret-precise virtual
    *  anchor backed by `contextElement: anchor` for a measurable text control or
-   *  text surface's `caretRect()`, or `anchor` itself otherwise. Re-measuring
+   *  text surface's `caretRect()`, with the box of `anchor` otherwise. Re-measuring
    *  live keeps scroll tracking, `referenceHidden`, and top-layer ancestry
-   *  bound to the real control without appending detached nodes to `document.body`. */
-  private resolveAnchorElement(): Element | VirtualAnchor | null {
+   *  bound to the real control. */
+  private resolveAnchorElement(): VirtualAnchor | null {
     const anchor = this.anchor;
     if (!anchor) return null;
     const measure = () => (isTextControl(anchor) ? caretClientRect(anchor) : surfaceCaretRect(anchor));
-    if (measure()) {
-      return {
-        getBoundingClientRect: () => {
-          const live = measure();
-          if (!live) return anchor.getBoundingClientRect();
-          const Rect = anchor.ownerDocument.defaultView?.DOMRect ?? DOMRect;
-          return new Rect(live.left, live.top, 0, live.height);
-        },
-        contextElement: anchor,
-      };
-    }
-    return anchor;
+    return {
+      getBoundingClientRect: () => {
+        const live = measure();
+        if (!live) return anchor.getBoundingClientRect();
+        const Rect = anchor.ownerDocument.defaultView?.DOMRect ?? DOMRect;
+        return new Rect(live.left, live.top, 0, live.height);
+      },
+      contextElement: anchor,
+    };
   }
 
   private onListboxMouseDown = (e: MouseEvent): void => {

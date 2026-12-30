@@ -5,6 +5,7 @@ import { property, state } from 'lit/decorators.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
+import { hostDirection } from '../../../internal/host-direction.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
 import { DAY_MS, parseEventTime, wallOf, wallToInstant, zoneOffsetReader, type ZoneOffset } from '../../../internal/calendar-event-time.js';
@@ -345,7 +346,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** Records are caller-owned; every emitted detail carries the original object. */
   protected static override readonly identityCollectionProperties = Object.freeze(['tasks', 'resources']);
   protected static readonly ownedCollectionLimits = Object.freeze({ resources: { entries: 1000 } });
-  static override styles = [LyraElement.styles, srOnly, styles];
+  static override styles = [LyraElement.styles, hostDirection, srOnly, styles];
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {

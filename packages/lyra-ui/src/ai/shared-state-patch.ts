@@ -138,7 +138,8 @@ export function applyCheckedSharedStatePatch(
   if (!operations) return { ok: false, failure: 'invalid-patch', root: root.value };
   if (operations.length === 0) return { ok: true, value: root.value, bytes: root.bytes };
 
-  let next = cloneOwnedValue(root.value);
+  // A replaced root needs no copy of the old one.
+  let next = operations[0]!.path === '' ? null : cloneOwnedValue(root.value);
   for (const operation of operations) next = applyPatchOperation(next, operation);
   const checked = snapshotProviderValue<unknown>(
     next,

@@ -1,5 +1,7 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { graphEl, NODE_COUNT_TIMEOUT } from '../../../../test/knowledge-graph-explorer-fixtures.js';
 import type { LyraKnowledgeGraphExplorer } from './knowledge-graph-explorer.class.js';
+import { LyraGraph } from '../graph/graph.class.js';
 import '../../lr-knowledge-graph-explorer.js';
 
 const people = [
@@ -17,10 +19,69 @@ describe('lr-knowledge-graph-explorer API boundaries', () => {
     expect(el.query).to.equal('curie');
   });
 
-  it('resolves focusNode() to false before the composed graph has rendered', async () => {
+  it('resolves focusNode() to false if the element stays detached', async () => {
     const el = document.createElement('lr-knowledge-graph-explorer') as LyraKnowledgeGraphExplorer;
     el.graphSource = { revision: 1, project: () => new Promise(() => {}) } as unknown as LyraKnowledgeGraphExplorer['graphSource'];
-    expect(await el.focusNode('marie')).to.equal(false);
+    expect(await Promise.race([el.focusNode('marie'), aTimeout(NODE_COUNT_TIMEOUT)])).to.equal(false);
+  });
+
+  it('centers a node requested just before append without changing selection', async () => {
+    const box = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-knowledge-graph-explorer');
+    el.nodes = people;
+    let changes = 0;
+    el.addEventListener('lr-selection-change', () => { changes += 1; });
+
+    const focused = el.focusNode('marie');
+    box.append(el);
+
+    expect(await Promise.race([focused, aTimeout(NODE_COUNT_TIMEOUT)])).to.equal(true);
+    expect(graphEl(el).shadowRoot!.querySelector('[part="live-region"]')?.textContent).to.contain('Centered on Marie Curie');
+    expect(el.selectedNodeId).to.equal(null);
+    expect(changes).to.equal(0);
+  });
+
+  it('also resolves a local node request when the element is never appended', async () => {
+    const el = document.createElement('lr-knowledge-graph-explorer');
+    el.nodes = people;
+    expect(await Promise.race([el.focusNode('marie'), aTimeout(NODE_COUNT_TIMEOUT)])).to.equal(false);
+  });
+
+  it('keeps a fit requested before insertion after it cancels an earlier node request', async () => {
+    const box = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-knowledge-graph-explorer');
+    el.nodes = people;
+    const first = el.focusNode('marie');
+    el.fit({ padding: 37 });
+    expect(await Promise.race([first, aTimeout(NODE_COUNT_TIMEOUT)])).to.equal(false);
+    const fit = LyraGraph.prototype.fit;
+    const calls: LyraGraph[] = [];
+    LyraGraph.prototype.fit = function (options) {
+      if (options?.padding === 37) calls.push(this);
+      fit.call(this, options);
+    };
+    try {
+      box.append(el);
+      await waitUntil(() => calls.length > 0);
+      expect(calls.length).to.equal(1);
+      expect(calls[0] === graphEl(el)).to.equal(true);
+    } finally {
+      LyraGraph.prototype.fit = fit;
+    }
+  });
+
+  it('lets a call just after append supersede the one just before it', async () => {
+    const box = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement('lr-knowledge-graph-explorer');
+    el.nodes = people;
+
+    const first = el.focusNode('marie');
+    box.append(el);
+    const second = el.focusNode('pierre');
+
+    expect(await Promise.race([Promise.all([first, second]), aTimeout(NODE_COUNT_TIMEOUT)])).to.deep.equal([false, true]);
+    expect(graphEl(el).shadowRoot!.querySelector('[part="live-region"]')?.textContent).to.contain('Centered on Pierre Curie');
+    expect(el.selectedNodeId).to.equal(null);
   });
 
   it('ignores a search input that repeats the current query', async () => {

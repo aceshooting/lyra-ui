@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { NODE_COUNT_TIMEOUT } from '../../../../test/graph-test-support.js';
+import { graphWork, NODE_COUNT_TIMEOUT } from '../../../../test/graph-test-support.js';
+import { countCalls } from '../../../../test/scale-budgets.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraGraph, LyraGraphEdge, LyraGraphNode } from './graph.class.js';
 import '../../lr-graph.js';
@@ -11,6 +12,94 @@ async function mountSvg(nodes: LyraGraphNode[], edges: LyraGraphEdge[] = []): Pr
 }
 
 const pair: LyraGraphNode[] = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+
+it('keeps SVG structure through hover-driven dimming and selection changes', async () => {
+  const nodes = [
+    { id: 'a', x: 40, y: 40 }, { id: 'b', x: 200, y: 40 }, { id: 'c', x: 100, y: 150 },
+  ];
+  const edges = [
+    { id: 'ab', source: 'a', target: 'b', accessibleLabel: 'A to B' },
+    { id: 'bc', source: 'b', target: 'c', accessibleLabel: 'B to C' },
+  ];
+  const el = await fixture<LyraGraph>(html`<lr-graph layout="preset" width="320" height="240"
+    .nodes=${nodes} .edges=${edges} .communities=${[{ id: 'group', memberIds: ['a', 'b', 'c'] }]}></lr-graph>`);
+  const root = el.shadowRoot!;
+  await waitUntil(() => root.querySelector('[part="hull"]') !== null, 'the SVG is ready', { timeout: NODE_COUNT_TIMEOUT });
+  await el.updateComplete;
+  const [a, , c] = root.querySelectorAll('[part="node"]');
+  const [ab, bc] = root.querySelectorAll('[part="link"]');
+  a!.dispatchEvent(new MouseEvent('mouseleave'));
+  el.addEventListener('lr-node-enter', () => {
+    el.dimmedNodeIds = ['c'];
+    el.dimmedEdgeIds = ['bc'];
+  });
+  const { scene } = graphWork(el);
+  const labels = countCalls(scene, 'nodeAccessibleText'), coordinates = countCalls(scene, 'linkCoordinates');
+  const hulls = countCalls(scene, 'communityHull'), lists = countCalls(scene, 'renderDataList');
+  const query = root.querySelectorAll;
+  let itemQueries = 0;
+  root.querySelectorAll = function (...args: Parameters<ShadowRoot['querySelectorAll']>) {
+    if (/\[part="(?:node|link|hull)"\]/.test(args[0])) itemQueries++;
+    return query.apply(this, args);
+  };
+  try {
+    a!.dispatchEvent(new MouseEvent('mouseenter'));
+    await el.updateComplete;
+    expect(a!.hasAttribute('data-hovered')).to.equal(true);
+    expect(c!.hasAttribute('data-dimmed')).to.equal(true);
+    expect(bc!.hasAttribute('data-dimmed')).to.equal(true);
+    el.selectedNodeIds = ['a'];
+    el.selectedEdgeIds = ['ab'];
+    await el.updateComplete;
+    for (const item of [a!, ab!]) {
+      expect(item.hasAttribute('data-selected')).to.equal(true);
+      expect(item.getAttribute('aria-current')).to.equal('true');
+    }
+    expect({ labels: labels.calls, coordinates: coordinates.calls, hulls: hulls.calls, lists: lists.calls, itemQueries })
+      .to.deep.equal({ labels: 0, coordinates: 0, hulls: 0, lists: 0, itemQueries: 0 });
+
+    el.selectedNodeIds = [];
+    el.selectedEdgeIds = [];
+    el.nodes = [...nodes, { id: 'd', label: 'Delta', x: 240, y: 160 }];
+    await el.updateComplete;
+    expect(root.querySelectorAll('[part="node"]').length).to.equal(4);
+    expect(root.querySelector('[data-selected], [aria-current="true"]') === null).to.equal(true);
+    expect(root.querySelector('[part="data-list"]')!.textContent).to.include('Delta');
+  } finally {
+    root.querySelectorAll = query;
+    labels.restore(); coordinates.restore(); hulls.restore(); lists.restore();
+  }
+});
+
+it('keeps current, pressed and dimmed state aligned through a new selection mode and reordered rows', async () => {
+  const { el } = await mountSvg(pair, [{ id: 'ab', source: 'a', target: 'b', accessibleLabel: 'A to B' }]);
+  const root = el.shadowRoot!;
+  const nodes = () => [...root.querySelectorAll('[part="node"]')];
+  const edge = () => root.querySelector('[part="link"]')!;
+  el.selectedNodeIds = ['a'];
+  el.selectedEdgeIds = ['ab'];
+  el.dimmedNodeIds = ['b'];
+  await el.updateComplete;
+  expect(nodes().map(item => item.getAttribute('aria-current'))).to.deep.equal(['true', null]);
+  expect(edge().getAttribute('aria-current')).to.equal('true');
+  el.selectionMode = 'multiple';
+  await el.updateComplete;
+  expect(nodes().map(item => item.getAttribute('aria-pressed'))).to.deep.equal(['true', 'false']);
+  expect(edge().getAttribute('aria-pressed')).to.equal('true');
+  expect(edge().hasAttribute('aria-current')).to.equal(false);
+  el.nodes = [pair[1]!, pair[0]!];
+  await el.updateComplete;
+  expect(nodes().map(item => item.getAttribute('aria-pressed'))).to.deep.equal(['false', 'true']);
+  expect(nodes().map(item => item.hasAttribute('data-dimmed'))).to.deep.equal([true, false]);
+  el.selectedNodeIds = ['b'];
+  el.selectedEdgeIds = [];
+  el.dimmedNodeIds = [];
+  await el.updateComplete;
+  expect(nodes().map(item => item.getAttribute('aria-pressed'))).to.deep.equal(['true', 'false']);
+  expect(nodes().some(item => item.hasAttribute('data-dimmed'))).to.equal(false);
+  expect(edge().getAttribute('aria-pressed')).to.equal('false');
+  expect(root.querySelectorAll('svg [tabindex="0"]').length).to.equal(1);
+});
 
 it('paints a selected edge only when it has a width', async () => {
   const { el } = await mountSvg(pair, [

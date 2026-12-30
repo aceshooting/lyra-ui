@@ -216,6 +216,28 @@ describe('lr-chat-composer toolbar-overflow', () => {
     });
   }
 
+  for (const slot of [undefined, 'toolbar']) {
+    it(`hands the focus of its popup on when it is disabled, ${slot ? 'to a control on the row' : 'to the page around it'}`, async () => {
+      const el = await composer(140);
+      const after = document.createElement('button');
+      after.textContent = 'After';
+      el.after(after);
+      await settle();
+      more(el).click();
+      const last = controls(el).at(-1)!;
+      await waitUntil(() => last.getBoundingClientRect().width > 0 && getComputedStyle(last).visibility === 'visible');
+      last.focus();
+      const row = controls(el).filter(control => control.slot === 'toolbar');
+      if (!slot) for (const control of row) (control as LyraElement & { disabled: boolean }).disabled = true;
+      await settle();
+      expect(document.activeElement === last).to.equal(true);
+      el.disabled = true;
+      const heir = slot ? row.at(-1)! : after;
+      await waitUntil(() => document.activeElement === heir, 'the focus is not lost');
+      after.remove();
+    });
+  }
+
   it('moves the focus of a removed control to the next one, the previous one or the text field', async () => {
     const el = await composer(20);
     await focusByKeyboard(more(el));

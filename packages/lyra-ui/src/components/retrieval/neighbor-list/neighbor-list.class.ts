@@ -61,7 +61,7 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize, sourcePageNumberOfRecord } from '../../../internal/source-paging.js';
 import {
   getCollator,
-  getListFormat,
+  formatPlainList,
   getNumberFormat,
 } from '../../../internal/intl-cache.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
@@ -642,11 +642,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
         ? this.formatLocaleNumber(finiteCount(row.node.degree))
         : undefined,
     ].filter((v): v is string => typeof v === 'string' && v !== '');
-    // A list format is only needed to join two values.
-    const metaText = meta.length < 2 ? meta[0] ?? '' : getListFormat(this.effectiveLocale, {
-      style: 'short',
-      type: 'unit',
-    }).format(meta);
+    const metaText = formatPlainList(this.effectiveLocale, meta, { style: 'short', type: 'unit' });
     return html`
       <button
         part="node-label" data-row=${index} tabindex=${this.rowTabIndex(index, false)}

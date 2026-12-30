@@ -4,7 +4,7 @@ import { createScopedRegistry, supportsScopedRegistries } from '../utilities/sco
 import { findUnscopedThemeInputs } from '../utilities/theme-scopes.js';
 import { activeFocusFromHost, isFocusLost } from './active-element.js';
 import { findDeclarativeAction, isDeclarativeActionInert, registerDeclarativeOverlay } from './declarative-overlay-action.js';
-import { registryForRoot } from './definition-registry.js';
+import { ownRegistry, registryForRoot, scopeOf } from './definition-registry.js';
 import { observeAncestorFences } from './engine-admission.js';
 import { findFixedContainingBlockAncestor } from './fixed-containing-block.js';
 import { collectComposedFocusTargets } from './focus-navigation.js';
@@ -15,7 +15,8 @@ import { nextNodeWithin } from './text-selection.js';
 
 // A form answers a read of any of these with its field of that name.
 const FIELDS = [
-  'attributes', 'childElementCount', 'childNodes', 'children', 'closest', 'contains', 'firstChild', 'firstElementChild',
+  'attributes', 'childElementCount', 'childNodes', 'children', 'closest', 'contains', 'customElementRegistry', 'customElements',
+  'firstChild', 'firstElementChild',
   'getAttribute', 'getRootNode', 'id', 'isConnected', 'lastElementChild', 'localName', 'matches', 'namespaceURI', 'nextElementSibling',
   'nextSibling', 'nodeType', 'ownerDocument', 'parentElement', 'parentNode', 'previousElementSibling', 'querySelector',
   'querySelectorAll', 'shadowRoot', 'style', 'tagName', 'textContent',
@@ -73,6 +74,8 @@ describe('a form with a field named like a member of its node', () => {
         form.removeAttribute('data-lr-theme-scope');
         expect(findUnscopedThemeInputs(form).length, 'without the marker').to.equal(1);
         expect(registryForRoot(form)).to.equal(customElements);
+        expect(ownRegistry(form)).to.equal(customElements);
+        expect(scopeOf(form)).to.equal(undefined);
         setAnimation(form, 'test.form', null)();
         HTMLElement.prototype.focus.call(form);
         expect(activeFocusFromHost(form) === form, 'focused form').to.equal(true);

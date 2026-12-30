@@ -10,6 +10,14 @@ import {
 /** @internal Milliseconds a copy control shows its copied/failed feedback before resetting. */
 export const COPY_FEEDBACK_MS = 1500;
 
+/** @internal Symbol invoked by enclosing components when their copy source changes to reset copy-button feedback. */
+export const COPY_BUTTON_RESET = Symbol('lyra-copy-button-reset');
+
+/** @internal Internal contract implemented by `<lr-copy-button>` for source-change feedback reset. */
+export interface ResettableCopyButton {
+  [COPY_BUTTON_RESET](): void;
+}
+
 type CopyStatus = 'rest' | 'success' | 'error';
 
 interface CopyRequest {

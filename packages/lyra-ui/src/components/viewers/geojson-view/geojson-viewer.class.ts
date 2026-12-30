@@ -863,15 +863,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     this.announcements.adopted();
   }
 
-  protected override willUpdate(changed: PropertyValues): void {
-    // Replacing the document retires navigation aimed at it. This runs before the inherited hook
-    // applies a declarative anchor assigned in the same update, which must survive.
-    if (
-      (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
-      || (this.dataSnapshot === null && changed.has('src') && changed.get('src'))
-    ) this.cancelFormerAnchor();
-    super.willUpdate(changed);
-  }
+  protected override anchorSource(): unknown { return this.dataSnapshot ?? this.src; }
 
   protected override getUpdateComplete(): Promise<boolean> {
     const base = super.getUpdateComplete();

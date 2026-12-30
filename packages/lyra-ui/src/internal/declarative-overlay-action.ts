@@ -38,8 +38,9 @@ export interface DeclarativeOverlayTarget {
 const KINDS: readonly DeclarativeOverlayKind[] = ['dialog', 'drawer'];
 const targets = new WeakMap<Element, DeclarativeOverlayTarget>();
 const registrations = new WeakMap<Node, number>();
-/** The longest path that a shadow root with an overlay saw of a click. */
-const innerPaths = new WeakMap<Event, EventTarget[]>();
+/** The longest path that a shadow root with an overlay saw of a click, for as long as its document has
+ *  the listener that forgets the path of an earlier dispatch. */
+const innerPaths = new WeakMap<Node, WeakMap<Event, EventTarget[]>>();
 
 type DisableableElement = Element & { disabled?: unknown; effectiveDisabled?: unknown };
 
@@ -117,7 +118,7 @@ function runAction(path: readonly EventTarget[], kind: DeclarativeOverlayKind): 
 }
 
 function onDocumentClick(event: Event): void {
-  const path = innerPaths.get(event) ?? event.composedPath();
+  const path = innerPaths.get(event.currentTarget as Document)?.get(event) ?? event.composedPath();
   if (event.defaultPrevented) return;
   for (const kind of KINDS) runAction(path, kind);
 }
@@ -125,12 +126,15 @@ function onDocumentClick(event: Event): void {
 /** Starts every dispatch afresh: the same event may have been dispatched before, on another
  *  element, and stopped on its way to the document. */
 function forgetInnerPath(event: Event): void {
-  innerPaths.delete(event);
+  innerPaths.get(event.currentTarget as Document)?.delete(event);
 }
 
 function noteInnerPath(event: Event): void {
   const path = event.composedPath();
-  if (path.length > (innerPaths.get(event)?.length ?? 0)) innerPaths.set(event, path);
+  const doc = ownerDocumentOf(event.currentTarget as Node)!;
+  const paths = innerPaths.get(doc) ?? new WeakMap<Event, EventTarget[]>();
+  innerPaths.set(doc, paths);
+  if (path.length > (paths.get(event)?.length ?? 0)) paths.set(event, path);
 }
 
 function retainClickListener(
@@ -149,6 +153,7 @@ function retainClickListener(
       return;
     }
     registrations.delete(node);
+    innerPaths.delete(node);
     node.removeEventListener('click', listener);
     if (captureListener) node.removeEventListener('click', captureListener, true);
   };

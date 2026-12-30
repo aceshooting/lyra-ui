@@ -78,6 +78,7 @@ export class MapSession implements MapServices {
   featureLoads = 0;
   /** On-demand UI modules loading for the current update cycle; awaited by `updateComplete`. */
   readonly uiLoads = new Set<Promise<unknown>>();
+  hoverReadoutLoading = false;
 
   /** Readiness waits for an on-demand runtime and the continuation it resumes. */
   trackFeatureLoad(work: Promise<void>): void {

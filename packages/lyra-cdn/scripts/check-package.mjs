@@ -38,7 +38,7 @@ export function checkCdnPackage(repoRoot = defaultRepoRoot) {
   }
   const uiCssExports = Object.entries(ui.exports ?? {})
     .filter(([specifier]) => specifier.endsWith('.css'))
-    .map(([specifier, target]) => [target.default.replace(/^\.\/dist\//u, ''), specifier.slice(2)])
+    .map(([specifier, target]) => [(target.default ?? target).replace(/^\.\/dist\//u, ''), specifier.slice(2)])
     .sort(([a], [b]) => a.localeCompare(b));
   assert.deepEqual(
     [...CDN_STYLESHEETS].sort(([a], [b]) => a.localeCompare(b)),

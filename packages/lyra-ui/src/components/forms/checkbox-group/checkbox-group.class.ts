@@ -448,12 +448,13 @@ export class LyraCheckboxGroup extends FormAssociated(
   private cachedBoxes?: { readonly tree: readonly unknown[]; readonly owned: LyraCheckbox[] };
 
   /** The owned checkboxes for a child-driven sync. Which checkbox belongs to the group is looked up
-   *  again only when one was added, removed or moved, or a child of the group got another `slot`. */
+   *  again only when one or a wrapper around it was added, removed or moved, or a child of the group
+   *  got another `slot`. */
   private syncBoxes(): LyraCheckbox[] {
-    const tree = [
-      ...Array.from(this.getElementsByTagName(tag('checkbox')), (box) => [box, box.parentNode]).flat(),
-      ...Array.from(this.children, (child) => attributeOf(child, 'slot')),
-    ];
+    const tree: unknown[] = Array.from(this.children, (child) => attributeOf(child, 'slot'));
+    for (const box of this.getElementsByTagName(tag('checkbox'))) {
+      for (let node: Node | null = box; node && node !== this; node = node.parentNode) tree.push(node);
+    }
     const cached = this.cachedBoxes;
     if (cached?.tree.length === tree.length && tree.every((entry, index) => entry === cached.tree[index])) return cached.owned;
     const owned = this.boxes;

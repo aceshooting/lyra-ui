@@ -37,7 +37,8 @@ export async function runBlockMoves(page, check, { createEditor, saveEditor }) {
     await page.keyboard.insertText('A');
     await page.keyboard.press('Enter');
     await page.keyboard.insertText('B');
-    await editor.getByText('B', { exact: true }).first().waitFor();
+    // The page can show a typed letter while reads still refuse with `busy`.
+    await page.waitForFunction(id => document.getElementById(id).readFragment().value?.blocks[1]?.text === 'B', id);
     const report = await editor.evaluate(async element => {
       const read = () => element.readFragment().value, { revision: expectedRevision, blockCount: before, blocks } = read();
       const steps = [{ edit: { type: 'move-blocks', start: 0, end: 1, before } }];

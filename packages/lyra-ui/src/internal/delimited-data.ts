@@ -318,9 +318,9 @@ function detectedNewline(text: string): DelimitedNewline {
 }
 
 function detectDialect(text: string): DelimitedDialect {
-  const newline = detectedNewline(text);
   const sampleEnd = (text.charCodeAt(0) === 0xfeff ? 1 : 0) + DIALECT_SAMPLE_CODE_UNITS;
   const sample = text.length > sampleEnd ? text.slice(0, sampleEnd) : text;
+  const newline = detectedNewline(sample);
   let bestDelimiter: string | undefined;
   let bestDelta = Number.POSITIVE_INFINITY;
   let bestAverage = 0;
@@ -475,15 +475,15 @@ function boundedParse<T>(
 
   const setFields = (candidate: unknown): void => {
     if (!Array.isArray(candidate)) return;
-    const normalized = candidate.filter((field): field is string => typeof field === 'string');
-    if (normalized.length !== candidate.length) throw new TypeError('PapaParse returned invalid fields.');
-    if (normalized.length > limits.maxColumns) {
+    // Unlike some(), findIndex() also visits holes.
+    if (candidate.findIndex((field) => typeof field !== 'string') !== -1) throw new TypeError('PapaParse returned invalid fields.');
+    if (candidate.length > limits.maxColumns) {
       limitError = tableLimit('The table contains too many columns.');
       return;
     }
-    if (!fields.length && normalized.length) {
-      fields.push(...normalized);
-      totalCells += normalized.length;
+    if (!fields.length && candidate.length) {
+      fields.push(...candidate);
+      totalCells += candidate.length;
       if (totalCells > limits.maxCells) {
         limitError = tableLimit('The table contains too many cells.');
       }

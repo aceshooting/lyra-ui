@@ -48,7 +48,7 @@ For example, `<lr-locale-picker slot="language"></lr-locale-picker>` accepts the
 and emits the same events as a standalone picker; the panel emits no `lr-locale-change` for it. Set `without-language` to omit the slot and
 fallback picker.
 Place application controls inside the same wrapping group with `slot="end"`, for example
-`<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
+`<lr-button slot="end">Account</lr-button>`. Icon buttons there get the size of the built-in launchers.
 Place application actions for the design dialog, such as preset export and import or a reset for an
 application's own setting, in `slot="design-actions"`, for example
 `<lr-button slot="design-actions">Export</lr-button>`. They render in a wrapping row at the end of the

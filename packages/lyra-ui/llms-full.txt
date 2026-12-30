@@ -10205,7 +10205,9 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   bordered calendar surface; `plain` removes the background and border, inherits the host's corner
   radius and drops the padding (still settable through `--lr-date-picker-padding`), so a picker
   placed in a surface that already frames it (`lr-popover`, a card, a drawer) draws one frame.
-- `isDateDisabled?: (date: Date) => boolean` (JS only)
+- `isDateDisabled?: (date: Date) => boolean` (JS only) — the picker keeps which months and years have a
+  free day. When the answer also depends on the value or on something outside the picker, call
+  `requestUpdate('isDateDisabled')` after that changed.
 - `locale: string = ''` (reflected; malformed tags fall back to the platform locale)
 - `max: string = ''` and `min: string = ''` (reflected ISO bounds)
 - `maxRange: number = 0` and `minRange: number = 0` (attributes `max-range`/`min-range`, reflected;
@@ -31188,6 +31190,7 @@ render (a declarative `active`), whenever it changes (keyboard, click or a write
 tabs are added later and after the scroll controls appear. The page does not scroll.
 
 Screen-reader users can activate the named close button for each closable tab after the tablist, including for an inactive tab. Keyboard users can press Delete on the focused tab.
+Tab moves from the tabs to the first control in the shown panel. A panel without a control is a tab stop itself, so its text can be read and scrolled.
 
 A descriptor’s `aria-labelledby` or `aria-label` names its rendered tab. The default slot supplies the fallback name.
 
@@ -45761,7 +45764,7 @@ For example, `<lr-locale-picker slot="language"></lr-locale-picker>` accepts the
 and emits the same events as a standalone picker; the panel emits no `lr-locale-change` for it. Set `without-language` to omit the slot and
 fallback picker.
 Place application controls inside the same wrapping group with `slot="end"`, for example
-`<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
+`<lr-button slot="end">Account</lr-button>`. Icon buttons there get the size of the built-in launchers.
 Place application actions for the design dialog, such as preset export and import or a reset for an
 application's own setting, in `slot="design-actions"`, for example
 `<lr-button slot="design-actions">Export</lr-button>`. They render in a wrapping row at the end of the
@@ -65040,9 +65043,11 @@ clears the touched presentation. A disabled composer, also one in a disabled fie
   are the same elements: the composer changes their `slot` attribute to `toolbar-overflow` and back, so
   state and listeners stay. Send and Stop are never folded, and focus moves to the button when the focused
   control folds away. Put each control in the `toolbar` slot itself: one wrapper around all of them folds as
-  a whole. The content of a forwarded `<slot slot="toolbar">` belongs to another component and is never
-  moved: it stays on the row, the other controls fold first, and then it gets shorter (a long
-  `lr-button` label ends in an ellipsis). A select or popover inside the popup opens above it, and
+  a whole. A component that forwards its own slot, `<slot name="tools" slot="toolbar">`, adds
+  `<slot name="tools-overflow" slot="toolbar-overflow">` beside it: its controls then fold one by one too,
+  between those two slot names. Without the second slot the forwarded content stays on the row, the other
+  controls fold first, and then it gets shorter (a long `lr-button` label ends in an ellipsis). If your slot
+  has fallback content, its first control always stays on the row, so the fallback never shows. A select or popover inside the popup opens above it, and
   Escape closes the inner one first.
 - `chipsPlacement: ChatComposerChipsPlacement = 'above'` (attribute `chips-placement`, reflected) —
   `'above' | 'inline'`. `'inline'` puts the chips beside the draft while all of them fit there on one
@@ -69462,9 +69467,10 @@ registration.
 `'above' | 'actions'` to that composer; `'actions'` takes effect with `actions-layout="below"`.
 `toolbarAlign: ChatComposerToolbarAlign = 'start'` (attribute `toolbar-align`) forwards
 `'start' | 'end'`; `'end'` places the bottom toolbar beside the composer's end actions.
-A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The composer's
-`toolbar-overflow="collapse"` is not available here, so these controls wrap or scroll and never fold into
-a popup. The separate data-driven
+`toolbarOverflow: ChatComposerToolbarOverflow = 'wrap'` (attribute `toolbar-overflow`) forwards
+`'wrap' | 'collapse'`; `'collapse'` keeps the slotted `toolbar` controls on one row, first compact, then in
+a popup behind one "More" button, as in `lr-chat-composer`.
+A slotted `toolbar` child is forwarded to the composer's `toolbar` slot. The separate data-driven
 model, voice and source controls remain above the composer regardless of toolbar placement;
 `spellcheck: boolean = true` (string-aware true-default converter), `autocapitalize: string = ''`,
 `autocorrect: boolean = true` (legacy string writes `'off'`/`'false'` normalize to `false`),
@@ -69542,6 +69548,8 @@ host can play its own TTS preview (call `preventDefault()`) for catalog entries 
 **Slots:** `controls`; `toolbar` (forwarded to the composer's `toolbar` slot); `start` (attachment-control content before the textarea); `chips`; `end`
 (custom send/stop action); and `footer`. `start` replaces the default attachment trigger and `end`
 replaces the built-in composer action.
+`toolbar-overflow` is reserved: `toolbar-overflow="collapse"` moves toolbar controls there and back by
+their `slot` attribute.
 
 When the code of a part it uses cannot be loaded, the component shows and announces a notice
 (`load-error` part), and its next update tries again.
@@ -79606,8 +79614,10 @@ same self-toggle-then-emit contract `lr-graph-legend` uses, so every feature wor
 **Methods:** `fit(options?: { padding?: number })` frames every currently visible node in the composed
 graph (forwards to `lr-graph.fit()`); `resetView()` is `fit()` with the default padding, for a
 reset-view action; `focusNode(id, options?: { zoom? }): Promise<boolean>` centers a visible node
-without selecting it or opening the details popover (resolves `false` for an unknown or
-filtered-out id, or while the element is not in the page). None change `selectedNodeId` or filters. In source mode,
+without selecting it or opening the details popover. A call just before insertion waits for the
+first render if you append the element synchronously. It resolves `false` if the element stays
+detached, the id is unknown or filtered out, or a later camera request supersedes it before
+rendering. None change `selectedNodeId` or filters. In source mode,
 `revealSourceKey(key: string): Promise<boolean>` reveals and focuses a global node or edge as
 described above, after clearing the toolbar query and hidden types.
 

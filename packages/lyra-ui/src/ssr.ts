@@ -1185,15 +1185,23 @@ export async function diagnoseLyraHydration(
         (element.ownerDocument === ambientDocument && typeof customElements !== 'undefined'
           ? customElements
           : undefined);
-      if (!registry?.get(tagName)) {
+      const ctor = registry?.get(tagName);
+      if (!ctor) {
         return { element, tag: tagName, mode, status: 'unregistered' };
       }
 
       try {
         const host = element as Element & { hasUpdated?: boolean; renderRoot?: Node; updateComplete?: Promise<unknown> };
         // Lit creates renderRoot and enables updates on first connection. Server markup
-        // can already provide a shadow root while that first update is still blocked.
-        if (!host.isConnected && host.hasUpdated === false && !host.renderRoot) {
+        // can already provide a shadow root while that first update is still blocked, including
+        // when a detached Declarative Shadow DOM host has not upgraded to its class yet.
+        // Decide whether the first update is blocked before reading `updateComplete` so a
+        // detached host with a rejecting getter never leaks an unhandled rejection.
+        const blocked =
+          !host.isConnected &&
+          ((host.hasUpdated === false && !host.renderRoot) ||
+            (typeof ctor === 'function' && !(element instanceof ctor)));
+        if (blocked) {
           if (!host.shadowRoot) return { element, tag: tagName, mode, status: 'missing-shadow-root' };
           const error = new DOMException('The first update requires a connection to the document.', 'InvalidStateError');
           return { element, tag: tagName, mode, status: 'update-failed', error };

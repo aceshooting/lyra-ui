@@ -147,6 +147,8 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
   );
   private scrollRegionsTracked = false;
 
+  protected override anchorSource(): unknown { return this.src; }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.sourceHost.announceLoad(this.fetchState);
@@ -155,7 +157,6 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       && !this.loadedCaptureLinks
       && Boolean(this.src);
     if (changed.has('src') || linksRequireReload) {
-      if (changed.get('src')) this.cancelFormerAnchor();
       // Retire the previous source now; its successor starts once the update settles.
       this.sourceHost.cancel();
       this.scheduleAfterUpdate(() => { void this.load(); });

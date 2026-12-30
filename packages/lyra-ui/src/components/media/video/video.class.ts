@@ -903,11 +903,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.mediaSessionController.syncPositionState();
   }
 
-  private renderTimeReadout(): Array<TemplateResult | typeof nothing> {
-    const times: Record<string, string> = {
-      current: formatMediaTime(this.currentTime, this.effectiveLocale),
-      duration: formatMediaTime(this.duration, this.effectiveLocale),
-    };
+  private renderTimeReadout(times: Record<string, string>): Array<TemplateResult | typeof nothing> {
     return resolveLocalizedSlots(this.localize('videoTimeReadout'), ['current', 'duration'], (markers) =>
       this.localize('videoTimeReadout', undefined, { current: markers['current']!, duration: markers['duration']! })
     ).map((part) => {
@@ -1277,10 +1273,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const canPip = this.canRenderPictureInPicture();
     const max = this.duration > 0 ? this.duration : 0;
     const progress = max > 0 ? finiteRange((this.currentTime / max) * 100, 0, 0, 100) : 0;
-    const positionText = this.localize('avPlayerPosition', undefined, {
+    const times = {
       current: formatMediaTime(this.currentTime, this.effectiveLocale),
       duration: formatMediaTime(this.duration, this.effectiveLocale),
-    });
+    };
+    const positionText = this.localize('avPlayerPosition', undefined, times);
     return html`<div part="controls-overlay"><div part="controls"><slot name="controls-start"></slot><span class="icon-button-stack" ?hidden=${posterActive}><button
               type="button"
               data-control="play"
@@ -1305,7 +1302,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               @input=${this.onTimelineInput}
               @focus=${this.onControlFocus}
               @blur=${this.onControlBlur}
-            ><span part="timeline-track"><span part="timeline-indicator" style=${styleMap({ 'inline-size': `${progress}%` })}></span></span><span part="timeline-thumb" style=${styleMap({ 'inset-inline-start': `${progress}%` })}></span>${this.thumbnailPreview.render()}</div>${this.renderTimeReadout()}<span class="icon-button-stack"><button
+            ><span part="timeline-track"><span part="timeline-indicator" style=${styleMap({ 'inline-size': `${progress}%` })}></span></span><span part="timeline-thumb" style=${styleMap({ 'inset-inline-start': `${progress}%` })}></span>${this.thumbnailPreview.render()}</div>${this.renderTimeReadout(times)}<span class="icon-button-stack"><button
               type="button"
               data-control="mute"
               aria-label=${this.localize(this.mediaController.muted ? 'videoUnmute' : 'videoMute')}

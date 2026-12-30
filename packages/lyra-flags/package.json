@@ -84,6 +84,11 @@
       "types": "./detailed.d.ts",
       "default": "./detailed.js"
     },
+    "./flags/loaders/*": null,
+    "./flags/compact/loaders/*": null,
+    "./flags/detailed/loaders/*": null,
+    "./flags/generated*": null,
+    "./flags/eager*": null,
     "./flags/*.js": null,
     "./flags/*.d.ts": null,
     "./flags/*": "./flags/*",

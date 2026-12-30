@@ -7,13 +7,14 @@ import type { HierarchySourceController } from '../../../internal/hierarchy-sour
 import type { HierarchySourceCopyController, HierarchySourceSearchController } from '../../../internal/hierarchy-source-search.js';
 import type { HierarchySourceEffectSnapshot } from '../../../internal/hierarchy-summary-source.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 import type { HierarchySourceHostController } from '../../../internal/lazy-hierarchy-source.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraHierarchyQuery, LyraHierarchySource, LyraInspectionNode } from '../../../data-sources.js';
 import { VIEWER_SEARCH_QUERY_LIMIT } from '../viewer-search-limits.js';
 import { sourcePathKey } from './xml-document-parser.js';
-import type { ResolvedXmlHighlight } from './xml-search.js';
+import type { ResolvedXmlHighlight, XmlHighlightResolution } from './xml-search.js';
 
 export type XmlViewerTreeSource = LyraHierarchySource<LyraInspectionNode, LyraHierarchyQuery>;
 
@@ -57,7 +58,7 @@ export interface XmlTreeSourceHooks {
   readonly emitSearchChange: () => void;
   readonly emitRenderError: (error: unknown) => void;
   readonly emitHighlightActivate: (highlightId: string) => void;
-  readonly resolveHighlights: () => Map<string, readonly ResolvedXmlHighlight[]>;
+  readonly resolveHighlights: () => XmlHighlightResolution;
   readonly highlightActionLabel: (highlight: LyraHighlight, index: number, total: number) => string;
   readonly renderAnchorLiveRegion: () => unknown;
   readonly announce: (message: string) => void;
@@ -354,7 +355,8 @@ export class XmlTreeSourceController implements ReactiveController {
     if (!runtime || !control || !search) return this.sourceHost.loadNotice(this.hooks.localize('treeSourceError'), this.hooks.localize('retry'));
     const partial = !search.exact && Boolean(this.sourceQuery);
     const count = search.count;
-    this.#renderedHighlights = this.hooks.resolveHighlights();
+    const highlights = this.hooks.resolveHighlights();
+    this.#renderedHighlights = highlights.byPath;
     const maxHeight = sanitizeCssLength(this.host.maxHeight);
     return html`<div class="source-shell" style=${styleMap(maxHeight ? { '--lr-xml-viewer-max-height': maxHeight } : {})}>
       ${this.host.copyable && runtime.search.hasHierarchySourceCopy(() => this.host.treeSource)
@@ -385,6 +387,7 @@ export class XmlTreeSourceController implements ReactiveController {
               pluralCount: count,
             })}</div>`
         : nothing}
+      ${renderHighlightLimit(this.host, highlights.shown, highlights.total)}
       ${this.hooks.renderAnchorLiveRegion()}
     </div>`;
   }

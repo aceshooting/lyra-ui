@@ -230,7 +230,7 @@ same `maxComponents` while rendering: each repeat shows its first item and then 
 limit leaves room for. The rest are left out, and one `lr-gen-warning` with a
 `limit.components` diagnostic names the repeat. A repeat without its own `max` shows 200 items at most
 and reports the rest the same way. In both cases the view says how many items it shows, in its `limit` part.
-A repeat in a part that `visible` hides gets only the room that the shown repeats leave, and is not reported.
+A repeat in a part that `visible` hides gets only the room that the shown repeats leave; when cut, it still reports `lr-gen-warning` with `limit.components` without showing the visible `limit` note.
 
 Markup, fenced Markup islands and Lines accept the same two syntax limits.
 When validating a parsed view for rendering, pass the component budget to

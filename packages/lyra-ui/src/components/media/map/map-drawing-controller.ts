@@ -105,6 +105,7 @@ export class MapDrawingController {
   #release?: () => void;
   #overlay?: OverlayHandle;
   #features?: MapOwnedFeatures;
+  #installed?: { data: object; color: string };
   #abort?: AbortController;
   #resourceEpoch = 0;
   #idCounter = 0;
@@ -396,7 +397,7 @@ export class MapDrawingController {
     this.#previewPoint = next;
     if (this.#previewFrame !== undefined) return;
     const view = this.host.element.ownerDocument.defaultView;
-    const render = (): void => { this.#previewFrame = undefined; this.#previewView = undefined; if (this.#session) this.#renderResources(); };
+    const render = (): void => { this.#previewFrame = undefined; this.#previewView = undefined; if (this.#session) this.#renderResources(true); };
     if (!view || typeof view.requestAnimationFrame !== 'function') { render(); return; }
     this.#previewFrame = view.requestAnimationFrame(render); this.#previewView = view;
   }
@@ -405,7 +406,7 @@ export class MapDrawingController {
     if (this.#previewFrame !== undefined) this.#previewView?.cancelAnimationFrame(this.#previewFrame);
     this.#previewFrame = undefined; this.#previewView = undefined;
     const had = this.#previewPoint !== undefined; this.#previewPoint = undefined;
-    if (had && render && this.#session) this.#renderResources();
+    if (had && render && this.#session) this.#renderResources(true);
   }
 
   #setLabels(value: readonly MapDrawingLabel[]): void {
@@ -553,6 +554,7 @@ export class MapDrawingController {
 
   /** Stops temporary resource work; a replaced style also forgets its native source ID. */
   cancelResources(forgetSource = false): void {
+    this.#installed = undefined;
     this.#features?.cancel(); this.#abort?.abort(); this.#finishWork?.();
     this.#abort = undefined; this.#finishWork = undefined; this.#resourcesPending = false;
     if (forgetSource) this.#source = undefined;
@@ -560,11 +562,13 @@ export class MapDrawingController {
 
   /** Releases temporary resource ownership once the engine itself has been removed. */
   disposeResources(): void {
+    this.#installed = undefined;
     this.#features?.dispose(); this.#source = undefined;
   }
 
-  #renderResources(): void {
+  #renderResources(previewOnly = false): void {
     const host = this.host, map = host.map();
+    const installed = previewOnly ? this.#installed : undefined;
     this.cancelResources();
     if (!map || !host.styleLoaded() || !host.element.isConnected) return;
     const state = this.#snapshotState, [style] = host.generations(), epoch = ++this.#resourceEpoch;
@@ -606,17 +610,29 @@ export class MapDrawingController {
           features.push({ type: 'Feature', properties: { preview: true }, geometry: { type: 'LineString', coordinates: band } });
         }
         const color = host.accentColor();
+        const data = { type: 'FeatureCollection', features };
+        // Only a pointer preview can reuse the last committed presentation. Repaints,
+        // style changes and edits still resolve every paint token and own their layers.
+        if (installed && id && vertices.length && installed.color === color &&
+            this.#features?.updateGeometry(map, style, id, installed.data, data, current)) {
+          this.#installed = { data, color };
+          return;
+        }
+        if (!current()) return;
         const layers = vertices.length ? [
           { layer: { id: `${id}-fill`, type: 'fill', source: id, filter: ['==', '$type', 'Polygon'], paint: { 'fill-color': color, 'fill-opacity': 0.2 } } },
           { layer: { id: `${id}-line`, type: 'line', source: id, filter: ['all', ['==', '$type', 'LineString'], ['!has', 'preview']], paint: { 'line-color': color, 'line-width': 2 } } },
           { layer: { id: `${id}-preview`, type: 'line', source: id, filter: ['all', ['==', '$type', 'LineString'], ['has', 'preview']], paint: { 'line-color': color, 'line-width': 2, 'line-dasharray': [2, 2] } } },
           { layer: { id: `${id}-points`, type: 'circle', source: id, filter: ['==', '$type', 'Point'], paint: { 'circle-color': color, 'circle-radius': 5 } } },
         ] : [];
-        await (this.#features ??= new MapOwnedFeatures()).reconcile(map, style, { overlays: { sources: vertices.length ? [{ id, source: { type: 'geojson', data: { type: 'FeatureCollection', features } } }] : [], layers }, images: [], styleOverrides: [] }, {
+        await (this.#features ??= new MapOwnedFeatures()).reconcile(map, style, { overlays: { sources: vertices.length ? [{ id, source: { type: 'geojson', data } }] : [], layers }, images: [], styleOverrides: [] }, {
           owner: host.element, signal: controller.signal, isCurrent: current, isGeneratedLayer: () => false,
           resolve: (value, property) => host.resolve(value, property),
         });
-        if (current() && !vertices.length) this.#source = undefined;
+        if (current()) {
+          if (vertices.length) this.#installed = { data, color };
+          else this.#source = undefined;
+        }
       } catch {
         if (current()) { host.showError(); host.fail(); }
       } finally {

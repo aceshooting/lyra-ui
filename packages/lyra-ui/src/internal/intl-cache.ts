@@ -208,6 +208,17 @@ export function getPlainListFormat(locale: string, options?: Readonly<Intl.ListF
   return getCached(listFormatCache, plainCacheKey(safeLocale, options), () => new Intl.ListFormat(safeLocale, options));
 }
 
+/** Joins labels with library-owned options. A single label needs no separator in any locale. */
+export function formatPlainList(
+  locale: string,
+  items: readonly string[],
+  options?: Readonly<Intl.ListFormatOptions>,
+): string {
+  if (items.length === 0) return '';
+  if (items.length === 1) return items[0]!;
+  return getPlainListFormat(locale, options).format(items);
+}
+
 /** A shared `Intl.RelativeTimeFormat` for the given locale and options. */
 export function getRelativeTimeFormat(
   locale: string | undefined,

@@ -57,10 +57,11 @@ function usesWebKitContainingBlockRules(): boolean {
   return typeof CSS !== 'undefined' && CSS.supports?.('-webkit-backdrop-filter', 'none') === true;
 }
 
-export function establishesFixedContainingBlock(element: Element): boolean {
-  const view = ownerDocumentOf(element)?.defaultView;
-  if (!view) return false;
-  const css = view.getComputedStyle(element);
+export function establishesFixedContainingBlock(
+  element: Element,
+  css = ownerDocumentOf(element)?.defaultView?.getComputedStyle(element),
+): boolean {
+  if (!css) return false;
   if (css.display === 'contents' || css.display === 'none') return false;
   // Non-replaced inline boxes are not transformable and do not apply layout/paint containment.
   // Computed style retains those declarations, but they cannot establish a containing block.
@@ -152,7 +153,7 @@ export function findFixedContainingBlockAncestor(element: Element, absolute = fa
     !isLastTraversableFixedContainingBlockNode(node)) {
     const css = absolute ? ownerDocumentOf(node)?.defaultView?.getComputedStyle(node) : undefined;
     if (css && css.display !== 'contents' && css.display !== 'none' && css.position !== 'static') return node;
-    if (establishesFixedContainingBlock(node)) return node;
+    if (establishesFixedContainingBlock(node, css)) return node;
     if (isNativeTopLayerElement(node)) return null;
     const parent = fixedContainingBlockParentNode(node);
     if (parent === node) break;

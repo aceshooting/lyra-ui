@@ -83,8 +83,16 @@ it('keeps the first-open listbox hidden and defers after-show until positioning 
   }
 });
 
-it('closes after a positioning runtime failure even when ordinary hide is vetoed', async () => {
-  __setAnchoredOverlayRuntimeLoaderForTesting(() => Promise.reject(new Error('positioning unavailable')));
+for (const [failure, load] of [
+  ['a positioning runtime failure', () => Promise.reject(new Error('positioning unavailable'))],
+  ['a failed placement', () => Promise.resolve({
+    place: (_anchor, _popup, options = {}) => {
+      queueMicrotask(() => options.onFailed?.());
+      return () => undefined;
+    },
+  } as AnchoredOverlayRuntime)],
+] as [string, () => Promise<AnchoredOverlayRuntime>][]) it(`closes after ${failure} even when ordinary hide is vetoed`, async () => {
+  __setAnchoredOverlayRuntimeLoaderForTesting(load);
   try {
     const el = await fixture<LyraCombobox>(basic());
     el.style.setProperty('--show-duration', '0ms');

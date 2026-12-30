@@ -163,7 +163,7 @@ export class Graph2dReconciler {
     }
   }
 
-  reconcileUpdated(changed: PropertyValues, cursorOnly: boolean, paintUpdate: boolean): void {
+  reconcileUpdated(changed: PropertyValues, reuseDrawing: boolean, paintUpdate: boolean): void {
     if (!this.viewport.d3) return;
     if (!changed.has('nodes') && !changed.has('edges') && !changed.has('hiddenTypes')) {
       if (
@@ -184,9 +184,9 @@ export class Graph2dReconciler {
       }
     }
     const previousSurface = this.viewport.zoomedEl;
-    this.svgSurface.applyInteractions(changed);
+    this.svgSurface.applyInteractions(changed, reuseDrawing);
     if (this.host.renderer === 'svg') {
-      if (!cursorOnly) {
+      if (!reuseDrawing) {
         this.actions.svgCursorItems = [
           ...this.host.renderRoot.querySelectorAll<SVGElement>('[part="node"]'),
           ...this.host.renderRoot.querySelectorAll<SVGElement>('[part="link"][tabindex]'),
@@ -198,7 +198,7 @@ export class Graph2dReconciler {
       next?.setAttribute('tabindex', '0');
       this.#svgCursorElement = next;
     }
-    if (this.host.renderer === 'canvas' && cursorOnly) this.canvasSurface.scheduleCanvasDraw();
+    if (this.host.renderer === 'canvas' && reuseDrawing) this.canvasSurface.scheduleCanvasDraw();
     else this.canvasSurface.applyCanvasInteractions(changed, paintUpdate);
     if (this.host.layout !== 'preset' || previousSurface !== this.viewport.zoomedEl) this.#presetFitted = false;
     if (this.host.layout === 'preset' && !this.#presetFitted && this.scene.simNodes.length) {

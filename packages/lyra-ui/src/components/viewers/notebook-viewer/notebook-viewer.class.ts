@@ -33,7 +33,7 @@ import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { boundedViewerSearchQuery, VIEWER_SEARCH_QUERY_LIMIT, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
-import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
@@ -817,6 +817,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  change already triggers -- a plain field, not `@state()`, is enough since nothing else needs to
    *  independently schedule an update for it). */
   private highlightedCells: ReadonlyMap<number, LyraHighlight> = new Map();
+  private highlightTotal = 0;
 
   private get generation(): number { return this.#sourceHost.generation; }
   readonly #sourceHost = new ViewerSourceHostController<string>(this, {
@@ -884,10 +885,9 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     }
   }
 
+  protected override anchorSource(): unknown { return this.#_notebook ?? this.src; }
+
   protected override willUpdate(changed: PropertyValues): void {
-    // Replacing a fetched document retires navigation aimed at it. This runs before the inherited
-    // hook applies a declarative anchor assigned in the same update, which must survive.
-    if (changed.has('src') && changed.get('src') && this.#_notebook === undefined) this.cancelFormerAnchor();
     super.willUpdate(changed);
     if (changed.has('src') && this.#_notebook === undefined) {
       this.#beginSourceTransition(this.src ? 'loading' : 'idle');
@@ -1100,12 +1100,19 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       return;
     }
     const next = new Map<number, LyraHighlight>();
-    for (const highlight of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
-      if (next.size >= MAX_NOTEBOOK_PAINTED_HIGHLIGHTS) break;
+    let omitted: Set<number> | undefined;
+    let limited = false;
+    const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId, kind => {
+      if (kind === 'node-path' || kind === 'fragment') limited = true;
+    });
+    for (const highlight of candidates) {
+      if (limited && next.size >= MAX_NOTEBOOK_PAINTED_HIGHLIGHTS) break;
       const index = this.#resolveAnchorCellIndex(highlight.anchor);
       if (index < 0 || next.has(index)) continue;
-      next.set(index, highlight);
+      if (next.size < MAX_NOTEBOOK_PAINTED_HIGHLIGHTS) next.set(index, highlight);
+      else (omitted ??= new Set<number>()).add(index);
     }
+    this.highlightTotal = limited ? Infinity : next.size + (omitted?.size ?? 0);
     this.highlightedCells = next;
   }
 
@@ -1530,7 +1537,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
           : this.loadState.kind === 'error'
             ? html`<div part="error">${this.loadState.message()}</div>`
             : html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`}
-      ${this.loadState.kind === 'loaded' ? renderPaintedHighlightLimit(this, this.highlightedCells.size, 'node-path', 'fragment') : nothing}${this.renderAnchorLiveRegion()}
+      ${this.loadState.kind === 'loaded' ? renderHighlightLimit(this, this.highlightedCells.size, this.highlightTotal) : nothing}${this.renderAnchorLiveRegion()}
     </div>`;
   }
 }

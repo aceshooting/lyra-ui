@@ -519,3 +519,46 @@ test('an invalid island and an interrupted answer keep their provenance and stat
   assert.deepEqual(after.parts.map(part => part.state), ['complete', 'interrupted']);
   assert.equal(after.parts[1]?.interruption?.resumable, false);
 });
+
+test('progressive previews without citation or source-card nodes skip re-validation and preserve root identity', () => {
+  const measure = (withCitation: boolean) => {
+    const chat = createChatStream(options({
+      progressive: { minCodeUnits: 0 },
+      sources: new Map([['s1', { id: 's1', label: 'Doc 1' }]]),
+    }));
+    let freezeCalls = 0;
+    const origFreeze = Object.freeze;
+    Object.freeze = ((v: unknown) => { freezeCalls += 1; return origFreeze(v); }) as typeof Object.freeze;
+    let previews = 0;
+    let lastPartial: unknown;
+    try {
+      chat.push('```lyra\n<stack id="root">\n');
+      if (withCitation) chat.push('<citation id="cit" sourceId="s1" label="raw" />\n');
+      for (let i = 0; i < 20; i += 1) {
+        const snap = chat.push(`<text id="t${i}">Quarterly revenue metric update #${i}</text>\n`);
+        const partial = snap.islands[0]?.partial;
+        if (partial && partial !== lastPartial) {
+          previews += 1;
+          lastPartial = partial;
+        }
+      }
+      chat.push('</stack>\n```\n');
+      const done = chat.finish();
+      assert.equal(done.islands[0]?.status, 'ready');
+    } finally {
+      Object.freeze = origFreeze;
+    }
+    return { previews, freezeCalls };
+  };
+
+  const plain = measure(false);
+  const rewritten = measure(true);
+  assert.ok(plain.previews >= 5, `expected progressive previews, got ${plain.previews}`);
+  assert.ok(rewritten.previews >= 5, `expected rewritten progressive previews, got ${rewritten.previews}`);
+  // Without structural sharing in authorize(), every preview re-validated and re-froze the growing tree
+  // even when no citation or source-card needed rewriting, matching the rewritten path's freeze count.
+  assert.ok(
+    plain.freezeCalls < rewritten.freezeCalls * 0.75,
+    `expected plain previews (${plain.freezeCalls} freezes) to avoid full re-validation (${rewritten.freezeCalls} freezes)`,
+  );
+});

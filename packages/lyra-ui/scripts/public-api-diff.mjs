@@ -204,12 +204,22 @@ export function publicApiManifestFile(root, packageJson) {
   return manifestFile;
 }
 
+function collectExportTargets(value, targets = []) {
+  if (typeof value === 'string') targets.push(value);
+  else if (Array.isArray(value)) {
+    for (const item of value) collectExportTargets(item, targets);
+  } else if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) collectExportTargets(item, targets);
+  }
+  return targets;
+}
+
 /** The build drops the declaration of a server entry that only repeats its component. For each such
  * script, the packed file it re-exports, provided that this is its only export. */
 function readRuntimeForwards(root, packageJson, declarations) {
   const forwards = {};
-  for (const target of Object.values(packageJson.exports ?? {}).flatMap((route) => Object.values(route ?? {}))) {
-    if (typeof target !== 'string' || !target.endsWith('.js')) continue;
+  for (const target of collectExportTargets(packageJson.exports)) {
+    if (!target.endsWith('.js')) continue;
     const file = normalizedFileKey(target);
     if (declarations.files[file.replace(/\.js$/, '.d.ts')] || !declarations.packageFiles.includes(file)) continue;
     const { program, errors } = parseSync(file, readFileSync(path.join(root, file), 'utf8'));

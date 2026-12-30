@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defineTool, fitToolOutput, LiveToolError, remoteTool, runAdmittedTool, runTool, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
+import { defineTool, fitToolOutput, LiveToolError, remoteTool, runAdmittedTool, runTool, toolRequiresApproval, type JsonSchema, type LiveTool, type LiveToolContext } from './tools.js';
 import type { JsonValue } from './types.js';
 
 function context(signal = new AbortController().signal): LiveToolContext {
@@ -249,4 +249,17 @@ test('remoteTool uses the page fetch by default and names an unreadable or empty
     globalThis.fetch = fakeFetch(answer);
     assert.deepEqual(await runTool(tool, {}, context(), 1000), { output, isError: true });
   }
+});
+
+test('only a tool that asks for approval needs one, and a check that throws counts as asking', () => {
+  const tool = (requiresApproval?: LiveTool['requiresApproval']): LiveTool => ({
+    ...defineTool({ name: 'send', description: 'Send', inputSchema: anyObject, run: async () => 'sent' }),
+    ...(requiresApproval === undefined ? {} : { requiresApproval }),
+  });
+  const large = (args: JsonValue): boolean => (args as { amount: number }).amount > 100;
+  assert.equal(toolRequiresApproval(tool(), { amount: 500 }), false);
+  assert.equal(toolRequiresApproval(tool(true), { amount: 5 }), true);
+  assert.equal(toolRequiresApproval(tool(large), { amount: 5 }), false);
+  assert.equal(toolRequiresApproval(tool(large), { amount: 500 }), true);
+  assert.equal(toolRequiresApproval(tool(() => { throw new Error('unknown'); }), { amount: 5 }), true);
 });
