@@ -6,14 +6,14 @@ import { createLiveChatHandler } from '@aceshooting/lyra-live/server.js';
 import { anthropicTextStream, fakeProviderFetch, geminiTextStream, openAiTextStream, type RecordedRequest } from '@aceshooting/lyra-live/testing.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { loadDeferredParts, sendAndWait, transcript, waitFor } from './fake-transport.js';
+import { loadDeferredParts, sendAndWait, textStream, transcript, waitFor } from './fake-transport.js';
 
 // Stand-in providers: real connectors and the real server handler, with a fake provider fetch and fake keys.
 const KEY = 'stand-in-key-not-real';
 const BASE = '/api/assistant';
 const HOSTED: readonly { id: LivePresetId; origin: string; label: string; stream(text: string): string }[] = [
   { id: 'anthropic', origin: 'https://api.anthropic.com', label: 'Anthropic', stream: anthropicTextStream },
-  { id: 'openai', origin: 'https://api.openai.com', label: 'OpenAI', stream: openAiTextStream },
+  { id: 'openai', origin: 'https://api.openai.com', label: 'OpenAI', stream: textStream },
   { id: 'mistral', origin: 'https://api.mistral.ai', label: 'Mistral AI', stream: openAiTextStream },
   { id: 'gemini', origin: 'https://generativelanguage.googleapis.com', label: 'Google Gemini', stream: geminiTextStream },
 ];

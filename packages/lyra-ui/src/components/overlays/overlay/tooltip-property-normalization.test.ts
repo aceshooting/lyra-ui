@@ -71,4 +71,13 @@ describe('lr-tooltip and lr-popover property normalization', () => {
     expect(el.open).to.equal(true);
     await el.hide();
   });
+
+  it('tolerates a nullish content property binding without throwing during trigger mode sync', async () => {
+    const el = await fixture<LyraTooltip>(html`<lr-tooltip><button slot="trigger">Trigger</button></lr-tooltip>`);
+    (el as unknown as { content: string | null }).content = null;
+    await el.updateComplete;
+    await el.show();
+    expect(el.open).to.equal(true);
+    await el.hide();
+  });
 });

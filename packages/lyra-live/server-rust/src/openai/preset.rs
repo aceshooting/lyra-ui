@@ -72,7 +72,7 @@ impl OpenAiPreset {
         }
     }
 
-    /// The API root `/chat/completions` and `/models` hang off; empty for [`OpenAiPreset::Custom`].
+    /// The API root for generation and model discovery. Empty for [`OpenAiPreset::Custom`].
     #[must_use]
     pub fn base_url(self) -> &'static str {
         match self {
@@ -129,7 +129,9 @@ impl OpenAiPreset {
     }
 
     /// The connector this preset describes, at `base_url` or the preset's own. Its provider name is
-    /// the preset id.
+    /// the preset id. OpenAI uses Responses on `api.openai.com`. Other hosts and other presets
+    /// use Chat Completions. Override the choice for a gateway with
+    /// [`OpenAiCompatibleConnector::with_responses`] or [`OpenAiCompatibleConnector::with_chat_completions`].
     ///
     /// # Errors
     ///
@@ -149,6 +151,7 @@ impl OpenAiPreset {
         }
         let base_url = normalize_base_url(base_url.unwrap_or(self.base_url()))?;
         let mut connector = OpenAiCompatibleConnector::new(self.id(), api_key, &base_url)?;
+        connector.responses = self == Self::OpenAi && super::official_host(&base_url);
         connector.options = BodyOptions {
             // Also for a gateway at a Mistral host.
             strict_call_ids: connector.options.strict_call_ids,

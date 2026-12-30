@@ -701,4 +701,23 @@ describe('lr-lite-chart coverage backfill', () => {
     expect(chart.xRange).to.equal(null);
     await waitUntil(() => root.activeElement?.localName === 'svg', 'falls back to svg focus');
   });
+
+  it('clears a keyboard pendingZoom selection when datasets change without an active pointer drag', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      zoomable
+      type="bar"
+      style="inline-size:360px;block-size:200px"
+      .labels=${['A', 'B', 'C', 'D']}
+      .datasets=${[{ label: 'S', data: [1, 2, 3, 4] }]}
+    ></lr-lite-chart>`);
+    await waitUntil(() => chart.shadowRoot!.querySelector('[data-mark-index="0"]') !== null);
+    const mark = chart.shadowRoot!.querySelector<HTMLElement>('[data-mark-index="0"]')!;
+    mark.focus();
+    mark.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, composed: true }));
+    await chart.updateComplete;
+    expect(chart.shadowRoot!.querySelector('[part="zoom-selection"]') !== null).to.equal(true);
+    chart.datasets = [{ label: 'S', data: [5, 6, 7, 8] }];
+    await chart.updateComplete;
+    expect(chart.shadowRoot!.querySelector('[part="zoom-selection"]') === null).to.equal(true);
+  });
 });

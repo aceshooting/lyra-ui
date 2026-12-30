@@ -1,4 +1,4 @@
-import { expect, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
 import type { DataGridColumn } from './data-grid-types.js';
@@ -188,5 +188,174 @@ describe('lr-data-grid editing over nested and hostile sources', () => {
     parent.append(element);
     await element.updateComplete;
     expect(element.isConnected).to.equal(true);
+  });
+
+  it('commits ASCII decimals in Arabic-Indic locale, guards cancelled editor input, preserves external focus after cancel, guards hidden columns on pointer/Ctrl+A, and drops stale auto-scroll drags', async () => {
+    // 1. ASCII decimal fallback in ar-EG-u-nu-arab locale (data-grid-editing.ts L374).
+    const numGrid = await dataGrid<{ id: number; amount: number }>(html`
+      <lr-data-grid
+        label="Amounts"
+        row-key="id"
+        editable
+        locale="ar-EG-u-nu-arab"
+        .columns=${[{ field: 'amount', label: 'Amount', editor: 'number' }]}
+        .data=${[{ id: 1, amount: 1 }]}
+      ></lr-data-grid>
+    `);
+    await numGrid.updateComplete;
+    const edits: unknown[] = [];
+    numGrid.addEventListener('lr-cell-edit', (event) => edits.push(event.detail.changes[0]?.value));
+    expect(numGrid.startEditing(1, 'amount')).to.equal(true);
+    await numGrid.updateComplete;
+    const numInput = numGrid.shadowRoot!.querySelector<HTMLInputElement>('[part~="cell-editor"]')!;
+    numInput.value = '12.5';
+    numInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    numInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+    await numGrid.updateComplete;
+    expect(numGrid.editingCell).to.equal(null);
+    expect(edits).to.deep.equal([12.5]);
+
+    // 2. Stale input event on editor after stopEditing({ cancel: true }) before re-render does not resurrect editingCell (L717).
+    const staleGrid = await grid(true);
+    expect(staleGrid.startEditing(1, 'name')).to.equal(true);
+    await staleGrid.updateComplete;
+    const staleInput = editor(staleGrid)!;
+    staleGrid.stopEditing({ cancel: true });
+    staleInput.value = 'stale';
+    staleInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    expect(staleGrid.editingCell).to.equal(null);
+
+    // 3. repairEditorFocus microtask aborts when focus moves to an outside button right before it runs (L901).
+    const outsideWrap = await fixture<HTMLDivElement>(html`<div>
+      <button id="ext-focus" type="button">Outside</button>
+    </div>`);
+    const outsideBtn = outsideWrap.querySelector<HTMLButtonElement>('#ext-focus')!;
+    const focusGrid = await grid(true);
+    const targetCell = focusGrid.shadowRoot!.querySelector<HTMLElement>('[role="gridcell"][data-row-position="1"][data-column-position="0"]')!;
+    targetCell.click();
+    await focusGrid.updateComplete;
+    expect(focusGrid.startEditing(1, 'name')).to.equal(true);
+    await focusGrid.updateComplete;
+    await Promise.resolve();
+    editor(focusGrid)!.focus();
+    let stoleFocus = false;
+    focusGrid.addController({
+      hostUpdated() {
+        if (!stoleFocus) {
+          stoleFocus = true;
+          // Queued before updated()'s repairEditorFocus microtask so focus shifts to outsideBtn right between them.
+          queueMicrotask(() => { outsideBtn.focus(); });
+        }
+      },
+    });
+    focusGrid.stopEditing({ cancel: true });
+    await focusGrid.updateComplete;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.activeElement === outsideBtn).to.equal(true);
+
+    numGrid.remove();
+    staleGrid.remove();
+    outsideWrap.remove();
+    focusGrid.remove();
+
+    // 4. Hiding all columns synchronously before re-render guards addressAt on pointerdown (L1031) and selectAllCells on Ctrl+A (L1057).
+    const hideGrid = await dataGrid<{ id: number; a: string; b: string }>(html`
+      <lr-data-grid
+        label="Hideable"
+        row-key="id"
+        cell-selection
+        .columns=${[{ id: 'a', field: 'a', label: 'A' }, { id: 'b', field: 'b', label: 'B' }]}
+        .data=${[{ id: 1, a: 'a1', b: 'b1' }, { id: 2, a: 'a2', b: 'b2' }]}
+      ></lr-data-grid>
+    `);
+    await hideGrid.updateComplete;
+    const hideBody = hideGrid.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const cell0 = hideGrid.shadowRoot!.querySelector<HTMLElement>('[role="gridcell"][data-row-position="0"][data-column-position="0"]')!;
+    const cell1 = hideGrid.shadowRoot!.querySelector<HTMLElement>('[role="gridcell"][data-row-position="1"][data-column-position="1"]')!;
+    const cell1Rect = cell1.getBoundingClientRect();
+    hideGrid.toggleColumn('a', false);
+    hideGrid.toggleColumn('b', false);
+    cell0.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
+    expect(hideGrid.cellRange).to.equal(null);
+    cell0.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, button: 0, isPrimary: true, bubbles: true, composed: true }));
+    hideGrid.toggleColumn('a', true);
+    hideGrid.toggleColumn('b', true);
+    hideBody.dispatchEvent(new PointerEvent('pointermove', {
+      pointerId: 1, buttons: 1, clientX: cell1Rect.left + 4, clientY: cell1Rect.top + 4, bubbles: true, composed: true,
+    }));
+    expect(hideGrid.cellRange).to.equal(null);
+    expect(hideBody.hasAttribute('data-cell-dragging')).to.equal(false);
+    hideGrid.remove();
+
+    // 5. Auto-scroll updateComplete continuation exits if drag 1 was replaced by drag 2 (L1351).
+    const scrollGrid = await dataGrid<{ id: number; name: string }>(html`
+      <lr-data-grid
+        label="AutoScroll"
+        row-key="id"
+        cell-selection
+        style="--row-height: 40px; --max-height: 200px; display: block; inline-size: 280px"
+        .columns=${[{ id: 'name', field: 'name', label: 'Name' }]}
+        .data=${Array.from({ length: 100 }, (_, id) => ({ id, name: `Row ${id}` }))}
+      ></lr-data-grid>
+    `);
+    await scrollGrid.updateComplete;
+    const scrollBody = scrollGrid.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const bodyRect = scrollBody.getBoundingClientRect();
+    const r0 = scrollGrid.shadowRoot!.querySelector<HTMLElement>('[role="gridcell"][data-row-position="0"][data-column-position="0"]')!;
+    const r1 = scrollGrid.shadowRoot!.querySelector<HTMLElement>('[role="gridcell"][data-row-position="1"][data-column-position="0"]')!;
+    const r0Rect = r0.getBoundingClientRect();
+    const r1Rect = r1.getBoundingClientRect();
+    let replacedDrag = false;
+    const origScrollBy = scrollBody.scrollBy.bind(scrollBody);
+    scrollBody.scrollBy = ((...args: Parameters<HTMLElement['scrollBy']>) => {
+      origScrollBy(...args);
+      if (!replacedDrag && scrollBody.scrollTop > 0) {
+        replacedDrag = true;
+        queueMicrotask(() => {
+          document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true, composed: true }));
+          const visCells = [...scrollGrid.shadowRoot!.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-position="0"]')];
+          if (visCells.length >= 3) {
+            const midY = (bodyRect.top + bodyRect.bottom) / 2;
+            const cB = visCells.reduce((best, cell) => (
+              Math.abs((cell.getBoundingClientRect().top + cell.getBoundingClientRect().bottom) / 2 - midY) <
+              Math.abs((best.getBoundingClientRect().top + best.getBoundingClientRect().bottom) / 2 - midY)
+                ? cell
+                : best
+            ));
+            const cA = visCells.find((cell) => cell !== cB)!;
+            const cARect = cA.getBoundingClientRect();
+            const cBRect = cB.getBoundingClientRect();
+            cA.dispatchEvent(new PointerEvent('pointerdown', {
+              pointerId: 2, button: 0, isPrimary: true, clientX: cARect.left + 4, clientY: cARect.top + 4, bubbles: true, composed: true,
+            }));
+            scrollBody.dispatchEvent(new PointerEvent('pointermove', {
+              pointerId: 2, buttons: 1, clientX: cBRect.left + 4, clientY: (cBRect.top + cBRect.bottom) / 2, bubbles: true, composed: true,
+            }));
+            scrollGrid.cellRange = null;
+          }
+        });
+      }
+    }) as HTMLElement['scrollBy'];
+    try {
+      r0.dispatchEvent(new PointerEvent('pointerdown', {
+        pointerId: 1, button: 0, isPrimary: true, clientX: r0Rect.left + 4, clientY: r0Rect.top + 4, bubbles: true, composed: true,
+      }));
+      scrollBody.dispatchEvent(new PointerEvent('pointermove', {
+        pointerId: 1, buttons: 1, clientX: r1Rect.left + 4, clientY: r1Rect.top + 4, bubbles: true, composed: true,
+      }));
+      scrollBody.dispatchEvent(new PointerEvent('pointermove', {
+        pointerId: 1, buttons: 1, clientX: r0Rect.left + 4, clientY: bodyRect.bottom - 2, bubbles: true, composed: true,
+      }));
+      await waitUntil(() => replacedDrag, 'auto-scroll moved and drag was replaced');
+      await scrollGrid.updateComplete;
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(scrollGrid.cellRange).to.equal(null);
+    } finally {
+      scrollBody.scrollBy = origScrollBy;
+      document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true, composed: true }));
+      document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, bubbles: true, composed: true }));
+    }
   });
 });

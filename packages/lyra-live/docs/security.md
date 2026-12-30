@@ -62,6 +62,12 @@ override the flag with `dataLeavesHost`.
 
 ## Conversations and history
 
+OpenAI Responses uses `store: false`. To continue a conversation without a provider-side response
+id, the neutral transcript in `done.history` or your transcript store can contain encrypted reasoning,
+summary text and message phases. Treat the whole transcript as private. Only the OpenAI Responses
+connector replays these items, including when you configure a gateway for that protocol. Choose a
+trusted endpoint before moving a conversation. History records and their exports omit these items.
+
 - Without a `ConversationStore` nothing is stored: the conversation lives in the element.
 - In browser mode with `history` set, finished turns are appended as `byok` records and the element
   shows "This site stores this conversation". Usage in those records is labelled as counted by the
@@ -113,8 +119,9 @@ override the flag with `dataLeavesHost`.
 The prompt, `history`, `viewContext` (the dashboard on screen), `requestContext` and dashboard
 verdicts all come from the client. The handler bounds and validates each one and passes the view
 context to the model as untrusted data. Provider blocks in a `history` are accepted only in assistant
-messages, and the Anthropic connector replays only the block types the API itself streams, so a page
-cannot smuggle in a document or an image. A stateless server cannot tell whether a user edited the
+messages. The Anthropic connector replays only the block types the API itself streams. OpenAI
+Responses reconstructs only encrypted reasoning items and recognized assistant phases from those
+blocks. A stateless server cannot tell whether a user edited the
 history it receives; a server that needs a trusted transcript should be stateful (`transcripts`).
 Never use `requestContext` for authorization.
 

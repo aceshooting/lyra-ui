@@ -51,7 +51,7 @@ pub enum Part {
         #[serde(rename = "isError", default, skip_serializing_if = "is_false")]
         is_error: bool,
     },
-    /// An opaque provider block (reasoning, server-tool call or result), replayed unchanged.
+    /// An opaque provider block (reasoning, server-tool call or result) for provider-specific replay.
     Provider {
         /// The provider that wrote it; other providers drop it.
         provider: String,
@@ -203,7 +203,7 @@ pub enum Reasoning {
     /// Nothing.
     #[default]
     Off,
-    /// Short titles while the model thinks.
+    /// Short titles while the model thinks, or automatic summaries on OpenAI Responses.
     Titles,
     /// The provider's summary.
     Summary,

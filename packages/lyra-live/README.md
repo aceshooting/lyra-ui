@@ -227,6 +227,27 @@ hooks (`turnOptions`, `rateLimit` with `release()`), `onToolError`, `renderWith`
 `limits.maxContextBytes` and the `turnsLeft` and `saved` fields of `done` are in the
 [API reference](docs/api.md#serverjs).
 
+### OpenAI and gateways
+
+The `openai` preset uses the Responses API on `api.openai.com`. This lets current models use
+dashboard tools with reasoning enabled. It keeps Chat Completions on custom hosts. Use the
+`openai.api` option to choose a protocol explicitly, for example on a gateway that supports Responses.
+
+```js
+import { createConnector } from '@aceshooting/lyra-live/providers.js';
+
+const connector = createConnector('openai', {
+  apiKey,
+  baseUrl: 'https://gateway.example/v1',
+  openai: { api: 'responses' },
+});
+```
+
+Set `openai: { api: 'chat-completions' }` to use the previous protocol. `browserTransport`
+takes the same option and uses `baseUrls.openai` for the URL. Existing conversations keep
+their messages, tool calls and results across a switch. Responses uses `store: false` and
+keeps encrypted reasoning in the private transcript. See the [connector options](docs/api.md#providersjs).
+
 ### Show the model's reasoning
 
 `reasoning` streams what the model thinks to the page as `reasoning` events. It is off by default. Set it on
@@ -244,20 +265,21 @@ export const handler = createLiveChatHandler({
 | --- | --- | --- |
 | `'off'` | Nothing | |
 | `'titles'` | Short titles while the model thinks: the choice for a lively wait. A beta feature of Anthropic, switched on by a request header that is sent only with this value | Anthropic |
-| `'summary'` | The provider's summary of the reasoning. The newest Claude models send it only after they have finished thinking, so it does not shorten the wait. Gemini sends thought summaries when it has some | Anthropic, `gemini` |
+| `'summary'` | The provider's summary of the reasoning. The newest Claude models send it only after they have finished thinking, so it does not shorten the wait. Gemini sends thought summaries when it has some | Anthropic, OpenAI Responses, `gemini` |
 
-- Not supported: `openai`, `mistral`, `ovh`, `gemini-openai`, `ollama`, `vllm` and `custom`. They ignore the
-  setting, as `gemini` does with `'titles'`, and the turn runs as usual.
+- OpenAI Responses requests a summary for either display option. Chat Completions endpoints
+  ignore both settings. Gemini ignores `'titles'`.
 - The display costs nothing extra: the provider bills the model's thinking whether it is shown or not. But
   Claude also gets `thinking: { type: 'adaptive' }` in requests without an effort, and a model that would
   have answered such a request without thinking then thinks, and bills it.
 - Claude models without adaptive thinking (Haiku 4.5, Opus 4.5) refuse a request with `'summary'`
   (`provider-rejected`). For `'titles'` the connector repeats a request refused with status 400 once without
   them, and then leaves them out for that model. This also covers organizations that may not use the beta feature.
-- The text is untrusted model output, and a turn passes on at most 32,768 characters of it. The package keeps
-  no copy: no history record or export has it, and it is never shown again from the history. Anthropic's own thinking block does contain it, and must go back to Anthropic unchanged in the next
-  request. So the text is stored inside that block wherever the conversation is kept: in `done.history`,
-  which the page holds, or in your `transcripts` store.
+- OpenAI may require a verified organization for reasoning summaries. If it rejects the request
+  with HTTP 400, the turn fails with `provider-rejected`. Leave `reasoning` set to `'off'` in that case.
+- The text is untrusted model output, and a turn passes on at most 32,768 characters of it.
+  History records and exports omit it. Anthropic thinking blocks and OpenAI reasoning items
+  can contain it in the private transcript, either in `done.history` or in your `transcripts` store.
 
 ### Local models (Ollama, vLLM)
 
@@ -460,6 +482,13 @@ event against the schemas; CI also runs `check-server --chat` against the releas
 answers `dashboardValidation: 'client'`, so the element validates boards, and it skips the one
 transcript that needs server-side validation.
 
+The crate exports `OpenAiResponsesConnector::new(key)?` for direct use. Call `.base_url(url)?`
+to target a gateway, `.extra_body(callback)` to supply model-specific fields and
+`.with_no_reasoning()` to request `none` on supported models when the turn omits an effort.
+`.model_info(id)` supplies the model's selectable efforts and an editable label.
+`OpenAiPreset::OpenAi.connector(Some(key), base_url)?` follows the same host rule as the
+TypeScript preset. Use `.with_responses()` or `.with_chat_completions()` to override it.
+
 ```sh
 cd packages/lyra-live/server-rust && cargo build --release
 LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_SHARED_HISTORY=1 LYRA_LIVE_BASE_PATH=/api/live \
@@ -477,11 +506,12 @@ whether the certificates are missing. The build needs a C compiler.
 | --- | --- |
 | `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |
 | `LYRA_LIVE_<PROVIDER>_BASE_URL` | Self-hosted `OLLAMA`, `VLLM`, `CUSTOM`, or another endpoint for a hosted one |
+| `LYRA_LIVE_OPENAI_API` | `responses` or `chat-completions`. By default the OpenAI preset uses Responses on `api.openai.com` and Chat Completions on other hosts |
 | `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; `/logout` needs a JSON content type or the header `x-lyra-live: 1`; a password names nobody, so stored history is shared (`LYRA_LIVE_SHARED_HISTORY`). Otherwise every caller is admitted, so keep the default loopback bind |
 | `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; a conversation keeps its last 50 turns, and its file at most 32 MiB (a larger file from an earlier version can only be deleted). Unset turns history off |
 | `LYRA_LIVE_SHARED_HISTORY=1` | Required with `LYRA_LIVE_HISTORY` or `LYRA_LIVE_STATEFUL=1`: the binary cannot tell its callers apart, so everyone it admits can read, continue and delete every stored conversation. Without it the server refuses to start |
 | `LYRA_LIVE_PUBLIC_HISTORY_APPEND=1` | With a password set, `POST {base}/history` needs a signed-in session; `1` lets anyone store turns. Without a password every caller is admitted anyway |
-| `LYRA_LIVE_REASONING` | `off` (default), `titles` or `summary`: [streams the reasoning](#show-the-models-reasoning) of Claude models; other providers ignore it |
+| `LYRA_LIVE_REASONING` | `off` (default), `titles` or `summary` [streams the reasoning](#show-the-models-reasoning) of Claude models or summaries from OpenAI Responses |
 | `LYRA_LIVE_STATEFUL=1` | The server keeps conversations (`stateful: true`) |
 | `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller. A caller is a signed-in session, or an address |
 | `LYRA_LIVE_ADDRESS_TURNS_PER_HOUR` | Turns per address over all its sessions (default 4 × `LYRA_LIVE_TURNS_PER_HOUR`), so signing in again does not reset the limit |
@@ -525,7 +555,7 @@ also carries JSDoc in its `.d.ts`.
 
 | Subpath | Main exports |
 | --- | --- |
-| [`providers.js`](docs/api.md#providersjs) | `createConnector`, `providerPresets`, `resolvePreset`, `createAnthropicConnector`, `createOpenAiCompatibleConnector`, `createGeminiConnector` |
+| [`providers.js`](docs/api.md#providersjs) | `createConnector`, `providerPresets`, `resolvePreset`, `createAnthropicConnector`, `createOpenAiResponsesConnector`, `createOpenAiCompatibleConnector`, `createGeminiConnector` |
 | [`loop.js`](docs/api.md#loopjs) | `runAgentTurn`, `clampLimits`, `LiveLimits` |
 | [`tools.js`](docs/api.md#toolsjs) | `defineTool`, `remoteTool`, `runTool`, `LiveToolError` |
 | [root](docs/api.md#dashboard-tools-root-entry) | `renderDashboardTool`, `readElementDocsTool`, `buildLiveSystemPrompt` |

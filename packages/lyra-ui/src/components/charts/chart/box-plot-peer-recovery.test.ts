@@ -240,3 +240,52 @@ it('mixes data-table-toggle :active background from the customized hover token',
   const activeB = await pressColor(btnB);
   expect(activeA).not.to.equal(activeB);
 });
+
+it('aborts plugin load on disconnect before derived state settles, falls back to inline style in windowless documents, and emits null value for null datum hit', async () => {
+  await preloadCharts({ boxPlot: true });
+
+  // 1. Disconnecting a hydrating box plot while onBoxPlotPluginLoaded waits on updateBrowserDerivedState keeps skeleton (L540).
+  const el = document.createElement('lr-box-plot') as LyraBoxPlot;
+  el.labels = ['North'];
+  el.datasets = [{ label: 'Sales', data: [point] }];
+  el.attachShadow({ mode: 'open' });
+  document.body.append(el);
+  await el.updateComplete;
+  el.remove();
+  await aTimeout(30);
+  expect(el.shadowRoot!.querySelector('canvas') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('lr-skeleton') !== null).to.equal(true);
+
+  // 2. Adopting a loaded box plot into a windowless document falls back to inline style tokens (L694).
+  const styled = await fixture<LyraBoxPlot>(html`<lr-box-plot
+    with-legend
+    style="--lr-box-plot-fill-color-1: rgb(225, 21, 64)"
+    .labels=${['North']}
+    .datasets=${[{ label: 'Sales', data: [point] }]}
+  ></lr-box-plot>`);
+  await waitUntil(() => runtime(styled) !== undefined);
+  const inertDoc = document.implementation.createHTMLDocument('w');
+  inertDoc.body.append(styled);
+  styled.datasets = [{ label: 'Windowless', data: [point] }];
+  await styled.updateComplete;
+  expect(styled.shadowRoot!.querySelector('[part="legend-item"]')?.textContent).to.include('Windowless');
+  expect(styled.shadowRoot!.querySelector('[part="legend-swatch"]') !== null).to.equal(true);
+
+  // 3. Peer onClick hitting a null summary emits lr-datum-activate with detail.value === null (L1302).
+  const nullHit = await fixture<LyraBoxPlot>(html`<lr-box-plot
+    .labels=${['Empty', 'Valid']}
+    .datasets=${[{ label: 'Sales', data: [null, point] }]}
+  ></lr-box-plot>`);
+  await waitUntil(() => runtime(nullHit) !== undefined);
+  const chart = runtime(nullHit)!;
+  const values: unknown[] = [];
+  nullHit.addEventListener('lr-datum-activate', (event) => values.push(event.detail.value));
+  const origHitTest = chart.getElementsAtEventForMode;
+  try {
+    chart.getElementsAtEventForMode = hit;
+    click(chart);
+    expect(values).to.deep.equal([null]);
+  } finally {
+    chart.getElementsAtEventForMode = origHitTest;
+  }
+});

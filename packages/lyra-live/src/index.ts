@@ -30,6 +30,8 @@ export { createGeminiConnector } from './gemini.js';
 export type { GeminiConnectorOptions } from './gemini.js';
 export { createOpenAiCompatibleConnector } from './openai-compatible.js';
 export type { OpenAiCompatibleOptions } from './openai-compatible.js';
+export { createOpenAiResponsesConnector } from './openai-responses.js';
+export type { OpenAiPresetOptions, OpenAiResponsesOptions } from './openai-responses.js';
 export { createConnector, isLoopbackUrl, providerPresets, resolvePreset } from './providers.js';
 export type { CreateConnectorOptions, LivePresetId, LiveProviderKind, LiveProviderPreset } from './providers.js';
 export { clampLimits, runAgentTurn } from './loop.js';

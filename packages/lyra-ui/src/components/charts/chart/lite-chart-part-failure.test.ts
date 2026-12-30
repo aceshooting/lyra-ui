@@ -3,6 +3,7 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import { loadLiteChartStreamBuffer } from './lite-chart-inputs.js';
 import { liteChartParts, type LiteChartPart } from './lite-chart-plot.js';
 
 interface MutableLoader {
@@ -106,4 +107,84 @@ it('keeps bars with a fixed slot width on their own labels when the canvas is re
   expect(bars[9]!.left - bars[0]!.left).to.be.closeTo(9 * 12, 1);
   el.barSlotWidth = undefined;
   await waitUntil(() => count(el, 'plot-canvas') === 1, 'canvas used without a fixed slot width');
+});
+
+it('skips zoom loader on idle resetZoom, awaits pending polar part during DSD hydration, and guards canvas events and syncPaint fallback before canvasFast attaches', async () => {
+  // 1. resetZoom() when not zoomed returns before loading the zoom part (lite-chart.class.ts L703).
+  await withoutPart('zoom', async (_restore, attempts) => {
+    const idle = await fixture<LyraLiteChart>(html`<lr-lite-chart .labels=${['A', 'B']} .datasets=${datasets}></lr-lite-chart>`);
+    await idle.updateComplete;
+    idle.resetZoom();
+    expect(attempts()).to.equal(0);
+  });
+
+  // 2. Pending polar part defers DSD first render so SSR placeholder stays intact until resolved (lite-chart.class.ts L994).
+  const polarLoader = liteChartParts.polar as unknown as MutableLoader;
+  const savedPolar = { importer: polarLoader.importer, pending: polarLoader.pending, loaded: polarLoader.loaded };
+  let releasePolar!: () => void;
+  const polarGate = new Promise<unknown>((resolve) => { releasePolar = () => resolve(savedPolar.importer()); });
+  polarLoader.loaded = undefined;
+  polarLoader.pending = undefined;
+  polarLoader.importer = () => polarGate;
+  const dsdHost = document.createElement('div');
+  document.body.append(dsdHost);
+  try {
+    const pie = document.createElement('lr-lite-chart') as LyraLiteChart;
+    pie.type = 'pie';
+    pie.style.cssText = 'inline-size:300px;block-size:200px';
+    pie.labels = ['A', 'B'];
+    pie.datasets = [{ label: 'S', data: [1, 2] }];
+    pie.attachShadow({ mode: 'open' });
+    dsdHost.append(pie);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(pie.shadowRoot!.querySelector('svg') === null).to.equal(true);
+    releasePolar();
+    await pie.updateComplete;
+    await waitUntil(() => count(pie, 'slice') === 2, 'pie slices rendered after polar loaded');
+  } finally {
+    releasePolar?.();
+    Object.assign(polarLoader, savedPolar);
+    dsdHost.remove();
+  }
+
+  // 3. Before canvasFast resolves: pointermove/click/keydown guard cleanly (L230, L251, L272),
+  //    and flushStream falls back to syncPaint() once loaded (L152-154).
+  await loadLiteChartStreamBuffer();
+  const canvasLoader = liteChartParts.canvas as unknown as MutableLoader;
+  const savedCanvas = { importer: canvasLoader.importer, pending: canvasLoader.pending, loaded: canvasLoader.loaded };
+  const canvasMod = await savedCanvas.importer();
+  let releaseCanvas!: () => void;
+  const canvasGate = new Promise<unknown>((resolve) => { releaseCanvas = () => resolve(canvasMod); });
+  canvasLoader.loaded = undefined;
+  canvasLoader.pending = undefined;
+  canvasLoader.importer = () => canvasGate;
+  const container = document.createElement('div');
+  document.body.append(container);
+  try {
+    const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+    el.type = 'line';
+    el.renderer = 'canvas';
+    el.style.inlineSize = '320px';
+    el.style.blockSize = '180px';
+    el.labels = ['a', 'b'];
+    el.datasets = [{ label: 'S', data: [1, 2] }];
+    container.append(el);
+    await waitUntil(() => el.shadowRoot?.querySelector('canvas[part="plot-canvas"]') !== null, 'canvas mounted while part pending');
+    const svg = el.shadowRoot!.querySelector('svg')!;
+    svg.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 50, bubbles: true }));
+    svg.dispatchEvent(new MouseEvent('click', { clientX: 50, clientY: 50, bubbles: true }));
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    el.appendData('c', [3], 10);
+    canvasLoader.loaded = canvasMod;
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    expect(canvas.width).to.be.greaterThan(0);
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    expect(pixels.some((value) => value !== 0)).to.equal(true);
+  } finally {
+    releaseCanvas?.();
+    Object.assign(canvasLoader, savedCanvas);
+    container.remove();
+  }
 });

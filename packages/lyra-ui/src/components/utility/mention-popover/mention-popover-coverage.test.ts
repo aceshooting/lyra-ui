@@ -100,3 +100,91 @@ it('ignores a listbox click that lands outside every option', async () => {
   expect(selections).to.equal(0);
   expect(viewer.open).to.equal(true);
 });
+
+it('handles sparse item lists, nullish query, empty aria-activedescendant preservation, ownsFocus abort, windowless DOMRect fallback, and locale-emptied focusable listbox', async () => {
+  // 1. Sparse arrays with holes preserve highlight on equal sparse assignment and reset cleanly on dense replacement (L127-128).
+  const root = await fixture<HTMLDivElement>(html`<div>
+    <textarea aria-label="Message" aria-activedescendant=""></textarea>
+    <lr-mention-popover data-lr-theme-scope style="--lr-transition-fast:0s"></lr-mention-popover>
+  </div>`);
+  const textarea = root.querySelector<HTMLTextAreaElement>('textarea')!;
+  const viewer = root.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+  await focusByKeyboard(textarea);
+  viewer.anchor = textarea;
+  type MentionList = LyraMentionPopover['items'];
+  const sparse1: Array<{ suggestionId: string; label: string }> = [];
+  sparse1[1] = { suggestionId: 'ada', label: 'Ada' };
+  sparse1[2] = { suggestionId: 'grace', label: 'Grace' };
+  viewer.items = sparse1 as unknown as MentionList;
+  viewer.open = true;
+  await viewer.updateComplete;
+  expect(viewer.handleKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))).to.equal(true);
+  await viewer.updateComplete;
+  expect(viewer.activeDescendantElement?.getAttribute('data-id')).to.equal('grace');
+
+  const sparse2: Array<{ suggestionId: string; label: string }> = [];
+  sparse2[1] = { suggestionId: 'ada', label: 'Ada' };
+  sparse2[2] = { suggestionId: 'grace', label: 'Grace' };
+  viewer.items = sparse2 as unknown as MentionList;
+  await viewer.updateComplete;
+  expect(viewer.activeDescendantElement?.getAttribute('data-id')).to.equal('grace');
+
+  viewer.items = [
+    { suggestionId: 'new', label: 'New' },
+    { suggestionId: 'ada', label: 'Ada' },
+    { suggestionId: 'grace', label: 'Grace' },
+  ];
+  await viewer.updateComplete;
+  expect(viewer.activeDescendantElement?.getAttribute('data-id')).to.equal('new');
+
+  // 2. Nullish JS query binding does not throw and keeps all items visible (L982).
+  (viewer as unknown as { query: unknown }).query = undefined;
+  expect(viewer.filteredItems.length).to.equal(3);
+  viewer.query = '';
+  await viewer.updateComplete;
+
+  // 3. focusActiveOption re-checks ownsFocus right before focusing the option (L1088).
+  let checks = 0;
+  const ok = await viewer.focusActiveOption({ ownsFocus: () => ++checks <= 2 });
+  expect(ok).to.equal(false);
+  expect(document.activeElement === textarea).to.equal(true);
+
+  // 4. Closing preserves authored empty aria-activedescendant="" on the textarea (L829).
+  viewer.open = false;
+  await viewer.updateComplete;
+  expect(textarea.hasAttribute('aria-activedescendant')).to.equal(true);
+  expect(textarea.getAttribute('aria-activedescendant')).to.equal('');
+
+  // 5. Locale change that empties filtered matches while _ownsFocus is true makes the empty listbox focusable (L1415).
+  viewer.strings = { mentionSuggestions: 'Suggestions', noMatches: 'No matches' };
+  viewer.locale = 'en';
+  viewer.items = [{ suggestionId: 'dot', label: 'I' }];
+  viewer.query = 'i';
+  viewer.open = true;
+  await viewer.updateComplete;
+  await waitUntil(() => getComputedStyle(viewer.activeDescendantElement!).visibility === 'visible');
+  expect(await viewer.focusActiveOption()).to.equal(true);
+  viewer.locale = 'tr';
+  await viewer.updateComplete;
+  expect(viewer.shadowRoot!.querySelector('[part="listbox"]')?.getAttribute('tabindex')).to.equal('0');
+  viewer.open = false;
+  await viewer.updateComplete;
+
+  // 6. Windowless document anchor with caretRect falls back to global DOMRect (L1304).
+  const inertDoc = document.implementation.createHTMLDocument('');
+  const surface = inertDoc.createElement('div') as HTMLElement & { caretRect?: () => { left: number; top: number; height: number } };
+  inertDoc.body.append(surface);
+  surface.caretRect = () => ({ left: 210, top: 48, height: 16 });
+  const foreignViewer = await fixture<LyraMentionPopover>(
+    html`<lr-mention-popover data-lr-theme-scope style="--lr-transition-fast:0s"></lr-mention-popover>`,
+  );
+  foreignViewer.anchor = surface;
+  foreignViewer.items = [{ suggestionId: 'a', label: 'Ada' }];
+  foreignViewer.open = true;
+  await foreignViewer.updateComplete;
+  const listbox = foreignViewer.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+  await waitUntil(() => Math.abs(listbox.getBoundingClientRect().left - 210) <= 2, 'windowless caretRect positioned');
+  expect(foreignViewer.open).to.equal(true);
+  foreignViewer.open = false;
+  await foreignViewer.updateComplete;
+});

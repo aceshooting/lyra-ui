@@ -361,3 +361,17 @@ it('preserves a replacement draft and leaves the live query intact when a saved 
   expect(builder.value.startId).to.equal('original');
   expect(loads).to.equal(0);
 });
+
+it('ignores a click on a stale saved-query button after savedQueries is cleared before re-render', async () => {
+  const builder = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder
+    .savedQueries=${[{ id: 'q1', name: 'Q1', query: query({ startId: 'a' }) }]}
+  ></lr-graph-query-builder>`);
+  const btn = builder.shadowRoot!.querySelector<HTMLButtonElement>('[part="saved-load-button"]')!;
+  let requests = 0;
+  let loads = 0;
+  builder.addEventListener('lr-query-load-request', () => { requests += 1; });
+  builder.addEventListener('lr-query-load', () => { loads += 1; });
+  builder.savedQueries = [];
+  btn.click();
+  expect([requests, loads]).to.deep.equal([0, 0]);
+});

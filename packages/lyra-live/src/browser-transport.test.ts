@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { afterMs, settled, sleep, unanswered } from '../test/fake-connector.js';
+import { callsStream, PRIVATE_REASONING, textStream } from '../test/browser/openai-responses.js';
 import { browserTransport, type BrowserTransportOptions } from './browser-transport.js';
 import type { ConversationStore, HistoryRecord } from './history.js';
 import { httpConversationStore } from './history.js';
@@ -73,6 +74,7 @@ function setup(rounds: string[], opts: { history?: ConversationStore; historySta
   });
   const transport = browserTransport({
     presets: ['openai', 'ollama'],
+    openai: { api: 'chat-completions' },
     keys,
     catalog: opts.catalog ?? liveDashboardCatalog,
     tools: [lookup],
@@ -96,6 +98,40 @@ async function collect(events: AsyncIterable<LiveWireEvent>): Promise<LiveWireEv
 function headerEntries(init: RequestInit): [string, string][] {
   return [...new Headers(init.headers).entries()];
 }
+
+test('a browser conversation can move from Chat Completions to Responses and back without forwarding private reasoning', async () => {
+  const { transport: chat, keys, captured } = setup([textRound('Earlier answer.'), textRound('Last answer.')]);
+  keys.set('openai', KEY, false);
+  const signal = new AbortController().signal;
+  const first = (await collect(chat.send(request(), signal))).at(-1);
+  assert.ok(first?.type === 'done' && first.history);
+
+  const rounds = [callsStream([{ name: 'lookup', id: 'call_weather', args: {} }], true), textStream('Sunny today.')];
+  const sent: Captured[] = [];
+  const lookup = defineTool({ name: 'lookup', description: 'Today’s weather', inputSchema: { type: 'object', properties: {} }, run: async () => 'sunshine' });
+  const responses = browserTransport({
+    presets: ['openai'], keys, catalog: liveDashboardCatalog, tools: [lookup],
+    fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+      sent.push({ url: String(url), init: init ?? {} });
+      return sse(rounds.shift() ?? '');
+    }) as typeof fetch,
+  });
+  const second = (await collect(responses.send(request({ prompt: 'And today?', history: first.history }), signal))).at(-1);
+  assert.ok(second?.type === 'done' && second.history);
+  assert.deepEqual(sent.map(entry => entry.url), [`${OPENAI}/responses`, `${OPENAI}/responses`]);
+  assert.match(String(sent[0]!.init.body), /Earlier answer\./u);
+  assert.ok(String(sent[1]!.init.body).includes(PRIVATE_REASONING));
+  assert.deepEqual([second.usage.input, second.usage.output], [10, 14]);
+
+  const last = (await collect(chat.send(request({ prompt: 'Summarize', history: second.history }), signal))).at(-1);
+  assert.equal(last?.type, 'done');
+  const completions = captured.filter(entry => entry.url === `${OPENAI}/chat/completions`);
+  assert.equal(completions.length, 2);
+  const body = String(completions[1]!.init.body);
+  assert.match(body, /Sunny today\./u);
+  assert.match(body, /sunshine/u);
+  assert.ok(!body.includes(PRIVATE_REASONING));
+});
 
 test('a catalog given as a function loads with the first turn, once, and a failed load ends only that turn', async () => {
   let loads = 0;
@@ -265,8 +301,8 @@ test('abort ends iteration with an aborted error and records nothing', async () 
 /** A transport whose model calls `calls` in one round, then answers. */
 function toolTurn(tools: LiveTool[], calls: { name: string; args: unknown }[], options: Partial<BrowserTransportOptions> = {}) {
   const rounds = [
-    calls.map((call, index) => delta({ tool_calls: [{ index, id: `call_${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) } }] })).join('') + delta({}, 'tool_calls') + usage + 'data: [DONE]\n\n',
-    textRound('Done.'),
+    callsStream(calls.map((call, index) => ({ ...call, id: `call_${index}` }))),
+    textStream('Done.'),
   ];
   let round = 0;
   const spy = (async () => sse(rounds[round++] ?? '')) as unknown as typeof fetch;
@@ -342,7 +378,7 @@ test('config says why a provider lists no models, and a turn without a model rep
   const keys = keyStore();
   keys.set('openai', KEY, false);
   let status = 401;
-  const spy = (async () => (status === 200 ? Response.json({ data: [{ id: 'model-a' }] }) : new Response(null, { status }))) as unknown as typeof fetch;
+  const spy = (async () => (status === 200 ? Response.json({ data: [{ id: 'gpt-4o' }] }) : new Response(null, { status }))) as unknown as typeof fetch;
   const transport = browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, fetch: spy });
   const refused = await transport.config!(new AbortController().signal);
   assert.deepEqual([refused.providers[0]?.models, refused.providers[0]?.modelsError], [[], 'provider-auth']);
@@ -488,7 +524,7 @@ test('effort, view context and limits reach the model, and a refusal without a c
   const keys = keyStore();
   keys.set('openai', KEY, false);
   let body: Record<string, unknown> = {};
-  const transport = browserTransport({ presets: ['openai'], keys, catalog: liveDashboardCatalog, history, limits: { maxTokens: 321 }, fetch: (async (_url: string | URL | Request, init?: RequestInit) => {
+  const transport = browserTransport({ presets: ['openai'], openai: { api: 'chat-completions' }, keys, catalog: liveDashboardCatalog, history, limits: { maxTokens: 321 }, fetch: (async (_url: string | URL | Request, init?: RequestInit) => {
     body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     return sse(`${delta({}, 'content_filter')}data: [DONE]\n\n`);
   }) as typeof fetch });

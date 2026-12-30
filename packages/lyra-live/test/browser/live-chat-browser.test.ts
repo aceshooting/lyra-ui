@@ -5,7 +5,8 @@ import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
 import { defineTool, remoteTool } from '@aceshooting/lyra-live/tools.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { composerOf, deepMarkup, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, settle, submit, textStream, toolStream, waitFor } from './fake-transport.js';
+import { chatTextStream, chatToolStream, composerOf, deepMarkup, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, settle, submit, textStream, transcript, waitFor } from './fake-transport.js';
+import { callsStream, PRIVATE_REASONING } from './openai-responses.js';
 
 const NAMESPACE = 'lyra-live-test';
 
@@ -90,7 +91,7 @@ describe('lr-live-chat browser mode', () => {
       return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true }));
     }) as typeof fetch;
     const lookup = remoteTool({ name: 'lookup', description: 'Look up a city', inputSchema: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] }, url: '/api/tools', fetch: hostFetch });
-    const transport = browserTransport({ presets: ['openai'], keys, catalog: initialCatalog, tools: [lookup], fetch: providerFetch([toolStream('lookup', { city: 'Byblos' })]) });
+    const transport = browserTransport({ presets: ['openai'], openai: { api: 'chat-completions' }, keys, catalog: initialCatalog, tools: [lookup], fetch: providerFetch([chatToolStream('lookup', { city: 'Byblos' })]) });
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .catalog=${initialCatalog} .transport=${transport}></lr-live-chat>`);
     await waitFor(element, '[data-control="model"]');
 
@@ -146,7 +147,7 @@ describe('lr-live-chat browser mode', () => {
     element.shadowRoot!.querySelector<HTMLElement>('[data-action="retry"]')!.click();
     await turn;
     await elementUpdated(element);
-    expect(element.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-control="model"]')?.value).to.equal('model-a');
+    expect(element.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-control="model"]')?.value).to.equal('gpt-4o');
     expect(element.shadowRoot!.querySelector('[part~="error"]') === null).to.equal(true);
   });
 
@@ -179,30 +180,52 @@ describe('lr-live-chat browser mode', () => {
     }
   });
 
-  it('names an oversized requestContext instead of a failed request', async () => {
+  for (const api of ['responses', 'chat-completions'] as const) it(`names an oversized requestContext before sending to ${api}`, async () => {
     createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
-    const provider = providerFetch([textStream('Hi.')]);
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .fetch=${provider} .requestContext=${{ note: 'x'.repeat(3000) }}></lr-live-chat>`);
+    const provider = providerFetch([api === 'responses' ? textStream('Hi.') : chatTextStream('Hi.')]);
+    const transport = api === 'responses' ? undefined : browserTransport({
+      presets: ['openai'], openai: { api }, keys: createKeyStorage({ namespace: NAMESPACE }), catalog: initialCatalog, fetch: provider,
+    });
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .fetch=${provider} .transport=${transport} .requestContext=${{ note: 'x'.repeat(3000) }}></lr-live-chat>`);
     await waitFor(element, '[data-control="model"]');
     await submit(element, 'Hello');
     await waitFor(element, '[part~="error"]');
     expect(element.shadowRoot!.querySelector('[part~="error"]')?.getAttribute('data-code')).to.equal('context-too-large');
     expect(element.shadowRoot!.querySelector('[data-action="retry"]') === null).to.equal(true);
     expect(composerOf(element).value).to.equal('Hello');
+    expect(provider.seen.filter(request => request.method === 'POST')).to.have.length(0);
     element.requestContext = { note: 'x'.repeat(1900) };
     await sendAndWait(element, 'Hello');
-    expect(provider.seen.filter(request => request.url.endsWith('/chat/completions')).length).to.equal(1);
+    const endpoint = api === 'responses' ? '/responses' : '/chat/completions';
+    expect(provider.seen.filter(request => request.method === 'POST').map(request => request.url)).to.deep.equal([`https://api.openai.com/v1${endpoint}`]);
   });
 
-  it('shows the table of a host tool the model called', async () => {
+  it('shows the host tool table and final answer while keeping Responses reasoning private', async () => {
     createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
     const lookup = defineTool({ name: 'lookup', description: 'Look up a city', inputSchema: { type: 'object', properties: { city: { type: 'string' } } }, run: async input => ({ columns: ['city', 'people'], rows: [[(input as { city: string }).city, 40000]] }) });
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .tools=${[lookup]} .fetch=${providerFetch([toolStream('lookup', { city: 'Byblos' }), textStream('Done.')])}></lr-live-chat>`);
+    const provider = providerFetch([callsStream([{ name: 'lookup', args: { city: 'Byblos' }, id: 'call_byblos' }], true), textStream('Done.')]);
+    const store = memoryStore();
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .tools=${[lookup]} .fetch=${provider} .history=${store}></lr-live-chat>`);
     await waitFor(element, '[data-control="model"]');
     const steps: unknown[] = [];
     element.addEventListener('lr-live-tool', event => steps.push((event as CustomEvent).detail));
-    await sendAndWait(element, 'Population of Byblos?');
+    const turn = await sendAndWait(element, 'Population of Byblos?');
+    await waitUntil(() => store.appended.length === 1);
     await settle(2);
+    const requests = provider.seen.filter(request => request.method === 'POST');
+    expect(requests.map(request => request.url)).to.deep.equal(['https://api.openai.com/v1/responses', 'https://api.openai.com/v1/responses']);
+    const replay = JSON.parse(requests[1]!.body) as { store: boolean; include: string[]; input: { type: string; call_id?: string; output?: string }[] };
+    expect(replay.store).to.equal(false);
+    expect(replay.include).to.include('reasoning.encrypted_content');
+    expect(replay.input.find(item => item.type === 'reasoning')).to.include({ id: 'rs_test', encrypted_content: PRIVATE_REASONING });
+    const result = replay.input.find(item => item.type === 'function_call_output');
+    expect(result?.call_id).to.equal('call_byblos');
+    expect(result?.output).to.include('Byblos');
+    expect(transcript(element).at(-1)).to.equal('Done.');
+    expect(store.appended[0]?.reply).to.equal('Done.');
+    expect(JSON.stringify(store.appended)).not.to.include(PRIVATE_REASONING);
+    expect(deepMarkup(element)).not.to.include(PRIVATE_REASONING);
+    expect(JSON.stringify([turn.detail, steps])).not.to.include(PRIVATE_REASONING);
     expect([...(element.shadowRoot?.querySelectorAll('[part~="data"] td') ?? [])].map(cell => cell.textContent)).to.deep.equal(['Byblos', '40,000']);
     expect(steps).to.deep.equal([{ name: 'lookup', input: { city: 'Byblos' }, result: { columns: ['city', 'people'], rows: [['Byblos', 40000]] } }]);
   });

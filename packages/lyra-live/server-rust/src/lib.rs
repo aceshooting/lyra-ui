@@ -76,7 +76,9 @@ pub use host::{
 };
 pub use http_client::ca_certificates_missing;
 pub use login::{AddressSource, LoginEvent, PasswordLogin};
-pub use openai::{OpenAiCompatibleConnector, OpenAiPreset, is_loopback_url};
+pub use openai::{
+    OpenAiCompatibleConnector, OpenAiPreset, OpenAiResponsesConnector, is_loopback_url,
+};
 pub use rate_limit::SlidingWindowLimiter;
 pub use schema::validate as validate_schema;
 pub use scripted::ScriptedConnector;

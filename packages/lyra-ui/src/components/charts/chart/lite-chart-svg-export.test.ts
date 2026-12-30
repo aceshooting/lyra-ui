@@ -1,4 +1,5 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from '../../lr-lite-chart.js';
 import { exportLiteChartStandaloneSvg } from './lite-chart-export.js';
@@ -48,7 +49,26 @@ const plot = (el: LyraLiteChart): SVGSVGElement => el.shadowRoot!.querySelector(
 const live = (element: Element): CSSStyleDeclaration => getComputedStyle(element);
 const parts = (root: ParentNode, part: string): Element[] => Array.from(root.querySelectorAll(`[part="${part}"]`));
 
+it('warns and triggers export runtime loading when exportStandaloneSvg runs before the runtime settles', async () => {
+  const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+  el.layout = 'scroll';
+  el.labels = ['A'];
+  el.datasets = [{ label: 'S', data: [1] }];
+  (el as unknown as { performUpdate(): void }).performUpdate();
+  let initial = '';
+  const warnings = await captureDevWarnings(() => {
+    initial = el.exportStandaloneSvg();
+  }, ['lyra-lite-chart-export:']);
+  expect(initial).to.equal('');
+  expect(warnings.length).to.equal(1);
+  expect(warnings[0]).to.include('standalone SVG export');
+  await captureDevWarnings(async () => {
+    await waitUntil(() => el.exportStandaloneSvg().startsWith('<svg'), 'detached export runtime loaded');
+  }, ['lyra-lite-chart-export:']);
+});
+
 describe('lr-lite-chart standalone SVG export', () => {
+
   it('resolves bar fills, themed grid strokes and axis typography for an isolated viewer', async () => {
     const el = await bar();
     const markup = el.exportStandaloneSvg();
@@ -643,5 +663,34 @@ describe('lite-chart-export standalone SVG resolver and overlay boundaries', () 
     const stripped = exportLiteChartStandaloneSvg(svgEl, undefined);
     expect(stripped.includes('<foreignObject')).to.equal(false);
     expect(stripped.includes('<slot')).to.equal(false);
+  });
+
+  it('guards missing SVG/serializer on exportData and flushes pending canvas stream appends before exportStandaloneSvg', async () => {
+    // 1. Loading chart has no SVG: exportData('png') (L813) and non-standalone svg (L841) return empty cleanly.
+    const loading = await fixture<LyraLiteChart>(html`<lr-lite-chart loading .labels=${['A']} .datasets=${[{ label: 'S', data: [1] }]}></lr-lite-chart>`);
+    await loading.updateComplete;
+    expect(loading.exportData('png')).to.equal('');
+    expect(loading.exportData('svg', { standalone: false })).to.equal('');
+
+    // 2. Windowless document lacks XMLSerializer: non-standalone svg returns '' without throwing (L841).
+    const rendered = await bar();
+    const inertDoc = document.implementation.createHTMLDocument('w');
+    inertDoc.body.append(rendered);
+    expect(rendered.exportData('svg', { standalone: false })).to.equal('');
+
+    // 3. Pending canvas stream append flushes synchronously inside exportStandaloneSvg() (L867).
+    const canvasChart = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="line"
+      renderer="canvas"
+      style="inline-size:320px;block-size:180px"
+      .labels=${['a', 'b', 'c', 'd']}
+      .datasets=${[{ label: 'S', data: [100, 0, 0, 0], color: '#ff0000' }]}
+    ></lr-lite-chart>`);
+    await waitUntil(() => (canvasChart.shadowRoot!.querySelector('canvas')?.width ?? 0) > 0);
+    const before = canvasChart.exportStandaloneSvg();
+    expect(before.startsWith('<svg')).to.equal(true);
+    canvasChart.appendData('e', [100], 10);
+    const after = canvasChart.exportStandaloneSvg();
+    expect(after === before).to.equal(false);
   });
 });

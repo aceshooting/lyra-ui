@@ -45,6 +45,33 @@ export function openAiToolStream(name: string, args: unknown): string {
   ]);
 }
 
+function responses(added: object, delta: Frame, item: object): string {
+  const usage = { input_tokens: 5, output_tokens: 7, total_tokens: 12 };
+  return sse([
+    ['response.output_item.added', { type: 'response.output_item.added', output_index: 0, item: added }],
+    delta,
+    ['response.output_item.done', { type: 'response.output_item.done', output_index: 0, item }],
+    ['response.completed', { type: 'response.completed', response: { status: 'completed', output: [item], usage } }],
+  ]);
+}
+
+/** An OpenAI Responses stream that says `text` and ends. */
+export function openAiResponsesTextStream(text: string): string {
+  const message = { type: 'message', id: 'msg_1', role: 'assistant', phase: 'final_answer' };
+  const type = 'response.output_text.delta';
+  return responses({ ...message, status: 'in_progress', content: [] }, [type, { type, output_index: 0, content_index: 0, delta: text }],
+    { ...message, status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] });
+}
+
+/** An OpenAI Responses stream that calls `name` with `args`. */
+export function openAiResponsesToolStream(name: string, args: unknown): string {
+  const call = { type: 'function_call', id: 'fc_1', call_id: 'call_1', name };
+  const type = 'response.function_call_arguments.delta';
+  const delta = JSON.stringify(args);
+  return responses({ ...call, status: 'in_progress', arguments: '' }, [type, { type, output_index: 0, delta }],
+    { ...call, status: 'completed', arguments: delta });
+}
+
 function anthropic(block: object, delta: object, stop: string): string {
   const start = { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'model-a', content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } };
   return sse([

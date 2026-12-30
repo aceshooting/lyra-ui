@@ -4,6 +4,8 @@ import type { ConversationStore, HistoryRecord, HistorySummary } from '@aceshoot
 import type { LiveSendRequest, LiveTransport, LiveTransportConfig } from '@aceshooting/lyra-live/transports.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.class.js';
+import { textStream } from './openai-responses.js';
+export { textStream, toolStream } from './openai-responses.js';
 
 /** A fake key, never a real one. */
 export const FAKE_KEY = 'test-key-not-real';
@@ -92,8 +94,8 @@ export function sse(chunks: unknown[]): string {
   return `${chunks.map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join('')}data: [DONE]\n\n`;
 }
 
-/** A provider SSE stream that answers `text` and stops. */
-export function textStream(text: string): string {
+/** A Chat Completions stream that answers `text` and stops. */
+export function chatTextStream(text: string): string {
   return sse([
     { choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }] },
     { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] },
@@ -101,8 +103,8 @@ export function textStream(text: string): string {
   ]);
 }
 
-/** A provider SSE stream that calls tool `name` with `args`. */
-export function toolStream(name: string, args: Record<string, unknown>): string {
+/** A Chat Completions stream that calls tool `name` with `args`. */
+export function chatToolStream(name: string, args: Record<string, unknown>): string {
   return sse([
     { choices: [{ index: 0, delta: { role: 'assistant', tool_calls: [{ id: 'call_1', index: 0, type: 'function', function: { name, arguments: JSON.stringify(args) } }] }, finish_reason: null }] },
     { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] },
@@ -112,14 +114,14 @@ export function toolStream(name: string, args: Record<string, unknown>): string 
 /** One request seen by `providerFetch`. */
 export interface SeenRequest { url: string; method: string; headers: Record<string, string>; body: string }
 
-/** A fetch for an OpenAI-compatible provider: `/models` lists `model-a`, `/chat/completions` answers from `streams` in order. */
+/** A provider fetch listing a chat model and answering from the supplied SSE streams in order. */
 export function providerFetch(streams: string[]): typeof fetch & { seen: SeenRequest[] } {
   const seen: SeenRequest[] = [];
   let call = 0;
   const fn = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const url = String(input instanceof Request ? input.url : input);
     seen.push({ url, method: init.method ?? 'GET', headers: Object.fromEntries(new Headers(init.headers).entries()), body: typeof init.body === 'string' ? init.body : '' });
-    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'model-a' }] });
+    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'gpt-4o' }] });
     const body = streams[Math.min(call, streams.length - 1)] ?? textStream('');
     call += 1;
     return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });

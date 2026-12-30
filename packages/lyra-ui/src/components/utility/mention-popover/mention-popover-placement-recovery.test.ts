@@ -63,3 +63,116 @@ for (const failure of ['import', 'setup'] as const) {
     }
   });
 }
+
+it('updates active placement session on query change, falls back to reposition when inactive, and aborts restoreFocus when closed during placement', async () => {
+  const runtime = await import('../../../internal/positioner.js');
+
+  // 1. Active session updates on query change (L610); inactive session falls back to reposition() (L611).
+  let caretX = 120;
+  let sessions = 0;
+  let session1Active = true;
+  __setAnchoredOverlayRuntimeLoaderForTesting(async () => ({
+    place: runtime.placeAnchoredSurface,
+    placeSession: (...args) => {
+      sessions += 1;
+      const index = sessions;
+      const session = runtime.placeAnchoredSurfaceSession(...args);
+      return Object.assign(() => session(), {
+        invalidate: () => session.invalidate(),
+        update: () => session.update(),
+        isActive: () => (index === 1 ? session1Active && session.isActive() : session.isActive()),
+      });
+    },
+    trackRect: runtime.trackRect,
+    releaseTopLayer: runtime.releaseTopLayer,
+  }));
+  const host = await fixture<HTMLDivElement>(html`<div>
+    <div id="surface" tabindex="0">Surface</div>
+    <lr-mention-popover data-lr-theme-scope style="--lr-transition-fast:0s"></lr-mention-popover>
+  </div>`);
+  const surface = host.querySelector<HTMLElement>('#surface')! as HTMLElement & { caretRect?: () => DOMRect };
+  surface.caretRect = () => new DOMRect(caretX, 40, 0, 16);
+  const el = host.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+  const listbox = el.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+  try {
+    el.anchor = surface;
+    el.items = [
+      { suggestionId: 'ada', label: 'Ada' },
+      { suggestionId: 'alan', label: 'Alan' },
+    ];
+    el.open = true;
+    await el.updateComplete;
+    await waitUntil(() => Math.abs(listbox.getBoundingClientRect().left - 120) <= 2, 'initial caret placement');
+    expect(sessions).to.equal(1);
+
+    caretX = 260;
+    el.query = 'a';
+    await el.updateComplete;
+    await waitUntil(() => Math.abs(listbox.getBoundingClientRect().left - 260) <= 2, 'active session updated');
+    expect(sessions).to.equal(1);
+
+    session1Active = false;
+    caretX = 300;
+    el.query = 'al';
+    await el.updateComplete;
+    await waitUntil(() => sessions === 2 && Math.abs(listbox.getBoundingClientRect().left - 300) <= 2, 'inactive session fell back to reposition');
+  } finally {
+    el.open = false;
+    await el.updateComplete;
+    __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
+
+  // 2. Dropping anchor focus ownership while restoreFocus(true) awaits a pending placement prevents stale focus reclaim (L1099).
+  let releasePlacement: (() => void) | undefined;
+  let holdNextPlacement = false;
+  __setAnchoredOverlayRuntimeLoaderForTesting(async () => ({
+    place: (anchor, popup, opts) => {
+      if (holdNextPlacement) {
+        holdNextPlacement = false;
+        const inner = runtime.placeAnchoredSurface(anchor, popup, { ...opts, onPlaced: undefined });
+        releasePlacement = () => { opts?.onPlaced?.({ placement: 'bottom-start' }); };
+        return inner;
+      }
+      return runtime.placeAnchoredSurface(anchor, popup, opts);
+    },
+    trackRect: runtime.trackRect,
+    releaseTopLayer: runtime.releaseTopLayer,
+  }));
+  const closingHost = await fixture<HTMLDivElement>(html`<div>
+    <input aria-label="Message" value="Draft">
+    <lr-mention-popover data-lr-theme-scope style="--lr-transition-fast:0s"></lr-mention-popover>
+  </div>`);
+  const input = closingHost.querySelector<HTMLInputElement>('input')!;
+  const closing = closingHost.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+  try {
+    closing.anchor = input;
+    closing.items = [
+      { suggestionId: 'ada', label: 'Ada' },
+      { suggestionId: 'grace', label: 'Grace' },
+    ];
+    await focusByKeyboard(input);
+    closing.open = true;
+    await closing.updateComplete;
+    expect(await closing.focusActiveOption()).to.equal(true);
+
+    holdNextPlacement = true;
+    closing.topLayer = true;
+    closing.query = 'g';
+    await closing.updateComplete;
+    await waitUntil(() => typeof releasePlacement === 'function', 'reposition held');
+
+    // Keep the popover open (listbox visible) while dropping focus ownership and cancelling placement.
+    input.remove();
+    (closing.shadowRoot!.activeElement as HTMLElement | null)?.blur();
+    closing.anchor = undefined;
+    await closing.updateComplete;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(closing.shadowRoot!.activeElement === null).to.equal(true);
+  } finally {
+    releasePlacement?.();
+    closing.open = false;
+    closing.remove();
+    __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
+});

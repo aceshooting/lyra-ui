@@ -75,7 +75,7 @@ fn effort_value(effort: Effort) -> &'static str {
     }
 }
 
-fn tool_content(output: &Json, is_error: bool) -> String {
+pub(super) fn tool_content(output: &Json, is_error: bool) -> String {
     let text = match output {
         Json::String(text) => text.clone(),
         other => other.to_string(),
@@ -228,7 +228,7 @@ pub(super) fn request_body(req: &ModelRequest, provider: &str, opts: BodyOptions
 }
 
 /// A finite, non-negative count, else `None`.
-fn count(value: Option<&Json>) -> Option<u64> {
+pub(super) fn count(value: Option<&Json>) -> Option<u64> {
     let value = value?;
     value.as_u64().or_else(|| {
         let float = value.as_f64().filter(|n| n.is_finite() && *n >= 0.0)?;
@@ -277,7 +277,7 @@ fn stop_reason(finish: &str) -> StopReason {
 }
 
 /// Tool-call argument text: blank is `{}`, unparseable stays the raw string for the loop to reject.
-fn parse_arguments(text: String) -> Json {
+pub(super) fn parse_arguments(text: String) -> Json {
     if text.trim().is_empty() {
         return json!({});
     }
@@ -439,7 +439,7 @@ fn stream_error(error: &Json) -> ProviderError {
 pub(super) enum Flow {
     /// Keep reading.
     More,
-    /// `[DONE]` arrived.
+    /// A terminal event arrived.
     Done,
 }
 
@@ -462,13 +462,11 @@ impl ChunkReader {
             ..Self::default()
         }
     }
+}
 
+impl super::Reader for ChunkReader {
     /// Reads one SSE `data` payload, pushing the text and new token counts it carries onto `out`.
-    pub(super) fn feed(
-        &mut self,
-        data: &str,
-        out: &mut Vec<StreamEvent>,
-    ) -> Result<Flow, ProviderError> {
+    fn feed(&mut self, data: &str, out: &mut Vec<StreamEvent>) -> Result<Flow, ProviderError> {
         if data.trim() == "[DONE]" {
             return Ok(Flow::Done);
         }
@@ -514,7 +512,7 @@ impl ChunkReader {
 
     /// Ends the call: the tool calls, an estimated usage when none was reported, and the stop. Without `[DONE]`, only an end after
     /// a finish reason is complete.
-    pub(super) fn finish(self, flow: Flow) -> Result<Vec<StreamEvent>, ProviderError> {
+    fn finish(self, flow: Flow) -> Result<Vec<StreamEvent>, ProviderError> {
         if flow == Flow::More && self.finish.is_none() {
             return Err(stream_failure());
         }
@@ -540,15 +538,21 @@ impl ChunkReader {
     }
 }
 
-fn model_info(entry: &Json) -> Option<ModelInfo> {
+#[derive(Debug, Clone, Copy)]
+pub(super) enum ModelList {
+    Chat,
+    Responses { official: bool },
+}
+
+fn model_info(entry: &Json, list: ModelList) -> Option<ModelInfo> {
     let id = entry
         .get("id")
         .and_then(Json::as_str)
         .filter(|id| !id.is_empty())?;
     if let Some(Json::Object(capabilities)) = entry.get("capabilities")
-        && ["completion_chat", "function_calling"]
-            .iter()
-            .any(|key| capabilities.get(*key) == Some(&json!(false)))
+        && (capabilities.get("function_calling") == Some(&json!(false))
+            || (matches!(list, ModelList::Chat)
+                && capabilities.get("completion_chat") == Some(&json!(false))))
     {
         return None;
     }
@@ -561,15 +565,20 @@ fn model_info(entry: &Json) -> Option<ModelInfo> {
                 .filter(|l| !l.is_empty())
         })
         .unwrap_or(id);
-    Some(ModelInfo::new(id, label))
+    let info = ModelInfo::new(id, label);
+    if let ModelList::Responses { official } = list {
+        super::responses::select_model(info, official)
+    } else {
+        Some(info)
+    }
 }
 
 /// The models of a `/models` body that can chat and call tools.
-pub(super) fn models_from(body: &Json) -> Vec<ModelInfo> {
+pub(super) fn models_from(body: &Json, list: ModelList) -> Vec<ModelInfo> {
     body.get("data")
         .and_then(Json::as_array)
         .into_iter()
         .flatten()
-        .filter_map(model_info)
+        .filter_map(|entry| model_info(entry, list))
         .collect()
 }

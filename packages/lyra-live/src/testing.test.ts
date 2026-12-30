@@ -3,14 +3,17 @@ import { test } from 'node:test';
 import type { LiveStreamEvent } from './connector.js';
 import { createConnector, type LivePresetId } from './providers.js';
 import { readNdjson } from './ndjson.js';
-import { anthropicTextStream, anthropicToolStream, fakeProviderFetch, geminiTextStream, geminiToolStream, ndjsonBody, openAiTextStream, openAiToolStream } from './testing.js';
+import {
+  anthropicTextStream, anthropicToolStream, fakeProviderFetch, geminiTextStream, geminiToolStream,
+  ndjsonBody, openAiResponsesTextStream, openAiResponsesToolStream, openAiTextStream, openAiToolStream,
+} from './testing.js';
 import type { LiveWireEvent } from './types.js';
 
 const request = { model: 'model-a', system: 'S', messages: [{ role: 'user' as const, parts: [{ type: 'text' as const, text: 'Hi' }] }], tools: [], maxTokens: 100 };
 
-async function run(preset: LivePresetId, body: string): Promise<LiveStreamEvent[]> {
+async function run(preset: LivePresetId, body: string, api?: 'chat-completions'): Promise<LiveStreamEvent[]> {
   const fetchFake = fakeProviderFetch({ '': body });
-  const connector = createConnector(preset, { apiKey: 'test-key-not-real', anthropicVersion: 'version-fixture', fetch: fetchFake });
+  const connector = createConnector(preset, { apiKey: 'test-key-not-real', anthropicVersion: 'version-fixture', fetch: fetchFake, openai: { api } });
   const events: LiveStreamEvent[] = [];
   for await (const event of connector.stream(request, new AbortController().signal)) events.push(event);
   assert.equal(fetchFake.requests.length, 1);
@@ -22,18 +25,19 @@ const calls = (events: LiveStreamEvent[]) => events.filter(e => e.type === 'tool
 const stop = (events: LiveStreamEvent[]) => events.find(e => e.type === 'stop');
 const ARGS = { city: 'Beirut', days: 3 };
 
-const cases: [LivePresetId, (t: string) => string, (n: string, a: unknown) => string][] = [
-  ['openai', openAiTextStream, openAiToolStream],
+const cases: [LivePresetId, (t: string) => string, (n: string, a: unknown) => string, 'chat-completions'?][] = [
+  ['openai', openAiTextStream, openAiToolStream, 'chat-completions'],
+  ['openai', openAiResponsesTextStream, openAiResponsesToolStream],
   ['anthropic', anthropicTextStream, anthropicToolStream],
   ['gemini', geminiTextStream, geminiToolStream],
 ];
 
-for (const [preset, textStream, toolStream] of cases) {
-  test(`${preset} builders parse through the real connector`, async () => {
-    const said = await run(preset, textStream('Hello, world.'));
+for (const [preset, textStream, toolStream, api] of cases) {
+  test(`${api ?? preset} builders parse through the real connector`, async () => {
+    const said = await run(preset, textStream('Hello, world.'), api);
     assert.equal(text(said), 'Hello, world.');
     assert.deepEqual(stop(said), { type: 'stop', reason: 'end' });
-    const called = await run(preset, toolStream('get_weather', ARGS));
+    const called = await run(preset, toolStream('get_weather', ARGS), api);
     assert.deepEqual(calls(called), [{ name: 'get_weather', input: ARGS }]);
     assert.deepEqual(stop(called), { type: 'stop', reason: 'tool-use' });
   });

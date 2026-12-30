@@ -8,12 +8,12 @@ import { normalizeBaseUrl } from './provider-http.js';
 /** Built-in preset ids. */
 export type LivePresetId = 'anthropic' | 'openai' | 'mistral' | 'ovh' | 'gemini' | 'gemini-openai' | 'ollama' | 'vllm' | 'custom';
 
-/** Which connector a preset builds. */
+/** Provider family. The OpenAI preset also supports the native Responses API. */
 export type LiveProviderKind = 'anthropic' | 'openai-compatible' | 'gemini';
 
 /**
  * One provider endpoint. `includeUsage`, `effortParam` and `maxTokensParam` apply to the
- * OpenAI-compatible kind only. `label` is the English display name (brand names stay as they are);
+ * Chat Completions protocol only. `label` is the English display name (brand names stay as they are);
  * hosts localize any non-brand wording.
  */
 export interface LiveProviderPreset {

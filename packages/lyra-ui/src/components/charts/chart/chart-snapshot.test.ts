@@ -358,3 +358,25 @@ it('does not overwrite a live doughnut chart center opening when taking a resize
   await el.updateComplete;
   expect({ left: center.style.left, top: center.style.top, maxInlineSize: center.style.maxInlineSize }).to.deep.equal(before);
 });
+
+it('rejects snapshotPng when disconnected and reconnected mid-flight and reports NotSupportedError if renderer switches off Chart.js', async () => {
+  // 1. Same-task disconnect + reconnect after runtime load increments disconnect generation (L434-436).
+  const el = await fixture<LyraChart>(html`<lr-bar-chart without-animation
+    .labels=${['A', 'B']} .datasets=${[{ label: 'Count', data: [2, 5] }]}></lr-bar-chart>`);
+  await waitUntil(() => el.chart !== undefined);
+  const pending = el.snapshotPng({ width: 160, height: 100 });
+  await Promise.resolve();
+  const parent = el.parentElement!;
+  el.remove();
+  parent.append(el);
+  expect(await failure(pending)).to.equal('InvalidStateError');
+
+  // 2. Switching a Chart.js histogram with invalid binEdges to builtin mid-snapshot hits !state.usesChartJs (L440).
+  const hist = await fixture<HTMLElement & { renderer: string; snapshotPng(opts?: { width?: number; height?: number }): Promise<string>; updateComplete: Promise<boolean> }>(
+    html`<lr-histogram without-animation .values=${[1, 2, 3]} .binEdges=${[1]}></lr-histogram>`,
+  );
+  await hist.updateComplete;
+  const switched = hist.snapshotPng({ width: 160, height: 100 });
+  hist.renderer = 'builtin';
+  expect(await failure(switched)).to.equal('NotSupportedError');
+});

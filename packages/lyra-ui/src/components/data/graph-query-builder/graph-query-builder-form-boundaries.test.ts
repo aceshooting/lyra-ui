@@ -276,3 +276,22 @@ it('keeps an explicitly empty host name instead of the localized fallback', asyn
   expect(part(el, 'base').getAttribute('aria-label')).to.equal('');
   expect(part(el, 'base').hasAttribute('aria-labelledby')).to.equal(false);
 });
+
+it('reports truncation when over-limit options or saved queries are all invalid and resets safely before first connect', async () => {
+  // 1. Disconnected never-connected element resets safely before renderRoot exists (L780).
+  const detached = document.createElement('lr-graph-query-builder') as LyraGraphQueryBuilder;
+  detached.value = query({ startId: 'init' });
+  detached.formResetCallback();
+  detached.value = query({ startId: 'changed' });
+  detached.formResetCallback();
+  expect(detached.value.startId).to.equal('init');
+
+  // 2. Over-limit arrays with all-invalid entries still trigger item-limit notices via || MAX_* fallbacks (L195, L228).
+  const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .value=${query()}></lr-graph-query-builder>`);
+  el.relationshipTypeOptions = Array.from({ length: 505 }, () => ({ value: '' })) as unknown as LyraGraphQueryBuilder['relationshipTypeOptions'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(1);
+  el.savedQueries = Array.from({ length: 205 }, () => ({ id: '' })) as unknown as LyraGraphQueryBuilder['savedQueries'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(2);
+});

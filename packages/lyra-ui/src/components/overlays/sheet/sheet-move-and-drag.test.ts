@@ -257,4 +257,97 @@ describe('<lr-sheet> dismissed by a drag', () => {
     expect(getComputedStyle(part(inner, 'panel')).blockSize).to.equal(before);
     window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7 }));
   });
+
+  it('aborts reconnect presentation if closed in the same turn, ignores handle drag once withoutHandle flips, falls back to window resize without ResizeObserver, and cancels release after viewport resize', async () => {
+    // 1. Closing in the same synchronous turn as reparent aborts reconnect presentation microtask (L472).
+    const { el: moved, other } = await openSheet();
+    moved.style.cssText = '--lr-sheet-duration: 0ms; --lr-sheet-backdrop-duration: 0ms';
+    let dialogOpenAfterReconnectMicrotask = true;
+    other.append(moved);
+    queueMicrotask(() => {
+      dialogOpenAfterReconnectMicrotask = (part(moved, 'base') as HTMLDialogElement).open;
+    });
+    const closing = moved.close();
+    await closing;
+    await moved.updateComplete;
+    expect(dialogOpenAfterReconnectMicrotask).to.equal(false);
+    expect(moved.open).to.equal(false);
+    expect((part(moved, 'base') as HTMLDialogElement).open).to.equal(false);
+
+    // 2. Flipping withoutHandle=true synchronously before re-render rejects pointerdown on the handle (L871).
+    const { el: noHandle } = await openSheet();
+    const handle = part(noHandle, 'handle');
+    noHandle.withoutHandle = true;
+    handle.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 11, clientY: 200, bubbles: true }));
+    expect(noHandle.hasAttribute('data-dragging')).to.equal(false);
+    await noHandle.close();
+
+    // 3. Iframe without ResizeObserver uses window resize fallback (L918), tears down on finish (L1001),
+    //    and synchronous resize right before pointerup cancels snap on drag end (L958).
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position: fixed; width: 400px; height: 400px; border: 0;';
+    document.body.append(frame);
+    try {
+      const frameDoc = frame.contentDocument!;
+      const frameWin = frame.contentWindow! as Window & { ResizeObserver?: typeof ResizeObserver };
+      const sheet = document.createElement('lr-sheet') as LyraSheet;
+      sheet.label = 'Iframe sheet';
+      sheet.detents = [0.3, 0.7];
+      sheet.activeDetent = 0;
+      sheet.open = true;
+      sheet.style.cssText = '--lr-sheet-duration: 0ms; --lr-sheet-backdrop-duration: 0ms';
+      sheet.innerHTML = '<p>Body</p>';
+      frameDoc.body.append(frameDoc.adoptNode(sheet));
+      await sheet.updateComplete;
+      await waitUntil(() => part(sheet, 'base').matches(':modal'));
+
+      const frameHandle = part(sheet, 'handle');
+      const OriginalRO = frameWin.ResizeObserver;
+      let snaps = 0;
+      sheet.addEventListener('lr-snap-change', () => { snaps += 1; });
+
+      // Part A: without ResizeObserver, window resize cancels active drag (L918).
+      (frameWin as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver = undefined;
+      frameHandle.dispatchEvent(new frameWin.PointerEvent('pointerdown', { button: 0, pointerId: 12, clientY: 280, bubbles: true }));
+      frameWin.dispatchEvent(new frameWin.PointerEvent('pointermove', { button: 0, pointerId: 12, clientY: 220, bubbles: true }));
+      expect(sheet.hasAttribute('data-dragging')).to.equal(true);
+      frame.style.height = '240px';
+      frameWin.dispatchEvent(new frameWin.Event('resize'));
+      expect(sheet.hasAttribute('data-dragging')).to.equal(false);
+
+      // Part B: finish Drag 1 cleanly without ResizeObserver so L1001 removes window resize listener,
+      // then restore ResizeObserver and confirm Drag 2 is NOT synchronously cancelled by window resize.
+      frame.style.height = '400px';
+      frameHandle.dispatchEvent(new frameWin.PointerEvent('pointerdown', { button: 0, pointerId: 13, clientY: 280, bubbles: true }));
+      frameWin.dispatchEvent(new frameWin.PointerEvent('pointermove', { button: 0, pointerId: 13, clientY: 260, bubbles: true }));
+      expect(sheet.hasAttribute('data-dragging')).to.equal(true);
+      frameWin.dispatchEvent(new frameWin.PointerEvent('pointerup', { button: 0, pointerId: 13, clientY: 260, bubbles: true }));
+      expect(sheet.hasAttribute('data-dragging')).to.equal(false);
+
+      frameWin.ResizeObserver = OriginalRO;
+      frameHandle.dispatchEvent(new frameWin.PointerEvent('pointerdown', { button: 0, pointerId: 14, clientY: 280, bubbles: true }));
+      frameWin.dispatchEvent(new frameWin.PointerEvent('pointermove', { button: 0, pointerId: 14, clientY: 260, bubbles: true }));
+      frame.style.height = '240px';
+      frameWin.dispatchEvent(new frameWin.Event('resize'));
+      const stillDragging = sheet.hasAttribute('data-dragging');
+      frameWin.dispatchEvent(new frameWin.PointerEvent('pointercancel', { pointerId: 14 }));
+      expect(stillDragging).to.equal(true);
+
+      // Part C: resize height right before pointerup hits onDragEnd's post-checkDragExtent bailout (L958).
+      frame.style.height = '400px';
+      await waitUntil(() => part(sheet, 'base').clientHeight >= 390);
+      snaps = 0;
+      sheet.activeDetent = 0;
+      await sheet.updateComplete;
+      frameHandle.dispatchEvent(new frameWin.PointerEvent('pointerdown', { button: 0, pointerId: 15, clientY: 280, bubbles: true }));
+      frameWin.dispatchEvent(new frameWin.PointerEvent('pointermove', { button: 0, pointerId: 15, clientY: 40, bubbles: true }));
+      frame.style.height = '240px';
+      frameWin.dispatchEvent(new frameWin.PointerEvent('pointerup', { button: 0, pointerId: 15, clientY: 40, bubbles: true }));
+      expect(sheet.activeDetent).to.equal(0);
+      expect(snaps).to.equal(0);
+      await sheet.close();
+    } finally {
+      frame.remove();
+    }
+  });
 });

@@ -88,3 +88,10 @@ it('clears an earlier failure when the application takes over the next export', 
   await el.updateComplete;
   expect(failed()).to.equal(false);
 });
+
+it('caps accepted formats at the maximum allowed count without rendering', () => {
+  const el = document.createElement('lr-export-button') as LyraExportButton;
+  el.formats = Array.from({ length: 10_005 }, (_, index) => ({ formatId: `f-${index}`, label: `F ${index}` }));
+  expect(el.formats.length).to.equal(10_000);
+  expect((el.formats.at(-1) as { formatId: string }).formatId).to.equal('f-9999');
+});

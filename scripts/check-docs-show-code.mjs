@@ -68,6 +68,8 @@ const POLL_INTERVAL_MS = 120;
 const QUIET_POLLS = 3;
 const STABILISE_BUDGET_MS = 30_000;
 const MAX_CLICKS = 96;
+const CLICK_BATCH_SIZE = 16;
+const EXPANDED_BATCH_MS = 5_000;
 /**
  * A docs page may navigate under us at any moment — `.storybook/preview.js` reloads the preview
  * once when a lazily imported chunk fails to resolve, and a story is free to do the same. Playwright
@@ -162,19 +164,19 @@ async function inspectDoc(context, doc) {
         }),
       ),
     );
-    const deadline = Date.now() + STABILISE_BUDGET_MS;
+    const baseDeadline = Date.now() + STABILISE_BUDGET_MS;
+    let deadline = baseDeadline;
     const requiresControls = doc.importPath.includes('/src/components/');
     let idlePolls = 0;
     let previousTotal = -1;
     while (idlePolls < QUIET_POLLS && Date.now() < deadline) {
       let expanded = false;
-      while (clicked < MAX_CLICKS && Date.now() < deadline && (await tolerateNavigation(page, () => showCode().count())) > 0) {
+      while (clicked < MAX_CLICKS && Date.now() < deadline) {
         // Static demos can overlap later toggles on an autodocs page. Dispatch a native click on
         // each control itself, without Playwright's coordinate hit test or a presentational scroll.
         // Scrolling would activate offscreen demos whose work is unrelated to their source block.
-        // Batch up to 16 mounted controls per roundtrip so large docs pages (e.g. 80+ WebGL map
-        // stories) do not spend the entire settling budget on one-by-one IPC turns.
-        const batchBudget = Math.min(MAX_CLICKS - clicked, 16);
+        // An empty batch ends the loop without a second trip to the renderer to count controls.
+        const batchBudget = Math.min(MAX_CLICKS - clicked, CLICK_BATCH_SIZE);
         const batchClicked = await tolerateNavigation(page, () =>
           showCode().evaluateAll((controls, budget) => {
             let count = 0;
@@ -201,6 +203,11 @@ async function inspectDoc(context, doc) {
       // Source controls can switch to "Hide code" before their asynchronously rendered text is
       // available. Keep the same bounded settling budget for that content, not just the controls.
       const sourceTexts = await readSourceTexts();
+      // On large pages (e.g. 80+ WebGL demos), a single poll can queue behind seconds of
+      // rendering. Allow time for each full batch actually expanded, always relative to the
+      // original deadline. Repeated polls or clicks cannot renew the budget past one minute.
+      const fullBatches = Math.floor(Math.min(sourceTexts.length, MAX_CLICKS) / CLICK_BATCH_SIZE);
+      deadline = Math.max(deadline, baseDeadline + fullBatches * EXPANDED_BATCH_MS);
       const sourcesReady = sourceTexts.every((source) => source.trim().length > 0);
       // A rendered body can precede its first lazy docs block. Component pages must expose a
       // source control before quiescence is meaningful; missing controls still exhaust the budget.

@@ -188,4 +188,70 @@ describe('a jump that a data grid has finished', () => {
     expect(distance(grid, 100, 'start')).to.be.closeTo(0, 1.5);
     expect(measurementAccess(grid).pendingVirtualScroll).to.equal(undefined);
   });
+
+  it('preserves pending virtual jumps across hidden updates and stops chasing after MAX_PENDING_MOVES', async () => {
+    // 1. Grid hidden across 5 framed updates hits #moveToPendingRow viewportHeight===0 guard without burning moves (L234).
+    const hiddenGrid = await settled();
+    hiddenGrid.style.display = 'none';
+    await frames(2);
+    hiddenGrid.scrollToIndex(100, { align: 'start' });
+    bodyOf(hiddenGrid).dispatchEvent(new Event('scroll'));
+    await frames(2);
+    for (let i = 0; i < 5; i += 1) {
+      hiddenGrid.selectedKeys = [i];
+      await hiddenGrid.updateComplete;
+      await nextFrame();
+    }
+    hiddenGrid.style.display = 'block';
+    await frames(12);
+    expect(distance(hiddenGrid, 100, 'start')).to.be.closeTo(0, 1.5);
+
+    // 2. Prepending rows before each render keeps target offscreen so #moveToPendingRow hits MAX_PENDING_MOVES (4) (L238-240).
+    const capped = await dataGrid<Row>();
+    capped.label = 'Capped jump';
+    capped.rowKey = 'id';
+    capped.style.cssText = '--row-height: 40px; --max-height: 200px; display: block; inline-size: 320px';
+    capped.columns = [{ field: 'name', label: 'Name', formatter: (v: unknown) => String(v) }];
+    const exactStyle = document.createElement('style');
+    exactStyle.textContent = '[part~="row"][data-visible-index] { block-size: 40px !important; min-block-size: 40px !important; max-block-size: 40px !important; box-sizing: border-box !important; }';
+    capped.shadowRoot!.append(exactStyle);
+    let rows = [...plainRows];
+    capped.data = rows;
+    await frames(6);
+    let nextNegId = -1;
+    let lastMoves = -1;
+    let prepends = 0;
+    const prependBatch = (): void => {
+      prepends += 1;
+      const extra: Row[] = Array.from({ length: 50 }, () => {
+        const id = nextNegId--;
+        return { id, name: `Pre ${id}` };
+      });
+      rows = [...extra, ...rows];
+      capped.data = rows;
+    };
+    capped.addController({
+      hostUpdated() {
+        // Queued before updated()'s queueRemeasure microtask so each prepend lands after isUpdatePending clears
+        // and shifts the target row offscreen before the next render settles it.
+        queueMicrotask(() => {
+          const cur = measurementAccess(capped).pendingVirtualScroll as { readonly moves: number } | undefined;
+          if (!cur || prepends >= 7 || cur.moves === lastMoves) return;
+          lastMoves = cur.moves;
+          prependBatch();
+        });
+      },
+    });
+    capped.scrollToIndex(100, { align: 'start' });
+    expect(measurementAccess(capped).pendingVirtualScroll !== undefined).to.equal(true);
+    lastMoves = 0;
+    prependBatch();
+    await waitUntil(() => !capped.isUpdatePending && (measurementAccess(capped).pendingVirtualScroll === undefined || prepends >= 7), 'capped jump settled');
+    await frames(4);
+    expect(measurementAccess(capped).pendingVirtualScroll).to.equal(undefined);
+    expect(lastMoves).to.equal(4);
+    const stoppedTop = bodyOf(capped).scrollTop;
+    await frames(4);
+    expect(bodyOf(capped).scrollTop).to.equal(stoppedTop);
+  });
 });

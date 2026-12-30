@@ -1,5 +1,9 @@
 import { expect } from '@open-wc/testing';
 import {
+  clearDompurifyCache,
+  __setDompurifyImporterForTesting,
+} from '../../../internal/dompurify-loader.js';
+import {
   __clearIconResourceCacheForTesting,
   acquireSanitizedIconResource,
   acquireSanitizedInlineIconResource,
@@ -194,5 +198,40 @@ describe('icon resource sinks and limits', () => {
     );
     expect(await reasonOf(bomb.promise)).to.equal('too-large');
     bomb.release();
+  });
+
+  it('strips surviving image src sinks and rethrows unexpected sanitizer errors verbatim', async () => {
+    try {
+      __setDompurifyImporterForTesting(async () => ({ sanitize: (raw: string) => raw }));
+      clearDompurifyCache();
+      __clearIconResourceCacheForTesting();
+      const lease = acquireSanitizedInlineIconResource(
+        '<svg xmlns="http://www.w3.org/2000/svg"><image src="data:image/png;base64,iVBORw0KGgo=" width="4" height="4"/></svg>',
+      );
+      const svg = (await lease.promise)!;
+      expect(svg.querySelector('image')!.hasAttribute('src')).to.equal(false);
+      lease.release();
+
+      const boom = new Error('sanitizer crashed');
+      __setDompurifyImporterForTesting(async () => ({
+        sanitize: () => { throw boom; },
+      }));
+      clearDompurifyCache();
+      __clearIconResourceCacheForTesting();
+      const failed = acquireSanitizedInlineIconResource('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>');
+      let caught: unknown;
+      try {
+        await failed.promise;
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught === boom).to.equal(true);
+      expect(caught instanceof IconResourceError).to.equal(false);
+      failed.release();
+    } finally {
+      __setDompurifyImporterForTesting(undefined);
+      clearDompurifyCache();
+      __clearIconResourceCacheForTesting();
+    }
   });
 });

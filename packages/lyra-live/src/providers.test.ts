@@ -49,7 +49,7 @@ test('resolvePreset recomputes dataLeavesHost from the base URL for self-hosted 
 
 test('createConnector builds each kind against the preset endpoint with the preset options', async () => {
   const openai: Captured[] = [];
-  const oa = createConnector('openai', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), openai) });
+  const oa = createConnector('openai', { apiKey: KEY, openai: { api: 'chat-completions' }, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), openai) });
   assert.equal(oa.provider, 'openai');
   await collect(oa.stream(request({ effort: 'low' }), new AbortController().signal));
   assert.equal(openai[0]?.url, 'https://api.openai.com/v1/chat/completions');
@@ -140,7 +140,7 @@ test('createConnector forwards the anthropic betas, extraBody and serverTools', 
 
 test('all connectors disable redirects and omit credentials, reject redirects, and forbid URL credentials/query/fragment', async () => {
   const openaiCaptured: Captured[] = [];
-  const oa = createConnector('openai', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), openaiCaptured) });
+  const oa = createConnector('openai', { apiKey: KEY, openai: { api: 'chat-completions' }, fetch: fakeFetch(() => sseResponse(fixture('openai-tool')), openaiCaptured) });
   await collect(oa.stream(request(), new AbortController().signal));
   assert.equal(openaiCaptured[0]?.init.redirect, 'manual');
   assert.equal(openaiCaptured[0]?.init.credentials, 'omit');

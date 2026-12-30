@@ -207,3 +207,106 @@ it('keeps click-opened interactive content available when the pointer leaves and
   await waitUntil(() => !el.open, 'Escape closes the click-opened tooltip');
   expect(document.activeElement === trigger).to.equal(true);
 });
+
+it('guards disconnected overlay registration, hide-reentry focus, viewless delays, hovered for-retargeting, pending show retention, and closing click-tooltip focus', async () => {
+  // 1. Disconnected tooltip showAt() does not register on document's overlay stack (L676).
+  const detached = await fixture<LyraTooltip>(html`<lr-tooltip content="Tip"></lr-tooltip>`);
+  detached.remove();
+  detached.open = true;
+  detached.showAt({ x: 40, y: 40, width: 10, height: 10 });
+  let detachedHides = 0;
+  detached.addEventListener('lr-hide', () => { detachedHides += 1; });
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  expect(detached.open).to.equal(true);
+  expect(detachedHides).to.equal(0);
+
+  // 2. Focusing an interactive popup inside lr-hide does not supersede and abort hide() (L958).
+  const hideReentry = await fixture<LyraTooltip>(html`
+    <lr-tooltip trigger="hover focus">
+      <button slot="trigger" type="button">Trigger</button>
+      <button id="act" type="button">Act</button>
+    </lr-tooltip>
+  `);
+  await hideReentry.show();
+  const act = hideReentry.querySelector<HTMLButtonElement>('#act')!;
+  hideReentry.addEventListener('lr-hide', () => { act.focus(); }, { once: true });
+  await hideReentry.hide();
+  expect(hideReentry.open).to.equal(false);
+
+  // 3. Mouseenter on a tooltip adopted into a viewless document reads delay fallback cleanly (L992).
+  const inertDoc = document.implementation.createHTMLDocument('detached');
+  const viewless = await fixture<LyraTooltip>(html`<lr-tooltip trigger="hover" content="Tip"><button slot="trigger" type="button">T</button></lr-tooltip>`);
+  inertDoc.body.append(inertDoc.adoptNode(viewless));
+  viewless.querySelector('button')!.dispatchEvent(new MouseEvent('mouseenter'));
+  expect(viewless.open).to.equal(false);
+
+  // 4. Retargeting `for` onto an already-hovered trigger keeps a pointer-opened tooltip open (L1039).
+  const retargetWrap = await fixture<HTMLDivElement>(html`
+    <div style="display:flex;gap:16px;padding:40px">
+      <button id="btn-a" type="button">A</button>
+      <button id="btn-b" type="button">B</button>
+      <lr-tooltip for="btn-a" show-delay="0" hide-delay="2000" content="Tip"></lr-tooltip>
+    </div>
+  `);
+  const btnA = retargetWrap.querySelector<HTMLButtonElement>('#btn-a')!;
+  const btnB = retargetWrap.querySelector<HTMLButtonElement>('#btn-b')!;
+  const retarget = retargetWrap.querySelector<LyraTooltip>('lr-tooltip')!;
+  await hoverUntilMatched(btnA, 'hovered btnA');
+  await waitUntil(() => retarget.open, 'opened on btnA');
+  await hoverUntilMatched(btnB, 'hovered btnB');
+  retarget.for = 'btn-b';
+  await retarget.updateComplete;
+  expect(retarget.open).to.equal(true);
+  await retarget.hide();
+  await resetMouse();
+
+  // 5. Pending delayed show survives trigger narrowing when held by hover or focus, and drops when trigger no longer matches (L1048-1049).
+  const pendingWrap = await fixture<HTMLDivElement>(html`
+    <div style="padding:40px">
+      <lr-tooltip trigger="hover focus" show-delay="60" content="Tip">
+        <button slot="trigger" type="button">Trigger</button>
+      </lr-tooltip>
+    </div>
+  `);
+  const pendingTip = pendingWrap.querySelector<LyraTooltip>('lr-tooltip')!;
+  const pendingBtn = pendingTip.querySelector<HTMLButtonElement>('button')!;
+  await hoverUntilMatched(pendingBtn, 'hover starts delayed show');
+  pendingTip.trigger = 'hover';
+  await pendingTip.updateComplete;
+  await waitUntil(() => pendingTip.open, 'hover-held pending show opened');
+  await pendingTip.hide();
+  await resetMouse();
+
+  pendingTip.trigger = 'hover focus';
+  await pendingTip.updateComplete;
+  await focusByKeyboard(pendingBtn, pendingWrap);
+  pendingTip.trigger = 'hover';
+  await pendingTip.updateComplete;
+  // wait-reason: confirm the 60ms show delay was cancelled after removing focus trigger
+  await settle(100);
+  expect(pendingTip.open).to.equal(false);
+
+  pendingBtn.blur();
+  pendingTip.trigger = 'hover focus';
+  await pendingTip.updateComplete;
+  await focusByKeyboard(pendingBtn, pendingWrap);
+  pendingTip.trigger = 'focus';
+  await pendingTip.updateComplete;
+  await waitUntil(() => pendingTip.open, 'focus-held pending show opened');
+  await pendingTip.hide();
+
+  // 6. Focusing interactive content inside a closing trigger="click" tooltip does not reopen it (L1143).
+  const closingClick = await fixture<LyraTooltip>(html`
+    <lr-tooltip data-lr-theme-scope trigger="click" style="--lr-transition-fast: 120ms">
+      <button slot="trigger" type="button">Trigger</button>
+      <button id="click-act" type="button">Act</button>
+    </lr-tooltip>
+  `);
+  await closingClick.show();
+  const clickAct = closingClick.querySelector<HTMLButtonElement>('#click-act')!;
+  const hiding = closingClick.hide();
+  await closingClick.updateComplete;
+  clickAct.focus();
+  await hiding;
+  expect(closingClick.open).to.equal(false);
+});

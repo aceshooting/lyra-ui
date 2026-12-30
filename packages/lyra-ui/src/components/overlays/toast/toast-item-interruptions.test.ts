@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-toast-item.js';
 import '../../lr-toast.js';
 import type { LyraToastItem } from '../../lr-toast-item.js';
@@ -108,5 +109,60 @@ describe('lr-toast-item interrupted lifecycles', () => {
     el.addEventListener('lr-hide', () => { requests++; });
     await el.hide();
     expect([el.isConnected, requests]).to.deep.equal([false, 0]);
+  });
+
+  it('resets banked progress elapsed time on re-show, tolerates viewless focusout and aria-labelledby, and deduplicates show announcements', async () => {
+    // 1. Re-showing a toast whose duration changed mid-flight resets animationDelay back to 0 (L758-761).
+    const wrap = await fixture<HTMLDivElement>(html`<div><lr-toast-item duration="2000">Saved</lr-toast-item></div>`);
+    const timed = wrap.querySelector<LyraToastItem>('lr-toast-item')!;
+    await waitUntil(() => visible(timed), 'timed item shown');
+    await aTimeout(40);
+    timed.duration = 2500;
+    await timed.updateComplete;
+    const indicator = timed.shadowRoot!.querySelector<HTMLElement>('[part="progress-ring__indicator"]')!;
+    expect(parseFloat(indicator.style.animationDelay)).to.be.lessThan(0);
+    timed.remove();
+    timed.removeAttribute('data-visible');
+    wrap.append(timed);
+    await waitUntil(() => visible(timed), 're-shown timed item');
+    await timed.updateComplete;
+    expect(parseFloat(timed.shadowRoot!.querySelector<HTMLElement>('[part="progress-ring__indicator"]')!.style.animationDelay)).to.equal(0);
+
+    // 2. Viewless-document focusout uses globalThis.queueMicrotask fallback without throwing (L846).
+    const adopted = await shown();
+    const inertDoc = document.implementation.createHTMLDocument('detached');
+    inertDoc.body.append(inertDoc.adoptNode(adopted));
+    adopted.shadowRoot!.querySelector<HTMLElement>('[part="close-button"]')!.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+    );
+    expect(visible(adopted)).to.equal(true);
+
+    // 3. Viewless-document aria-labelledby reference skips absent messageObserver cleanly (L862).
+    const refSpan = inertDoc.createElement('span');
+    refSpan.id = 'ref';
+    refSpan.textContent = 'Saved';
+    inertDoc.body.append(refSpan);
+    const labelled = document.createElement('lr-toast-item') as LyraToastItem;
+    labelled.duration = 0;
+    const labelCarrier = inertDoc.createElement('span');
+    labelCarrier.setAttribute('aria-labelledby', 'ref');
+    labelled.append(labelCarrier);
+    inertDoc.body.append(inertDoc.adoptNode(labelled));
+    await labelled.updateComplete;
+    expect(closeName(labelled)).to.equal('Close: Saved');
+
+    // 4. Updating toast text synchronously inside lr-show announces the final text only once (L985).
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const dedup = document.createElement('lr-toast-item') as LyraToastItem;
+    dedup.duration = 0;
+    dedup.textContent = 'Initial';
+    const uniqueText = 'Updated in show dedup check';
+    dedup.addEventListener('lr-show', () => { dedup.textContent = uniqueText; }, { once: true });
+    host.append(dedup);
+    await waitUntil(() => visible(dedup), 'dedup item shown');
+    await dedup.updateComplete;
+    await waitUntil(() => sinkTexts('polite').includes(uniqueText), 'polite announcement emitted');
+    await aTimeout(20);
+    expect(sinkTexts('polite').filter((text) => text === uniqueText).length).to.equal(1);
   });
 });

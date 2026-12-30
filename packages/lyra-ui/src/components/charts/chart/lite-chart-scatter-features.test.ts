@@ -441,3 +441,14 @@ it('spreads x values on a logarithmic axis whose upper power of ten overflows', 
   expect(ten! - one!).to.be.within(0.5, 5);
   expect(huge! - ten!).to.be.greaterThan(200);
 });
+
+it('falls back to endpoint ticks when logarithmic log10 span collapses near Number.MAX_VALUE', async () => {
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
+    type="scatter"
+    x-scale="logarithmic"
+    style="inline-size:320px;block-size:180px"
+    .datasets=${[{ label: 'Extreme', data: [], points: [{ x: 1.000000000000001e308, y: 10 }] }]}
+  ></lr-lite-chart>`);
+  await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="point"]').length === 1);
+  expect(el.shadowRoot!.querySelectorAll('[part="axis-label"][data-axis="x"]').length).to.equal(2);
+});

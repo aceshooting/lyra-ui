@@ -11,6 +11,7 @@ import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, 
 import type { LiveKeyStorage } from './key-storage.js';
 import { runAgentTurn, type LiveLimits } from './loop.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
+import type { OpenAiPresetOptions } from './openai-responses.js';
 import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transport-types.js';
@@ -25,6 +26,8 @@ export interface BrowserTransportOptions {
   baseUrls?: Partial<Record<LivePresetId, string>>;
   /** The `anthropic-version` header value; required when `anthropic` is offered. */
   anthropicVersion?: string;
+  /** Protocol and default Responses effort for the OpenAI preset only. */
+  openai?: OpenAiPresetOptions;
   keys: LiveKeyStorage;
   /** Host tools offered besides the dashboard tools, for example `remoteTool`s calling the host. */
   tools?: LiveTool[];
@@ -34,7 +37,7 @@ export interface BrowserTransportOptions {
   /** Where finished turns are appended as `byok` records; an append that fails or takes longer than 30 seconds never fails the turn. */
   history?: ConversationStore;
   limits?: LiveLimits;
-  /** Shows the model's reasoning while it works; default `'off'`. Anthropic has titles and summaries, `gemini` summaries; other providers ignore it. */
+  /** Shows reasoning while the model works. Anthropic offers titles and summaries, Gemini and OpenAI Responses offer summaries. Default 'off'. */
   reasoning?: LiveReasoning;
   /** Host price function; a finite, non-negative result becomes `done.costUsd` and the record's `costUsd`. */
   price?(provider: string, model: string, usage: LiveUsage): number | undefined;
@@ -170,16 +173,16 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
   const connect = async (preset: LiveProviderPreset): Promise<LiveConnector | LiveErrorCode> => {
     const apiKey = o.keys.get(preset.id);
     if (!apiKey && !preset.selfHosted) return 'provider-auth';
-    const common = { browser: true, ...(apiKey ? { apiKey } : {}), ...(o.fetch ? { fetch: o.fetch } : {}) };
+    const { fetch, openai } = o;
     let create: () => LiveConnector;
     if (preset.kind === 'anthropic') {
       // Taken before the import: a reload of the config meanwhile starts a new memory.
       const refused = refusedFor(preset);
       const { createAnthropicConnectorWithRefusedTitles } = await import('./anthropic.js');
-      create = () => createAnthropicConnectorWithRefusedTitles({ apiKey: apiKey!, version: o.anthropicVersion!, baseUrl: preset.baseUrl, ...common }, refused);
+      create = () => createAnthropicConnectorWithRefusedTitles({ apiKey: apiKey!, version: o.anthropicVersion!, baseUrl: preset.baseUrl, browser: true, fetch }, refused);
     } else {
       const { createConnector } = await import('./providers.js');
-      create = () => createConnector(preset, common);
+      create = () => createConnector(preset, { apiKey: apiKey ?? '', fetch, openai });
     }
     try {
       return create();

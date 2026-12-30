@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
 import '../../lr-tree.js';
 import type { LyraTreeItem } from '../../lr-tree-item.js';
@@ -334,4 +334,34 @@ describe('items of the unmounted rows of a windowed tree', () => {
       });
     }
   }
+
+  it('finishes a pending lazy load when lazy is cleared on an unmounted windowed item', async () => {
+    const data: LyraTreeNodeData[] = [
+      { id: 'lazy-0', label: 'Lazy 0', lazy: true },
+      ...Array.from({ length: 600 }, (_, index) => ({ id: `row-${index + 1}`, label: `Row ${index + 1}` })),
+    ];
+    const tree = await mount(data);
+    let lazyEl: LyraTreeItem | undefined;
+    const loadingStates: boolean[] = [];
+    tree.addEventListener('lr-lazy-load', (event) => {
+      lazyEl = (event as CustomEvent<{ item: LyraTreeItem }>).detail.item;
+    });
+    tree.addEventListener('lr-lazy-change', (event) => {
+      loadingStates.push((event as CustomEvent<{ loading: boolean }>).detail.loading);
+    });
+    const first = items(tree).find((item) => item.nodeId === 'lazy-0')!;
+    first.expand();
+    await settled(tree);
+    expect(lazyEl !== undefined).to.equal(true);
+    expect(lazyEl!.loading).to.equal(true);
+
+    // Scroll far down so lazyEl is unmounted from the virtual window before clearing lazy.
+    const scroller = tree.parentElement!;
+    scroller.scrollTop = scroller.scrollHeight;
+    scroller.dispatchEvent(new Event('scroll'));
+    await waitUntil(() => lazyEl!.parentNode === null, 'lazy item unmounted from virtual window');
+    lazyEl!.lazy = false;
+    expect(lazyEl!.loading).to.equal(false);
+    expect(loadingStates.at(-1)).to.equal(false);
+  });
 });

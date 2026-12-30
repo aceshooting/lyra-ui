@@ -306,4 +306,44 @@ describe('<lr-style-panel> retrying a failed reset', () => {
     expect({ mode, surfaceOpacity }).to.deep.equal({ mode: 'dark', surfaceOpacity: 0.7 });
     expect(contrast, 'an axis nobody touched is reset').to.not.equal('more');
   });
+
+  it('aborts commit() if lr-style-error-clear disables the panel and ignores look resolution after adoption into another document', async () => {
+    // 1. Disabling inside lr-style-error-clear aborts commit() (L734).
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="accent"></lr-style-panel>`);
+    await settled(panel);
+    const log = record(panel);
+    await failPick(panel, log, AXIS_CASES[2]!);
+    panel.addEventListener('lr-style-error-clear', () => { panel.disabled = true; }, { once: true });
+    part<HTMLButtonElement>(panel, 'clear-accent').click();
+    await settled(panel);
+    expect(getLyraStyle().accentName).to.equal('ruby');
+    expect(log.changes).to.deep.equal([]);
+
+    // 2. Adopting the panel into another document before a pending look load resolves suppresses lr-change (L903).
+    let resolveLook!: (ok: boolean) => void;
+    doc[LOADER_KEY] = {
+      failed: '',
+      pending: '',
+      ensure: () => new Promise<boolean>((resolve) => { resolveLook = resolve; }),
+      ensureField: (field: string) => (
+        field === 'look' ? new Promise<boolean>((resolve) => { resolveLook = resolve; }) : Promise.resolve(true)
+      ),
+    };
+    const lookPanel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="look"></lr-style-panel>`);
+    await settled(lookPanel);
+    const lookLog = record(lookPanel);
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      await pickLook(part<LyraSelect>(lookPanel, 'look'), 'shadcn');
+      await waitUntil(() => typeof resolveLook === 'function', 'look load started');
+      iframe.contentDocument!.body.append(lookPanel);
+      resolveLook(true);
+      await aTimeout(20);
+      expect(lookLog.changes).to.deep.equal([]);
+    } finally {
+      resolveLook?.(false);
+      iframe.remove();
+    }
+  });
 });

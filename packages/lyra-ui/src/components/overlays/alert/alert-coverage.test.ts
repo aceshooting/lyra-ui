@@ -3,6 +3,7 @@ import '../../lr-alert.js';
 import type { LyraAlert } from '../../lr-alert.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import {
   TOAST_REGION_ENQUEUE,
   TOAST_REGION_SET_ACTIVE,
@@ -211,4 +212,51 @@ it('settles a show() of an alert that is no longer in the page', async () => {
   await aTimeout(0);
   await el.show();
   expect(el.open).to.equal(true);
+});
+
+it('ignores pointer slide-hold while closing, guards unrendered countdown on pointerleave, and clears focus repair in viewless focusout', async () => {
+  // 1. Pressing pointer while alert is closing does not pause the closing transform transition (L739).
+  const closing = await fixture<LyraAlert>(html`<lr-alert data-lr-theme-scope open style="--lr-transition-fast: 200ms ease">Notice</lr-alert>`);
+  const base = closing.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const hiding = closing.hide();
+  await closing.updateComplete;
+  const findTransform = () => base.getAnimations().find(
+    (anim) => (anim as CSSTransition).transitionProperty === 'transform' && anim.playState === 'running',
+  );
+  let transformAnim: Animation | undefined;
+  try {
+    await waitUntil(() => Boolean(transformAnim = findTransform()), 'closing transform transition started', { timeout: 500 });
+    const rect = base.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+    await sendMouse({ type: 'down', button: 'left' });
+    expect(transformAnim!.playState).to.equal('running');
+    await sendMouse({ type: 'up', button: 'left' });
+  } finally {
+    await resetMouse();
+    await hiding;
+  }
+
+  // 2. Enabling countdown right before pointerleave before .countdown renders does not throw (L779).
+  const countdownAlert = await fixture<LyraAlert>(html`<lr-alert open duration="2000">Notice</lr-alert>`);
+  countdownAlert.dispatchEvent(new PointerEvent('pointerenter'));
+  countdownAlert.countdown = 'ltr';
+  countdownAlert.dispatchEvent(new PointerEvent('pointerleave'));
+  await countdownAlert.updateComplete;
+  const indicator = countdownAlert.shadowRoot!.querySelector<HTMLElement>('.countdown');
+  expect(indicator !== null).to.equal(true);
+  expect(indicator!.getAnimations().length).to.be.greaterThan(0);
+
+  // 3. focusout in a viewless document runs global queueMicrotask fallback to clear pendingFocusRepair (L825-826).
+  const repairWrap = await fixture<HTMLDivElement>(html`<div>
+    <button id="after-btn" type="button">After</button>
+    <lr-alert open closable style=${motionless}>Notice</lr-alert>
+  </div>`);
+  const repairAlert = repairWrap.querySelector<LyraAlert>('lr-alert')!;
+  const closeBtn = repairAlert.shadowRoot!.querySelector<HTMLButtonElement>('[part~="close-button"]')!;
+  await focusByKeyboard(closeBtn);
+  const inertDoc = document.implementation.createHTMLDocument('detached');
+  inertDoc.body.append(inertDoc.adoptNode(repairAlert));
+  repairAlert.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+  await Promise.resolve();
+  expect((repairAlert as unknown as { pendingFocusRepair?: unknown }).pendingFocusRepair === undefined).to.equal(true);
 });

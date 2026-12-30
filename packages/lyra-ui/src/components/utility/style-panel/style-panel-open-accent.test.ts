@@ -254,4 +254,23 @@ describe('<lr-style-panel> openAccentPicker()', () => {
     expect(panel.shadowRoot!.querySelector('#mode-trigger')!.getBoundingClientRect().width).to.be.greaterThan(0);
     expect(await panel.openAccentPicker(anchor)).to.equal(true);
   });
+
+  it('keeps the anchored picker open on unrelated sibling DOM mutations and cleans up when lr-show is cancelled', async () => {
+    const { panel, anchor } = await toolbar('display: none');
+    expect(await panel.openAccentPicker(anchor)).to.equal(true);
+    const sibling = document.createElement('span');
+    anchor.parentElement!.append(sibling);
+    sibling.remove();
+    await aTimeout(10);
+    expect(popoverOf(panel).open).to.equal(true);
+    expect(popoverOf(panel).anchor === anchor).to.equal(true);
+    await closeWithEscape(panel);
+    await waitUntil(() => !panel.hasAttribute('data-accent-only'));
+
+    popoverOf(panel).addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
+    expect(await panel.openAccentPicker(anchor)).to.equal(false);
+    expect(panel.hasAttribute('data-accent-only')).to.equal(false);
+    expect(popoverOf(panel).anchor === null).to.equal(true);
+    expect(getComputedStyle(panel).display).to.equal('none');
+  });
 });

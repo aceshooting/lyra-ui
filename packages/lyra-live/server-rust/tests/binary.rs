@@ -112,6 +112,13 @@ fn it_does_not_start_with_half_a_password_a_short_secret_or_a_limit_that_is_no_n
             "LYRA_LIVE_SHARED_HISTORY=1",
         ),
         (vec![("LYRA_LIVE_FAKE_REPLY", "")], "at least one provider"),
+        (
+            vec![
+                ("LYRA_LIVE_OPENAI_API_KEY", "dummy"),
+                ("LYRA_LIVE_OPENAI_API", "invalid"),
+            ],
+            "LYRA_LIVE_OPENAI_API",
+        ),
     ] {
         let output = command(&env).output().unwrap();
         let said = String::from_utf8(output.stderr).unwrap();
@@ -119,6 +126,45 @@ fn it_does_not_start_with_half_a_password_a_short_secret_or_a_limit_that_is_no_n
         assert!(said.contains(reason), "{said}");
         assert!(!said.contains(PASSWORD.1), "{said}");
     }
+}
+
+#[tokio::test]
+async fn openai_gateway_uses_chat_unless_responses_is_requested() {
+    use axum::{Router, routing::post};
+    let app = Router::new()
+        .route("/responses", post(|bytes: bytes::Bytes| async move {
+            let body: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["reasoning"]["effort"], "max");
+            assert!(!body.to_string().contains("prompt_cache_breakpoint"));
+            "data: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"from-responses\"}]}]}}\n\n"
+        }))
+        .route("/chat/completions", post(|| async {
+            "data: {\"choices\":[{\"delta\":{\"content\":\"from-chat\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    for (mode, expected) in [
+        ("", "from-chat"),
+        ("chat-completions", "from-chat"),
+        ("responses", "from-responses"),
+    ] {
+        let program = Program::start(&[
+            ("LYRA_LIVE_FAKE_REPLY", ""),
+            ("LYRA_LIVE_OPENAI_API_KEY", "dummy"),
+            ("LYRA_LIVE_OPENAI_MODELS", "gpt-6.3-astra"),
+            ("LYRA_LIVE_OPENAI_BASE_URL", &url),
+            ("LYRA_LIVE_OPENAI_API", mode),
+        ]);
+        let mut body = json!({"model":"gpt-6.3-astra","prompt":"hi"});
+        if mode == "responses" {
+            body["effort"] = json!("max");
+        }
+        let answer = program.post("/chat", &[], body).await.text().await.unwrap();
+        assert!(answer.contains(expected), "{mode}: {answer}");
+        assert!(program.stop().0.success());
+    }
+    server.abort();
 }
 
 #[tokio::test(flavor = "multi_thread")]

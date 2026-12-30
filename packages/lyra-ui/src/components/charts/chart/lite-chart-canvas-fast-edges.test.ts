@@ -667,4 +667,71 @@ describe('lite-chart-canvas-fast scatter, hover, and keyboard edge cases', () =>
     expect(announced[0]).to.contain('EUR 2400').and.to.contain('2 of 2');
     expect(announced[1]).to.contain('1,200').and.to.contain('Cost');
   });
+
+  it('paints dense per-bar split positive/negative and signed single-side columns and navigates series vertically on keyboard', async () => {
+    // 1. Dense canvas bars with per-bar colors cover split positive/negative (L1128-1130) and positive/negative single-side (L1132).
+    const count = 1500;
+    const labels = Array.from({ length: count }, (_, i) => String(i));
+    const data: number[] = [];
+    const colors: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      if (i < 500) {
+        data.push(i % 2 === 0 ? 100 : -100);
+        colors.push(i % 2 === 0 ? '#ff0000' : '#0000ff');
+      } else if (i < 1000) {
+        data.push(i % 2 === 0 ? 10 : 100);
+        colors.push(i % 2 === 0 ? '#888800' : '#00cc00');
+      } else {
+        data.push(i % 2 === 0 ? -10 : -100);
+        colors.push(i % 2 === 0 ? '#888800' : '#aa00aa');
+      }
+    }
+    const barChart = await mountChart((chart) => {
+      chart.type = 'bar';
+      chart.renderer = 'canvas';
+      chart.style.inlineSize = '240px';
+      chart.style.blockSize = '180px';
+      chart.labels = labels;
+      chart.datasets = [{ label: 'Dense', data, colors }];
+    });
+    await waitUntil(() => (barChart.shadowRoot!.querySelector('canvas')?.width ?? 0) > 0);
+    const canvas = barChart.shadowRoot!.querySelector('canvas')!;
+    const rgba = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let hasRed = false;
+    let hasBlue = false;
+    let hasGreen = false;
+    let hasPurple = false;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i + 3]! < 200) continue;
+      const r = rgba[i]!;
+      const g = rgba[i + 1]!;
+      const b = rgba[i + 2]!;
+      if (r > 200 && g < 40 && b < 40) hasRed = true;
+      if (r < 40 && g < 40 && b > 200) hasBlue = true;
+      if (r < 40 && g > 170 && b < 40) hasGreen = true;
+      if (r > 140 && g < 40 && b > 140) hasPurple = true;
+    }
+    expect([hasRed, hasBlue, hasGreen, hasPurple]).to.deep.equal([true, true, true, true]);
+
+    // 2. Vertical ArrowDown/ArrowUp series stepping on canvas line chart and gap handling (L1511-1512).
+    const multi = await mountChart((chart) => {
+      chart.type = 'line';
+      chart.renderer = 'canvas';
+      chart.labels = ['Jan', 'Feb', 'Mar'];
+      chart.datasets = [
+        { label: 'Alpha', data: [10, null, 30] },
+        { label: 'Beta', data: [20, null, 40] },
+        { label: 'Gamma', data: [30, null, 50] },
+      ];
+    });
+    await waitUntil(() => (multi.shadowRoot!.querySelector('canvas')?.width ?? 0) > 0);
+    const svg = multi.shadowRoot!.querySelector('svg')!;
+    const activated: [number, number, number | null][] = [];
+    multi.addEventListener('lr-datum-activate', (e) => activated.push([e.detail.datasetIndex, e.detail.index, e.detail.value]));
+    const press = (...keys: string[]) => {
+      for (const key of keys) svg.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+    press('ArrowDown', 'Enter', 'ArrowDown', 'Enter', 'ArrowDown', 'Enter', 'ArrowUp', 'Enter', 'ArrowRight', 'ArrowDown', 'Enter');
+    expect(activated).to.deep.equal([[0, 0, 10], [1, 0, 20], [2, 0, 30], [1, 0, 20]]);
+  });
 });

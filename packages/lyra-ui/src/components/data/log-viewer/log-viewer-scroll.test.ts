@@ -1,7 +1,8 @@
-import { aTimeout, elementUpdated, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, elementUpdated, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraLogEntry, LyraLogViewer } from './log-viewer.class.js';
+import { LogScrollController } from './log-viewer-scroll.js';
 import '../../lr-log-viewer.js';
 
 /** Every third message wraps over several lines in the 400px wide fixtures below. */
@@ -425,4 +426,167 @@ describe('<lr-log-viewer> focus outside the rendered rows', () => {
       expect(focusedEntry(el), 'filtered').to.equal(name);
     });
   }
+
+  it('caps measurement passes per frame, keeps smooth scroll intact on wrap toggle, cancels pending tail on reveal or follow loss, and chases growing tail rows', async () => {
+    // 1. MAX_PASSES_PER_FRAME caps synchronous measurement passes at 8 before deferring to onLayout (L129-131).
+    const capVp = await fixture<HTMLDivElement>(html`
+      <div style="height:100px;width:200px;overflow:auto">
+        <div part="list">
+          ${Array.from({ length: 12 }, (_, i) => html`<div part="entry" style="height:20px">Row ${i}</div>`)}
+        </div>
+      </div>
+    `);
+    const capEntryEls = Array.from(capVp.querySelectorAll<HTMLElement>('[part="entry"]'));
+    const capRecords = capEntryEls.map((_, i) => ({
+      key: `cap-${i}`,
+      sequence: i,
+      entry: { message: `Row ${i}` },
+      level: 'info' as const,
+      timestampMs: undefined,
+      rawTimestamp: undefined,
+      source: undefined,
+      message: `Row ${i}`,
+      note: undefined,
+      fields: undefined,
+      hasFields: false,
+    }));
+    let capTotalUpdates = 0;
+    let capPendingUpdate = false;
+    let capCtrl!: LogScrollController;
+    const capHost = Object.assign(capVp, {
+      addController() {},
+      removeController() {},
+      requestUpdate() {
+        capTotalUpdates += 1;
+        if (capTotalUpdates < capEntryEls.length) {
+          capEntryEls[capTotalUpdates]!.style.height = '44px';
+        }
+        if (!capPendingUpdate) {
+          capPendingUpdate = true;
+          queueMicrotask(() => {
+            capPendingUpdate = false;
+            capCtrl.hostUpdated();
+          });
+        }
+      },
+      updateComplete: Promise.resolve(true),
+    }) as unknown as HTMLElement & {
+      addController(c: unknown): void;
+      removeController(c: unknown): void;
+      requestUpdate(): void;
+      updateComplete: Promise<boolean>;
+    };
+    capCtrl = new LogScrollController(capHost, {
+      viewport: () => capVp,
+      following: () => false,
+      prefersReducedMotion: () => true,
+      isExpanded: () => false,
+      onLeaveTail() {},
+    });
+    capCtrl.geometry.sync(capRecords, 0);
+    capCtrl.setRendered(capRecords);
+    capEntryEls[0]!.style.height = '44px';
+    capCtrl.hostUpdated();
+    for (let i = 0; i < 30; i += 1) await Promise.resolve();
+    expect(capTotalUpdates).to.equal(8);
+    await waitUntil(() => capTotalUpdates >= 12, 'onLayout resumed remaining passes on next frame');
+    capCtrl.hostDisconnected();
+
+    // 2. restore() returns early while smooth scroll is active instead of snapping immediately to bottom (L167).
+    const smoothViewer = await fixture<LyraLogViewer>(html`
+      <lr-log-viewer style="display:block;height:200px;width:260px" data-lr-motion="normal" .follow=${false} .entries=${entries(200)}></lr-log-viewer>
+    `);
+    await settled(smoothViewer);
+    const smoothVp = viewportOf(smoothViewer);
+    expect(smoothVp.scrollTop).to.equal(0);
+    smoothViewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="jump-to-latest"]')!.click();
+    smoothViewer.wrap = !smoothViewer.wrap;
+    await smoothViewer.updateComplete;
+    expect(smoothVp.scrollTop).to.be.lessThan((smoothVp.scrollHeight - smoothVp.clientHeight) / 2);
+
+    // 3. reveal() clears pending 'tail' so an in-view prev-match click does not jump to newly appended rows (L270).
+    const revealViewer = await fixture<LyraLogViewer>(html`
+      <lr-log-viewer style="display:block;height:200px;width:320px" follow query="match"
+        .entries=${Array.from({ length: 200 }, (_, i) => ({ level: 'info' as const, message: `Row ${i} match` }))}></lr-log-viewer>
+    `);
+    await settled(revealViewer);
+    const revealVp = viewportOf(revealViewer);
+    revealViewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="prev-match"]')!.click();
+    await settled(revealViewer);
+    const beforeAppendTop = revealVp.scrollTop;
+    revealViewer.append(Array.from({ length: 30 }, (_, i) => ({ level: 'info' as const, message: `Added ${i} match` })));
+    revealViewer.shadowRoot!.querySelector<HTMLButtonElement>('[part="prev-match"]')!.click();
+    await revealViewer.updateComplete;
+    await nextFrame();
+    expect(Math.abs(revealVp.scrollTop - beforeAppendTop)).to.be.lessThan(50);
+
+    // 4. watchSmooth() finishes after idle frames and calls pinToTail() when the tail grew during smooth scroll (L428).
+    const chaseVp = await fixture<HTMLDivElement>(html`
+      <div style="height:100px;overflow:auto"><div id="spacer" style="height:600px"></div></div>
+    `);
+    const spacer = chaseVp.querySelector<HTMLElement>('#spacer')!;
+    let chaseCtrl!: LogScrollController;
+    const chaseHost = Object.assign(chaseVp, {
+      addController() {},
+      removeController() {},
+      requestUpdate() {
+        queueMicrotask(() => { chaseCtrl.hostUpdated(); });
+      },
+      updateComplete: Promise.resolve(true),
+    }) as unknown as HTMLElement & {
+      addController(c: unknown): void;
+      removeController(c: unknown): void;
+      requestUpdate(): void;
+      updateComplete: Promise<boolean>;
+    };
+    chaseCtrl = new LogScrollController(chaseHost, {
+      viewport: () => chaseVp,
+      following: () => true,
+      prefersReducedMotion: () => false,
+      isExpanded: () => false,
+      onLeaveTail() {},
+    });
+    // Calibrate initial viewport height (100px) so a fallback measure() does not see a spurious resize.
+    chaseCtrl.hostUpdated();
+    await Promise.resolve();
+    await Promise.resolve();
+    chaseVp.scrollTo = (() => {
+      // Simulate smooth scroll settling near the initial goal (500) while new rows grow the tail to 1100.
+      chaseVp.scrollTop = 480;
+      spacer.style.height = '1200px';
+    }) as typeof chaseVp.scrollTo;
+    chaseCtrl.scrollToTail();
+    await waitUntil(() => !chaseCtrl.smooth, 'watchSmooth finished after idle frames', { timeout: 2000 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(chaseVp.scrollTop).to.be.at.least(1050);
+    chaseCtrl.hostDisconnected();
+
+    // 5. LogScrollController.applyPending() aborts pending 'tail' when following() becomes false (L448-452).
+    const vp = await fixture<HTMLDivElement>(html`<div style="height:100px;overflow:auto"><div style="height:800px"></div></div>`);
+    let following = true;
+    const fakeHost = Object.assign(vp, {
+      addController() {},
+      removeController() {},
+      requestUpdate() {},
+      updateComplete: Promise.resolve(true),
+    }) as unknown as HTMLElement & {
+      addController(c: unknown): void;
+      removeController(c: unknown): void;
+      requestUpdate(): void;
+      updateComplete: Promise<boolean>;
+    };
+    const ctrl = new LogScrollController(fakeHost, {
+      viewport: () => vp,
+      following: () => following,
+      prefersReducedMotion: () => true,
+      isExpanded: () => false,
+      onLeaveTail() {},
+    });
+    ctrl.pinToTail();
+    following = false;
+    ctrl.hostUpdated();
+    expect(vp.scrollTop).to.equal(0);
+    ctrl.hostDisconnected();
+  });
 });

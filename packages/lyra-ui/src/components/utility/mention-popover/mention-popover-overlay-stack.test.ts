@@ -62,4 +62,64 @@ describe('lr-mention-popover overlay stack integration', () => {
       await outer.close();
     }
   });
+
+  it('rebases focus restoration to its anchor when closed under a higher modal and ignores direct Escape while covered', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <textarea id="composer">@a</textarea>
+        <button id="other" type="button">Other</button>
+        <lr-mention-popover
+          id="mentions"
+          data-lr-theme-scope
+          style="--lr-transition-fast:0s"
+          .items=${[{ suggestionId: 'ada', label: 'Ada Lovelace' }]}
+        ></lr-mention-popover>
+        <lr-dialog id="higher" label="Higher"><button>OK</button></lr-dialog>
+      </div>
+    `);
+    const other = wrapper.querySelector<HTMLButtonElement>('#other')!;
+    const composer = wrapper.querySelector<HTMLTextAreaElement>('#composer')!;
+    const popover = wrapper.querySelector<LyraMentionPopover>('#mentions')!;
+    const higher = wrapper.querySelector<LyraDialog>('#higher')!;
+    popover.anchor = composer;
+
+    try {
+      other.focus();
+      popover.open = true;
+      await popover.updateComplete;
+      expect(await popover.focusActiveOption()).to.equal(true);
+
+      await higher.show();
+      await higher.updateComplete;
+
+      // Direct handleKeyDown('Escape') returns false while higher modal is above the popover (L1181).
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+      expect(popover.handleKeyDown(escape)).to.equal(false);
+      expect(escape.defaultPrevented).to.equal(false);
+      expect(popover.open).to.equal(true);
+
+      // Closing popover under higher modal rebases higher's focus return target to the connected anchor (L508-509).
+      popover.open = false;
+      await popover.updateComplete;
+      await higher.close();
+      await higher.updateComplete;
+      await waitUntil(() => document.activeElement === composer, 'rebased focus returned to composer');
+
+      // Repeating with a detached anchor resolves null without throwing or focusing the detached node (L510).
+      popover.open = true;
+      await popover.updateComplete;
+      expect(await popover.focusActiveOption()).to.equal(true);
+      await higher.show();
+      await higher.updateComplete;
+      popover.open = false;
+      await popover.updateComplete;
+      composer.remove();
+      await higher.close();
+      await higher.updateComplete;
+      expect(document.activeElement === composer).to.equal(false);
+    } finally {
+      popover.open = false;
+      await higher.close();
+    }
+  });
 });

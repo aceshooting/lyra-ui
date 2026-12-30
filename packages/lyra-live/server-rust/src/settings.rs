@@ -543,10 +543,10 @@ impl<H: Host> LiveServerBuilder<H> {
         self
     }
 
-    /// Streams the model's reasoning to the page as `reasoning` events; default
-    /// [`Reasoning::Off`]. Only the Anthropic connector has titles and summaries; the others ignore
-    /// it. No history record holds it; Anthropic's own signed block, kept unchanged in
-    /// `done.history` or the transcripts, may contain it.
+    /// Streams reasoning as `reasoning` events. Defaults to [`Reasoning::Off`].
+    /// Anthropic supports titles and summaries. OpenAI Responses requests automatic summaries
+    /// for either setting. Provider blocks in `done.history` or transcripts may contain these
+    /// summaries even though display history records omit reasoning events.
     #[must_use]
     pub fn reasoning(mut self, reasoning: Reasoning) -> Self {
         self.reasoning = reasoning;

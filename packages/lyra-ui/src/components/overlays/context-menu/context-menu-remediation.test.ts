@@ -1,8 +1,9 @@
-import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-context-menu.js';
 import '../../lr-menu-item.js';
+import '../../lr-popover.js';
 import type { LyraContextMenu, LyraContextMenuShowDetail } from './context-menu.class.js';
 
 (customElements.get('lr-context-menu') as unknown as { longPressDelayMs: number }).longPressDelayMs = 100;
@@ -173,4 +174,101 @@ it('renders no template indentation under an inherited preserving white-space', 
   const hidden = oneEvent(el, 'lr-after-hide');
   void el.hide();
   await hidden;
+});
+
+it('handles DOM-clobbered form anchors, foreign open popovers, viewless documents, disconnected triggers, and disabled-shell refusal', async () => {
+  // 1. DOM-clobbered <form><input name="getBoundingClientRect"></form> falls back to boundingRectOf (L135).
+  const clobbered = await fixture<LyraContextMenu>(html`
+    <lr-context-menu style="--show-duration: 0ms; --hide-duration: 0ms" label="Clobbered">
+      <form slot="trigger" style="width: 160px; height: 60px"><input name="getBoundingClientRect"></form>
+      <lr-menu-item value="copy">Copy</lr-menu-item>
+    </lr-context-menu>
+  `);
+  await clobbered.updateComplete;
+  const form = clobbered.querySelector<HTMLFormElement>('form')!;
+  const shownForm = oneEvent(clobbered, 'lr-after-show');
+  clobbered.showAt({ x: 50, y: 50, contextElement: form });
+  await shownForm;
+  expect(clobbered.open).to.equal(true);
+  const hiddenForm = oneEvent(clobbered, 'lr-after-hide');
+  void clobbered.hide();
+  await hiddenForm;
+
+  // 2. Touch long-press starting inside an open foreign <lr-popover open> is ignored (L540).
+  const prevDelay = (customElements.get('lr-context-menu') as unknown as { longPressDelayMs: number }).longPressDelayMs;
+  (customElements.get('lr-context-menu') as unknown as { longPressDelayMs: number }).longPressDelayMs = 30;
+  try {
+    const withPopover = await fixture<LyraContextMenu>(html`
+      <lr-context-menu style="--show-duration: 0ms; --hide-duration: 0ms" label="Foreign">
+        <div slot="trigger">
+          <lr-popover open><button slot="trigger" type="button">Pop</button><div id="in-pop">Content</div></lr-popover>
+        </div>
+        <lr-menu-item value="copy">Copy</lr-menu-item>
+      </lr-context-menu>
+    `);
+    await withPopover.updateComplete;
+    const inPop = withPopover.querySelector<HTMLElement>('#in-pop')!;
+    touch('pointerdown', inPop);
+    await aTimeout(60);
+    touch('pointerup', inPop);
+    expect(withPopover.open).to.equal(false);
+  } finally {
+    (customElements.get('lr-context-menu') as unknown as { longPressDelayMs: number }).longPressDelayMs = prevDelay;
+  }
+
+  // 3. Touch pointerdown in a viewless document exits cleanly without throwing (L546).
+  const inertDoc = document.implementation.createHTMLDocument('detached');
+  const adopted = await fixture<LyraContextMenu>(html`
+    <lr-context-menu label="Viewless"><div slot="trigger" id="area">Area</div><lr-menu-item value="copy">Copy</lr-menu-item></lr-context-menu>
+  `);
+  await adopted.updateComplete;
+  inertDoc.body.append(inertDoc.adoptNode(adopted));
+  touch('pointerdown', adopted.querySelector('#area')!);
+  expect(adopted.open).to.equal(false);
+
+  // 4. Contextmenu gesture on a disconnected menu refuses before emitting lr-show (L671).
+  const detached = await fixture<LyraContextMenu>(html`
+    <lr-context-menu label="Detached"><button slot="trigger" type="button">Area</button><lr-menu-item value="copy">Copy</lr-menu-item></lr-context-menu>
+  `);
+  await detached.updateComplete;
+  let detachedShows = 0;
+  detached.addEventListener('lr-show', () => { detachedShows += 1; });
+  const detachedBtn = detached.querySelector<HTMLButtonElement>('button')!;
+  detached.remove();
+  const detachedEvent = new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true });
+  detachedBtn.dispatchEvent(detachedEvent);
+  expect(detachedShows).to.equal(0);
+  expect(detachedEvent.defaultPrevented).to.equal(false);
+
+  // 5. Synchronous contextmenu before shell.disabled syncs back to false sees !shell.open and returns false (L702).
+  const disabledMenu = await fixture<LyraContextMenu>(html`
+    <lr-context-menu disabled label="Disabled"><button slot="trigger" type="button">Area</button><lr-menu-item value="copy">Copy</lr-menu-item></lr-context-menu>
+  `);
+  await disabledMenu.updateComplete;
+  const disabledBtn = disabledMenu.querySelector<HTMLButtonElement>('button')!;
+  const rect = disabledBtn.getBoundingClientRect();
+  disabledMenu.disabled = false;
+  const refusedEvent = new MouseEvent('contextmenu', {
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    clientX: rect.left + 5,
+    clientY: rect.top + 5,
+  });
+  disabledBtn.dispatchEvent(refusedEvent);
+  expect(disabledMenu.open).to.equal(false);
+  expect(disabledMenu.matches(':state(open)')).to.equal(false);
+  expect(refusedEvent.defaultPrevented).to.equal(false);
+
+  // 6. Anchor from a viewless document opens cleanly when view?.MutationObserver is absent (L839, L841).
+  const { el: live } = await region();
+  const foreignAnchor = inertDoc.createElement('div');
+  inertDoc.body.append(foreignAnchor);
+  const shownForeign = oneEvent(live, 'lr-after-show');
+  live.showAt({ x: 50, y: 50, contextElement: foreignAnchor });
+  await shownForeign;
+  expect(live.open).to.equal(true);
+  const hiddenForeign = oneEvent(live, 'lr-after-hide');
+  void live.hide();
+  await hiddenForeign;
 });

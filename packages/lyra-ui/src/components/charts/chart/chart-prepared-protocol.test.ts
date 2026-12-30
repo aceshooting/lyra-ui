@@ -346,4 +346,65 @@ describe('lr-chart prepared updates', () => {
     const reason = await el.snapshotPng().then(() => 'fulfilled', (error: DOMException) => error.name);
     expect(reason).to.equal('InvalidStateError');
   });
+
+  it('rebuilds queued incompatible prepared updates on the next frame, skips direct update when legend shows values, clears on null, and rejects stale click callbacks at a live datum pixel', async () => {
+    // 1. Queued incompatible series count triggers requestUpdate rebuild on next frame (L174).
+    const el = await mounted();
+    await nextFrame();
+    el.preparedData = stream(2);
+    await el.updateComplete;
+    el.preparedData = stream(10, 2);
+    await el.updateComplete;
+    await nextFrame();
+    await el.updateComplete;
+    expect(el.chart!.data.datasets.length).to.equal(2);
+    expect(el.shadowRoot!.querySelectorAll('[part~="legend-item"]').length).to.equal(2);
+    el.remove();
+
+    // 2. legend-display="value" bypasses direct update so legend reflects replacement immediately (L220).
+    const valueChart = await fixture<LyraChart>(html`<lr-chart
+      type="line"
+      without-animation
+      legend-display="value"
+      .preparedData=${stream(0)}
+    ></lr-chart>`);
+    await waitUntil(() => valueChart.chart !== undefined);
+    valueChart.preparedData = stream(2);
+    await valueChart.updateComplete;
+    const legendText = [...valueChart.shadowRoot!.querySelectorAll('[part~="legend-item"]')]
+      .map((item) => item.textContent ?? '').join(' ');
+    expect(legendText.includes('6')).to.equal(true);
+
+    // 3. Clearing preparedData alone to null falls out of direct update and empties datasets (L222).
+    valueChart.preparedData = null;
+    await valueChart.updateComplete;
+    expect(valueChart.chart!.data.datasets.length).to.equal(0);
+    valueChart.remove();
+
+    // 4. Stale onClick callback captured before a second direct update emits nothing at a real datum pixel, while current emits (L317).
+    const clickChart = await mounted();
+    const peer = clickChart.chart!;
+    await nextFrame();
+    clickChart.preparedData = stream(2);
+    await clickChart.updateComplete;
+    const staleClick = peer.options['onClick'] as (event: unknown, elements: unknown, chart: unknown) => void;
+    await nextFrame();
+    clickChart.preparedData = stream(3);
+    await clickChart.updateComplete;
+    const currentClick = peer.options['onClick'] as (event: unknown, elements: unknown, chart: unknown) => void;
+    const pointElem = (peer as unknown as { getDatasetMeta(index: number): { data: Array<{ x: number; y: number }> } })
+      .getDatasetMeta(0).data[0]!;
+    const selected: unknown[] = [];
+    clickChart.addEventListener('lr-datum-activate', (event) => selected.push((event as CustomEvent).detail));
+    const origHit = peer.getElementsAtEventForMode;
+    peer.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 0 } as never];
+    try {
+      staleClick({ type: 'click', x: pointElem.x, y: pointElem.y }, [], peer);
+      expect(selected).to.deep.equal([]);
+      currentClick({ type: 'click', x: pointElem.x, y: pointElem.y }, [], peer);
+      expect(selected.length).to.equal(1);
+    } finally {
+      peer.getElementsAtEventForMode = origHit;
+    }
+  });
 });

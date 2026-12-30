@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import '../../lr-lite-chart.js';
@@ -136,4 +136,48 @@ describe('lr-lite-chart returns to the short history bound after append', () => 
       expect(chart.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim()).to.equal('Kept the start');
     });
   }
+
+  it('guards canvas stream settle and frame flush in windowless documents and after zoom materializes the stream buffer', async () => {
+    await loadLiteChartStreamBuffer();
+
+    // 1. Windowless document skips timer scheduling on appendData without throwing (L125).
+    const inertDoc = document.implementation.createHTMLDocument('w');
+    const inertChart = document.createElement('lr-lite-chart') as LyraLiteChart;
+    inertChart.type = 'line';
+    inertChart.renderer = 'canvas';
+    inertChart.labels = ['a', 'b'];
+    inertChart.datasets = [{ label: 'S', data: [1, 2] }];
+    inertDoc.body.append(inertChart);
+    await inertChart.updateComplete;
+    inertChart.appendData('c', [3], 10);
+    expect(inertChart.exportData('csv')).to.include('c,3');
+
+    // 2. Enabling zoomable right after appendData materializes streamBuffer before flushStream (L143) and settle timer (L128).
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart
+      type="line"
+      renderer="canvas"
+      style="inline-size:320px;block-size:180px"
+      .labels=${['a', 'b', 'c']}
+      .datasets=${[{ label: 'S', data: [1, 2, 3] }]}
+    ></lr-lite-chart>`);
+    await waitUntil(() => (chart.shadowRoot!.querySelector('canvas')?.width ?? 0) > 0);
+    await chart.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+    await chart.updateComplete;
+    chart.appendData('d', [4], 10);
+    chart.followLatest = true;
+    await chart.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    await chart.updateComplete;
+    let lateUpdates = 0;
+    const watcher = { hostUpdated() { lateUpdates += 1; } };
+    chart.addController(watcher);
+    try {
+      // wait-reason: negative assertion confirming the 250ms stream settle timer exits cleanly when streamBuffer was already materialized
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(lateUpdates).to.equal(0);
+    } finally {
+      chart.removeController(watcher);
+    }
+  });
 });

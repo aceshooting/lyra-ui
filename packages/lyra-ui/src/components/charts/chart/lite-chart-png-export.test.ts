@@ -291,3 +291,18 @@ it('rejects a blank snapshot background and exports the next image with its requ
   const image = await imagePixels(await el.snapshotPng({ background: '#ff00ff', width: 120, height: 60 }));
   expect(pixel(image, 0, 0)).to.deep.equal([255, 0, 255, 255]);
 });
+
+it('flushes a pending canvas stream append before compositing snapshotPng()', async () => {
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart
+    type="line"
+    renderer="canvas"
+    style="inline-size:320px;block-size:180px"
+    .labels=${['a', 'b', 'c', 'd']}
+    .datasets=${[{ label: 'S', data: [100, 0, 0, 0], color: '#ff0000' }]}
+  ></lr-lite-chart>`);
+  await waitUntil(() => (el.shadowRoot!.querySelector('canvas')?.width ?? 0) > 0);
+  const before = await el.snapshotPng();
+  el.appendData('e', [100], 10);
+  const after = await el.snapshotPng();
+  expect(after === before).to.equal(false);
+});

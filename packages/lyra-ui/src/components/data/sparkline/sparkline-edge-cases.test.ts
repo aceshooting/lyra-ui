@@ -273,3 +273,41 @@ it('skips numeric accessors in short and long lists without calling them', async
     expect(el.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal(`Trend of ${length - 1} values, last ${length - 1}`);
   }
 });
+
+it('merges dense prepared bar series into a single clamped bar path and reuses the memoized path across label updates', async () => {
+  const count = 80;
+  const data: LyraPreparedSeriesData = {
+    kind: 'series',
+    revision: 'dense-bars-clamped',
+    getPoint: () => { throw new Error('Unexpected source read'); },
+    series: [{
+      id: 'bars',
+      label: 'Throughput',
+      counts: { sourceCount: count, validCount: count, invalidCount: 0 },
+      xDomain: { min: 0, max: count - 1 },
+      yDomain: { min: -25, max: 125 },
+      samples: Array.from({ length: count }, (_, index) => ({
+        x: index,
+        y: index === 0 ? -25 : index === 1 ? 125 : (index * 7) % 101,
+        sourceIndex: index,
+        breakBefore: index === 0,
+      })),
+    }],
+  };
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline mark="bar" .min=${0} .max=${100} .preparedData=${data}></lr-sparkline>`);
+  const path = el.shadowRoot!.querySelector<SVGPathElement>('path[part="bar"]');
+  expect(path !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelectorAll('rect[part="bar"]').length).to.equal(0);
+  const firstD = path!.getAttribute('d')!;
+  const segments = firstD.match(/M-?[0-9.]+,(-?[0-9.]+)/g) ?? [];
+  expect(segments.length).to.equal(count);
+  for (const segment of segments) {
+    const y = Number(segment.split(',')[1]);
+    expect(y).to.be.at.least(0);
+    expect(y).to.be.at.most(100);
+  }
+  // Unrelated label update reuses the memoized merged bar path (L847).
+  el.label = 'Updated bars';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector<SVGPathElement>('path[part="bar"]')!.getAttribute('d')).to.equal(firstD);
+});

@@ -120,4 +120,48 @@ describe('move to another toast region', () => {
     await waitUntil(() => settled, 'the promoted alert never timed out', { timeout: 3000 });
     await completion;
   });
+
+  it('does not reopen a closing activated toast when moved to another region and defers hiding while queued behind a full region', async () => {
+    // 1. Moving an already-activated closing alert into a second region resumes close without re-emitting lr-show (L608).
+    const region1 = await fixture<LyraToast>(html`<lr-toast placement="bottom-start"></lr-toast>`);
+    const closingAlert = await fixture<LyraAlert>(
+      html`<lr-alert data-lr-theme-scope style="--lr-transition-fast:80ms;--lr-transition-medium:80ms">Notice</lr-alert>`,
+    );
+    let shows = 0;
+    closingAlert.addEventListener('lr-show', () => { shows += 1; });
+    const shown1 = oneEvent(closingAlert, 'lr-after-show');
+    const done1 = closingAlert.toast();
+    await shown1;
+    const hiding = closingAlert.hide();
+    region1.append(closingAlert);
+    await hiding;
+    await done1;
+    expect(shows).to.equal(1);
+    expect(closingAlert.open).to.equal(false);
+    expect(closingAlert.isConnected).to.equal(false);
+
+    // 2. Calling hide() on a toasted alert queued in a full region defers transition until promoted (L684).
+    const fullRegion = await fixture<LyraToast>(html`<lr-toast placement="bottom-start"></lr-toast>`);
+    const fillers = [];
+    for (let index = 0; index < 3; index += 1) fillers.push(await fullRegion.create(`Filler ${index}`, { duration: 0 }));
+    const queuedAlert = await fixture<LyraAlert>(
+      html`<lr-alert data-lr-theme-scope style="--lr-transition-fast:40ms;--lr-transition-medium:40ms">Queued</lr-alert>`,
+    );
+    let afterHides = 0;
+    queuedAlert.addEventListener('lr-after-hide', () => { afterHides += 1; });
+    const shown2 = oneEvent(queuedAlert, 'lr-after-show');
+    const done2 = queuedAlert.toast();
+    await shown2;
+    fullRegion.append(queuedAlert);
+    expect(queuedAlert.hasAttribute('data-toast-queued')).to.equal(true);
+    void queuedAlert.hide();
+    await queuedAlert.updateComplete;
+    await aTimeout(80);
+    expect(afterHides).to.equal(0);
+    expect(queuedAlert.hasAttribute('data-alert-hiding')).to.equal(false);
+    expect(queuedAlert.isConnected).to.equal(true);
+    fillers[0]!.remove();
+    await done2;
+    expect(afterHides).to.equal(1);
+  });
 });

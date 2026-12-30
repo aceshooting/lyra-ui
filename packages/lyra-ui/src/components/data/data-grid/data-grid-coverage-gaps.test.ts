@@ -2,6 +2,7 @@ import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { dataGrid } from '../../../../test/data-grid.js';
+import type { LyraDataGrid } from './data-grid.class.js';
 import type { DataGridColumn } from './data-grid-types.js';
 
 interface Row { id: number; name: string }
@@ -468,5 +469,71 @@ describe('lr-data-grid coverage backfill', () => {
     frameSeam.viewport.scheduleMeasurementSync();
     expect(frameSeam.viewport.renderedStartPrecisionDelta(frameRow, frameBody)).to.equal(0);
     frameGrid.remove();
+  });
+
+  it('guards disconnected measured scrollTop sync and rebases 8M px virtual scroll height', async () => {
+    // 1. Disconnecting before #queueMeasuredScrollTop microtask prevents overwriting bodyScrollTop or re-updating (L518).
+    const discGrid = await fixture<LyraDataGrid<{ id: number; name: string }>>(html`
+      <lr-data-grid
+        label="Disconnect measure"
+        row-key="id"
+        style="--row-height: 30px; --max-height: 200px; display: block; inline-size: 300px"
+        .columns=${[{ field: 'name', label: 'Name', formatter: (v: unknown) => String(v) }]}
+        .data=${Array.from({ length: 100 }, (_, id) => ({ id, name: `Row ${id}` }))}
+      ></lr-data-grid>
+    `);
+    const style = document.createElement('style');
+    style.textContent = '[part~="row"][data-visible-index] { min-block-size: 60px !important; }';
+    discGrid.shadowRoot!.append(style);
+    await discGrid.updateComplete;
+    discGrid.scrollToIndex(50);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await discGrid.updateComplete;
+    let scheduledRemove = false;
+    let updatesAfterRemove = 0;
+    discGrid.addController({
+      hostUpdated() {
+        if (!discGrid.isConnected) {
+          updatesAfterRemove += 1;
+          return;
+        }
+        if (!scheduledRemove) {
+          scheduledRemove = true;
+          // Runs in the microtask queue before updated()'s #queueMeasuredScrollTop microtask.
+          queueMicrotask(() => { discGrid.remove(); });
+        }
+      },
+    });
+    discGrid.style.setProperty('--row-height', '40px');
+    discGrid.scrollToIndex(50);
+    await discGrid.updateComplete;
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(scheduledRemove).to.equal(true);
+    expect(discGrid.isConnected).to.equal(false);
+    expect(updatesAfterRemove).to.equal(0);
+    expect((discGrid as unknown as { bodyScrollTop: number }).bodyScrollTop).to.be.greaterThan(0);
+
+    // 2. Total virtual height > 8M px rebases visualScrollTop so row 999 bottom aligns with body bottom (L1174).
+    const tallGrid = await fixture<LyraDataGrid<{ id: number; name: string }>>(html`
+      <lr-data-grid
+        label="Ultra tall"
+        row-key="id"
+        style="--row-height: 10000px; --max-height: 300px; display: block; inline-size: 300px"
+        .columns=${[{ field: 'name', label: 'Name', formatter: (v: unknown) => String(v) }]}
+        .data=${Array.from({ length: 1000 }, (_, id) => ({ id, name: `Row ${id}` }))}
+      ></lr-data-grid>
+    `);
+    await tallGrid.updateComplete;
+    const tallBody = tallGrid.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    tallBody.scrollTop = tallBody.scrollHeight;
+    tallBody.dispatchEvent(new Event('scroll'));
+    await waitUntil(() => tallGrid.shadowRoot!.querySelector('[part~="row"][data-visible-index="999"]') !== null, 'row 999 rendered at bottom');
+    await tallGrid.updateComplete;
+    const lastRow = tallGrid.shadowRoot!.querySelector<HTMLElement>('[part~="row"][data-visible-index="999"]')!;
+    const bodyRect = tallBody.getBoundingClientRect();
+    const rowRect = lastRow.getBoundingClientRect();
+    expect(Math.abs(rowRect.bottom - bodyRect.bottom)).to.be.at.most(2);
   });
 });

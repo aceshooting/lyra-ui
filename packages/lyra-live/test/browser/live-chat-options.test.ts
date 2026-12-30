@@ -10,7 +10,7 @@ import { defineTool } from '@aceshooting/lyra-live/tools.js';
 import type { LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
-import { doneEvent, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, waitFor } from './fake-transport.js';
+import { chatTextStream, doneEvent, FAKE_KEY, fakeTransport, loadDeferredParts, memoryStore, providerFetch, sendAndWait, serverConfig, submit, textStream, waitFor } from './fake-transport.js';
 
 const NAMESPACE = 'lyra-live-options';
 const view = { version: '1', catalog: { id: initialCatalog.id, version: initialCatalog.version }, surfaceId: 'lyra-live', revision: 1, root: { id: 'root', type: 'text', text: 'A' } };
@@ -81,14 +81,30 @@ describe('lr-live-chat options', () => {
     expect(listed).to.equal(0);
   });
 
-  it('sends the system prompt in browser mode', async () => {
+  it('sends the system prompt first in the Responses input in browser mode', async () => {
     createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
     const fetchSpy = providerFetch([textStream('Done.')]);
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog}
       .fetch=${fetchSpy} .system=${'Answer as the board assistant.'}></lr-live-chat>`);
     await waitUntil(() => shadow(element, '[data-control="model"]') !== null, 'models listed');
     await sendAndWait(element, 'Hi');
+    const request = fetchSpy.seen.find(entry => entry.url === 'https://api.openai.com/v1/responses');
+    if (!request) throw new Error('Responses request missing');
+    const body = JSON.parse(request.body) as { instructions?: string; input: { role: string; content: { type: string; text: string }[] }[] };
+    expect(body.instructions).to.equal(undefined);
+    expect(body.input[0]?.role).to.equal('developer');
+    expect(body.input[0]?.content[0]).to.include({ type: 'input_text', text: 'Answer as the board assistant.' });
+  });
+
+  it('keeps the Chat Completions system prompt on a custom OpenAI gateway', async () => {
+    createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
+    const fetchSpy = providerFetch([chatTextStream('Done.')]);
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog}
+      .baseUrls=${{ openai: 'https://gateway.example/v1' }} .fetch=${fetchSpy} .system=${'Answer as the board assistant.'}></lr-live-chat>`);
+    await waitUntil(() => shadow(element, '[data-control="model"]') !== null, 'models listed');
+    await sendAndWait(element, 'Hi');
     const chat = fetchSpy.seen.find(request => request.url.endsWith('/chat/completions'));
+    expect(chat?.url).to.equal('https://gateway.example/v1/chat/completions');
     const messages = (JSON.parse(chat?.body ?? '{}') as { messages?: { role: string; content: string }[] }).messages ?? [];
     expect(messages[0]).to.deep.equal({ role: 'system', content: 'Answer as the board assistant.' });
   });

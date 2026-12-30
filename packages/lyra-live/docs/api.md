@@ -19,7 +19,7 @@ fallback: `Object.hasOwn(LIVE_ERROR_KEYS, code) ? LIVE_ERROR_KEYS[code as LiveEr
 
 The single entry point for provider I/O.
 
-- `createConnector(preset, { apiKey?, anthropicVersion?, browser?, baseUrl?, anthropic?, fetch? })` builds the
+- `createConnector(preset, { apiKey?, anthropicVersion?, browser?, baseUrl?, anthropic?, openai?, fetch? })` builds the
   connector a preset describes; `anthropic: { betas?, extraBody?, serverTools? }` reaches the
   Anthropic connector. Throws a `TypeError` for a missing key (hosted presets), a missing
   `anthropicVersion`, a missing or non-http base URL, or an unknown preset.
@@ -42,6 +42,24 @@ The single entry point for provider I/O.
   `'summary'`) asks for adaptive thinking with that display, also without an effort. When one with
   `'titles'` is refused with status 400, the connector repeats it once without them and, if that works,
   leaves them out for that model.
+- `createOpenAiResponsesConnector({ apiKey, baseUrl?, reasoningEffort?, fetch? })` streams
+  `POST /responses` with `store: false`. It defaults to `https://api.openai.com/v1`. The
+  `openai` preset selects this connector on `api.openai.com` and Chat Completions on other
+  hosts. Set `openai: { api: 'responses' }` or `openai: { api: 'chat-completions' }` in
+  `createConnector` or `browserTransport` to choose explicitly. A failed request never
+  switches protocols. Other presets ignore `openai`.
+  - `openai.reasoningEffort` supplies a default for Responses when the turn omits `effort`.
+    `'none'` is sent only to models known to accept it. `listModels` includes the supported
+    selectable efforts for known models, up to `'max'` on Astra, Sol, Terra and Luna. The
+    connector limits requests to the model's range. For unknown models it maps `'max'` to
+    `'xhigh'` and otherwise leaves the selected effort alone. Both `'titles'` and `'summary'`
+    request the provider's automatic summary.
+  - The system prompt is the first developer input. On the official endpoint the connector
+    adds an explicit cache breakpoint for known models that support it. Usage reports ordinary
+    input, cache reads and cache writes separately. Output includes reasoning tokens.
+  - Function calls and results share a `call_id`. The transcript keeps encrypted reasoning
+    items and assistant message phases for reuse with Responses. Existing Chat Completions
+    history works without conversion. See [Conversations and history](security.md#conversations-and-history).
 - `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, maxTokensParam?, strictCallIds?, fetch? })`:
   Chat Completions streaming for OpenAI, Mistral, OVHcloud, Gemini's compatibility endpoint and
   self-hosted servers. The stream reader tolerates missing tool-call `index`/`id`, whole calls in one
@@ -52,7 +70,7 @@ The single entry point for provider I/O.
 - `createGeminiConnector({ apiKey, baseUrl?, fetch? })`: the native `streamGenerateContent` API,
   key in the `x-goog-api-key` header only, with thought signatures replayed. A request with
   `reasoning: 'summary'` asks for thought summaries; `'titles'` is ignored.
-- `toAnthropicMessages`, `toOpenAiMessages` and `toGeminiContents` show how neutral history maps onto
+- `toAnthropicMessages`, `toOpenAiMessages`, `toOpenAiResponsesInput` and `toGeminiContents` show how neutral history maps onto
   each API.
 
 A connector (`LiveConnector`) has `provider`, `stream(request, signal)` and optionally
@@ -270,7 +288,7 @@ with the first turn that needs it.
   the buttons appear when it also has `back()` (and `restart()` for Start over). `step` may return
   `view: null` for an empty step (choices over an empty canvas); choosing it, Back and Start over then empty
   the canvas and focus the first choice, and the next step must return a full view, not a patch.
-- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, reasoning?, price?, onToolError?, surfaceId?, fetch? })`
+- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, openai?, tools?, system?, history?, limits?, reasoning?, price?, onToolError?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
   provider without a stored key fails with `provider-auth`. A provider that refuses to list its
   models, or takes longer than 10 seconds, gets that code as `modelsError` in the config. A `context`
@@ -343,7 +361,10 @@ already formatted number), `liveTurnsLeft` (`{count}`, likewise), `liveUsage` (`
 
 Network-free test doubles; no keys involved.
 
-- `openAiTextStream(text)`, `openAiToolStream(name, args)`, `anthropicTextStream`,
+- `openAiResponsesTextStream(text)` and `openAiResponsesToolStream(name, args)` build SSE bodies
+  for the native OpenAI preset. Use `openAiTextStream(text)` and `openAiToolStream(name, args)`
+  for Chat Completions.
+- `anthropicTextStream`,
   `anthropicToolStream`, `geminiTextStream`, `geminiToolStream`: SSE bodies in each provider's shape.
 - `ndjsonBody(events)`: a `lyra-live/1` chat body for server-transport tests.
 - `sseResponse(body, status?)`: a `Response` served in small chunks, so events split across reads.
@@ -353,10 +374,10 @@ Network-free test doubles; no keys involved.
 In Playwright:
 
 ```ts
-await page.route('**/v1/chat/completions', route => route.fulfill({
+await page.route('**/v1/responses', route => route.fulfill({
   status: 200,
   headers: { 'content-type': 'text/event-stream' },
-  body: openAiTextStream('Hello'),
+  body: openAiResponsesTextStream('Hello'),
 }));
 ```
 

@@ -3,6 +3,7 @@
 //! Providers come from `LYRA_LIVE_<PROVIDER>_API_KEY` (`ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`,
 //! `GEMINI_OPENAI`; self-hosted `OLLAMA`, `VLLM` and `CUSTOM` from `LYRA_LIVE_<PROVIDER>_BASE_URL`),
 //! with optional `_MODELS` (comma list; otherwise the provider's listing) and `_BASE_URL`.
+//! `LYRA_LIVE_OPENAI_API` overrides the host-based choice of `responses` or `chat-completions`.
 //! `LYRA_LIVE_FAKE_REPLY` adds a `fake` provider that answers that text, for tests. See the
 //! package README for the rest (`LYRA_LIVE_PASSWORD`, history, rate limits).
 
@@ -49,12 +50,12 @@ fn config_error(message: String) -> ConfigError {
     ConfigError::from(message)
 }
 
-fn models(prefix: &str) -> Option<Vec<ModelInfo>> {
+fn models(prefix: &str, info: impl Fn(&str) -> ModelInfo) -> Option<Vec<ModelInfo>> {
     env(&format!("{prefix}_MODELS")).map(|list| {
         list.split(',')
             .map(str::trim)
             .filter(|m| !m.is_empty())
-            .map(|m| ModelInfo::new(m, m))
+            .map(info)
             .collect()
     })
 }
@@ -76,7 +77,7 @@ fn providers() -> Result<Vec<ProviderConfig>, ConfigError> {
             );
         }
         let mut config = ProviderConfig::new("anthropic", Arc::new(connector)).label("Anthropic");
-        if let Some(models) = models("LYRA_LIVE_ANTHROPIC") {
+        if let Some(models) = models("LYRA_LIVE_ANTHROPIC", |m| ModelInfo::new(m, m)) {
             config = config.models(models);
         }
         out.push(config);
@@ -99,11 +100,24 @@ fn providers() -> Result<Vec<ProviderConfig>, ConfigError> {
         let url = base_url
             .clone()
             .unwrap_or_else(|| preset.base_url().to_owned());
-        let connector = preset.connector(key, base_url.as_deref())?;
+        let mut connector = preset.connector(key, base_url.as_deref())?;
+        if preset == OpenAiPreset::OpenAi {
+            connector = match env("LYRA_LIVE_OPENAI_API").as_deref() {
+                None => connector,
+                Some("responses") => connector.with_responses(),
+                Some("chat-completions") => connector.with_chat_completions(),
+                Some(_) => {
+                    return Err(config_error(
+                        "LYRA_LIVE_OPENAI_API must be responses or chat-completions".to_owned(),
+                    ));
+                }
+            };
+        }
+        let configured = models(&prefix, |m| connector.model_info(m));
         let mut config = ProviderConfig::new(preset.id(), Arc::new(connector))
             .label(preset.label())
             .data_leaves_host(preset.data_leaves_host(&url));
-        if let Some(models) = models(&prefix) {
+        if let Some(models) = configured {
             config = config.models(models);
         }
         out.push(config);

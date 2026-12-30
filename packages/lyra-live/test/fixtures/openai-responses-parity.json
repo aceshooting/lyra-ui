@@ -1,0 +1,456 @@
+[
+  {
+    "name": "Completing one call leaves its sibling's argument deltas pending",
+    "stream": [
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":0,"delta":"{"},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{"},
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "An unannounced call cannot complete a different slot",
+    "stream": [
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.done","output_index":1,"item":{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A repeated announcement and late arguments belong to one completed call",
+    "stream": [
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.function_call_arguments.done","output_index":0,"arguments":"{}"},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}]}}
+    ],
+    "stop": "tool-use",
+    "calls": ["call_a"]
+  },
+  {
+    "name": "Interleaved arguments complete two independent calls once",
+    "stream": [
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{"},
+      {"type":"response.function_call_arguments.delta","output_index":0,"delta":"{"},
+      {"type":"response.function_call_arguments.delta","output_index":0,"delta":"}"},
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"}"},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"},{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"{}"}]}}
+    ],
+    "stop": "tool-use",
+    "calls": ["call_a","call_b"]
+  },
+  {
+    "name": "An unindexed call cannot take a reasoning slot",
+    "stream": [
+      {"type":"response.output_item.done","item":{"type":"function_call","call_id":"call_b","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},{"type":"function_call","call_id":"call_b","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "An unindexed call cannot take another call's slot",
+    "stream": [
+      {"type":"response.output_item.done","item":{"type":"function_call","call_id":"call_b","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"},{"type":"function_call","call_id":"call_b","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "Repeating a uniquely identified unindexed item is idempotent",
+    "stream": [
+      {"type":"response.output_item.done","item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.output_item.done","item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}]}}
+    ],
+    "stop": "tool-use",
+    "calls": ["call_a"]
+  },
+  {
+    "name": "Distinct slots cannot share a call id",
+    "stream": [
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"},{"type":"function_call","id":"fc_b","call_id":"call_a","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "The same item id cannot own two slots",
+    "stream": [
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"},{"type":"function_call","id":"fc_a","call_id":"call_b","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A completed call cannot change its arguments",
+    "stream": [
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{\"q\":2}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A partial item in a completed response cannot run",
+    "stream": [
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}","status":"incomplete"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A call still in progress at completion cannot run",
+    "stream": [
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A cut tool call after commentary cannot finish with turn_detected",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"q\":"},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"turn_detected"}}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A cut tool call after commentary cannot finish with paused",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"q\":"},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"paused"}}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A cut tool call after commentary cannot finish with no reason",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"q\":"},
+      {"type":"response.incomplete","response":{}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A cut tool call after commentary cannot finish with content_filter",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"q\":"},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"content_filter"}}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A cut tool call after commentary cannot finish with context_length_exceeded",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"q\":"},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"context_length_exceeded"}}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A cut tool call after commentary cannot finish with max_output_tokens",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"q\":"},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}
+    ],
+    "error": "too-long"
+  },
+  {
+    "name": "A partial call revealed only at interruption is still unfinished",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"paused"},"output":[{"type":"message","content":[{"type":"output_text","text":"Checking"}]},{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "Small argument deltas share a stream limit",
+    "stream": [
+      {"type":"response.function_call_arguments.delta","output_index":0,"$repeat":17,"$bytes":262144},
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "Finishing a message does not reset the text budget",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"$repeat":12,"$bytes":262144},
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"message","content":[]}},
+      {"type":"response.output_text.delta","output_index":1,"$repeat":12,"$bytes":262144},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "Text and argument deltas share one byte budget",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"$repeat":10,"$bytes":262144},
+      {"type":"response.function_call_arguments.delta","output_index":1,"$repeat":7,"$bytes":262144},
+      {"type":"response.output_item.done","output_index":1,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "The text limit is inclusive",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"$repeat":16,"$bytes":262144},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "stop": "end",
+    "calls": []
+  },
+  {
+    "name": "A search before late encrypted reasoning does not hide it",
+    "stream": [
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"web_search_call","id":"ws_1","status":"completed"}},
+      {"type":"response.output_item.done","output_index":1,"item":{"type":"reasoning","id":"rs_1","summary":[]}},
+      {"type":"response.output_text.delta","output_index":2,"delta":"Ready."},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"web_search_call","id":"ws_1","status":"completed"},{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},{"type":"message","content":[{"type":"output_text","text":"Ready."}]}]}}
+    ],
+    "text": "Ready.",
+    "stop": "end",
+    "replay": [
+      {"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},
+      {"role":"assistant","content":"Ready."}
+    ]
+  },
+  {
+    "name": "Ignored items around reasoning, commentary and tools do not shift replay",
+    "stream": [
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_0","summary":[]}},
+      {"type":"response.output_item.done","output_index":2,"item":{"type":"web_search_call","id":"ws_1","status":"completed"}},
+      {"type":"response.output_item.done","output_index":3,"item":{"type":"message","phase":"commentary","content":[{"type":"output_text","text":"Checking"}]}},
+      {"type":"response.output_item.done","output_index":4,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"reasoning","id":"rs_0","summary":[]},{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},{"type":"web_search_call","id":"ws_1","status":"completed"},{"type":"message","phase":"commentary","content":[{"type":"output_text","text":"Checking"}]},{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"},{"type":"web_search_call","id":"ws_2","status":"completed"}]}}
+    ],
+    "stop": "tool-use",
+    "calls": ["call_a"],
+    "replay": [
+      {"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},
+      {"role":"assistant","content":"Checking","phase":"commentary"},
+      {"type":"function_call","call_id":"call_a","name":"lookup","arguments":"{}"}
+    ]
+  },
+  {
+    "name": "Two late envelopes keep their order across an ignored item",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":3,"delta":"Ready."},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},{"type":"web_search_call","id":"ws_1","status":"completed"},{"type":"reasoning","id":"rs_2","summary":[],"encrypted_content":"opaque"},{"type":"message","content":[{"type":"output_text","text":"Ready."}]}]}}
+    ],
+    "stop": "end",
+    "replay": [
+      {"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},
+      {"type":"reasoning","id":"rs_2","summary":[],"encrypted_content":"opaque"},
+      {"role":"assistant","content":"Ready."}
+    ]
+  },
+  {
+    "name": "A null error code falls back to context_length_exceeded",
+    "stream": [
+      {"type":"error","code":null,"error":{"code":"context_length_exceeded"}}
+    ],
+    "error": "context-full"
+  },
+  {
+    "name": "A null error code falls back to rate_limit_exceeded",
+    "stream": [
+      {"type":"error","code":null,"error":{"code":"rate_limit_exceeded"}}
+    ],
+    "error": "provider-rate-limit"
+  },
+  {
+    "name": "A complete text part can arrive without deltas",
+    "stream": [
+      {"type":"response.output_text.done","output_index":0,"content_index":0,"text":"Only."},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "stop": "end",
+    "text": "Only."
+  },
+  {
+    "name": "Each content part has its own streamed prefix",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"One"},
+      {"type":"response.output_text.delta","output_index":0,"content_index":1,"delta":"T"},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"One"},{"type":"output_text","text":"Two"}]}]}}
+    ],
+    "stop": "end",
+    "text": "OneTwo"
+  },
+  {
+    "name": "SSE event names can supply the frame type",
+    "stream": [
+      {"$event":"response.output_text.delta","delta":"Named"},
+      {"$event":"response.completed","response":{"status":"completed"}}
+    ],
+    "stop": "end",
+    "text": "Named"
+  },
+  {
+    "name": "Usage survives a terminal response that omits its counters",
+    "stream": [
+      {"type":"response.in_progress","response":{"usage":{"input_tokens":7,"output_tokens":2}}},
+      {"type":"response.output_text.delta","output_index":0,"delta":"Done"},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "stop": "end",
+    "usage": {"input":7,"output":2}
+  },
+  {
+    "name": "A negative output index is invalid",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":-2,"delta":"Wrong"},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "An invalid phase does not replace a pending phase",
+    "history": [
+      {"type":"provider","provider":"openai","block":{"type":"message-phase","phase":"commentary"}},
+      {"type":"provider","provider":"openai","block":{"type":"message-phase","phase":"unknown"}},
+      {"type":"text","text":"Hi"}
+    ],
+    "replay": [
+      {"role":"assistant","phase":"commentary","content":"Hi"}
+    ]
+  },
+  {
+    "name": "An invalid phase does not split a message",
+    "history": [
+      {"type":"provider","provider":"openai","block":{"type":"message-phase","phase":"commentary"}},
+      {"type":"text","text":"One"},
+      {"type":"provider","provider":"openai","block":{"type":"message-phase","phase":"unknown"}},
+      {"type":"text","text":"Two"}
+    ],
+    "replay": [
+      {"role":"assistant","phase":"commentary","content":"OneTwo"}
+    ]
+  },
+  {
+    "name": "An after marker without content ends the pending phase",
+    "history": [
+      {"type":"provider","provider":"openai","block":{"type":"message-phase","phase":"commentary"}},
+      {"type":"provider","provider":"openai","block":{"type":"message-phase","phase":"final_answer","position":"after"}},
+      {"type":"text","text":"Hi"}
+    ],
+    "replay": [
+      {"role":"assistant","content":"Hi"}
+    ]
+  },
+  {
+    "name": "Item ids disambiguate parallel unindexed announcements",
+    "stream": [
+      {"type":"response.output_item.added","item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.added","item":{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","delta":"{","item_id":"fc_b"},
+      {"type":"response.output_item.done","item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.output_item.done","item":{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"},{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"{}"}]}}
+    ],
+    "stop": "tool-use",
+    "calls": ["call_a","call_b"]
+  },
+  {
+    "name": "An anonymous argument fragment between two open calls is ambiguous",
+    "stream": [
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.function_call_arguments.delta","delta":"{"},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"},{"type":"function_call","id":"fc_b","call_id":"call_b","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "An announced item id cannot change in the same slot",
+    "stream": [
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_other","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "An announced tool name cannot change in the same slot",
+    "stream": [
+      {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"","status":"in_progress"}},
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"save","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed"}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A discarded call cannot become complete later",
+    "stream": [
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}","status":"incomplete"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "An incomplete snapshot cannot supersede a complete call",
+    "stream": [
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}","status":"incomplete"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A completed call requires its own tool name",
+    "stream": [
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","call_id":"call_a","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "A completed call requires its own call id",
+    "stream": [
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"function_call","id":"fc_a","name":"lookup","arguments":"{}"}]}}
+    ],
+    "error": "provider-stream"
+  },
+  {
+    "name": "An interrupted call without visible text is too long",
+    "stream": [
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}","status":"incomplete"}},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}
+    ],
+    "error": "too-long"
+  },
+  {
+    "name": "Even a completed item cannot run on an interrupted turn",
+    "stream": [
+      {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_a","call_id":"call_a","name":"lookup","arguments":"{}"}},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}
+    ],
+    "error": "too-long"
+  },
+  {
+    "name": "Early text retains a late final phase after encrypted reasoning",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":2,"delta":"Ready."},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"reasoning","id":"rs_0","summary":[]},{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},{"type":"message","phase":"final_answer","content":[{"type":"output_text","text":"Ready."}]}]}}
+    ],
+    "stop": "end",
+    "text": "Ready.",
+    "replay": [
+      {"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},
+      {"role":"assistant","content":"Ready.","phase":"final_answer"}
+    ]
+  }
+]

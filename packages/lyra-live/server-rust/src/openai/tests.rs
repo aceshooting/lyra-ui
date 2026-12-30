@@ -687,7 +687,7 @@ async fn model_listing_maps_ids_prefers_a_name_and_skips_models_that_cannot_call
         { "id": "model-e", "display_name": "Model E", "name": "e" },
         { "object": "model" },
     ] });
-    let models = read_models(response(200, body.to_string()))
+    let models = read_models(response(200, body.to_string()), wire::ModelList::Chat)
         .await
         .expect("a model list");
     assert_eq!(
@@ -703,14 +703,17 @@ async fn model_listing_maps_ids_prefers_a_name_and_skips_models_that_cannot_call
         status: Some(status),
     };
     assert_eq!(
-        read_models(response(200, "not json")).await,
+        read_models(response(200, "not json"), wire::ModelList::Chat).await,
         Err(rejected(200))
     );
     let huge = format!(
         "{{\"data\":[],\"pad\":\"{}\"}}",
         "x".repeat(MAX_MODELS_BYTES)
     );
-    assert_eq!(read_models(response(200, huge)).await, Err(rejected(200)));
+    assert_eq!(
+        read_models(response(200, huge), wire::ModelList::Chat).await,
+        Err(rejected(200))
+    );
 }
 
 #[test]
@@ -838,4 +841,142 @@ async fn a_first_token_may_take_almost_the_longest_turn() {
     .await
     .expect("silence within the turn timeout is not a failure");
     assert_eq!(events, ok_events(fixture("openai-tool")).await);
+}
+
+#[tokio::test]
+async fn responses_refines_only_bounded_context_errors_on_http_400() {
+    use axum::{Router, body::Body, http::StatusCode, routing::post};
+
+    let context = r#"{"error":{"code":"context_length_exceeded","message":"private detail"}}"#;
+    let boundary = format!("{context:<16384}");
+    for (responses, status, body, code) in [
+        (true, 400, context.into(), ErrorCode::ContextFull),
+        (true, 400, boundary.clone(), ErrorCode::ContextFull),
+        (
+            true,
+            400,
+            format!("{boundary} "),
+            ErrorCode::ProviderRejected,
+        ),
+        (
+            true,
+            400,
+            r#"{"error":{"code":"other"}}"#.into(),
+            ErrorCode::ProviderRejected,
+        ),
+        (true, 400, "not json".into(), ErrorCode::ProviderRejected),
+        (true, 429, context.into(), ErrorCode::ProviderRateLimit),
+        (false, 400, context.into(), ErrorCode::ProviderRejected),
+    ] {
+        // Stream without a Content-Length so the size check must also hold while reading.
+        let endpoint = if responses {
+            "/responses"
+        } else {
+            "/chat/completions"
+        };
+        let app = Router::new().route(
+            endpoint,
+            post(move || async move {
+                let chunks = stream::iter([Ok::<_, Infallible>(body)]);
+                (
+                    StatusCode::from_u16(status).unwrap(),
+                    Body::from_stream(chunks),
+                )
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let mut connector = OpenAiCompatibleConnector::new("local", None, &url).unwrap();
+        if responses {
+            connector = connector.with_responses();
+        }
+        let error = connector
+            .stream(request())
+            .next()
+            .await
+            .unwrap()
+            .unwrap_err();
+        server.abort();
+        assert_eq!(
+            error,
+            ProviderError {
+                code,
+                status: Some(status)
+            }
+        );
+        assert!(!error.to_string().contains("private detail"));
+    }
+}
+
+#[tokio::test]
+async fn openai_preset_posts_a_stateless_responses_request_to_an_opted_in_gateway() {
+    use axum::{Router, routing::post};
+    use futures::TryStreamExt;
+
+    let app = Router::new().route(
+        "/v1/responses",
+        post(|headers: HeaderMap, body: Bytes| async move {
+            assert_eq!(headers[AUTHORIZATION], format!("Bearer {KEY}"));
+            let body: Json = serde_json::from_slice(&body).unwrap();
+            assert_eq!(body["store"], false);
+            assert_eq!(body["stream"], true);
+            assert_eq!(body["input"][0]["content"], "Hello");
+            "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Hello!\"}\n\n\
+             data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1/", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let connector = OpenAiPreset::OpenAi
+        .connector(Some(KEY.into()), Some(&url))
+        .unwrap()
+        .with_responses();
+    let events = connector
+        .stream(ModelRequest {
+            model: "test".into(),
+            system: String::new(),
+            messages: vec![Message::text(Role::User, "Hello")],
+            tools: vec![],
+            max_tokens: 100,
+            effort: None,
+            reasoning: Reasoning::Off,
+            server_tools: false,
+        })
+        .try_collect::<Vec<_>>()
+        .await;
+    server.abort();
+    let events = events.unwrap();
+    assert_eq!(events[0], text("Hello!"));
+    assert_eq!(events.last(), Some(&stop(StopReason::End)));
+}
+
+#[test]
+fn openai_selects_responses_only_on_its_own_host_unless_overridden() {
+    let preset = |url| {
+        OpenAiPreset::OpenAi
+            .connector(Some(KEY.into()), url)
+            .unwrap()
+    };
+    assert!(preset(None).responses);
+    assert!(preset(Some("https://API.OPENAI.COM:443/custom")).responses);
+    for gateway in [
+        "https://api.openai.com.example/v1",
+        "https://proxy.example/api.openai.com",
+        "http://localhost:9000/v1",
+    ] {
+        let connector = preset(Some(gateway));
+        assert!(!connector.responses);
+        assert!(connector.with_responses().responses);
+    }
+    assert!(!preset(None).with_chat_completions().responses);
+    for kind in OpenAiPreset::ALL {
+        if kind != OpenAiPreset::OpenAi {
+            let connector = kind
+                .connector(Some(KEY.into()), Some(OpenAiPreset::OpenAi.base_url()))
+                .unwrap();
+            assert!(!connector.responses);
+        }
+    }
 }

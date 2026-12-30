@@ -399,3 +399,162 @@ it('renders no template indentation inside body or footer under an inherited pre
     await dialog.hide();
   }
 });
+
+it('clears body tabindex across closed heading mutations, reconnects, adoptions, and detached slotchanges, recovers removed explicit targets, guards duplicate overlays, and prefers scrollable body focus', async () => {
+  // 1. headingObserver clears body.tabIndex when closed before updated() (L569).
+  const scrollWrap = await fixture<HTMLDivElement>(html`<div>
+    <lr-dialog label="Scroll" style="--lr-dialog-height: 120px; ${MOTIONLESS}">
+      <p style="height: 400px">Long</p>
+    </lr-dialog>
+  </div>`);
+  const scrollDialog = scrollWrap.querySelector<LyraDialog>('lr-dialog')!;
+  await scrollDialog.show();
+  const body = scrollDialog.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  await waitUntil(() => body.tabIndex === 0, 'overflowing body became focusable');
+  let beforeUpdateTabIndex: number | undefined;
+  scrollDialog.querySelector('p')!.setAttribute('role', 'note');
+  queueMicrotask(() => { beforeUpdateTabIndex = body.tabIndex; });
+  const closing1 = scrollDialog.close();
+  await scrollDialog.updateComplete;
+  await closing1;
+  expect(beforeUpdateTabIndex).to.equal(-1);
+
+  // 2. connectedCallback clears stale body.tabIndex synchronously on reconnect after close before updated() (L821).
+  await scrollDialog.show();
+  await waitUntil(() => body.tabIndex === 0, 'body focusable before reconnect');
+  const closingReconnect = scrollDialog.close();
+  scrollDialog.remove();
+  scrollWrap.append(scrollDialog);
+  expect(body.tabIndex).to.equal(-1);
+  await closingReconnect;
+
+  // 3. adoptedCallback clears body.tabIndex synchronously while closed before updated() (L937-939).
+  await scrollDialog.show();
+  await waitUntil(() => body.tabIndex === 0, 'body focusable before adopt');
+  const closing2 = scrollDialog.close();
+  scrollDialog.adoptedCallback();
+  expect(body.tabIndex).to.equal(-1);
+  await closing2;
+
+  // 4. onDefaultSlotChange clears body.tabIndex synchronously while closed before updated() (L1029).
+  await scrollDialog.show();
+  await waitUntil(() => body.tabIndex === 0, 'body focusable before slotchange');
+  const defaultSlot = scrollDialog.shadowRoot!.querySelector<HTMLSlotElement>('[part="body"] slot:not([name])')!;
+  const closingSlot = scrollDialog.close();
+  defaultSlot.dispatchEvent(new Event('slotchange'));
+  expect(body.tabIndex).to.equal(-1);
+  await closingSlot;
+
+  // 5. deferPresentation aborts if dialog closes before updateComplete after reparent over native modal (L845).
+  const reparentWrap = await fixture<HTMLDivElement>(html`<div>
+    <div id="w1"><lr-dialog label="Moved" data-lr-motion="normal" style="--lr-dialog-panel-duration: 150ms; --lr-dialog-backdrop-duration: 150ms"><button type="button">Inside</button></lr-dialog></div>
+    <div id="w2"></div>
+    <dialog id="native-bg"><button type="button">BG</button></dialog>
+  </div>`);
+  const movedDialog = reparentWrap.querySelector<LyraDialog>('lr-dialog')!;
+  const w2 = reparentWrap.querySelector<HTMLElement>('#w2')!;
+  const nativeBg = reparentWrap.querySelector<HTMLDialogElement>('#native-bg')!;
+  try {
+    await movedDialog.show();
+    nativeBg.showModal();
+    w2.append(movedDialog);
+    const closedReparent = movedDialog.close();
+    await movedDialog.updateComplete;
+    await Promise.resolve();
+    expect(movedDialog.open).to.equal(false);
+    expect(movedDialog.hasAttribute('data-native-modal-active')).to.equal(false);
+    expect(movedDialog.shadowRoot!.querySelector<HTMLDialogElement>('dialog[data-native-modal-carrier]')?.matches(':modal') ?? false).to.equal(false);
+    await closedReparent;
+  } finally {
+    if (nativeBg.open) nativeBg.close();
+    await movedDialog.close();
+  }
+
+  // 6. Non-modal drawer close recovers focus near a removed explicit returnFocusTo when opener is null (L715).
+  const nonModalWrap = await fixture<HTMLDivElement>(html`<div>
+    <button id="nm-neighbor" type="button">Neighbor</button>
+    <button id="nm-target" type="button">Target</button>
+    <lr-drawer contained label="Drawer" style=${MOTIONLESS}><button id="nm-inside" type="button">Inside</button></lr-drawer>
+  </div>`);
+  const nmNeighbor = nonModalWrap.querySelector<HTMLButtonElement>('#nm-neighbor')!;
+  const nmTarget = nonModalWrap.querySelector<HTMLButtonElement>('#nm-target')!;
+  const nmInside = nonModalWrap.querySelector<HTMLButtonElement>('#nm-inside')!;
+  const nmDrawer = nonModalWrap.querySelector<LyraDrawer>('lr-drawer')!;
+  nmTarget.focus();
+  await nmDrawer.show();
+  await nmDrawer.close();
+  nmTarget.blur();
+  await nmDrawer.show({ returnFocusTo: nmTarget });
+  nmInside.focus();
+  nmTarget.remove();
+  await nmDrawer.close();
+  expect(document.activeElement === nmNeighbor).to.equal(true);
+
+  // 7. Modal dialog close recovers focus near a removed explicit returnFocusTo when opener is null (L1364).
+  const modalWrap = await fixture<HTMLDivElement>(html`<div>
+    <button id="m-neighbor" type="button">Neighbor</button>
+    <button id="m-target" type="button">Target</button>
+    <lr-dialog label="Modal" style=${MOTIONLESS}><button type="button">Inside</button></lr-dialog>
+  </div>`);
+  const mNeighbor = modalWrap.querySelector<HTMLButtonElement>('#m-neighbor')!;
+  const mTarget = modalWrap.querySelector<HTMLButtonElement>('#m-target')!;
+  const mDialog = modalWrap.querySelector<LyraDialog>('lr-dialog')!;
+  mTarget.focus();
+  await mDialog.show();
+  await mDialog.close();
+  mTarget.blur();
+  await mDialog.show({ returnFocusTo: mTarget });
+  mTarget.remove();
+  await mDialog.close();
+  expect(document.activeElement === mNeighbor).to.equal(true);
+  mNeighbor.blur();
+  await mDialog.show({ returnFocusTo: () => null });
+  await mDialog.close();
+  expect(mDialog.open).to.equal(false);
+
+  // 8. activateOverlay() ignores duplicate activation so a lower drawer stays beneath an upper dialog (L1368).
+  const stackWrap = await fixture<HTMLDivElement>(html`<div>
+    <lr-drawer label="Lower" style=${MOTIONLESS}><button type="button">Drawer</button></lr-drawer>
+    <lr-dialog label="Upper" style=${MOTIONLESS}><button type="button">Dialog</button></lr-dialog>
+  </div>`);
+  const dupDrawer = stackWrap.querySelector<LyraDrawer>('lr-drawer')!;
+  const upperDialog = stackWrap.querySelector<LyraDialog>('lr-dialog')!;
+  try {
+    await dupDrawer.show();
+    await upperDialog.show();
+    dupDrawer.contained = true;
+    dupDrawer.contained = false;
+    await dupDrawer.updateComplete;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    await upperDialog.updateComplete;
+    await dupDrawer.updateComplete;
+    expect(upperDialog.open).to.equal(false);
+    expect(dupDrawer.open).to.equal(true);
+  } finally {
+    await upperDialog.close();
+    await dupDrawer.close();
+  }
+
+  // 9. preferredInitialFocus selects overflowing [part="body"] when body.tabIndex >= 0 (L1384).
+  const proseWrap = await fixture<HTMLDivElement>(html`<div>
+    <button id="prose-outside" type="button">Outside</button>
+    <lr-dialog label="Prose" style="--lr-dialog-height: 120px; ${MOTIONLESS}">
+      <p style="height: 400px">Scrollable prose</p>
+    </lr-dialog>
+  </div>`);
+  const proseOutside = proseWrap.querySelector<HTMLButtonElement>('#prose-outside')!;
+  const proseDialog = proseWrap.querySelector<LyraDialog>('lr-dialog')!;
+  try {
+    await proseDialog.show();
+    const proseBody = proseDialog.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => proseBody.tabIndex === 0, 'prose body focusable');
+    const modal = (proseDialog as unknown as { modal: { activateExternal(): void; deactivateExternal(): void } }).modal;
+    modal.activateExternal();
+    proseOutside.focus();
+    modal.deactivateExternal();
+    await Promise.resolve();
+    expect(proseDialog.shadowRoot!.activeElement === proseBody).to.equal(true);
+  } finally {
+    await proseDialog.close();
+  }
+});

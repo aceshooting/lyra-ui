@@ -8,6 +8,7 @@ import { createAnthropicConnector, type AnthropicConnectorOptions } from './anth
 import type { LiveConnector } from './connector.js';
 import { createGeminiConnector } from './gemini.js';
 import { createOpenAiCompatibleConnector } from './openai-compatible.js';
+import { createOpenAiResponsesConnector, type OpenAiPresetOptions } from './openai-responses.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
 
 export { createAnthropicConnector, toAnthropicMessages } from './anthropic.js';
@@ -16,6 +17,9 @@ export { createGeminiConnector, toGeminiContents } from './gemini.js';
 export type { GeminiConnectorOptions } from './gemini.js';
 export { createOpenAiCompatibleConnector, toOpenAiMessages } from './openai-compatible.js';
 export type { OpenAiCompatibleOptions } from './openai-compatible.js';
+export { createOpenAiResponsesConnector } from './openai-responses.js';
+export type { OpenAiPresetOptions, OpenAiResponsesOptions } from './openai-responses.js';
+export { toOpenAiResponsesInput } from './openai-responses-items.js';
 export { isLoopbackUrl, providerPresets, resolvePreset } from './presets.js';
 export type { LivePresetId, LiveProviderKind, LiveProviderPreset } from './presets.js';
 
@@ -31,6 +35,8 @@ export interface CreateConnectorOptions {
   baseUrl?: string;
   /** Anthropic-kind extras passed to `createAnthropicConnector`: beta flags, extra body fields and provider-run server tools. Ignored by other kinds. */
   anthropic?: Pick<AnthropicConnectorOptions, 'betas' | 'extraBody' | 'serverTools'>;
+  /** Protocol and default Responses effort for the OpenAI preset only. */
+  openai?: OpenAiPresetOptions;
   fetch?: typeof fetch;
 }
 
@@ -50,6 +56,13 @@ export function createConnector(id: LivePresetId | LiveProviderPreset, opts: Cre
     case 'gemini':
       return createGeminiConnector({ apiKey, baseUrl: target.baseUrl, ...fetchOpt });
     case 'openai-compatible':
+      if (target.id === 'openai') {
+        const api = opts.openai?.api ?? (new URL(target.baseUrl).hostname === 'api.openai.com' ? 'responses' : 'chat-completions');
+        if (api === 'responses') {
+          return createOpenAiResponsesConnector({ apiKey, baseUrl: target.baseUrl, reasoningEffort: opts.openai?.reasoningEffort, ...fetchOpt });
+        }
+        if (api !== 'chat-completions') throw new TypeError('Unknown OpenAI API.');
+      }
       return createOpenAiCompatibleConnector({
         provider: target.id,
         apiKey,

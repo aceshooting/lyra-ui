@@ -144,6 +144,47 @@ describe('LyraTree and TreeWindow coverage edges', () => {
     expect(el.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
     expect(afterExpands).to.include('branch');
 
+    // 1b. Mirror for collapsing nested branch entering windowed mode mid-motion (tree-bulk-operations.ts L72).
+    const collapseSmall: LyraTreeNodeData[] = [{
+      id: 'root',
+      label: 'Root',
+      expanded: true,
+      children: [{
+        id: 'branch',
+        label: 'Branch',
+        expanded: true,
+        children: [{ id: 'leaf', label: 'Leaf' }],
+      }],
+    }];
+    const collapseTree = await fixture<LyraTree>(html`
+      <div style="height: 300px; overflow: auto">
+        <lr-tree label="Collapse switch" max-nodes="10000" data-lr-motion="normal" .data=${collapseSmall}></lr-tree>
+      </div>
+    `);
+    const collapseEl = collapseTree.querySelector<LyraTree>('lr-tree')!;
+    await collapseEl.updateComplete;
+    const collapseBranch = collapseEl.querySelector<LyraTreeItem>('lr-tree-item')!.childItems()[0]!;
+    const afterCollapses: string[] = [];
+    collapseEl.addEventListener('lr-after-collapse', (event) => afterCollapses.push(event.detail.item.nodeId));
+    collapseBranch.collapse();
+    collapseEl.data = [
+      {
+        id: 'root',
+        label: 'Root Updated',
+        expanded: true,
+        children: [{
+          id: 'branch',
+          label: 'Branch',
+          expanded: false,
+          children: [{ id: 'leaf', label: 'Leaf' }],
+        }],
+      },
+      ...flat(550),
+    ];
+    await settled(collapseEl);
+    expect(collapseEl.shadowRoot!.querySelector('lr-virtual-list') !== null).to.equal(true);
+    expect(afterCollapses).to.include('branch');
+
     // 2. Passive close of a windowed branch while activeId points to its descendant hits requestContextSync(closedBy) (L970-972).
     const passiveData = folders(200, 2, { expanded: true });
     const passive = await mountWindowed(passiveData);
