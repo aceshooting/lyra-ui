@@ -187,6 +187,21 @@ describe('hidden rows, headers and cells in lr-table', () => {
   const stops = (all: (selector: string) => HTMLElement[]): string =>
     all('thead th[tabindex="0"], tbody tr[tabindex="0"]').map((element) => element.dataset['colKey'] ?? ids[all('tbody tr').indexOf(element)]).join();
 
+  for (const attribute of ['inert', 'hidden']) {
+    it(`are not looked for by Tab in a table within ${attribute} content`, async () => {
+      const { table } = await mountTable('');
+      await frames();
+      table.parentElement!.toggleAttribute(attribute, true);
+      // A table that loses its size measures itself again.
+      await frames();
+      const root = table.shadowRoot!;
+      let lookups = 0;
+      root.querySelector = ((selector: string) => { if (selector.includes('tabindex')) lookups += 1; return ShadowRoot.prototype.querySelector.call(root, selector); }) as typeof root.querySelector;
+      await sendKeys({ press: 'Tab' });
+      expect(lookups).to.equal(0);
+    });
+  }
+
   for (const hiding of HIDING) {
     it(`are no tab stop with ${hiding}`, async () => {
       const { table, all } = await mountTable(`thead th:first-of-type, tbody tr:first-of-type { ${hiding} }`);
@@ -194,6 +209,21 @@ describe('hidden rows, headers and cells in lr-table', () => {
       table.requestUpdate();
       await table.updateComplete;
       expect(stops(all)).to.equal('b,b');
+    });
+
+    it(`are reached by Tab after a later ${hiding} of the tab stops`, async () => {
+      const { all } = await mountTable('');
+      await waitUntil(() => stops(all) === 'a,a', 'the first stops');
+      await frames();
+      const before = document.createElement('button');
+      (all('table')[0]!.getRootNode() as ShadowRoot).host.before(before);
+      await focusByKeyboard(before);
+      all('thead th')[0]!.style.cssText = hiding;
+      all('tbody tr')[0]!.style.cssText = hiding;
+      await sendKeys({ press: 'Tab' });
+      expect(all('thead th')[1]!.matches(':focus')).to.equal(true);
+      expect(stops(all)).to.equal('b,b');
+      before.remove();
     });
 
     it(`let ArrowDown in the header reach a row before the hidden last one with ${hiding}`, async () => {

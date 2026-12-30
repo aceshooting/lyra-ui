@@ -1,7 +1,7 @@
 import { elementUpdated, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
-import { collectFocusableElements } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import '../../lr-drilldown-panel.js';
 import '../../lr-document-preview.js';
 import '../../lr-entity-card.js';

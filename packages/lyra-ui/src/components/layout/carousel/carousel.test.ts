@@ -298,6 +298,30 @@ it('still lets an ancestor override retune the scroll-container with theme.css i
   });
 });
 
+it('reads viewport direction only for alignment when mounting without a loop', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const el = document.createElement('lr-carousel');
+  el.dir = 'rtl';
+  el.navigation = true;
+  el.pagination = true;
+  for (let index = 0; index < 6; index++) el.append(document.createElement('lr-carousel-item'));
+  const original = window.getComputedStyle;
+  let reads = 0;
+  window.getComputedStyle = function (element, pseudo) {
+    if (element.getRootNode() === el.shadowRoot && element.matches('[part~="scroll-container"]')) reads++;
+    return original.call(window, element, pseudo);
+  };
+  try {
+    host.append(el);
+    await el.updateComplete;
+    await el.updateComplete;
+  } finally {
+    window.getComputedStyle = original;
+  }
+  expect(el.shadowRoot!.querySelectorAll('[part~="pagination-item"]').length).to.equal(6);
+  expect(reads).to.equal(1);
+});
+
 it("exposes one active slide and localized navigation controls", async () => {
   const el = await carousel();
   const slides = [...el.children] as [HTMLElement, HTMLElement, HTMLElement];

@@ -1,6 +1,6 @@
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
 import { readCanvasRgba } from '../../../internal/canvas-color.js';
-import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
+import { getOwnDataDescriptor, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import {
   Engine3dSelection,
   type Engine3dFallbackDetail,
@@ -151,6 +151,7 @@ export class GraphSpatialEngineSync {
   /** Rows of the data the engine holds, and of the data its canvas shows. */
   #engineRows?: SpatialRows;
   #shownRows?: SpatialRows;
+  #reportsDraw = false;
   readonly #shownFrame: OwnedFrame;
   fallback?: Engine3dFallbackDetail;
   pendingEngineFit?: { readonly padding: number | undefined };
@@ -170,7 +171,7 @@ export class GraphSpatialEngineSync {
   #glowRequested?: boolean;
   #glowEpoch = 0;
   #releaseFences?: () => void;
-  #engineRevision = 0;
+  #engineRevision = -1;
   #enginePaintKey?: object;
   #engineStyleKey = '';
   #engineSizeKey = '';
@@ -215,21 +216,40 @@ export class GraphSpatialEngineSync {
   }
 
   /** The present item for an engine row. A click or lookup also needs the canvas to show the same item
-   *  in that row, because the engine draws new data a frame after it got them. The engine counts in
+   *  in that row, because the engine can receive new data before it draws them. The engine counts in
    *  the new data, so an edge has another index in the shown data when the number of nodes changed. */
   engineHit(index: number | null, click = false): SpatialHit | undefined {
     if (index === null || !Number.isInteger(index) || index < 0) return undefined;
     const rows = this.#engineRows, before = this.#shownRows;
+    if (click && this.#reportsDraw && !before) return undefined;
     const hit = rows?.item(index);
     const shown = click && rows && before
       ? before.item(index < rows.nodeCount ? index : index - rows.nodeCount + before.nodeCount)
       : hit;
-    return shown?.id === hit?.id && shown?.kind === hit?.kind ? this.hooks.present(hit) : undefined;
+    return shown?.id === hit?.id && shown?.kind === hit?.kind ? this.hooks.present(shown) : undefined;
   }
 
-  /** Forgets replaced rows while the engine is out of view and does not get the new ones. */
+  /** A hidden companion cannot retire its previous scene until it draws. Reopen on reveal
+   *  with the current camera and data, including when a new push is still waiting for its frame. */
   dropReplaced(): void {
-    if (this.#engineRows && this.enginePendingScene()) this.#engineRows = this.#shownRows = { nodeCount: 0, item: () => undefined };
+    const key = this.hooks.columnScene() ?? this.hooks.world();
+    const waiting = this.#shownRows && this.#shownRows !== this.#engineRows;
+    if (this.#engineRows && (this.engineDataKey !== key || waiting)) {
+      this.#closeRetainedEngine();
+      this.#clearMeshes();
+      const labels = this.engineSurface?.querySelector<HTMLCanvasElement>('[data-graph-labels]');
+      if (labels) labels.width = labels.height = 0;
+      // Disposing a lost context also retires its restore callback. Show the preferred
+      // surface again so visibility can admit a fresh companion with the current camera.
+      if (this.selection.restore()) {
+        this.fallback = undefined;
+        this.options.afterUpdate(() => this.options.repaint(), 'graph-engine-loading');
+      }
+      // Re-arm ancestor observation for surfaces hidden by author styles.
+      this.ensureEngine();
+    } else if (this.#meshKey && this.#meshKey !== key) {
+      this.#clearMeshes();
+    }
   }
 
   snapshotEnginePositions(engine = this.engine): void {
@@ -279,24 +299,29 @@ export class GraphSpatialEngineSync {
     this.#releaseFences = undefined;
     this.engineDataKey = this.#enginePaintKey = undefined;
     this.#engineRows = this.#shownRows = undefined;
+    this.#reportsDraw = false;
     this.#shownFrame.cancel();
     this.#engineStyleKey = this.#engineSizeKey = '';
     this.#stateInputs = undefined;
     this.#edgeRowsKey = undefined;
+    this.#edgeRows.clear();
     this.adapter.close();
   }
 
-  disconnect(): void {
-    this.closeEngine();
-    this.pendingEngineFit = undefined;
+  #clearMeshes(): void {
     this.#meshes = undefined;
     this.#meshKey = undefined;
     this.#meshRenderer = undefined;
     this.meshFailed = false;
     this.meshUnavailable = false;
+  }
+
+  disconnect(): void {
+    this.closeEngine();
+    this.pendingEngineFit = undefined;
+    this.#clearMeshes();
     this.fallback = undefined;
     this.engineSurface = undefined;
-    this.#edgeRows.clear();
     this.#rgbaCache.clear();
   }
 
@@ -467,10 +492,22 @@ export class GraphSpatialEngineSync {
         this.enginePending = false;
         this.engine = engine ?? undefined;
         if (engine) {
+          // A glow load or context restore can skip any number of host frames.
+          const subscribe = readOwnDataValue(engine, Symbol.for('@aceshooting/lyra-3d/graph.onDraw'));
+          if (!current()) return;
+          if (typeof subscribe === 'function') {
+            this.#reportsDraw = true;
+            subscribe.call(engine, (revision: number) => {
+              if (current() && this.engine === engine && revision === this.#engineRevision) {
+                this.#shownRows = this.#engineRows;
+              }
+            });
+            if (!current()) return;
+          }
           this.#observeMountedEligibility(surface);
           const canvas = surface.querySelector('canvas:not([data-graph-labels])');
           canvas?.setAttribute('aria-hidden', 'true');
-          this.drawEngine(true);
+          this.drawEngine();
         }
         this.options.repaint();
       })
@@ -499,6 +536,8 @@ export class GraphSpatialEngineSync {
     const engine = this.activeEngine;
     if (!engine) return;
     if (!this.#spatialEligible()) {
+      this.dropReplaced();
+      if (engine !== this.engine) return;
       if (this.#meshPending) {
         this.#meshAbort?.abort();
         this.#meshAbort = undefined;
@@ -591,11 +630,10 @@ export class GraphSpatialEngineSync {
     };
   }
 
-  drawEngine(initial = false): void {
+  drawEngine(): void {
     const engine = this.engine;
     if (!engine || this.selection.renderer !== 'webgl') return;
     if (!this.#spatialEligible()) {
-      this.dropReplaced();
       this.syncVisibility();
       return;
     }
@@ -612,6 +650,8 @@ export class GraphSpatialEngineSync {
     const world = this.hooks.world();
     const edges = this.hooks.edges();
     const key = columnScene ?? world;
+    // A graph that was hidden while its engine mounted gets its first data and camera on reveal.
+    const initial = this.#engineRows === undefined;
     let pushed = false;
     try {
       if (key !== this.engineDataKey || paint !== this.#enginePaintKey) {
@@ -626,11 +666,14 @@ export class GraphSpatialEngineSync {
             )
           : graphWebglData(world, edges, paint, (color) => this.#rgba(color));
         if (key !== this.engineDataKey) {
-          engine.setData(input, this.#engineRevision++);
+          engine.setData(input, ++this.#engineRevision);
           pushed = true;
           this.#engineRows = this.hooks.rows();
-          // A frame already asked for is kept: data on every frame would put it off forever.
-          if (!this.#shownFrame.pending) this.#shownFrame.schedule(() => { this.#shownRows = this.#engineRows; });
+          // graph-gl2 has no draw reports: it draws in the next frame and never runs with glow. Every supported
+          // full engine reports its draws. Keep a scheduled frame even on continuous data pushes.
+          if (!this.#reportsDraw && !this.#shownFrame.pending) {
+            this.#shownFrame.schedule(() => { this.#shownRows = this.#engineRows; });
+          }
         } else {
           engine.setAppearance({
             spatialAppearance: {

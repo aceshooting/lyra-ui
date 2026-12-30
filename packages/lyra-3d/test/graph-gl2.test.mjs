@@ -401,6 +401,8 @@ test('graph-gl2 engine renders in 2 instanced draw calls and handles full lifecy
   engine.setCamera({ yaw: 0.2, pitch: 0.1, distance: 300, target: { x: 0, y: 0, z: 0 } });
   assert.ok(engine.focus(0, 1.5) !== null);
   assert.equal(engine.focus(99), null);
+  assert.equal(engine.pick(100, 100), null, 'the pixel ratio change cleared the backing store');
+  browser.flushFrames();
   assert.equal(engine.pick(100, 100), 0);
   assert.equal(engine.positionOf(-1), null);
   assert.equal(engine.project(-1), null);

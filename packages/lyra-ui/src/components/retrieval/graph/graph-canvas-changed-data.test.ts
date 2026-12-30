@@ -8,8 +8,80 @@ import '../../lr-graph.js';
 const node = (id: string) => ({ id, label: id, x: 200, y: 150, position: { x: 0, y: 0, z: 0 }, radius: 20 });
 const camera = { yaw: 0, pitch: 0, distance: 300, target: { x: 0, y: 0, z: 0 } };
 
+interface BuiltinPicture {
+  world?: readonly { node: { id: string } }[];
+  edges?: readonly { source: string }[];
+  scene?: { nodes: readonly { node: { id: string } }[] };
+}
+const picture = (el: LyraGraph) => (el as unknown as { spatial?: { builtin?: BuiltinPicture } }).spatial?.builtin;
+
 describe('graph canvas after a change of its nodes', () => {
   afterEach(resetMouse);
+
+  it('keeps an unchanged offscreen 3D world but drops its node and edge references on replacement', async () => {
+    const el = await fixture<LyraGraph>(html`<lr-graph view="3d" width="400" height="300" style="width:400px"
+      .camera=${camera} .nodes=${[node('a'), { ...node('end'), position: { x: 70, y: 0, z: 0 } }]}
+      .edges=${[{ id: 'old', source: 'a', target: 'end' }]}></lr-graph>`);
+    await waitUntil(() => picture(el)?.scene?.nodes.length === 2, 'the first scene paints', { timeout: NODE_COUNT_TIMEOUT });
+    const original = picture(el)!, world = original.world;
+    expect(original.edges?.[0]?.source).to.equal('a');
+    const spatial = (el as unknown as { spatial: { visible: boolean } }).spatial;
+    el.style.display = 'none';
+    await waitUntil(() => !spatial.visible, 'the 3D surface leaves view');
+    expect(picture(el)?.world === world).to.equal(true);
+    el.nodes = [node('b')];
+    el.edges = [];
+    await el.updateComplete;
+    await twoFrames();
+    expect(original.world?.length ?? 0).to.equal(0);
+    expect(original.edges?.length ?? 0).to.equal(0);
+    expect(picture(el)?.scene?.nodes.length ?? 0).to.equal(0);
+    el.style.display = 'block';
+    await waitUntil(() => picture(el)?.scene?.nodes[0]?.node.id === 'b', 'the replacement paints on reveal', { timeout: NODE_COUNT_TIMEOUT });
+  });
+
+  for (const view of ['2d', '3d'] as const) {
+    it(`releases replaced ${view} data in a background tab before another frame runs`, async () => {
+      const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" layout="preset" view=${view} width="400" height="300"
+        style="width:400px" .camera=${camera} .nodes=${[node('a')]}></lr-graph>`);
+      const { canvasSurface, viewport } = graphWork(el);
+      const painted = () => view === '3d' ? picture(el)?.scene?.nodes[0]?.node.id : canvasSurface.canvasScene?.nodeLabels[0]?.text;
+      await waitUntil(() => painted() === 'a', 'the original scene is drawn', { timeout: NODE_COUNT_TIMEOUT });
+      await twoFrames();
+      expect(viewport.visible).to.equal(true);
+      const original = picture(el);
+      const bounds = el.getBoundingClientRect(), place = el.getNodeScreenPosition('a')!;
+      const picked = () => {
+        const hit = canvasSurface.hitTest(bounds.left + place.x, bounds.top + place.y);
+        return hit?.kind === 'node' ? hit.node.id : undefined;
+      };
+      if (view === '2d') expect(picked()).to.equal('a');
+      const doc = el.ownerDocument;
+      const visibility = Object.getOwnPropertyDescriptor(doc, 'visibilityState');
+      const hidden = Object.getOwnPropertyDescriptor(doc, 'hidden');
+      const release = holdFrames();
+      try {
+        Object.defineProperty(doc, 'visibilityState', { configurable: true, value: 'hidden' });
+        Object.defineProperty(doc, 'hidden', { configurable: true, value: true });
+        doc.dispatchEvent(new Event('visibilitychange'));
+        el.nodes = [node('b')];
+        await el.updateComplete;
+        if (view === '2d') {
+          expect(canvasSurface.pickCanvas?.width ?? 0, 'old picking pixels released').to.equal(0);
+          expect(picked(), 'the drawn rows are empty until the next paint').to.equal(undefined);
+        } else {
+          expect(original?.world?.length ?? 0).to.equal(0);
+          expect(original?.scene?.nodes.length ?? 0).to.equal(0);
+        }
+      } finally {
+        if (visibility) Object.defineProperty(doc, 'visibilityState', visibility); else Reflect.deleteProperty(doc, 'visibilityState');
+        if (hidden) Object.defineProperty(doc, 'hidden', hidden); else Reflect.deleteProperty(doc, 'hidden');
+        try { doc.dispatchEvent(new Event('visibilitychange')); } finally { release(); }
+      }
+      await waitUntil(() => painted() === 'b', 'the replacement paints on return', { timeout: NODE_COUNT_TIMEOUT });
+      if (view === '2d') expect(picked()).to.equal('b');
+    });
+  }
 
   for (const view of ['2d', '3d'] as const) {
     it(`takes clicks on the ${view} canvas for the nodes it shows until it shows the new ones`, async () => {

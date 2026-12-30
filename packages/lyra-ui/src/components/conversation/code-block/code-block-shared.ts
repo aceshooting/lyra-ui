@@ -2,7 +2,7 @@ import { countLines, splitLines } from '../../../internal/text-lines.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { RecordCopyFeedback, type CopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
+import { highlightToHtml, highlightToTokens, type HighlightedCodeTokens } from '../../../internal/shiki/tokenize.js';
 /**
  * Everything `<lr-code-block>` and `<lr-code-block-core>` render and compute identically:
  * localized label helpers, line addressing (`highlight-lines`/`highlights` parsing, line counting,
@@ -32,7 +32,10 @@ import { observeTextSelection } from '../../../internal/text-selection-observer.
 import { ref } from 'lit/directives/ref.js';
 import {
   normalizeShikiLanguage,
+  supportsDirectShikiTokens,
+  type ShikiGrammarToken,
   type ShikiHighlighterCore,
+  type ShikiThemedToken,
   type ShikiTransformer,
 } from '../../../internal/shiki/core.js';
 import type {
@@ -490,8 +493,164 @@ function nestsTooDeeply(code: string): boolean {
   return false;
 }
 
+const HTML_TEXT_ESCAPE = /[&<]/g;
+const HTML_ATTR_ESCAPE = /[\u0000"&'`]/g;
+const HTML_ENTITIES: Record<string, string> = {
+  '\u0000': '&#x0;',
+  '"': '&#x22;',
+  '&': '&#x26;',
+  "'": '&#x27;',
+  '<': '&#x3C;',
+  '`': '&#x60;',
+};
+const escapeEntity = (ch: string): string => HTML_ENTITIES[ch]!;
+const escapeShikiText = (value: string): string => value.replace(HTML_TEXT_ESCAPE, escapeEntity);
+const escapeShikiAttr = (value: string): string => value.replace(HTML_ATTR_ESCAPE, escapeEntity);
+
+function formatStyleAttribute(declarations: string): string {
+  // policy-allow(inline-style): mirrors Shiki's dual-theme per-token inline style serialization (the deliberate theme-data exception documented on tokenizeCodeBlock).
+  return `style="${escapeShikiAttr(declarations)}"`;
+}
+
+function isWhitespaceCode(code: number): boolean {
+  if (code === 32 || (code >= 9 && code <= 13)) return true;
+  return code >= 128 && /\s/u.test(String.fromCharCode(code));
+}
+
+function isWhitespaceOnly(text: string): boolean {
+  const len = text.length;
+  for (let i = 0; i < len; i += 1) {
+    if (!isWhitespaceCode(text.charCodeAt(i))) return false;
+  }
+  return len > 0;
+}
+
+function nonWhitespaceCount(line: string, start: number, end: number): number {
+  let count = 0;
+  for (let i = start; i < end; i += 1) {
+    if (!isWhitespaceCode(line.charCodeAt(i))) count += 1;
+  }
+  return count;
+}
+
+type CodeBlockTokenVisitor = (
+  content: string,
+  htmlStyle: Readonly<Record<string, string>> | undefined,
+  category: LyraCodeTokenCategory | undefined,
+  lightColor: string | undefined,
+) => void;
+
+/** Mirrors Shiki's default whitespace-token merging and classifies each emitted token from the
+ *  aligned `grammar.tokenizeLine()` scopes by largest non-whitespace piece weight. */
+function visitMergedLineTokens(
+  lineText: string,
+  lineTokens: readonly ShikiThemedToken[],
+  lineOffset: number,
+  scopeTokens: readonly ShikiGrammarToken[] | undefined,
+  scopeCache: Map<string, LyraCodeTokenCategory | null>,
+  visit: CodeBlockTokenVisitor,
+): void {
+  const len = lineTokens.length;
+  let carry = '';
+  let scopeIndex = 0;
+  for (let ti = 0; ti < len; ti += 1) {
+    const token = lineTokens[ti]!;
+    if (ti + 1 < len && isWhitespaceOnly(token.content)) {
+      carry += token.content;
+      continue;
+    }
+    const content = carry ? carry + token.content : token.content;
+    carry = '';
+    let category: LyraCodeTokenCategory | undefined;
+    if (scopeTokens) {
+      const tokStart = token.offset - lineOffset;
+      const tokEnd = tokStart + token.content.length;
+      while (scopeIndex < scopeTokens.length && scopeTokens[scopeIndex]!.endIndex <= tokStart) {
+        scopeIndex += 1;
+      }
+      let weight = 0;
+      for (let si = scopeIndex; si < scopeTokens.length; si += 1) {
+        const piece = scopeTokens[si]!;
+        if (piece.startIndex >= tokEnd) break;
+        const ovStart = piece.startIndex > tokStart ? piece.startIndex : tokStart;
+        const ovEnd = piece.endIndex < tokEnd ? piece.endIndex : tokEnd;
+        const size = nonWhitespaceCount(lineText, ovStart, ovEnd);
+        if (size > weight) {
+          const matched = codeTokenCategory(piece.scopes, scopeCache);
+          if (matched) {
+            category = matched;
+            weight = size;
+          }
+        }
+        if (piece.endIndex <= tokEnd) scopeIndex = si + 1;
+      }
+    }
+    const htmlStyle = token.htmlStyle;
+    const lightColor = htmlStyle?.['color']?.trim();
+    visit(content, htmlStyle, category, lightColor);
+  }
+}
+
+/** Serializes structured tokens directly to Shiki-compatible HTML without building a HAST tree. */
+function serializeHighlightedCodeHtml(
+  data: HighlightedCodeTokens,
+  options: CodeBlockTokenizeOptions,
+): string {
+  const preClass = options.lineNumbers ? `shiki ${data.themeName} line-numbers` : `shiki ${data.themeName}`;
+  const preStyle = data.rootStyle ?? `background-color:${data.bg};color:${data.fg}`;
+  const interactive = options.activatableLines && options.lineNumbers;
+  const scopeCache = new Map<string, LyraCodeTokenCategory | null>();
+  let out = `<pre class="${escapeShikiAttr(preClass)}" ${formatStyleAttribute(preStyle)} part="pre"><code part="code">`;
+  let lineOffset = 0;
+
+  for (let li = 0; li < data.tokens.length; li += 1) {
+    if (li > 0) out += '\n';
+    const lineNumber = li + 1;
+    const lineNumberStr = String(lineNumber);
+    out += `<span class="line" data-line="${lineNumberStr}"`;
+    if (options.highlightedLines.has(lineNumber)) out += ' part="line-highlight" data-highlighted=""';
+    if (options.activeLines.has(lineNumber)) out += ' data-active=""';
+    out += '>';
+
+    if (interactive) {
+      // hit-area-exempt: the same line buttons as in the templates below, held to the code line's height.
+      out += `<button type="button" class="line-gutter" part="line-button" data-line="${lineNumberStr}" tabindex="${options.focusedLine === lineNumber ? '0' : '-1'}" aria-label="${escapeShikiAttr(options.lineLabel(lineNumber))}">${escapeShikiText(options.lineNumberText(lineNumber))}</button>`;
+    } else if (options.lineNumbers) {
+      out += `<span class="line-number" aria-hidden="true">${escapeShikiText(options.lineNumberText(lineNumber))}</span>`;
+    }
+
+    out += '<span class="line-source">';
+    const lineText = data.lines[li] ?? '';
+    visitMergedLineTokens(
+      lineText,
+      data.tokens[li]!,
+      lineOffset,
+      data.scopes?.[li],
+      scopeCache,
+      (content, htmlStyle, category, lightColor) => {
+        let styleText = '';
+        if (htmlStyle) {
+          for (const key in htmlStyle) {
+            const value = htmlStyle[key];
+            if (value) styleText = styleText ? `${styleText};${key}:${value}` : `${key}:${value}`;
+          }
+        }
+        if (category && styleText && lightColor) styleText = `${styleText};--_lr-token-color:${lightColor}`;
+        out += '<span';
+        if (styleText) out += ` ${formatStyleAttribute(styleText)}`;
+        if (category) out += ` data-token="${category}"`;
+        out += `>${escapeShikiText(content)}</span>`;
+      },
+    );
+    out += '</span></span>';
+    lineOffset += lineText.length + 1;
+  }
+
+  return `${out}</code></pre>`;
+}
+
 /**
- * The `codeToHtml()` call both components make once their own loader has produced a highlighter.
+ * The highlighting call both components make once their own loader has produced a highlighter.
  * `hl` is deliberately typed as the fine-grained `ShikiHighlighterCore` -- it and
  * `ShikiHighlighter` are the same structural type (see `code-loader.ts`), and naming the
  * fine-grained one keeps this module free of any reference to the full-table half.
@@ -500,19 +659,27 @@ function nestsTooDeeply(code: string): boolean {
  * `SHIKI_THEMES`'s github-light/github-dark theme data), not this library's `--lr-*` design tokens
  * -- the one deliberate exception to every other color in these components being a `--lr-*` token.
  * See the dark-mode override in `code-block.styles.ts` for how the dark half of this activates.
- * Returns `null` on malformed input for the grammar or any other shiki-internal failure, so the
- * caller falls back to plain text rather than a blank code block.
+ *
+ * Uses Shiki's merged single-scan `codeToTokens()` plus at most one `grammar.tokenizeLine()` scope
+ * scan when `hl` exposes those public APIs (2 scans instead of 4), falling back to `codeToHtml()`
+ * for custom or wrapped highlighters. Returns `null` on malformed input for the grammar or any
+ * other shiki-internal failure, so the caller falls back to plain text rather than a blank block.
  */
 export function tokenizeCodeBlock(
   hl: ShikiHighlighterCore,
   options: CodeBlockTokenizeOptions
 ): string | null {
+  const withScopes = !nestsTooDeeply(options.code);
+  if (supportsDirectShikiTokens(hl)) {
+    const data = highlightToTokens(hl, options.code, options.lang, withScopes);
+    return data ? serializeHighlightedCodeHtml(data, options) : null;
+  }
   return highlightToHtml(
     hl,
     options.code,
     options.lang,
     [codeBlockLineTransformer(options), codeBlockTokenTransformer()],
-    nestsTooDeeply(options.code) ? {} : { includeExplanation: 'scopeName' },
+    withScopes ? { includeExplanation: 'scopeName' } : {},
   );
 }
 
@@ -582,18 +749,33 @@ const CODE_TOKEN_SCOPES: readonly (readonly [string, LyraCodeTokenCategory])[] =
   ['entity.name.section', 'keyword'],
 ];
 
-function scopeCategory(scope: string): LyraCodeTokenCategory | undefined {
-  for (const [prefix, category] of CODE_TOKEN_SCOPES) {
-    if (scope === prefix || (scope.startsWith(prefix) && scope.charAt(prefix.length) === '.')) return category;
+function scopeCategory(
+  scope: string,
+  cache?: Map<string, LyraCodeTokenCategory | null>,
+): LyraCodeTokenCategory | undefined {
+  if (cache) {
+    const cached = cache.get(scope);
+    if (cached !== undefined) return cached ?? undefined;
   }
-  return undefined;
+  let matched: LyraCodeTokenCategory | null = null;
+  for (const [prefix, category] of CODE_TOKEN_SCOPES) {
+    if (scope === prefix || (scope.startsWith(prefix) && scope.charAt(prefix.length) === '.')) {
+      matched = category;
+      break;
+    }
+  }
+  cache?.set(scope, matched);
+  return matched ?? undefined;
 }
 
 /** Classifies one token from its scope stack (outermost first). The innermost scope that maps to a
  *  category decides, so a string's quotes and its text can disagree; the caller weighs pieces. */
-function codeTokenCategory(scopes: readonly string[]): LyraCodeTokenCategory | undefined {
+function codeTokenCategory(
+  scopes: readonly string[],
+  cache?: Map<string, LyraCodeTokenCategory | null>,
+): LyraCodeTokenCategory | undefined {
   for (let index = scopes.length - 1; index >= 0; index -= 1) {
-    const category = scopeCategory(scopes[index]!);
+    const category = scopeCategory(scopes[index]!, cache);
     if (category) return category;
   }
   return undefined;

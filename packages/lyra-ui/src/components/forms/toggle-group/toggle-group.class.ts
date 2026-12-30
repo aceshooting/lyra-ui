@@ -23,9 +23,9 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectComposedFocusTargets,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { AdjacentRunScheduler, measureAdjacentRuns, type AdjacentRunPosition } from '../../../internal/adjacent-runs.js';

@@ -1,6 +1,7 @@
 export type {} from './tree-item.class.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
-import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { LyraHierarchySource, LyraHierarchyQuery } from '../../../data-sources.js';
 import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { HierarchySourceHostController, type HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
@@ -1054,12 +1055,47 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     if (!targeted) this.contextSyncPending = true;
     this.dirtyConfigureRoots.clear();
     this.scheduleTreeSync();
+    if (this.isLargeTree) this.toggleFrame.schedule(() => this.measureToggle());
+  }
+
+  private readonly toggleFrame = new OwnedFrame(this);
+  private readonly toggleSize = new OwnedResizeObserver(this, () => this.toggleFrame.schedule(() => this.measureToggle()));
+  private watchedToggle?: HTMLElement | undefined;
+
+  /** The browser skips the rows out of view, and no rule tells their height when `::part(toggle)` has its own
+   *  size. They take the height of the first toggle that is drawn, also when it changes later. */
+  private measureToggle(): void {
+    const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"][data-large]');
+    if (!base) return;
+    let toggle: HTMLElement | undefined;
+    // A tree that is not drawn has no such toggle; it is measured once it gets a size.
+    if (this.offsetHeight) {
+      for (const item of this.getElementsByTagName(tag('tree-item'))) {
+        const candidate = item.shadowRoot?.querySelector<HTMLElement>('[part="toggle"]');
+        if (!candidate?.offsetHeight) continue;
+        toggle = candidate;
+        break;
+      }
+    }
+    const watched = toggle ?? this;
+    if (watched !== this.watchedToggle) {
+      this.toggleSize.clear();
+      this.watchedToggle = watched;
+      this.toggleSize.observe(watched);
+    }
+    if (!toggle) return;
+    const height = `${toggle.offsetHeight}px`;
+    if (base.style.getPropertyValue('--_lr-tree-drawn-toggle') === height) return;
+    base.style.removeProperty('--_lr-tree-drawn-toggle');
+    const expected = /([\d.]+)px/u.exec(getComputedStyle(toggle.closest('[part="row"]')!).containIntrinsicBlockSize)?.[1];
+    if (expected && Math.abs(Number(expected) - toggle.offsetHeight) > 1) base.style.setProperty('--_lr-tree-drawn-toggle', height);
   }
 
   /** Whether the next tree sync must re-push hierarchy context to every rendered item. Only the
    *  targeted attribute-batch path in `updated()` leaves it unset, since those mutations change no
    *  item's depth, set position, roving target or selection mode. */
   private contextSyncPending = true;
+  private hasDataRows = true;
   private bulkExpansions = 0;
   private bulkExpansionGeneration = 0;
   private bulkCollapseGeneration = 0;
@@ -1072,7 +1108,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
 
   /** Handed to every configured item as `syncOwner`: an item that renders or reveals child rows
    *  (an expansion, including a direct `expanded` write, or a refreshed `item`) asks for a sync. */
-  private requestContextSync = (closedBy?: HTMLElement): void => {
+  private requestContextSync = (closedBy?: HTMLElement, slotOnly = false): void => {
     // Passive data changes do not emit a row toggle, but can hide its active descendant.
     if (closedBy) {
       const node = closedBy as LyraTreeItem;
@@ -1080,6 +1116,10 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         this.retreatTo(node);
       }
     }
+    // Authored children already have positions and selection even in a closed branch.
+    // The light DOM observer sees their edits, but cannot see a data branch's shadow rows.
+    if (slotOnly && this.hasAuthoredItems && !this.hasDataRows && !this.window && this.pendingFocusId === null &&
+      !this.pendingReorder && !this.pendingPointerReorder) return;
     if (this.window) {
       this.window.invalidate();
       this.requestWindowUpdate();
@@ -1113,7 +1153,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         const contextsApplied = this.contextSyncPending;
         if (contextsApplied) {
           this.contextSyncPending = false;
-          applyTreeContextPass(this.syncHost(), nodes);
+          this.hasDataRows = applyTreeContextPass(this.syncHost(), nodes);
         }
         if (this.selectionSyncPending) {
           this.selectionSyncPending = false;
@@ -1246,6 +1286,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pointerOrder.clearClick();
     this.pendingPointerReorder = undefined;
     super.disconnectedCallback();
+    this.toggleSize.clear();
+    this.watchedToggle = undefined;
     this.sourceHost.clearAnnouncement();
     this.connectionGeneration++;
     this.syncGeneration += 1;

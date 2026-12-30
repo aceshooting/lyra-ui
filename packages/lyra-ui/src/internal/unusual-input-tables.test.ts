@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { writeAcceptedClipboardValue } from './clipboard.js';
 import { DropSessionController, type DropSessionHost } from './drop-session-controller.js';
-import { collectComposedFocusTargets, firstComposedFocusTarget } from './focus-navigation.js';
+import { collectComposedFocusTargets, firstComposedFocusTarget } from './focus-traversal.js';
 import { layeredLayout } from './layered-layout.js';
 import { resolveListMove } from './list-navigation.js';
 import { getLyraLocale, registerLyraLocale, resolveLyraStringWithLocale } from './localization-runtime.js';

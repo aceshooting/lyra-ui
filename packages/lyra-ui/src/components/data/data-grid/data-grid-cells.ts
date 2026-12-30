@@ -177,7 +177,8 @@ export class DataGridCells<Row> {
       if (!isElementValue(node)) continue;
       if (node.localName === this.host.localName && node !== this.host) return;
       if (node.hasAttribute('data-row-position') && node.hasAttribute('data-column-id')) {
-        if (node.getRootNode() !== this.host.renderRoot) return;
+        // An earlier listener of the event can make the rows render anew, without this cell.
+        if (node.isConnected && node.getRootNode() !== this.host.renderRoot) return;
         cell = node as HTMLElement;
         break;
       }

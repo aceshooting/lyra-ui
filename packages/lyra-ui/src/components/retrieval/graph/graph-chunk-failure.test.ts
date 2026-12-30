@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { graphWork } from '../../../../test/graph-test-support.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-graph.js';
 import type { LyraGraph } from './graph.class.js';
@@ -24,6 +25,41 @@ function breakChunk(chunk: Chunk): void {
   Object.assign(graphChunks, { [chunk]: () => { attempts++; return Promise.reject(new Error('offline')); } });
 }
 afterEach(() => { Object.assign(graphChunks, original); });
+
+for (const timing of ['while detached', 'after reattachment'] as const) {
+  it(`draws and activates nodes when the SVG renderer loads ${timing} during a move`, async () => {
+    // Load the code first so releasing it only takes microtasks, before the next task's teardown.
+    const svg = await original.svg();
+    let release!: () => void;
+    const held = new Promise<typeof svg>(resolve => { release = () => resolve(svg); });
+    graphChunks.svg = () => held;
+    const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+    const graph = document.createElement('lr-graph');
+    graph.layout = 'preset';
+    graph.nodes = nodes.map((node, i) => ({ ...node, x: 100 + 100 * i, y: 100 }));
+    graph.edges = edges;
+    parent.append(graph);
+    // updateComplete also waits for the held renderer. Let layout and the placeholder settle first.
+    await waitUntil(() => graph.getNodePosition('b') !== undefined && !graph.isUpdatePending &&
+      graph.getAttribute('aria-busy') === 'false', 'the graph has positions before SVG loads', { timeout: 10_000 });
+    expect(part(graph, 'node') === null).to.equal(true);
+    const pending = graphWork(graph).svgSurface.pendingLoad();
+    expect(pending !== undefined).to.equal(true);
+    graph.remove();
+    if (timing === 'after reattachment') parent.append(graph);
+    release();
+    await pending;
+    if (timing === 'while detached') parent.append(graph);
+    await graph.updateComplete;
+
+    expect(graph.shadowRoot!.querySelectorAll('[part="node"]').length).to.equal(2);
+    expect(graph.getNodeScreenPosition('a') !== undefined).to.equal(true);
+    const activated: string[] = [];
+    graph.addEventListener('lr-node-activate', event => activated.push(event.detail.nodeId));
+    part(graph, 'node')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(activated).to.deep.equal(['a']);
+  });
+}
 
 for (const [chunk, renderer, drawn] of [
   ['svg', 'svg', 'node'],
@@ -88,6 +124,27 @@ it('lists the items of a 3D view whose drawing code cannot load, and draws when 
   await waitUntil(() => part(graph, 'spatial-canvas') && loaded === 1, 'the 3D view loads again');
   await graph.updateComplete;
   expect(part(graph, 'error') === null).to.equal(true);
+});
+
+it('finishes its update in the 3D view only when the drawing code is there', async () => {
+  const code = await original.builtin3d();
+  let release!: () => void;
+  const held = new Promise<typeof code>(resolve => { release = () => resolve(code); });
+  let asked = 0;
+  graphChunks.builtin3d = () => { asked++; return held; };
+  const parent = await fixture<HTMLElement>(html`<div></div>`);
+  const graph = document.createElement('lr-graph');
+  Object.assign(graph, { view: '3d', nodes, edges });
+  parent.append(graph);
+  let complete = false;
+  const updated = graph.updateComplete.then(() => { complete = true; });
+  try {
+    await waitUntil(() => asked === 1, 'the 3D view asks for its drawing code', { timeout: 10_000 });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(complete, 'complete before the drawing code is there').to.equal(false);
+  } finally { release(); }
+  await updated;
+  expect(asked).to.equal(1);
 });
 
 it('shows a failed source chunk with a retry button and settles pending lookups', async () => {

@@ -457,7 +457,7 @@ export function shouldCollapseBulkInstant(
   return expandedBranches > threshold;
 }
 
-/** Pushes owner context through the rendered item hierarchy in a single iterative walk. */
+/** Pushes owner context through the hierarchy and reports whether it contains data rows. */
 export function applyTreeHierarchyContext(params: {
   readonly roots: readonly LyraTreeItem[];
   readonly hasAuthoredItems: boolean;
@@ -471,10 +471,10 @@ export function applyTreeHierarchyContext(params: {
   readonly expandIcon: Element | null;
   readonly collapseIcon: Element | null;
   readonly pointerReorderable: boolean;
-  readonly syncOwner: (closedBy?: HTMLElement) => void;
+  readonly syncOwner: (closedBy?: HTMLElement, slotOnly?: boolean) => void;
   readonly focusOwner: (item: HTMLElement) => void;
   readonly onActiveMatch: (node: LyraTreeItem) => void;
-}): void {
+}): boolean {
   const {
     roots,
     hasAuthoredItems,
@@ -493,6 +493,7 @@ export function applyTreeHierarchyContext(params: {
     onActiveMatch,
   } = params;
   const rootCount = hasAuthoredItems ? roots.length : declaredRootCount;
+  let hasDataRows = false;
   const stack: Array<{
     node: LyraTreeItem;
     ancestry: readonly LyraTreeNodeData[];
@@ -518,6 +519,7 @@ export function applyTreeHierarchyContext(params: {
     const frame = stack.pop()!;
     if (seen.has(frame.node)) continue;
     seen.add(frame.node);
+    if (frame.node.item) hasDataRows = true;
     if (frame.node.nodeId === activeId) onActiveMatch(frame.node);
     configureTreeItemOwner(frame.node, {
       ...treeItemOwnerContext(frame.node),
@@ -561,6 +563,7 @@ export function applyTreeHierarchyContext(params: {
       });
     }
   }
+  return hasDataRows;
 }
 
 /** The item of `tree` that emitted `event`: its composed path starts there, so no walk over the

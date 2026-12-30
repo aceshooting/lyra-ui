@@ -477,12 +477,14 @@ test('a click counts while content is replaced on every frame, but only on the i
 
 for (const [name, hovered, clicked, before, after] of [
   ['an item that moves to another place', 10, 200, [4, null], [null, 4]],
+  ['a neighbor within four pixels of the last hover', 10, 14, [4, 5], [null, 4]],
   ['the empty place left by an item', 10, 50, [null, 4], [null, null]],
 ]) {
   for (const touch of [false, true]) {
     test(`a ${touch ? 'tap' : 'click'} on ${name} does nothing before the picture shows it`, (t) => {
       let items = before;
       const { browser, calls, canvas, viewport } = setup(t, { pick: (x) => items[x === hovered ? 0 : 1] });
+      viewport.resize(320, 200);
       viewport.invalidate(true);
       browser.flushFrames();
       if (!touch) canvas.dispatchEvent(pointerEvent('pointermove', { clientX: hovered }));
@@ -531,6 +533,17 @@ for (const [after, expected] of [[4, [4]], [5, []]]) {
   });
 }
 
+test('four pixels of movement during the same press still count when the item stays put', (t) => {
+  const { browser, calls, canvas, viewport } = setup(t, { pick: () => 4 });
+  viewport.resize(320, 200);
+  browser.flushFrames();
+  canvas.dispatchEvent(pointerEvent('pointerdown', { clientX: 10 }));
+  viewport.invalidate(true);
+  canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 14 }));
+  canvas.dispatchEvent(pointerEvent('pointerup', { clientX: 14 }));
+  assert.deepEqual(calls.pick.map(({ item }) => item), [4]);
+});
+
 test('a double tap counts while content is replaced on every frame', (t) => {
   const { browser, calls, canvas, viewport } = setup(t, { pick: () => 4 });
   const frame = () => { browser.flushFrames(); viewport.invalidate(true); };
@@ -544,6 +557,23 @@ test('a double tap counts while content is replaced on every frame', (t) => {
   canvas.dispatchEvent(pointerEvent('dblclick'));
   assert.deepEqual(calls.pick.map(({ item, double }) => [item, double]), [[4, false], [4, false], [4, true]]);
   assert.deepEqual(calls.hover, [], 'a lifted finger hovers over nothing');
+});
+
+test('resizing a drawn viewport without replacing content blocks clicks until repaint', (t) => {
+  const { browser, calls, canvas, viewport } = setup(t, { pick: () => 4 });
+  const click = () => {
+    for (const type of ['pointerdown', 'pointerup', 'dblclick']) canvas.dispatchEvent(pointerEvent(type, { clientX: 10 }));
+  };
+  viewport.resize(640, 480);
+  browser.flushFrames();
+  for (const sizes of [[[320, 240]], [[0, 0], [320, 240]]]) {
+    for (const [width, height] of sizes) viewport.resize(width, height);
+    click();
+    assert.deepEqual(calls.pick, []);
+    browser.flushFrames();
+    click();
+    assert.deepEqual(calls.pick.splice(0).map(({ item, double }) => [item, double]), [[4, false], [4, true]]);
+  }
 });
 
 test('a restored canvas takes no click before its first picture', (t) => {
@@ -596,6 +626,7 @@ test('a CSS-transformed canvas maps client coordinates into its layout size for 
   const picked = [];
   const { browser, calls, canvas, viewport } = setup(t, { pick: (x, y) => { picked.push([x, y]); return 3; } });
   viewport.resize(200, 100);
+  browser.flushFrames();
   canvas.left = 10; canvas.top = 20;
   // transform: scale(2) doubles the visual box while the layout size stays 200 by 100.
   canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 200 });

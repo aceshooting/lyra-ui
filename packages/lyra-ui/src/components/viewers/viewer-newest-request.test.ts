@@ -4,6 +4,7 @@ import { fakeBookWithFeatures, stubFetch as stubBook } from '../../../test/ebook
 import { stubFetch as stubMessage, untilRendered } from '../../../test/email-viewer-fixtures.js';
 import { deferred, fakeModule, stubFetch as stubDeck } from '../../../test/pptx-viewer-fixtures.js';
 import '../lr-archive-viewer.js';
+import '../lr-calendar-viewer.js';
 import '../lr-csv-viewer.js';
 import '../lr-dataset-viewer.js';
 import '../lr-ebook-viewer.js';
@@ -11,6 +12,7 @@ import '../lr-email-viewer.js';
 import '../lr-pptx-viewer.js';
 import '../lr-spreadsheet-viewer.js';
 import type { LyraArchiveViewer } from '../lr-archive-viewer.js';
+import type { LyraCalendarViewer } from '../lr-calendar-viewer.js';
 import type { LyraCsvViewer } from '../lr-csv-viewer.js';
 import type { LyraDatasetViewer } from '../lr-dataset-viewer.js';
 import type { LyraEbookViewer } from '../lr-ebook-viewer.js';
@@ -62,6 +64,23 @@ function shownRow(el: Viewer, selector: string): string {
   return ['needle', 'r200', 'r280', 'r350'].find((name) => names.some((text) => text.split(/\W/).includes(name))) ?? names.join();
 }
 
+/** The known word that is on screen. */
+function shownWord(body: HTMLElement): string {
+  const box = body.getBoundingClientRect();
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    for (const word of ['alpha', 'needle', 'other', 'jump', 'later']) {
+      const at = node.data.indexOf(word);
+      if (at < 0) continue;
+      range.setStart(node, at); range.setEnd(node, at + word.length);
+      const { top, bottom } = range.getBoundingClientRect();
+      if (bottom > box.top && top < box.bottom) return word;
+    }
+  }
+  return 'none';
+}
+
 function cells(create: () => Promise<{ el: LyraCsvViewer | LyraDatasetViewer | LyraSpreadsheetViewer; more: () => void }>): Subject {
   const at = (row: number): LyraAnchor => ({ kind: 'cell-range', range: `A${row + 2}` });
   return {
@@ -85,21 +104,7 @@ const subjects: Record<string, Subject> = {
         const body = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
         return {
           el,
-          place: () => {
-            const box = body().getBoundingClientRect();
-            const walker = document.createTreeWalker(body(), NodeFilter.SHOW_TEXT);
-            const range = document.createRange();
-            for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-              for (const word of ['alpha', 'needle', 'other', 'jump', 'later']) {
-                const at = node.data.indexOf(word);
-                if (at < 0) continue;
-                range.setStart(node, at); range.setEnd(node, at + word.length);
-                const { top, bottom } = range.getBoundingClientRect();
-                if (bottom > box.top && top < box.bottom) return word;
-              }
-            }
-            return 'none';
-          },
+          place: () => shownWord(body()),
         };
       } finally { restore(); }
     },
@@ -366,6 +371,30 @@ describe('the newest request decides the place in a viewer', () => {
         });
       }
     }
+  }
+
+  for (const last of ['search', 'anchor']) {
+    it(`new events, an anchor and a search in one task in lr-calendar-viewer, with the ${last} last`, async () => {
+      const events = (...words: string[]) => words.flatMap((word) => [...Array.from({ length: 20 }, () => 'text'), word])
+        .map((title, minute) => ({ title, start: new Date(Date.UTC(2026, 6, 14, 8, minute)).toISOString() }));
+      const el = await fixture<LyraCalendarViewer>(html`<lr-calendar-viewer max-height="150px" data-lr-motion="reduce" .events=${events('alpha')}></lr-calendar-viewer>`);
+      Object.assign(el, quick);
+      let results = 0;
+      el.addEventListener('lr-anchor-result', () => { results++; });
+      const quote: LyraAnchor = { kind: 'text-quote', quote: 'jump' };
+      const former = el.scrollToAnchor(quote);
+      await aTimeout(5);
+      el.events = events('alpha', 'needle', 'other', 'jump', 'later');
+      if (last === 'search') el.anchor = quote;
+      const found = el.search('needle');
+      if (last === 'anchor') el.anchor = quote;
+      expect(await former, 'the former jump').to.equal(false);
+      expect(await found).to.equal(1);
+      await aTimeout(200); // wait-reason: a jump that was not found is tried again in the meantime
+      await twoFrames();
+      expect(shownWord(el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!)).to.equal(last === 'search' ? 'needle' : 'jump');
+      expect(results, 'only the anchor reports').to.equal(1);
+    });
   }
 
   for (const match of ['needle', 'other']) {

@@ -25,7 +25,7 @@ export interface TreeSyncHost {
   readonly generatedNodes: WeakSet<LyraTreeItem>;
   readonly readActiveId: () => string | null;
   readonly readDeclaredChildCount: (path: string) => number | undefined;
-  readonly requestContextSync: (closedBy?: HTMLElement) => void;
+  readonly requestContextSync: (closedBy?: HTMLElement, slotOnly?: boolean) => void;
   readonly onItemFocus: (element: HTMLElement) => void;
   readonly onWindowExclusion: () => void;
   readonly rowHost: TreeRowHost;
@@ -93,13 +93,13 @@ export function configureTreeRootItem(
   });
 }
 
-/** Pushes hierarchy context to either mounted windowed rows or the nested tree walk. */
-export function applyTreeContextPass(host: TreeSyncHost, roots: readonly LyraTreeItem[]): void {
+/** Pushes hierarchy context and reports whether the tree contains data rows. */
+export function applyTreeContextPass(host: TreeSyncHost, roots: readonly LyraTreeItem[]): boolean {
   if (host.window) {
     host.window.configureMounted();
-    return;
+    return true;
   }
-  applyTreeHierarchyContext({
+  return applyTreeHierarchyContext({
     roots,
     hasAuthoredItems: host.hasAuthoredItems,
     declaredRootCount: host.declaredRootCount,

@@ -7,7 +7,7 @@ import { findDeclarativeAction, isDeclarativeActionInert, registerDeclarativeOve
 import { ownRegistry, registryForRoot, scopeOf } from './definition-registry.js';
 import { observeAncestorFences } from './engine-admission.js';
 import { findFixedContainingBlockAncestor } from './fixed-containing-block.js';
-import { collectComposedFocusTargets } from './focus-navigation.js';
+import { collectComposedFocusTargets } from './focus-traversal.js';
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 import { observeReducedMotion } from './motion-observer.js';
 import { hasSlotContent, slotContentKindOf } from './slot-content.js';

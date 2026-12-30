@@ -1,5 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import JSZip from 'jszip';
+// The test server sends this library as hundreds of single files; loading them is not part of a test's time.
+import '@aiden0z/pptx-renderer';
 import * as XLSX from 'xlsx';
 import { buildZip } from '../../../../test/archive-viewer-fixtures.js';
 import { buildCfbf, encodeUtf16Le } from '../../../../test/cfbf-fixture.js';

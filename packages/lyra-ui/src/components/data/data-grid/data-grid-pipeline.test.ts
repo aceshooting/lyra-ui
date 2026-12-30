@@ -19,6 +19,29 @@ const items: Item[] = Array.from({ length: ROWS }, (_, index) => ({
 }));
 
 describe('data-grid client pipeline', () => {
+  it('sorts grouped rows once when the direction changes', async () => {
+    let reads = 0;
+    const columns: DataGridColumn<Item>[] = [
+      { id: 'team', label: 'Team', value: (row) => `Team ${row.id % 5}` },
+      { id: 'when', label: 'When', sortFn: 'datetime', value: (row) => { reads += 1; return new Date(row.score * 60_000); } },
+    ];
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Grouped" row-key="id" .columns=${columns} .data=${items} .groupBy=${'team'}
+        .sort=${[{ id: 'when', desc: false }]}></lr-data-grid>
+    `);
+    const scores = (): number[] => {
+      const rows = element.getProcessedRows();
+      return [rows.length, rows[0]!.score, rows.at(-1)!.score];
+    };
+    expect(scores()).to.deep.equal([ROWS, 0, ROWS - 1]);
+    reads = 0;
+    element.sort = [{ id: 'when', desc: true }];
+    expect(scores()).to.deep.equal([ROWS, ROWS - 1, 0]);
+    expect(reads).to.equal(ROWS);
+    expect(scores()).to.deep.equal([ROWS, ROWS - 1, 0]);
+    expect(reads, 'read again').to.equal(ROWS);
+  });
+
   it('sorts once per data update and never re-runs the pipeline for a scroll', async () => {
     let reads = 0;
     const columns: DataGridColumn<Item>[] = [

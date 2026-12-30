@@ -1,7 +1,8 @@
 import { composedParentElement } from '../../../internal/active-element.js';
 import { attributeOf, childrenOf, hasAttributeOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { collectComposedFocusTargets, isSemanticActionElement } from '../../../internal/focus-navigation.js';
+import { isSemanticActionElement } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { FORMAT_BASE_ACTIONS, isFormatAction } from '../../../internal/format-actions.js';
 import {
   formatShortcutAction,

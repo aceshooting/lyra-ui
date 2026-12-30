@@ -430,6 +430,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   private viewPlaced = false;
   /** The branch toggled last. Its card keeps its place on screen while the layout around it changes. */
   private toggledId?: string;
+  /** The layout that the pan belongs to; new people can already have another one. */
+  private placedLayout?: OrgChartLayout;
 
   private readonly modelMemo = createInputMemo(
     (
@@ -585,6 +587,9 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (focusedKey && model.byId.get(focusedKey)?.disabled === false) this.activeKey = focusedKey;
 
     this.ensureValidActiveKey();
+    // A branch often gets its people once it is opened.
+    if (changed.has('nodes') && this.toggledId !== undefined) this.keepCardInPlace(() => {});
+    this.placedLayout = this.layout;
     this.keepView();
 
     if (!this.isMounting && changed.has('query')) {
@@ -831,11 +836,13 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** The branch toggled last, or else the first card in view, stays where it is while `change` moves the others. */
   private keepCardInPlace(change: () => void): void {
-    const toggled = this.toggledId === undefined ? undefined : this.layout.byId.get(this.toggledId);
+    const from = this.placedLayout ?? this.layout;
+    const toggled = this.toggledId === undefined ? undefined : from.byId.get(this.toggledId);
     const anchor = !this.viewPlaced ? undefined
       : toggled && this.isInView(toggled, false) ? toggled
-      : this.layout.nodes.find((placed) => this.isInView(placed, false));
+      : from.nodes.find((placed) => this.isInView(placed, false));
     change();
+    this.placedLayout = this.layout;
     const moved = anchor && this.layout.byId.get(anchor.entry.id);
     if (!moved || (moved.x === anchor.x && moved.y === anchor.y)) return;
     this.cancelPointerPan();
@@ -864,13 +871,18 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     }
   }
 
-  private cardElement(id: string): HTMLElement | null {
-    if (!this.hasUpdated) return null;
-    const cards = this.renderRoot.querySelectorAll<HTMLElement>('[role="treeitem"][data-node-id]');
-    for (const card of cards) {
-      if (card.dataset['nodeId'] === id) return card;
+  private cardElements(): ReadonlyMap<string, HTMLElement> {
+    const cards = new Map<string, HTMLElement>();
+    if (!this.hasUpdated) return cards;
+    for (const card of this.renderRoot.querySelectorAll<HTMLElement>('[role="treeitem"][data-node-id]')) {
+      const id = card.dataset['nodeId']!;
+      if (!cards.has(id)) cards.set(id, card);
     }
-    return null;
+    return cards;
+  }
+
+  private cardElement(id: string): HTMLElement | null {
+    return this.cardElements().get(id) ?? null;
   }
 
   private focusedCard(): { readonly card: HTMLElement; readonly target: HTMLElement } | undefined {
@@ -903,23 +915,28 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (card && isRovingTargetAvailable(card, this)) card.focus({ preventScroll: true });
   }
 
-  private isEntryNavigable(id: string): boolean {
-    const entry = this.model.byId.get(id);
-    if (!entry || entry.disabled) return false;
-    // The record says whether the person is disabled; before a render the card can still show the old state.
-    const el = this.cardElement(id);
-    return el ? isRovingTargetFocusable(el, this) : true;
+  /** Tells whether the keys can go to a person. It looks the cards up once, so use it before the next render. */
+  private navigable(): (id: string) => boolean {
+    let cards: ReadonlyMap<string, HTMLElement> | undefined;
+    return (id) => {
+      const entry = this.model.byId.get(id);
+      if (!entry || entry.disabled) return false;
+      // The record says whether the person is disabled; before a render the card can still show the old state.
+      const el = (cards ??= this.cardElements()).get(id);
+      return el ? isRovingTargetFocusable(el, this) : true;
+    };
   }
 
   private ensureValidActiveKey(): void {
     const visible = collectVisibleEntries(this.model, this.searchState.effectiveCollapsed);
+    const navigable = this.navigable();
     if (
       this.activeKey &&
-      visible.some((entry) => entry.id === this.activeKey && this.isEntryNavigable(entry.id))
+      visible.some((entry) => entry.id === this.activeKey && navigable(entry.id))
     ) {
       return;
     }
-    const firstNavigable = visible.find((entry) => this.isEntryNavigable(entry.id));
+    const firstNavigable = visible.find((entry) => navigable(entry.id));
     this.activeKey = firstNavigable ? firstNavigable.id : null;
   }
 
@@ -1208,7 +1225,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       model: this.model,
       collapsed: this.searchState.effectiveCollapsed,
       visible,
-      isNavigable: (id) => this.isEntryNavigable(id),
+      isNavigable: this.navigable(),
     });
     if (!action) return;
 

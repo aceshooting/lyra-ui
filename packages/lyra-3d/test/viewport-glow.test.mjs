@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLyra3dViewport } from '../dist/core/viewport.js';
+import { createGraphEngine } from '../dist/graph/engine.js';
 import { installFakeBrowser } from './fake-browser.mjs';
 
 function setup(t, load, options = {}, allocated = true) {
@@ -41,6 +42,53 @@ test('enable lazily loads once, renders through effect and clearing disposes it'
   await viewport.setGlow(false); viewport.renderNow();
   assert.equal(calls.filter(call => call[0] === 'dispose').length, 1);
   assert.equal(calls.filter(call => call[0] === 'effect').length, 1);
+});
+
+test('graph revisions are acknowledged only after the visible glow draw succeeds', async t => {
+  const browser = installFakeBrowser(), calls = [];
+  let release, fail = false;
+  const loadGlow = () => new Promise(resolve => {
+    release = () => resolve({ createLyra3dGlow(renderer) {
+      return {
+        prepare() {}, resize() {}, dispose() {},
+        render(scene, camera) {
+          if (fail) throw Error('synthetic render failure');
+          renderer.render(scene, camera);
+          calls.push('effect');
+        },
+      };
+    } });
+  });
+  const engine = createGraphEngine({
+    viewport: (container, host, options) => createLyra3dViewport(container, host, options, { loadGlow }),
+  });
+  t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
+  await engine.mount(browser.container, { hover() {}, pick() {}, camera() {}, lost: reason => calls.push(reason) });
+  engine.resize(640, 480);
+  engine[Symbol.for('@aceshooting/lyra-3d/graph.onDraw')]?.(revision => calls.push(revision));
+  const show = revision => engine.setData({
+    nodeCount: 1, positions: new Float32Array([revision, 0, 0]), source: new Uint32Array(), target: new Uint32Array(),
+  }, revision);
+  show(1);
+  browser.flushFrames();
+  const first = calls.splice(0);
+  const pending = engine.setGlow(true);
+  show(2);
+  browser.flushFrames();
+  show(3);
+  browser.flushFrames();
+  assert.deepEqual(calls, [], 'skipped frames cannot acknowledge a revision');
+  release();
+  await pending;
+  assert.deepEqual(calls, [], 'preparing the effect does not publish the waiting data');
+  browser.flushFrames();
+  assert.deepEqual(calls, ['effect', 3], 'only the latest revision was drawn');
+  assert.deepEqual(first, [1]);
+  calls.length = 0;
+  fail = true;
+  show(4);
+  browser.flushFrames();
+  assert.deepEqual(calls, ['error'], 'a failed draw cannot acknowledge its revision');
 });
 
 test('a stale load cannot restore disabled glow or retain an unowned effect', async t => {

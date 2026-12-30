@@ -10,9 +10,9 @@ import { property, state } from 'lit/decorators.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectComposedFocusTargets,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';

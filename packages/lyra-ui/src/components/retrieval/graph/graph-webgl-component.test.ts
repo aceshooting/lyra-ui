@@ -1,4 +1,5 @@
 import { expect, fixture, nextFrame, waitUntil } from '@open-wc/testing';
+import { holdFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { Engine3dHost, Engine3dInstance } from '../../../internal/engine-3d-loader.js';
 import type { LyraGraphSource } from '../../../data-sources.js';
@@ -31,10 +32,16 @@ function fakeEngine(gate?: Promise<void>) {
   };
   return { engine, data, appearances, cameras, positions, screens, states, callbacks: () => host!, disposals: () => disposals };
 }
-function setup(options: { available?: boolean; gate?: Promise<void>; firstMountOnly?: boolean } = {}) {
+function setup(options: { available?: boolean; gate?: Promise<void>; remountGate?: Promise<void>; firstMountOnly?: boolean; configure?: (engine: ReturnType<typeof fakeEngine>['engine']) => void } = {}) {
   let probes = 0, loads = 0;
   const created: ReturnType<typeof fakeEngine>[] = [];
-  const services: GraphEngineAdapterServices = { available() { probes++; return options.available ?? true; }, async create() { loads++; const value = fakeEngine(options.firstMountOnly && loads > 1 ? undefined : options.gate); created.push(value); return value.engine; } };
+  const services: GraphEngineAdapterServices = { available() { probes++; return options.available ?? true; }, async create() {
+    loads++;
+    const value = fakeEngine(options.firstMountOnly && loads > 1 ? undefined : (loads > 1 && options.remountGate) || options.gate);
+    options.configure?.(value.engine);
+    created.push(value);
+    return value.engine;
+  } };
   class InjectedSpatial extends GraphSpatialController {
     constructor(...args: ConstructorParameters<typeof GraphSpatialController>) { super(args[0], { ...args[1], engineServices: services }); }
   }
@@ -60,6 +67,51 @@ function source(): LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id:
 }
 
 describe('graph optional engine component integration', () => {
+  it('keeps the last drawn rows while glow skips frames and accepts new rows only after a draw', async () => {
+    const glow = deferred();
+    let revision = -1, loading = false;
+    let drawn: ((revision: number) => void) | undefined;
+    const value = setup({ configure(engine) {
+      const setData = engine.setData.bind(engine);
+      Object.assign(engine, {
+        [Symbol.for('@aceshooting/lyra-3d/graph.onDraw')](notify: (revision: number) => void) { drawn = notify; },
+        setData(data: unknown, next: number) { setData(data, next); revision = next; },
+        setGlow(enabled: boolean) { loading = enabled; return enabled ? glow.promise : Promise.resolve(); },
+      });
+    } });
+    const graph = value.graph;
+    graph.engine = 'webgl'; graph.view = '3d'; graph.edges = [];
+    graph.nodes = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    await fixture(graph);
+    const engine = await mounted(value);
+    const seen: string[] = [];
+    graph.addEventListener('lr-node-activate', event => seen.push(event.detail.nodeId));
+    const click = (row: number) => engine.callbacks().pick(row, { ctrl: false, shift: false, double: false });
+    click(0);
+    const beforeFirstDraw = seen.splice(0);
+    drawn?.(revision);
+    click(0);
+    expect(seen.splice(0)).to.deep.equal(['a']);
+
+    graph.glow = true;
+    await waitUntil(() => loading, 'glow setup begins');
+    const previous = revision;
+    graph.nodes = [{ id: 'b' }, { id: 'a' }, { id: 'c' }];
+    await waitUntil(() => revision > previous, 'the engine receives the reordered rows');
+    await settle(graph);
+    click(0); click(2);
+    const duringLoad = seen.splice(0);
+    glow.resolve();
+    await settle(graph);
+    click(0);
+    const afterLoad = seen.splice(0);
+    drawn?.(revision);
+    click(0);
+    expect({ beforeFirstDraw, duringLoad, afterLoad, afterDraw: seen }).to.deep.equal({
+      beforeFirstDraw: [], duringLoad: ['c'], afterLoad: [], afterDraw: ['b'],
+    });
+  });
+
   for (const columns of [false, true]) {
     it(`takes an engine click for a ${columns ? 'column' : 'object'} node only when its canvas shows that node`, async () => {
       const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d'; value.graph.edges = [];
@@ -113,25 +165,158 @@ describe('graph optional engine component integration', () => {
     });
   }
 
-  it('lets go of replaced rows while its engine is hidden', async () => {
-    const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d'; value.graph.edges = [];
-    value.graph.nodes = [{ id: 'a' }];
-    await fixture(value.graph); const engine = await mounted(value); await settle(value.graph);
-    const seen: string[] = []; value.graph.addEventListener('lr-node-activate', (event) => seen.push(event.detail.nodeId));
-    const click = (): string[] => { engine.callbacks().pick(0, { ctrl: false, shift: false, double: false }); return seen.splice(0); };
-    expect(click()).to.deep.equal(['a']);
-    value.graph.style.display = 'none';
-    await settle(value.graph);
-    const pushes = engine.data.length;
-    value.graph.nodes = [{ id: 'a' }];
-    await settle(value.graph);
-    expect(engine.data.length).to.equal(pushes);
-    expect(click()).to.deep.equal([]);
-    value.graph.style.display = 'block';
-    await waitUntil(() => engine.data.length > pushes, 'the engine has the new rows', { timeout: 3000 });
-    await settle(value.graph);
-    expect(click()).to.deep.equal(['a']);
+  for (const columns of [false, true]) {
+    it(`takes an engine click for ${columns ? 'a column' : 'an object'} edge only when its canvas shows the same ends`, async () => {
+      const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d';
+      const connect = (source: number, target: number): void => {
+        const ids = ['a', 'b'];
+        if (columns) value.graph.graphColumns = { ids, source: new Uint32Array([source]), target: new Uint32Array([target]) };
+        else value.graph.edges = [{ id: 'link', source: ids[source]!, target: ids[target]! }];
+      };
+      value.graph.nodes = [{ id: 'a' }, { id: 'b' }];
+      connect(0, 1);
+      await fixture(value.graph); const engine = await mounted(value); await settle(value.graph);
+      const seen: string[] = [];
+      value.graph.addEventListener('lr-edge-activate', (event) => seen.push(`${event.detail.sourceNodeId}-${event.detail.targetNodeId}`));
+      const click = (): void => engine.callbacks().pick(2, { ctrl: false, shift: false, double: false });
+      click();
+      expect(seen.splice(0)).to.deep.equal(['a-b']);
+      const setData = engine.engine.setData.bind(engine.engine);
+      // The engine has the reversed edge under the same id, and its canvas shows it a frame later.
+      engine.engine.setData = (...input) => { setData(...input); queueMicrotask(click); };
+      const pushes = engine.data.length;
+      connect(1, 0);
+      await waitUntil(() => engine.data.length > pushes, 'the engine has the reversed edge');
+      await settle(value.graph);
+      expect(seen.splice(0)).to.deep.equal([]);
+      click();
+      expect(seen).to.deep.equal(['b-a']);
+    });
+  }
+
+  for (const id of ['a', 'b']) {
+    const title = id === 'a' ? 'lets go of replaced rows while its engine is hidden' : 'loads only the new WebGL rows on reveal';
+    it(title, async () => {
+      const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d'; value.graph.edges = [];
+      value.graph.nodes = [{ id: 'a' }];
+      await fixture(value.graph); const engine = await mounted(value); await settle(value.graph);
+      const seen: string[] = []; value.graph.addEventListener('lr-node-activate', (event) => seen.push(event.detail.nodeId));
+      const click = (target = engine): string[] => { target.callbacks().pick(0, { ctrl: false, shift: false, double: false }); return seen.splice(0); };
+      expect(click()).to.deep.equal(['a']);
+      const pushes = engine.data.length;
+      value.graph.style.display = 'none';
+      await settle(value.graph);
+      expect(engine.disposals()).to.equal(0);
+      value.graph.style.display = 'block';
+      await settle(value.graph);
+      expect(value.loads(), 'unchanged data reuses the mounted engine').to.equal(1);
+      expect(click()).to.deep.equal(['a']);
+      value.graph.style.display = 'none';
+      await settle(value.graph);
+      value.graph.nodes = [{ id, position: { x: 25, y: 0, z: 0 } }];
+      await settle(value.graph);
+      expect(engine.data.length).to.equal(pushes);
+      expect(engine.disposals(), 'the previous engine releases its scene while hidden').to.equal(1);
+      expect(value.loads(), 'replacement waits until visible').to.equal(1);
+      expect(click()).to.deep.equal([]);
+      value.graph.style.display = 'block';
+      await waitUntil(() => value.created[1]?.data.length, 'the replacement engine has the new rows', { timeout: 3000 });
+      await settle(value.graph);
+      const current = value.created[1]!;
+      expect(current.data.at(-1)?.positions?.[0]).to.equal(25);
+      expect(click(), 'the retired engine stays silent').to.deep.equal([]);
+      expect(click(current)).to.deep.equal([id]);
+    });
+  }
+
+  const replaceInBackground = async (lost: boolean) => {
+    const value = setup(), graph = value.graph;
+    graph.engine = 'webgl'; graph.view = '3d'; graph.edges = [];
+    graph.nodes = [{ id: 'a' }];
+    await fixture(graph);
+    const engine = await mounted(value), pushes = engine.data.length;
+    if (lost) {
+      engine.callbacks().lost('context-lost');
+      await waitUntil(() => graph.shadowRoot!.querySelector('[data-webgl-host][hidden]') !== null, 'the builtin renderer takes over');
+      await settle(graph);
+    }
+    const doc = graph.ownerDocument;
+    const visibility = Object.getOwnPropertyDescriptor(doc, 'visibilityState');
+    const hidden = Object.getOwnPropertyDescriptor(doc, 'hidden');
+    const release = holdFrames();
+    try {
+      Object.defineProperty(doc, 'visibilityState', { configurable: true, value: 'hidden' });
+      Object.defineProperty(doc, 'hidden', { configurable: true, value: true });
+      doc.dispatchEvent(new Event('visibilitychange'));
+      expect(engine.disposals()).to.equal(0);
+      graph.nodes = [{ id: 'b' }];
+      if (lost) graph.camera = { ...camera(), yaw: 0.6 };
+      await graph.updateComplete;
+      expect(engine.disposals()).to.equal(1);
+      expect(engine.data.length).to.equal(pushes);
+      expect(value.loads()).to.equal(1);
+    } finally {
+      if (visibility) Object.defineProperty(doc, 'visibilityState', visibility); else Reflect.deleteProperty(doc, 'visibilityState');
+      if (hidden) Object.defineProperty(doc, 'hidden', hidden); else Reflect.deleteProperty(doc, 'hidden');
+      try { doc.dispatchEvent(new Event('visibilitychange')); } finally { release(); }
+    }
+    await waitUntil(() => value.created[1]?.data.length, 'returning to the tab loads the replacement', { timeout: 3000 });
+    await settle(graph);
+    if (lost) {
+      engine.callbacks().restored?.();
+      engine.callbacks().camera({ ...camera(), yaw: 2 });
+      await settle(graph);
+      expect(value.loads()).to.equal(2);
+      expect(graph.shadowRoot!.querySelector<HTMLElement>('[data-webgl-host]')!.hidden).to.equal(false);
+      expect(value.created[1]!.cameras.at(-1)?.yaw).to.be.closeTo(0.6, 0.001);
+    }
+    const seen: string[] = [];
+    graph.addEventListener('lr-node-activate', event => seen.push(event.detail.nodeId));
+    value.created[1]!.callbacks().pick(0, { ctrl: false, shift: false, double: false });
+    expect(seen).to.deep.equal(['b']);
+  };
+
+  it('gives a replacement engine that mounted in a background tab the camera with its first data', async () => {
+    const remount = deferred();
+    const value = setup({ remountGate: remount.promise }), graph = value.graph;
+    graph.engine = 'webgl'; graph.view = '3d'; graph.edges = [];
+    graph.nodes = [{ id: 'a' }];
+    graph.camera = { ...camera(), yaw: 0.6 };
+    await fixture(graph);
+    await mounted(value);
+    const doc = graph.ownerDocument;
+    const saved = (['visibilityState', 'hidden'] as const).map((name) => [name, Object.getOwnPropertyDescriptor(doc, name)] as const);
+    const show = (visible: boolean) => {
+      Object.defineProperty(doc, 'visibilityState', { configurable: true, value: visible ? 'visible' : 'hidden' });
+      Object.defineProperty(doc, 'hidden', { configurable: true, value: !visible });
+      doc.dispatchEvent(new Event('visibilitychange'));
+    };
+    try {
+      show(false);
+      graph.nodes = [{ id: 'b' }];
+      await graph.updateComplete;
+      show(true);
+      await waitUntil(() => value.created[1]?.callbacks(), 'the replacement engine starts to mount', { timeout: 3000 });
+      show(false);
+      remount.resolve();
+      await settle(graph);
+      expect(value.created[1]!.data.length, 'no data while hidden').to.equal(0);
+      show(true);
+      await waitUntil(() => value.created[1]!.data.length, 'the first data on reveal', { timeout: 3000 });
+      await settle(graph);
+      expect(value.created[1]!.cameras.map(({ yaw }) => yaw)).to.deep.equal([0.6]);
+      expect(value.loads()).to.equal(2);
+    } finally {
+      for (const [name, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(doc, name, descriptor); else Reflect.deleteProperty(doc, name);
+      }
+      doc.dispatchEvent(new Event('visibilitychange'));
+    }
   });
+
+  it('retires old WebGL data in a background tab while the graph still intersects', () => replaceInBackground(false));
+  it('reopens WebGL with the current camera after a background replacement retires a lost context',
+    () => replaceInBackground(true));
 
   it('keeps filtered curvature through typed appearance refresh and list fallback', async () => {
     const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d';

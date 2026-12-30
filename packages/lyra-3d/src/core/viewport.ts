@@ -83,6 +83,10 @@ function rendererName(gl: GlContext): string {
 import type { Lyra3dViewport, Lyra3dViewportOptions, Lyra3dViewportServices } from './viewport-types.js';
 export type { Lyra3dViewport, Lyra3dViewportOptions, Lyra3dViewportServices };
 
+/** Internal to companion engines. A frame callback runs before rendering and can still be skipped. */
+export const viewportDraw = Symbol('viewportDraw');
+export type ViewportDrawOptions = Lyra3dViewportOptions & { [viewportDraw]?: () => void };
+
 function setColor(target: Color, value: Lyra3dRgba): Color {
   return target.setRGB(value.r, value.g, value.b, SRGBColorSpace);
 }
@@ -105,6 +109,7 @@ interface ViewportApplication {
   pickAt: Lyra3dViewportOptions['pick'];
   constrain: Lyra3dViewportOptions['constrain'];
   onRestore: Lyra3dViewportOptions['onRestore'];
+  drawn: ViewportDrawOptions[typeof viewportDraw];
   loadGlow: Lyra3dViewportServices['loadGlow'];
 }
 
@@ -160,6 +165,7 @@ export function createLyra3dViewport(container: HTMLElement, host: Lyra3dHost, o
     rendering: host.rendering?.bind(host), restored: host.restored?.bind(host),
     primaryPan: options.primaryPan?.bind(options), wheelZoom: options.wheelZoom?.bind(options), pickAt: options.pick,
     constrain: options.constrain?.bind(options), onRestore: options.onRestore?.bind(options), loadGlow: services.loadGlow,
+    drawn: (options as ViewportDrawOptions)[viewportDraw],
   }, options.antialias);
 }
 
@@ -384,8 +390,13 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       // The renderer floors each edge, so a very thin viewport is widened to one device pixel
       // instead of getting an empty drawing buffer.
       const edge = (size: number) => size * ratio < 1 ? (1 + 1e-9) / ratio : size;
-      shrinkBackingHeight(renderer.domElement, Math.floor(edge(height) * ratio));
-      renderer.setDrawingBufferSize(edge(width), edge(height), ratio);
+      // Even assigning the same dimensions clears a canvas. Keep the picture on style-only updates.
+      if (!shownView || shownView.width !== width || shownView.height !== height || renderer.getPixelRatio() !== ratio) {
+        if (shownView) shown.blank();
+        shownView = undefined;
+        shrinkBackingHeight(renderer.domElement, Math.floor(edge(height) * ratio));
+        renderer.setDrawingBufferSize(edge(width), edge(height), ratio);
+      }
       if (disposed || cell.lost || cell.style !== style) return;
       renderer.setClearColor(setColor(clear, style.background), style.background.a);
     };
@@ -410,13 +421,18 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       const replaced = shown.pending;
       if (replaced || !viewShown()) shown.drawn();
       shownView = { orbit: cell.orbit, width: cell.width, height: cell.height };
+      if (application?.drawn && glowAllocated()) {
+        application.drawn();
+        if (disposed || cell.lost) return;
+      }
       if (cell.cameraChanged) {
         cell.cameraChanged = false;
         application?.camera(cell.orbit);
         if (disposed || cell.lost) return;
       }
       const hovering = hoverPoint && !cell.gesture ? hoverPoint : undefined;
-      const point = hovering ?? (replaced && !cell.gesture?.moved ? pointer ?? recentPress() : undefined);
+      let point = hovering;
+      if (!point && replaced && !cell.gesture?.moved) point = cell.gesture ? press : pointer ?? recentPress();
       if (point && application?.pickAt !== null) {
         const hit = hitAt(point.x, point.y), { item } = hit;
         if (disposed || cell.lost) return;
@@ -443,7 +459,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       if (disposed || cell.lost) return;
       if (contentChanged === true) {
         // The canvas still shows the content before: its item under a press is read now, once.
-        const point = cell.gesture ? pointer : recentPress();
+        const point = cell.gesture ? press : recentPress();
         if (point && !shown.pending && !cell.gesture?.moved && !cell.restoring && viewShown() && !shown.at(point.x, point.y)) {
           shown.record(hitAt(point.x, point.y), point.x, point.y);
           if (disposed || cell.lost) return;
@@ -470,8 +486,9 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       pointer = { x, y };
       press = { x, y, time: now() };
     };
-    const clickedItem = (x: number, y: number) => {
-      const hit = shown.clicked(x, y, () => hitAt(x, y));
+    const clickedItem = (x: number, y: number, start?: { x: number; y: number }) => {
+      // Only a release may use its own press within the click tolerance. A nearby hover is unrelated.
+      const hit = shown.clicked(start?.x ?? x, start?.y ?? y, () => hitAt(x, y));
       if (hit && viewShown()) shown.record(hit, x, y);
       return hit?.item;
     };
@@ -546,7 +563,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       }
       if (!disposed && !cell.lost && activate && event.button === 0 && !current.moved && application?.pickAt !== null) {
         const point = local(event);
-        const item = clickedItem(point.x, point.y);
+        const withinSlop = Math.hypot(event.clientX - current.startX, event.clientY - current.startY) <= CLICK_SLOP;
+        const item = clickedItem(point.x, point.y, withinSlop ? press : undefined);
         if (item !== undefined && !disposed && !cell.lost) application?.pick(item, modifiers(event, false));
       }
     };
@@ -596,8 +614,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       if (disposed || cell.failed || !cell.lost) return;
       cell.lost = false;
       // The restored canvas is blank.
-      shown.drawn();
-      shown.replaced();
+      shown.blank();
+      shownView = undefined;
       invalidateViewportXr(viewport);
       if (!renderOperation(applyRendererState)) return;
       cell.restoring = cell.glowRequested && !cell.style.forcedColors && glowAllocated();

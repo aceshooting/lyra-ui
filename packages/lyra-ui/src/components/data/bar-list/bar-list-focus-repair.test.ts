@@ -57,6 +57,22 @@ describe('bar-list focus repair on demand', () => {
     expect(el.shadowRoot!.activeElement === toggles(el)[1]).to.equal(true);
   });
 
+  it('repairs a row that goes while the repair still loads, unless the focus went elsewhere', async () => {
+    for (const elsewhere of [false, true]) {
+      const el = await fixture<LyraBarList>(html`<lr-bar-list selectable .items=${rows}></lr-bar-list>`);
+      const seen = observe(el);
+      const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);
+      toggles(el)[1]!.focus();
+      el.items = [rows[0]!, rows[2]!];
+      await el.updateComplete;
+      if (elsewhere) outside.focus();
+      await waitUntil(() => seen.added === 1);
+      await nextFrame();
+      expect(el.shadowRoot!.activeElement === toggles(el)[1]).to.equal(!elsewhere);
+      expect(document.activeElement === outside).to.equal(elsewhere);
+    }
+  });
+
   it('stays usable after a failed load and asks again at the next focus', async () => {
     const el = await fixture<LyraBarList>(html`<lr-bar-list selectable .items=${rows}></lr-bar-list>`);
     const seen = observe(el, 1);

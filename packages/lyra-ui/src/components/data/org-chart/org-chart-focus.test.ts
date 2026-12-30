@@ -160,4 +160,28 @@ describe('<lr-org-chart> reaches and counts every person', () => {
     expect(notices.map(notice => notice.textContent)).to.deep.equal(['Some chart data was omitted because an input limit was reached. Provide a smaller or pre-aggregated dataset to represent the omitted values.']);
     expect(el.shadowRoot!.querySelector('[role="tree"]')!.getAttribute('aria-describedby')).to.equal(notices[0]!.id);
   });
+
+  it('looks the cards up once for a key press among many people', async () => {
+    const ids = Array.from({ length: 60 }, (_, index) => `p${index}`);
+    const { el } = await focused(team('a', ...ids));
+    const root = el.shadowRoot!;
+    const all = root.querySelectorAll.bind(root);
+    let lookups = 0;
+    root.querySelectorAll = ((selector: string) => {
+      if (selector.includes('treeitem')) lookups += 1;
+      return all(selector);
+    }) as typeof root.querySelectorAll;
+    try {
+      active(el)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, composed: true, cancelable: true }));
+    } finally {
+      Reflect.deleteProperty(root, 'querySelectorAll');
+    }
+    expect(lookups).to.be.at.most(1);
+    expect(active(el)?.dataset['nodeId']).to.equal('a');
+    for (const [key, id] of [['ArrowRight', 'p0'], ['End', 'p59'], ['ArrowUp', 'r']] as const) {
+      await sendKeys({ press: key });
+      await settle(el);
+      expect(active(el)?.dataset['nodeId'], key).to.equal(id);
+    }
+  });
 });

@@ -312,6 +312,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   get dataSource(): SpreadsheetViewerSource | undefined { return this._dataSource; }
   set dataSource(value: SpreadsheetViewerSource | undefined) {
     const previous = this._dataSource;
+    if (value === undefined && previous === undefined) return;
     this._dataSource = value;
     this.provider?.refresh();
     this.transport?.cancel();
@@ -940,6 +941,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       col,
     );
   }
+
+  protected override anchorSource(): unknown { return this.dataSource ?? this.input.identity ?? this.src; }
 
   protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const generation = this.anchorGeneration;

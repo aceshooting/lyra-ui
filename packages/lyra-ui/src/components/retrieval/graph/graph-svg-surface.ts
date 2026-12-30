@@ -65,7 +65,7 @@ export class GraphSvgSurface {
       );
       this.#applyOverrides(runtime);
       this.#runtime = runtime;
-      if (this.host.isConnected && this.host.view === '2d' && this.host.renderer === 'svg') {
+      if (this.host.view === '2d' && this.host.renderer === 'svg') {
         this.host.requestUpdate('svgModule', null);
       }
     }).finally(() => {

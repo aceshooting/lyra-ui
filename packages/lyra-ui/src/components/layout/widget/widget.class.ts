@@ -22,7 +22,7 @@ import {
   activateOverlay,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
-import { collectFocusableElements } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import {
   readPersistedState,
   writePersistedState,

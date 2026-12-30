@@ -209,6 +209,9 @@ function rawKeyFromToken(token: string): VirtualListKey {
 
 export const keyOfIdentity = (identity: string): VirtualListKey => rawKeyFromToken(keyTokenFromIdentity(identity));
 
+/** How far from the measured rows a source without `indexOfKey` is searched for a row that has moved. */
+const MOVED_ROW_REACH = 1000;
+
 function flushObservations<Key>(
   observer: ResizeObserver | undefined,
   observed: ReadonlyMap<Key, HTMLElement>,
@@ -295,7 +298,7 @@ export class VirtualListMeasurementsController<T> {
   rowKeys: VirtualListKey[] = [];
   /** Duplicate keys get distinct rows. Only the first matches `activeItemId`. */
   rowIdentities: string[] = [];
-  /** Raised when keyed array rows are replaced, and not when only their content changes. */
+  /** Raised when keyed rows are replaced, and not when only their content changes. */
   private sequenceVersion = 0;
   /** Parsed `rowHeight`: a positive pixel number, or `null` for `'auto'` (measured) mode. */
   fixedRowHeight: number | null = null;
@@ -398,9 +401,9 @@ export class VirtualListMeasurementsController<T> {
   /**
    * Reconciles measured row heights across an indexed-source sequence update instead of wiping all
    * measurements and tearing down `ResizeObserver`s. Sources without `keyAt` still clear because
-   * row identity is purely positional; keyed sources preserve untouched rows at their same index,
-   * remap shifted rows via `indexOfKey` when available, or hydrate the new visible window once via
-   * `hydrateIndexedWindowMeasurements()`.
+   * row identity is purely positional; keyed sources preserve untouched rows at their same index and
+   * remap shifted rows via `indexOfKey` or, without it, by the keys around their former place. Rows
+   * further away get their height back in `hydrateIndexedWindowMeasurements()`.
    */
   reconcileIndexedMeasurements(): void {
     // Heights still waiting for their frame stay queued: a row that keeps its identity stays
@@ -440,11 +443,45 @@ export class VirtualListMeasurementsController<T> {
         this.pendingRemapHeightsByToken.set(token, height);
       }
     }
+    this.#findMovedNearby(count, (identity, index, height) => {
+      nextHeights.set(identity, height);
+      nextIndices.set(identity, index);
+    });
     this.measuredHeights.clear();
     this.measuredIndices.clear();
     for (const [identity, height] of nextHeights) this.measuredHeights.set(identity, height);
     for (const [identity, index] of nextIndices) this.measuredIndices.set(identity, index);
     this.indexedMeasurementIndexDirty = true;
+  }
+
+  /** Looks for rows of a source without `indexOfKey` near where they were: it could only be read row by row. */
+  #findMovedNearby(count: number, found: (identity: string, index: number, height: number) => void): void {
+    const pending = this.pendingRemapHeightsByToken;
+    if (!pending.size) return;
+    let first = Infinity;
+    let last = 0;
+    for (const index of this.measuredIndices.values()) {
+      first = Math.min(first, index);
+      last = Math.max(last, index);
+    }
+    const start = Math.max(0, first - MOVED_ROW_REACH);
+    const end = Math.min(count, last + MOVED_ROW_REACH, start + 10 * MOVED_ROW_REACH);
+    for (let index = start; index < end && pending.size; index += 1) {
+      const identity = this.deps.onHostIdentityAt(index);
+      const token = keyTokenFromIdentity(identity);
+      const height = pending.get(token);
+      if (height === undefined) continue;
+      pending.delete(token);
+      found(identity, index, height);
+    }
+  }
+
+  /** Before `reconcileIndexedMeasurements()`: other keys at the drawn rows make it another sequence. A row
+   *  that was still loading had its index as its key. */
+  noteReplacedRows(drawn: readonly { readonly index: number; readonly identity: string }[]): void {
+    const count = this.deps.itemCount();
+    if (drawn.some(({ index, identity }) => index < count && keyOfIdentity(identity) !== index &&
+      this.deps.onHostIdentityAt(index) !== identity)) this.sequenceVersion += 1;
   }
 
   /** Consumes any single-pass remapped heights for the newly visible indexed window. */

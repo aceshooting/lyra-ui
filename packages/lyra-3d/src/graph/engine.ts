@@ -5,7 +5,7 @@ import { isThreeInstancedMesh } from '../core/three-brands.js';
 import { Group, Scene, type InstancedMesh, type MeshBasicMaterial, type Object3D, type Texture } from 'three';
 import { LYRA_3D_CONTRACT, type Lyra3dEngine, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle } from '../core/contract.js';
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_WORLD_LIMIT, focusOrbitCamera, normalizeOrbitCamera, panBy, type Lyra3dOrbitCamera } from '../core/orbit.js';
-import { clientLayoutScale, createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
+import { clientLayoutScale, createLyra3dViewport, viewportDraw, type Lyra3dViewport, type ViewportDrawOptions } from '../core/viewport.js';
 import { DEFAULT_LYRA_3D_STYLE, resolveLyra3dStyle, snapshotLyra3dStyle } from '../core/style.js';
 import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { startLyra3dTask, type Lyra3dTask, type Lyra3dTaskOptions } from '../core/worker.js';
@@ -94,6 +94,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   let presentationGeneration = 0;
   let publicationFailureReported = false;
   let revision = -1;
+  let notifyDraw: ((revision: number) => void) | undefined;
   let generation = 0;
   let epoch = 0;
   let data: GraphEngineData | undefined;
@@ -540,18 +541,27 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   };
   function disposeEngine(): void {
     if (disposed) return;
+    notifyDraw = undefined;
     disposed = true; presentationGeneration++; if (presentationOwner) presentationOwner.cancelled = true;
     const current = viewport, previousDetach = detach, previousFrame = unframe, previousObserver = observer;
     viewport = undefined; detach = undefined; cancelDrag = undefined; unframe = undefined; observer = undefined; host = undefined; data = undefined;
     positions = new Float32Array(); pins = new Uint8Array();
     disposeAll([stop, () => previousObserver?.disconnect(), () => previousDetach?.(), () => previousFrame?.(), clear, () => current?.dispose()]);
   }
-  return {
+  const engine: GraphEngine = {
     contract: LYRA_3D_CONTRACT,
     async mount(container, nextHost) {
       if (disposed || mounted) throw new Error('Graph engine cannot be mounted twice');
       mounted = true;
       host = nextHost;
+      let drawing = -1, drawn = -1;
+      const options: ViewportDrawOptions = {
+        [viewportDraw]() {
+          if (drawing !== revision || drawing === drawn) return;
+          drawn = drawing;
+          notifyDraw?.(drawn);
+        },
+      };
       const createViewport = (): Lyra3dViewport => (services.viewport ?? createLyra3dViewport)(container, {
         hover: (item) => { if (!disposed) host?.hover(item); },
         pick: (item, modifiers) => { if (!disposed) host?.pick(item, modifiers); },
@@ -567,7 +577,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
           if (resume) start();
           host?.restored?.();
         },
-      });
+      }, options);
       let current: Lyra3dViewport;
       try { current = createViewport(); } catch (error) { host = undefined; throw error; }
       if (disposed) { current.dispose(); return; }
@@ -577,6 +587,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
         if (pendingSize) current.resize(pendingSize.width, pendingSize.height);
         if (disposed || viewport !== current) return;
         unframe = current.onFrame((time) => {
+          drawing = revision;
           transforms();
           if (decorations?.update({ positionOf, state, fittedDistance, revision: positionRevision, time }) && visible) current.invalidate();
         });
@@ -739,4 +750,8 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     },
     dispose: disposeEngine,
   };
+  // The graph host detects this capability across package versions without changing contract 1.
+  return Object.defineProperty(engine, Symbol.for('@aceshooting/lyra-3d/graph.onDraw'), {
+    value(notify: (revision: number) => void) { if (!disposed) notifyDraw = notify; },
+  });
 }

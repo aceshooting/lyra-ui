@@ -11,12 +11,12 @@ import {
   registerOverlayOpenerHooks,
   targetNearRemoved,
 } from './deferred-focus-return.js';
+import { isComposedFocusAvailable } from './focus-navigation.js';
 import {
   collectComposedAutofocusElements,
   collectComposedFocusTargets,
   collectFocusableElements,
-  isComposedFocusAvailable,
-} from './focus-navigation.js';
+} from './focus-traversal.js';
 import { isHtmlElement } from './dom-guards.js';
 import { childrenOf, isConnectedOf, localNameOf, ownerDocumentOf, shadowRootOf } from './safe-dom-read.js';
 import {

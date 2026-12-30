@@ -35,6 +35,23 @@ for (const kind of ['csv', 'spreadsheet'] as const) {
 }
 
 for (const kind of ['csv', 'spreadsheet', 'dataset'] as const) {
+  it(`shows ${kind} data that a limit refused once the limit is raised`, async () => {
+    const viewer = kind === 'csv'
+      ? await fixture<LyraCsvViewer>(html`<lr-csv-viewer max-rows="1"></lr-csv-viewer>`)
+      : kind === 'spreadsheet'
+        ? await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer max-rows="1"></lr-spreadsheet-viewer>`)
+        : await fixture<LyraDatasetViewer>(html`<lr-dataset-viewer max-rows="1"></lr-dataset-viewer>`);
+    const rows = [['Name'], ['Ada'], ['Grace']];
+    const failed = oneEvent(viewer, 'lr-render-error');
+    if (kind === 'csv') Reflect.set(viewer, 'rows', rows);
+    else if (kind === 'spreadsheet') Reflect.set(viewer, 'workbook', { sheets: [{ name: 'Data', rows }] });
+    else Reflect.set(viewer, 'table', { fields: ['Name'], rows: [{ Name: 'Ada' }, { Name: 'Grace' }] });
+    await failed;
+    viewer.maxRows = 3;
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[role="table"]') !== null, 'the document');
+    expect(await viewer.search('Grace')).to.equal(1);
+  });
+
   it(`clears the displayed ${kind} document when its parsed input is unset and accepts a later replacement`, async () => {
     const rows = [['Name'], ['Ada']];
     const strings = { documentPreviewEmpty: 'No supplied input' };

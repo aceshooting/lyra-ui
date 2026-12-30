@@ -6,9 +6,9 @@ import { HostGroupRole, slottedActionLabel } from '../../../internal/slotted-act
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  nearestExternalFocusTarget,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { nearestExternalFocusTarget } from '../../../internal/focus-traversal.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { closeIcon } from '../../../internal/icons.js';

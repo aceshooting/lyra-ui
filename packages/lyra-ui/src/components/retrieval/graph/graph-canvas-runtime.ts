@@ -35,6 +35,8 @@ interface ShownScene {
   communities: ReturnType<GraphScene['visibleCommunities']>;
 }
 
+const EMPTY_SCENE: ShownScene = { nodes: [], links: [], communities: [] };
+
 /** Lazily loaded 2D canvas runtime: visible & picking canvases, offscreen viewport bitmap cache, and pointer gestures. */
 export class GraphCanvasRuntime {
   constructor(
@@ -274,15 +276,21 @@ export class GraphCanvasRuntime {
   scheduleCanvasDraw(): void {
     if (this.host.view !== '2d') return;
     // Gate world, camera and cursor redraws together, including offscreen catch-up.
-    if (!this.viewport.visible) {
+    if (!this.viewport.visible || this.host.ownerDocument.hidden) {
+      this.canvasDrawFrame.cancel();
       this.canvasDrawPending = true;
       // Replaced data is not kept for a picture nobody sees.
-      if (this.#drawn && !this.#drawsPresent()) {
+      if (this.#drawn && this.#drawn !== EMPTY_SCENE &&
+        (this.#drawn.nodes !== this.scene.simNodes || !this.#drawsPresent())) {
+        this.#drawn = EMPTY_SCENE;
+        this.cancelFrames();
+        this.cancelGestures();
+        this.updateCanvasTooltip(undefined, 0, 0);
         this.releaseOffscreenResources();
-        this.#drawn = { nodes: [], links: [], communities: [] };
       }
       return;
     }
+    this.canvasDrawPending = false;
     if (this.canvasDrawFrame.pending || !this.viewport.ownerWindow) return;
     this.canvasDrawFrame.schedule(() => this.drawCanvas());
   }
@@ -733,6 +741,7 @@ export class GraphCanvasRuntime {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return undefined;
     const shown = this.#shown;
+    if (shown === EMPTY_SCENE) return undefined;
     if (
       this.pickDirty &&
       shown.nodes.length + shown.links.length >= 1000 &&

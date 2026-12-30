@@ -110,7 +110,7 @@ describe('graph custom node and glow opt-ins', () => {
     const value = setup(); let calls = 0, errors = 0;
     value.graph.addEventListener('lr-node-render-error', () => { errors++; });
     value.graph.nodeRenderer = () => { calls++; value.graph.nodeRenderer = undefined; return mesh(); };
-    await mount(value); await nextFrame();
+    await mount(value); await waitUntil(() => calls > 0, 'the renderer code has loaded'); await nextFrame();
     expect(calls).to.equal(1); expect(errors).to.equal(0);
     expect(value.meshes.filter(rows => rows !== undefined).length).to.equal(0);
   });
@@ -182,7 +182,7 @@ describe('graph custom node and glow opt-ins', () => {
     value.graph.nodeRenderer = () => { calls++; value.graph.engine = 'builtin'; return mesh(); };
     value.graph.addEventListener('lr-node-render-error', () => { errors++; });
     value.graph.addEventListener('lr-engine-fallback', () => { fallbacks++; });
-    await mount(value); await nextFrame();
+    await mount(value); await waitUntil(() => calls > 0, 'the renderer code has loaded'); await nextFrame();
     expect(calls).to.equal(1);
     expect(value.meshes.filter(rows => rows !== undefined).length).to.equal(0);
     expect(errors).to.equal(0); expect(fallbacks).to.equal(0);
@@ -248,7 +248,7 @@ describe('graph custom node and glow opt-ins', () => {
         return mesh();
       };
       value.graph.addEventListener('lr-node-render-error', () => { errors++; });
-      await mount(value); await value.graph.updateComplete;
+      await mount(value); await waitUntil(() => calls > 0, 'the renderer code has loaded'); await value.graph.updateComplete;
       expect(calls).to.equal(128);
       expect(value.meshes.filter(rows => rows !== undefined).length).to.equal(0);
       if (interruption === 'hidden') {
@@ -278,7 +278,7 @@ describe('graph custom node and glow opt-ins', () => {
       if (context.index === 1) queueMicrotask(() => { value.graph.nodeRenderer = undefined; });
       return mesh();
     };
-    await mount(value); await nextFrame();
+    await mount(value); await waitUntil(() => calls > 0, 'the renderer code has loaded'); await nextFrame();
     expect(calls).to.equal(2);
     expect(value.meshes.filter(rows => rows !== undefined).length).to.equal(0);
     expect(errors).to.equal(0);

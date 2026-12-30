@@ -26,7 +26,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
-import { collectFocusableElements } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import { tag } from '../../../internal/prefix.js';
 import {
   bindNavigationMenuItem,

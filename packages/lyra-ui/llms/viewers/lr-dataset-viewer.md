@@ -63,15 +63,16 @@ Input properties and legacy limits:
   logical source, described below; `DatasetViewerSource = LyraTabularSource`.
 
 Limits truncate finite fractions and clamp to their effective ranges; non-finite inputs use the
-stated defaults. Set limits before assigning `table`. In-memory input bypasses fetching and
-PapaParse, takes precedence over `src` even when empty, and setting it to `undefined` restores
-the configured URL source. Admission reads own data properties, rejecting accessors in those
-fields without invoking them, and accepts only string, number, boolean, `null` or `undefined`
-cells. The table, rows and records are frozen snapshots. Reassigning the accepted caller object or
-getter snapshot is a no-op while effective limits are unchanged; replace the outer table after
-caller mutation. Limit changes revalidate the current snapshot. Byte admission counts the UTF-8
-text of cells and field names; the independent 1,000,000-cell budget includes the header.
-Malformed or over-limit input displays a localized error and emits `lr-render-error`.
+stated defaults. The limits and `table` can be set in any order. In-memory input bypasses fetching
+and PapaParse, takes precedence over `src` even when empty, and setting it to `undefined` restores
+the configured URL source. Admission reads own data properties, rejecting accessors in those fields
+without invoking them, and accepts only string, number, boolean, `null` or `undefined` cells. The
+table, rows and records are frozen snapshots. Reassigning the accepted caller object or getter
+snapshot is a no-op while effective limits are unchanged; replace the outer table after caller
+mutation. Limit changes revalidate the current snapshot. Refused input is not copied: it is judged
+again as it is when the limits change. Byte admission counts the UTF-8 text of cells and field
+names; the independent 1,000,000-cell budget includes the header. Malformed or over-limit input
+displays a localized error and emits `lr-render-error`.
 
 Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
 request. This also holds when a row or column limit refused the document. The source is requested

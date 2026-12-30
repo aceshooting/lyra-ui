@@ -257,6 +257,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   get dataSource(): DatasetViewerSource | undefined { return this._dataSource; }
   set dataSource(value: DatasetViewerSource | undefined) {
     const previous = this._dataSource;
+    if (value === undefined && previous === undefined) return;
     this._dataSource = value;
     this.provider?.refresh();
     this.transport?.cancel();
@@ -690,6 +691,8 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   private async scrollColumnIntoView(col: number): Promise<void> {
     await this.tableController.scrollColumnIntoView(this.renderRoot, tag('virtual-list'), col);
   }
+
+  protected override anchorSource(): unknown { return this.dataSource ?? this.input.identity ?? this.src; }
 
   protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const generation = this.anchorGeneration;

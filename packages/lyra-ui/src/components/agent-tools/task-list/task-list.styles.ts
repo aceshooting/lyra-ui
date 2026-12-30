@@ -154,6 +154,8 @@ export const styles: CSSResultGroup = [
       margin: var(--lr-space-s);
       color: var(--lr-color-text-quiet);
     }
+    /* The list keeps the rows in view in place itself. */
+    [part~="base"]:has(.virtual-spacer) { overflow-anchor: none; }
     .virtual-spacer {
       flex: 0 0 auto;
       pointer-events: none;

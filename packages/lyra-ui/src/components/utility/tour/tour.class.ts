@@ -16,7 +16,7 @@ import {
   activateOverlay,
   type OverlayHandle,
 } from '../../../internal/overlay-manager.js';
-import { collectFocusableElements } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { nextId } from '../../../internal/a11y.js';

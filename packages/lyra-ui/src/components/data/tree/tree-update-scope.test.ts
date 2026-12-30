@@ -158,6 +158,66 @@ it('open and closed folders show the icon of the tree as it is now', async () =>
 });
 
 describe('updates stay with the items they concern', () => {
+  it('does not normalize selection again when folders only show or hide their slots', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Files" data-lr-motion="reduce">
+      ${Array.from({ length: 20 }, (_, index) => html`<lr-tree-item expanded id=${`folder-${index}`}>Folder ${index}
+        <lr-tree-item ?selected=${index === 0}>File ${index}</lr-tree-item>
+      </lr-tree-item>`)}
+    </lr-tree>`);
+    await settled(tree);
+    const folders = [...tree.children] as LyraTreeItem[];
+    const selected = folders[0]!.firstElementChild!;
+    const seam = tree as unknown as { normalizeSelection(): void };
+    const original = seam.normalizeSelection;
+    let passes = 0;
+    seam.normalizeSelection = () => { passes++; original.call(tree); };
+    try {
+      for (let round = 0; round < 5; round++) {
+        folders.forEach((folder, index) => { folder.expanded = (round + index) % 2 === 0; });
+        await tree.updateComplete;
+        expect(folders.filter(folder => folder.lastElementChild!.getClientRects().length > 0).length).to.equal(10);
+        expect(tree.selectedItems.length).to.equal(1);
+        expect(tree.selectedItems[0] === selected).to.equal(true);
+      }
+      expect(passes).to.equal(0);
+    } finally {
+      seam.normalizeSelection = original;
+    }
+  });
+
+  it('still normalizes shadow children of a data branch inside an authored folder', async () => {
+    const branch = { id: 'branch', label: 'Branch', children: [{ id: 'child', label: 'Child' }] };
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Files" selection="single" data-lr-motion="reduce">
+      <lr-tree-item selected>First</lr-tree-item>
+      <lr-tree-item>Folder<lr-tree-item expanded .item=${branch}></lr-tree-item></lr-tree-item>
+    </lr-tree>`);
+    await settled(tree);
+    const folder = tree.lastElementChild as LyraTreeItem;
+    const children = (folder.firstElementChild as LyraTreeItem).getChildrenItems();
+    expect(children.length).to.equal(1);
+    const child = children[0]!;
+    child.selected = true;
+    await child.updateComplete;
+    expect(child.selected).to.equal(true);
+    folder.expanded = true;
+    await settled(tree);
+    expect(tree.selectedItems.map(item => item.nodeLabel)).to.deep.equal(['First']);
+    expect(child.selected).to.equal(false);
+  });
+
+  it('repairs focus and position when a direct close coincides with a sibling insertion', async () => {
+    const { tree, get } = await outline();
+    get('a').expanded = true;
+    await settled(tree);
+    await focusByKeyboard(get('a2'));
+    get('a').expanded = false;
+    get('a').prepend(document.createElement('lr-tree-item'));
+    await settled(tree);
+    expect(document.activeElement === get('a')).to.equal(true);
+    expect(tabStops(tree)).to.deep.equal(['a']);
+    expect(position(get('a2'))).to.equal('2/3/3');
+  });
+
   it('opening and closing a folder updates the folder alone', async () => {
     const { tree, get } = await outline();
     const counts = Object.fromEntries(['a', 'a1', 'a2', 'b', 'b1'].map((id) => [id, updatesOf(get(id))]));

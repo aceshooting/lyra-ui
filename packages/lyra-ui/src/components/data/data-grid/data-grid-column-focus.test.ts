@@ -197,6 +197,21 @@ for (const count of [20, 200]) {
       }
     });
 
+    it('carries out a key press for which an earlier listener changes the rendering of the rows', async () => {
+      const grid = await gridWith(count, columnsOf());
+      await focusByKeyboard(cellAt(grid, 2, 'status'));
+      const steps: readonly [string, () => void, string][] = [
+        ['row detail', () => (grid.rowDetail = (row) => html`<p>${row.note}</p>`), '3/status'],
+        ['no row detail', () => (grid.rowDetail = null), '4/status'],
+      ];
+      for (const [name, step, place] of steps) {
+        document.addEventListener('keydown', step, { capture: true, once: true });
+        await sendKeys({ press: 'ArrowDown' });
+        await settle(grid);
+        expect(placeOf(grid.shadowRoot!.activeElement), name).to.equal(place);
+      }
+    });
+
     it('does not scroll back to a focused cell outside the visible part', async () => {
       const grid = await gridWith(count, columnsOf());
       await focusByKeyboard(cellAt(grid, 2, 'status'));

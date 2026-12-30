@@ -5,8 +5,10 @@ import {
   isShikiHighlighter,
   loadShikiEngine,
   normalizeShikiLanguage,
+  recordNativeShikiCodeToHtml,
   type ShikiHighlighter,
   type ShikiLanguageInput,
+  type ShikiTokenHighlighter,
 } from './core.js';
 import { createOptionalPeerLoader, hasPeerMethods, resolveOptionalPeerCapability } from '../optional-peer-capabilities.js';
 
@@ -43,19 +45,28 @@ function isShikiModule(candidate: unknown): candidate is ShikiModule {
   return hasPeerMethods(candidate, 'createHighlighter');
 }
 
-function defaultEngineLoader(hl: ShikiHighlighter, create: () => Promise<unknown>): (lang: string) => Promise<void> {
+function defaultEngineLoader(hl: ShikiTokenHighlighter, create: () => Promise<unknown>): (lang: string) => Promise<void> {
   const languages = new Set<string>();
   let shared: ReturnType<typeof createShared> | undefined;
   let loading = 0;
-  const createShared = async (): Promise<ShikiHighlighter & { dispose?(): void }> => {
+  const createShared = async (): Promise<ShikiTokenHighlighter & { dispose?(): void }> => {
     const own = await create();
     if (!isShikiHighlighter(own)) throw new TypeError('Expected a Shiki highlighter.');
     return own;
   };
-  const delegateTo = (own: ShikiHighlighter): void => {
-    const { codeToHtml, getLoadedLanguages } = hl;
+  const delegateTo = (own: ShikiTokenHighlighter): void => {
+    const { codeToHtml, getLoadedLanguages, codeToTokens, getLanguage } = hl;
     hl.codeToHtml = (code, options) => languages.has(options['lang'] as string) ? own.codeToHtml(code, options) : codeToHtml.call(hl, code, options);
+    if (typeof codeToTokens === 'function' && typeof own.codeToTokens === 'function') {
+      const ownCodeToTokens = own.codeToTokens.bind(own);
+      hl.codeToTokens = (code, options) => languages.has(options['lang'] as string) ? ownCodeToTokens(code, options) : codeToTokens.call(hl, code, options);
+    }
+    if (typeof getLanguage === 'function' && typeof own.getLanguage === 'function') {
+      const ownGetLanguage = own.getLanguage.bind(own);
+      hl.getLanguage = (name) => languages.has(name) ? ownGetLanguage(name) : getLanguage.call(hl, name);
+    }
     hl.getLoadedLanguages = () => [...getLoadedLanguages.call(hl), ...languages];
+    recordNativeShikiCodeToHtml(hl);
   };
   return async (lang) => {
     const current = (shared ??= createShared());
@@ -88,6 +99,7 @@ const highlighter = /* @__PURE__ */ createOptionalPeerLoader<ShikiHighlighter>({
     // Without an engine of its own, Shiki uses its WebAssembly one.
     const instance = await peer.createHighlighter(engine ? { ...options, engine } : options);
     if (!isShikiHighlighter(instance)) return null;
+    recordNativeShikiCodeToHtml(instance);
     if (engine && !custom) defaultEngineLoaders.set(instance, defaultEngineLoader(instance, () => peer.createHighlighter(options)));
     if (peer.bundledLanguages && typeof peer.bundledLanguages === 'object') {
       bundledByHighlighter.set(instance, peer.bundledLanguages);

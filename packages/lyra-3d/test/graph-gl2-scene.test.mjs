@@ -78,6 +78,28 @@ for (const [name, prepare] of [
   });
 }
 
+test('resizing without new graph data clears clicks and lookups until the next picture', async (t) => {
+  const { browser, engine, picks } = await setup(t);
+  browser.gl.pixel = [0, 0, 1, 255];
+  const click = () => {
+    for (const type of ['pointerdown', 'pointerup', 'dblclick']) {
+      browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 }));
+    }
+  };
+  engine.setData(pair(), 1);
+  browser.flushFrames();
+  for (const sizes of [[[320, 240]], [[0, 0], [320, 240]]]) {
+    for (const [width, height] of sizes) engine.resize(width, height);
+    click();
+    assert.deepEqual(picks, []);
+    assert.equal(engine.pick(50, 50), null);
+    browser.flushFrames();
+    click();
+    assert.deepEqual(picks.splice(0), [false, true]);
+    assert.equal(engine.pick(50, 50), 0);
+  }
+});
+
 test('a click counts while the graph is replaced on every frame, but only on the item that was shown', async (t) => {
   const { browser, engine, picks } = await setup(t);
   let revision = 1;

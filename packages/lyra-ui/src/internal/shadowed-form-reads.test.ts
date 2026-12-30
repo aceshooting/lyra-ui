@@ -3,7 +3,7 @@ import { composedAccessibilityText } from './accessibility-visibility.js';
 import { accessibilityElementState, isAccessibilityVisible } from './accessibility-exposure.js';
 import { acquireAnnouncementSink } from './announcer.js';
 import { firstFormControlFocusTarget } from './form-control-focus-target.js';
-import { collectFocusableElements } from './focus-navigation.js';
+import { collectFocusableElements } from './focus-traversal.js';
 import { keyEventOwnedByInnerControl } from './hotkey.js';
 import { getActiveNativeModal } from './native-modal-context.js';
 import { leaseTabIndex } from './tab-index-lease.js';

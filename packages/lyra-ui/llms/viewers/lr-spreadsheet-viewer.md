@@ -3,7 +3,7 @@
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-Replacing a workbook or switching data sources opens the first sheet. Writing `src` while `workbook` or `dataSource` supersedes it neither reloads nor changes the open sheet. A cell range without a sheet name uses the active sheet. A sheet with a blank name is labelled by its position on its tab and by the localized viewer name on its table.
+Replacing a workbook or switching data sources opens the first sheet. A changed language or limit keeps the open sheet. Writing `src` while `workbook` or `dataSource` supersedes it neither reloads nor changes the open sheet. A cell range without a sheet name uses the active sheet. A sheet with a blank name is labelled by its position on its tab and by the localized viewer name on its table.
 
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.
 
@@ -54,15 +54,16 @@ Input properties and legacy limits:
   logical source, described below; `SpreadsheetViewerSource = LyraWorkbookSource`.
 
 Limits truncate finite fractions and clamp to their effective ranges; non-finite inputs use the
-stated defaults. Set limits before assigning `workbook`. In-memory input bypasses fetching and
-SheetJS, takes precedence over `src` even when empty, and setting it to `undefined` restores the
-configured URL source. Admission reads own data properties and rejects accessors in those fields
-without invoking them. The workbook, sheet records and row arrays are frozen snapshots.
+stated defaults. The limits and `workbook` can be set in any order. In-memory input bypasses
+fetching and SheetJS, takes precedence over `src` even when empty, and setting it to `undefined`
+restores the configured URL source. Admission reads own data properties and rejects accessors in
+those fields without invoking them. The workbook, sheet records and row arrays are frozen snapshots.
 Reassigning the accepted caller object or getter snapshot is a no-op while effective limits are
 unchanged; replace the outer workbook after caller mutation. Limit changes revalidate the current
-snapshot. Byte admission counts UTF-8 cell text and sheet names, with nullish cells contributing
-empty text. Workbooks remain bounded to 256 sheets and 1,000,000 aggregate cells, counting headers.
-Malformed or over-limit input displays a localized error and emits `lr-render-error`.
+snapshot. Refused input is not copied: it is judged again as it is when the limits change. Byte
+admission counts UTF-8 cell text and sheet names, with nullish cells contributing empty text.
+Workbooks remain bounded to 256 sheets and 1,000,000 aggregate cells, counting headers. Malformed or
+over-limit input displays a localized error and emits `lr-render-error`.
 
 Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
 request. This also holds when a row or column limit refused the document. The source is requested

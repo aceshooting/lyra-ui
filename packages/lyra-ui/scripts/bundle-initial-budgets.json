@@ -37,7 +37,7 @@
     "dist/components/lr-color-picker.js": 39.3125,
     "dist/components/lr-combobox.js": 60.6875,
     "dist/components/lr-date-input.js": 55.9375,
-    "dist/components/lr-time-input.js": 38.8125,
+    "dist/components/lr-time-input.js": 38.875,
     "dist/components/lr-locale-picker.js": 41.75,
     "dist/components/lr-select.js": 50.0625,
     "dist/components/lr-app-rail-item.js": 13.625,

@@ -1646,7 +1646,7 @@ it('declines an unparsable cell range', async () => {
   }
 });
 
-it('retargets a jump whose document is replaced mid-scroll', async () => {
+it('ends a jump whose document is replaced mid-scroll', async () => {
   const original = window.fetch;
   window.fetch = ((input: RequestInfo | URL) => Promise.resolve(response(String(input).endsWith('replacement.csv')
     ? 'name,role\nLin,Replacement one\nKai,Replacement two' : GRID_DATASET))) as typeof window.fetch;
@@ -1661,10 +1661,10 @@ it('retargets a jump whose document is replaced mid-scroll', async () => {
       return query.call(this, selector);
     } as typeof query;
     try {
-      expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'B3' })).to.equal(true);
+      expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'B3' })).to.equal(false);
     } finally { root.querySelector = query; }
     expect(replaced).to.equal(true);
-    expect(tableText(el)).to.include('Replacement two');
+    await waitUntil(() => tableText(el).includes('Replacement two'));
     expect(tableText(el)).not.to.include('Scientist');
   } finally {
     window.fetch = original;

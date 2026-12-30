@@ -2,6 +2,9 @@ import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { holdsActiveItem, requestActiveItemHold } from '../../../internal/active-item-hold.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+
+expectDevWarning('virtual-list-scroll-scaling');
 
 interface Setup {
   el: LyraVirtualList;
@@ -775,6 +778,20 @@ describe('moves that replace another move', () => {
     });
   }
 
+  it('ends at its row when so many rows are added that the scrollbar stands for more of them', async () => {
+    const source = (count: number) => ({ count, itemAt: (index: number) => index });
+    const el = await mountRows(40);
+    el.source = source(400_000);
+    for (let index = 0; index < 6; index += 1) await nextFrame();
+    const scroller = el.scrollContainer!;
+    el.scrollToIndex(100_000, { align: 'start', behavior: 'smooth' });
+    await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+    el.source = source(600_000);
+    // wait-reason: a smooth scroll that was not replaced would still be moving, and no event reports that none is left.
+    await wait(900);
+    const row = el.renderedRows.find((candidate) => candidate.dataset['rowIndex'] === '100000');
+    expect((row?.getBoundingClientRect().top ?? Infinity) - scroller.getBoundingClientRect().top).to.be.closeTo(0, 2);
+  });
   for (const turned of [false, true]) {
     it(`${turned ? 'leaves the reader where the wheel goes' : 'stays at its row'} in the frame after an instant jump that replaced a smooth one`, async () => {
       for (const [row, align, top] of [[180, 'start', 7200], [1, 'start', 40], [3, 'auto', undefined]] as const) {

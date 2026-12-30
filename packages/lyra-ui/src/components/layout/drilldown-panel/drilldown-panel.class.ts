@@ -12,7 +12,7 @@ import { SnapshotProperty } from '../../../internal/collection-source-tracker.js
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { isCrossRealmPlainRecord, isRuntimeArray } from '../../../internal/object-guards.js';
 import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
-import { collectFocusableElements } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';

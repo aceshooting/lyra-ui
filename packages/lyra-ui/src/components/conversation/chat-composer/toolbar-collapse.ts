@@ -2,7 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { activeFocusFromHost, focusMovedFrom } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { recordOpenerSurroundings, targetNearRemoved } from '../../../internal/deferred-focus-return.js';
-import { firstComposedFocusTarget } from '../../../internal/focus-navigation.js';
+import { firstComposedFocusTarget } from '../../../internal/focus-traversal.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import type { mountNonmodalPopup } from '../../../internal/nonmodal-popup.js';

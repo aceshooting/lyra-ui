@@ -12,7 +12,8 @@
 
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { resolveFocusReturnTarget, type FocusReturnTarget } from './deferred-focus-return.js';
-import { collectComposedFocusTargets, isComposedFocusAvailable } from './focus-navigation.js';
+import { isComposedFocusAvailable } from './focus-navigation.js';
+import { collectComposedFocusTargets } from './focus-traversal.js';
 import type { VirtualAnchor } from './positioner.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { isHtmlElement } from './dom-guards.js';

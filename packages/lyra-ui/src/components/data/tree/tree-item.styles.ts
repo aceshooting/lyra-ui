@@ -60,8 +60,13 @@ export const styles = css`
     /* The tallest of what every row holds; padding and minimum height apply to a skipped row as well. */
     contain-intrinsic-block-size: auto max(
       1lh,
-      var(--_lr-tree-toggle-min),
-      var(--_lr-tree-requested-toggle-size, max(var(--lr-size-1-75rem), var(--lr-icon-button-size)))
+      var(
+        --_lr-tree-drawn-toggle,
+        max(
+          var(--_lr-tree-toggle-min),
+          var(--_lr-tree-requested-toggle-size, max(var(--lr-size-1-75rem), var(--lr-icon-button-size)))
+        )
+      )
     );
   }
   [part='row'][data-own-height] {

@@ -185,6 +185,8 @@ export function DocumentAnchorTargetBase(
     protected anchorAssignment: 'waiting' | 'replaced' | undefined;
     /** The generation of an anchor applied while detached. Its jump waits for the connection. */
     private detachedAnchor?: number;
+    /** Whether the generation has already reached the place `anchorMark()` counted for the anchor to apply. */
+    private anchorPlaced = false;
     /** The source that the latest jump was asked of, or that of a later update. */
     private jumpSource: unknown;
     private anchorRetryHandle?: number;
@@ -223,6 +225,7 @@ export function DocumentAnchorTargetBase(
           this.cancelPendingAnchor();
         }
       }
+      this.anchorPlaced = false;
     }
 
     override connectedCallback(): void {
@@ -263,7 +266,10 @@ export function DocumentAnchorTargetBase(
     protected cancelFormerAnchor(): void {
       const source = this.anchorSource();
       // A jump asked while there is no document waits for the first one.
-      if (this.jumpSource && source !== this.jumpSource) this.cancelPendingAnchor();
+      if (this.jumpSource && source !== this.jumpSource) {
+        this.cancelPendingAnchor();
+        this.anchorPlaced = this.anchorAssignment === 'waiting';
+      }
       this.jumpSource = source;
     }
 
@@ -277,7 +283,9 @@ export function DocumentAnchorTargetBase(
     /** Starts a jump; an assigned anchor that waits for its update keeps its older place. */
     private nextAnchorGeneration(): number {
       this.yieldedAnchor = undefined;
-      return (this.anchorGeneration = this.anchorMark() + 1);
+      if (!this.anchorPlaced) this.anchorGeneration = this.anchorMark() + 1;
+      this.anchorPlaced = false;
+      return this.anchorGeneration;
     }
 
     protected anchorMark(): number {

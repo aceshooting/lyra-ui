@@ -5,6 +5,45 @@ import { hasPeerMethods, unwrapOptionalPeerDefault } from '../optional-peer-capa
 /** Maximum UTF-16 source code units admitted to synchronous syntax tokenization. */
 export const SHIKI_SOURCE_MAX_CODE_UNITS = 8192;
 
+/** One token returned by Shiki's `codeToTokens()`. */
+export interface ShikiThemedToken {
+  readonly content: string;
+  readonly offset: number;
+  readonly htmlStyle?: Readonly<Record<string, string>>;
+  readonly color?: string;
+  readonly bgColor?: string;
+  readonly fontStyle?: number;
+}
+
+/** Structured output of Shiki's `codeToTokens()`. */
+interface ShikiTokensResult {
+  readonly tokens: readonly (readonly ShikiThemedToken[])[];
+  readonly fg?: string;
+  readonly bg?: string;
+  readonly themeName?: string;
+  readonly rootStyle?: string;
+}
+
+/** One scoped token span returned by `grammar.tokenizeLine()`. */
+export interface ShikiGrammarToken {
+  readonly startIndex: number;
+  readonly endIndex: number;
+  readonly scopes: readonly string[];
+}
+
+/** Minimal public TextMate grammar capability returned by Shiki's `getLanguage()`. */
+export interface ShikiGrammar {
+  tokenizeLine(
+    lineText: string,
+    prevState: unknown,
+    timeLimit?: unknown,
+  ): {
+    readonly tokens: readonly ShikiGrammarToken[];
+    readonly ruleStack: unknown;
+    readonly stoppedEarly?: boolean;
+  };
+}
+
 /**
  * The peer-neutral highlighter capability used by Lyra's code-rendering components.
  *
@@ -15,6 +54,31 @@ export interface ShikiHighlighter {
   codeToHtml(code: string, options: Record<string, unknown>): string;
   getLoadedLanguages(): string[];
   loadLanguage(language: string | ShikiLanguageInput): Promise<void>;
+}
+
+/** The further Shiki operations the direct token path uses when a highlighter has them. They stay out
+ *  of the public {@link ShikiHighlighter}, which an application can implement. @internal */
+export interface ShikiTokenHighlighter extends ShikiHighlighter {
+  codeToTokens?(code: string, options: Record<string, unknown>): ShikiTokensResult;
+  getLanguage?(name: string): ShikiGrammar;
+}
+
+const nativeCodeToHtml = new WeakMap<ShikiHighlighter, ShikiHighlighter['codeToHtml']>();
+
+/** Records a highlighter's constructed `codeToHtml` reference so callers can detect when a
+ *  wrapper replaced `codeToHtml` and honor that override. @internal */
+export function recordNativeShikiCodeToHtml(hl: ShikiHighlighter): void {
+  nativeCodeToHtml.set(hl, hl.codeToHtml);
+}
+
+/** True when `hl` exposes Shiki's public `codeToTokens` API and its `codeToHtml` method has not
+ *  been replaced since construction. @internal */
+export function supportsDirectShikiTokens(
+  hl: ShikiTokenHighlighter,
+): hl is ShikiTokenHighlighter & Required<Pick<ShikiTokenHighlighter, 'codeToTokens'>> {
+  if (typeof hl.codeToTokens !== 'function') return false;
+  const expected = nativeCodeToHtml.get(hl);
+  return expected === undefined || hl.codeToHtml === expected;
 }
 
 /**
@@ -425,6 +489,7 @@ export function loadShikiHighlighterCore(
             );
           }
           coreLangAliases.set(core, langAlias);
+          recordNativeShikiCodeToHtml(core);
           return core;
         }
       )

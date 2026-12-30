@@ -104,6 +104,24 @@ describe('highlighting time limits', () => {
     expect(lines[80]!.querySelectorAll('.line-source > span').length).to.be.greaterThan(1);
   });
 
+  it('enforces the per-line limit on a pathological first line even on first use', async function () {
+    this.timeout(30_000);
+    for (const trailing of ['', `\n${'filler\n'.repeat(80)}word`]) {
+      let scans = 0;
+      const highlighter = await slowHighlighter((line) => {
+        if (line.startsWith('slow')) {
+          scans += 1;
+          busy(20);
+        }
+      }, () => {});
+      const code = `slow${' word'.repeat(60)}${trailing}`;
+      const lines = codeBlockLines(highlighter, code);
+      // Without a limit, 60 words x 2 tokens x 2+ scans takes >240 scans; the 500 ms limit caps it well below 100.
+      expect(scans, `trailing=${trailing.length}`).to.be.lessThan(100);
+      expect(lines[0]!.querySelectorAll('.line-source > span').length).to.be.lessThan(60);
+    }
+  });
+
   it('does not repeat a failure that has nothing to do with the limits', () => {
     let calls = 0;
     const failing: ShikiHighlighter = {

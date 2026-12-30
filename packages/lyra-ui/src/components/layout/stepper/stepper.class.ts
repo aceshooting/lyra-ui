@@ -38,7 +38,8 @@ import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styl
 import { styles } from './stepper.styles.js';
 import { getPlainListFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { collectComposedFocusTargets, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { setCustomState } from '../../../internal/custom-states.js';

@@ -6,9 +6,9 @@ import { HostGroupRole, slottedActionLabel } from '../../../internal/slotted-act
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  nearestExternalFocusTarget,
   repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
+import { nearestExternalFocusTarget } from '../../../internal/focus-traversal.js';
 import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { SEMANTIC_VARIANT_VALUES } from '../../../internal/semantic-variant.js';
 import { LyraElement } from '../../../internal/lyra-element.js';

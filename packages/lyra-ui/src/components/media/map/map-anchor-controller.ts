@@ -18,8 +18,13 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import { deferredPlaceSession as place, type DeferredPlacementSession } from '../../../internal/anchored-overlay-runtime.js';
 import { getInheritedPropertyDescriptor } from '../../../internal/data-descriptors.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { applyComposedFocusRepair, captureComposedFocusRepair, focusFirstAvailable,
-  collectFocusableElements, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
+import {
+  applyComposedFocusRepair,
+  captureComposedFocusRepair,
+  focusFirstAvailable,
+  type ComposedFocusRepairSnapshot,
+} from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { composedContains } from '../../../internal/composed-tree.js';

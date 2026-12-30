@@ -926,12 +926,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   override connectedCallback(): void {
     super.connectedCallback();
     this.#geometry.connectObserver(() => this.scheduleLayoutSync());
+    this.#navigation.connect();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.resize.cancel();
     this.#geometry.disconnectObserver();
+    this.#navigation.disconnect();
     this.#lifecycle.cancelLayoutFrame();
   }
 

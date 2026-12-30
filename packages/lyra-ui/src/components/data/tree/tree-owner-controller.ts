@@ -37,8 +37,8 @@ export interface TreeItemOwnerContext {
   readonly childRows?: (item: HTMLElement) => HTMLElement[];
   /** Present with `childRows`: acts for a row of the data that is not in the document. */
   readonly rowHost?: TreeRowHost;
-  /** Asks the owning tree to push context to child rows this item just rendered or revealed. */
-  readonly syncOwner?: (closedBy?: HTMLElement) => void;
+  /** Reports a change to the owner. Toggling a slot leaves its authored children in place. */
+  readonly syncOwner?: (closedBy?: HTMLElement, slotOnly?: boolean) => void;
   /** Reports local item focus when shadow retargeting prevents the tree from receiving focusin. */
   readonly focusOwner?: (item: HTMLElement) => void;
 }

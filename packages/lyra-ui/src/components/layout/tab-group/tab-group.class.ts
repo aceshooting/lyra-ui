@@ -25,9 +25,9 @@ import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectFocusableElements,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import type { LyraTab } from './tab.class.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';

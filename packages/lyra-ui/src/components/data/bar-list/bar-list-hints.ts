@@ -4,7 +4,7 @@ import { acquireAriaDescription, type AriaDescriptionLease } from '../../../inte
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { isKeyboardFocusEvent, isKeyboardFocusedElement } from '../../../internal/focus-modality.js';
-import { collectComposedFocusTargets } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { activatePassiveOverlay, type PassiveOverlayHandle } from '../../../internal/passive-overlay.js';
 
 /** Interaction and description ownership for rows with tooltip hints. */

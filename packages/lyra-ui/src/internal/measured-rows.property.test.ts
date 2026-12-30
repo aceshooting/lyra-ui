@@ -73,3 +73,20 @@ it('stops correcting rows whose height changes with every measurement, until the
   rows.window(50, 200, 2);
   expect(corrections([90, 40]), 'another view').to.be.within(3, 20);
 });
+
+it('gives each row with a repeated key its own height', () => {
+  const heights = [100, 40, 60, 200, 40];
+  const ids = [7, 1, 7, 7, 2];
+  const rows = new MeasuredRows<number>(String, 40).sync(ids);
+  const mounted = (start: number, end: number): HTMLElement[] =>
+    mountedRows(heights, start, end).map((row, index) => Object.assign(row, { dataset: { id: String(ids[start + index]) } }));
+  rows.window(0, 1000, 0);
+  rows.measure(mounted(0, 5), 'id');
+  expect(heights.map((_, index) => rows.offsetOf(index + 1) - rows.offsetOf(index))).to.deep.equal(heights);
+  // Only the later ones are mounted.
+  heights[3] = 220;
+  rows.window(250, 100, 0);
+  rows.measure(mounted(3, 5), 'id');
+  expect(rows.offsetOf(4) - rows.offsetOf(3)).to.equal(220);
+  expect(rows.offsetOf(1)).to.equal(100);
+});

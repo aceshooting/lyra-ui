@@ -220,6 +220,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   get dataSource(): CsvViewerSource | undefined { return this._dataSource; }
   set dataSource(value: CsvViewerSource | undefined) {
     const previous = this._dataSource;
+    if (value === undefined && previous === undefined) return;
     this._dataSource = value;
     this.provider?.refresh();
     this.transport?.cancel();
@@ -267,7 +268,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   @property({ converter: declaredDefaultConverter('') }) name = '';
   private _withoutHeaderRow = false;
   /** Renders the first parsed row as an ordinary data row instead of the persistent header.
-   * In source mode, hides the separate labels and clears search/navigation coordinates.
+   * In source mode, hides the separate labels and clears the search.
    * @default false
    */
   @property({ type: Boolean, attribute: 'without-header-row', noAccessor: true })
@@ -276,7 +277,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     const previous = this._withoutHeaderRow;
     if (value === previous) return;
     this._withoutHeaderRow = value;
-    if (this.provider?.enabled) this.provider.clearSearch();
+    if (this.provider?.enabled) this.provider.clearSearch(true);
     else if (typeof this.table?.activeRowKey === 'number') {
       // The active body row keeps its raw row: hiding the header shifts it down one, showing it
       // shifts it up one, and the first row becomes the header itself.
@@ -509,14 +510,15 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     const loadedState = this.fetchState;
     if (loadedState.kind !== 'loaded') return Promise.resolve(false);
     const { rows } = loadedState;
-    const columnCount = this.ensureVirtualListCache(rows, !this.withoutHeaderRow).count;
+    const header = !this.withoutHeaderRow;
+    const columnCount = this.ensureVirtualListCache(rows, header).count;
     if (rawRow < 1 || rawRow > rows.length || col < 0 || col >= columnCount) return Promise.resolve(false);
     return jumpTabularCell({
       host: this,
       table: this.table,
       jump: this.jump,
-      isStateCurrent: () => this.fetchState === loadedState && wanted(),
-      bodyIndex: rawRow - 1 - headerOffset(!this.withoutHeaderRow),
+      isStateCurrent: () => this.fetchState === loadedState && header !== this.withoutHeaderRow && wanted(),
+      bodyIndex: rawRow - 1 - headerOffset(header),
       col,
       columnScope: loadedState,
       scrollerSelector: '[part="sheet"]',
@@ -528,6 +530,8 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   private async scrollColumnIntoView(col: number): Promise<void> {
     await this.table.scrollColumnIntoView(this.renderRoot, tag('virtual-list'), col);
   }
+
+  protected override anchorSource(): unknown { return this.dataSource ?? this.input.identity ?? this.src; }
 
   protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     const generation = this.anchorGeneration;

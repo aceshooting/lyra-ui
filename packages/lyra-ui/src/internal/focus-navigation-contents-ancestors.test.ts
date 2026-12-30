@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { firstComposedFocusTarget, isComposedSubtreeAvailable } from './focus-navigation.js';
+import { isComposedSubtreeAvailable } from './focus-navigation.js';
+import { firstComposedFocusTarget } from './focus-traversal.js';
 
 describe('availability of elements without a box of their own', () => {
   it('follows nested display: contents ancestors to the first rendered box', async () => {

@@ -286,9 +286,31 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   private onFocusIn(): void {
     if (this.focusRepairRequested || !this.shadowRoot!.activeElement) return;
     this.focusRepairRequested = true;
-    this.importFocusRepair().then(({ repairControlFocusOnUpdate }) => {
+    this.focusBeforeRepair = null;
+    this.importFocusRepair().then(({ repairControlFocusOnUpdate, repairUnavailableControlFocus }) => {
       repairControlFocusOnUpdate(this, undefined, { nearest: true });
-    }, () => { this.focusRepairRequested = false; });
+      const lost = this.focusBeforeRepair;
+      this.focusBeforeRepair = undefined;
+      if (!lost || !this.isConnected) return;
+      const rows = this.rowControls();
+      repairUnavailableControlFocus(lost.control, [...rows.slice(lost.index), ...rows.slice(0, lost.index).reverse()], { hidden: true, preventScroll: true });
+    }, () => {
+      this.focusRepairRequested = false;
+      this.focusBeforeRepair = undefined;
+    });
+  }
+
+  private rowControls(): HTMLElement[] {
+    return [...this.shadowRoot!.querySelectorAll<HTMLElement>('[part="toggle"], [part="link"], [part="hint-trigger"]')];
+  }
+
+  /** While the focus repair loads: the control that had the focus before the last render, and its place. */
+  private focusBeforeRepair?: { readonly control: HTMLElement; readonly index: number } | null | undefined;
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const control = this.focusBeforeRepair !== undefined && this.shadowRoot?.activeElement;
+    if (control) this.focusBeforeRepair = { control: control as HTMLElement, index: this.rowControls().indexOf(control as HTMLElement) };
   }
 
   private activateRow(key: string): void {
@@ -329,6 +351,12 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   private inputLimitMessage(): string {
     return publicCollectionTruncation(this, 'items') ? this.localize('chartInputLimit') : '';
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    // A list rendered by a server can have the focus already.
+    this.onFocusIn();
   }
 
   protected override updated(changed: PropertyValues): void {

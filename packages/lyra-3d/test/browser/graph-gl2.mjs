@@ -196,7 +196,8 @@ export const graphGl2Cases = {
       const found = engine.pick(clientX, y);
       send('pointerup', clientX);
       if (double) send('dblclick', clientX);
-      const seen = [found, ...picks];
+      // The comparison must preserve the touched pixel as well as neighboring rows.
+      const seen = [found, ...picks, engine.pick(clientX, y), engine.pick(other.x, other.y)];
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return seen;
     };
@@ -206,7 +207,7 @@ export const graphGl2Cases = {
       await tap(middle, nodes(right, left, [0, 300, 0])), // The same edge has another number.
       await tap(middle, nodes(right, left, [0, 300, 0], [0, 0, 0])), // A node has come over it, and the found edge counts after it.
     );
-    return { passed: JSON.stringify(results) === JSON.stringify([0, undefined, 1, 1, undefined, [0], [1, 1, 1], [3, 3], [4]]) && record.gl.getError() === 0, results };
+    return { passed: JSON.stringify(results) === JSON.stringify([0, undefined, 1, 1, undefined, [0, 0, 1], [1, 1, 1, 1, 0], [3, 3, 3, 0], [4, 4, 0]]) && record.gl.getError() === 0, results };
   },
   async 'graph-gl2-dash-patterns'() {
     const record = await mount(createGl2), results = [];

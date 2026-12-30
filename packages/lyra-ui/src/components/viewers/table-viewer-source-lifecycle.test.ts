@@ -108,7 +108,7 @@ for (const action of ['search', 'clear'] as const) it(`revokes pending public an
   if (action === 'search') expect(viewer.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.textContent).to.include('999999:2');
 }));
 
-it('clears header search coordinates and pending navigation when CSV hides labels without rereading cells', async () => withScaledScrollWarning(async make => {
+it('clears header search coordinates and keeps a jump when CSV hides labels without rereading cells', async () => withScaledScrollWarning(async make => {
   let cells = 0;
   const source: LyraTabularSource = { revision: 1, rowCount: 1000000, columnCount: 3, columnAt: i => ({ key: String(i), label: 'Header' }), cellAt: (r, c) => { cells++; return `${r}:${c}`; },
     search: async () => ({ hits: [{ row: -1, column: 0 }, { row: 999999, column: 2 }], total: 2, exhaustive: true }) };
@@ -122,7 +122,7 @@ it('clears header search coordinates and pending navigation when CSV hides label
   await viewer.updateComplete; await nextFrame();
   expect(details.at(-1)?.matchCount).to.equal(0);
   expect(cells).to.equal(0);
-  expect(await old).to.equal(false);
+  expect(await old).to.equal(true);
   expect(await viewer.searchNext()).to.equal(false);
   expect(await viewer.search('Header')).to.equal(1);
   expect(details.at(-1)).to.include({ matchCount: 1, matchCountExact: false });

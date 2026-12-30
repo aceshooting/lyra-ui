@@ -12,7 +12,8 @@ import {
   cancelDeferredFocusReturn,
   type DeferredFocusReturnPass,
 } from '../../../internal/deferred-focus-return.js';
-import { collectFocusableElements, focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
 import {

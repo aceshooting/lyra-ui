@@ -865,7 +865,12 @@ export class TableViewerSourceController implements ReactiveController {
     this.notify();
   }
   /** Called synchronously for assignment, same-source rebind and public unnamed refresh. */
-  refresh(): void { this.bindingIntent++; this.hooks.cancelAnchor(); this.authority.refresh(); }
+  refresh(): void {
+    this.bindingIntent++;
+    // A jump asked before the first source waits for it.
+    if (this.bound !== undefined) this.hooks.cancelAnchor();
+    this.authority.refresh();
+  }
   hostConnected(): void { this.dirty = true; this.notify(); }
   hostDisconnected(): void { this.dirty = true; }
   adopted(): void { this.hooks.cancelAnchor(); this.authority.adopted(); }
@@ -880,11 +885,12 @@ export class TableViewerSourceController implements ReactiveController {
       const revision = source === undefined ? undefined : sourceRevision(source.revision);
       if (source === this.bound && revision === this.revision && locale === this.locale && limit === this.limit && !this.dirty) return;
       if (source !== this.hooks.source() || intent !== this.bindingIntent) return;
-      if (source === this.bound && (revision !== this.revision || locale !== this.locale || limit !== this.limit)) this.hooks.cancelAnchor();
+      if (source === this.bound && revision !== this.revision) this.hooks.cancelAnchor();
       this.authority.setSource(source, revision);
       if (source !== this.hooks.source() || intent !== this.bindingIntent) return;
       if (source === this.bound && revision === this.revision && (locale !== this.locale || limit !== this.limit)) this.authority.refresh();
       const epoch = this.epoch;
+      const openSheet = source === this.bound && revision === this.revision ? this.sheet?.key : undefined;
       this.bound = source; this.revision = revision; this.locale = locale; this.limit = limit;
       this.dirty = false; this.failure = undefined; this.firstRow = 0; this.revealWindow = undefined; this.activeRow = '';
       if (this.searchState.dirty) this.searchState.clear();
@@ -915,7 +921,7 @@ export class TableViewerSourceController implements ReactiveController {
       // The tabs bring a panel with its own scrollport, and take it away again.
       if ((sheets.length > 1) !== (this.sheets.length > 1)) this.chrome.forgetColumns(this);
       this.sheets = Object.freeze(sheets);
-      this.selectSheet(0);
+      this.selectSheet(Math.max(0, sheets.findIndex(sheet => sheet.key === openSheet)));
     } catch (error) {
       if (this.hooks.source() !== source) return;
       this.bound = source; this.locale = locale; this.limit = limit; this.dirty = false;
@@ -1208,9 +1214,9 @@ export class TableViewerSourceController implements ReactiveController {
     return this.chrome.revealCell(target) && isCurrent();
   }
 
-  private beginSearchChange(): number | undefined {
+  private beginSearchChange(keepJump = false): number | undefined {
     const intent = ++this.searchIntent;
-    this.hooks.yieldAnchor();
+    if (!keepJump) this.hooks.yieldAnchor();
     // Abort callbacks can synchronously start a newer search or clear operation.
     for (const channel of ['search', 'reveal'] as const) {
       if (intent !== this.searchIntent) return undefined;
@@ -1276,8 +1282,9 @@ export class TableViewerSourceController implements ReactiveController {
     const hit = this.searchState.matches[this.searchState.activeIndex]!;
     return this.hooks.claimForSearch() && this.reveal(hit.sheetIndex, hit.row, hit.col);
   }
-  clearSearch(): void {
-    if (this.beginSearchChange() === undefined) return;
+  /** With `keepJump`, a running anchor jump tries again in the changed table. */
+  clearSearch(keepJump = false): void {
+    if (this.beginSearchChange(keepJump) === undefined) return;
     this.activeRow = ''; this.searchState.clear(); this.notify();
   }
 }

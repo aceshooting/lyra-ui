@@ -3,7 +3,7 @@ import { pageOverflow } from '../../test/scroll-lock-state.js';
 import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { acquireAnnouncementSink } from './announcer.js';
 import { deepActiveElementIn as deepActiveElement } from './active-element.js';
-import { collectFocusableElements } from './focus-navigation.js';
+import { collectFocusableElements } from './focus-traversal.js';
 import { activateOverlay } from './overlay-manager.js';
 import { collectAutofocusElements } from './overlay-stack.js';
 import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';

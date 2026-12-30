@@ -112,6 +112,16 @@ export class Gl2Picker {
     return true;
   }
 
+  private beginPass(gl: WebGL2RenderingContext): void {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  }
+
   private ensureRendered(
     gl: WebGL2RenderingContext,
     cssWidth: number,
@@ -121,13 +131,7 @@ export class Gl2Picker {
   ): boolean {
     if (!this.ensureTarget(gl, cssWidth, cssHeight, dpr)) return false;
     if (!this.dirty) return true;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.viewport(0, 0, this.width, this.height);
-    gl.disable(gl.BLEND);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.beginPass(gl);
     renderPass(this.width, this.height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.dirty = false;
@@ -153,14 +157,45 @@ export class Gl2Picker {
     renderPass: (pickW: number, pickH: number) => void,
   ): number | null {
     if (!this.ensureRendered(gl, cssWidth, cssHeight, dpr, renderPass)) return null;
+    return this.readRendered(gl, cssX, cssY, cssWidth, cssHeight);
+  }
+
+  /** Read the last pass even if the next frame will need different hit shapes. */
+  readRendered(gl: WebGL2RenderingContext, cssX: number, cssY: number, cssWidth: number, cssHeight: number): number | null {
     const coords = this.pixelCoords(cssX, cssY, cssWidth, cssHeight);
-    if (!coords) return null;
+    if (!coords || !this.fbo || gl.isContextLost()) return null;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fbo);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     this.syncPixel.fill(0);
     gl.readPixels(coords.x, coords.y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.syncPixel);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     return decodeGl2PickPixel(this.syncPixel);
+  }
+
+  /** Compare one pixel with the waiting graph. Restore its RGB id for later lookups anywhere in
+   *  the picture. Depth is cleared on every comparison and before the next full pass. */
+  comparePixel(
+    gl: WebGL2RenderingContext,
+    cssX: number, cssY: number, cssWidth: number, cssHeight: number,
+    before: number | null, renderPass: () => void,
+  ): number | null {
+    const coords = this.pixelCoords(cssX, cssY, cssWidth, cssHeight);
+    if (!coords || !this.fbo || gl.isContextLost()) return null;
+    const id = before === null ? 0 : before + 1;
+    gl.enable(gl.SCISSOR_TEST);
+    try {
+      gl.scissor(coords.x, coords.y, 1, 1);
+      this.beginPass(gl);
+      renderPass();
+      const item = this.readRendered(gl, cssX, cssY, cssWidth, cssHeight);
+      // readRendered unbinds only the read target, leaving this framebuffer bound for drawing.
+      gl.clearColor((id >>> 16) / 255, ((id >>> 8) & 255) / 255, (id & 255) / 255, id ? 1 : 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return item;
+    } finally {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
   }
 
   private supportsAsyncPbo(gl: WebGL2RenderingContext): boolean {

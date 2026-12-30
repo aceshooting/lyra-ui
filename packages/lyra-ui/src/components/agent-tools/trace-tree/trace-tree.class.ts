@@ -14,7 +14,6 @@ import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { shortDurationFormatter } from '../../../internal/duration.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { agentIcon, llmIcon, toolIcon } from '../kind-icons.js';
@@ -1000,11 +999,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (this.activeScrollPending && !this.virtualWindow.revealing) {
       this.activeScrollPending = false;
       const row = this.activeSpanId ? this.renderedRowById(this.activeSpanId) : null;
-      if (row) {
-        const ownerWindow = row.ownerDocument.defaultView;
-        const behavior = ownerWindow ? motionScrollBehavior(this) : 'instant';
-        row.scrollIntoView({ block: 'nearest', behavior });
-      }
+      if (row) this.virtualWindow.scrollTo(row);
     }
     if (this.pendingAnnouncement !== null) {
       const text = this.pendingAnnouncement;

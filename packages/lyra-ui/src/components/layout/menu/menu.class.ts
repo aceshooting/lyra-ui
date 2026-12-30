@@ -33,7 +33,8 @@ import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-mana
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { collectFocusableElements, isComposedFocusAvailable, nearestFirst } from '../../../internal/focus-navigation.js';
+import { isComposedFocusAvailable, nearestFirst } from '../../../internal/focus-navigation.js';
+import { collectFocusableElements } from '../../../internal/focus-traversal.js';
 import { styles } from './menu.styles.js';
 import { MenuDrilldown, RETURNED, rootMenu, type LyraMenuSubmenuLayout } from './menu-drilldown.js';
 import { assignedSubmenu } from './menu-submenu-assignment.js';

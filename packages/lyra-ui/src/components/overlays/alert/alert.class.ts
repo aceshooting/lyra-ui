@@ -6,9 +6,9 @@ import {
   applyComposedFocusRepair,
   captureActiveFocusRepair,
   captureComposedFocusRepair,
-  nearestExternalFocusTarget,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { nearestExternalFocusTarget } from '../../../internal/focus-traversal.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';

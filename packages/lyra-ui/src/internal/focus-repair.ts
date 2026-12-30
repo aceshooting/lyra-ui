@@ -1,9 +1,5 @@
-import {
-  captureComposedFocusRepair,
-  collectComposedFocusTargets,
-  focusFirstAvailable,
-  isComposedFocusAvailable,
-} from './focus-navigation.js';
+import { captureComposedFocusRepair, focusFirstAvailable, isComposedFocusAvailable } from './focus-navigation.js';
+import { collectComposedFocusTargets } from './focus-traversal.js';
 import { activeFocusFromHost } from './active-element.js';
 import { composedContains } from './composed-tree.js';
 

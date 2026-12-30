@@ -12,7 +12,6 @@ import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { motionScrollBehavior } from '../../../internal/motion.js';
 import { requestLayoutPass } from '../../../internal/layout-pass.js';
 import { finiteCount, finiteNumber, finiteRatio, finiteRange } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -649,11 +648,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     if (this.activeScrollPending && !this.virtualWindow.revealing) {
       this.activeScrollPending = false;
       const bar = this.activeSpanId ? this.renderedBarById(this.activeSpanId) : null;
-      if (bar && !bar.hidden) {
-        const ownerWindow = bar.ownerDocument.defaultView;
-        const behavior = ownerWindow ? motionScrollBehavior(this) : 'instant';
-        bar.scrollIntoView({ block: 'nearest', behavior });
-      }
+      if (bar && !bar.hidden) this.virtualWindow.scrollTo(bar);
     }
     if (this.limitAnnouncementInitialized && this.sortedCacheTruncated && !this.previouslyTruncated) {
       this.announcements.announcePolite(this.projectionLimitText());

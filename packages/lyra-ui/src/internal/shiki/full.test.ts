@@ -7,6 +7,7 @@ import {
   setShikiCoreEngine,
   type ShikiHighlighter,
   type ShikiLanguageInput,
+  type ShikiTokenHighlighter,
 } from './core.js';
 
 it('loads a normalized bundled language without a custom language map', async () => {
@@ -105,6 +106,26 @@ describe('regex engine of the full highlighter', () => {
     expect(disposed, 'a highlighter in use stays').to.equal(1);
     expect(hl.getLoadedLanguages()).to.deep.equal(['verse', 'agda']);
     expect(['verse', 'agda', 'bash'].map((lang) => hl.codeToHtml('', { lang }))).to.deep.equal(['own', 'own', 'shared']);
+  });
+
+  it('delegates codeToTokens and getLanguage for default-engine languages when supported', async () => {
+    let index = 0;
+    const withTokens = (name: string): ShikiTokenHighlighter => ({
+      codeToHtml: () => name,
+      codeToTokens: () => ({ tokens: [[{ content: name, offset: 0 }]] }),
+      getLanguage: () => ({
+        tokenizeLine: () => ({ tokens: [{ startIndex: 0, endIndex: name.length, scopes: [name] }], ruleStack: null }),
+      }),
+      getLoadedLanguages: () => [],
+      loadLanguage: async () => undefined,
+    });
+    __setShikiModuleLoaderForTesting(async () => ({
+      createHighlighter: async () => (++index === 1 ? withTokens('shared') : withTokens('own')),
+    }));
+    const hl: ShikiTokenHighlighter = (await loadShikiHighlighter())!;
+    expect(await loadShikiLanguage(hl, 'verse')).to.equal(true);
+    expect(['verse', 'bash'].map((lang) => hl.codeToTokens!('', { lang }).tokens[0]![0]!.content)).to.deep.equal(['own', 'shared']);
+    expect(['verse', 'bash'].map((lang) => hl.getLanguage!(lang).tokenizeLine('x', null).tokens[0]!.scopes[0])).to.deep.equal(['own', 'shared']);
   });
 
   it("runs every language with the application's own engine", async () => {

@@ -5,6 +5,8 @@ import { isHtmlElement, isSvgElement } from './dom-guards.js';
 import { nearestFirst, repairUnavailableControlFocus } from './focus-navigation.js';
 import { firstChildOf } from './safe-dom-read.js';
 
+export { repairUnavailableControlFocus };
+
 type FocusFallback = HTMLElement | null | undefined;
 
 export interface ControlFocusRepairOptions {

@@ -32985,9 +32985,10 @@ math, and any row element can be recycled or removed on the next update.
 **Events:** `lr-load-more` (no detail — fired once per approach to the bottom of the list while
 `has-more` is true and `loading` is false; does not refire on every scroll tick while still near the
 bottom. Moving away from the bottom, appending a page or replacing keyed rows with others
-re-arms the event; new content under the same keys does not. An indexed source is compared by its length and
-last key only, so change one of them when its rows are replaced. A short page that leaves
-the end in view can therefore trigger the next request), `lr-visible-range-change` (`detail: LyraVirtualListRange`, the
+re-arms the event; new content under the same keys does not. An indexed source is compared by its
+length, its last key and the keys of the rows that were drawn, where a numeric key equal to the old
+index counts as a row that is still loading, so another key there alone does not re-arm the event. A
+short page that leaves the end in view can therefore trigger the next request), `lr-visible-range-change` (`detail: LyraVirtualListRange`, the
 current visible, non-overscanned item index range — fired only when it actually changes; it was
 spelled `lr-visible-range-changed` before 10.0.0, the only past-tense `-changed` spelling among 58
 `-change`-family events, so a convention-driven `lr-${x}-change` listener silently missed it),
@@ -60807,15 +60808,16 @@ Input properties and legacy limits:
   logical source, described below; `DatasetViewerSource = LyraTabularSource`.
 
 Limits truncate finite fractions and clamp to their effective ranges; non-finite inputs use the
-stated defaults. Set limits before assigning `table`. In-memory input bypasses fetching and
-PapaParse, takes precedence over `src` even when empty, and setting it to `undefined` restores
-the configured URL source. Admission reads own data properties, rejecting accessors in those
-fields without invoking them, and accepts only string, number, boolean, `null` or `undefined`
-cells. The table, rows and records are frozen snapshots. Reassigning the accepted caller object or
-getter snapshot is a no-op while effective limits are unchanged; replace the outer table after
-caller mutation. Limit changes revalidate the current snapshot. Byte admission counts the UTF-8
-text of cells and field names; the independent 1,000,000-cell budget includes the header.
-Malformed or over-limit input displays a localized error and emits `lr-render-error`.
+stated defaults. The limits and `table` can be set in any order. In-memory input bypasses fetching
+and PapaParse, takes precedence over `src` even when empty, and setting it to `undefined` restores
+the configured URL source. Admission reads own data properties, rejecting accessors in those fields
+without invoking them, and accepts only string, number, boolean, `null` or `undefined` cells. The
+table, rows and records are frozen snapshots. Reassigning the accepted caller object or getter
+snapshot is a no-op while effective limits are unchanged; replace the outer table after caller
+mutation. Limit changes revalidate the current snapshot. Refused input is not copied: it is judged
+again as it is when the limits change. Byte admission counts the UTF-8 text of cells and field
+names; the independent 1,000,000-cell budget includes the header. Malformed or over-limit input
+displays a localized error and emits `lr-render-error`.
 
 Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
 request. This also holds when a row or column limit refused the document. The source is requested
@@ -61400,7 +61402,7 @@ Tokens:
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-Replacing a workbook or switching data sources opens the first sheet. Writing `src` while `workbook` or `dataSource` supersedes it neither reloads nor changes the open sheet. A cell range without a sheet name uses the active sheet. A sheet with a blank name is labelled by its position on its tab and by the localized viewer name on its table.
+Replacing a workbook or switching data sources opens the first sheet. A changed language or limit keeps the open sheet. Writing `src` while `workbook` or `dataSource` supersedes it neither reloads nor changes the open sheet. A cell range without a sheet name uses the active sheet. A sheet with a blank name is labelled by its position on its tab and by the localized viewer name on its table.
 
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.
 
@@ -61451,15 +61453,16 @@ Input properties and legacy limits:
   logical source, described below; `SpreadsheetViewerSource = LyraWorkbookSource`.
 
 Limits truncate finite fractions and clamp to their effective ranges; non-finite inputs use the
-stated defaults. Set limits before assigning `workbook`. In-memory input bypasses fetching and
-SheetJS, takes precedence over `src` even when empty, and setting it to `undefined` restores the
-configured URL source. Admission reads own data properties and rejects accessors in those fields
-without invoking them. The workbook, sheet records and row arrays are frozen snapshots.
+stated defaults. The limits and `workbook` can be set in any order. In-memory input bypasses
+fetching and SheetJS, takes precedence over `src` even when empty, and setting it to `undefined`
+restores the configured URL source. Admission reads own data properties and rejects accessors in
+those fields without invoking them. The workbook, sheet records and row arrays are frozen snapshots.
 Reassigning the accepted caller object or getter snapshot is a no-op while effective limits are
 unchanged; replace the outer workbook after caller mutation. Limit changes revalidate the current
-snapshot. Byte admission counts UTF-8 cell text and sheet names, with nullish cells contributing
-empty text. Workbooks remain bounded to 256 sheets and 1,000,000 aggregate cells, counting headers.
-Malformed or over-limit input displays a localized error and emits `lr-render-error`.
+snapshot. Refused input is not copied: it is judged again as it is when the limits change. Byte
+admission counts UTF-8 cell text and sheet names, with nullish cells contributing empty text.
+Workbooks remain bounded to 256 sheets and 1,000,000 aggregate cells, counting headers. Malformed or
+over-limit input displays a localized error and emits `lr-render-error`.
 
 Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
 request. This also holds when a row or column limit refused the document. The source is requested
@@ -61690,15 +61693,16 @@ Input properties and legacy limits:
   logical source, described below; `CsvViewerSource = LyraTabularSource`.
 
 Limits truncate finite fractions and clamp to their effective ranges; non-finite inputs use the
-stated defaults. Set limits before assigning `rows`. In-memory input bypasses fetching and
-PapaParse, takes precedence over `src` even when empty, and setting it to `undefined` restores
-the configured URL source. Admission reads own data properties and rejects accessors in those
-fields without invoking them; cells may be strings, numbers, booleans, `null` or `undefined`.
-The outer grid and rows are frozen snapshots. Reassigning the accepted caller array or getter
-snapshot is a no-op while effective limits are unchanged; replace the outer array after caller
-mutation. Limit changes revalidate the current snapshot. Byte admission counts UTF-8 cell text,
-with nullish cells contributing empty text; the independent 1,000,000-cell ceiling includes the
-first row. Malformed or over-limit input displays a localized error and emits `lr-render-error`.
+stated defaults. The limits and `rows` can be set in any order. In-memory input bypasses fetching
+and PapaParse, takes precedence over `src` even when empty, and setting it to `undefined` restores
+the configured URL source. Admission reads own data properties and rejects accessors in those fields
+without invoking them; cells may be strings, numbers, booleans, `null` or `undefined`. The outer
+grid and rows are frozen snapshots. Reassigning the accepted caller array or getter snapshot is a
+no-op while effective limits are unchanged; replace the outer array after caller mutation. Limit
+changes revalidate the current snapshot. Refused input is not copied: it is judged again as it is
+when the limits change. Byte admission counts UTF-8 cell text, with nullish cells contributing empty
+text; the independent 1,000,000-cell ceiling includes the first row. Malformed or over-limit input
+displays a localized error and emits `lr-render-error`.
 
 Changing a limit while a `src` document is loaded applies it to the bytes already read, without a new
 request. This also holds when a row or column limit refused the document. The source is requested

@@ -6,7 +6,7 @@ import { ownRegistry } from '../../../internal/definition-registry.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { isRovingTargetAvailable, isRovingTargetEnabled } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, isRovingTargetEnabled, isRovingTargetFocusable } from '../../../internal/list-navigation.js';
 import { FirstStopCheck } from '../../../internal/first-stop-check.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import {
@@ -468,9 +468,29 @@ export class TableNavigation<T> {
   /** The row that holds the tab stop for the preferred row `instead` of which it was chosen. */
   #shownRow: { readonly instead: string; readonly key: string } | null = null;
   #checkedStops = '';
+  /** CSS can hide a tab stop at any time, and no event tells it. The key that would look for the stop does. */
+  readonly #onTab = (event: KeyboardEvent): void => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (isRovingTargetFocusable(this.host)) this.#leaveHiddenStops();
+  };
+  #tabDocument?: Document | undefined;
+
+  connect(): void {
+    this.disconnect();
+    this.#tabDocument = this.host.ownerDocument;
+    this.#tabDocument.addEventListener('keydown', this.#onTab, true);
+  }
+
+  disconnect(): void {
+    this.#tabDocument?.removeEventListener('keydown', this.#onTab, true);
+    this.#tabDocument = undefined;
+  }
+
   /** The render chooses both tab stops without reading styles; a stop on a hidden header or row
    *  moves to the nearest one that is shown. */
-  readonly #firstStops = new FirstStopCheck(() => {
+  readonly #firstStops = new FirstStopCheck(() => this.#leaveHiddenStops());
+
+  #leaveHiddenStops(): boolean {
     const { host } = this;
     if (!host.isConnected) return false;
     const header = this.#stop<HTMLTableCellElement>(HEADER_CELL_SELECTOR);
@@ -490,7 +510,7 @@ export class TableNavigation<T> {
       }
     }
     return true;
-  });
+  }
 
   #stop<E extends HTMLElement>(selector: string): E | null {
     return this.host.renderRoot.querySelector<E>(`${selector}[tabindex="0"]`);

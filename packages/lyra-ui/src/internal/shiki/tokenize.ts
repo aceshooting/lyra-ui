@@ -2,7 +2,11 @@ import { splitLines } from '../text-lines.js';
 import {
   SHIKI_SOURCE_MAX_CODE_UNITS,
   SHIKI_THEMES,
+  supportsDirectShikiTokens,
+  type ShikiGrammar,
+  type ShikiGrammarToken,
   type ShikiHighlighter,
+  type ShikiThemedToken,
   type ShikiTransformer,
 } from './core.js';
 
@@ -14,19 +18,27 @@ const SOURCE_LIMIT = 1000;
 const COMPILE_STEP = 100;
 /**
  * The first use of a grammar compiles it, which can take longer than the limits and would leave that
- * code plain, so this much source runs without them.
+ * code plain, so this much source runs without them on the HTML fallback path.
  */
 const UNLIMITED_CODE_UNITS = 500;
 const preparedLanguages = new WeakMap<ShikiHighlighter, Set<string>>();
 
-type LimitedHighlight = (tokenizeTimeLimit: unknown, withScopes: boolean) => string;
+interface LimitedStepState {
+  readonly tokenizeTimeLimit: unknown;
+  readonly compiled: () => boolean;
+  readonly remainingMs: () => number;
+}
 
-/** One run within both limits. `markup` is undefined when Shiki threw after a limit had passed. */
-function limitedRun(highlight: LimitedHighlight, withScopes: boolean): { markup: string | undefined; compiled: boolean } {
+type LimitedTask<T> = (state: LimitedStepState, withScopes: boolean) => T;
+
+/** One run within both limits. `value` is undefined when Shiki threw after a limit had passed. */
+function limitedRun<T>(task: LimitedTask<T>, withScopes: boolean): { value: T | undefined; compiled: boolean } {
   const start = Date.now();
   let last = start;
   let longestStep = 0;
-  const limit = {
+  const compiled = (): boolean => last - start > LINE_LIMIT && longestStep >= COMPILE_STEP;
+  const remainingMs = (): number => SOURCE_LIMIT - (Date.now() - start);
+  const tokenizeTimeLimit = {
     // Shiki compares the limit with the time of the current line before every step.
     valueOf(): number {
       const now = Date.now();
@@ -35,13 +47,13 @@ function limitedRun(highlight: LimitedHighlight, withScopes: boolean): { markup:
       return now - start < SOURCE_LIMIT ? LINE_LIMIT : -1;
     },
   };
-  let markup: string | undefined;
+  let value: T | undefined;
   try {
-    markup = highlight(limit, withScopes);
+    value = task({ tokenizeTimeLimit, compiled, remainingMs }, withScopes);
   } catch (error) {
     if (last - start <= LINE_LIMIT) throw error;
   }
-  return { markup, compiled: last - start > LINE_LIMIT && longestStep >= COMPILE_STEP };
+  return { value, compiled: compiled() };
 }
 
 /**
@@ -49,11 +61,85 @@ function limitedRun(highlight: LimitedHighlight, withScopes: boolean): { markup:
  * up; the code is then highlighted once more, with that work done. With scope names Shiki scans every
  * line twice and throws when a limit ends only the first scan early, so the last run goes without them.
  */
-function highlightWithinLimits(highlight: LimitedHighlight, withScopes: boolean): string | undefined {
-  let run = limitedRun(highlight, withScopes);
-  if (run.compiled) run = limitedRun(highlight, withScopes);
-  if (run.markup === undefined && withScopes) run = limitedRun(highlight, false);
-  return run.markup;
+function runWithinLimits<T>(task: LimitedTask<T>, withScopes: boolean): T | undefined {
+  let run = limitedRun(task, withScopes);
+  if (run.compiled) run = limitedRun(task, withScopes);
+  if (run.value === undefined && withScopes) run = limitedRun(task, false);
+  return run.value;
+}
+
+/** Structured dual-theme tokenization output plus optional per-line TextMate scope spans. */
+export interface HighlightedCodeTokens {
+  readonly lines: readonly string[];
+  readonly tokens: readonly (readonly ShikiThemedToken[])[];
+  readonly fg: string;
+  readonly bg: string;
+  readonly themeName: string;
+  readonly rootStyle: string | undefined;
+  readonly scopes: readonly (readonly ShikiGrammarToken[] | undefined)[] | undefined;
+}
+
+/**
+ * Highlights `code` as dual-theme structured tokens through Shiki's merged single-scan
+ * `codeToTokens()`, plus at most one `grammar.tokenizeLine()` scope scan when `withScopes` is
+ * requested. Runs directly within both per-line and per-source time limits (retrying once if a
+ * first-time grammar compile exhausted the limit), so a pathological first line never runs
+ * without a limit.
+ */
+export function highlightToTokens(
+  highlighter: ShikiHighlighter,
+  code: string,
+  language: string,
+  withScopes: boolean,
+): HighlightedCodeTokens | null {
+  if (code.length > SHIKI_SOURCE_MAX_CODE_UNITS || !supportsDirectShikiTokens(highlighter)) return null;
+  try {
+    const source = code.includes('\r') ? code.replace(/\r\n?/g, '\n') : code;
+    const lines = source.split('\n');
+    const task: LimitedTask<HighlightedCodeTokens> = ({ tokenizeTimeLimit, compiled, remainingMs }, wantScopes) => {
+      const result = highlighter.codeToTokens(source, {
+        lang: language,
+        themes: SHIKI_THEMES,
+        tokenizeTimeLimit,
+      });
+      let scopes: (readonly ShikiGrammarToken[] | undefined)[] | undefined;
+      if (wantScopes && !compiled() && typeof highlighter.getLanguage === 'function') {
+        let grammar: ShikiGrammar | undefined;
+        try {
+          grammar = highlighter.getLanguage(language);
+        } catch {
+          // Special languages such as `text` or `ansi` have no TextMate grammar and no scopes.
+        }
+        if (grammar && typeof grammar.tokenizeLine === 'function') {
+          scopes = new Array<readonly ShikiGrammarToken[] | undefined>(lines.length);
+          let ruleStack: unknown = null;
+          for (let li = 0; li < lines.length; li += 1) {
+            const line = lines[li]!;
+            // Match Shiki's own empty-line skip so ruleStack stays aligned with codeToTokens().
+            if (line === '') continue;
+            const remaining = remainingMs();
+            if (remaining <= 0) break;
+            const lineResult = grammar.tokenizeLine(line, ruleStack, Math.min(LINE_LIMIT, remaining));
+            if (lineResult.stoppedEarly) break;
+            scopes[li] = lineResult.tokens;
+            ruleStack = lineResult.ruleStack;
+          }
+        }
+      }
+      return {
+        lines,
+        tokens: result.tokens,
+        fg: result.fg ?? '',
+        bg: result.bg ?? '',
+        themeName: result.themeName ?? '',
+        rootStyle: result.rootStyle,
+        scopes,
+      };
+    };
+    return runWithinLimits(task, withScopes) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -72,7 +158,7 @@ export function highlightToHtml(
   if (code.length > SHIKI_SOURCE_MAX_CODE_UNITS) return null;
   try {
     const source = code.replace(/\r\n?/g, '\n');
-    const highlight: LimitedHighlight = (tokenizeTimeLimit, withScopes) => highlighter.codeToHtml(source, {
+    const highlight: LimitedTask<string> = ({ tokenizeTimeLimit }, withScopes) => highlighter.codeToHtml(source, {
       lang: language,
       themes: SHIKI_THEMES,
       tokenizeTimeLimit,
@@ -87,7 +173,9 @@ export function highlightToHtml(
     }
     // Streamed code that grows past the limit has prepared its grammar already.
     if (code.length > UNLIMITED_CODE_UNITS / 2) prepared.add(language);
-    const markup = short ? highlight(0, true) : highlightWithinLimits(highlight, options.includeExplanation !== undefined);
+    const markup = short
+      ? highlight({ tokenizeTimeLimit: 0, compiled: () => false, remainingMs: () => SOURCE_LIMIT }, true)
+      : runWithinLimits(highlight, options.includeExplanation !== undefined);
     return typeof markup === 'string' ? markup : null;
   } catch {
     return null;

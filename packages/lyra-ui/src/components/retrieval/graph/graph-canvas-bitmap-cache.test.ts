@@ -1,5 +1,5 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { nextFrame, twoFrames } from '../../../../test/frames.js';
+import { holdFrames, nextFrame, twoFrames } from '../../../../test/frames.js';
 import { graphWork } from '../../../../test/graph-test-support.js';
 import type { LyraGraph } from './graph.class.js';
 import '../../lr-graph.js';
@@ -413,7 +413,11 @@ describe('graph viewport bitmap cache', () => {
 
 describe('graph gesture bitmap', () => {
   /** Counts what a wheel gesture paints into the bitmap of a graph with 500 nodes, four to a label cell. */
-  async function gestureGraph(nodeLabels: 'always' | 'zoom'): Promise<{ el: LyraGraph; wheel(deltaY: number): Promise<void> }> {
+  async function gestureGraph(nodeLabels: 'always' | 'zoom'): Promise<{
+    el: LyraGraph;
+    wheel(deltaY: number): Promise<void>;
+    dispatchWheel(deltaY: number): void;
+  }> {
     const el = await fixture<LyraGraph>(html`<lr-graph renderer="canvas" layout="preset" width="600" height="400"
       style="width:600px;height:400px"></lr-graph>`);
     el.nodeLabels = nodeLabels;
@@ -422,19 +426,16 @@ describe('graph gesture bitmap', () => {
     await waitUntil(() => el.shadowRoot!.querySelector('[part="canvas"]') && graphWork(el).viewport.canvasCamera.k > 0);
     const canvas = el.shadowRoot!.querySelector('[part="canvas"]')!;
     const { left, top } = canvas.getBoundingClientRect();
-    return {
-      el,
-      wheel: async (deltaY) => {
-        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX: left + 300, clientY: top + 200, bubbles: true, cancelable: true }));
-        await twoFrames();
-      },
+    const dispatchWheel = (deltaY: number): void => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX: left + 300, clientY: top + 200, bubbles: true, cancelable: true }));
     };
+    return { el, dispatchWheel, wheel: async (deltaY) => { dispatchWheel(deltaY); await twoFrames(); } };
   }
 
   /** Every full paint of the scene fills its 500 nodes. */
   async function countingPaints(
     proto: Pick<CanvasRenderingContext2D, 'fill' | 'fillText'>,
-    run: (counts: { nodes: number; labels: number }) => Promise<void>,
+    run: (counts: { nodes: number; labels: number }) => void | Promise<void>,
   ): Promise<void> {
     const { fill, fillText } = proto;
     const counts = { nodes: 0, labels: 0 };
@@ -468,25 +469,28 @@ describe('graph gesture bitmap', () => {
   });
 
   it('zooms across the label threshold without painting the nodes or labels again', async () => {
-    const { el, wheel } = await gestureGraph('zoom');
+    const { el, dispatchWheel } = await gestureGraph('zoom');
     await el.focusNode('n262', { zoom: 0.52 });
     // wait-reason: a camera gesture settles after a rest.
     await aTimeout(400);
-    await countingPaints(OffscreenCanvasRenderingContext2D.prototype, async (counts) => {
-      await wheel(1);
+    await twoFrames();
+    // Run each queued draw in the same task as the wheel burst. A real rest releases the label copy.
+    const step = (deltaY: number): void => {
+      const release = holdFrames();
+      try { dispatchWheel(deltaY); } finally { release(); }
+    };
+    await countingPaints(OffscreenCanvasRenderingContext2D.prototype, (counts) => {
+      step(1);
       const first = { ...counts };
       expect(first.nodes).to.be.greaterThan(0);
       expect(first.labels).to.be.greaterThan(0);
-      // On a busy machine a step can take so long that the gesture settles, which drops the labelled copy.
-      let rests = 0;
       for (const deltaY of [60, -60, 60, -60]) {
-        const start = performance.now();
-        await wheel(deltaY);
-        if (performance.now() - start > 90) rests += 1;
-        expect(graphWork(el).canvasSurface.canvasNodeLabelsVisible()).to.equal(deltaY < 0);
+        step(deltaY);
+        const { canvasSurface } = graphWork(el);
+        expect(canvasSurface.canvasNodeLabelsVisible()).to.equal(deltaY < 0);
+        expect(canvasSurface.canvasScene?.showNodeLabels).to.equal(deltaY < 0);
+        expect(counts).to.deep.equal(first);
       }
-      expect(counts.nodes).to.equal(first.nodes);
-      expect(counts.labels).to.be.at.most(first.labels * (1 + rests));
     });
   });
 

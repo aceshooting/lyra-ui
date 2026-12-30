@@ -19,10 +19,10 @@ import { ManagedToolbarStops, RovingToolbarController, observeStopChanges, stopR
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectComposedFocusTargets,
   isSemanticActionElement,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {

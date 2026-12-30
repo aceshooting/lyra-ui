@@ -134,7 +134,7 @@ export class GraphSpatialController {
     this.hoverFrame = new OwnedFrame(host);
     this.#engineSync = new GraphSpatialEngineSync(host, options, {
       preference: () => this.preference,
-      visible: () => this.visible,
+      visible: () => this.#canDraw,
       setVisible: (value) => { this.visible = value; },
       visibilityReported: () => this.#visibilityReported,
       columns: () => this.columns,
@@ -308,6 +308,8 @@ export class GraphSpatialController {
         this.world = [];
         this.edges = [];
         this.items = [];
+        this.#communityCounts.clear();
+        if (!this.#canDraw) this.#lastKeyActivation = undefined;
         this.#worldById.clear();
         this.#nodeIndexById.clear();
         this.source = undefined;
@@ -341,6 +343,8 @@ export class GraphSpatialController {
       this.edges = projected.edges;
       this.#communityCounts = projected.communityCounts;
       this.items = projected.items;
+      if (!this.#canDraw) this.#lastKeyActivation = undefined;
+      this.paint = undefined;
       this.page = Math.min(this.page, Math.max(0, Math.ceil(this.itemCount / SPATIAL_PAGE_SIZE) - 1));
       this.builtin?.invalidate();
       this.#setHover(undefined);
@@ -473,11 +477,7 @@ export class GraphSpatialController {
             // An IntersectionObserver callback always receives at least one entry.
             this.visible = entries.at(-1)!.isIntersecting;
             this.#visibilityReported = true;
-            this.#engineSync.syncVisibility();
-            if (this.visible) {
-              this.#engineSync.ensureEngine();
-              this.schedule();
-            }
+            this.syncVisibility();
           });
           this.intersection = observer;
           observer.observe(surface);
@@ -715,20 +715,42 @@ export class GraphSpatialController {
     this.schedule();
   }
 
+  get #canDraw(): boolean {
+    return this.visible && !this.host.ownerDocument.hidden;
+  }
+
+  /** An intersecting surface may belong to a background tab with no animation frames. */
+  syncVisibility(): void {
+    if (!this.#canDraw) {
+      if (this.host.ownerDocument.hidden || !this.#notifyCamera) this.frame.cancel();
+      this.#cancelHover();
+      this.#dropReplaced();
+    }
+    this.#engineSync.syncVisibility();
+    if (this.#canDraw) {
+      this.#engineSync.ensureEngine();
+      this.schedule();
+    }
+  }
+
   /** Replaced data is not kept for a picture nobody sees. */
   #dropReplaced(): void {
-    if (this.#drawn && this.#drawn.world !== this.world) this.#drawn = { world: [], edges: [] };
+    if (this.#drawn?.paint && this.#drawn.world !== this.world) {
+      this.builtin?.clearScene();
+      this.#drawn = { world: [], edges: [] };
+    }
     this.#engineSync.dropReplaced();
   }
 
   private schedule(): void {
-    if (!this.visible) this.#dropReplaced();
-    if (!this.host.isConnected || this.host.view === '2d' || this.frame.pending || (!this.visible && !this.#notifyCamera)) {
+    if (!this.#canDraw) this.#dropReplaced();
+    if (!this.host.isConnected || this.host.view === '2d' || this.frame.pending ||
+      this.host.ownerDocument.hidden || (!this.visible && !this.#notifyCamera)) {
       return;
     }
     this.frame.schedule(() => {
       if (!this.host.isConnected || this.host.view === '2d') return;
-      if (this.visible) this.draw();
+      if (this.#canDraw) this.draw();
       else this.#dropReplaced();
       if (this.#notifyCamera) {
         this.#notifyCamera = false;

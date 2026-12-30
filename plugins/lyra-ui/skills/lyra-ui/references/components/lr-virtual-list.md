@@ -312,9 +312,10 @@ math, and any row element can be recycled or removed on the next update.
 **Events:** `lr-load-more` (no detail — fired once per approach to the bottom of the list while
 `has-more` is true and `loading` is false; does not refire on every scroll tick while still near the
 bottom. Moving away from the bottom, appending a page or replacing keyed rows with others
-re-arms the event; new content under the same keys does not. An indexed source is compared by its length and
-last key only, so change one of them when its rows are replaced. A short page that leaves
-the end in view can therefore trigger the next request), `lr-visible-range-change` (`detail: LyraVirtualListRange`, the
+re-arms the event; new content under the same keys does not. An indexed source is compared by its
+length, its last key and the keys of the rows that were drawn, where a numeric key equal to the old
+index counts as a row that is still loading, so another key there alone does not re-arm the event. A
+short page that leaves the end in view can therefore trigger the next request), `lr-visible-range-change` (`detail: LyraVirtualListRange`, the
 current visible, non-overscanned item index range — fired only when it actually changes; it was
 spelled `lr-visible-range-changed` before 10.0.0, the only past-tense `-changed` spelling among 58
 `-change`-family events, so a convention-driven `lr-${x}-change` listener silently missed it),

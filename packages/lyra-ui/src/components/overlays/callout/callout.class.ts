@@ -12,9 +12,9 @@ import { fastPlainAnnouncementText, SlottedAnnouncementController } from '../../
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  nearestExternalFocusTarget,
   repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
+import { nearestExternalFocusTarget } from '../../../internal/focus-traversal.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
   resolveHeadingLevel,

@@ -673,22 +673,21 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     }
   }
 
-  /** Lazily instantiated only for declarative (non-data) items so data-driven rows allocate no
-   *  MutationObserver or upgrade tracking. */
+  /** Only a label with elements needs composed visibility and upgrade tracking. */
   private _labelTextObserver?: AccessibleTextController;
-  /** Lightweight direct-childList observer used while a declarative item relies solely on its
-   *  `label` attribute and nested `<lr-tree-item>` children, avoiding expensive computed-style
-   *  visibility walks over thousands of attribute-only declarative items. */
+  private watchingText = false;
+  /** A direct text label can gain or lose real content through character edits. A folder
+   *  with just its attribute and nested items needs only direct child changes. */
   private readonly lightChildrenObserver = new OwnedMutationObserver(this, () => {
     this.assignChildSlots();
-    if (this.hasDeclarativeContentChild()) this.syncDeclarativeLabelObservation();
+    this.syncDeclarativeLabelObservation();
     this.requestUpdate();
     if (this._loading && this.actualChildItems().length > 0) this.finishLazyLoad(this.lazyGeneration);
   });
 
   /** @internal */
   protected get labelTextObserver(): AccessibleTextController | undefined {
-    return this._labelTextObserver;
+    return this._labelTextObserver ?? (!this.item && this.isConnected ? this.ensureLabelTextObserver() : undefined);
   }
 
   /** Whether this declarative item has any direct non-`<lr-tree-item>` element child or text
@@ -721,23 +720,30 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     ));
   }
 
-  private syncDeclarativeLabelObservation(): void {
+  private syncDeclarativeLabelObservation(): AccessibleTextController | undefined {
     if (this.item || !this.isConnected) {
       this._labelTextObserver?.setEnabled(false);
       this.lightChildrenObserver.clear();
       return;
     }
-    const observer = this.ensureLabelTextObserver();
-    if (this.hasDeclarativeContentChild()) {
+    // nodeLabel reads direct text live, without checking ancestors. There is no element
+    // below this item whose visibility or slot assignment could change that text.
+    const textOnly = !this.firstElementChild && !this.hasAttribute('aria-labelledby');
+    if (!textOnly && this.hasDeclarativeContentChild()) {
       this.assignChildSlots();
       this.lightChildrenObserver.clear();
+      const observer = this.ensureLabelTextObserver();
       observer.setEnabled(true);
-    } else {
-      observer.setEnabled(false);
-      if (!this.lightChildrenObserver.active) {
-        this.lightChildrenObserver.observe(this, { childList: true });
-      }
+      return observer;
     }
+    this._labelTextObserver?.setEnabled(false);
+    if (!this.lightChildrenObserver.active || this.watchingText !== textOnly) {
+      this.watchingText = textOnly;
+      this.lightChildrenObserver.observe(this, textOnly
+        ? { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['slot', 'aria-labelledby'] }
+        : { childList: true });
+    }
+    return undefined;
   }
 
   private handleLabelSlotChange = (event: Event): void => {
@@ -748,8 +754,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       // The event of the first render reports what that render already read and observes.
       if (sameNodes((target as HTMLSlotElement).assignedNodes({ flatten: true }), this.labelNodes)) return;
     } else if (!changesForwardedSlot(event, this.labelForwardingSlots())) return;
-    this.syncDeclarativeLabelObservation();
-    if (this.hasDeclarativeContentChild()) this.ensureLabelTextObserver().bind();
+    this.syncDeclarativeLabelObservation()?.bind();
     this.requestUpdate();
   };
 
@@ -871,16 +876,14 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (!this.item) {
       // A server parent cannot reach its nested items, so each one takes its slot itself.
       if (typeof Node === 'undefined' && isServerChildOf(this, tag('tree-item'))) this.setAttribute('slot', CHILDREN_SLOT);
-      const observer = this.ensureLabelTextObserver();
-      if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every(key =>
-        key === 'selected' || key === 'expanded' || key === 'disabled' || key === '_loading' || key === '_collapsing',
-      )) observer.preserveBindingForNextUpdate();
       // Runs before render so a nested child is never briefly painted inside [part="label"].
       // Doing this during connection can recursively flush descendant connection reactions.
       this.assignChildSlots();
-      this.syncDeclarativeLabelObservation();
+      const observer = this.syncDeclarativeLabelObservation();
       // Nothing between here and the end of the first render changes what was just bound.
-      if (!this.hasUpdated) observer.preserveBindingForNextUpdate();
+      if (observer && (!this.hasUpdated || (changed.size > 0 && [...changed.keys()].every(key =>
+        key === 'selected' || key === 'expanded' || key === 'disabled' || key === '_loading' || key === '_collapsing',
+      )))) observer.preserveBindingForNextUpdate();
       if (this.hasUpdated) this.sampleLightDomState();
       else this.seedFirstRenderState(() => this.sampleLightDomState());
     } else {
@@ -958,7 +961,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     // Expanding (by any route, including a direct `expanded` write) or a refreshed `item` renders
     // new child rows that start without hierarchy context. The owning tree supplies it.
     const { childRows, syncOwner } = this.ownerContext;
-    if (!childRows && (changed.has('expanded') || changed.has('item'))) syncOwner?.(changed.has('expanded') && !this.expanded ? this : undefined);
+    if (!childRows && (changed.has('expanded') || changed.has('item'))) {
+      syncOwner?.(changed.has('expanded') && !this.expanded ? this : undefined, !this.item && !changed.has('item'));
+    }
   }
 
   private syncDataExpansion(changed: PropertyValues): void {

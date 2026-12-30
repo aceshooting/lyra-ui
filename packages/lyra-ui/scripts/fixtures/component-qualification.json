@@ -647,7 +647,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/action-bar/action-bar.class.ts",
-              "line": 372,
+              "line": 371,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6335,7 +6335,7 @@
           "evidence": [
             {
               "file": "src/components/data/bar-list/bar-list.class.ts",
-              "line": 351,
+              "line": 379,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -14545,6 +14545,7 @@
           "src/components/conversation/code-block/code-block-core-fine-grained-shiki.test.ts",
           "src/components/conversation/code-block/code-block-core.test.ts",
           "src/components/conversation/code-block/code-block-coverage-grammar.test.ts",
+          "src/components/conversation/code-block/code-block-fast-highlight.test.ts",
           "src/components/conversation/code-block/code-block-frame-tokens.test.ts",
           "src/components/conversation/code-block/code-block-line-anchor.test.ts",
           "src/components/conversation/code-block/code-block-line-state.test.ts",
@@ -14771,6 +14772,7 @@
           "src/components/conversation/code-block/code-block-core-fine-grained-shiki.test.ts",
           "src/components/conversation/code-block/code-block-core.test.ts",
           "src/components/conversation/code-block/code-block-coverage-grammar.test.ts",
+          "src/components/conversation/code-block/code-block-fast-highlight.test.ts",
           "src/components/conversation/code-block/code-block-frame-tokens.test.ts",
           "src/components/conversation/code-block/code-block-line-anchor.test.ts",
           "src/components/conversation/code-block/code-block-line-state.test.ts",
@@ -19806,7 +19808,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid-cells.ts",
-              "line": 311,
+              "line": 312,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21945,7 +21947,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 845,
+              "line": 846,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49294,7 +49296,7 @@
           "evidence": [
             {
               "file": "src/components/data/org-chart/org-chart-view.test.ts",
-              "line": 185,
+              "line": 208,
               "kind": "rendered RTL test signal"
             }
           ]

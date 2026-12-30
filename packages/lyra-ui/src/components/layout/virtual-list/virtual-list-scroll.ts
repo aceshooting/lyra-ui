@@ -203,7 +203,8 @@ export class VirtualListScroll {
     return physical < 0 ? physical : physical * this.scrollScale(viewport);
   }
 
-  private physicalScroll(logical: number, viewport: number): number {
+  /** Where the scrollbar is for an offset of the rows. */
+  physicalScroll(logical: number, viewport: number): number {
     return logical < 0 ? logical : logical / this.scrollScale(viewport);
   }
 

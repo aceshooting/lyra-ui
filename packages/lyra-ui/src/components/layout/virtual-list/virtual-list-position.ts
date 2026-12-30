@@ -9,6 +9,7 @@ interface PositionDeps<T> {
   readonly hasKeyFunction: () => boolean;
   readonly identityAt: (index: number) => string;
   readonly indexOfId: (id: VirtualListKey) => number;
+  readonly physicalScroll: (offset: number, viewport: number) => number;
 }
 
 interface PositionRow {
@@ -72,12 +73,12 @@ export class ListPosition<T> {
     return atStart ? this.measurements.offsetAt(index) - inset : this.measurements.rowBottomAt(index) - viewport;
   }
 
-  /** Where a scroll to it ends. An outer scroller can also end before the list starts. */
+  /** Where the scrollbar ends after a scroll to it. The length of a very long list changes that too. An outer scroller can also end before the list starts. */
   #goalOf(index: number, viewport: number): number {
     const source = this.deps.source();
     const total = this.measurements.offsetAt(isIndexedSource(source) ? source.count : source.length);
     const goal = Math.min(total - viewport + (this.#beyond ?? 0), this.edgeOf(index, this.#edge, viewport));
-    return this.#beyond === undefined ? Math.max(0, goal) : goal;
+    return this.deps.physicalScroll(this.#beyond === undefined ? Math.max(0, goal) : goal, viewport);
   }
 
   /** Notes a scroll to row `index`. `beyond` is how much further than the end of the list an outer scroller goes. */

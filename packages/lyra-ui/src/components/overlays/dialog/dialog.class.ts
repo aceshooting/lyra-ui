@@ -17,7 +17,8 @@ import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../i
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { headingLevelConverter, resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
-import { collectComposedFocusTargets, focusFirstAvailable, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import { focusFirstAvailable, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { animationRegistry } from '../../../internal/animation-registry-state.js';
 import {

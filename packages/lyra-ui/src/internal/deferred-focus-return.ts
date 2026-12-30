@@ -1,9 +1,6 @@
 import { scheduleFrameOrHidden } from './owner-animation-frame.js';
-import {
-  collectComposedFocusTargets,
-  firstComposedFocusTarget,
-  focusFirstAvailable,
-} from './focus-navigation.js';
+import { focusFirstAvailable } from './focus-navigation.js';
+import { collectComposedFocusTargets, firstComposedFocusTarget } from './focus-traversal.js';
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
 import { activeFocusFromHost, isFocusLost } from './active-element.js';

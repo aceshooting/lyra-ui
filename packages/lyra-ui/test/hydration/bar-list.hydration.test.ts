@@ -1,5 +1,5 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
-import { expect } from '@open-wc/testing';
+import { expect, nextFrame, waitUntil } from '@open-wc/testing';
 import type { LyraBarList } from '../../src/components/lr-bar-list.js';
 
 const hintCode = '/dist/components/data/bar-list/bar-list-hints.js';
@@ -39,4 +39,18 @@ it('serves a keyed label and tooltip hint and preserves independent controls aft
   expect(list.selectedKey).to.equal('');
   list.shadowRoot!.querySelector('button')!.click();
   expect(list.selectedKey).to.equal('alpha');
+});
+
+it('moves a focus that is older than the scripts to a neighbor when its row goes', async () => {
+  const items = [{ key: 'a', label: 'A', value: 3 }, { key: 'b', label: 'B', value: 2 }, { key: 'c', label: 'C', value: 1 }];
+  const list = await ssrFixture<LyraBarList>(html`<lr-bar-list selectable .items=${items}></lr-bar-list>`, {
+    // The fixture draws a second list for comparison, which has no focus.
+    afterHydrate: (page) => { page.querySelector('lr-bar-list')!.shadowRoot!.querySelectorAll('button')[1]!.focus(); },
+  });
+  const buttons = (): NodeListOf<HTMLElement> => list.shadowRoot!.querySelectorAll('button');
+  await waitUntil(() => list.shadowRoot!.activeElement === buttons()[1], 'the served focus');
+  list.items = [items[0]!, items[2]!];
+  await list.updateComplete;
+  await nextFrame();
+  await waitUntil(() => list.shadowRoot!.activeElement === buttons()[1] && buttons()[1]!.closest('li')!.textContent!.includes('C'), 'the focus is on the neighbor');
 });

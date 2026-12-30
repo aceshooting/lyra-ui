@@ -41,6 +41,24 @@ describe('TabularInputSnapshot', () => {
     expect(input.assign(undefined, limits)).to.equal(false);
   });
 
+  it('keeps its identity while only the limits change', () => {
+    const { input } = snapshots();
+    const source: Grid = [['a'], ['b']];
+    input.assign(source, tabularInputLimits(5, 5, 100));
+    const { identity } = input;
+    input.assign(source, tabularInputLimits(6, 5, 100));
+    input.assign(input.value, tabularInputLimits(7, 5, 100));
+    input.admitted(tabularInputLimits(8, 5, 100));
+    expect(identity !== undefined && input.identity === identity).to.equal(true);
+    input.assign([['a'], ['b']], tabularInputLimits(1, 5, 100));
+    expect(input.identity !== undefined && input.identity !== identity, 'a refused value counts').to.equal(true);
+    const refused = input.identity;
+    input.admitted(tabularInputLimits(2, 5, 100));
+    expect(input.identity === refused, 'the refused value is admitted').to.equal(true);
+    input.assign(undefined, tabularInputLimits(1, 5, 100));
+    expect(input.identity).to.equal(undefined);
+  });
+
   it('holds the empty value after a rejection and reports it on load until a new write', () => {
     const { input } = snapshots();
     const limits = tabularInputLimits(1, 5, 100);
@@ -49,6 +67,22 @@ describe('TabularInputSnapshot', () => {
     expect(() => input.admitted(limits)).to.throw(RangeError, 'too many rows');
     input.assign([['c']], limits);
     expect(input.admitted(limits)).to.deep.equal([['c']]);
+  });
+
+  it('takes a refused input once other limits admit it', () => {
+    const { input } = snapshots();
+    input.assign([['a'], ['b']], tabularInputLimits(1, 5, 100));
+    expect(() => input.admitted(tabularInputLimits(1, 5, 90))).to.throw(RangeError);
+    expect(input.admitted(tabularInputLimits(2, 5, 100))).to.deep.equal([['a'], ['b']]);
+    expect(input.value).to.deep.equal([['a'], ['b']]);
+  });
+
+  it('judges a refused input as it is when the limits change', () => {
+    const { input } = snapshots();
+    const refused: Grid = [['a'], ['b']];
+    input.assign(refused, tabularInputLimits(1, 5, 100));
+    refused[1] = ['changed'];
+    expect(input.admitted(tabularInputLimits(2, 5, 100))).to.deep.equal([['a'], ['changed']]);
   });
 
   it('reports a rejection even when the thrown value is falsy', () => {

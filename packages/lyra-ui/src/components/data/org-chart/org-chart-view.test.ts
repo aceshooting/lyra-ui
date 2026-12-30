@@ -125,6 +125,29 @@ describe('<lr-org-chart> view', () => {
     }
   }
 
+  for (const keys of [true, false]) {
+    it(`keeps a toggled card in place when a listener replaces the people${keys ? ' and writes the keys' : ''}`, async () => {
+      const staff = (count: number): LyraOrgChartNode[] => [{ id: 'root', name: 'Root', children: [
+        { id: 'a', name: 'A', children: people(count)[0]!.children! }, { id: 'b', name: 'B' },
+      ] }];
+      const el = await chart(staff(1));
+      el.collapsedKeys = ['a'];
+      el.resetZoom();
+      el.focusNode('a');
+      await settle(el);
+      const [x, y] = centre(card(el, 'a'));
+      el.addEventListener('lr-toggle', () => {
+        el.nodes = staff(6);
+        if (keys) el.collapsedKeys = [];
+      }, { once: true });
+      await sendKeys({ press: 'ArrowDown' });
+      await settle(el);
+      expect(card(el, 'r5') !== null, 'the new people').to.equal(true);
+      expect(centre(card(el, 'a'))[0]).to.be.closeTo(x, 1.5);
+      expect(centre(card(el, 'a'))[1]).to.be.closeTo(y, 1.5);
+    });
+  }
+
   it('shows a card after the branches close or the people change', async () => {
     const el = await chart(people(20));
     el.focusNode('r19');

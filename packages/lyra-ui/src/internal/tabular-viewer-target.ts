@@ -36,10 +36,13 @@ export interface TabularInputSnapshotOptions<T extends object> {
  * held copy once the limits change.
  */
 export class TabularInputSnapshot<T extends object> {
+  /** Changes with each other value that is assigned, and not when the limits change. */
+  identity?: object;
   private current: T | undefined;
   private source?: WeakRef<T>;
   private limitsKey = '';
-  private rejected = false;
+  /** An input that was refused, until another one or other limits come. */
+  private rejected?: T | undefined;
   private failure: unknown;
 
   constructor(private readonly options: TabularInputSnapshotOptions<T>) {}
@@ -51,27 +54,29 @@ export class TabularInputSnapshot<T extends object> {
 
   /** Records a write; false when it was a no-op, so the host requests no update. */
   assign(value: T | undefined, limits: TabularInputLimits): boolean {
-    if (limits.key === this.limitsKey && (value === this.current || (value !== undefined && value === this.source?.deref()))) {
-      return false;
-    }
+    const same = value === this.current || (value !== undefined && value === this.source?.deref());
+    if (same && limits.key === this.limitsKey) return false;
+    if (value === undefined) this.identity = undefined;
+    else if (!same && value !== this.rejected) this.identity = {};
     this.limitsKey = limits.key;
     this.source = undefined;
-    this.rejected = false;
+    this.rejected = undefined;
     this.failure = undefined;
     try {
       this.current = value === undefined ? undefined : this.options.snapshot(value, limits);
       if (value !== undefined) this.source = new WeakRef(value);
     } catch (error) {
       this.current = this.options.invalid();
-      this.rejected = true;
+      this.rejected = value;
       this.failure = error;
     }
     return true;
   }
 
-  /** For the viewer's load: rethrows a rejected write, else returns the held copy re-snapshotted under changed limits. */
+  /** For the viewer's load: rethrows a rejected write, else returns the held copy. Changed limits judge both anew. */
   admitted(limits: TabularInputLimits): T | undefined {
-    if (this.rejected) throw this.failure;
+    if (this.rejected !== undefined && limits.key !== this.limitsKey) this.assign(this.rejected, limits);
+    if (this.rejected !== undefined) throw this.failure;
     if (this.current !== undefined && limits.key !== this.limitsKey) {
       this.current = this.options.snapshot(this.current, limits);
       this.limitsKey = limits.key;

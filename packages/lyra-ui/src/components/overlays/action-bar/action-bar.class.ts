@@ -19,11 +19,10 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectComposedFocusTargets,
   isSemanticActionElement,
-  nearestExternalFocusTarget,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets, nearestExternalFocusTarget } from '../../../internal/focus-traversal.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { holdSlideIn } from '../../../internal/registered-animation.js';

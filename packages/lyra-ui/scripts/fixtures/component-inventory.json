@@ -37400,10 +37400,11 @@
       },
       "dependencies": {
         "direct": [
-          "lr-icon-button",
           "lr-skeleton"
         ],
-        "transitive": [],
+        "transitive": [
+          "lr-icon-button"
+        ],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [
@@ -38275,10 +38276,11 @@
       },
       "dependencies": {
         "direct": [
-          "lr-icon-button",
           "lr-skeleton"
         ],
-        "transitive": [],
+        "transitive": [
+          "lr-icon-button"
+        ],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [],

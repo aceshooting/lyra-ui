@@ -77,6 +77,7 @@ export class GraphLifecycleController {
   #detachedGraphChanges = new Map<PropertyKey, unknown>();
   lastAppliedFocusNodeId: string | null = null;
   #intersectionObserver?: IntersectionObserver;
+  #visibilityDocument?: Document;
   #reducedMotion = false;
   #graphColumnsAnnounced?: LyraGraphColumns;
 
@@ -234,6 +235,7 @@ export class GraphLifecycleController {
     if (!visible) {
       this.scene.stopLargeForceLoop();
       this.scene.simulation?.stop();
+      if (this.canvasSurface.canvasDrawFrame.pending) this.canvasSurface.scheduleCanvasDraw();
     } else if (!wasVisible) {
       if (
         !this.#reducedMotion &&
@@ -252,7 +254,24 @@ export class GraphLifecycleController {
     }
   }
 
+  readonly #onVisibilityChange = (): void => {
+    if (this.host.view === '3d') this.bridge.spatial?.syncVisibility();
+    else if (this.canvasSurface.canvasDrawFrame.pending || this.canvasSurface.canvasDrawPending) {
+      this.canvasSurface.scheduleCanvasDraw();
+    }
+  };
+
+  #watchVisibility(connected = this.host.isConnected): void {
+    const canvas = this.host.view === '3d' || (this.host.view === '2d' && this.host.renderer === 'canvas');
+    const doc = connected && canvas ? this.host.ownerDocument : undefined;
+    if (this.#visibilityDocument === doc) return;
+    this.#visibilityDocument?.removeEventListener('visibilitychange', this.#onVisibilityChange);
+    this.#visibilityDocument = doc;
+    doc?.addEventListener('visibilitychange', this.#onVisibilityChange);
+  }
+
   onConnected(): void {
+    this.#watchVisibility();
     if (this.#detachReleaseTimer !== undefined) {
       globalThis.clearTimeout(this.#detachReleaseTimer);
       this.#detachReleaseTimer = undefined;
@@ -371,6 +390,7 @@ export class GraphLifecycleController {
   }
 
   onDisconnectedBeforeSuper(): void {
+    this.#watchVisibility(false);
     this.viewport.finishDeferredCamera(false);
     this.catalog.disconnect();
   }
@@ -409,6 +429,7 @@ export class GraphLifecycleController {
   }
 
   onAdopted(): void {
+    this.#watchVisibility();
     this.viewport.cancelCameraTween();
     this.catalog.sourceRestoreFocus = null;
     this.announcements.adopted();
@@ -644,6 +665,7 @@ export class GraphLifecycleController {
   }
 
   updated(changed: PropertyValues): void {
+    if (changed.has('view') || changed.has('renderer')) this.#watchVisibility();
     if (this.hooks.loadFailed() || this.host.view !== '2d') this.viewport.finishDeferredCamera(false);
     if (this.host.isConnected && this.hooks.loading() && this.host.view === '2d') ensureLazyChildren(this.host, 'graph');
     if (this.catalog.sourceMode) ensureLazyChildren(this.host, GRAPH_CHILDREN, true);

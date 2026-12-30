@@ -548,7 +548,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     // Initial assignments can exist without a slotchange. Defer reconciliation until Lit finishes.
     const slot = this.slideSlot;
     this.queueOwnerMicrotask(() => {
-      collectInitialSlotAssignment(slot, () => this.handleSlidesChanged());
+      if (!this._slides) collectInitialSlotAssignment(slot, () => this.handleSlidesChanged());
     });
   }
 
@@ -593,7 +593,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.currentSlide === this.adoptingScrolledIndex &&
       !changed.has('slidesPerPage') &&
       !changed.has('orientation');
-    this.placeWrappedSlides(false);
+    if (this.loop) this.placeWrappedSlides(false);
     if (
       !wasDragging &&
       !adoptingScroll &&
@@ -604,7 +604,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     ) {
       this.alignToActiveSlide();
     }
-    if (!this.alignTarget) this.placeWrappedSlides(true);
+    if (this.loop && !this.alignTarget) this.placeWrappedSlides(true);
     // Until the slot reports its slides the page is one slide wide, including the loop copies.
     this.hasAlignedOnce = !this.loop || this._slides > 0;
     if (shouldAnnounceActivePage) this.announceActivePage();
@@ -1178,13 +1178,13 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
 
   private restartAutoplay(): void {
     this.stopAutoplay();
+    if (!this.autoplay) return;
     const count = this.slideElements().length;
     const doc = this.visibilityDocument ?? this.ownerDocument;
     const view = doc.defaultView;
     if (
       !this.isConnected ||
       !view ||
-      !this.autoplay ||
       this.rotationPaused ||
       this.reduceMotion ||
       this.pointerInteracting ||
@@ -1219,10 +1219,11 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   }
 
   private axisGeometry(viewport: HTMLElement): AxisGeometry {
+    const viewportRect = viewport.getBoundingClientRect();
     return {
-      viewportRect: viewport.getBoundingClientRect(),
+      viewportRect,
       padding: this.scrollPaddingStart(),
-      scale: layoutScale(viewport),
+      scale: layoutScale(viewport, viewportRect),
       vertical: this.effectiveOrientation() === 'vertical',
       rtl: isRtl(viewport),
     };
@@ -1684,9 +1685,11 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     const orientation = this.effectiveOrientation();
     const perPage = this.pageSize(count);
-    // Keep observing inherited direction changes while measuring the scroll container itself.
-    if (orientation === 'horizontal') void this.effectiveDirection;
-    const round = orientation === 'horizontal' && isRtl(this.viewport ?? this) ? -count : count;
+    // Only wrapped slides and their copies use this translation. Track inherited direction
+    // while looping, but measure the scroll container itself for its sign.
+    const horizontalLoop = this.loop && orientation === 'horizontal';
+    if (horizontalLoop) void this.effectiveDirection;
+    const round = horizontalLoop && isRtl(this.viewport ?? this) ? -count : count;
 
     return html`<section
       part="base carousel"
@@ -1720,7 +1723,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
           part="track"
           style=${styleMap({
             '--_lr-carousel-computed-slide-basis': this.computedSlideBasis(perPage),
-            '--_lr-carousel-round': round,
+            '--_lr-carousel-round': this.loop ? round : undefined,
           })}
         ><span class="loop-clones" data-clone-set="before"></span
           ><slot @slotchange=${this.onSlotChange}></slot

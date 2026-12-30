@@ -18,7 +18,7 @@ import '../components/lr-tree-item.js';
 import { MAP_ANCHOR_SEAM } from '../components/media/map/map-anchor-seam.js';
 import { defaultLabelForwardingSlots } from './default-label-forwarding.js';
 import { findFixedContainingBlockAncestor } from './fixed-containing-block.js';
-import { collectFocusableElements } from './focus-navigation.js';
+import { collectFocusableElements } from './focus-traversal.js';
 import { isCatalogOptionAvailableWithinOwner, isInertInComposedTree } from './list-navigation.js';
 import { activateOverlay } from './overlay-manager.js';
 import { revealInOwnScroller } from './reveal-row.js';

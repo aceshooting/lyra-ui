@@ -14,11 +14,11 @@ import { activeFocusFromHost, isFocusLost } from '../../../internal/active-eleme
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectComposedFocusTargets,
   isActionableElement,
   isComposedFocusAvailable,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { composedContains, sameNodes } from '../../../internal/composed-tree.js';
 import { styles } from './chip-group.styles.js';
 import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';

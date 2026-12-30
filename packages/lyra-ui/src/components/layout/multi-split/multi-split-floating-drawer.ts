@@ -11,10 +11,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import {
-  collectComposedFocusTargets,
-  repairComposedFocus,
-} from '../../../internal/focus-navigation.js';
+import { repairComposedFocus } from '../../../internal/focus-navigation.js';
+import { collectComposedFocusTargets } from '../../../internal/focus-traversal.js';
 import { cancelDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import {
   acquireAriaOwnership,

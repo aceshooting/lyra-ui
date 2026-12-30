@@ -4,8 +4,6 @@ import { cancelDeferredFocusReturn, scheduleDeferredFocusReturn } from './deferr
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  collectComposedAutofocusElements,
-  collectComposedFocusTargets,
   deferComposedFocusRepair,
   focusFirstAvailable,
   isActionableElement,
@@ -13,11 +11,15 @@ import {
   isComposedSubtreeAvailable,
   isComposedSubtreeExcluded,
   isSemanticActionElement,
-  nearestExternalFocusTarget,
   nextHostUpdateOpportunity,
   repairComposedFocus,
   repairUnavailableControlFocus,
 } from './focus-navigation.js';
+import {
+  collectComposedAutofocusElements,
+  collectComposedFocusTargets,
+  nearestExternalFocusTarget,
+} from './focus-traversal.js';
 
 it('hands focus to a replacement committed while the owner document is hidden', async () => {
   const root = await fixture<HTMLElement>(html`<div><section id="owner"><button id="bridge">Bridge</button></section></div>`);

@@ -684,12 +684,14 @@ export class DataGridProjection<Row> {
 
   #computeProcessedClientRows(rows: readonly Row[], searchQuery: string): readonly Row[] {
     if (this.usesServerData) return rows;
-    const sorted = this.host.sort.length === 0
-      ? rows
-      : this.memoize('sorted', [rows, this.epoch, this.host.columns, this.host.sort, this.services.effectiveLocale],
-          () => sortRows(rows, this.host.columns, this.host.sort, this.services.effectiveLocale));
-    if (this.host.childRows) return sorted.filter(row => this.#rowMatches(row) ||
-      (this.host.filterFromLeafRows && this.#hasMatchingDescendant(row)));
+    if (this.host.childRows) {
+      const sorted = this.host.sort.length === 0
+        ? rows
+        : this.memoize('sorted', [rows, this.epoch, this.host.columns, this.host.sort, this.services.effectiveLocale],
+            () => sortRows(rows, this.host.columns, this.host.sort, this.services.effectiveLocale));
+      return sorted.filter(row => this.#rowMatches(row) ||
+        (this.host.filterFromLeafRows && this.#hasMatchingDescendant(row)));
+    }
     // Grouped client mode reuses the flat index projection to avoid duplicating filter/search loops.
     const indices = this.#computeFlatProcessedIndices(rows, searchQuery);
     if (!indices) return rows;

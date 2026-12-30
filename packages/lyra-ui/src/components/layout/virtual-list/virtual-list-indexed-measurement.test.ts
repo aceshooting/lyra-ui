@@ -167,6 +167,37 @@ it('hydrates shifted row measurements lazily when a keyed indexed source omits i
   }
 });
 
+it('answers with the final offsets right after rows came in front, without indexOfKey', async () => {
+  const makeSource = (keys: readonly string[]) => ({ count: keys.length, itemAt: (index: number) => keys[index]!, keyAt: (index: number) => keys[index]! });
+  const keys = Array.from({ length: 40 }, (_, index) => `k${index}`);
+  const el = await fixture<LyraVirtualList<string>>(html`<lr-virtual-list style="--lr-virtual-list-height:200px" .source=${makeSource(keys)}
+    .renderItem=${(item: string) => html`<div style="height:80px">${item}</div>`}></lr-virtual-list>`);
+  await waitUntil(() => el.offsetForIndex(3) === 240);
+  // More rows than the list draws, so that none of the measured ones is drawn right after the change.
+  el.source = makeSource([...Array.from({ length: 20 }, (_, index) => `n${index}`), ...keys]);
+  expect(el.offsetForIndex(22) - el.offsetForIndex(21), 'before the render').to.equal(80);
+  await el.updateComplete;
+  expect(el.offsetForIndex(22) - el.offsetForIndex(21), 'after the render').to.equal(80);
+});
+
+it('asks for more rows again when other rows of the same length end with the same key', async () => {
+  const makeSource = (prefix: string, loaded = true) => ({
+    count: 4, itemAt: (index: number) => index, keyAt: (index: number) => (index === 3 ? 'last' : loaded ? `${prefix}${index}` : index),
+  });
+  const el = await fixture<LyraVirtualList>(html`<lr-virtual-list row-height="40" has-more style="--lr-virtual-list-height:200px"
+    .source=${makeSource('a', false)} .renderItem=${(item: unknown) => html`${item}`}></lr-virtual-list>`);
+  let asked = 0;
+  el.addEventListener('lr-load-more', () => { asked += 1; });
+  const show = async (source: ReturnType<typeof makeSource>): Promise<number> => {
+    el.source = source;
+    await el.updateComplete;
+    return asked;
+  };
+  expect(await show(makeSource('a')), 'rows that have loaded').to.equal(0);
+  expect(await show(makeSource('a')), 'the same rows').to.equal(0);
+  expect(await show(makeSource('b')), 'other rows').to.equal(1);
+});
+
 it('clears cached row heights on replacement of an unkeyed indexed source', async () => {
   const makeSource = (count: number) => ({
     count,

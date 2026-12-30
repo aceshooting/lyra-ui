@@ -45,9 +45,9 @@ import {
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
-  firstComposedFocusTarget,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
+import { firstComposedFocusTarget } from '../../../internal/focus-traversal.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chatViewportLabel, LYRA_DEFAULT_newMessages, LYRA_DEFAULT_newMessagesCount } from '../../../internal/default-strings/conversation.generated.js';

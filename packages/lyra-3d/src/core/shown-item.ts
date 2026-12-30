@@ -21,6 +21,8 @@ export interface ShownItem {
   readonly pending: boolean;
   /** Call when new content waits for its frame. */
   replaced(): void;
+  /** Resizing or restoring the canvas erased even the previous picture. */
+  blank(): void;
   /** Call once that content is drawn. */
   drawn(): void;
   /** Keeps what lies at a place in the drawn content, until the next `drawn()`. */
@@ -29,14 +31,14 @@ export interface ShownItem {
   at(x: number, y: number, readShown?: () => PlaceHit | undefined): PlaceHit | undefined;
   /** Reads what a click means. While new content waits, that is `undefined` unless the drawn content
    *  has the same item at that place. */
-  clicked(x: number, y: number, read: () => PlaceHit, readShown?: () => PlaceHit | undefined): PlaceHit | undefined;
+  clicked(x: number, y: number, read: (before?: PlaceHit) => PlaceHit, readShown?: () => PlaceHit | undefined): PlaceHit | undefined;
 }
 
 export function createShownItem(): ShownItem {
   let pending = false;
   let shown: { readonly hit: PlaceHit; readonly x: number; readonly y: number } | undefined;
   const at: ShownItem['at'] = (x, y, readShown) => {
-    if (shown && Math.hypot(x - shown.x, y - shown.y) <= CLICK_SLOP) return shown.hit;
+    if (shown && x === shown.x && y === shown.y) return shown.hit;
     const hit = readShown?.();
     if (hit) shown = { hit, x, y };
     return hit;
@@ -44,6 +46,7 @@ export function createShownItem(): ShownItem {
   return {
     get pending() { return pending; },
     replaced() { pending = true; },
+    blank() { pending = true; shown = undefined; },
     drawn() { pending = false; shown = undefined; },
     record(hit, x, y) { if (!pending) shown = { hit, x, y }; },
     at,
@@ -51,7 +54,7 @@ export function createShownItem(): ShownItem {
       if (!pending) return read();
       const before = at(x, y, readShown);
       if (!before) return undefined;
-      const hit = read();
+      const hit = read(before);
       return hit.edge === before.edge && hit.row === before.row ? hit : undefined;
     },
   };

@@ -43,6 +43,10 @@ export class GraphBuiltin3dEngine {
   dispose(): void {
     if (!this.canvas) return;
     this.canvas = undefined; this.context = undefined;
+    this.clearScene();
+  }
+
+  clearScene(): void {
     this.world = undefined; this.edges = undefined; this.camera = undefined;
     this.scene = undefined; this.#hitIndex = undefined; this.#sceneViewport = undefined; this.#sceneVisibleEdges = undefined;
     this.#projectedById.clear(); this.#textWidths.clear(); this.#measuredFont = '';

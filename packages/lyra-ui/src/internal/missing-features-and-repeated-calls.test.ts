@@ -4,7 +4,8 @@ import { hostDescriptionReferences, hostLabelReferences, syncAriaControlsElement
 import { formatByteSize } from './bytes.js';
 import { resolveCssLength } from './css-length.js';
 import { resolveCssTokenLength } from './css-token-length.js';
-import { collectComposedFocusTargets, isComposedFocusAvailable, isComposedSubtreeAvailable } from './focus-navigation.js';
+import { isComposedFocusAvailable, isComposedSubtreeAvailable } from './focus-navigation.js';
+import { collectComposedFocusTargets } from './focus-traversal.js';
 import { hasIconOnlyDefaultContent } from './icon-only-content.js';
 import { resolveListMove } from './list-navigation.js';
 import { getLyraLocaleDirection, registerLyraLocale } from './localization-runtime.js';

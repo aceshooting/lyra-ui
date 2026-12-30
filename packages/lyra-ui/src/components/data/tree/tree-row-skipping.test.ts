@@ -26,6 +26,10 @@ describe('rows outside the view of a large tree', () => {
     'the largest size': () => html`<lr-tree label="Files" size="xl">${authored()}</lr-tree>`,
     'a row height': () => html`<lr-tree label="Files" style="--lr-tree-row-height: 70px">${authored()}</lr-tree>`,
     'a control size': () => html`<lr-tree label="Files" style="--lr-tree-toggle-size: 60px">${authored()}</lr-tree>`,
+    'a control size on the part': () => html`<style>.big::part(toggle) { block-size: 60px }</style>
+      <lr-tree label="Files">${range(130, (index) => html`<lr-tree-item class="big">File ${index}</lr-tree-item>`)}</lr-tree>`,
+    'a control size on the part and a hidden first row': () => html`<style>.big::part(toggle) { block-size: 60px }</style>
+      <lr-tree label="Files">${range(130, (index) => html`<lr-tree-item class="big" ?hidden=${index === 0}>File ${index}</lr-tree-item>`)}</lr-tree>`,
     'large text': () => html`<lr-tree label="Files" style="font-size: 48px">${authored()}</lr-tree>`,
     'checkboxes and handles': () => html`<lr-tree label="Files" selection="multiple" pointer-reorderable>${authored()}</lr-tree>`,
     badges: () => html`<lr-tree label="Files" .data=${rows({ badges: [{ text: '3' }] })}></lr-tree>`,
@@ -42,6 +46,35 @@ describe('rows outside the view of a large tree', () => {
       expect(skipping).to.be.closeTo(tree.getBoundingClientRect().height, 1);
     });
   }
+
+  it('follow a later size of the control', async () => {
+    const holder = await fixture<HTMLElement>(html`<div style="block-size: 200px; overflow: auto"><style></style>
+      <lr-tree label="Files">${range(130, (index) => html`<lr-tree-item class="big">File ${index}</lr-tree-item>`)}</lr-tree></div>`);
+    const tree = holder.querySelector<LyraTree>('lr-tree')!;
+    for (const rule of ['.big::part(toggle) { block-size: 60px }', '.big::part(toggle) { block-size: 90px }', '', 'lr-tree { --lr-tree-toggle-size: 70px }']) {
+      holder.querySelector('style')!.textContent = rule;
+      await settled(tree);
+      await settled(tree);
+      const skipping = tree.getBoundingClientRect().height;
+      base(tree).removeAttribute('data-large');
+      const drawn = tree.getBoundingClientRect().height;
+      base(tree).setAttribute('data-large', '');
+      expect(skipping, rule || 'no rule').to.be.closeTo(drawn, 1);
+    }
+  });
+
+  it('take the height they have when drawn in a tree that is shown later', async () => {
+    const holder = await fixture<HTMLElement>(html`<div style="display: none"><style>.big::part(toggle) { block-size: 60px }</style>
+      <lr-tree label="Files">${range(130, (index) => html`<lr-tree-item class="big">File ${index}</lr-tree-item>`)}</lr-tree></div>`);
+    const tree = holder.querySelector<LyraTree>('lr-tree')!;
+    await settled(tree);
+    holder.style.cssText = 'block-size: 200px; overflow: auto';
+    await settled(tree);
+    await settled(tree);
+    const skipping = tree.getBoundingClientRect().height;
+    base(tree).removeAttribute('data-large');
+    expect(skipping).to.be.closeTo(tree.getBoundingClientRect().height, 1);
+  });
 
   it('come into view with End when a description draws them at once', async () => {
     const tree = (await fixture<HTMLElement>(html`<div style="block-size: 200px; overflow: auto">
@@ -86,6 +119,64 @@ describe('rows outside the view of a large tree', () => {
 });
 
 describe('the label of an authored item', () => {
+  it('does not watch descendant visibility for leaves with only text', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Files"></lr-tree>`);
+    const folders = range(20, (folder) => {
+      const item = document.createElement('lr-tree-item');
+      item.expanded = true;
+      item.append(`Folder ${folder}`, ...range(24, (index) => {
+        const leaf = document.createElement('lr-tree-item');
+        leaf.textContent = `File ${folder}-${index}`;
+        return leaf;
+      }));
+      return item;
+    });
+    const leaves = new Set<Node>(folders.flatMap(folder => [...folder.children]));
+    const watching = new Set<Node>();
+    const observe = MutationObserver.prototype.observe;
+    MutationObserver.prototype.observe = function (this: MutationObserver, target: Node, options?: MutationObserverInit): void {
+      if (leaves.has(target) && options?.subtree && options.characterData && options.attributeFilter?.includes('style')) {
+        watching.add(target);
+      }
+      observe.call(this, target, options);
+    };
+    try {
+      tree.append(...folders);
+      await settled(tree);
+    } finally {
+      MutationObserver.prototype.observe = observe;
+    }
+    expect(tree.querySelectorAll('[role="treeitem"]').length).to.equal(500);
+    expect(watching.size).to.equal(0);
+  });
+
+  it('follows a plain label that gains and loses rich content', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Files">
+      <lr-tree-item label="Fallback">Plain</lr-tree-item>
+    </lr-tree>`);
+    const item = tree.querySelector<LyraTreeItem>('lr-tree-item')!;
+    await settled(tree);
+    const span = document.createElement('span');
+    span.textContent = 'Rich';
+    item.replaceChildren(span);
+    await settled(tree);
+    expect(item.nodeLabel).to.equal('Rich');
+    let updates = 0;
+    item.addController({ hostUpdated: () => { updates++; } });
+    span.hidden = true;
+    await settled(tree);
+    expect(updates).to.be.greaterThan(0);
+    expect(item.nodeLabel).to.equal('Fallback');
+    const text = document.createTextNode(' ');
+    item.replaceChildren(text);
+    await settled(tree);
+    expect(item.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).to.equal('Fallback');
+    text.data = 'Again';
+    await settled(tree);
+    expect(item.nodeLabel).to.equal('Again');
+    expect(item.shadowRoot!.querySelectorAll('[part="label"] slot').length).to.equal(1);
+  });
+
   /** Mounts one item and counts its updates; `rendered` runs right after the first one, before the slot reports. */
   async function mounted(content: string, rendered?: (item: LyraTreeItem) => void): Promise<{ item: LyraTreeItem; updates: () => number }> {
     const tree = await fixture<LyraTree>(html`<lr-tree label="Files"></lr-tree>`);

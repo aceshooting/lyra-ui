@@ -1,4 +1,4 @@
-import { firstComposedFocusTarget } from './focus-navigation.js';
+import { firstComposedFocusTarget } from './focus-traversal.js';
 import { hasAttributeOf } from './safe-dom-read.js';
 
 export interface ResolveAccessibleTriggerOptions {
