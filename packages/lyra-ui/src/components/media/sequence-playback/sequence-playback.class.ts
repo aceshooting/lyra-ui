@@ -406,7 +406,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
       const resetTimeRevision = this.timeRevision;
       this.emit('lr-play');
       if (!current()) return;
-      if ((restart || leavesOverview) && this.indexRevision === resetRevision && this.currentIndex === 0 && finiteCount(this.itemCount) === count) {
+      if ((restart || leavesOverview) && this.indexRevision === resetRevision && this.currentIndex === 0 && finiteCount(this.itemCount) > 0) {
         this.emit('lr-sequence-step', { currentIndex: 0 });
       }
       const timeKept = (): boolean => this.timeRevision === resetTimeRevision && this.currentTimeMs === 0;
@@ -831,6 +831,8 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   }
 
   private positionProjection(): { index: number; count: number; text: string } {
+    // The time slider shows none of it.
+    if (this.timeDurationMs > 0 && !this.withValue) return { index: 0, count: 0, text: '' };
     const formatter = this.valueFormatter;
     const indexInput = this.currentIndex;
     const countInput = this.itemCount;

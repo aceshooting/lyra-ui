@@ -159,6 +159,7 @@ export const styles = css`
   [part~="base"][data-orientation="vertical"] .handle-fallback {
     transform: rotate(90deg);
   }
+  /* no-pressed-state: the input is transparent; the divider shows the press */
   [part="input"]:hover {
     opacity: 0.01;
   }
@@ -166,17 +167,16 @@ export const styles = css`
     opacity: 0.01;
     outline: none;
   }
-  [part="handle"]:has([part="input"]:focus-visible) .handle-visual {
+  [part="input"]:focus-visible + .handle-visual {
     ${focusRingShorthand}
   }
   /* [part='input'] is a fully-transparent full-bleed native <input type="range">, so hover feedback
      goes on the divider and the whole drag surface responds, not just the small visible handle. */
-  [part~="base"]:has([part="input"]:hover) [part="divider"] {
+  [part~="base"]:hover [part="divider"] {
     background: var(--lr-image-comparer-divider-hover-color, var(--lr-color-brand));
   }
-  /* Same :has() indirection as the hover rule above -- the transparent full-bleed input has
-     nothing of its own to tint, so mid-drag the seam deepens past its hover accent. */
-  [part~="base"]:has([part="input"]:active) [part="divider"] {
+  /* The input has nothing of its own to tint, so mid-drag the seam deepens past its hover accent. */
+  [part~="base"]:active [part="divider"] {
     background: var(
       --lr-image-comparer-divider-active-color,
       ${activeFill('var(--lr-image-comparer-divider-hover-color, var(--lr-color-brand))')}

@@ -1,4 +1,5 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html } from '@open-wc/testing';
 import { tag } from '../../../internal/prefix.js';
@@ -8,6 +9,8 @@ import type { LyraDashboardCell } from './layout.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-dashboard-grid', 'locked');
+// A grid moved into a frame without Lyra builds its default cells there.
+for (const name of ['widget', 'widget-renderer']) expectDevWarning(`lyra-other-window:${tag(name)}`);
 
 function twoCells(): LyraDashboardCell[] {
   return [

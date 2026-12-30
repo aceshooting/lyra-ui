@@ -189,6 +189,7 @@ export function assertSheetPartsWithinLimits(book: SpreadsheetOverview, limits: 
   const people = parts.get(partKey((book.Directory?.people?.[0] ?? '').replace(/^\//, '')));
   const persons = people ? readTags(people, /^<(?:\w+:)?person[ \r\n]/).length : 0;
   let threaded = 0;
+  const pictures = new Set<string>();
   const listOf = (part: string): string => part.replace(/([^/]*)$/, '_rels/$1.rels');
   for (const [index, sheet] of paths.entries()) {
     const isChart = listed && relationships.get(sheets[index]!)!.get('Type')?.endsWith('/chartsheet');
@@ -200,12 +201,21 @@ export function assertSheetPartsWithinLimits(book: SpreadsheetOverview, limits: 
         comments.set(reference, total);
       }
     };
+    let drawing: string | undefined;
+    /** The relationship whose part SheetJS reads as the drawing of the sheet, whatever type it has; the one
+     *  without an id, or with the id `undefined`, when the sheet names none. */
+    const drawingId = (): string => drawing ??= /"(.*?)"/.exec(tagsOf(parts.get(sheet) ?? [], /legacyDrawing r:id=".*?"/)[0] ?? '"undefined"')![1]!;
     // SheetJS takes a sheet outside of any folder as its own list.
     for (const relationship of readRelationships(parts.get(sheet.includes('/') ? listOf(sheet) : sheet))) {
       const part = relatedPart(relationship, sheet);
+      const type = relationship.get('Type') ?? '';
+      // It reads no pictures, so one behind many sheets counts once.
+      if (type.endsWith('/image') && !isChart && !sheet.endsWith('.bin')) {
+        if (pictures.has(part) && drawingId() !== (relationship.get('Id') ?? 'undefined')) continue;
+        pictures.add(part);
+      }
       count(part);
       const content = parts.get(part);
-      const type = relationship.get('Type') ?? '';
       if (content && type.endsWith('/comments')) {
         countComments(tagsOf(content, /<(?:\w+:)?comment[^<>]*>/g).flatMap(referencesOf));
         if (part.endsWith('.bin')) countComments(binaryReferences(content));

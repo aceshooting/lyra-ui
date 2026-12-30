@@ -79,3 +79,118 @@ it('renders admitted GeoJSON through a real native MapLibre map and module worke
     setWorkerUrl(previousWorkerUrl);
   }
 });
+
+describe('new data in a map that has started', () => {
+  const previousWorkerUrl = getWorkerUrl();
+  before(function () {
+    requireWebgl2.call(this);
+    setWorkerUrl(new URL('../../../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href);
+  });
+  after(() => setWorkerUrl(previousWorkerUrl));
+  const empty = (): unknown => ({ type: 'FeatureCollection', features: [] });
+  const place = (lng: number): unknown => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, 40] }, properties: {} });
+  const open = (data: unknown): Promise<LyraGeoJsonViewer> =>
+    fixture<LyraGeoJsonViewer>(html`<lr-geojson-viewer .data=${data} style="display:block;inline-size:640px"></lr-geojson-viewer>`);
+  const mapOf = (viewer: LyraGeoJsonViewer): LyraMap | null => viewer.shadowRoot!.querySelector<LyraMap>('lr-map');
+  const nativeOf = async (viewer: LyraGeoJsonViewer): Promise<NativeMap> => {
+    await waitUntil(() => mapOf(viewer)?.map !== undefined, 'the map did not start', { timeout: 5_000 });
+    return mapOf(viewer)!.map as unknown as NativeMap;
+  };
+
+  it('returns to the whole world for data without a place', async () => {
+    const viewer = await open(empty());
+    const native = await nativeOf(viewer);
+    const lng = (): number => Math.round(native.getCenter().lng);
+    const zoom = native.getZoom();
+    viewer.data = place(100);
+    await waitUntil(() => lng() === 100, 'the map did not move to the place', { timeout: 5_000 });
+    expect(native.getZoom()).to.be.greaterThan(zoom);
+    viewer.data = empty();
+    await waitUntil(() => lng() === 0, 'the map kept the old view', { timeout: 5_000 });
+    expect(native.getZoom()).to.be.closeTo(zoom, 0.01);
+    expect(mapOf(viewer)?.map === (native as unknown)).to.equal(true);
+  });
+
+  const withoutWebgl = async (run: () => Promise<void>): Promise<void> => {
+    const original = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value(this: HTMLCanvasElement, type: string, ...rest: unknown[]): unknown {
+        return type === 'webgl2' ? null : Reflect.apply(original.value as (...values: unknown[]) => unknown, this, [type, ...rest]);
+      },
+    });
+    try {
+      await run();
+    } finally {
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', original);
+    }
+  };
+  const errorOf = (viewer: LyraGeoJsonViewer): Element | null | undefined => mapOf(viewer)?.shadowRoot?.querySelector('[part="error"]');
+  const openFailed = async (): Promise<LyraGeoJsonViewer> => {
+    let viewer: LyraGeoJsonViewer;
+    await withoutWebgl(async () => {
+      viewer = await open(place(1));
+      await waitUntil(() => Boolean(errorOf(viewer)), 'the map did not fail', { timeout: 5_000 });
+    });
+    return viewer!;
+  };
+  type Updating = { scheduleUpdate(): void | Promise<unknown> };
+  /** Holds back each update of `target` for which `held` answers true, until the returned call. */
+  const holdUpdates = <T extends object>(target: T, held: (host: T) => boolean): (() => void) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const original = (target as unknown as Updating).scheduleUpdate;
+    Object.defineProperty(target, 'scheduleUpdate', {
+      configurable: true,
+      value(this: T): void | Promise<unknown> {
+        return held(this) ? gate.then(() => original.call(this as unknown as Updating)) : original.call(this as unknown as Updating);
+      },
+    });
+    return () => { Reflect.deleteProperty(target, 'scheduleUpdate'); release(); };
+  };
+
+  it('starts a new map when the former one could not start', async () => {
+    const viewer = await openFailed();
+    viewer.data = place(2);
+    await nativeOf(viewer);
+    expect(errorOf(viewer) === null).to.equal(true);
+  });
+
+  it('starts a new map for data that arrives before the failed map draws its error', async () => {
+    const failed = (map: LyraMap | null): boolean =>
+      (map as unknown as { session?: { engine: { initializationFailedControls: boolean } } } | null)?.session?.engine.initializationFailedControls === true;
+    const release = holdUpdates(LyraMap.prototype, failed);
+    try {
+      let viewer: LyraGeoJsonViewer;
+      await withoutWebgl(async () => {
+        viewer = await open(place(1));
+        await waitUntil(() => failed(mapOf(viewer)), 'the map did not fail', { timeout: 5_000 });
+      });
+      expect(Boolean(errorOf(viewer!))).to.equal(false);
+      viewer!.data = place(2);
+      await nativeOf(viewer!);
+    } finally {
+      release();
+    }
+  });
+
+  it('starts a new map when the viewer draws no loading state in between', async () => {
+    const viewer = await openFailed();
+    const state = (): string => (viewer as unknown as { loadState: { kind: string } }).loadState.kind;
+    let waiting = false;
+    const release = holdUpdates(viewer, () => {
+      if (state() !== 'loading') return false;
+      waiting = true;
+      return true;
+    });
+    try {
+      viewer.data = place(2);
+      await waitUntil(() => waiting && state() === 'loaded', 'the load did not end');
+      expect(Boolean(errorOf(viewer)), 'the former map is still on the page').to.equal(true);
+    } finally {
+      release();
+    }
+    await nativeOf(viewer);
+    expect(errorOf(viewer) === null).to.equal(true);
+  });
+});

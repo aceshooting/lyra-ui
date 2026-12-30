@@ -163,7 +163,7 @@ it('zeroes the reduced drag surface when the drag ends', async () => {
   const surfaces: HTMLCanvasElement[] = [];
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
-    if (args[0] instanceof HTMLCanvasElement) surfaces.push(args[0]);
+    if (args[0] instanceof HTMLCanvasElement && this.canvas === canvas) surfaces.push(args[0]);
     return (drawImage as (...rest: unknown[]) => void).apply(this, args);
   };
   try {
@@ -176,4 +176,48 @@ it('zeroes the reduced drag surface when the drag ends', async () => {
   expect(surface.width).to.be.greaterThan(0);
   pointer(canvas, 'pointerup', .9);
   expect([surface.width, surface.height]).to.deep.equal([0, 0]);
+});
+
+it('computes the adjusted pixels once while a crop handle moves, and frees them', async () => {
+  const { canvas, editor } = await setup(512);
+  const read = CanvasRenderingContext2D.prototype.getImageData;
+  const draw = CanvasRenderingContext2D.prototype.drawImage;
+  let passes = 0;
+  const kept = new Set<HTMLCanvasElement>();
+  const drag = async (places: number[]): Promise<void> => {
+    pointer(canvas, 'pointerdown', places[0]!);
+    for (const place of places.slice(1)) {
+      pointer(canvas, 'pointermove', place);
+      await editor.updateComplete;
+      await nextFrame();
+      await nextFrame();
+    }
+    pointer(canvas, 'pointerup', places.at(-1)!);
+    await nextFrame();
+    await nextFrame();
+  };
+  const sizes = (): number[] => [...kept].map(({ width }) => width);
+  try {
+    // Reading one pixel only resolves a colour.
+    CanvasRenderingContext2D.prototype.getImageData = function (...args) { if (args[2] > 1) passes += 1; return read.apply(this, args); };
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+      if (args[0] instanceof HTMLCanvasElement) kept.add(args[0]);
+      return (draw as (...rest: unknown[]) => void).apply(this, args);
+    };
+    await drag([.75, .8, .85, .875]);
+    expect(passes, 'moves').to.equal(1);
+    expect(sizes()).to.deep.equal([512]);
+    editor.editState = { ...editor.editState, adjustments: { ...editor.editState.adjustments, contrast: 30 } };
+    await waitUntil(() => passes > 1);
+    expect(sizes(), 'after a new adjustment').to.deep.equal([0]);
+    await drag([.875, .85, .8]);
+    expect(passes, 'moves after a new adjustment').to.equal(3);
+    expect(sizes()).to.deep.equal([0, 512]);
+    editor.src = '';
+    await editor.updateComplete;
+    expect(sizes(), 'without a source').to.deep.equal([0, 0]);
+  } finally {
+    CanvasRenderingContext2D.prototype.getImageData = read;
+    CanvasRenderingContext2D.prototype.drawImage = draw;
+  }
 });

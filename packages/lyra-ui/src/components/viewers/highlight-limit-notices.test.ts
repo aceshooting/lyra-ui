@@ -115,18 +115,18 @@ describe('notices about highlights, chart data and map content that is left out'
     });
   }
 
-  it('lr-map tells while it shows a map that markers are left out', async () => {
+  it('lr-map keeps marker notices out of the loading, failed and idle views before a map exists', async () => {
     const el = document.createElement('lr-map') as unknown as Host;
     el['loadLibrary'] = () => new Promise(() => {});
     Object.assign(el, { lang: 'en-US', markers: range(2001, () => ({ lngLat: [1, 2] })) });
     fixtureSync('<div></div>').append(el);
     await el.updateComplete;
     const { view } = el['session'] as { view: Row };
-    const states: [boolean, string | undefined, number][] = [[true, undefined, 0], [false, 'style-required', 0], [false, undefined, 1]];
-    for (const [loading, failure, count] of states) {
+    const states: [boolean, string | undefined][] = [[true, undefined], [false, 'style-required'], [false, undefined]];
+    for (const [loading, failure] of states) {
       Object.assign(view, { loading, failure });
       await el.updateComplete;
-      expect(notices(el), `${loading} ${failure}`).to.deep.equal(Array(count).fill('Only the first 2,000 items are shown.'));
+      expect(notices(el), `${loading} ${failure}`).to.deep.equal([]);
     }
     el['markers'] = [];
     await el.updateComplete;

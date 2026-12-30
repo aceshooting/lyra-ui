@@ -1,3 +1,4 @@
+import type { ReactiveControllerHost } from 'lit';
 import { getActiveNativeModal } from './native-modal-context.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { takeOverlayOrder, type OverlayOrderReservation } from './overlay-order.js';
@@ -95,6 +96,7 @@ export interface OverlayEntry {
   inheritedStackBase?: number;
   lastStackIndex?: string;
   deferredResourceRelease?: OverlayResourceRelease;
+  stopWatchingMoves?: () => void;
   handle: PassiveOverlayHandle;
 }
 
@@ -456,6 +458,7 @@ export function retireEntry(entry: OverlayEntry, deferResourceRelease: boolean):
   entry.active = false;
   entry.manuallySuspended = false;
   entry.suspendGeneration++;
+  entry.stopWatchingMoves?.();
   entry.options.onDeactivate?.();
   return { release, wasTopmost };
 }
@@ -533,6 +536,35 @@ export function createEntry(
 }
 
 export function openEntry(entry: OverlayEntry): void {
-  hostEntries.set(entry.options.host, entry);
+  const host = entry.options.host as HTMLElement & Partial<ReactiveControllerHost>;
+  hostEntries.set(host, entry);
+  // Some components keep an open panel during a move. Renew its document and shadow
+  // ancestors, preserving the original order and focus when it stays in the same document.
+  // A component that suspended its panel already owns the corresponding resume.
+  if (!entry.options.modal && typeof host.addController === 'function' && typeof host.removeController === 'function') {
+    let disconnectedAt: number | undefined;
+    const watcher = {
+      hostDisconnected() { disconnectedAt = entry.suspendGeneration; },
+      hostConnected() {
+        if (!entry.registered || entry.suspendGeneration !== disconnectedAt) return;
+        // Both steps settle the stack once: in between, a modal below would make the panel inert,
+        // which takes the focus from it.
+        const { state } = entry;
+        const stays = host.ownerDocument === state.document;
+        if (stays) state.flushDepth += 1;
+        try {
+          entry.handle.suspend();
+          entry.handle.resume();
+        } finally {
+          if (stays) {
+            state.flushDepth -= 1;
+            flushStackState(state);
+          }
+        }
+      },
+    };
+    entry.stopWatchingMoves = () => host.removeController?.(watcher);
+    host.addController(watcher);
+  }
   if (!entry.manuallySuspended) registerEntry(entry, entry.state, true);
 }

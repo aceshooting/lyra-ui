@@ -170,6 +170,14 @@ export class MapFeatureStateRoutes {
     return Object.freeze({ accepted: true });
   }
   cancel(): void { this.#epoch++; this.#store.cancel(); }
+  /** A restored style snapshot has our sources but no native feature state. */
+  forgetNativeState(): void {
+    this.cancel();
+    if (this.#nativePeer) this.#adapters.delete(this.#nativePeer);
+    this.#nativePeer = undefined;
+    this.#nativeSources.clear();
+    this.#retirements.clear();
+  }
   dispose(): void { this.cancel(); this.#disposed = true; this.#routes.clear(); this.#targets.clear(); this.#pendingPrune.clear(); this.#refresh.clear(); this.#retirements.clear(); this.#nativeSources.clear(); this.#nativePeer = undefined; this.#nativeGeneration = undefined; this.#store.dispose(); this.#replayContext = undefined; }
 
   #check(): ReplayContext {

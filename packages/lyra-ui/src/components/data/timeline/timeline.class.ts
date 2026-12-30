@@ -39,6 +39,7 @@ import {
   TIMELINE_ITEM_ORDINAL_OF,
   isTimelineClusterItemContract,
   isTimelineOrdinalItem,
+  stackLanes,
   timeValueChanged,
 } from './timeline-cluster.js';
 import { finiteInteger, finiteRatio } from '../../../internal/numbers.js';
@@ -1009,10 +1010,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
 
   /**
    * Assigns each time-scaled item a cross-axis lane so coincident items stop covering each other.
-   *
-   * Walks items in ascending offset order and gives each the lowest lane not already taken by a
-   * still-colliding earlier item, so a run of three same-year events occupies lanes 0/1/2 while an
-   * isolated event later on returns to lane 0 rather than inheriting the run's depth.
    */
   private applyCollisionLanes(
     items: readonly LyraTimelineItem[],
@@ -1027,23 +1024,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       }
       return;
     }
-    // `offsets` holds one entry per item.
-    const order = items
-      .map((_, index) => index)
-      .sort((a, b) => offsets[a]! - offsets[b]!);
-    // Lane -> the offset of the last item placed in it. An item may reuse a lane once the previous
-    // occupant is far enough away to no longer overlap.
-    const laneTails: number[] = [];
-    const lanes = new Array<number>(items.length).fill(0);
-    for (const index of order) {
-      const offset = offsets[index]!;
-      let lane = laneTails.findIndex(
-        (tail) => offset - tail >= TIMELINE_COLLISION_THRESHOLD,
-      );
-      if (lane === -1) lane = laneTails.length;
-      laneTails[lane] = offset;
-      lanes[index] = lane;
-    }
+    const lanes = stackLanes(offsets, TIMELINE_COLLISION_THRESHOLD);
     items.forEach((item, index) => {
       const lane = lanes[index]!;
       const value = String(lane);

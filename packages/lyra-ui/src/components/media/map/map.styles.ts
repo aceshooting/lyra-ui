@@ -142,7 +142,7 @@ export const styles: CSSResultGroup = [css`
     gap: var(--lr-space-xs);
     pointer-events: none;
   }
-  .configuration-errors > :is([part='configuration-error'], [part='limit']) {
+  .configuration-errors > :is([part='configuration-error'], [part='limit'], [part='error']) {
     margin: 0;
     padding: var(--lr-space-s) var(--lr-space-m);
     border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);

@@ -445,7 +445,8 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   static override styles = [LyraElement.styles, terminalTokens, agentActionButtonStyles, styles, srOnly];
 
-  /** Text that replaces the buffer whenever it changes; use `write()` to append instead. */
+  /** Text that replaces the buffer whenever it changes. A text that only grew at its end is appended,
+   *  as `write()` does. */
   @property({ converter: declaredDefaultConverter('') }) content = '';
   /** Line-count scrollback buffer limit. NaN/negative/oversized (e.g. `Infinity`) normalize to a
    *  1..10,000 range. Retained text is additionally limited to 2,000,000 UTF-16 units, each line
@@ -543,6 +544,16 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   private readonly output = new TerminalBuffer();
   private appliedContent = '';
+  /** The `content` that the buffer holds, unless something else was written or cleared since. */
+  private parsedContent?: string | undefined;
+  /** The scrollback limit it was read with; a larger one can bring lines back. */
+  private parsedScrollback = 0;
+  /** Counts searches and clears: a `search()` that is no longer the last one resolves 0. */
+  private searchRequest = 0;
+  /** Counts whatever chooses the active match, so that a call yields to one that a listener made meanwhile. */
+  private matchRequest = 0;
+  /** Counts whatever chooses the lines on view, for the same reason. */
+  private viewRequest = 0;
   /** Plain text appended since the last announcer flush -- coalesced so a burst of small
    *  `write()` chunks (a common line-by-line stdout pattern) becomes one throttled announcement
    *  instead of one per chunk. Reset in the announcer's own `onFlush` callback below, so it always
@@ -618,6 +629,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   // --- Buffer / cursor model -------------------------------------------------
 
   private resetBuffer(): void {
+    this.parsedContent = undefined;
     // A fresh binding forgets the last reported range, so the same range reports again.
     if (this.releaseSelection) this.bindViewportSelection();
     this.output.reset();
@@ -682,18 +694,32 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  units and text above 20,000 scalar columns per line are omitted; lr-overflow reports loss. */
   write(chunk: string): void {
     this.commitPendingContent();
+    this.parsedContent = undefined;
     this.writeInternal(typeof chunk === 'string' ? chunk : String(chunk));
   }
 
   /** Synchronously replaces the buffer and the reactive `content` source. This is the explicit
    *  commit-order primitive for code that mixes replacement with same-turn `write()`/`clear()`. */
   replace(content: string): void {
+    this.matchRequest++;
     this.content = typeof content === 'string' ? content : String(content);
     this.commitContent();
   }
 
   private commitPendingContent(): void {
-    if (this.appliedContent !== this.content) this.commitContent();
+    if (this.appliedContent === this.content) return;
+    const { content, parsedContent } = this;
+    // Text that only grew, as a bound log does, continues the parse; anything else starts anew. A
+    // character split between two pieces is one cell only when both halves are read together.
+    if (!parsedContent || typeof content !== 'string' || content.length > MAX_INPUT_CHARACTERS || !content.startsWith(parsedContent)
+      || this.parsedScrollback !== this.effectiveMaxScrollback() || /[\uD800-\uDBFF]$/.test(parsedContent)) {
+      this.commitContent();
+      return;
+    }
+    this.appliedContent = content;
+    // Before the events of this write, whose listeners may write or clear.
+    this.parsedContent = content;
+    this.writeInternal(content.slice(parsedContent.length));
   }
 
   /** Applies a `content` or `maxScrollback` set since the last update. */
@@ -701,6 +727,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.commitPendingContent();
     const previousSearch = this.searchState();
     if (!this.output.trim(this.effectiveMaxScrollback())) return;
+    this.parsedContent = undefined;
     this.invalidateLines();
     if (this.searchQuery) this.recomputeSearchMatches();
     this.clampScrollTarget();
@@ -712,12 +739,15 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.cancelPendingAnnouncement();
     this.resetBuffer();
     this.appliedContent = this.content;
+    this.parsedContent = this.content ?? '';
+    this.parsedScrollback = this.effectiveMaxScrollback();
     this.writeInternal(this.content ?? '', false);
     this.emitSearchChangeIfChanged(previousSearch);
   }
 
   /** Empties the buffer and discards any pending announcement, keeping the current `content` from re-applying. */
   clear(): void {
+    this.matchRequest++;
     const previousSearch = this.searchState();
     this.cancelPendingAnnouncement();
     // `clear()` wins over a pending reactive replacement in the same turn; willUpdate sees this
@@ -758,6 +788,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Scrolls to the newest line and turns `follow` back on. */
   scrollToBottom(): void {
     this.syncBuffer();
+    this.viewRequest++;
     this.follow = true;
     const last = this.output.lines.at(-1);
     this.scrollTargetLineNumber = last ? last.number : null;
@@ -837,6 +868,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   private jumpToActiveMatch(): void {
     const match = this.searchMatches[this.searchActiveIndex];
     if (!match) return;
+    this.viewRequest++;
     if (this.follow) {
       this.follow = false;
     }
@@ -847,18 +879,23 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  when that return value is only a lower bound because the 10,000-match retention ceiling was
    *  reached. A query with no matches also clears the previous rendered search markers. */
   async search(query: string): Promise<number> {
+    const request = ++this.searchRequest;
+    const matchRequest = ++this.matchRequest;
+    const { viewRequest } = this;
     this.syncBuffer();
+    // New text can announce a change, whose listener has then searched, stepped or cleared.
+    if (matchRequest !== this.matchRequest) return 0;
     const previousSearch = this.searchState();
     this.searchQuery = query;
     this.recomputeSearchMatches();
     this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
     this.emitSearchChangeIfChanged(previousSearch);
-    if (this.searchActiveIndex >= 0) this.jumpToActiveMatch();
+    if (viewRequest === this.viewRequest) this.jumpToActiveMatch();
     this.explicitRowRefresh = true;
     this.requestUpdate();
     await this.updateComplete;
     await this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<boolean> }>(tag('virtual-list'))?.updateComplete;
-    return this.searchMatches.length;
+    return request === this.searchRequest ? this.searchMatches.length : 0;
   }
 
   /** Advances to the next match, wrapping to the first after the last. Resolves `true` once the
@@ -866,12 +903,14 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  `LyraTextViewerTarget` search contract declares, so a find-in-page host can drive every
    *  searchable component through one typed surface. */
   async searchNext(): Promise<boolean> {
+    const matchRequest = ++this.matchRequest;
+    const { viewRequest } = this;
     this.syncBuffer();
-    if (this.searchMatches.length === 0) return false;
+    if (matchRequest !== this.matchRequest || this.searchMatches.length === 0) return false;
     const previousSearch = this.searchState();
     this.searchActiveIndex = advanceViewerSearchIndex(this.searchActiveIndex, this.searchMatches.length, 1);
     this.emitSearchChangeIfChanged(previousSearch);
-    this.jumpToActiveMatch();
+    if (viewRequest === this.viewRequest) this.jumpToActiveMatch();
     this.explicitRowRefresh = true;
     this.requestUpdate();
     await this.updateComplete;
@@ -882,12 +921,14 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Moves to the previous match, wrapping to the last before the first. Resolves `true` once the
    *  active match moved, `false` when there are no matches. */
   async searchPrevious(): Promise<boolean> {
+    const matchRequest = ++this.matchRequest;
+    const { viewRequest } = this;
     this.syncBuffer();
-    if (this.searchMatches.length === 0) return false;
+    if (matchRequest !== this.matchRequest || this.searchMatches.length === 0) return false;
     const previousSearch = this.searchState();
     this.searchActiveIndex = advanceViewerSearchIndex(this.searchActiveIndex, this.searchMatches.length, -1);
     this.emitSearchChangeIfChanged(previousSearch);
-    this.jumpToActiveMatch();
+    if (viewRequest === this.viewRequest) this.jumpToActiveMatch();
     this.explicitRowRefresh = true;
     this.requestUpdate();
     await this.updateComplete;
@@ -897,6 +938,8 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   /** Clears the search query and its matches, emitting a search change when the state differed. */
   clearSearch(): void {
+    this.searchRequest++;
+    this.matchRequest++;
     const previousSearch = this.searchState();
     this.searchQuery = '';
     this.searchMatches = [];
@@ -982,6 +1025,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     const start = range.start;
     const found = start >= (this.output.lines[0]?.number ?? Infinity) && start <= (this.output.lines.at(-1)?.number ?? -Infinity);
     if (!found) return false;
+    this.viewRequest++;
     if (this.follow) {
       this.follow = false;
     }

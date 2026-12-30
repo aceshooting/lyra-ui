@@ -125,6 +125,20 @@ export interface SchedulerBar {
   lane: number;
 }
 
+/** An item as drawn, and whether a previewed or a requested change is applied to it. */
+export interface SchedulerDisplayItem {
+  readonly item: SchedulerItem;
+  readonly preview: boolean;
+  readonly pending: boolean;
+}
+
+/** A drawn item with its wall times and the day it starts on, as a fraction. */
+export interface VisibleSchedulerItem extends SchedulerDisplayItem {
+  readonly first: number;
+  readonly wallStart: number;
+  readonly wallEnd: number;
+}
+
 export interface SchedulerLayoutResult {
   readonly segments: SchedulerSegment[];
   readonly bars: SchedulerBar[];
@@ -230,18 +244,16 @@ export function schedulerProposalTimes(
   return { start: instant, end: Math.max(wallToInstant(end, offset), instant + slot) };
 }
 
-/** Items with pending and previewed proposals applied, plus proposed new events. */
-export function buildSchedulerDisplayItems(
+/** The items that pending and previewed proposals change, with the change applied, plus proposed new events. */
+export function schedulerProposedItems(
   items: readonly SchedulerItem[],
   pending: readonly SchedulerProposal[],
   preview: SchedulerProposal | undefined,
   offset: ZoneOffset,
   newEventTitle: string,
   slotMinutes: number,
-): { item: SchedulerItem; preview: boolean; pending: boolean }[] {
-  if (pending.length === 0 && !preview) {
-    return items.map(item => ({ item, preview: false, pending: false }));
-  }
+): SchedulerDisplayItem[] {
+  if (pending.length === 0 && !preview) return [];
   const overrides = new Map<LyraSchedulerEvent, { proposal: SchedulerProposal; preview: boolean }>();
   const created: { proposal: SchedulerProposal; preview: boolean }[] = [];
   for (const proposal of pending) {
@@ -263,12 +275,11 @@ export function buildSchedulerDisplayItems(
     ...schedulerProposalTimes(proposal, offset, slotMinutes),
     order: base?.order ?? Number.MAX_SAFE_INTEGER,
   });
-  const result = items.map(item => {
+  const result: SchedulerDisplayItem[] = [];
+  for (const item of items) {
     const override = overrides.get(item.source);
-    return override
-      ? { item: toItem(item, override.proposal, item.key), preview: override.preview, pending: !override.preview }
-      : { item, preview: false, pending: false };
-  });
+    if (override) result.push({ item: toItem(item, override.proposal, item.key), preview: override.preview, pending: !override.preview });
+  }
   created.forEach(({ proposal, preview: isPreview }, index) =>
     result.push({ item: toItem(undefined, proposal, `new:${index}`), preview: isPreview, pending: !isPreview }));
   return result;
@@ -280,29 +291,22 @@ function timedWallEnd(item: SchedulerItem, start: number, offset: ZoneOffset, sl
   return end > start ? end : start + (item.end - item.start || slotMinutes * MINUTE_MS);
 }
 
-export function computeSchedulerLayout(
-  displayItems: readonly { item: SchedulerItem; preview: boolean; pending: boolean }[],
+/** Where the items that `days` and their visible hours can draw start and end. */
+export function visibleSchedulerItems(
+  displayItems: readonly SchedulerDisplayItem[],
   days: readonly number[],
   range: readonly [number, number],
   slotMinutes: number,
   offset: ZoneOffset,
-): SchedulerLayoutResult {
+): VisibleSchedulerItem[] {
   const [rangeStart, rangeEnd] = range;
-  const dayCount = days.length;
   const firstDay = days[0]!;
-  const lastDay = days[dayCount - 1]!;
+  const lastDay = days[days.length - 1]!;
   const firstWall = firstDay * DAY_MS;
   const afterLastWall = (lastDay + 1) * DAY_MS;
   const rangeStartMs = rangeStart * MINUTE_MS;
   const rangeEndMs = rangeEnd * MINUTE_MS;
-  const visible: {
-    item: SchedulerItem;
-    preview: boolean;
-    pending: boolean;
-    first: number;
-    wallStart: number;
-    wallEnd: number;
-  }[] = [];
+  const visible: VisibleSchedulerItem[] = [];
   // Only what a visible day and its hours can draw counts toward the cap.
   for (let i = 0; i < displayItems.length; i += 1) {
     const entry = displayItems[i]!;
@@ -320,6 +324,18 @@ export function computeSchedulerLayout(
       visible.push({ item, preview: entry.preview, pending: entry.pending, first: wallStart / DAY_MS, wallStart, wallEnd });
     }
   }
+  return visible;
+}
+
+/** Orders and places the `visible` items, which it sorts in place. */
+export function computeSchedulerLayout(
+  visible: VisibleSchedulerItem[],
+  days: readonly number[],
+  [rangeStart, rangeEnd]: readonly [number, number],
+): SchedulerLayoutResult {
+  const dayCount = days.length;
+  const rangeStartMs = rangeStart * MINUTE_MS;
+  const rangeEndMs = rangeEnd * MINUTE_MS;
   visible.sort((a, b) => a.first - b.first || Number(b.item.allDay) - Number(a.item.allDay) || a.item.order - b.item.order);
   // Previews and pending proposals always render: they are what the user is acting on.
   const kept = visible.length <= MAX_RENDERED_EVENTS

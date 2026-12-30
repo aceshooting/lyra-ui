@@ -109,7 +109,7 @@ const PLAIN_VALUE_TOKEN = new RegExp(String.raw`url\([ \t\n\r\f]*(?:"#([^"\\]*)"
 /** What an SVG animation may change: nothing here can name a reference, or add places for a marker. */
 const PLAIN_ANIMATIONS = new Set(('x y x1 y1 x2 y2 cx cy r rx ry fx fy dx dy width height offset startOffset rotate viewBox '
   + 'transform gradientTransform patternTransform opacity fill-opacity stroke-opacity stop-opacity flood-opacity '
-  + 'stroke-width stroke-dasharray stroke-dashoffset stop-color flood-color color visibility display').split(' '));
+  + 'font-size stdDeviation stroke-width stroke-dasharray stroke-dashoffset stop-color flood-color color visibility display').split(' '));
 const INLINE_RASTER_DATA = /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z\d+/= \t\n\r\f]+$/i;
 
 /** Lowercases as HTML, SVG and CSS compare names and keywords: ASCII letters only, so a lookalike
@@ -196,16 +196,21 @@ const NAMED_COLORS = new Set(('aliceblue antiquewhite aqua aquamarine azure beig
 /**
  * The ids that a value of `property` refers to, `null` unless it is written plainly: keywords, numbers,
  * colours and `url(#id)`. An escape, a comment, an outside address or any other function could stand for
- * a reference nobody counts. Only a paint may use `var()`, which pages do for colours.
+ * a reference nobody counts. `var()` may stand for a paint, which pages do for colours, and for a number
+ * or colour inside another function, such as `blur(var(--size))`.
  */
 export function svgReferenceIds(property: string, value: string): readonly string[] | null {
   // An ICC profile by name: no engine draws anything of it.
   if (property === 'color-profile') return [];
   const ids: string[] = [];
   let end = 0;
+  /** For each open function, whether a reference inside it would make the value invalid. */
+  const open: boolean[] = [];
   for (const [token, double, single, bare] of value.matchAll(PLAIN_VALUE_TOKEN)) {
     end += token.length;
-    if (/^var\($/i.test(token) && property !== 'fill' && property !== 'stroke') return null;
+    if (/^var\($/i.test(token) && !open.at(-1) && property !== 'fill' && property !== 'stroke') return null;
+    if (/^[\w-]+\($/.test(token)) open.push(open.at(-1) || !/^(?:var|light-dark|(?:-webkit-)?(?:image-set|cross-fade))\($/i.test(token));
+    else if (token === ')') open.pop();
     const id = localId(`#${double ?? single ?? bare ?? ''}`);
     if (id === null) return null;
     if (id) ids.push(id);
@@ -243,8 +248,17 @@ export function styleReferenceIds(element: Element, property: string): readonly 
 
 /** Whether an SVG animation could give an element a reference after it was checked. */
 export function animatesSvgReference(element: Element): boolean {
-  const name = element.getAttribute('attributeName');
-  return name !== null && !PLAIN_ANIMATIONS.has(name.trim());
+  const name = element.getAttribute('attributeName')?.trim();
+  if (name === undefined || PLAIN_ANIMATIONS.has(name)) return false;
+  // `markerVertices()` counts the outlines that the children of a shape give it.
+  if (name === 'd' || name === 'points') return [...element.attributes].some(isSvgHref) || /[(\\]/.test(animatedValues(element));
+  return (name !== 'fill' && name !== 'stroke') || animatedValues(element).split(';')
+    .some(value => /var\(/i.test(value) || svgReferenceIds(name, value)?.length !== 0);
+}
+
+/** Every value that an animation gives its attribute. */
+function animatedValues(element: Element): string {
+  return ['values', 'from', 'to', 'by'].map(name => element.getAttribute(name) ?? '').join(';');
 }
 
 /** What an own presentation value does to the inherited reference: its ids replace it. Only values that
@@ -275,12 +289,14 @@ function countTokens(pattern: RegExp, value: string): number {
 
 /** An upper bound on the vertices a shape's markers repeat on, from the geometry that shape uses:
  *  every number and closepath of a path (single-number commands such as `h` add a vertex each),
- *  every coordinate pair of a polyline or polygon, and a line's two ends. */
+ *  every coordinate pair of a polyline or polygon, and a line's two ends. Its animations count too. */
 function markerVertices(node: Element): number {
+  const outlines = (name: string): string => [node.getAttribute(name) ?? '', ...[...node.children]
+    .filter(child => child.getAttribute('attributeName')?.trim() === name).map(animatedValues)].join(';');
   switch (asciiLower(node.localName)) {
-    case 'path': return Math.max(2, countTokens(PATH_VERTEX_TOKEN, node.getAttribute('d') ?? ''));
+    case 'path': return Math.max(2, countTokens(PATH_VERTEX_TOKEN, outlines('d')));
     case 'polyline':
-    case 'polygon': return Math.max(2, Math.ceil(countTokens(NUMBER_TOKEN, node.getAttribute('points') ?? '') / 2) + 1);
+    case 'polygon': return Math.max(2, Math.ceil(countTokens(NUMBER_TOKEN, outlines('points')) / 2) + 1);
     case 'line': return 2;
     default: return 0;
   }

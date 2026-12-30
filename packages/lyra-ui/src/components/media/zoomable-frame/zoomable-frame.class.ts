@@ -994,8 +994,8 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   override render(): TemplateResult {
     const generation = this.navigationGeneration;
-    const navigationSignature = this.navigationSignature();
-    this.renderedFrameMeta = { generation, signature: navigationSignature };
+    // Whatever changes the signature starts a new generation, so zooming does not build it again.
+    if (this.renderedFrameMeta.generation !== generation) this.renderedFrameMeta = { generation, signature: this.navigationSignature() };
     const inline = this.hasInlineDocument;
     const src = inline ? null : safeZoomableFrameSrc(this.src);
     const referrerPolicy = safeReferrerPolicy(this.referrerpolicy);

@@ -132,8 +132,12 @@ export function projectHistogramCounts(
   return series;
 }
 
+/** Points made here. They are frozen plain data, so projecting one again would only copy it. */
+const ownChartPoints = /* @__PURE__ */ new WeakSet<object>();
+
 export function projectChartPoint(value: unknown): LyraChartPoint | null {
   if (!isChartRecord(value)) return null;
+  if (ownChartPoints.has(value)) return value as unknown as LyraChartPoint;
   const x = chartRecordValue(value, 'x');
   const y = chartRecordValue(value, 'y');
   const r = chartRecordValue(value, 'r');
@@ -155,7 +159,7 @@ export function projectChartPoint(value: unknown): LyraChartPoint | null {
     !Number.isFinite(y.value)
   )
     return null;
-  return Object.freeze({
+  const point = Object.freeze({
     x: x.value,
     y: y.value,
     ...(r !== MISSING_OWN_DATA_DESCRIPTOR &&
@@ -178,6 +182,8 @@ export function projectChartPoint(value: unknown): LyraChartPoint | null {
       ? { colorValue: colorValue.value }
       : {}),
   });
+  ownChartPoints.add(point);
+  return point;
 }
 
 /** Projects a config datum for Lyra-owned reads without changing the peer's opaque payload. */
@@ -185,6 +191,7 @@ export function projectChartDatum(value: unknown): unknown {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'string' || typeof value === 'bigint') return value;
   if (!isChartRecord(value)) return null;
+  if (ownChartPoints.has(value)) return value;
   const x = chartRecordValue(value, 'x');
   const y = chartRecordValue(value, 'y');
   const r = chartRecordValue(value, 'r');

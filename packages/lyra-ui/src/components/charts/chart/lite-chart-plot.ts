@@ -18,6 +18,7 @@ import { MAX_RENDERED_CHART_RECORDS } from './chart-table-sampling.js';
 import { loadLiteChartStreamBuffer } from './lite-chart-inputs.js';
 import { visibleCategoryLabelIndexes, type CategoryLabelSelectionBounds } from './lite-chart-axis-layout.js';
 import { domainFraction } from './lite-chart-scale.js';
+import { measureTickLabel } from './lite-chart-observer.js';
 import type { LiteChartHost, LiteChartPlotMetrics } from './lite-chart-host.js';
 import {
   BAR_CORNER_RADIUS,
@@ -247,7 +248,7 @@ export class LiteChartPlot {
   renderedType: string = 'bar';
   renderedPolarSeries: unknown = undefined;
 
-  renderCalendarTicks(plotX: number, plotW: number, y: number) {
+  renderCalendarTicks(plotX: number, plotW: number, width: number, y: number) {
     const unit = this.host.timeAxis;
     const preparedMod = this.controls.preparedModule();
     if (!preparedMod || this.model.type !== 'line' || this.model.prepared?.kind !== 'series' || (unit !== 'hour' && unit !== 'day' && unit !== 'month')) return nothing;
@@ -256,12 +257,25 @@ export class LiteChartPlot {
     const min = Math.min(...domains.map(domain => domain.min));
     const max = Math.max(...domains.map(domain => domain.max));
     const limit = Math.max(1, Math.min(20, Math.floor(plotW / 85), typeof this.host.maxLabels === 'number' ? finiteCount(this.host.maxLabels, 1) : 20));
-    return preparedMod.calendarTicks(min, max, unit, limit, this.model.view.locale(), preparedMod.resolveChartTimeZone(this.host.timeZone)).map(({ value, label }) => {
+    const { tickSize, tickFont } = this.controls.plotMetrics();
+    const zone = preparedMod.resolveChartTimeZone(this.host.timeZone);
+    const rtl = this.model.view.direction() === 'rtl';
+    const place = (count: number) => preparedMod.calendarTicks(min, max, unit, count, this.model.view.locale(), zone).map(({ value, label }) => {
       const fraction = min === max ? 0.5 : domainFraction(value, min, max);
-      const x = plotX + (this.model.view.direction() === 'rtl' ? 1 - fraction : fraction) * plotW;
-      const anchor = fraction < 0.1 ? 'start' : fraction > 0.9 ? 'end' : 'middle';
-      return svg`<text part="axis-label" data-axis="x" x=${x} y=${y} text-anchor=${anchor}>${label}</text>`;
+      const half = measureTickLabel(label, tickFont, tickSize, this.host.ownerDocument) / 2 + 1;
+      const x = plotX + (rtl ? 1 - fraction : fraction) * plotW;
+      // Only a label that would leave the chart moves, and no further than its edge. One that is wider than
+      // the chart keeps its start.
+      const at = 2 * half > width ? (rtl ? width - half : half) : Math.max(half, Math.min(width - half, x));
+      return { label, half, x, shift: at - x };
     });
+    let ticks = place(limit);
+    const overlaps = () => ticks.some((tick, index) => {
+      const next = ticks[index + 1];
+      return next && Math.abs(next.x + next.shift - tick.x - tick.shift) < tick.half + next.half + 2;
+    });
+    for (let count = Math.min(limit, ticks.length) - 1; count > 0 && overlaps(); count--) ticks = place(count);
+    return ticks.map(({ label, x, shift }) => svg`<text part="axis-label" data-axis="x" x=${x} dx=${shift || nothing} y=${y} text-anchor="middle">${label}</text>`);
   }
 
   /** Instance-unique prefix for the forced-colors `<pattern>` ids this chart's marks reference. */

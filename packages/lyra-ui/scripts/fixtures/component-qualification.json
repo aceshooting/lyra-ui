@@ -6023,6 +6023,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -7251,6 +7252,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -8386,6 +8388,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -11274,6 +11277,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -23869,6 +23873,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -25018,10 +25023,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/menu/menu-item.class.ts",
+              "line": 482,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -25045,7 +25056,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -25066,6 +25077,7 @@
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-danger-state-cssprops.test.ts",
+          "src/components/layout/menu/menu-item-early-click.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-link-support.test.ts",
           "src/components/layout/menu/menu-item-start-end.test.ts",
@@ -31556,6 +31568,7 @@
           "src/components/data/gantt/gantt-pointer.test.ts",
           "src/components/data/gantt/gantt-public-methods.test.ts",
           "src/components/data/gantt/gantt-range.test.ts",
+          "src/components/data/gantt/gantt-resource-scroll.test.ts",
           "src/components/data/gantt/gantt-responsive.test.ts",
           "src/components/data/gantt/gantt-scale.test.ts",
           "src/components/data/gantt/gantt-timeline.test.ts",
@@ -32107,7 +32120,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/geojson-view/geojson-viewer.class.ts",
-              "line": 21,
+              "line": 22,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34376,6 +34389,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -34770,6 +34784,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -37607,7 +37622,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 587,
+              "line": 588,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39489,6 +39504,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -40031,6 +40047,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -41350,6 +41367,7 @@
           "src/components/media/map/map-marker-popup-offset.test.ts",
           "src/components/media/map/map-marker-popup.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
+          "src/components/media/map/map-native-context.test.ts",
           "src/components/media/map/map-native-interactions.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
           "src/components/media/map/map-native-styles.test.ts",
@@ -41775,6 +41793,7 @@
           "src/components/media/map/map-marker-popup-offset.test.ts",
           "src/components/media/map/map-marker-popup.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
+          "src/components/media/map/map-native-context.test.ts",
           "src/components/media/map/map-native-interactions.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
           "src/components/media/map/map-native-styles.test.ts",
@@ -43846,10 +43865,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/menu/menu-item.class.ts",
+              "line": 482,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -43873,7 +43898,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -43894,6 +43919,7 @@
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-danger-state-cssprops.test.ts",
+          "src/components/layout/menu/menu-item-early-click.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-link-support.test.ts",
           "src/components/layout/menu/menu-item-start-end.test.ts",
@@ -44068,10 +44094,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/menu/menu-item.class.ts",
+              "line": 482,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -44095,7 +44127,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -44116,6 +44148,7 @@
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-danger-state-cssprops.test.ts",
+          "src/components/layout/menu/menu-item-early-click.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-link-support.test.ts",
           "src/components/layout/menu/menu-item-start-end.test.ts",
@@ -44288,10 +44321,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/menu/menu-item.class.ts",
+              "line": 482,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -44315,7 +44354,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -44336,6 +44375,7 @@
           "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-danger-state-cssprops.test.ts",
+          "src/components/layout/menu/menu-item-early-click.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-link-support.test.ts",
           "src/components/layout/menu/menu-item-start-end.test.ts",
@@ -51932,6 +51972,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -52575,6 +52616,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -55617,6 +55659,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -61002,6 +61045,7 @@
           "src/components/charts/chart/chart-lifecycle-edges.test.ts",
           "src/components/charts/chart/chart-mark-sampling.test.ts",
           "src/components/charts/chart/chart-mount-draws.test.ts",
+          "src/components/charts/chart/chart-own-points.test.ts",
           "src/components/charts/chart/chart-partial-input.test.ts",
           "src/components/charts/chart/chart-peer-boundaries.test.ts",
           "src/components/charts/chart/chart-points-segments.test.ts",
@@ -61353,6 +61397,7 @@
           "src/components/data/scheduler/scheduler-lifecycle-edges.test.ts",
           "src/components/data/scheduler/scheduler-model-cache.test.ts",
           "src/components/data/scheduler/scheduler-pickup-focus.test.ts",
+          "src/components/data/scheduler/scheduler-preview-work.test.ts",
           "src/components/data/scheduler/scheduler-qualification.test.ts",
           "src/components/data/scheduler/scheduler-slot-navigation.test.ts",
           "src/components/data/scheduler/scheduler-unhydrated-shadow.test.ts",
@@ -68281,7 +68326,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-drawer.test.ts",
-              "line": 10,
+              "line": 11,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -68565,7 +68610,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-drawer.test.ts",
-              "line": 10,
+              "line": 11,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -68796,7 +68841,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-drawer.test.ts",
-              "line": 10,
+              "line": 11,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -69996,7 +70041,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 1014,
+              "line": 1058,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72222,7 +72267,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1379,
+              "line": 1360,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72268,6 +72313,8 @@
           "src/components/data/timeline/timeline-horizontal-overflow.test.ts",
           "src/components/data/timeline/timeline-item-variant.test.ts",
           "src/components/data/timeline/timeline-item.test.ts",
+          "src/components/data/timeline/timeline-lane-work.test.ts",
+          "src/components/data/timeline/timeline-lanes.property.test.ts",
           "src/components/data/timeline/timeline-late-registration.test.ts",
           "src/components/data/timeline/timeline-mirror.test.ts",
           "src/components/data/timeline/timeline-ordered.test.ts",
@@ -72418,7 +72465,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1379,
+              "line": 1360,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72464,6 +72511,8 @@
           "src/components/data/timeline/timeline-horizontal-overflow.test.ts",
           "src/components/data/timeline/timeline-item-variant.test.ts",
           "src/components/data/timeline/timeline-item.test.ts",
+          "src/components/data/timeline/timeline-lane-work.test.ts",
+          "src/components/data/timeline/timeline-lanes.property.test.ts",
           "src/components/data/timeline/timeline-late-registration.test.ts",
           "src/components/data/timeline/timeline-mirror.test.ts",
           "src/components/data/timeline/timeline-ordered.test.ts",
@@ -77053,6 +77102,7 @@
           "src/components/data/tree/tree-navigation.test.ts",
           "src/components/data/tree/tree-node-reuse.test.ts",
           "src/components/data/tree/tree-operations-boundaries.test.ts",
+          "src/components/data/tree/tree-other-window.test.ts",
           "src/components/data/tree/tree-pointer-edges.test.ts",
           "src/components/data/tree/tree-pointer-guards.test.ts",
           "src/components/data/tree/tree-pointer-reorder.test.ts",
@@ -77314,6 +77364,7 @@
           "src/components/data/tree/tree-navigation.test.ts",
           "src/components/data/tree/tree-node-reuse.test.ts",
           "src/components/data/tree/tree-operations-boundaries.test.ts",
+          "src/components/data/tree/tree-other-window.test.ts",
           "src/components/data/tree/tree-pointer-edges.test.ts",
           "src/components/data/tree/tree-pointer-guards.test.ts",
           "src/components/data/tree/tree-pointer-reorder.test.ts",

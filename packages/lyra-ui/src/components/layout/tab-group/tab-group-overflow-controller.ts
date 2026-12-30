@@ -79,6 +79,7 @@ const TAB_OVERFLOW_GEOMETRY_PROPS: ReadonlySet<PropertyKey> = new Set([
 
 export interface TabGroupOverflowHost extends HTMLElement, ReactiveControllerHost {
   readonly hasUpdated: boolean;
+  readonly isUpdatePending: boolean;
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly active: string;
   readonly label?: string;
@@ -339,14 +340,12 @@ export class TabGroupOverflowController {
     const stripContentChanged = this.stripContentChanged;
     this.stripContentChanged = false;
     if (this.pendingReveal || this.menuRemeasurePending) {
-      const remeasuringMenu = this.menuRemeasurePending;
       this.menuRemeasurePending = false;
       this.cancelScheduledSync?.();
       this.cancelScheduledSync = undefined;
-      // The scroll controls this render laid out, before the measurement below can change them.
-      const renderedControls = [this._scrollStartAvailable, this._scrollEndAvailable] as const;
-      this.syncOverflowNow();
-      if (!remeasuringMenu || this.pendingReveal) this.flushPendingReveal(renderedControls);
+      // Entering or leaving a menu or drawer replaces controls, which the repair of the focus waits for.
+      if (this.menuMode || this.host.overflow === 'drawer' || this._collapsedTabs.size || this._drawerMode) this.measureAndReveal();
+      else this.queueReveal();
     } else if (geometryRelevant) {
       this.scheduleOverflowSync();
     } else if (stripContentChanged) {
@@ -357,6 +356,29 @@ export class TabGroupOverflowController {
     if (this._menuOpen && (!this.menuMode || !this._collapsedTabs.size)) {
       this.closeOverflow(false);
     }
+  }
+
+  /** Measures once every group whose update is already due has rendered, so that they share one layout,
+   *  and still before the `updateComplete` of this one. */
+  private queueReveal(): void {
+    let due = true;
+    this.cancelScheduledSync = () => { due = false; };
+    queueMicrotask(() => {
+      if (!due) return;
+      // A render still to come lays out other scroll controls, and reveals the tab with them.
+      if (this.host.isUpdatePending) this.scheduleOverflowSync();
+      else {
+        this.cancelScheduledSync = undefined;
+        this.measureAndReveal();
+      }
+    });
+  }
+
+  private measureAndReveal(): void {
+    // The scroll controls the last render laid out, before the measurement can change them.
+    const renderedControls = [this._scrollStartAvailable, this._scrollEndAvailable] as const;
+    this.syncOverflowNow();
+    this.flushPendingReveal(renderedControls);
   }
 
   requestReveal(slotName: string): void {

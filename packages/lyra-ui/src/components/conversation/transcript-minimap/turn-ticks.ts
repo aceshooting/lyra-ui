@@ -2,8 +2,8 @@ import { finiteCount } from '../../../internal/numbers.js';
 
 /** Smallest height of a tick, in CSS pixels. More turns than fit share ticks. */
 const MIN_TICK_PITCH = 8;
-/** Keeps the number of elements bounded however tall the minimap is. */
-const MAX_TICKS = 200;
+/** Keeps the number of elements bounded however tall the minimap is: a mark for every place up to 4,000 pixels. */
+const MAX_TICKS = 500;
 
 export function tickCount(turns: number, height: number): number {
   return Math.min(turns, MAX_TICKS, finiteCount(Math.floor(height / MIN_TICK_PITCH)));

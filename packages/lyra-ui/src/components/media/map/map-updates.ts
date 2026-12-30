@@ -85,7 +85,7 @@ export class MapUpdates {
     }
     if (valueChanged && host.isConnected && host.isUpdatePending) {
       if (property === 'activeMapStyle' && !Object.is(previous, view.activeMapStyle)) {
-        controls.sceneConfiguration?.cancel(); readiness.reset();
+        controls.sceneConfiguration?.cancel(); engine.requestStyleChange();
         // A style that recovers a failed initialization opens a new controls barrier too; a
         // controls failure of a live map is not the style's to clear.
         if (!session.map && engine.initializationFailedControls) { engine.initializationFailedControls = false; controlsReadiness.reset(); }
@@ -215,7 +215,7 @@ export class MapUpdates {
       session.styleLoaded = false;
       state.styleLayers = EMPTY_STYLE_LAYERS; state.styleSources = EMPTY_STYLE_SOURCES;
       const map = session.map;
-      engine.beginStyleReadiness(map, false, () => {
+      engine.beginStyleReadiness(map, false, replace => {
         symbols.pointImages?.clear();
         for (const sourceId of symbols.appliedPointIcons.keys()) symbols.removePointIcons(sourceId);
         // Use the live peer's capability: engine changes take effect only after reconnecting.
@@ -225,7 +225,7 @@ export class MapUpdates {
         scene.renderer?.invalidateStyle();
         scene.notifyCustomLayers(callbacks => callbacks.styleInvalidated());
         if (!host.isConnected || session.map !== map) return;
-        map.setStyle(view.activeMapStyle as never, replaceStyle ? { diff: false } : undefined);
+        map.setStyle(view.activeMapStyle as never, replace ? { diff: false } : undefined);
       }, replaceStyle);
     } else if (session.styleLoaded && (session.model.refreshingGeoJson || changed.has('dataLayers') || changed.has('choropleth') ||
       changed.has('overlays') || changed.has('images') || changed.has('styleOverrides') || changed.has('interactiveBasemapLayers') ||

@@ -337,7 +337,10 @@ describe('lr-map on-demand runtimes', () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div></div>`); const element = create(el => { el.hash = true; }); wrapper.append(element);
     await waitUntil(() => gate.imports === 1); await element.updateComplete; await tick();
     expect(element.map === undefined).to.equal(true);
+    const placeholder = () => element.shadowRoot!.querySelector('[part="initialization-placeholder"]') !== null;
+    await waitUntil(placeholder, 'the placeholder stands in for the waiting map');
     gate.release(); await waitUntil(() => element.map !== undefined);
+    await waitUntil(() => !placeholder(), 'the map replaces the placeholder');
     const peer = element.map as unknown as LazyMap;
     expect(peer.zoom).to.equal(9); expect(peer.center).to.deep.equal({ lng: 20, lat: 40 });
   });

@@ -130,3 +130,20 @@ describe('document renderer shared browser registries', () => {
     }
   });
 });
+
+it('copies the built-in renderers once for each registry', () => {
+  const NativeMap = window.Map;
+  let copies = 0;
+  window.Map = class<K, V> extends NativeMap<K, V> {
+    constructor(entries?: Iterable<readonly [K, V]> | null) {
+      super(entries);
+      if (entries instanceof NativeMap) copies += 1;
+    }
+  } as MapConstructor;
+  try {
+    createDocumentRendererRegistry();
+  } finally {
+    window.Map = NativeMap;
+  }
+  expect(copies).to.equal(1);
+});

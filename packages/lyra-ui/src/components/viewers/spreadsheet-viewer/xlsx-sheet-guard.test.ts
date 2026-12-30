@@ -217,6 +217,29 @@ describe('sheets and files that a spreadsheet lists', () => {
       expect(() => check(() => 1), 'all sheets show this chart').to.throw('too many document nodes');
     });
 
+    it('counts a background picture of many sheets once, unless SheetJS reads it as a drawing', () => {
+      const withPicture = (tag: string, id = 'p'): boolean => {
+        const source = book((sheet, parts) => {
+          parts['xl/media/drawings.png'] = drawing;
+          parts[`xl/worksheets/sheet${sheet}.xml`] = parts[`xl/worksheets/sheet${sheet}.xml`]!.replace('</worksheet>', `${tag}</worksheet>`);
+          parts[`xl/worksheets/_rels/sheet${sheet}.xml.rels`] = related([id, 'image', '../media/drawings.png']).replace(' Id=""', '');
+        });
+        const read = cells(source) > 16;
+        expect(passes(source), `${id} ${tag}`).to.equal(!read);
+        return read;
+      };
+      expect(withPicture('<picture r:id="p"/>')).to.equal(false);
+      expect(withPicture('<picture r:id="p"/><legacyDrawing r:id="v"/>')).to.equal(false);
+      expect(withPicture('<legacyDrawing r:id="p"/>')).to.equal(true);
+      expect(withPicture('<legacyDrawing r:id="p&amp;"/>', 'p&amp;')).to.equal(true);
+      for (const id of ['rId-bg', 'rId.bg', 'r\u00e9']) {
+        expect(withPicture(`<picture r:id="${id}"/>`, id)).to.equal(false);
+        expect(withPicture(`<legacyDrawing r:id="${id}"/>`, id)).to.equal(true);
+      }
+      // Without a drawing, SheetJS looks for the relationship `undefined`.
+      for (const id of ['undefined', '']) expect(withPicture('<picture r:id="p"/>', id)).to.equal(true);
+    });
+
     it('finds a shared part however the relationship names it', () => {
       const part = (): string => 'comments1.xml';
       for (const target of ['/xl/comments1.xml', '.././Comments1.xml', '..\\comments1.xml', '../x/../comments1.xml', '..&#x2f;comments1.xml', '../<![CDATA[comments1]]>.xml', '../comments_x0031_.xml']) {

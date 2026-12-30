@@ -20,7 +20,7 @@ A search with no matches clears earlier rendered match markers. Removing the `co
 clears output; the property then reads `''`.
 
 **Properties:** `content: string = ''` — initial/replaceable buffer content, parsed for ANSI/SGR
-codes. `replace(content: string): void` synchronously replaces the parsed buffer and reactive
+codes. A value that only adds text at the end is appended like a `write()`; any other one is parsed anew. `replace(content: string): void` synchronously replaces the parsed buffer and reactive
 `content` source, preserving commit order with same-turn `write()`/`clear()` calls.
 `maxScrollback: number = 5000` (attribute `max-scrollback`), `follow: boolean = true`
 (reflected) — stick-to-bottom, `withoutWrap: boolean = false` (attribute `without-wrap`, reflected)

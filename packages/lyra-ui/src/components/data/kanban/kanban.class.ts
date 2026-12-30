@@ -5,6 +5,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { activeElementIn, mayRestoreHostFocus } from '../../../internal/active-element.js';
+import { bdi } from '../../../internal/bidi.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -1097,10 +1098,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
               <span part="column-label" id=${`${headerId}-label`}>${column.label}</span>
               <span part="column-count">${column.limit === null
                 ? this.formatLocaleNumber(count)
-                : this.localize('kanbanColumnCountLimit', undefined, {
+                : bdi(this.localize('kanbanColumnCountLimit', undefined, {
                   count: this.formatLocaleNumber(count),
                   limit: this.formatLocaleNumber(column.limit),
-                })}</span>
+                }))}</span>
               ${over ? html`<span part="limit-status">${this.localize('kanbanOverLimit')}</span>` : nothing}
             </div>
             ${repeat(model.lanes, (lane) => lane.id, (lane, l) => this.renderCell(column.id, lane.id, lane.label, {

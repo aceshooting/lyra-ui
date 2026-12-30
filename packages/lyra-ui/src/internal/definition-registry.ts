@@ -1,4 +1,4 @@
-import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
+import { DEV_DIAGNOSTICS, devWarn, devWarnOnce } from './dev-warning.js';
 import { getRootNodeOf, localNameOf, ownerDocumentOf, safeNodeType } from './safe-dom-read.js';
 
 /** A DOM root whose currently rendered Lyra elements can be inspected or loaded. */
@@ -196,7 +196,14 @@ export function warnMissingInPlainScope(host: Element, scope: CustomElementRegis
 export function createElementFor(host: Element, name: string): HTMLElement {
   const owner = host.ownerDocument;
   const scope = scopeOf(host);
-  if (!scope) return owner.createElement(name);
+  if (!scope) {
+    // Moved into another window. In the page of this module a definition can still follow.
+    const registry = owner.defaultView?.customElements;
+    if (DEV_DIAGNOSTICS && registry && registry !== globalThis.customElements && !registry.get(name)) {
+      devWarnOnce(`lyra-other-window:${name}`, `<${name}> elements are not registered in the requested owner document.`);
+    }
+    return owner.createElement(name);
+  }
   if (!scope.get(name)) {
     const creationScope = (host as unknown as ScopedHost).renderOptions?.creationScope;
     if (creationScope) return creationScope.importNode(createDetached(owner, name));

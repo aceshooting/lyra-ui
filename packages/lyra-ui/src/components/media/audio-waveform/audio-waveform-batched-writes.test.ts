@@ -140,3 +140,13 @@ it('reads a controlled position the same in either order of currentTime and dura
     expect(el.currentTime, 'also when the write changed nothing visible').to.equal(20);
   }
 });
+
+it('keeps a seek of a new clip when its request listener starts playback', async () => {
+  const el = await loaded(1);
+  el.src = clip(4);
+  el.addEventListener('lr-seek-request', () => { void el.play(); }, { once: true });
+  el.seek(3);
+  expect(near(el.currentTime, 3)).to.equal(true);
+  await waitUntil(() => el.duration > 2 && el.currentTime >= 2.9, 'the new clip starts at 3 s', { timeout: 5000 });
+  el.pause();
+});

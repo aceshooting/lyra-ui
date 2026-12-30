@@ -8,7 +8,7 @@ interface PositionDeps<T> {
   readonly source: () => LyraVirtualListSource<T>;
   readonly hasKeyFunction: () => boolean;
   readonly identityAt: (index: number) => string;
-  readonly activeIndex: () => number;
+  readonly indexOfId: (id: VirtualListKey) => number;
 }
 
 interface PositionRow {
@@ -16,24 +16,33 @@ interface PositionRow {
   readonly identity: string;
 }
 
+/** What a scroll to a row shows at the edge of the view. */
+interface RowEdge {
+  /** The start of the row at the start of the view, below what covers it, or else the end at the end. */
+  readonly atStart: boolean;
+  readonly inset: number;
+}
+
 /** A jump and the row it goes to. */
 export interface RowJump extends PositionRow {
   readonly align: 'start' | 'end' | 'auto';
   readonly activeItemId?: VirtualListKey | undefined;
+  /** The row is a placeholder, so neither its key nor its height is final. */
+  readonly loading: boolean;
 }
 
 /** A jump whose position is still corrected. */
 export interface PendingJump<T> extends RowJump {
   index: number;
   identity: string;
-  /** The row is a placeholder, so neither its key nor its height is final. */
   loading: boolean;
   source: LyraVirtualListSource<T>;
   keyFunction?: ((item: T, index: number) => string | number) | undefined;
   lastMeasurementGeneration: number;
   /** The list has no layout box yet. */
   waitsForBox?: boolean;
-  /** The place of the row is final, so the jump is only kept in case the browser drops its scroll. */
+  /** The place of the row is final, so the jump is only kept in case the browser drops its scroll, or
+   *  adds a step of the one before. */
   recovery?: boolean;
 }
 
@@ -44,11 +53,44 @@ export class ListPosition<T> {
   #rows: readonly { readonly row: PositionRow; readonly offset: number }[] = [];
   #top = 0;
   #interrupted: RowJump | undefined;
+  #edge: RowEdge = { atStart: true, inset: 0 };
+  #beyond: number | undefined;
+  #goal = 0;
 
   constructor(
     private readonly measurements: VirtualListMeasurementsController<T>,
     private readonly deps: PositionDeps<T>,
   ) {}
+
+  /** A jump to row `index` as it is now. */
+  jumpTo(index: number, align: RowJump['align'], activeItemId?: VirtualListKey): RowJump {
+    return { index, identity: this.deps.identityAt(index), align, activeItemId, loading: this.rowLoading(index) };
+  }
+
+  /** The position that shows row `index` at an edge of the view. */
+  edgeOf(index: number, { atStart, inset }: RowEdge, viewport: number): number {
+    return atStart ? this.measurements.offsetAt(index) - inset : this.measurements.rowBottomAt(index) - viewport;
+  }
+
+  /** Where a scroll to it ends. An outer scroller can also end before the list starts. */
+  #goalOf(index: number, viewport: number): number {
+    const source = this.deps.source();
+    const total = this.measurements.offsetAt(isIndexedSource(source) ? source.count : source.length);
+    const goal = Math.min(total - viewport + (this.#beyond ?? 0), this.edgeOf(index, this.#edge, viewport));
+    return this.#beyond === undefined ? Math.max(0, goal) : goal;
+  }
+
+  /** Notes a scroll to row `index`. `beyond` is how much further than the end of the list an outer scroller goes. */
+  sent(index: number, edge: RowEdge, viewport: number, beyond: number | undefined): void {
+    this.#edge = edge;
+    this.#beyond = beyond;
+    this.#goal = this.#goalOf(index, viewport);
+  }
+
+  /** Whether the last scroll would have to end somewhere else to show row `index`. */
+  goalMoved(index: number, viewport: number): boolean {
+    return Math.abs(this.#goalOf(index, viewport) - this.#goal) > 0.5;
+  }
 
   /** Only rows with keys of their own can be found again. */
   get #keyed(): boolean {
@@ -61,10 +103,10 @@ export class ListPosition<T> {
    *  after an instant jump none of them is in view yet, and the row of the jump gives the position. */
   note(drawn: readonly PositionRow[], top: number, height: number, jump: RowJump | undefined, onItsWay: boolean): void {
     this.#top = top;
-    this.#interrupted = onItsWay ? jump : undefined;
-    const placed = (row: PositionRow) => ({ row, offset: this.measurements.offsetAt(row.index) });
+    this.#interrupted = onItsWay && this.#keyed ? jump : undefined;
+    const placed = (row: PositionRow) => ({ row, offset: this.measurements.offsetAt(row.index, Infinity) });
     this.#rows = !this.#keyed ? [] : drawn.map(placed)
-      .filter(({ row, offset }) => offset < top + height && this.measurements.rowBottomAt(row.index) > top);
+      .filter(({ row, offset }) => offset < top + height && offset + this.measurements.rowHeightOf(row.identity) > top);
     if (jump && this.#keyed && !this.#rows.length) this.#rows = [placed(jump)];
   }
 
@@ -76,10 +118,21 @@ export class ListPosition<T> {
   /** After the change: the jump to go on with, or else the position to scroll to. */
   take(): { readonly jump?: RowJump | undefined; readonly target?: number | undefined } {
     const jump = this.#interrupted;
-    const index = jump ? this.#indexOf(jump.identity) : -1;
+    const index = jump ? this.#rowOf(jump) : -1;
     const target = this.target;
     this.forget();
     return jump && index >= 0 ? { jump: { ...jump, index } } : { target };
+  }
+
+  #identityAt(index: number): string | undefined {
+    const source = this.deps.source();
+    return index >= 0 && index < (isIndexedSource(source) ? source.count : source.length) ? this.deps.identityAt(index) : undefined;
+  }
+
+  /** Where the row of a jump is now, or -1. The key of a row that is still loading does not tell. */
+  #rowOf({ index, identity, activeItemId }: RowJump): number {
+    if (activeItemId !== undefined) return this.deps.indexOfId(activeItemId);
+    return this.#identityAt(index) === identity ? index : this.#indexOf(identity);
   }
 
   /** Where the row is now, or -1. */
@@ -103,21 +156,34 @@ export class ListPosition<T> {
     return undefined;
   }
 
+  /** Where the row of a jump that is on its way is after a change of the list, or -1. */
+  follow(jump: RowJump, replaced: boolean): number {
+    // A row that was still loading gets its own key with its data.
+    const loads = jump.loading && jump.activeItemId === undefined && this.#identityAt(jump.index) !== undefined;
+    return replaced && !loads ? this.#rowOf(jump) : jump.index;
+  }
+
+  /** `take()` gives this jump back, so that the list goes to its row at once. */
+  interrupt(jump: RowJump | undefined): void {
+    this.aim = this.#interrupted = jump;
+  }
+
   /** The row a pending jump aims at, or -1 once it is gone. */
   find(jump: PendingJump<T>): number {
     const source = this.deps.source();
     const indexed = isIndexedSource(source);
     let index = jump.activeItemId !== undefined
-      ? this.deps.activeIndex()
+      ? this.deps.indexOfId(jump.activeItemId)
       : indexed || this.measurements.uniformUnkeyed ? jump.index : this.measurements.identityIndices.get(jump.identity) ?? -1;
-    const identity = index >= 0 && index < (indexed ? source.count : source.length) ? this.deps.identityAt(index) : undefined;
+    const identity = this.#identityAt(index);
     if (identity !== jump.identity) {
-      if (jump.loading && identity !== undefined) {
+      if (jump.loading && identity !== undefined && index === jump.index) {
         // A row that was still loading gets its own key with its data.
         jump.identity = identity;
       } else {
         // An indexed source can change in place.
-        index = indexed && jump.activeItemId === undefined ? this.#indexOf(jump.identity) : -1;
+        if (!indexed) return -1;
+        if (jump.activeItemId === undefined) index = this.#indexOf(jump.identity);
         if (index < 0) return -1;
         jump.index = index;
         jump.identity = this.deps.identityAt(index);

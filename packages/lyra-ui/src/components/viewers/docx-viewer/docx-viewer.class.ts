@@ -282,7 +282,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     () => this.fetchState.kind !== 'idle' && this.fetchState.kind !== 'error');
   /** Orders everything that moves the document. One that waits for its replacement is not moved any more. */
   private readonly navigation = new NavigationIntent<Element>(
-    () => (this.isConnected && !this.sourceHost.isSourceCurrent() ? undefined : this.contentRoot() ?? undefined),
+    () => (this.isConnected && !(this.fetchState.kind === 'loaded' && this.sourceHost.isSourceCurrent()) ? undefined : this.contentRoot() ?? undefined),
     () => this.takeInAnchor(),
   );
   // @renderController DocxTextBridge

@@ -51,6 +51,8 @@ export interface SubmenuPanelController {
   detach(anchor: HTMLElement): void;
   show(focus?: MenuFocusTarget): Promise<void>;
   hide(options?: { focusTrigger?: boolean }): Promise<void>;
+  /** Takes on the items in the rendered slot now, ahead of its `slotchange`. */
+  collectItems(): void;
 }
 
 /** @internal

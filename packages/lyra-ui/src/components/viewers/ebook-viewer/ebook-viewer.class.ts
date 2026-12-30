@@ -586,8 +586,10 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         if (typeof cfi !== 'string' || cfi.trim() === '') return;
         const due = [...this.expectedRelocations];
         // The peer may never report a call that a newer one replaced, so the place of a later call
-        // answers for the earlier ones too.
-        const answered = Math.max(0, due.map((call) => call.cfi).lastIndexOf(cfi));
+        // answers for the earlier ones too. It reports the start of the page, which is seldom the
+        // place that was asked for; then this answers every call that ended.
+        const exact = due.map((call) => call.cfi).lastIndexOf(cfi);
+        const answered = exact >= 0 ? exact : Math.max(0, due.map((call) => call.running).lastIndexOf(false));
         for (const call of due.slice(0, answered + 1)) this.expectedRelocations.delete(call);
         // The answer to an older call does not report the place of the latest one.
         if (this.expectedRelocations.size === 0) this.shownPlace = undefined;

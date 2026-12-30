@@ -22,7 +22,7 @@ import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, op
 import { finiteRange } from '../../../internal/numbers.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
-import { defaultEditorSettings, editorImageGeometry, renderEditorImage, normalizeEditorPreviewEdge, renderEditorComparison, releaseEditorCanvas,
+import { AdjustedImage, defaultEditorSettings, editorImageGeometry, renderEditorImage, normalizeEditorPreviewEdge, renderEditorComparison, releaseEditorCanvas,
   type EditorDividerPaint, type EditorSettings } from './image-editor-pixels.js';
 import { snapshotEditorState, sameEditorState, type LyraImageEditorEditState } from './image-editor-state.js';
 export type { LyraImageEditorAdjustments, LyraImageEditorEditState } from './image-editor-state.js';
@@ -380,6 +380,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private previewMarkupCache?: EditorMarkup;
   private readonly cropInteraction = new EditorCropInteraction();
   private comparisonScratch?: HTMLCanvasElement;
+  private readonly adjustedImage = new AdjustedImage();
   private comparisonDrag?: { canvas: HTMLCanvasElement; rtl: boolean; dispose: () => void };
   private comparisonDragging = false;
   /** Preview colours resolved by the last draw, reused while a pointer gesture repaints each frame. */
@@ -523,6 +524,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.adjustedImage.release();
     this.announcements.adopted();
     this.previewFrame.cancel();
     this.pendingPreview = undefined;
@@ -536,6 +538,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   override disconnectedCallback(): void {
     this.releaseComparisonScratch();
+    this.adjustedImage.release();
     this.exportRequest = undefined;
     this.releasePreviewInteraction();
     this.markupDraft = undefined;
@@ -615,6 +618,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     if (!this.isConnected) return;
     if (!this.image) {
       this.releaseComparisonScratch();
+      this.adjustedImage.release();
       this.releasePreviewInteraction();
       if (this.previewCanvas && (changed.has('src') || changed.has('loadAttempt') || changed.has('image') || changed.has('previewCanvas'))) {
         this.previewCanvas.width = 0;
@@ -680,13 +684,14 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         const { orientedWidth: width, orientedHeight: height } = geometry;
         const rect = { x: geometry.cropLeft / width, y: geometry.cropTop / height,
           width: geometry.cropWidth / width, height: geometry.cropHeight / height };
-        this.cropInteraction.drawPhoto(canvas, image, this.settings, edge, rect, markup);
+        this.cropInteraction.drawPhoto(canvas, image, this.settings, edge, rect, markup, this.adjustedImage);
         this.cropInteraction.connect(canvas, { rect, ratio: this.settings.freeCrop ? undefined : rect.width / rect.height,
           minWidth: Math.max(0.01, 1 / width), minHeight: Math.max(0.01, 1 / height),
           description: this.localize('imageEditorCropKeyboard'), onResize: () => this.queuePreview(),
           onDragEnd: () => this.queuePreview(), onChange: next => this.updateCrop(next, width, height) });
         this.cropInteraction.draw();
       } else if (split) {
+        this.adjustedImage.release();
         // An adopted editor draws through a scratch canvas from its current document.
         if (this.comparisonScratch?.ownerDocument !== this.ownerDocument) {
           this.releaseComparisonScratch();
@@ -702,7 +707,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       } else {
         this.releaseComparisonScratch();
         const matrix = renderEditorImage(canvas, image, this.showOriginal ? defaultEditorSettings() : this.settings, edge,
-          undefined, this.showOriginal ? undefined : markup);
+          undefined, this.showOriginal ? undefined : markup, this.adjustedImage);
         if (drawing) this.connectMarkup(canvas, image, matrix);
       }
     } catch {

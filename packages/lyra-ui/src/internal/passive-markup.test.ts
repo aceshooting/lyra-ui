@@ -549,6 +549,15 @@ describe('passive markup reference and profile ceilings', () => {
         expect(exceedsSvgReferenceLimits(drawing(`<rect id="s0">${animation}</rect>`)), animation).to.equal(true);
       }
     }
+    for (const shape of ['mask="image-set(var(--m) 1x)"', 'mask="light-dark(var(--m), none)"', 'filter="blur(1px) var(--m)"', 'mask="var(--n, var(--m))"', 'style="mask: cross-fade(var(--m), red)"']) {
+      expect(exceedsSvgReferenceLimits(drawing(`<rect id="s0"/><rect ${shape}/>`)), shape).to.equal(true);
+    }
+    for (const animation of ['<animate attributeName="fill" values="red;var(--p)"/>', '<set attributeName="stroke" to="\\75 rl(#p)"/>', '<animate attributeName="fill" from="red" to="blue" by="url(#p)"/>',
+      '<animate href="#s0" attributeName="d" values="M0 0;M1 1"/>', '<set xlink:href="#s0" attributeName="points" to="0,0"/>']) {
+      expect(exceedsSvgReferenceLimits(drawing(`<path id="s0">${animation}</path>`)), animation).to.equal(true);
+    }
+    const marked = (turns: number): string => `<marker id="m">${'<rect/>'.repeat(100)}</marker><path marker-mid="url(#m)" d="M0 0"><animate attributeName=" d " values="M0 0;${'L1 1'.repeat(turns)}"/></path>`;
+    expect([10, 2_000].map(turns => exceedsSvgReferenceLimits(drawing(marked(turns)))), 'places for a marker in an animated outline').to.deep.equal([false, true]);
     // An escaped paint costs as much as the most expensive one.
     const costly = `<pattern id="p">${'<rect/>'.repeat(2_000)}</pattern><marker id="m">${'<rect/>'.repeat(2_000)}</marker>`;
     for (const paint of ['fill="\\75 rl(#p)"', 'stroke="var(--p)"', 'marker-mid="\\75 rl(#m)"', 'fill="url(#none) url(#p)"', 'style="fill: url(\' #p\')"', 'style="stroke: url(about:srcdoc#p)"', 'style="marker-mid: url(m.svg#m)"', 'marker="url(#none) none"']) {
@@ -600,6 +609,10 @@ describe('passive markup reference and profile ceilings', () => {
         .flatMap(shape => [`<rect clip-path='${shape.replace(/'/g, '&apos;')}'/>`, `<rect style='clip-path: ${shape.replace(/'/g, '&apos;')}'/>`]),
       '<rect filter="blur(clamp(1px, 2px, 4px))"/>', '<rect mask="url(#k);" clip-path="url(#c) ; " fill="url(#g);"/>', '<rect mask="" filter="none" cursor="move"/>', '<circle r="1"><animate attributeName="r" values="1;9;1" dur="2s"/><set attributeName="opacity" to="0"/></circle>',
       '<g><animateTransform attributeName="transform" type="rotate" from="0" to="360"/><animateMotion path="M0 0L9 9"/></g>', '<linearGradient id="i"><stop><animate attributeName="stop-color" values="red;blue"/></stop></linearGradient>',
+      '<rect filter="blur(var(--size, 2px)) drop-shadow(0 0 calc(var(--size) * 2) rgb(from var(--ink) r g b))" style="clip-path: circle(var(--size))"/>',
+      '<rect fill="url(#g)"><animate attributeName="fill" values="red; #00f;rgb(0 0 0 / 50%)"/><set attributeName="stroke" to="none"/></rect>',
+      '<path d="M0 0L9 9" marker-mid="url(#m)"><animate attributeName="d" values="M0 0L9 9;M0 0L5 5"/></path>', '<polyline points="0,0 9,9"><animate attributeName="points" from="0,0 9,9" to="0,0 5,5"/></polyline>',
+      '<text>Text<animate attributeName="font-size" from="9" to="12"/></text>', '<filter id="j"><feGaussianBlur stdDeviation="1"><animate attributeName="stdDeviation" values="1;4"/></feGaussianBlur></filter>',
     ]) expect(exceedsSvgReferenceLimits(drawing(shape.repeat(200))), shape).to.equal(false);
   });
 

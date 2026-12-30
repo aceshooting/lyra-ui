@@ -608,3 +608,35 @@ it('names a decorative preview while the crop box makes it focusable', async () 
   await el.updateComplete;
   expect([canvas.tabIndex, canvas.getAttribute('role'), canvas.hasAttribute('aria-label')]).to.deep.equal([-1, 'presentation', false]);
 });
+
+it('draws markup over the adjusted picture without computing its pixels again', async () => {
+  const { el, root } = await editor();
+  el.editState = { ...el.editState, adjustments: { ...el.editState.adjustments, contrast: 40 } };
+  await el.updateComplete;
+  await nextFrame();
+  await nextFrame();
+  const canvas = root.querySelector('canvas')!;
+  const before = previewPixel(root, 20, 180);
+  const read = CanvasRenderingContext2D.prototype.getImageData;
+  let passes = 0;
+  CanvasRenderingContext2D.prototype.getImageData = function (...args) { if (args[2] > 1) passes += 1; return read.apply(this, args); };
+  try {
+    root.querySelector<HTMLButtonElement>('[data-tool="pen"]')!.click();
+    await el.updateComplete;
+    pointer(canvas, 'pointerdown', .2, .2);
+    for (const place of [.3, .4, .5, .6]) {
+      pointer(canvas, 'pointermove', place, .3);
+      await nextFrame();
+      await nextFrame();
+    }
+    pointer(canvas, 'pointerup', .6, .3);
+    await el.updateComplete;
+    await nextFrame();
+    await nextFrame();
+  } finally {
+    CanvasRenderingContext2D.prototype.getImageData = read;
+  }
+  expect(passes).to.be.at.most(1);
+  expect(el.annotations.length).to.equal(1);
+  expect(previewPixel(root, 20, 180)).to.deep.equal(before);
+});

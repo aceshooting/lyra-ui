@@ -259,6 +259,15 @@ for (const size of [100, 16]) {
 
 describe('moves that replace another move', () => {
   const wait = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  /** Waits until the scroller has stood still for some frames. */
+  const still = async (scroller: Element): Promise<void> => {
+    let last = NaN;
+    for (let frames = 0; frames < 15; frames += 1) {
+      if (scroller.scrollTop !== last) frames = 0;
+      last = scroller.scrollTop;
+      await nextFrame();
+    }
+  };
   const mountRows = async (rowHeight: number | 'auto', count = 200): Promise<LyraVirtualList> => {
     const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px" .rowHeight=${rowHeight}
       .items=${Array.from({ length: count }, (_, index) => index)}
@@ -588,6 +597,405 @@ describe('moves that replace another move', () => {
       el.renderedRows.find((row) => row.dataset['rowIndex'] === '100')?.getBoundingClientRect().top;
     await waitUntil(() => Math.abs((rowTop() ?? Infinity) - top()) <= 2, 'the row is at the start', { timeout: 4000 });
   });
+
+  for (const [keep, loading, rowHeight] of [[false, false, 'auto'], [true, false, 'auto'], [false, true, 30], [true, true, 30]] as const) {
+    it(`goes on to the active item when an indexed source gets rows in front of it${keep ? ', with keep-position' : ''}${loading ? ', while the rows load' : ''}`, async () => {
+      const ids = Array.from({ length: 200 }, (_, index) => `r${index}`);
+      const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px" ?keep-position=${keep} .rowHeight=${rowHeight}
+        .renderItem=${(item: unknown) => html`<div style="height:30px">${item}</div>`}
+        .source=${{
+          get count() { return ids.length; }, itemAt: (index: number) => ids[index], keyAt: (index: number) => loading ? index : ids[index]!,
+          indexOfKey: (key: string | number) => ids.indexOf(String(key)),
+        }}></lr-virtual-list>`);
+      await waitUntil(() => el.renderedRows.length > 0);
+      el.activeItemId = 'r120';
+      await el.updateComplete;
+      ids.unshift('n0', 'n1', 'n2', 'n3', 'n4');
+      el.requestUpdate();
+      const view = el.scrollContainer!.getBoundingClientRect();
+      const inView = (): boolean => el.renderedRows.some((row) => row.textContent?.trim() === 'r120' &&
+        row.getBoundingClientRect().top >= view.top - 2 && row.getBoundingClientRect().bottom <= view.bottom + 2);
+      await waitUntil(inView, 'the active item is in view', { timeout: 4000 });
+      // wait-reason: the list judges a smooth jump 150 ms after the last scroll, and could still move then.
+      await wait(400);
+      expect(inView()).to.equal(true);
+    });
+  }
+
+  it('ends the jump to an active item that goes, and not one to a row that gets its data', async () => {
+    for (const goes of [true, false]) {
+      const ids = Array.from({ length: 200 }, (_, index) => `r${index}`);
+      let loaded = false;
+      const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px" .rowHeight=${40}
+        .renderItem=${(item: unknown) => html`${item}`}
+        .source=${{
+          get count() { return ids.length; }, itemAt: (index: number) => ids[index], keyAt: (index: number) => loaded ? ids[index]! : index,
+          indexOfKey: (key: string | number) => ids.indexOf(String(key)),
+        }}></lr-virtual-list>`);
+      await waitUntil(() => el.renderedRows.length > 0);
+      const scroller = el.scrollContainer!;
+      if (goes) el.activeItemId = 'r120';
+      else el.scrollToIndex(120, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+      if (goes) ids.splice(120, 1);
+      else loaded = true;
+      el.requestUpdate();
+      await el.updateComplete;
+      const at = scroller.scrollTop;
+      await still(scroller);
+      expect(scroller.scrollTop, goes ? 'gone' : 'loaded').to.be.closeTo(goes ? at : 4800, goes ? browserStep : 2);
+    }
+  });
+
+  for (const [name, change, stays, rowHeight] of [
+    ['rowHeight', (el) => { el.rowHeight = 80; }, false],
+    ['groups', (el) => { el.groups = [{ key: 'a', label: 'A', startIndex: 0 }, { key: 'b', label: 'B', startIndex: 50 }]; }, false],
+    ['keyFunction', (el) => { el.keyFunction = (item) => `other-${item}`; }, true],
+    ['keyFunction of measured rows', (el) => { el.keyFunction = (item) => `other-${item}`; }, true, 'auto'],
+  ] as [string, (el: LyraVirtualList) => void, boolean, 'auto'?][]) {
+    it(`goes on to its row when only ${name} changes during a smooth jump`, async () => {
+      const el = await mountRows(rowHeight ?? 40);
+      const scroller = el.scrollContainer!;
+      el.scrollToIndex(120, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+      change(el);
+      await el.updateComplete;
+      if (stays) expect(scroller.scrollTop, 'still a smooth jump').to.be.lessThan(4500);
+      // wait-reason: a smooth scroll that was not replaced would still be moving, and no event reports that none is left.
+      await wait(900);
+      await waitUntil(() => {
+        const row = el.renderedRows.find((candidate) => candidate.dataset['rowIndex'] === '120');
+        return !!row && Math.abs(row.getBoundingClientRect().top - scroller.getBoundingClientRect().top) <= 2;
+      }, 'the row is at the start');
+    });
+  }
+
+  it('ends with the last line of its row in view when the heights change during a smooth jump', async () => {
+    const list = (rowHeight: number) => html`<lr-virtual-list style="--lr-virtual-list-height:200px" .rowHeight=${rowHeight}
+      .items=${Array.from({ length: 200 }, (_, index) => index)} .renderItem=${(item: unknown) => html`${item}`}></lr-virtual-list>`;
+    for (const [name, align, row, before, change, top] of [
+      ['taller rows, end', 'end', 0, 400, (el) => { el.rowHeight = 800; }, 600],
+      ['taller rows, auto', 'auto', 0, 100, (el) => { el.rowHeight = 180; }, 3980],
+      ['taller view', 'end', 120, 40, (el) => { el.style.setProperty('--lr-virtual-list-height', '300px'); }, 4540],
+    ] as [string, 'end' | 'auto', number, number, (el: LyraVirtualList) => void, number][]) {
+      const outer = align === 'auto';
+      const root = await fixture<HTMLElement>(html`<div style=${outer ? 'height:200px;overflow:auto;overflow-anchor:none' : ''}>
+        <div style="height:${outer ? 4000 : 0}px"></div>${list(before)}</div>`);
+      const el = root.querySelector<LyraVirtualList>('lr-virtual-list')!;
+      if (outer) el.scrollElement = root;
+      for (let index = 0; index < 6; index += 1) await nextFrame();
+      const scroller = outer ? root : el.scrollContainer!;
+      if (align === 'end' && row === 0) {
+        scroller.scrollTop = 12_000;
+        for (let index = 0; index < 6; index += 1) await nextFrame();
+      }
+      const from = scroller.scrollTop;
+      el.scrollToIndex(row, { align, behavior: 'smooth' });
+      await waitUntil(() => Math.abs(scroller.scrollTop - from) > 100, `${name}: under way`, { interval: 5 });
+      change(el);
+      await el.updateComplete;
+      // wait-reason: a smooth scroll that was not replaced would still be moving, and no event reports that none is left.
+      await wait(900);
+      expect(scroller.scrollTop, name).to.be.closeTo(top, 2);
+    }
+  });
+
+  it('ends a smooth jump at its row when only the height of the view changes', async () => {
+    // So few rows that every one stays drawn and nothing else asks for a render.
+    const el = await mountRows(400, 7);
+    const scroller = el.scrollContainer!;
+    for (const [height, top] of [[350, 50], [100, 300]] as const) {
+      el.style.setProperty('--lr-virtual-list-height', '200px');
+      scroller.scrollTo({ top: 2600, behavior: 'instant' });
+      for (let index = 0; index < 6; index += 1) await nextFrame();
+      el.scrollToIndex(0, { align: 'end', behavior: 'smooth' });
+      await waitUntil(() => scroller.scrollTop < 2500, 'the smooth jump is under way', { interval: 5 });
+      el.style.setProperty('--lr-virtual-list-height', `${height}px`);
+      // wait-reason: a smooth scroll that was not replaced would still be moving, and no event reports that none is left.
+      await wait(900);
+      expect(scroller.scrollTop, `${height}px`).to.be.closeTo(top, 2);
+    }
+  });
+
+  it('leaves a jump that a new active item replaced', async () => {
+    for (const rowHeight of ['auto', 40] as const) {
+      const el = await mountRows(rowHeight);
+      const scroller = el.scrollContainer!;
+      el.scrollToIndex(120, { align: 'start', behavior: 'smooth' });
+      if (rowHeight === 'auto') {
+        // The new active row is in view, so the list stops there.
+        el.activeItemId = 2;
+        await el.updateComplete;
+        el.style.setProperty('--tall', '60px');
+      } else {
+        await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+        el.activeItemId = 'nobody';
+        el.rowHeight = 80;
+        await el.updateComplete;
+      }
+      const at = scroller.scrollTop;
+      // wait-reason: the end of the replaced jump would come later, and no event reports that there is none.
+      await wait(900);
+      expect(scroller.scrollTop, String(rowHeight)).to.be.closeTo(at, browserStep);
+    }
+  });
+
+  it('goes on to the same index in a list without keys, and stops when that is gone', async () => {
+    for (const [count, stays] of [[200, true], [100, false]] as const) {
+      const el = await mountRows(40);
+      const scroller = el.scrollContainer!;
+      el.scrollToIndex(150, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+      el.items = Array.from({ length: count }, (_, index) => index + 1000);
+      await el.updateComplete;
+      const at = scroller.scrollTop;
+      await still(scroller);
+      expect(scroller.scrollTop, `${count} rows`).to.be.closeTo(stays ? 6000 : at, stays ? 2 : browserStep);
+    }
+  });
+
+  for (const [name, count, footer, change, top] of [
+    ['with content after it', 3, 2000, (el) => { el.rowHeight = 60; }, 4120],
+    ['with nothing after it', 3, 0, (el) => { el.rowHeight = 60; }, 3980],
+    ['that gets more rows', 30, 0, (el) => { el.items = Array.from({ length: 60 }, (_, index) => index); }, 5160],
+  ] as [string, number, number, (el: LyraVirtualList) => void, number][]) {
+    it(`ends at the last row, or as near as it gets, in an outer scroller ${name}`, async () => {
+      const outer = await fixture<HTMLElement>(html`<div style="height:200px;overflow:auto;overflow-anchor:none"><div style="height:4000px"></div>
+        <lr-virtual-list .rowHeight=${40} .items=${Array.from({ length: count }, (_, index) => index)}
+          .renderItem=${(item: unknown) => html`${item}`}></lr-virtual-list><div style="height:${footer}px"></div></div>`);
+      const el = outer.querySelector<LyraVirtualList>('lr-virtual-list')!;
+      el.scrollElement = outer;
+      for (let index = 0; index < 6; index += 1) await nextFrame();
+      el.scrollToIndex(count - 1, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => outer.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+      change(el);
+      // wait-reason: a smooth scroll that was not replaced would still be moving, and no event reports that none is left.
+      await wait(900);
+      expect(outer.scrollTop).to.be.closeTo(top, 2);
+    });
+  }
+
+  for (const turned of [false, true]) {
+    it(`${turned ? 'leaves the reader where the wheel goes' : 'stays at its row'} in the frame after an instant jump that replaced a smooth one`, async () => {
+      for (const [row, align, top] of [[180, 'start', 7200], [1, 'start', 40], [3, 'auto', undefined]] as const) {
+        const el = await mountRows(40);
+        const scroller = el.scrollContainer!;
+        el.scrollToIndex(150, { align: 'start', behavior: 'smooth' });
+        await waitUntil(() => scroller.scrollTop > (row === 3 ? 20 : 100), 'the smooth jump is under way', { interval: 5 });
+        el.scrollToIndex(row, { align, behavior: 'instant' });
+        const at = scroller.scrollTop;
+        if (turned) {
+          scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: 60 }));
+          scroller.scrollTop = at + 60;
+        }
+        await still(scroller);
+        if (turned) expect(scroller.scrollTop, `row ${row}`).to.be.at.least(at + 58);
+        else expect(scroller.scrollTop, `row ${row}`).to.be.closeTo(top ?? at, 2);
+      }
+    });
+  }
+
+  for (const [name, act, shift] of [
+    ['a new focus shows another element', (outer) => { outer.querySelector('button')!.focus(); }, undefined],
+    ['content in front of the list grows and the scroller moves along', (outer) => {
+      outer.querySelector<HTMLElement>('.before')!.style.height = '140px';
+      outer.scrollTop += 40;
+    }, 40],
+  ] as [string, (outer: HTMLElement) => void, number?][]) for (const rendered of [false, true]) {
+    it(`does not go back in an outer scroller when ${name} ${rendered ? 'after' : 'before'} the render of an instant jump`, async () => {
+      const outer = await fixture<HTMLElement>(html`<div style="position:relative;height:200px;overflow:auto;overflow-anchor:none">
+        <div class="before" style="height:100px"></div>
+        <lr-virtual-list .rowHeight=${40} .items=${Array.from({ length: 200 }, (_, index) => index)}
+          .renderItem=${(item: unknown) => html`${item}`}></lr-virtual-list>
+        <button style="position:absolute;top:4320px;left:0;height:20px;padding:0">Outside</button></div>`);
+      const el = outer.querySelector<LyraVirtualList>('lr-virtual-list')!;
+      el.scrollElement = outer;
+      for (let index = 0; index < 6; index += 1) await nextFrame();
+      el.scrollToIndex(150, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => outer.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+      el.scrollToIndex(100, { align: 'start', behavior: 'instant' });
+      const drawn = (): boolean => el.renderedRows.some((row) => row.dataset['rowIndex'] === '100');
+      // In microtasks, so still before the next frame.
+      for (let turn = 0; turn < 100 && rendered && !drawn(); turn += 1) await Promise.resolve();
+      expect(drawn(), 'drawn').to.equal(rendered);
+      const at = outer.scrollTop;
+      act(outer);
+      await still(outer);
+      if (shift) expect(outer.scrollTop).to.be.closeTo(at + shift, 2);
+      else {
+        const [button, view] = [outer.querySelector('button')!, outer].map((element) => element.getBoundingClientRect()) as [DOMRect, DOMRect];
+        expect(button.top, 'the start of the button').to.be.at.least(view.top - 1);
+        expect(button.bottom, 'the end of the button').to.be.at.most(view.bottom + 1);
+      }
+    });
+  }
+
+  /** A list below a button, both in an outer scroller, and row 100 as seen from there. */
+  const mountBelow = async (rowHeight: number | 'auto'): Promise<{ outer: HTMLElement; button: HTMLElement; el: LyraVirtualList; row: () => HTMLElement | undefined; off: () => number }> => {
+    const outer = await fixture<HTMLElement>(html`<div style="height:200px;overflow:auto;overflow-anchor:none">
+      <button style="display:block;height:100px">Before</button>
+      <lr-virtual-list .rowHeight=${rowHeight} .items=${Array.from({ length: 200 }, (_, index) => index)}
+        .renderItem=${(item: unknown) => html`<div style="height:${rowHeight === 'auto' ? 57 : 40}px">${item}</div>`}></lr-virtual-list></div>`);
+    const [button, el] = outer.children as unknown as [HTMLElement, LyraVirtualList];
+    el.scrollElement = outer;
+    for (let index = 0; index < 6; index += 1) await nextFrame();
+    const row = (): HTMLElement | undefined => el.renderedRows.find(({ dataset }) => dataset['rowIndex'] === '100');
+    return { outer, button, el, row, off: () => row()!.getBoundingClientRect().top - outer.getBoundingClientRect().top };
+  };
+
+  for (const [name, step, rowHeight] of [
+    ['content in front of the list grows, the scroller moves along and the browser adds a step', -30, 'auto'],
+    ['the focus moved before a second instant jump and the browser adds a step', 60, 40],
+  ] as [string, number, number | 'auto'][]) {
+    it(`ends an instant jump that replaced a smooth one at its row when ${name}`, async () => {
+      const { outer, button, el, row, off } = await mountBelow(rowHeight);
+      const up = step < 0;
+      if (up) el.scrollToIndex(199, { align: 'start', behavior: 'instant' });
+      await still(outer);
+      const from = outer.scrollTop;
+      el.scrollToIndex(up ? 0 : 199, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => Math.abs(outer.scrollTop - from) > 100, 'the smooth jump is under way', { interval: 5 });
+      if (!up) {
+        el.scrollToIndex(120, { align: 'start', behavior: 'instant' });
+        button.focus({ preventScroll: true });
+      }
+      // The step that Chromium can add in the next frame, before the list looks again.
+      requestAnimationFrame(() => { outer.scrollTop += step; });
+      el.scrollToIndex(100, { align: 'start', behavior: 'instant' });
+      for (let turn = 0; turn < 100 && !row(); turn += 1) await Promise.resolve();
+      if (up) {
+        button.style.height = '140px';
+        outer.scrollTop += 40;
+      }
+      await still(outer);
+      expect(off()).to.be.closeTo(0, 2);
+    });
+  }
+
+  for (const rowHeight of [40, 'auto'] as const) {
+    it(`ends an instant jump that replaced a smooth one at its row when the list renders right after the step of the browser (${rowHeight})`, async () => {
+      const { outer, el, row, off } = await mountBelow(rowHeight);
+      el.scrollToIndex(199, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => outer.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+      let at = 0;
+      requestAnimationFrame(() => {
+        // Only Chromium has added its step by now.
+        if (Math.abs(outer.scrollTop - at) < 1) outer.scrollTop += 60;
+        el.requestUpdate();
+      });
+      el.scrollToIndex(100, { align: 'start', behavior: 'instant' });
+      for (let turn = 0; turn < 100 && !row(); turn += 1) await Promise.resolve();
+      at = outer.scrollTop;
+      await still(outer);
+      expect(off()).to.be.closeTo(0, 2);
+    });
+  }
+
+  it('goes on to a moved row when estimated heights become fixed at the same time', async () => {
+    const rows = Array.from({ length: 200 }, (_, index) => index);
+    const el = await mountRows('auto');
+    el.keyFunction = (item) => Number(item);
+    for (let index = 0; index < 6; index += 1) await nextFrame();
+    const scroller = el.scrollContainer!;
+    el.scrollToIndex(150, { align: 'start', behavior: 'smooth' });
+    await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+    el.items = [900, 901, 902, ...rows];
+    el.rowHeight = 40;
+    // wait-reason: a smooth scroll that was not replaced would still be moving, and no event reports that none is left.
+    await wait(900);
+    await waitUntil(() => Math.abs(scroller.scrollTop - 153 * 40) <= 2, 'the row is at the start');
+  });
+
+  for (const [name, next, goesOn] of [
+    ['none', () => [], false],
+    ['a few', () => Array.from({ length: 8 }, (_, index) => `n${index}`), false],
+    ['other rows', () => Array.from({ length: 200 }, (_, index) => `n${index}`), false],
+    ['more rows at the end', (rows: string[]) => [...rows, 'n0', 'n1'], true],
+    ['more rows in front', (rows: string[]) => ['n0', 'n1', 'n2', ...rows], true],
+  ] as [string, (rows: string[]) => string[], boolean][]) {
+    for (const indexed of [false, true]) {
+      it(`${goesOn ? 'goes on with' : 'ends'} a smooth jump when its rows are replaced by ${name} (${indexed ? 'indexed' : 'array'})`, async () => {
+        const rows = Array.from({ length: 200 }, (_, index) => `r${index}`);
+        const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px"
+          .renderItem=${(item: unknown) => html`<div style="height:48px">${item}</div>`}
+          .keyFunction=${indexed ? undefined : (item: unknown) => item as string}></lr-virtual-list>`);
+        const show = (all: string[]): void => {
+          if (indexed) el.source = { count: all.length, itemAt: (index) => all[index], keyAt: (index) => all[index]!, indexOfKey: (key) => all.indexOf(String(key)) };
+          else el.items = all;
+        };
+        show(rows);
+        await waitUntil(() => el.renderedRows.length > 0);
+        const scroller = el.scrollContainer!;
+        el.scrollToIndex(190, { align: 'start', behavior: 'smooth' });
+        await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+        // Two changes in a row: the second one finds no jump of the list, but the browser still scrolls.
+        show(goesOn ? [...rows] : rows.slice(0, 195));
+        await el.updateComplete;
+        const all = next(rows);
+        show(all);
+        await el.updateComplete;
+        const at = scroller.scrollTop;
+        const height = Math.max(200, all.length * 48);
+        if (!goesOn) expect(scroller.scrollHeight, 'the height right away').to.be.closeTo(height, 1);
+        // wait-reason: a smooth scroll that was not stopped would still be moving, and no event reports that none is left.
+        await wait(900);
+        await el.updateComplete;
+        if (goesOn) await waitUntil(() => Math.abs(scroller.scrollTop - all.indexOf('r190') * 48) <= 2, 'the row is at the start', { timeout: 4000 });
+        else expect(scroller.scrollTop).to.be.closeTo(at, browserStep);
+        await waitUntil(() => Math.abs(scroller.scrollHeight - height) <= 1, 'the height of the new rows');
+      });
+    }
+  }
+
+  const mountKeyed = async (): Promise<{ el: LyraVirtualList; scroller: HTMLElement; moveRows: () => void }> => {
+    const el = await mountRows(40);
+    el.keyFunction = (item) => Number(item);
+    for (let index = 0; index < 6; index += 1) await nextFrame();
+    return { el, scroller: el.scrollContainer!, moveRows: () => { el.items = [900, 901, 902, ...Array.from({ length: 200 }, (_, index) => index)]; } };
+  };
+
+  it('knows its own smooth jump by a clock too coarse for the first step', async () => {
+    const { el, scroller, moveRows } = await mountKeyed();
+    const now = performance.now();
+    performance.now = () => now;
+    // The browser's first step, right after the call.
+    scroller.scrollTo = () => { queueMicrotask(() => { scroller.scrollTop = 8; }); };
+    try {
+      el.scrollToIndex(190, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => scroller.scrollTop > 2, 'the first step', { interval: 1 });
+      await nextFrame();
+    } finally {
+      delete (performance as { now?: () => number }).now;
+      delete (scroller as { scrollTo?: unknown }).scrollTo;
+    }
+    moveRows();
+    await waitUntil(() => Math.abs(scroller.scrollTop - 193 * 40) <= 2, 'the row is at the start', { timeout: 4000 });
+  });
+
+  for (const [name, input, top] of [
+    ['the wheel', () => new WheelEvent('wheel', { deltaY: 100 }), 3000],
+    ['a finger', () => new Event('touchstart'), 3000],
+    ['the scrollbar, back', undefined, 40],
+    ['the scrollbar, forward', undefined, 5000],
+  ] as [string, (() => Event) | undefined, number][]) {
+    it(`leaves the view to ${name} during a smooth jump on a busy page`, async () => {
+      const { el, scroller, moveRows } = await mountKeyed();
+      const block = (): void => { for (const end = performance.now() + 80; performance.now() < end;); };
+      el.scrollToIndex(190, { align: 'start', behavior: 'smooth' });
+      await waitUntil(() => scroller.scrollTop > 100, 'the smooth jump is under way', { interval: 5 });
+      block();
+      if (input) scroller.dispatchEvent(input());
+      scroller.scrollTo({ top, behavior: 'instant' });
+      block();
+      // The scrollbar sends no event of its own, so only the place where the scroller stops tells.
+      if (!input) await still(scroller);
+      moveRows();
+      // wait-reason: a jump that went on would still move, and no event reports that there is none.
+      await wait(600);
+      // The one late step of the browser is longer on a busy page. The row is at 7600.
+      expect(scroller.scrollTop).to.be.closeTo(top, 700);
+    });
+  }
 
   it('stops a smooth jump when a jump to a row in view replaces it after new items arrived', async () => {
     const el = await mountRows(40);

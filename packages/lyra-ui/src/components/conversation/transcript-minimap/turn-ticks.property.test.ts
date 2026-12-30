@@ -7,7 +7,7 @@ describe('transcript minimap: ticks and turns', () => {
   it('gives every turn exactly one tick, in order', async () => {
     await fc.assert(fc.property(fc.integer({ min: 1, max: 20_000 }), fc.integer({ min: 0, max: 5000 }), fc.nat(), (turns, height, seed) => {
       const ticks = tickCount(turns, height);
-      expect(ticks).to.be.at.most(200);
+      expect(ticks).to.equal(Math.min(turns, 500, Math.floor(height / 8)));
       if (ticks === 0) return;
       const turn = seed % turns;
       const tick = tickOfTurn(turn, ticks, turns);

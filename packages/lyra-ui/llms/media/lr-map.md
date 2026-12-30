@@ -246,6 +246,12 @@ style, await `whenIdle()` for the current resource and rendering work. Observe
 rejection when replacing styles or disconnecting; a returned `true` from a synchronous command
 means admission, not asynchronous completion.
 
+If the browser loses the WebGL context, the map keeps its canvas and waits for recovery.
+After three seconds without a restore, it shows the localized WebGL error and rejects
+pending and new `whenStyleReady()` and `whenIdle()` calls with `MapReadinessError`.
+A later restore clears the notice and reapplies the latest declarative layers and feature
+state. Call `whenIdle()` again to wait for the recovered map.
+
 `whenControlsReady(): Promise<void>` waits for native control installation and public chrome hooks,
 including default attribution. Await it after `whenStyleReady()` when measuring or styling installed
 controls. Explicitly disabling all controls resolves after map construction. On a connected deferred

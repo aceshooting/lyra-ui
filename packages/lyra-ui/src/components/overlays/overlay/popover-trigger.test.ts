@@ -941,11 +941,12 @@ it('a real hover/click gesture pins mixed popover content without focusing its a
   const el = await build('trigger="hover focus click"', '<button autofocus>Inside</button>');
   const button = triggerOf(el);
   const inside = el.querySelector<HTMLButtonElement>('button[autofocus]')!;
-  let hides = 0;
-  el.addEventListener('lr-hide', () => { hides += 1; });
   try {
     await hoverUntilMatched(button, 'the real pointer opens the mixed surface');
     await waitUntil(() => el.open, 'hover reveals content');
+    // Positioning the pointer can end an earlier hover. Count from the reveal we pin.
+    let hides = 0;
+    el.addEventListener('lr-hide', () => { hides += 1; });
     const rect = button.getBoundingClientRect();
     await sendMouse({ type: 'click', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
     await settlePointer();
@@ -955,6 +956,7 @@ it('a real hover/click gesture pins mixed popover content without focusing its a
     await sendMouse({ type: 'move', position: [0, 0] });
     await settlePointer();
     expect(el.open).to.equal(true, 'the explicit pin survives real pointer departure');
+    expect(hides).to.equal(0);
     button.click();
     await waitUntil(() => !el.open, 'the next activation dismisses it');
   } finally {

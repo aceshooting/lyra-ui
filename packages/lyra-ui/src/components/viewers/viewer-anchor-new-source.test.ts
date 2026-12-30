@@ -3,11 +3,14 @@ import { BUFFER, useLibrary } from '../../../test/docx-viewer-fixtures.js';
 import { fakeBookWithFeatures, response as bookResponse } from '../../../test/ebook-viewer-fixtures.js';
 import { fakeDocumentWithText, installFakeLoader } from '../../../test/pdf-viewer-fixtures.js';
 import { fakeModule, zipWithDeclaredSize } from '../../../test/pptx-viewer-fixtures.js';
+import { buffer } from '../../../test/spreadsheet-viewer-fixtures.js';
 import { wav } from '../../../test/wav-fixture.js';
 import '../lr-archive-viewer.js';
 import '../lr-av-player.js';
 import '../lr-calendar-viewer.js';
 import '../lr-contact-viewer.js';
+import '../lr-csv-viewer.js';
+import '../lr-dataset-viewer.js';
 import '../lr-docx-viewer.js';
 import '../lr-ebook-viewer.js';
 import '../lr-email-viewer.js';
@@ -17,6 +20,7 @@ import '../lr-image-viewer.js';
 import '../lr-notebook-viewer.js';
 import '../lr-pdf-viewer.js';
 import '../lr-pptx-viewer.js';
+import '../lr-spreadsheet-viewer.js';
 import '../lr-svg-viewer.js';
 import '../lr-xml-viewer.js';
 import type { LyraAnchorTarget } from '../../internal/anchor-target.js';
@@ -44,6 +48,7 @@ interface Subject {
 
 const there: LyraAnchor = { kind: 'text-quote', quote: 'there' };
 const region: LyraAnchor = { kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } };
+const cell: LyraAnchor = { kind: 'cell-range', range: 'A4' };
 const paragraphs = (texts: string[]): string => texts.map((text) => `<p>${text}</p>`).join('');
 const subjects: Record<string, Subject> = {
   'lr-pdf-viewer': { there, file: () => new ArrayBuffer(8), read: (el, texts) => { installFakeLoader(el, fakeDocumentWithText(texts) as never); } },
@@ -91,6 +96,9 @@ const subjects: Record<string, Subject> = {
     there: region,
     file: (texts) => new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${texts.length * 10}" height="10"></svg>`], { type: 'image/svg+xml' }),
   },
+  'lr-csv-viewer': { there: cell, file: (texts) => ['name', ...texts].join('\n') },
+  'lr-dataset-viewer': { there: cell, file: (texts) => ['name,size', ...texts.map((text) => `${text},1`)].join('\n') },
+  'lr-spreadsheet-viewer': { there: cell, file: (texts) => buffer({ Sheet1: [['name'], ...texts.map((text) => [text])] }) },
   'lr-av-player': { there: { kind: 'time-range', start: 2 }, properties: { kind: 'audio' }, file: (texts) => wav(texts.length) },
 };
 
@@ -133,13 +141,33 @@ describe('a jump and a new document in one task', () => {
       return { el, results, replace: () => { subject.read?.(el as never, second); el.src = to; }, restore: () => { el.src = from; } };
     }
 
-    it(`${tag} jumps in the document that was set before the call`, async () => {
-      const { el, replace, results } = await start();
-      replace();
-      expect(await el.scrollToAnchor(subject.there)).to.equal(true);
-      expect(results).to.deep.equal([true]);
-    });
+    for (const drawn of [false, true]) {
+      it(`${tag} jumps in the document that was set before the call${drawn ? ' and its update' : ''}`, async () => {
+        const { el, replace, results } = await start();
+        replace();
+        if (drawn) await el.updateComplete;
+        expect(await el.scrollToAnchor(subject.there)).to.equal(true);
+        expect(results).to.deep.equal([true]);
+      });
+    }
 
+    for (const drawn of [false, true]) {
+      for (const document of ['former', 'new']) {
+        it(`${tag} keeps a jump for the ${document} document when it is asked ${drawn ? 'after' : 'before'} an update without one`, async () => {
+          const { el, replace, restore, results } = await start(['alpha', 'beta', 'there']);
+          el.src = '';
+          if (drawn) await el.updateComplete;
+          const jump = el.scrollToAnchor(subject.there);
+          if (drawn) await aTimeout(20); // wait-reason: the jump has tried once, without a document
+          if (document === 'new') replace();
+          else restore();
+          expect(await jump).to.equal(true);
+          expect(results).to.deep.equal([true]);
+        });
+      }
+    }
+
+    if (subject.there === cell) continue; // a table viewer takes a pending jump along to the next document
     it(`${tag} does not jump in a document that was set after the call`, async () => {
       const { el, replace, results } = await start();
       const jump = el.scrollToAnchor(subject.there);

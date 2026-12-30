@@ -273,18 +273,18 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   }
 
   override render(): TemplateResult {
-    const position = `${this.normalizedPosition}%`;
+    // On the layers that use it: on the base it would restyle the range input too.
+    const position = { '--lr-comparer-position': `${this.normalizedPosition}%` };
     const label = normalizeLabel(this.accessibleLabel) === undefined ? this.localize('imageComparerLabel') : this.accessibleLabel;
     return html`<div
       part="base comparison"
       data-orientation=${this.orientation}
-      style=${styleMap({ '--lr-comparer-position': position })}
       role="group"
       aria-label=${label}
     >
       <div part="after"><slot name="after">${this.afterLabel}</slot></div>
-      <div part="before"><slot name="before">${this.beforeLabel}</slot></div>
-      <div part="divider" aria-hidden="true"></div>
+      <div part="before" style=${styleMap(position)}><slot name="before">${this.beforeLabel}</slot></div>
+      <div part="divider" style=${styleMap(position)} aria-hidden="true"></div>
       <div part="handle">
         <input
           part="input"
@@ -307,7 +307,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
           @keydown=${this.onKeyDown}
           @keyup=${this.onKeyUp}
         />
-        <span class="handle-visual" aria-hidden="true" inert>
+        <span class="handle-visual" style=${styleMap(position)} aria-hidden="true" inert>
           <slot name="handle"
             ><span class="handle-fallback">${chevronIcon()}${chevronIcon()}</span></slot
           >

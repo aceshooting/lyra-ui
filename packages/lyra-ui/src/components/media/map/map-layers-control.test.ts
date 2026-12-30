@@ -353,6 +353,45 @@ it('distinguishes choices from sibling presses through nested closed application
   }
 });
 
+it('keeps the open control responsive to inside and outside presses after moving between closed roots', async () => {
+  const first = (await fixture<HTMLDivElement>(html`<div></div>`)).attachShadow({ mode: 'closed' });
+  const second = (await fixture<HTMLDivElement>(html`<div></div>`)).attachShadow({ mode: 'closed' });
+  const sibling = document.createElement('button');
+  second.append(sibling);
+  const map = await mount(layers, first);
+  await map.whenControlsReady();
+  const details = map.shadowRoot!.querySelector<HTMLDetailsElement>('[part="layers-control"] > details')!;
+  const opened = oneEvent(details, 'toggle');
+  details.open = true;
+  await opened;
+  const marker = 'data-lr-open-overlay-descendant';
+  expect(first.host.getAttribute(marker)).to.equal('open');
+  const upperHost = await fixture<HTMLElement>(html`<div><button>Newer panel</button></div>`);
+  const button = await fixture<HTMLButtonElement>(html`<button>Keep focus</button>`);
+  await focusByKeyboard(button);
+  const upper = activateNonmodalOverlay({ host: upperHost, panel: () => upperHost, onEscape: () => {}, restoreFocusTo: null });
+  try {
+    second.append(map);
+    await map.updateComplete;
+    expect([first.host.getAttribute(marker), second.host.getAttribute(marker)]).to.deep.equal([null, 'open']);
+    expect(upper.isTopmost(), 'moving an older control keeps the open order').to.equal(true);
+    expect(document.activeElement === button, 'moving the control keeps outside focus').to.equal(true);
+  } finally {
+    upper.deactivate({ restoreFocus: false });
+  }
+  expect(document.activeElement === button, 'closing the newer panel keeps outside focus').to.equal(true);
+  expect(details.isConnected && details.open, 'the move preserves the open control').to.equal(true);
+  const press = (target: EventTarget) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  press(details.querySelector('[part="layers-panel"] input')!);
+  expect(details.open, 'choice inside the moved control').to.equal(true);
+  const closed = oneEvent(details, 'toggle');
+  press(sibling);
+  expect(details.open, 'sibling in the new closed root').to.equal(false);
+  await closed;
+  expect(second.host.hasAttribute(marker)).to.equal(false);
+  expect(document.activeElement === button).to.equal(true);
+});
+
 it('closes the open control on a press outside it, but not inside it', async () => {
   const map = await mount(layers);
   const root = map.shadowRoot!;

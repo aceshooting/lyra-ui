@@ -28,8 +28,8 @@ function tickMeasureContext(ownerDocument: Document | undefined): CanvasRenderin
   }
 }
 
-/** Measures a value-axis tick label width using the owner document's 2D canvas context. */
-function measureTickLabel(label: string, font: string, fontSize: number, ownerDocument: Document | undefined): number {
+/** Measures a tick label width using the owner document's 2D canvas context. */
+export function measureTickLabel(label: string, font: string, fontSize: number, ownerDocument: Document | undefined): number {
   const context = tickMeasureContext(ownerDocument);
   if (context) {
     context.font = `${fontSize}px sans-serif`;

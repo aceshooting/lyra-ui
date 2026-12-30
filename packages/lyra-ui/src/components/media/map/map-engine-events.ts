@@ -2,6 +2,8 @@ export interface MapEngineEventMap {
   readonly load: unknown;
   readonly render: unknown;
   readonly 'style.load': unknown;
+  readonly webglcontextlost: unknown;
+  readonly webglcontextrestored: unknown;
   readonly idle: unknown;
   readonly dataloading: unknown;
   readonly error: { readonly error?: unknown } | undefined;

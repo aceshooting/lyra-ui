@@ -124,11 +124,25 @@ describe('content of a presentation', () => {
     expect(Object.keys(prepared).sort()).to.deep.equal(['left-out/0', 'left-out/1', 'left-out/2', 'left-out/3']);
   });
 
+  it('knows every reference that HTML reads without a semicolon', async () => {
+    const probe = document.createElement('div');
+    const names = ['Aacute', 'aacute', 'Acirc', 'AElig', 'Agrave', 'AMP', 'Aring', 'Atilde', 'Auml', 'brvbar', 'Ccedil', 'cedil', 'cent', 'COPY', 'curren', 'deg', 'divide', 'ETH', 'frac12', 'frac14', 'frac34', 'GT', 'gt',
+      'iexcl', 'iquest', 'laquo', 'LT', 'macr', 'micro', 'middot', 'nbsp', 'not', 'Ntilde', 'ordf', 'ordm', 'oslash', 'otilde', 'para', 'plusmn', 'pound', 'QUOT', 'raquo', 'REG', 'sect', 'shy', 'sup1', 'sup2', 'sup3',
+      'szlig', 'THORN', 'times', 'uml', 'Yacute', 'yen', 'yuml', 'acute', 'D', 'T', 'x', 'alpha', 'hellip', 'sup4', 'frac13', '#', '#x', '#9', '#x9'];
+    for (const name of names) {
+      probe.innerHTML = `&${name} x`;
+      const read = probe.textContent !== `&${name} x`;
+      const source = deck([`&amp;${name} x`]);
+      expect(await preparePptxContent(source, document, LIMITS) !== source, name).to.equal(read);
+    }
+  });
+
   it('changes only names that could be read as HTML', async () => {
     const usual = deck(['Costs', 'R&amp;D', 'x &lt; 5 &amp; more', '<!-- note -->Total'], { 'c.png': TINY_PNG });
     expect(await preparePptxContent(usual, document, LIMITS)).to.equal(usual);
     for (const [name, text] of [
       ['&lt;b>x', '<\u2060b>x'], ['<![CDATA[<b>x]]>', '<\u2060b>x'], ['&lt;<!-- -->b>', '<\u2060b>'], ['x &lt;', 'x <\u2060'], ['&amp;lt;', '&\u2060lt;'], ['&amp;#60;', '&\u2060#60;'],
+      ['A &amp;copy B', 'A &\u2060copy B'], ['&amp;notes', '&\u2060notes'], ['&amp;#60b', '&\u2060#60b'], ['&amp;#x3cb', '&\u2060#x3cb'],
     ] as const) {
       const prepared = await preparePptxContent(deck([name]), document, LIMITS);
       expect(pptxMetafileEntries(prepared), 'readable by the next step').to.equal(null);

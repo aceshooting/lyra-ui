@@ -210,6 +210,26 @@ describe('lr-ebook-viewer: the newest request decides the place', () => {
     });
   }
 
+  it('a link inside the book during a search, after a display that a newer one replaced', async () => {
+    const held = await prepare();
+    held.hold(true);
+    for (const place of ['ch8.xhtml', 'ch9.xhtml']) {
+      held.el.location = place;
+      await held.el.updateComplete;
+    }
+    for (const wait of held.waits.splice(0)) wait.resolve();
+    await twoFrames();
+    // One report for both, with the start of the page.
+    held.fake.relocate({ start: { cfi: cfi(9), href: 'ch9.xhtml' } });
+    held.shown.length = 0;
+    const search = held.el.search('needle');
+    await waitUntil(() => held.waits.length > 0, 'the scan waits for a chapter');
+    held.fake.relocate({ start: { cfi: cfi(7), href: 'ch7.xhtml' } });
+    held.waits.shift()!.resolve();
+    expect(await search).to.equal(2);
+    expect(held.shown).to.deep.equal([]);
+  });
+
   const dismissals: Record<string, (el: LyraEbookViewer) => void> = {
     'clearSearch()': (el) => el.clearSearch(),
     'an empty search': (el) => void el.search(''),

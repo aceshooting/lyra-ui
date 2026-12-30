@@ -33,10 +33,12 @@ export class MapSceneConfigurationController {
 
   constructor(private readonly options: MapSceneOptions) {}
 
-  cancel(): void {
+  cancel(reason: 'style' | 'context' = 'style'): void {
     this.#revision++;
     this.#abort?.abort(); this.#abort = undefined;
     this.pending = false;
+    // The restored snapshot contains our overrides. Clearing them must still recover the basemap.
+    if (reason === 'context') return;
     this.#peer = undefined; this.#generation = undefined; this.#baseline = undefined;
     this.#projectionOwned = false; this.#terrainOwned = false;
   }

@@ -243,6 +243,192 @@ describe('lr-map public readiness', () => {
     restoreEnv?.(); restoreEnv = undefined;
   });
 
+  it('keeps waits pending through a context loss and ignores obsolete idle events', async () => {
+    const { element, peer } = await mount();
+    await load(element, peer);
+    peer.idle = false;
+    const waiting = outcome(element.whenIdle());
+    peer.ready = false;
+    peer.fire('webglcontextlost');
+    const ready = outcome(element.whenStyleReady());
+    peer.idle = true;
+    peer.fire('idle');
+    await element.updateComplete;
+    await Promise.resolve();
+    expect([waiting.settled, ready.settled]).to.deep.equal([false, false]);
+    peer.idle = false;
+    peer.fire('webglcontextrestored');
+    peer.ready = true;
+    peer.fire('style.load');
+    await settled(ready);
+    expect(ready.error).to.equal(undefined);
+    expect(waiting.settled).to.equal(false);
+    peer.idle = true;
+    peer.fire('idle');
+    await settled(waiting);
+    expect(waiting.error).to.equal(undefined);
+  });
+
+  it('defers style replacements until context restoration and applies only the latest style', async () => {
+    const { element, peer } = await mount();
+    await load(element, peer);
+    const styles: unknown[] = [];
+    const setStyle = peer.setStyle.bind(peer);
+    peer.setStyle = (style?: unknown) => { styles.push(style); return setStyle(); };
+    peer.ready = false;
+    peer.fire('webglcontextlost');
+    element.mapStyle = { version: 8, sources: {}, layers: [] };
+    await element.updateComplete;
+    const first = outcome(element.whenStyleReady());
+    const next = { version: 8 as const, sources: {}, layers: [{ id: 'new', type: 'background' }] };
+    element.mapStyle = next;
+    await element.updateComplete;
+    await settled(first);
+    expect((first.error as Error)?.name).to.equal('AbortError');
+    expect(styles.length).to.equal(0);
+    const ready = outcome(element.whenStyleReady());
+    peer.fire('webglcontextrestored');
+    await settled(ready);
+    expect(ready.error).to.equal(undefined);
+    expect(styles).to.deep.equal([next]);
+  });
+
+  it('restarts a replacement whose preparation was interrupted by a lost context', async () => {
+    const { element, peer } = await mount();
+    await load(element, peer);
+    const styles: unknown[] = [];
+    const setStyle = peer.setStyle.bind(peer);
+    peer.setStyle = (style?: unknown) => { styles.push(style); return setStyle(); };
+    peer.synchronousStyle = false;
+    const next = { version: 8 as const, sources: {}, layers: [{ id: 'later', type: 'background' }] };
+    element.mapStyle = next;
+    await element.updateComplete;
+    expect(styles.length).to.equal(1);
+    const ready = outcome(element.whenStyleReady());
+    peer.fire('webglcontextlost');
+    peer.ready = true;
+    peer.fire('webglcontextrestored');
+    expect(styles).to.deep.equal([next, next]);
+    peer.ready = true;
+    peer.fire('style.load');
+    await settled(ready);
+    expect(ready.error).to.equal(undefined);
+  });
+
+  it('lets a style assigned in the restore task own the next readiness wait', async () => {
+    const { element, peer } = await mount();
+    await load(element, peer);
+    const styles: unknown[] = [];
+    const setStyle = peer.setStyle.bind(peer);
+    peer.setStyle = (style?: unknown) => { styles.push(style); return setStyle(); };
+    peer.fire('webglcontextlost');
+    element.mapStyle = { version: 8, sources: {}, layers: [] };
+    await element.updateComplete;
+    const next = { version: 8 as const, sources: {}, layers: [{ id: 'last', type: 'background' }] };
+    element.mapStyle = next;
+    const ready = outcome(element.whenStyleReady());
+    peer.fire('webglcontextrestored');
+    await element.updateComplete;
+    await settled(ready);
+    expect(ready.error).to.equal(undefined);
+    expect(styles).to.deep.equal([next]);
+  });
+
+  it('keeps a loaded map through a second loss before the restored style loads', async () => {
+    let loads = 0;
+    const { element, peer } = await mount(el => el.addEventListener('lr-map-load', () => { loads++; }));
+    Object.defineProperty(peer, 'prepareFeatures', { value: undefined });
+    await load(element, peer);
+    expect(loads).to.equal(1);
+    peer.ready = false;
+    peer.fire('webglcontextlost');
+    const ready = outcome(element.whenStyleReady());
+    peer.fire('webglcontextrestored');
+    peer.fire('webglcontextlost');
+    peer.fire('webglcontextrestored');
+    const original = console.error;
+    let errors = 0;
+    console.error = (...args: unknown[]) => {
+      if (args[0] === 'lr-map:') errors++;
+      else Reflect.apply(original, console, args);
+    };
+    try {
+      peer.fire('error', { error: new Error('tile request failed'), sourceId: 'basemap', tile: {} });
+    } finally { console.error = original; }
+    expect(errors).to.equal(1);
+    peer.ready = true;
+    peer.fire('style.load');
+    await settled(ready);
+    expect(ready.error).to.equal(undefined);
+    expect(peer.removed).to.equal(false);
+    expect(loads).to.equal(1);
+  });
+
+  it('replaces an interrupted object style and waits for its own style.load after recovery', async () => {
+    const { element, peer } = await mount();
+    Object.defineProperty(peer, 'prepareFeatures', { value: undefined });
+    await load(element, peer);
+    const calls: unknown[] = [];
+    peer.setStyle = (style?: unknown, options?: unknown) => {
+      calls.push([style, options]);
+      // The peer can report the restored snapshot ready while it prepares the replacement.
+      peer.ready = calls.length > 1;
+      return peer;
+    };
+    const next = { version: 8 as const, sources: {}, layers: [], name: 'new basemap' };
+    element.mapStyle = next;
+    await element.updateComplete;
+    const ready = outcome(element.whenStyleReady());
+    peer.fire('webglcontextlost');
+    peer.fire('webglcontextrestored');
+    await element.updateComplete;
+    expect(calls).to.deep.equal([[next, undefined], [next, { diff: false }]]);
+    expect(ready.settled).to.equal(false);
+    peer.fire('style.load');
+    await settled(ready);
+    expect(ready.error).to.equal(undefined);
+  });
+
+  it('delivers the only peer load after the context and style recover', async () => {
+    let loads = 0;
+    const { element, peer } = await mount(el => el.addEventListener('lr-map-load', () => { loads++; }));
+    Object.defineProperty(peer, 'prepareFeatures', { value: undefined });
+    peer.fire('webglcontextlost');
+    peer.fire('load');
+    expect(loads).to.equal(0);
+    peer.fire('webglcontextrestored');
+    expect(loads).to.equal(0);
+    peer.ready = true;
+    peer.fire('style.load');
+    await element.whenStyleReady();
+    await element.updateComplete;
+    expect(loads).to.equal(1);
+    peer.fire('style.load');
+    expect(loads).to.equal(1);
+  });
+
+  it('retains the initial load wait through loss and aborts recovery on disconnect', async () => {
+    const { element, peer } = await mount();
+    const ready = outcome(element.whenStyleReady());
+    peer.fire('webglcontextlost');
+    peer.fire('load');
+    await element.updateComplete;
+    await Promise.resolve();
+    expect(ready.settled).to.equal(false);
+    peer.ready = true;
+    peer.fire('webglcontextrestored');
+    peer.fire('load');
+    await settled(ready);
+    expect(ready.error).to.equal(undefined);
+    peer.fire('webglcontextlost');
+    const pending = outcome(element.whenIdle());
+    element.remove();
+    await settled(pending);
+    expect((pending.error as Error)?.name).to.equal('AbortError');
+    peer.fire('webglcontextrestored');
+    expect(element.map === undefined).to.equal(true);
+  });
+
   it('starts native preparation synchronously on load while style publication waits for completion', async () => {
     const pending = deferred(); let calls = 0; let ready = 0;
     ReadinessMap.prepare = () => { calls++; return pending.promise; };

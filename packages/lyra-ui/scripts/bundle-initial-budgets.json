@@ -20,35 +20,35 @@
     ]
   },
   "$routeGzipKb": {
-    "dist/autoloader-cdn.js": 17.375,
-    "dist/autoloader.js": 17.25,
+    "dist/autoloader-cdn.js": 17.5,
+    "dist/autoloader.js": 17.375,
     "dist/locale-loader.js": 1.3125,
     "dist/utilities/lyra-element.js": 22.75,
-    "dist/utilities/scoped-registry-loader.js": 14.9375,
+    "dist/utilities/scoped-registry-loader.js": 15.0625,
     "kit/button": 40.375,
-    "kit/small-form": 108
+    "kit/small-form": 108.125
   },
   "$marginalGzipKb": {
     "dist/components/lr-tool-call-chip.js": 10.875,
     "dist/components/lr-histogram-core.js": 88.375,
-    "dist/components/lr-model-select.js": 37.8125,
+    "dist/components/lr-model-select.js": 37.9375,
     "dist/components/lr-usage-badge.js": 5.6875,
-    "dist/components/lr-voice-picker.js": 40.1875,
-    "dist/components/lr-color-picker.js": 39.1875,
-    "dist/components/lr-combobox.js": 60.5625,
-    "dist/components/lr-date-input.js": 55.875,
-    "dist/components/lr-time-input.js": 38.6875,
+    "dist/components/lr-voice-picker.js": 40.3125,
+    "dist/components/lr-color-picker.js": 39.3125,
+    "dist/components/lr-combobox.js": 60.6875,
+    "dist/components/lr-date-input.js": 55.9375,
+    "dist/components/lr-time-input.js": 38.8125,
     "dist/components/lr-locale-picker.js": 41.75,
-    "dist/components/lr-select.js": 49.9375,
+    "dist/components/lr-select.js": 50.0625,
     "dist/components/lr-app-rail-item.js": 13.625,
-    "dist/components/lr-menu.js": 24.8125,
-    "dist/components/lr-popover.js": 27.4375,
-    "dist/components/lr-tooltip.js": 22.75,
+    "dist/components/lr-menu.js": 25.4375,
+    "dist/components/lr-popover.js": 27.5625,
+    "dist/components/lr-tooltip.js": 22.8125,
     "dist/components/lr-popup.js": 5.9375,
     "dist/components/lr-citation-badge.js": 9.875,
     "dist/components/lr-entity-chip.js": 9.5,
-    "dist/components/lr-export-button.js": 20.5,
-    "dist/components/lr-mention-popover.js": 19.25,
-    "dist/components/lr-tour.js": 26.3125
+    "dist/components/lr-export-button.js": 20.625,
+    "dist/components/lr-mention-popover.js": 19.375,
+    "dist/components/lr-tour.js": 26.4375
   }
 }

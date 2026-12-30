@@ -26,6 +26,11 @@ function isPart(name: string, pattern: RegExp): boolean {
     .some((lookup) => pattern.test(lookup) || pattern.test(decodeSegments(lookup)));
 }
 
+/** A character reference as HTML reads it: these names, and numbers, also work without a semicolon. */
+const REFERENCE = new RegExp(String.raw`&(?=#(?:\d|x[\da-f])|\w+;|$|(?:[aeiou](?:acute|circ|grave|uml)|y(?:acute|uml)|[ano]tilde|aring|ccedil|oslash|(?:ae|sz)lig`
+  + '|eth|thorn|[lg]t|amp|quot|copy|reg|acute|brvbar|cedil|cent|curren|deg|divide|frac(?:12|14|34)|iexcl|iquest|[lr]aquo|macr|micro|middot'
+  + '|nbsp|not|ord[fm]|para|plusmn|pound|sect|shy|sup[123]|times|uml|yen))', 'gi');
+
 /**
  * The renderer writes some chart names into its hover box as HTML and into canvas labels as text. An
  * invisible word joiner after each character that would start a tag or a reference reads the same in both.
@@ -39,7 +44,7 @@ function chartNamesAsText(bytes: Uint8Array, view: Window & typeof globalThis): 
     for (const element of xml.getElementsByTagNameNS('*', tag)) {
       const text = element.textContent ?? '';
       // A name can be joined from several runs, so one that ends in such a character counts too.
-      const plain = text.replace(/<(?=[a-z/!?]|$)|&(?=#?\w+;|$)/gi, '$&\u2060');
+      const plain = text.replace(/<(?=[a-z/!?]|$)/gi, '$&\u2060').replace(REFERENCE, '$&\u2060');
       if (plain === text) continue;
       element.textContent = plain;
       changed = true;

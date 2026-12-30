@@ -360,6 +360,12 @@ independent. Importing it has no side effects or registrations.
 - `discover()` scans once. For a same-origin iframe, call `discover()` in the frame itself: Chromium does not create an element there from a class of the parent window. (`lyra-ui.loader.js` of the CDN build does this for you.) `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
   stopping any previous watcher. Idempotent `stop()` disconnects it, invalidates pending definitions
   and removes loader-owned markers.
+- **Frames and other windows:** load Lyra in the frame's own page and create the components there. Do not
+  move `lr-tree`, `lr-select`, `lr-combobox`, `lr-dashboard-grid` or another component that creates child
+  components into another document: what it creates there does not belong to the copy of Lyra that made it.
+  Without Lyra in that document, the development build warns that the "elements are not registered in the
+  requested owner document".
+  Pass the data to the frame and render a new component instead.
 - Root defaults to `document`: accept a `Document`, `DocumentFragment`/open `ShadowRoot` or
   `Element`. Traverse caller-owned open shadows iteratively and use each element's owning/scoped
   custom-element registry, never an unrelated global registry.

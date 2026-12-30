@@ -55,13 +55,20 @@ export class MapReadiness {
   private generation?: Generation;
   private intent = 0;
 
-  /** Start a pending connection/style before asynchronous construction or mutation. */
-  reset(): void {
+  /** A lost context suspends the same style. Keep its unresolved waits through recovery. */
+  reset(reason: 'style' | 'context' = 'style'): void {
     const id = ++this.intent;
-    this.close(aborted());
+    const pending = reason === 'context' && !this.generation?.error ? this.generation : undefined;
+    if (!pending) this.close(aborted());
     if (this.intent !== id) return;
-    this.generation = { id, ready: waiter(), idle: new Set(), disposers: new Set(),
+    this.generation = { id, ready: pending && !pending.restored ? pending.ready : waiter(),
+      idle: pending?.idle ?? new Set(), disposers: new Set(),
       restorationComplete: false, restored: false, epoch: 0, observedEpoch: -1, publishedEpoch: -1, queued: false };
+    if (pending) {
+      // Invalidate queued continuations before aborting work that may call back into the owner.
+      this.style.cancel();
+      this.cleanup(pending);
+    }
   }
 
   /** Attach the current style. Busy/error/idle listeners remain after its first idle. */

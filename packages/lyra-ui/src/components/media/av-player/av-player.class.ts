@@ -720,7 +720,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     return safe ? `${this.detectedKind()}:${safe}` : safe === null ? `refused:${src}` : `${this.detectedKind()}:`;
   }
 
-  protected override anchorSource(): unknown { return this.resolveMediaIdentity(); }
+  protected override anchorSource(): unknown { return this.authoredSrc && this.resolveMediaIdentity(); }
 
   protected override willUpdate(changed: PropertyValues): void {
     const identity = this.resolveMediaIdentity();
@@ -1140,6 +1140,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   private reconcileActiveCue(discontinuity = false): void {
+    // A listener has just set another clip; the position still belongs to the former one.
+    if (this.mediaIdentity !== this.resolveMediaIdentity()) return;
     const time = this.currentTime;
     if (this._cueSource !== null) {
       this.cueSourceController.updateTime(time, discontinuity);

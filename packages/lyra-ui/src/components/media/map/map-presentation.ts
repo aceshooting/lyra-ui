@@ -99,7 +99,7 @@ export class MapPresentation {
     const { host, session } = this;
     const { view, engine, pointer, anchors, legend } = session;
     const drawing = session.drawing.controller;
-    const shown = !view.failure && !view.loading;
+    const shown = !!session.map && !view.failure && !view.loading;
     const markerLimit = shown && host.markersTruncated ? MAX_MAP_MARKERS : undefined;
     const anchorLimit = shown ? anchors.childAnchors?.limit : undefined;
     const summary = host.drawingMeasurements ? session.drawing.summary(drawing?.snapshot) : undefined;
@@ -153,7 +153,8 @@ export class MapPresentation {
             : html`<span class="sr-only">${view.localize('loading')}</span>`}<lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false} .strings=${host.strings}></lr-skeleton>${
           outlines}</div>` : initializationControls.length ? outlines : nothing}${
         session.scene.render()}${
-        view.hashIssue || view.controlIssue || view.sceneControlIssue || view.imageBudgetIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue || view.lazyParts.any || markerLimit || anchorLimit ? html`<div class="configuration-errors">${
+        engine.contextUnavailable || view.hashIssue || view.controlIssue || view.sceneControlIssue || view.imageBudgetIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue || view.lazyParts.any || markerLimit || anchorLimit ? html`<div class="configuration-errors">${
+          engine.contextUnavailable ? html`<div part="error">${engine.failureMessage('webgl-unavailable')}</div>` : nothing}${
           view.hashIssue || view.controlIssue || view.sceneControlIssue ? html`<div part="configuration-error">${session.controls.configurationMessage(view.hashIssue ?? view.controlIssue ?? 'mapControlUnavailable')}</div>` : nothing}${
           view.imageBudgetIssue ? html`<div part="configuration-error">${view.localize('imageViewerFailedToLoad')}</div>` : nothing}${
           view.exportIssue ? html`<div part="configuration-error">${view.localize('mapExportUnavailable')}</div>` : nothing}${

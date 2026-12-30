@@ -185,8 +185,7 @@ export function DocumentAnchorTargetBase(
     protected anchorAssignment: 'waiting' | 'replaced' | undefined;
     /** The generation of an anchor applied while detached. Its jump waits for the connection. */
     private detachedAnchor?: number;
-    /** The source of the last update, and the one that the latest jump since then was asked of. */
-    private updatedSource: unknown;
+    /** The source that the latest jump was asked of, or that of a later update. */
     private jumpSource: unknown;
     private anchorRetryHandle?: number;
     private anchorRetryOwner?: Window;
@@ -263,10 +262,9 @@ export function DocumentAnchorTargetBase(
 
     protected cancelFormerAnchor(): void {
       const source = this.anchorSource();
-      const former = this.jumpSource || this.updatedSource;
-      if (former && source !== former) this.cancelPendingAnchor();
-      this.updatedSource = source;
-      this.jumpSource = undefined;
+      // A jump asked while there is no document waits for the first one.
+      if (this.jumpSource && source !== this.jumpSource) this.cancelPendingAnchor();
+      this.jumpSource = source;
     }
 
     private stopAnchor(): void {

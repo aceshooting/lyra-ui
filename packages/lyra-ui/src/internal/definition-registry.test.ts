@@ -268,6 +268,24 @@ describe('scopeOf', () => {
   });
 });
 
+it('createElementFor names an element that another window lacks, once, and none in its own page', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const host = frame.contentDocument!.createElement('div');
+    const made: HTMLElement[] = [];
+    const warnings = await captureConsoleWarnings(() => {
+      for (const parent of [host, host, document.body]) made.push(createElementFor(parent, 'lr-frame-item'));
+      frame.contentWindow!.customElements.define('lr-frame-item-2', class extends (frame.contentWindow! as Window & typeof globalThis).HTMLElement {});
+      made.push(createElementFor(host, 'lr-frame-item-2'));
+    });
+    expect(warnings).to.deep.equal([['<lr-frame-item> elements are not registered in the requested owner document.']]);
+    expect(made.map((element) => element.localName)).to.deep.equal(['lr-frame-item', 'lr-frame-item', 'lr-frame-item', 'lr-frame-item-2']);
+  } finally {
+    frame.remove();
+  }
+});
+
 describe('createElementFor, for an element that the scope lacks', () => {
   before(function () { if (!supportsScopedRegistries()) this.skip(); });
 

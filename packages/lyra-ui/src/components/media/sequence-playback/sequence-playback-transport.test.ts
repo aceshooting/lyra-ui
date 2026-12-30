@@ -158,3 +158,25 @@ it('reports the first item when Play leaves the overview, in index and in time m
     expect(events, `duration ${duration}`).to.deep.equal(['lr-play:0', 'lr-sequence-step:0', 'lr-play:0']);
   }
 });
+
+it('reports the first step on leaving the overview also when a play listener changes the number of steps', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback before-first item-count="4" interval-ms="60000"></lr-sequence-playback>`);
+  const steps: number[] = [];
+  el.addEventListener('lr-sequence-step', (event) => { steps.push((event as CustomEvent<{ currentIndex: number }>).detail.currentIndex); });
+  el.addEventListener('lr-play', () => { el.itemCount = 6; }, { once: true });
+  el.play();
+  expect(steps).to.deep.equal([0]);
+  el.pause();
+});
+
+it('asks for the text of a step only where it is shown', async () => {
+  let calls = 0;
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="4" duration-ms="4000"
+    .valueFormatter=${(index: number) => { calls += 1; return `Step ${index}`; }}></lr-sequence-playback>`);
+  el.seek(1500);
+  await el.updateComplete;
+  expect(calls).to.equal(0);
+  el.withValue = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="value"]')!.textContent).to.match(/^Step \d$/);
+});

@@ -420,6 +420,12 @@ independent. Importing it has no side effects or registrations.
 - `discover()` scans once. For a same-origin iframe, call `discover()` in the frame itself: Chromium does not create an element there from a class of the parent window. (`lyra-ui.loader.js` of the CDN build does this for you.) `start()` scans, then watches dynamic/Turbo-style replacement subtrees,
   stopping any previous watcher. Idempotent `stop()` disconnects it, invalidates pending definitions
   and removes loader-owned markers.
+- **Frames and other windows:** load Lyra in the frame's own page and create the components there. Do not
+  move `lr-tree`, `lr-select`, `lr-combobox`, `lr-dashboard-grid` or another component that creates child
+  components into another document: what it creates there does not belong to the copy of Lyra that made it.
+  Without Lyra in that document, the development build warns that the "elements are not registered in the
+  requested owner document".
+  Pass the data to the frame and render a new component instead.
 - Root defaults to `document`: accept a `Document`, `DocumentFragment`/open `ShadowRoot` or
   `Element`. Traverse caller-owned open shadows iteratively and use each element's owning/scoped
   custom-element registry, never an unrelated global registry.
@@ -47110,6 +47116,12 @@ style, await `whenIdle()` for the current resource and rendering work. Observe
 rejection when replacing styles or disconnecting; a returned `true` from a synchronous command
 means admission, not asynchronous completion.
 
+If the browser loses the WebGL context, the map keeps its canvas and waits for recovery.
+After three seconds without a restore, it shows the localized WebGL error and rejects
+pending and new `whenStyleReady()` and `whenIdle()` calls with `MapReadinessError`.
+A later restore clears the notice and reapplies the latest declarative layers and feature
+state. Call `whenIdle()` again to wait for the recovered map.
+
 `whenControlsReady(): Promise<void>` waits for native control installation and public chrome hooks,
 including default attribution. Await it after `whenStyleReady()` when measuring or styling installed
 controls. Explicitly disabling all controls resolves after map construction. On a connected deferred
@@ -72645,7 +72657,7 @@ A search with no matches clears earlier rendered match markers. Removing the `co
 clears output; the property then reads `''`.
 
 **Properties:** `content: string = ''` — initial/replaceable buffer content, parsed for ANSI/SGR
-codes. `replace(content: string): void` synchronously replaces the parsed buffer and reactive
+codes. A value that only adds text at the end is appended like a `write()`; any other one is parsed anew. `replace(content: string): void` synchronously replaces the parsed buffer and reactive
 `content` source, preserving commit order with same-turn `write()`/`clear()` calls.
 `maxScrollback: number = 5000` (attribute `max-scrollback`), `follow: boolean = true`
 (reflected) — stick-to-bottom, `withoutWrap: boolean = false` (attribute `without-wrap`, reflected)

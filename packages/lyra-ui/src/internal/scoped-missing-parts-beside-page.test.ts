@@ -3,7 +3,11 @@ import '../components/lr-chart.js';
 import '../components/lr-graph.js';
 import '../components/lr-knowledge-graph-explorer.js';
 import { componentsWithParts, expectSurvivesFrameRemoval, expectWorksWithoutParts, mountPageElement } from '../../test/scoped-parts.js';
+import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { supportsScopedRegistries } from '../utilities/scoped-registry.js';
+
+// The frame holds a dashboard grid with a cell, and has no Lyra of its own.
+for (const name of ['lr-widget', 'lr-widget-renderer']) expectDevWarning(`lyra-other-window:${name}`);
 
 const table = await componentsWithParts();
 

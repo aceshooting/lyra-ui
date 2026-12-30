@@ -45,7 +45,6 @@ import {
   MIN_GRID_MINUTES,
   SCHEDULER_VIEW,
   SLOT_MINUTES,
-  buildSchedulerDisplayItems,
   computeSchedulerLayout,
   formatSchedulerItemTime,
   formatSchedulerRangeTitle,
@@ -55,6 +54,8 @@ import {
   resolveSchedulerEventTabStop,
   resolveSchedulerSlotCursor,
   schedulerGapRows,
+  schedulerProposedItems,
+  visibleSchedulerItems,
   schedulerProposalTimes,
   segmentsByDay,
   type LyraSchedulerChangeDetail,
@@ -63,12 +64,14 @@ import {
   type LyraSchedulerView,
   type SchedulerBar,
   type SchedulerCursor,
+  type SchedulerDisplayItem,
   type SchedulerItem,
   type SchedulerLayoutResult,
   type SchedulerOrderEntry,
   type SchedulerPreview,
   type SchedulerProposal,
   type SchedulerSegment,
+  type VisibleSchedulerItem,
 } from './scheduler-model.js';
 import { chevronIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -313,7 +316,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     setPreview: preview => { this.preview = preview; },
     request: proposal => this.requestChange(proposal),
     currentItem: previous => this.currentItem(previous),
-    displayItem: key => this.displayItems().find(entry => entry.item.key === key)?.item,
+    displayItem: key => this.proposedItems().find(entry => entry.item.key === key)?.item
+      ?? this.items.find(item => item.key === key),
     visibleDays: () => this.visibleDays(),
     showDay: day => { this.activeDay = day; },
     focusEvent: (key, dayIndex) => this.focusEvent(key, dayIndex),
@@ -488,20 +492,21 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     return days.includes(today) ? today : days[0]!;
   }
 
-  private displayItemsMemo?: { items: readonly SchedulerItem[]; entries: { item: SchedulerItem; preview: boolean; pending: boolean }[] };
-  /** Items with the pending and previewed proposals applied, plus proposed new events. */
-  private displayItems(): { item: SchedulerItem; preview: boolean; pending: boolean }[] {
-    const items = this.items;
-    if (this.pending.length === 0 && !this.preview) {
-      if (this.displayItemsMemo?.items !== items) {
-        this.displayItemsMemo = {
-          items,
-          entries: buildSchedulerDisplayItems(items, this.pending, undefined, this.offset, '', this.slotMinutes),
-        };
-      }
-      return this.displayItemsMemo.entries;
+  /** The items that the pending and previewed proposals change or add, as they are drawn. */
+  private proposedItems(): SchedulerDisplayItem[] {
+    return schedulerProposedItems(this.items, this.pending, this.preview, this.offset, this.localize('schedulerNewEvent'), this.slotMinutes);
+  }
+
+  private visibleMemo?: { key: readonly unknown[]; visible: readonly VisibleSchedulerItem[] };
+  /** The visible items without any proposal, kept while an event is moved. */
+  private visibleItems(days: readonly number[]): readonly VisibleSchedulerItem[] {
+    const { items, range, slotMinutes, offset } = this;
+    const key = [items, days.join(), ...range, slotMinutes, offset];
+    if (!this.visibleMemo || !this.visibleMemo.key.every((value, index) => value === key[index])) {
+      const entries = items.map(item => ({ item, preview: false, pending: false }));
+      this.visibleMemo = { key, visible: visibleSchedulerItems(entries, days, range, slotMinutes, offset) };
     }
-    return buildSchedulerDisplayItems(items, this.pending, this.preview, this.offset, this.localize('schedulerNewEvent'), this.slotMinutes);
+    return this.visibleMemo.visible;
   }
 
   private layoutMemo?: { key: readonly unknown[]; result: SchedulerLayoutResult; itemsByKey: Map<string, SchedulerItem> };
@@ -513,7 +518,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       this.localize('schedulerNewEvent')];
     const memo = this.layoutMemo;
     if (memo && memo.key.length === key.length && memo.key.every((value, index) => value === key[index])) return memo.result;
-    const result = computeSchedulerLayout(this.displayItems(), days, this.range, this.slotMinutes, this.offset);
+    const proposed = this.proposedItems();
+    const changed = new Set(proposed.map(entry => entry.item.key));
+    const result = computeSchedulerLayout([
+      ...this.visibleItems(days).filter(entry => !changed.has(entry.item.key)),
+      ...visibleSchedulerItems(proposed, days, this.range, this.slotMinutes, this.offset),
+    ], days, this.range);
     const itemsByKey = new Map<string, SchedulerItem>();
     for (let i = 0; i < result.bars.length; i += 1) {
       const bar = result.bars[i]!;
@@ -1008,9 +1018,10 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     return style;
   }
 
-  /** Title and time are the visible name; the day joins it for assistive technology. */
+  /** Title and time are the visible name; the day joins it for assistive technology. A time with words,
+   *  such as AM, keeps the order of its language; one of digits alone follows the layout. */
   private renderEventContent(item: SchedulerItem, time: string, day: string, resizable: boolean): TemplateResult {
-    return html`<span part="event-title">${bdi(item.title)}</span> <span part="event-time">${time}</span> <span class="sr-only">${day}</span>${resizable
+    return html`<span part="event-title">${bdi(item.title)}</span> <span part="event-time">${/\p{L}/u.test(time) ? bdi(time) : time}</span> <span class="sr-only">${day}</span>${resizable
       ? html`<span part="event-resize-handle" data-resize aria-hidden="true"></span>` : nothing}`;
   }
 

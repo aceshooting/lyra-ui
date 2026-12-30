@@ -425,6 +425,8 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   private labelObservationGeneration = 0;
   private announcedNativeState = '';
   private owningMenu: MenuItemOwner | null = null;
+  /** A click has waited for a menu that never came. */
+  private menuWaitOver = false;
   // A consumer-authored name always wins; these record that the computed one was ours to update.
   private readonly ownedName: OwnedAriaLabel = { owns: false, value: null };
   private writingComputedName = false;
@@ -454,6 +456,41 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       return;
     this.owningMenu = owner;
   }
+
+  /** The menu whose slot holds this row now. After a move, the last one keeps its lease until its `slotchange`. */
+  private get menu(): MenuItemOwner | null {
+    return this.owningMenu?.ownsItem(this) ? this.owningMenu : null;
+  }
+
+  /** The element to wait for while the menu that will own this row is not rendered yet. A rendered menu
+   *  takes this row on at once, before its `slotchange`. */
+  private pendingMenu(): Partial<LyraElement> | undefined {
+    let node: Element = this;
+    for (let slot = this.assignedSlot; slot && !this.menu; slot = slot.assignedSlot) {
+      const { host } = slot.getRootNode() as ShadowRoot;
+      if (submenuPanelController in host) (host as SubmenuPanel)[submenuPanelController].collectItems();
+      // The row that owns this slot renders a menu around it next.
+      else if (slot.name === 'submenu' && !slot.assignedSlot && !slot.parentElement) return host as LyraElement;
+      node = slot;
+    }
+    const holder = node.parentElement as Partial<LyraElement> | null;
+    return !this.menu && holder?.hasUpdated === false ? holder : undefined;
+  }
+
+  /** Bounded, as an item in a page without its menu still answers a click. */
+  private async menuSettled(generation: number): Promise<boolean> {
+    for (let turn = 0; generation === this.labelObservationGeneration; turn++) {
+      const pending = this.pendingMenu();
+      if (!pending) break;
+      if (turn === 10) {
+        this.menuWaitOver = true;
+        break;
+      }
+      await pending.updateComplete;
+    }
+    return true;
+  }
+
   set submenuOpen(next: boolean) {
     if (Boolean(next) === this.submenuExpanded) return;
     if (next) void this.openSubmenu('none');
@@ -535,6 +572,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     this.submenuExpanded = false;
     this.nativeStateObserver.disconnect();
     this.labelObservationGeneration += 1;
+    this.menuWaitOver = false;
     this.removeEventListener('slotchange', this.onForwardedLabelSlotChange);
     if (this.submenuPanel && this.submenuPanelAttached) {
       this.submenuPanel[submenuPanelController].detach(this);
@@ -654,7 +692,11 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  row's native click event path and its normal, checkbox, radio, and submenu branches. Disabled
    *  and loading items remain inert. */
   override click(): void {
-    if (this.interactionDisabled || deferClick(this)) return;
+    if (this.interactionDisabled) return;
+    const settled = () => this.menuWaitOver || !this.pendingMenu();
+    const connection = this.labelObservationGeneration;
+    const settle = () => this.menuSettled(connection);
+    if (deferClick(this, { get hasUpdated() { return settled(); }, get updateComplete() { return settle(); } })) return;
     this.renderRoot?.querySelector<HTMLElement>('[part~="base"]')?.click();
   }
 
@@ -673,6 +715,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  calls `openSubmenu('first')` directly instead) and fires neither event. */
   select(): void {
     if (this.interactionDisabled) return;
+    this.pendingMenu(); // Joins a menu that has rendered but not heard of this row yet.
     // Assigned submenu content makes this row a disclosure even before its panel has attached.
     if (assignedSubmenu(this)) {
       void this.openSubmenu('none');
@@ -680,11 +723,11 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     }
     const type = this.type;
     if (type === 'checkbox' || (type === 'radio' && !this.checked)) {
-      const owner = this.owningMenu;
+      const owner = this.menu;
       const connected = this.isConnected;
       const checked = !this.checked;
-      const stillOwned = () => this.isConnected === connected && this.owningMenu === owner &&
-        (!owner || owner.ownsItem(this)) && !this.interactionDisabled && this.type === type && !assignedSubmenu(this);
+      const stillOwned = () => this.isConnected === connected && this.menu === owner &&
+        !this.interactionDisabled && this.type === type && !assignedSubmenu(this);
       requestThenCommit({
         guard: this.checkedGuard,
         requestDetail: { value: this.value, checked },
@@ -697,7 +740,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       });
       if (!stillOwned()) return;
     }
-    this.owningMenu?.activate(this);
+    this.menu?.activate(this);
   }
 
   /** Opens this item's submenu. A no-op without one, or while `disabled`/`loading`. `focus` uses

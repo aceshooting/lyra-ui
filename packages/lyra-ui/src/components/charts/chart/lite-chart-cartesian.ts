@@ -348,7 +348,7 @@ export function renderCartesianPlot(
         ${grid}
         ${xGrid}
         ${categoryLabels}
-        ${!awaitingFitMeasurement && showX ? plot.renderCalendarTicks(plotX, plotW, plotY + plotH + tickOffset) : nothing}
+        ${!awaitingFitMeasurement && showX ? plot.renderCalendarTicks(plotX, plotW, w, plotY + plotH + tickOffset) : nothing}
         ${marks}
         ${annotations}
         ${zoomSelection}

@@ -144,6 +144,73 @@ describe('lr-tab-group reveals the active tab', () => {
     expect(inView(el, 'permissions')).to.equal(true);
   });
 
+  it('measures groups that switch together only after all of them have rendered', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div>${[0, 1, 2].map(() => html`<lr-tab-group>${tabs()}</lr-tab-group>`)}</div>`);
+    const groups = [...wrap.querySelectorAll<LyraTabGroup>('lr-tab-group')];
+    for (const group of groups) await settled(group);
+    const rendered: number[] = [];
+    for (const group of groups) {
+      const { scrollWidth } = list(group);
+      Object.defineProperty(list(group), 'scrollWidth', { configurable: true, get: () => {
+        rendered.push(groups.filter((other) => button(other, 'settings').getAttribute('aria-selected') === 'true').length);
+        return scrollWidth;
+      } });
+    }
+    for (const group of groups) group.active = 'settings';
+    await groups[0]!.updateComplete;
+    expect(rendered.length > 0, 'the groups were measured').to.equal(true);
+    expect(new Set(rendered)).to.deep.equal(new Set([3]));
+  });
+
+  /** Renders at once, as several changes in one task can. */
+  const render = (el: LyraTabGroup, change: Record<string, unknown>): void => {
+    Object.assign(el, change);
+    (el as unknown as { performUpdate(): void }).performUpdate();
+  };
+
+  for (const [name, change] of [
+    ['a second change in the same task', (el: LyraTabGroup) => { render(el, { active: 'activity' }); render(el, { active: 'evaluations' }); }],
+    ['a click right after the render', (el: LyraTabGroup) => new Promise<void>((resolve) => {
+      const tab = button(el, 'evaluations');
+      // The records of a render arrive before the measurement that the render queues.
+      const observer = new MutationObserver(() => { observer.disconnect(); tab.click(); resolve(); });
+      observer.observe(tab, { attributeFilter: ['aria-selected'] });
+      el.active = 'evaluations';
+    })],
+  ] as const) {
+    it(`reveals the tab beside a scroll control that ${name} brings`, async () => {
+      const { width } = await roomyWidth();
+      const el = await fixture<LyraTabGroup>(html`<lr-tab-group style="display: block; max-inline-size: ${width}px">${tabs()}</lr-tab-group>`);
+      await settled(el);
+      await change(el);
+      await settled(el);
+      expect(inView(el, 'evaluations')).to.equal(true);
+    });
+  }
+
+  it('drops a measurement that a later render in the same task made needless', async () => {
+    const hidden = (el: LyraTabGroup) => {
+      for (const tab of el.querySelectorAll('lr-tab')) tab.hidden = true;
+      return { tabs: (el as unknown as { tabs: object[] }).tabs.map((tab) => ({ ...tab, hidden: true })) };
+    };
+    for (const [name, change] of [['hidden tabs', hidden], ['a menu', () => ({ overflow: 'menu' })]] as const) {
+      const { width } = await roomyWidth();
+      const el = await fixture<LyraTabGroup>(html`<lr-tab-group style="display: block; max-inline-size: ${width}px">${tabs()}</lr-tab-group>`);
+      await settled(el);
+      render(el, { active: 'permissions' });
+      render(el, change(el));
+      const pendingAtRead: boolean[] = [];
+      const { scrollWidth } = list(el);
+      Object.defineProperty(list(el), 'scrollWidth', { configurable: true, get: () => {
+        pendingAtRead.push(el.isUpdatePending);
+        return scrollWidth;
+      } });
+      await el.updateComplete;
+      if (name === 'hidden tabs') expect(pendingAtRead.length, name).to.equal(0);
+      else expect(pendingAtRead[0] === true, `${name}: measured before its render`).to.equal(false);
+    }
+  });
+
   it('reveals in the block direction for a vertical placement', async () => {
     const el = await fixture<LyraTabGroup>(html`<lr-tab-group placement="start" active="permissions"
       style="display: block; block-size: 100px">${tabs()}</lr-tab-group>`);

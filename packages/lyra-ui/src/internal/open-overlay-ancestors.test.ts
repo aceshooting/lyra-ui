@@ -1,9 +1,11 @@
 import { expect, fixture, html, waitUntil, oneEvent } from '@open-wc/testing';
 import { acquireOpenOverlayAncestors, OPEN_OVERLAY_ANCESTOR_SELECTOR } from './open-overlay-ancestors.js';
+import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
+import { activateOverlay } from './overlay-manager.js';
 import { adoptStyles } from './adopted-styles.js';
 import { raiseWhileOverlayOpen } from './open-overlay-raise.styles.js';
 import { tag } from './prefix.js';
-import { focusByKeyboard } from '../../test/wtr-focus.js';
+import { focusAfterPointer, focusByKeyboard } from '../../test/wtr-focus.js';
 import '../components/lr-table.js';
 import '../components/lr-virtual-list.js';
 import '../components/lr-color-picker.js';
@@ -12,6 +14,65 @@ import type { LyraTable, TableColumn } from '../components/lr-table.js';
 import type { LyraVirtualList } from '../components/lr-virtual-list.js';
 import type { LyraColorPicker } from '../components/lr-color-picker.js';
 import type { LyraTooltip } from '../components/lr-tooltip.js';
+
+it('routes Escape through the new document when a connected host keeps its overlay', async () => {
+  const box = await fixture<HTMLElement>(html`<div><iframe></iframe><lr-table aria-label="Items"></lr-table></div>`);
+  const frame = box.querySelector('iframe')!;
+  await waitUntil(() => frame.contentDocument?.readyState === 'complete');
+  const other = frame.contentDocument!;
+  const host = box.querySelector<LyraTable>('lr-table')!;
+  await host.updateComplete;
+  let escapes = 0;
+  const entry = activateNonmodalOverlay({ host, panel: () => host, onEscape: () => { escapes++; }, restoreFocusTo: null });
+  const escape = (doc: Document) => doc.body.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+  );
+  try {
+    other.body.append(host);
+    await host.updateComplete;
+    escape(document);
+    expect(escapes).to.equal(0);
+    escape(other);
+    expect(escapes).to.equal(1);
+    box.append(host);
+    await host.updateComplete;
+    escape(other);
+    expect(escapes).to.equal(1);
+    escape(document);
+    expect(escapes).to.equal(2);
+  } finally {
+    entry.deactivate({ restoreFocus: false });
+  }
+});
+
+it('keeps the focus inside a panel above an open modal when moveBefore() moves the panel', async function () {
+  if (!('moveBefore' in Element.prototype)) this.skip();
+  const box = await fixture<HTMLElement>(html`<div><div><button>In the modal</button></div>
+    <lr-table aria-label="Items"></lr-table><span></span></div>`);
+  const [modal, host, end] = [...box.children] as [HTMLElement, LyraTable, HTMLElement];
+  await host.updateComplete;
+  const button = host.shadowRoot!.appendChild(document.createElement('button'));
+  const below = activateOverlay({ host: modal, panel: () => modal, onEscape: () => {}, restoreFocusTo: null });
+  const above = activateNonmodalOverlay({ host, panel: () => host, onEscape: () => {}, restoreFocusTo: null });
+  try {
+    // The modal below handles the Tab key, so a press gives the panel the focus.
+    await focusAfterPointer(button, modal);
+    expect(host.shadowRoot!.activeElement === button, 'the panel has the focus before the move').to.equal(true);
+    const inert: boolean[] = [];
+    const observer = new MutationObserver(records => { for (const record of records) inert.push(record.oldValue !== null); });
+    observer.observe(host, { attributeFilter: ['inert'], attributeOldValue: true });
+    (box as unknown as { moveBefore(node: Node, child: Node | null): void }).moveBefore(host, end.nextSibling);
+    expect(end.nextElementSibling === host, 'the panel moved').to.equal(true);
+    expect(host.shadowRoot!.activeElement === button, 'the focus stays in the panel').to.equal(true);
+    await host.updateComplete;
+    observer.disconnect();
+    expect(inert, 'the panel is never inert').to.deep.equal([]);
+    expect([modal.inert, host.inert, above.isTopmost()]).to.deep.equal([false, false, true]);
+  } finally {
+    above.deactivate({ restoreFocus: false });
+    below.deactivate({ restoreFocus: false });
+  }
+});
 
 describe('raising only the box with an open overlay', () => {
   for (const [name, attribute, value] of [

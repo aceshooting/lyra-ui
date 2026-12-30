@@ -522,7 +522,12 @@ export class VirtualListMeasurementsController<T> {
       this.rebuildIndexedMeasurementIndex();
       if (this.indexedMeasurementIndices[this.measuredBefore(index)] !== index) return DEFAULT_ROW_ESTIMATE_PX;
     }
-    return this.measuredHeights.get(this.deps.onHostIdentityAt(index)) ?? DEFAULT_ROW_ESTIMATE_PX;
+    return this.rowHeightOf(this.deps.onHostIdentityAt(index));
+  }
+
+  /** The height of a drawn row, also after the source has changed and has another row at its index. */
+  rowHeightOf(identity: string): number {
+    return this.fixedRowHeight ?? this.measuredHeights.get(identity) ?? DEFAULT_ROW_ESTIMATE_PX;
   }
 
   resolveArrayActiveIndex(activeItemId: VirtualListKey, count: number): number {
@@ -612,9 +617,9 @@ export class VirtualListMeasurementsController<T> {
     return null;
   }
 
-  offsetAt(index: number): number {
+  /** `count` is where the list ends: a grid has no gap after its last line. */
+  offsetAt(index: number, count = this.deps.itemCount()): number {
     const gridColumns = this.deps.gridColumns();
-    const count = this.deps.itemCount();
     if (gridColumns) {
       if (index === count) return index > 0 ? this.rowBottomAt(index - 1) : 0;
       return Math.min(Number.MAX_VALUE, Math.floor(index / gridColumns) * this.gridRowStride);

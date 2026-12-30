@@ -15,7 +15,7 @@ import { MapControlsLifecycle } from './map-controls-lifecycle.js';
 void LyraMap;
 
 let restoreEnv: (() => void) | undefined;
-async function mount(configure: (element: LyraMap) => void = () => undefined) {
+async function mount(configure: (element: LyraMap) => void = () => undefined, library: Record<string, unknown> = {}) {
   const wrapper = await fixture<HTMLElement>(html`<div style="width:320px;height:240px"></div>`);
   const element = document.createElement('lr-map') as LyraMap;
   element.initialization = 'interaction'; element.engine = 'maplibre'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;
@@ -25,7 +25,7 @@ async function mount(configure: (element: LyraMap) => void = () => undefined) {
     static override initialReady = true;
     constructor(options: Record<string, unknown>) { super(options); constructions++; }
   }
-  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = createControlMapLibrary(DeferredMap);
+  (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = createControlMapLibrary(DeferredMap, library);
   configure(element); wrapper.append(element); await element.updateComplete;
   await waitUntil(() => element.shadowRoot!.querySelector('[part="initialization-placeholder"]') !== null);
   expect(constructions, 'map construction waits for activation').to.equal(0);
@@ -74,6 +74,36 @@ describe('lr-map deferred initialization chrome', () => {
     expect(button.getAttribute('aria-label')).to.equal('Show interactive map');
     expect(part(h.root, 'initialization-activate-label').textContent).to.equal('Show interactive map');
     expect(h.constructions()).to.equal(0);
+  });
+  it('shows the marker limit on the active map only after interaction', async () => {
+    let placed = 0;
+    class Marker {
+      setLngLat() { return this; }
+      addTo() { placed++; return this; }
+      remove() {}
+    }
+    const { element, root } = await mount(map => {
+      map.markers = Array.from({ length: 2001 }, (_, id) => ({ id: String(id), lngLat: [0, 0] as const }));
+    }, { Marker });
+    expect(element.markersTruncated).to.equal(true);
+    expect(root.querySelectorAll('[part~="limit"]').length, 'interaction placeholder').to.equal(0);
+    await focusByKeyboard(part(root, 'initialization-activate'));
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => placed === 2000, 'the active map places the admitted markers');
+    await element.updateComplete;
+    const notice = part(root, 'limit');
+    expect(notice.textContent).to.equal('Only the first 2,000 items are shown.');
+    expect(notice.getBoundingClientRect().height).to.be.greaterThan(0);
+    const first = element.map;
+    element.mapStyle = '';
+    await waitUntil(() => element.map === undefined && !root.querySelector('[part~="limit"]'), 'without a style there is no map');
+    element.mapStyle = LYRA_MAP_EMPTY_STYLE;
+    await waitUntil(() => element.map !== undefined && element.map !== first, 'the style is back');
+    await waitUntil(() => root.querySelector('[part~="limit"]') !== null, 'the notice is back with the new map');
+    expect(root.querySelector('[part="initialization-placeholder"]') === null, 'the new map has no placeholder').to.equal(true);
+    element.markers = [];
+    await element.updateComplete;
+    expect(root.querySelectorAll('[part~="limit"]').length, 'all markers now fit').to.equal(0);
   });
   it('paints the placeholder fill and suppresses the skeleton and visible prompt from tokens', async () => {
     const h = await mount(element => { element.controls = { navigation: { position: 'bottom-left' } }; });

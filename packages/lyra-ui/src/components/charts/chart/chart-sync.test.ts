@@ -1093,6 +1093,52 @@ describe('chart synchronization pointer focus, reentrancy and same-task moves', 
     await waitUntil(() => !crosshair(peer), 'scrolling the new shadow ancestor clears sync');
   });
 
+  for (const tag of ['lr-lite-chart', 'lr-chart'] as const) {
+    it(`moves the active synchronized tooltip's overlay ownership with a receiving ${tag}`, async () => {
+      const group = `moving-receiver-${tag}`;
+      const host = await fixture<HTMLDivElement>(html`<div style="width:600px">
+        <lr-lite-chart height="8rem" sync-group=${group} .labels=${['May', 'June']}
+          .datasets=${[{ label: 'Source', data: [2, 8] }]}></lr-lite-chart>
+        <div></div><div></div>
+      </div>`);
+      const source = host.querySelector<LyraLiteChart>('lr-lite-chart')!;
+      const from = host.children[1]!;
+      const to = host.children[2]!;
+      const first = from.attachShadow({ mode: 'open' });
+      const second = to.attachShadow({ mode: 'closed' });
+      const receiver = document.createElement(tag) as SyncChart;
+      if (tag === 'lr-chart') (receiver as LyraChart).withoutAnimation = true;
+      receiver.syncGroup = group;
+      receiver.height = '120px';
+      receiver.labels = ['May', 'June'];
+      receiver.datasets = [{ label: 'Receiver', data: [41, 79] }];
+      first.append(receiver);
+      await ready(source);
+      await ready(receiver);
+      const marker = 'data-lr-open-overlay-descendant';
+      const boundaries = () => [from.getAttribute(marker), to.getAttribute(marker)];
+      const showingMay = () => crosshair(source) && crosshair(receiver) && tooltip(receiver).includes('41');
+      await waitUntil(() => {
+        source.shadowRoot!.querySelector('[data-mark-index="0"]')!
+          .dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true }));
+        return showingMay();
+      }, 'the receiver shows its value for May');
+      await twoFrames();
+      expect(boundaries()).to.deep.equal(['open', null]);
+
+      second.append(receiver);
+      await receiver.updateComplete;
+      await twoFrames();
+      expect(showingMay(), 'the active category survives without another pointer move').to.equal(true);
+      const moved = boundaries();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+      await waitUntil(() => !crosshair(source) && !crosshair(receiver), 'Escape dismisses both presentations');
+      expect(boundaries(), 'both boundaries are released on dismissal').to.deep.equal([null, null]);
+      expect(receiver.hasAttribute(marker)).to.equal(false);
+      expect(moved, 'only the new shadow host owns the open overlay').to.deep.equal([null, 'open']);
+    });
+  }
+
   it('rebinds scroll targets when a synchronized lite chart moves across shadow roots in the same task', async () => {
     const host = await fixture<HTMLDivElement>(html`<div style="width:600px"><div></div><div></div></div>`);
     const [from, to] = [...host.children].map((element) => {

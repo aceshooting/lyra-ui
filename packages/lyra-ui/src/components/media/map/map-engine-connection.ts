@@ -1,11 +1,12 @@
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { mapFeatureLoader } from '../../../internal/map-feature-loader-core.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { SEED_FIRST_RENDER_STATE } from '../../../internal/lyra-element.js';
 import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
 import { registerMapCameraSession } from '../../../internal/map-camera-session.js';
 import { registerMapCustomLayers } from '../../../internal/map-custom-layer-attachment.js';
-import { notifyMapCanvasReady } from '../../../internal/map-canvas-ready.js';
+import { notifyMapCanvasReady, setMapFailureReader } from '../../../internal/map-canvas-ready.js';
 import type { loadMaplibre, MapLibreMapCapability } from './map-loader.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
 import { mapCoordinates, mapOwnValue, ownerWindow, renderedSizeKey } from './map-readers.js';
@@ -64,7 +65,15 @@ type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'pendingLoad
   | 'symbols' | 'view'>;
 
 export class MapEngineConnection {
-  constructor(private readonly session: Session, private readonly host: MapHost) {}
+  readonly #lossNotice: OwnedTimeout;
+  #lostContext?: { failed: boolean };
+  #hasCommittedStyle = false;
+  #pendingStyle?: 'queued' | ((replace: boolean) => void);
+
+  constructor(private readonly session: Session, private readonly host: MapHost) {
+    this.#lossNotice = new OwnedTimeout(host);
+    setMapFailureReader(host, () => !session.map && (this.initializationFailedControls || session.view.failure !== undefined));
+  }
 
   get engineStylesReady(): boolean {
     return this.engineStylesSettled || Boolean(
@@ -320,13 +329,14 @@ export class MapEngineConnection {
 
   /** A same-task move keeps the connection; only state derived from the new ancestry is re-read. */
   private resumeAfterMove(): void {
-    const { view, pointer, camera, anchors } = this.session;
+    const { view, pointer, camera, anchors, controls } = this.session;
     if (this.host.hasUpdated) this.loadInitialEngine();
     const blocked = view.interactionBlocked;
     pointer.observeState();
     const observer = pointer.observer;
     if (view.interactionBlocked !== blocked) pointer.applyState(() => this.host.isConnected && pointer.observer === observer);
     if (camera.canvasAllocationController) { camera.releaseCanvasAllocation(); camera.syncCanvasAllocation(); }
+    controls.resumeAfterMove();
     anchors.anchorAvoidance?.refresh();
     anchors.controlsAvoidance?.refresh();
     anchors.legendAvoidance?.refresh();
@@ -421,6 +431,10 @@ export class MapEngineConnection {
   }
 
   private disposeMap(cancelReadiness = true): void {
+    this.#lossNotice.cancel();
+    this.#lostContext = undefined;
+    this.#hasCommittedStyle = false;
+    this.#pendingStyle = undefined;
     const { scene, lease, controls, image, view, drawing, resources, pointer, state, chrome,
       symbols, layers, anchors, camera } = this.session;
     scene.stopRender();
@@ -585,8 +599,11 @@ export class MapEngineConnection {
       });
       // Install every component-owned handler before publishing the instance. A constructor or
       // setup failure therefore leaves no half-live map reachable through the public getter.
+      const peer = candidate;
+      peerEvents.subscribe(peer, 'webglcontextlost', () => this.#contextLost(peer));
+      peerEvents.subscribe(peer, 'webglcontextrestored', () => this.#contextRestored(peer));
       peerEvents.subscribe(candidate, 'error', event => {
-        if (this.session.map !== candidate) return;
+        if (this.session.map !== candidate || this.#lostContext) return;
         // Only an engine that never loaded a style fails initialization. Once this instance has
         // loaded, a style, sprite, glyph or tile failure during a basemap swap keeps the map.
         if (!this.session.styleLoaded && !this.mapLoadEmitted) { this.failInitialization('initialization-failed'); return; }
@@ -594,7 +611,9 @@ export class MapEngineConnection {
       });
       peerEvents.subscribe(candidate, 'load', () => {
         if (this.session.map !== candidate || this.mapLoadEmitted) return;
+        // The peer emits load only once. Keep it pending until this map can draw again.
         this.pendingMapLoad = true;
+        if (this.#lostContext) return;
         this.flushMapLoad(candidate);
         void this.session.readiness.whenStyleReady().then(() => {
           this.flushMapLoad(candidate);
@@ -659,6 +678,11 @@ export class MapEngineConnection {
       const canvas = candidate.getCanvas?.() as HTMLCanvasElement | undefined;
       if (canvas) notifyMapCanvasReady(host, canvas);
       this.session.map = candidate;
+      // The placeholder and the limit notices read the instance, which is no reactive property. A map
+      // can also come long after the scheduler ran: with a new style, or once a late runtime loads.
+      view.scheduleAfterUpdate(() => {
+        if (host.isConnected && this.session.map === candidate) host.requestUpdate('constructionRevision', null);
+      }, `map-construction-${this.session.connection}`);
       if (canvas) pointer.observeMapInteractions(canvas);
       this.beginStyleReadiness(candidate, true);
       if (!host.isConnected || this.session.map !== candidate) return;
@@ -726,24 +750,79 @@ export class MapEngineConnection {
     this.session.view.emit('lr-map-load');
   }
 
-  /** Bind readiness to this exact style before its mutation can synchronously emit events. */
-  beginStyleReadiness(map: MapLibreMapCapability, initial: boolean, mutate?: () => void, waitForStyleLoad = false): void {
+  get contextUnavailable(): boolean { return this.#lostContext?.failed === true; }
+
+  /** A restore can fire between the basemap assignment and its Lit update. */
+  requestStyleChange(): void {
+    if (this.session.map) this.#pendingStyle = 'queued';
+    this.session.readiness.reset();
+    if (this.contextUnavailable) this.session.readiness.fail();
+  }
+
+  #contextLost(map: MapLibreMapCapability): void {
     const session = this.session;
+    if (session.map !== map || this.#lostContext) return;
+    // Both engines discard the style and rebuild it from a snapshot. Keep the canvas and our
+    // ownership of its layers, but stop applying writes to a style that no longer exists.
+    const loss = { failed: false };
+    this.#lostContext = loss;
+    session.styleLoaded = false;
+    session.readiness.reset('context');
+    session.controls.sceneConfiguration?.cancel('context');
+    session.resources.cancelPreparation();
+    session.resources.preparedSignature = undefined;
+    session.state.routes?.forgetNativeState();
+    session.image.cancelImageExport();
+    this.#lossNotice.schedule(3000, () => {
+      if (this.#lostContext !== loss || session.map !== map) return;
+      loss.failed = true;
+      session.readiness.fail();
+      this.host.requestUpdate('contextUnavailable', false);
+      session.view.announcements.announceAssertive(this.failureMessage('webgl-unavailable'));
+    });
+  }
+
+  #contextRestored(map: MapLibreMapCapability): void {
+    const loss = this.#lostContext;
+    if (!loss || this.session.map !== map) return;
+    this.#lossNotice.cancel();
+    this.#lostContext = undefined;
+    if (loss.failed) {
+      this.session.readiness.reset();
+      this.host.requestUpdate('contextUnavailable', true);
+    }
+    // A replacement may have lost its preparation job before it ever reached style.load.
+    const pending = this.#pendingStyle;
+    if (pending === 'queued') return;
+    // A replacement cannot diff a rebuilding snapshot. Without one, even a second loss
+    // before style.load still belongs to the last committed style.
+    if (pending) this.beginStyleReadiness(map, false, pending, true);
+    else this.beginStyleReadiness(map, !this.#hasCommittedStyle);
+  }
+
+  /** Bind readiness to this exact style before its mutation can synchronously emit events. */
+  beginStyleReadiness(map: MapLibreMapCapability, initial: boolean, mutate?: (replace: boolean) => void, replace = false): void {
+    const session = this.session;
+    if (mutate) this.#pendingStyle = mutate;
+    if (this.#lostContext) return;
+    const snapshot = !initial && !mutate;
     const { view, scene, controls, layers, symbols, resources, readiness, peerEvents, model,
       drawing } = session;
     const connection = session.connection;
     const styleGeneration = session.styleGeneration;
     const style = view.activeMapStyle;
-    const current = (): boolean => this.host.isConnected && session.map === map &&
+    const current = (): boolean => this.host.isConnected && session.map === map && !this.#lostContext &&
       connection === session.connection && styleGeneration === session.styleGeneration && style === view.activeMapStyle;
     let started = false, published = false, swapFailed = false;
     const startRestoration = (): void => {
       if (started || !current()) return;
       started = true;
+      this.#pendingStyle = undefined;
+      this.#hasCommittedStyle = true;
       session.styleLoaded = true;
       view.followTrackHead();
       if (!current()) return;
-      session.state.captureStyleCatalog(map);
+      if (!snapshot) session.state.captureStyleCatalog(map);
       scene.renderer?.styleReady();
       if (!current()) return;
       scene.notifyCustomLayers(callbacks => callbacks.styleReady(map));
@@ -751,10 +830,12 @@ export class MapEngineConnection {
       controls.syncSceneConfiguration();
       controls.controlLifecycle?.refreshSceneControls();
       if (!current()) return;
-      layers.plannedDataLayerIds.clear();
-      layers.appliedRowRanges.clear();
-      layers.forgetApplied();
-      resources.rebuildLayers = true;
+      if (!snapshot) {
+        layers.plannedDataLayerIds.clear();
+        layers.appliedRowRanges.clear();
+        layers.forgetApplied();
+        resources.rebuildLayers = true;
+      }
       if (initial) session.markers.apply();
       void resources.reconcileGeneratedLayers();
       // An anchor requested before the style loaded is placed once its point can be projected.
@@ -795,11 +876,11 @@ export class MapEngineConnection {
         } catch (error) { dispose(); throw error; }
         return dispose;
       },
-      mutate: initial ? mutate : () => { peerEvents.rotate(map); if (current()) mutate?.(); },
+      mutate: initial ? undefined : () => { peerEvents.rotate(map); if (current()) mutate?.(replace); },
       isStyleReady: () => {
         // Asynchronous replacements retain the old ready style while fetching or preparing.
         // Their full-replacement style.load event is the actual commit boundary.
-        if (waitForStyleLoad) return false;
+        if (replace) return false;
         const ready = typeof map.isStyleLoaded === 'function' ? map.isStyleLoaded() === true
           : typeof map.loaded === 'function' && map.loaded() === true;
         if (ready) startRestoration();
@@ -831,6 +912,7 @@ export class MapEngineConnection {
         published = true;
         model.setStyleIssue(false);
         view.emit('lr-map-style-load', { generation } satisfies LyraMapReadinessDetail);
+        if (current() && this.pendingMapLoad) this.flushMapLoad(map);
       },
       onIdle: generation => { view.emit('lr-map-idle', { generation } satisfies LyraMapReadinessDetail); },
       onError: styleWasReady => {

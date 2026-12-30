@@ -1,4 +1,5 @@
 import { sendKeys } from '@web/test-runner-commands';
+import { holdFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-tab.js';
@@ -70,9 +71,14 @@ it('keeps projected choices and selection current and repairs keyboard focus at 
   await waitUntil(() => !drawer() && root.activeElement === tab('one'), 'expansion restores focus to desktop tab');
   group.style.inlineSize = '320px';
   await waitUntil(() => !!trigger() && root.activeElement === trigger(), 'collapse restores focus to trigger');
-  group.placement = 'start';
-  await waitUntil(() => !drawer());
-  expect(root.querySelector('[role="tablist"]')!.getAttribute('aria-orientation')).to.equal('vertical');
+  const release = holdFrames();
+  try {
+    group.placement = 'start';
+    await group.updateComplete;
+    expect(!!drawer(), 'a vertical strip never needs the drawer').to.equal(false);
+    expect(root.querySelector('[role="tablist"]')!.getAttribute('aria-orientation')).to.equal('vertical');
+    expect(root.activeElement === tab('one')).to.equal(true);
+  } finally { release(); }
   group.placement = 'top';
   group.mobileBreakpoint = 'invalid';
   await group.updateComplete;
@@ -80,7 +86,8 @@ it('keeps projected choices and selection current and repairs keyboard focus at 
   group.removeAttribute('mobile-breakpoint');
   await waitUntil(() => !!drawer());
   group.overflow = 'scroll';
-  await waitUntil(() => !drawer());
+  await group.updateComplete;
+  expect(!!drawer(), 'scroll mode leaves the drawer immediately').to.equal(false);
 });
 
 it('returns a focused outgoing panel to the closed drawer trigger after a programmatic selection', async () => {

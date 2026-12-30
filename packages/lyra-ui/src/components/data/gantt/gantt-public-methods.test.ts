@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { holdFrames } from '../../../../test/frames.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { RESOURCES, TASKS, bar, mountGantt, root, rowIds } from '../../../../test/gantt-fixtures.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -49,13 +50,17 @@ describe('<lr-gantt> public methods', () => {
   it('centers explicit date and task jumps before the first measurement frame', async () => {
     const tasks = [{ id: 'initial', title: 'Initial', start: '2026-03-01' }, { id: 'target', title: 'Target', start: '2026-07-01' }];
     for (const method of ['date', 'task']) {
-      const el = await fixture<LyraGantt>(html`<lr-gantt time-zone="UTC" scale="week" style="inline-size: 30rem"
-        range-start="2026-01-01" range-end="2026-12-31" selected-key="initial" .tasks=${tasks}></lr-gantt>`);
-      const settled = oneEvent(el, 'lr-range-change');
-      if (method === 'date') el.scrollToDate('2026-07-01', { align: 'center' });
-      else el.scrollToTask('target');
-      const { start, end } = (await settled).detail;
-      expect(Math.abs((start.getTime() + end.getTime()) / 2 - Date.UTC(2026, 6, 1)), method).to.be.lessThan(DAY);
+      const release = holdFrames();
+      try {
+        const el = await fixture<LyraGantt>(html`<lr-gantt time-zone="UTC" scale="week" data-lr-motion="reduce" style="inline-size: 30rem"
+          range-start="2026-01-01" range-end="2026-12-31" selected-key="initial" .tasks=${tasks}></lr-gantt>`);
+        const settled = oneEvent(el, 'lr-range-change');
+        if (method === 'date') el.scrollToDate('2026-07-01', { align: 'center' });
+        else el.scrollToTask('target');
+        const { start, end } = (await settled).detail;
+        expect(body(el).scrollLeft, method).to.be.greaterThan(0);
+        expect(Math.abs((start.getTime() + end.getTime()) / 2 - Date.UTC(2026, 6, 1)), method).to.be.lessThan(DAY);
+      } finally { release(); }
     }
   });
 

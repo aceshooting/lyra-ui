@@ -48202,7 +48202,7 @@
     "current": {
       "version": "38.4.0",
       "sourceCommit": null,
-      "manifestSha256": "4c3d1d3237d871f58415fecd624234d4c5208f3e382586f27c548de5d094ff74",
+      "manifestSha256": "48ed47ef3a4d8284fa93f3e8800eca42a4aa9cb9b5400131cbdb5f999fd1c5c2",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",

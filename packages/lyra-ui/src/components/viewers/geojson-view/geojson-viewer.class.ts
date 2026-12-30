@@ -4,6 +4,7 @@ import { resolveViewerSourceError, viewerFailureMessage } from '../../../interna
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { guard } from 'lit/directives/guard.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -27,7 +28,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { setMapCanvasReadyCallback } from '../../../internal/map-canvas-ready.js';
+import { mapFailed, setMapCanvasReadyCallback } from '../../../internal/map-canvas-ready.js';
 import { loadMaplibre } from '../../../internal/maplibre-loader.js';
 import type {
   LyraMapEventMap,
@@ -544,6 +545,8 @@ function crossesAntimeridian(bounds: GeoBounds): boolean {
   );
 }
 
+const WORLD_VIEW: { center: [number, number]; zoom: number } = { center: [0, 0], zoom: 1 };
+
 /** Placeholder camera shown until the map exists: a Web-Mercator-fit approximation with padding
  *  (latitude span weighted ~2x). Once the map is constructed, `LyraMap.fitBounds()` replaces it
  *  with an exact, size-aware fit. */
@@ -576,22 +579,20 @@ type GeoJsonDataSnapshot =
   | { kind: 'ok'; value: unknown }
   | { kind: 'error'; error: unknown };
 
-type GeoJsonViewerState =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | {
-      kind: 'loaded';
-      value: GeoJsonLike;
-      metadata: string;
-      featureCount: number;
-      center: [number, number];
-      zoom: number;
-      peerAvailable: boolean;
-      dataLayers: readonly LyraMapGeoJsonDataLayer[];
-      /** Data bounds, kept to frame a map that was rebuilt after a genuine reconnect. */
-      bounds?: GeoBounds | null;
-    }
-  | { kind: 'error'; message: () => string };
+interface GeoJsonLoadedState {
+  kind: 'loaded';
+  value: GeoJsonLike;
+  metadata: string;
+  featureCount: number;
+  center: [number, number];
+  zoom: number;
+  peerAvailable: boolean;
+  dataLayers: readonly LyraMapGeoJsonDataLayer[];
+  /** Data bounds, kept to frame a map that was rebuilt after a genuine reconnect. */
+  bounds?: GeoBounds | null;
+}
+
+type GeoJsonViewerState = { kind: 'idle' } | { kind: 'loading' } | GeoJsonLoadedState | { kind: 'error'; message: () => string };
 
 export interface LyraGeoJsonViewerEventMap
   extends LyraTextViewerTargetEventMap {
@@ -757,6 +758,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     return this.dataSnapshot !== this.lastLoadData || (this.dataSnapshot === null && this.src !== this.lastLoadSrc);
   }
   private registeredMap: LyraMap | null = null;
+  /** Raised by each load that may not reuse the map, also when no other state is drawn in between. */
+  private mapKey = 0;
   private readonly announcements = new ViewerAnnouncementController(this);
 
   /** @internal test-only hook forcing the missing-peer fallback path without needing to actually
@@ -765,7 +768,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
 
   /** Only loaded content is searchable and quotable, never the empty-note, spinner or error text. */
   protected override textContentRoot(): Element | null {
-    return this.loadState.kind === 'loaded' ? this.renderRoot.querySelector('[part="base"]') : null;
+    return this.loadState.kind === 'loaded' && !this.sourceChanged ? this.renderRoot.querySelector('[part="base"]') : null;
   }
 
   private stopChildEvent(event: Event): void {
@@ -808,12 +811,16 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       setMapCanvasReadyCallback(next, (canvas) =>
         this.onMapCanvasReady(next, canvas)
       );
-      // A same-task move keeps the map's live canvas without constructing it again, so hand the
-      // landmark back to that canvas (after this update) instead of waiting for a construction
-      // that never comes.
-      const canvas = (next.map as { getCanvas?: () => HTMLCanvasElement | undefined } | undefined)?.getCanvas?.();
-      if (canvas) this.scheduleAfterUpdate(() => this.onMapCanvasReady(next, canvas), 'map-canvas');
+      this.takeLiveCanvas(next);
     }
+  }
+
+  /** A same-task move or new data keeps the map's live canvas without constructing it again, so hand
+   *  the landmark to that canvas (after this update) instead of waiting for a construction that
+   *  never comes. */
+  private takeLiveCanvas(map: LyraMap): void {
+    const canvas = (map.map as { getCanvas?: () => HTMLCanvasElement | undefined } | undefined)?.getCanvas?.();
+    if (canvas) this.scheduleAfterUpdate(() => this.onMapCanvasReady(map, canvas), 'map-canvas');
   }
 
   private scrollRegionsTracked = false;
@@ -937,8 +944,18 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   }
 
   private async load(): Promise<void> {
+    const { registeredMap, loadState, lastLoadData } = this;
     this.lastLoadSrc = this.src;
     this.lastLoadData = this.dataSnapshot;
+    // New data after data goes into the map that is there, which keeps its engine and its canvas. A map that
+    // failed to start does not start again, so it is replaced.
+    if (registeredMap && loadState.kind === 'loaded' && lastLoadData !== null && this.dataSnapshot?.kind === 'ok'
+      && !this.forceMissingMaplibreForTesting && loadState.peerAvailable
+      && !mapFailed(registeredMap) && this.replaceData(this.dataSnapshot.value, registeredMap, loadState)) {
+      if (!this.mapReady) this.takeLiveCanvas(registeredMap);
+      return;
+    }
+    this.mapKey += 1;
     this.mapReady = false;
     this.mapCanvas = null;
     if (this.dataSnapshot !== null) {
@@ -947,6 +964,39 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     }
     this.loadState = this.src ? { kind: 'loading' } : { kind: 'idle' };
     await this.transport.begin(this.src);
+  }
+
+  /** Shows `value` in the map on the page; `false` leaves a value that is not valid to the ordinary load. */
+  private replaceData(value: unknown, map: LyraMap, former: GeoJsonLoadedState): boolean {
+    let analysis: GeoJsonAnalysis;
+    try {
+      analysis = analyzeGeoJson(value, true);
+    } catch {
+      return false;
+    }
+    this.transport.cancel();
+    this.showLoaded(analysis, true, map.map ? former : undefined);
+    // A camera that a fit has moved does not follow a property that gets the value it had before.
+    if (!analysis.bounds) map.jumpTo(WORLD_VIEW);
+    return true;
+  }
+
+  private showLoaded(analysis: GeoJsonAnalysis, peerAvailable: boolean, former?: GeoJsonLoadedState): void {
+    const bounds = analysis.bounds ?? null;
+    // `fitBounds()` moves the camera of a live map; new properties would move it once more.
+    const { center, zoom } = bounds ? former ?? fitBboxToView(bounds) : WORLD_VIEW;
+    this.pendingFitBounds = peerAvailable ? bounds : null;
+    this.loadState = {
+      kind: 'loaded',
+      value: analysis.value,
+      metadata: analysis.metadata,
+      featureCount: analysis.featureCount,
+      center,
+      zoom,
+      peerAvailable,
+      bounds,
+      dataLayers: Object.freeze([{ sourceId: 'lr-geojson', geojson: analysis.value as never }]),
+    };
   }
 
   /** Host-supplied data supersedes any in-flight fetch and shares its generation guard. */
@@ -974,9 +1024,6 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
 
   private async admitParsed(parsed: unknown, token: ViewerSourceToken, admitted = false): Promise<void> {
     const analysis = analyzeGeoJson(parsed, admitted);
-    const { center, zoom } = analysis.bounds
-      ? fitBboxToView(analysis.bounds)
-      : { center: [0, 0] as [number, number], zoom: 1 };
     const maplibre = this.forceMissingMaplibreForTesting
       ? null
       : await loadMaplibre();
@@ -987,18 +1034,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       await registerForRoot(this.renderRoot, [tag('json-viewer')], () => import('../../lr-json-viewer.js'));
     }
     if (this.transport.isStale(token)) return;
-    this.pendingFitBounds = maplibre ? (analysis.bounds ?? null) : null;
-    this.loadState = {
-      kind: 'loaded',
-      value: analysis.value,
-      metadata: analysis.metadata,
-      featureCount: analysis.featureCount,
-      center,
-      zoom,
-      peerAvailable: maplibre !== null,
-      bounds: analysis.bounds ?? null,
-      dataLayers: Object.freeze([{ sourceId: 'lr-geojson', geojson: analysis.value as never }]),
-    };
+    this.showLoaded(analysis, maplibre !== null);
     if (!maplibre) {
       const error = new LyraUserFacingError(this.localize('geojsonViewMissingMapLibrary'));
       this.emit('lr-viewer-diagnostic', { diagnostic: { code: 'geojson-map-unavailable', severity: 'warning', fatal: false, source: 'maplibre-gl', cause: error } });
@@ -1045,7 +1081,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
         return html`
           <div part="status">${statusText}</div>
           <pre part="metadata">${metadata}</pre>
-          <lr-map
+          ${keyed(this.mapKey, html`<lr-map
             engine="maplibre"
             .center=${center}
             .zoom=${zoom}
@@ -1053,7 +1089,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
             .dataLayers=${guard([dataLayers], () => dataLayers)}
             label=${this.effectiveLabel}
             .strings=${this.strings}
-          ></lr-map>
+          ></lr-map>`)}
         `;
       }
       case 'loading':

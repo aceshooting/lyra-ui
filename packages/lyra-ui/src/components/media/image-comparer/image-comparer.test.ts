@@ -17,7 +17,10 @@ it('renders before and after slots with a positioned divider', async () => {
 
   expect(el.shadowRoot!.querySelector('[part="before"] slot[name="before"]')).to.exist;
   expect(el.shadowRoot!.querySelector('[part="after"] slot[name="after"]')).to.exist;
-  expect((el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement).style.getPropertyValue('--lr-comparer-position')).to.equal('35%');
+  const positionAt = (selector: string) => getComputedStyle(el.shadowRoot!.querySelector(selector)!).getPropertyValue('--lr-comparer-position').trim();
+  for (const layer of ['[part="before"]', '[part="divider"]', '.handle-visual']) expect(positionAt(layer), layer).to.equal('35%');
+  // A move restyles whatever inherits the position, and the native range has a tree of its own.
+  expect(positionAt('[part="input"]')).to.equal('');
 });
 
 it('renders beforeLabel and afterLabel as slot fallbacks without replacing slotted content', async () => {
@@ -39,23 +42,23 @@ it('renders beforeLabel and afterLabel as slot fallbacks without replacing slott
 it('normalizes and reflects every assigned position into [0, 100]', async () => {
   const el = (await fixture(html`<lr-image-comparer></lr-image-comparer>`)) as LyraImageComparer;
   await el.updateComplete;
-  const base = () => el.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
+  const divider = () => el.shadowRoot!.querySelector('[part="divider"]') as HTMLElement;
 
   el.position = NaN;
   await el.updateComplete;
-  expect(base().style.getPropertyValue('--lr-comparer-position')).to.equal('50%'); // documented fallback
+  expect(divider().style.getPropertyValue('--lr-comparer-position')).to.equal('50%'); // documented fallback
   expect(el.position).to.equal(50);
   expect(el.getAttribute('position')).to.equal('50');
 
   el.position = -20;
   await el.updateComplete;
-  expect(base().style.getPropertyValue('--lr-comparer-position')).to.equal('0%');
+  expect(divider().style.getPropertyValue('--lr-comparer-position')).to.equal('0%');
   expect(el.position).to.equal(0);
   expect(el.getAttribute('position')).to.equal('0');
 
   el.position = 150;
   await el.updateComplete;
-  expect(base().style.getPropertyValue('--lr-comparer-position')).to.equal('100%');
+  expect(divider().style.getPropertyValue('--lr-comparer-position')).to.equal('100%');
   expect(el.position).to.equal(100);
   expect(el.getAttribute('position')).to.equal('100');
 });
@@ -646,8 +649,8 @@ it('tints the divider on hover and deepens it while the drag handle is pressed',
   const rect = handle.getBoundingClientRect();
   expect(rect.width, 'the handle covers the comparer, so it is what the pointer lands on').to.be.greaterThan(0);
   try {
-    // The divider reaches both interaction states through a `:has([part="input"]:hover|:active)`
-    // indirection and repaints through its own `transition: background-color`, so a synchronous
+    // The divider follows the pointer state of the whole comparison and
+    // repaints through its own `transition: background-color`, so a synchronous
     // read right after `sendMouse` can either sample before the browser processed the native
     // pointer event or mid-transition. Land the pointer with hoverUntilMatched() (proves the move
     // was processed, not merely sent) and poll the settled color with waitUntil() -- never read a
@@ -886,5 +889,5 @@ it('positions the divider without inline style attribute writes (style-src CSP)'
     await el.updateComplete;
   });
   expect(writes).to.deep.equal([]);
-  expect(el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.style.getPropertyValue('--lr-comparer-position')).to.equal('60%');
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!.style.getPropertyValue('--lr-comparer-position')).to.equal('60%');
 });

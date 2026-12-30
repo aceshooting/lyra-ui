@@ -60,3 +60,48 @@ it('reacts to time-zone changes, accepts local and falls back to UTC for an unkn
   chart.timeZone = 'Not/A_Zone';
   await waitUntil(() => tickLabels(chart).join() === expected('UTC').join());
 });
+
+const HOUR = 3_600_000;
+const hours = (start: number, count: number) => Array.from({ length: count + 1 }, (_, index) => start + index * HOUR);
+for (const [name, times, fontSize] of [
+  ['one day', hours(Date.UTC(2026, 8, 30), 24), ''],
+  ['two days in large type', hours(Date.UTC(2026, 8, 30), 47), '14px'],
+  ['the turn of a year', hours(Date.UTC(2026, 11, 31), 47), ''],
+] as const) {
+  it(`keeps the hour labels of ${name} apart, inside the chart and at their time`, async () => {
+    for (const dir of ['ltr', 'rtl']) for (const width of [320, 700, 1400]) {
+      const chart = await fixture<HTMLElementTagNameMap['lr-lite-chart']>(html`<lr-lite-chart type="line" time-axis="hour" dir=${dir}
+        style="width: ${width}px; --lr-chart-tick-font-size: ${fontSize || 'initial'}" .preparedData=${await series(times)}></lr-lite-chart>`);
+      const root = chart.shadowRoot!, svg = root.querySelector('svg')!;
+      const labels = () => [...root.querySelectorAll<SVGTextElement>('text[data-axis="x"]')];
+      const where = `${dir} ${width}px`;
+      await waitUntil(() => labels().length > 0 && Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 1, where);
+      const boxes = labels().map(label => label.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      const edge = svg.getBoundingClientRect();
+      const gaps = boxes.slice(1).map((box, index) => box.left - boxes[index]!.right);
+      expect(Math.min(...gaps, 1), `${where}: smallest gap`).to.be.greaterThan(0);
+      expect(boxes[0]!.left, where).to.be.at.least(edge.left - 1);
+      expect(boxes.at(-1)!.right, where).to.be.at.most(edge.right + 1);
+      const points = [...root.querySelectorAll('[part="point"]')].map(point => Number(point.getAttribute('cx')));
+      expect(labels().every(label => points.some(x => Math.abs(x - Number(label.getAttribute('x'))) < 0.01)), `${where}: times`).to.equal(true);
+      for (const label of labels().filter(each => each.hasAttribute('dx'))) {
+        const box = label.getBoundingClientRect();
+        expect(Math.min(box.left - edge.left, edge.right - box.right), `${where}: ${label.textContent} moved without need`).to.be.below(4);
+      }
+      chart.remove();
+    }
+  });
+}
+
+it('keeps the start of an hour label that is wider than the chart', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const chart = await fixture<HTMLElementTagNameMap['lr-lite-chart']>(html`<lr-lite-chart type="line" time-axis="hour" dir=${dir}
+      style="width: 140px; --lr-chart-tick-font-size: 24px" .preparedData=${await series(hours(Date.UTC(2026, 11, 31), 47))}></lr-lite-chart>`);
+    const svg = chart.shadowRoot!.querySelector('svg')!;
+    const labels = () => [...chart.shadowRoot!.querySelectorAll('text[data-axis="x"]')];
+    await waitUntil(() => labels().length === 1 && Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 1, dir);
+    const box = labels()[0]!.getBoundingClientRect(), edge = svg.getBoundingClientRect();
+    expect(box.width, dir).to.be.greaterThan(edge.width);
+    expect(dir === 'rtl' ? edge.right - box.right : box.left - edge.left, `${dir}: start edge`).to.be.within(-1, 4);
+  }
+});

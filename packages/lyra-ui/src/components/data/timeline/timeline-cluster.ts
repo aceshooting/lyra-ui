@@ -95,3 +95,35 @@ export function isTimelineOrdinalItem(value: Element): value is Element & Timeli
 export function isTimelineOrdinalOwner(value: Element | null): value is Element & TimelineOrdinalOwnerContract {
   return value !== null && typeof (value as Partial<TimelineOrdinalOwnerContract>)[TIMELINE_ITEM_ORDINAL_OF] === 'function';
 }
+
+/**
+ * @internal The lane of each offset, so that offsets closer than `threshold` never share one.
+ *
+ * Walks them in ascending order (ties in author order) and gives each the lowest lane not taken by a
+ * still-colliding earlier one, so a run of three same-year events occupies lanes 0/1/2 while an
+ * isolated event later on returns to lane 0 rather than inheriting the run's depth.
+ */
+export function stackLanes(offsets: readonly number[], threshold: number): number[] {
+  const order = offsets.map((_, index) => index).sort((a, b) => offsets[a]! - offsets[b]!);
+  const lanes = new Array<number>(offsets.length).fill(0);
+  // Lanes open again in the order they were taken. `free[taken..]` holds the open ones, lowest first.
+  const free: number[] = [];
+  let taken = 0;
+  let released = 0;
+  let used = 0;
+  for (const index of order) {
+    while (offsets[index]! - offsets[order[released]!]! >= threshold) {
+      const lane = lanes[order[released++]!]!;
+      let low = taken;
+      let high = free.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (free[middle]! < lane) low = middle + 1;
+        else high = middle;
+      }
+      free.splice(low, 0, lane);
+    }
+    lanes[index] = taken < free.length ? free[taken++]! : used++;
+  }
+  return lanes;
+}

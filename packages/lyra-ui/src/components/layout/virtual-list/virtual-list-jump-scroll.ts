@@ -17,6 +17,8 @@ interface JumpScrollDeps<T> {
   readonly resumeMeasurements: () => void;
   readonly correct: () => void;
   readonly end: () => void;
+  /** The browser adds nothing more of a replaced smooth scroll. */
+  readonly lateStepDone: () => void;
   readonly endReplaced: () => void;
 }
 
@@ -94,6 +96,14 @@ export class JumpScroll<T> {
     if (this.geometry.way && !this.#leaveWay()) this.geometry.stopSmoothScroll();
   }
 
+  /** The rows that a smooth scroll of the list goes to are gone: it stops at the place in view. */
+  stop(): void {
+    if (!this.own.onItsWay) return;
+    if (!this.#leaveWay()) this.geometry.stopSmoothScroll();
+    this.own.stop();
+    this.cancelWait();
+  }
+
   /** Records a move that the list has just made for row `index`. */
   sent(index: number, smooth: boolean, correction = false): void {
     this.own.sent(index, smooth, correction);
@@ -105,14 +115,19 @@ export class JumpScroll<T> {
       // A scrollTop assignment under CSS smooth scrolling only moves on a later frame.
       this.#deferCorrection(2);
     }
-    if (this.own.hasSlack) this.#lateStep.schedule(() => this.own.finishLateStep(index));
+    // A correction leaves a waiting check in its place, in front of the application's own callbacks.
+    if (this.own.hasSlack && !(correction && this.#lateStep.pending)) {
+      this.#lateStep.schedule(() => {
+        this.own.finishLateStep(this.deps.pending()?.index ?? index);
+        this.deps.lateStepDone();
+      });
+    }
   }
 
   /** Shows the rows between `logical` and `target()` during the smooth scroll that has just started. */
   startWay(rows: JumpRows, logical: number, target: () => number): void {
     if (!this.own.onItsWay) return;
     this.geometry.startWay(rows, logical, target);
-    this.own.setMapped();
   }
 
   /** The scroller goes to where the rows in view are, if that is somewhere else. */

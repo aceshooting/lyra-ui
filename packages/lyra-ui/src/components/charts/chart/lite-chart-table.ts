@@ -252,7 +252,7 @@ export class LiteChartTable {
     const memo = this.listMemo;
     if (memo?.marks === marks && memo.visible === visible) return memo.value;
     const value = marks.map((_mark, index) => html`<li>${visible
-      ? this.#markListItem(index, marks)
+      ? html`<bdi dir="auto">${this.#markListItem(index, marks)}</bdi>`
       : this.markAnnouncement(index, marks)}</li>`);
     if (this.model.prepared?.kind === 'series' && this.host.nullStyle === 'gap-mark') {
       const sample = this.model.tableSample();

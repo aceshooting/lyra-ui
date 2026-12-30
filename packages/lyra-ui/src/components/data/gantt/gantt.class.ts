@@ -764,7 +764,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private syncScroll(body: HTMLElement | null): void {
-    this.chartScrollTop = body?.scrollTop ?? 0;
+    // The resource view has every row, so its vertical position changes nothing that is rendered.
+    if (this.view === 'tasks') this.chartScrollTop = body?.scrollTop ?? 0;
     this.chartScrollLeft = body ? inlineScrollOf(body) : 0;
   }
 
@@ -774,7 +775,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private emitRange(): void {
-    const { from, to } = visibleSpan(this.range, this.viewport.inline - this.tablePx(), this.chartScrollLeft, this.unitPx());
+    // The idle timer can run before the frame that copies the new offset for rendering.
+    const body = this.scrollFrame.pending ? this.body : null;
+    const left = body ? inlineScrollOf(body) : this.chartScrollLeft;
+    const { from, to } = visibleSpan(this.range, this.viewport.inline - this.tablePx(), left, this.unitPx());
     this.emit('lr-range-change', { start: this.instant(from), end: this.instant(to) });
   }
 
@@ -825,6 +829,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         this.trackedFocus = undefined;
       }
     }
+    if (changed.has('view') && this.hasUpdated) this.syncScroll(this.body);
     if (changed.has('tasks') || changed.has('timeZone')) {
       const model = this.model;
       if (this.reRootedWarned !== model && model.reRooted && DEV_DIAGNOSTICS) {

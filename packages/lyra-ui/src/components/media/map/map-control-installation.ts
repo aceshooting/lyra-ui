@@ -188,6 +188,10 @@ export class MapControlInstallation {
     readonly disabled: boolean;
   };
 
+  resumeAfterMove(): void {
+    this.#layersControl?.control.resumeAfterMove();
+  }
+
   removeLayersControl(): void {
     const installed = this.#layersControl;
     this.#layersControl = undefined;

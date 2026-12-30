@@ -565,6 +565,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       if (this.hasUpdated && changed.has('active')) this.pendingPanelFocus ??= this.capturePanelFocus();
       return;
     }
+    // Neither a vertical strip nor a different overflow mode needs a size reading to
+    // leave the drawer. Replace it in this render while its focus owner is still known.
+    if (this.overflowController.drawerMode && (this.isVertical || this.overflow !== 'drawer')) {
+      this.overflowController.measureDrawerMode();
+    }
     if (
       this.hasUpdated &&
       !this.overflowController.menuMode &&

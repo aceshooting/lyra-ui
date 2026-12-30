@@ -930,7 +930,7 @@
       },
       "prepared-series@1000000:mount-reveal": {
         "dataRows": 43,
-        "domNodes": 367,
+        "domNodes": 409,
         "exactReadPositions": 3,
         "preparationReadPositions": 1100000,
         "sourcePositions": 1100000,

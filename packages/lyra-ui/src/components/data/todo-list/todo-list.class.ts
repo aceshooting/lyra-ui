@@ -5,6 +5,7 @@ import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { bdi } from '../../../internal/bidi.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import { preventHeldPress } from '../../../internal/key-guards.js';
@@ -328,7 +329,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     // The host name labels the disclosure group, so the control keeps its visible counts as its name.
     return html`<details part="base" .open=${liveBooleanProperty(this.open)} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
       @toggle=${this.onToggle}>
-      <summary part="summary">${summary}</summary>
+      <summary part="summary">${bdi(summary)}</summary>
       <ol part="list" role="list">${repeat(rows, row => row.key, row => this.renderItem(row))}</ol>
     </details>${limit}`;
   }

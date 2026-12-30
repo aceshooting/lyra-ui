@@ -110,6 +110,46 @@ export function releaseEditorCanvas(canvas: HTMLCanvasElement | undefined): void
   canvas.height = 0;
 }
 
+/** Keeps the adjusted pixels of a preview that is drawn again, so that markup and crop handles move without computing them anew. */
+export class AdjustedImage {
+  #frame?: { readonly image: HTMLImageElement; readonly key: string; canvas?: HTMLCanvasElement; matrix?: DOMMatrix } | undefined;
+
+  draw(target: CanvasRenderingContext2D, image: HTMLImageElement, settings: EditorSettings,
+    geometry: ReturnType<typeof editorImageGeometry>, previewCrop?: EditorCropRect): DOMMatrix {
+    const { adjustments, straighten, flipX, flipY } = settings;
+    const paint = (context: CanvasRenderingContext2D): DOMMatrix => {
+      const matrix = drawEditorImage(context, image, settings, geometry);
+      applyAdjustments(context, geometry.width, geometry.height, adjustments, previewCrop);
+      return matrix;
+    };
+    // Only the vignette depends on the crop rectangle.
+    const key = JSON.stringify([geometry, adjustments, straighten, flipX, flipY, adjustments.vignette ? previewCrop : null]);
+    if (this.#frame?.image !== image || this.#frame.key !== key) {
+      // The first time goes straight to the preview: a slider asks for each picture once.
+      this.release();
+      this.#frame = { image, key };
+      return paint(target);
+    }
+    const frame = this.#frame;
+    if (!frame.canvas) {
+      const canvas = target.canvas.ownerDocument.createElement('canvas');
+      canvas.width = geometry.width;
+      canvas.height = geometry.height;
+      const context = getEditorContext(canvas);
+      if (!context) return paint(target);
+      frame.matrix = paint(context);
+      frame.canvas = canvas;
+    }
+    target.drawImage(frame.canvas, 0, 0);
+    return frame.matrix!;
+  }
+
+  release(): void {
+    releaseEditorCanvas(this.#frame?.canvas);
+    this.#frame = undefined;
+  }
+}
+
 /** Draws the edited image, then any markup on top of the adjusted pixels. Returns the matrix
  * that maps source-image pixels to canvas pixels. */
 export function renderEditorImage(
@@ -119,6 +159,7 @@ export function renderEditorImage(
   maxEdge?: number,
   previewCrop?: EditorCropRect,
   markup?: EditorMarkup,
+  adjusted?: AdjustedImage,
 ): DOMMatrix {
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
@@ -130,8 +171,14 @@ export function renderEditorImage(
   const context = getEditorContext(canvas);
   if (!context) throw new Error('Image canvas is unavailable');
 
-  const matrix = drawEditorImage(context, image, settings, geometry);
-  applyAdjustments(context, geometry.width, geometry.height, settings.adjustments, previewCrop);
+  let matrix: DOMMatrix;
+  if (adjusted && Object.values(settings.adjustments).some(value => value !== 0)) {
+    matrix = adjusted.draw(context, image, settings, geometry, previewCrop);
+  } else {
+    adjusted?.release();
+    matrix = drawEditorImage(context, image, settings, geometry);
+    applyAdjustments(context, geometry.width, geometry.height, settings.adjustments, previewCrop);
+  }
   if (markup) drawEditorMarkup(context, matrix, markup, sourceWidth, sourceHeight);
   return matrix;
 }

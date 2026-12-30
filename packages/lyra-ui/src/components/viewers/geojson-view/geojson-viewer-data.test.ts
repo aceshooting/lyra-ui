@@ -1,5 +1,6 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { requireWebgl2 } from '../../../../test/webgl2.js';
 import '../../lr-geojson-viewer.js';
 import '../../lr-map.js';
 import type { LyraMap } from '../../media/map/map.class.js';
@@ -284,5 +285,50 @@ describe('lr-geojson-viewer data admission and scroll bodies', () => {
     el.data = null;
     expect(await jump).to.equal(false);
     await waitUntil(() => part(el, 'metadata')?.textContent?.includes('Fetched') === true);
+  });
+});
+
+describe('lr-geojson-viewer new data after data', () => {
+  const place = (name: string, lng: number): unknown => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, 1] }, properties: { name } });
+
+  it('keeps its map, frames the new data and reports each load', async function () {
+    requireWebgl2.call(this); // a map that cannot start is replaced
+    const el = await withData(place('One', 1));
+    const map = el.shadowRoot!.querySelector<LyraMap>('lr-map')!;
+    let loads = 0;
+    let fits = 0;
+    el.addEventListener('lr-load', () => { loads += 1; });
+    map.fitBounds = () => { fits += 1; return true; };
+    for (const [index, name] of ['Two', 'Three', 'Four'].entries()) {
+      el.data = place(name, 10 * index);
+      await waitUntil(() => part(el, 'metadata')?.textContent?.includes(name) === true, name);
+      expect(el.shadowRoot!.querySelector('lr-map') === map, name).to.equal(true);
+      expect(JSON.stringify(map.dataLayers), name).to.include(name);
+      expect([loads, fits], name).to.deep.equal([index + 1, index + 1]);
+    }
+  });
+
+  it('shows the error of invalid data instead of the map, then a new map', async () => {
+    const el = await withData(place('One', 1));
+    const map = el.shadowRoot!.querySelector('lr-map');
+    el.data = { type: 'Point', coordinates: [200, 0] };
+    await waitUntil(() => part(el, 'error')?.textContent === INVALID);
+    expect(el.shadowRoot!.querySelectorAll('lr-map').length).to.equal(0);
+    expect(part(el, 'base')!.getAttribute('role')).to.equal('region');
+    el.data = place('Two', 2);
+    await waitUntil(() => part(el, 'metadata')?.textContent?.includes('Two') === true);
+    expect(el.shadowRoot!.querySelector('lr-map') === map).to.equal(false);
+  });
+
+  it('drops data that is replaced in the same task, and leaves the map for src', async () => {
+    const el = await withData(place('One', 1));
+    el.data = place('Two', 2);
+    el.data = place('Three', 3);
+    await waitUntil(() => part(el, 'metadata')?.textContent?.includes('Three') === true);
+    el.data = place('Four', 4);
+    el.data = null;
+    el.src = 'https://example.test/zones.geojson';
+    await waitUntil(() => part(el, 'metadata')?.textContent?.includes('Fetched') === true);
+    expect(part(el, 'metadata')!.textContent).to.not.include('Four');
   });
 });

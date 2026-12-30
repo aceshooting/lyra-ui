@@ -137,6 +137,11 @@ export class VirtualListScroll {
     return box.scrollHeight > box.clientHeight;
   }
 
+  /** Moves the scroller at once, in its own pixels. */
+  scrollNative(top: number): void {
+    (this.externalScroller ?? this.container)?.scrollTo({ top, behavior: 'instant' });
+  }
+
   /** The covered part of the scrollport: the list's own band or what the `scroll-padding` of an
    *  external scroll element sets aside, whichever is larger. */
   inset(band: number): number {
@@ -158,6 +163,17 @@ export class VirtualListScroll {
       return { top: scroller.scrollY, max: root ? root.scrollHeight - root.clientHeight : 0 };
     }
     return scroller ? { top: scroller.scrollTop, max: scroller.scrollHeight - scroller.clientHeight } : null;
+  }
+
+  /** How much further than the end of the list an outer scroller goes: less than zero if the list ends before the
+   *  end of the view there. */
+  get beyondEnd(): number | undefined {
+    const native = this.externalScroller && this.readNativePosition();
+    const metrics = native && this.readScrollMetrics();
+    if (!metrics) return undefined;
+    const { rawScrollTop, viewportHeight, scrollDeltaScale } = metrics;
+    const rest = (native.max - native.top) / scrollDeltaScale * this.scrollScale(viewportHeight);
+    return rawScrollTop + rest + viewportHeight - this.extent();
   }
 
   get container(): HTMLElement | undefined { return this.host.scrollContainer ?? undefined; }

@@ -42,8 +42,11 @@ Please include:
 - **Acknowledgment** within 3 business days.
 - **Initial assessment** (validity, severity, affected versions) within 7 days.
 - We'll keep you updated as a fix is developed and coordinate a disclosure timeline with you.
-- Once a patch is released, we'll publish a GitHub Security Advisory and credit the reporter
+- Once a fix for your report is released, we'll publish a GitHub Security Advisory and credit you
   (unless you prefer to remain anonymous).
+
+Problems that we find ourselves are fixed in the next release and listed in its release notes, without a
+separate advisory. Staying on the latest version is the best protection.
 
 ## Scope
 

@@ -284,6 +284,11 @@ export class MapLayersControl {
     this.render();
   }
 
+  /** Moving the open panel can change which closed shadow roots see an outside press. */
+  resumeAfterMove(): void {
+    if (this.details()?.open) this.syncOverlay(true);
+  }
+
   private details(): HTMLDetailsElement | null {
     return this.root?.querySelector<HTMLDetailsElement>(':scope > details') ?? null;
   }

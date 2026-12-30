@@ -693,3 +693,68 @@ it('gives each line to the first highlight that covers it, around lines already 
   // The first line a highlight wins is its one button.
   expect(active).to.deep.equal(['low', 'middle', 'all']);
 });
+
+it('lets a search win that an lr-search-change listener starts while an older one takes in new text', async () => {
+  for (const first of ['search', 'searchNext'] as const) {
+    const el = await fixture<LyraTerminal>(html`<lr-terminal content="one&#10;two"></lr-terminal>`);
+    await el.search('one');
+    let inner: Promise<number> | undefined;
+    el.addEventListener('lr-search-change', () => { inner = el.search('two'); }, { once: true });
+    el.content = 'one\none\ntwo\ntwo\ntwo';
+    const outer = first === 'search' ? el.search('one') : el.searchNext();
+    let last: { query: string; matchCount: number; activeIndex: number } | undefined;
+    el.addEventListener('lr-search-change', (event) => { last = event.detail; });
+    expect(await outer, first).to.equal(first === 'search' ? 0 : false);
+    expect(await inner, first).to.equal(3);
+    expect(last, first).to.equal(undefined);
+    const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+    expect(list.shadowRoot!.querySelector('[data-line-number][data-match="active"]')!.textContent, first).to.include('two');
+  }
+});
+
+describe('calls that an lr-search-change listener makes during a search or a step', () => {
+  const texts = { before: 'one\none', after: 'one\none\none\ntwo' };
+  type Call = (el: LyraTerminal) => Promise<number | boolean>;
+  const calls: Record<string, Call> = { search: el => el.search('two'), searchNext: el => el.searchNext(), searchPrevious: el => el.searchPrevious() };
+  /** The state after `call`, during whose first event a listener runs `act`; with `grow`, new text causes that event. */
+  const run = async (call: Call, act: (el: LyraTerminal) => void, grow: boolean) => {
+    const el = await fixture<LyraTerminal>(html`<lr-terminal content=${grow ? texts.before : texts.after}></lr-terminal>`);
+    await el.search('one');
+    el.addEventListener('lr-search-change', () => act(el), { once: true });
+    if (grow) el.content = texts.after;
+    const result = await call(el);
+    await el.updateComplete;
+    const state = el as unknown as { searchState(): { query: string; matchCount: number; activeIndex: number }; scrollTargetLineNumber: number | null };
+    return { el, result, last: state.searchState(), line: state.scrollTargetLineNumber };
+  };
+
+  for (const [name, call] of Object.entries(calls)) {
+    it(`${name}() yields to a step or a clear on new text`, async () => {
+      const stepped = await run(call, el => { void el.searchNext(); }, true);
+      expect([stepped.result, stepped.last.query, stepped.last.activeIndex, stepped.line]).to.deep.equal([name === 'search' ? 0 : false, 'one', 1, 2]);
+      for (const act of [(el: LyraTerminal) => el.clear(), (el: LyraTerminal) => el.replace('three')]) {
+        const cleared = await run(call, act, true);
+        expect([cleared.result, cleared.last.query, cleared.last.matchCount]).to.deep.equal([name === 'search' ? 0 : false, '', 0]);
+      }
+    });
+
+    it(`${name}() leaves the view to a newer step or scroll`, async () => {
+      const stepped = await run(call, el => { void el.searchPrevious(); }, false);
+      expect(stepped.line).to.equal({ search: 4, searchNext: 1, searchPrevious: 2 }[name]);
+      for (const grow of [true, false]) {
+        const scrolled = await run(call, el => el.scrollToBottom(), grow);
+        expect([scrolled.el.follow, scrolled.line], `new text: ${grow}`).to.deep.equal([true, 4]);
+        // The older call still finds and counts.
+        expect([scrolled.result, scrolled.last.query], `new text: ${grow}`).to.deep.equal(name === 'search' ? [1, 'two'] : [true, 'one']);
+      }
+    });
+  }
+
+  it('counts for a search that is stepped at once, and moves for each of two quick steps', async () => {
+    const el = await fixture<LyraTerminal>(html`<lr-terminal content=${texts.after}></lr-terminal>`);
+    const search = el.search('one');
+    const step = el.searchNext();
+    expect([await search, await step]).to.deep.equal([3, true]);
+    expect(await Promise.all([el.searchNext(), el.searchNext()])).to.deep.equal([true, true]);
+  });
+});

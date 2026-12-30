@@ -46,6 +46,27 @@ async function open(configure?: (element: LyraMap) => void) {
   await placed(result.element); return { ...result, slot };
 }
 
+async function movingMap() {
+  const { element, wrapper } = await mount();
+  const first = wrapper.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  const second = wrapper.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  first.append(element);
+  await element.updateComplete;
+  const engine = element.map;
+  expect(engine !== undefined).to.equal(true);
+  const marks = () => [element, first.host, second.host].map(node => node.getAttribute('data-lr-open-overlay-descendant'));
+  expect(marks()).to.deep.equal([null, null, null]);
+  const move = async () => {
+    expect(marks(), 'the map and its first shadow host own the open overlay').to.deep.equal(['open', 'open', null]);
+    second.append(element);
+    await element.updateComplete;
+    await nextFrame();
+    await element.updateComplete;
+    expect(element.map === engine, 'the same map engine survives the move').to.equal(true);
+  };
+  return { element, marks, move };
+}
+
 describe('lr-map anchor placement and close ownership', () => {
   beforeEach(() => {
     ControlMap.initialReady = true; ControlMap.prepare = undefined;
@@ -55,6 +76,53 @@ describe('lr-map anchor placement and close ownership', () => {
   afterEach(() => {
     fixtureCleanup(); __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
     restoreEnv?.(); restoreEnv = undefined;
+  });
+
+  it('moves an open slot anchor between shadow hosts and releases its new host on Escape', async () => {
+    const { element, marks, move } = await movingMap();
+    const slot = content();
+    const closes = capture(element);
+    element.append(slot);
+    element.anchorClosable = true;
+    element.anchorLngLat = [0, 0];
+    await placed(element);
+    await move();
+    await placed(element);
+    const moved = marks();
+    expect(element.anchorLngLat).to.deep.equal([0, 0]);
+    await focusByKeyboard(slot.querySelector('button')!);
+    await sendKeys({ press: 'Escape' });
+    await element.updateComplete;
+    expect(closes).to.deep.equal([{ reason: 'escape' }]);
+    expect(anchor(element).hidden).to.equal(true);
+    expect(marks()).to.deep.equal([null, null, null]);
+    expect(moved).to.deep.equal(['open', null, 'open']);
+  });
+
+  it('moves an active line drawing between shadow hosts and releases its new host on Escape', async () => {
+    const { element, marks, move } = await movingMap();
+    const cancellations: string[] = [];
+    let starts = 0;
+    element.addEventListener('lr-map-draw-start', () => { starts++; });
+    element.addEventListener('lr-map-draw-cancel', event => { cancellations.push(event.detail.reason); });
+    element.drawMode = 'line';
+    const add = () => element.shadowRoot!.querySelector<HTMLButtonElement>('[part="drawing-add"]');
+    await waitUntil(() => add()?.disabled === false, 'drawing is ready', { timeout: 4000 });
+    await element.updateComplete;
+    add()!.click();
+    await element.updateComplete;
+    expect(starts).to.equal(1);
+    await move();
+    const moved = marks();
+    expect(element.undoDrawing(), 'the vertex added before the move is still there').to.equal(true);
+    await element.updateComplete;
+    await focusByKeyboard(add()!);
+    await sendKeys({ press: 'Escape' });
+    await element.updateComplete;
+    expect(cancellations).to.deep.equal(['escape']);
+    expect(element.drawMode).to.equal('none');
+    expect(marks()).to.deep.equal([null, null, null]);
+    expect(moved).to.deep.equal(['open', null, 'open']);
   });
 
   it('keeps an unset anchor passive, hidden and unfocusable without a close event', async () => {

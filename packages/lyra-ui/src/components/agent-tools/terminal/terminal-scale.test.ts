@@ -115,3 +115,69 @@ it('resolves 10,000 full-range highlights over a full buffer without re-walking 
   expect([...resolved.perLine.values()].every(highlight => highlight.id === 'h0')).to.equal(true);
   expect([...resolved.owners].map(([highlight, line]) => [highlight.id, line])).to.deep.equal([['h0', 1]]);
 });
+
+describe('content that only grew', () => {
+  type Parser = { output: { ansiParser: { push(chunk: string): unknown } } };
+  function countParsed(el: LyraTerminal): () => number {
+    const { ansiParser } = (el as unknown as Parser).output;
+    const push = ansiParser.push.bind(ansiParser);
+    let parsed = 0;
+    ansiParser.push = (chunk) => { parsed += chunk.length; return push(chunk); };
+    return () => parsed;
+  }
+  const lines = (el: LyraTerminal): unknown => outputOf(el).lines;
+
+  it('reads each piece of a bound log once', async () => {
+    const el = await fixture<LyraTerminal>(html`<lr-terminal></lr-terminal>`);
+    const parsed = countParsed(el);
+    let log = '';
+    for (let index = 0; index < 40; index += 1) {
+      log += `line ${index}\n`;
+      el.content = log;
+      await el.updateComplete;
+    }
+    expect(parsed()).to.equal(log.length);
+    expect(el.getPlainText()).to.equal(log);
+  });
+
+  it('shows the same lines as the whole text, wherever the pieces are cut', async () => {
+    const whole = 'a\x1b[1;31mred\x1b[0m\r\nb\u{1F600}c\x1b]0;title\x07\tend\rX\x1b[Ky\n\x1b[4munder';
+    const direct = await fixture<LyraTerminal>(html`<lr-terminal .content=${whole}></lr-terminal>`);
+    for (let cut = 1; cut < whole.length; cut += 1) {
+      const el = await fixture<LyraTerminal>(html`<lr-terminal .content=${whole.slice(0, cut)}></lr-terminal>`);
+      el.content = whole;
+      await el.updateComplete;
+      expect(lines(el), `cut at ${cut}`).to.deep.equal(lines(direct));
+    }
+  });
+
+  it('starts anew when the text differs, or something else was written, cleared or trimmed since', async () => {
+    const changes: Record<string, (el: LyraTerminal) => void> = {
+      'other text': () => {},
+      write: (el) => el.write('extra'),
+      clear: (el) => el.clear(),
+      'a smaller limit and back': (el) => { el.maxScrollback = 1; el.scrollToBottom(); el.maxScrollback = 5000; },
+      'a larger limit': (el) => { el.maxScrollback = 6000; },
+    };
+    for (const [name, change] of Object.entries(changes)) {
+      const el = await fixture<LyraTerminal>(html`<lr-terminal .content=${'one\ntwo'}></lr-terminal>`);
+      change(el);
+      const next = name === 'other text' ? 'one\nTWO\nthree' : 'one\ntwo\nthree';
+      const parsed = countParsed(el);
+      el.content = next;
+      await el.updateComplete;
+      expect(el.getPlainText(), name).to.equal(next);
+      expect(parsed(), name).to.equal(next.length);
+    }
+  });
+
+  it('keeps an active search and counts the new matches', async () => {
+    const el = await fixture<LyraTerminal>(html`<lr-terminal .content=${'hit\n'}></lr-terminal>`);
+    await el.search('hit');
+    const counts: number[] = [];
+    el.addEventListener('lr-search-change', (event) => counts.push(event.detail.matchCount));
+    el.content = 'hit\nhit\n';
+    await el.updateComplete;
+    expect(counts).to.deep.equal([2]);
+  });
+});

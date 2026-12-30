@@ -1,4 +1,4 @@
-import { composedParentElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, composedParentElement, focusMovedFrom } from '../../../internal/active-element.js';
 import { isWindowScroller, withoutBox, type VirtualListScroll } from './virtual-list-scroll.js';
 
 /** The most that Chromium adds in the next frame after an instant move has replaced a smooth scroll:
@@ -45,8 +45,6 @@ interface OwnMove {
   way: number;
   /** Whether somebody else has scrolled during a smooth scroll: with an input, back, or in a leap. */
   left: boolean;
-  /** Whether the rows did not move pixel by pixel with it. */
-  mapped: boolean;
 }
 
 /**
@@ -68,6 +66,8 @@ export class OwnScrollWatch {
   #left: { scroller: Element | Window; time: number } | undefined;
   /** The scroller when a jump began to wait for a hidden list, with an element after the list. */
   #waiting: { top: number; after: Element | undefined; place: number } | undefined;
+  /** What had the focus when a late step became possible. */
+  #focus: Element | null = null;
   /** An element of the jump's own row that has just received the focus. */
   focused: HTMLElement | undefined;
 
@@ -104,6 +104,7 @@ export class OwnScrollWatch {
   clear(): void {
     this.#move = undefined;
     this.#waiting = undefined;
+    this.#focus = null;
     this.focused = undefined;
   }
 
@@ -111,11 +112,6 @@ export class OwnScrollWatch {
     this.clear();
     this.#cancelGrace();
     this.#running = undefined;
-  }
-
-  /** The running smooth scroll shows other rows than those of its pixels. */
-  setMapped(): void {
-    if (this.#running) this.#running.move.mapped = true;
   }
 
   /** The reader scrolls, so what still moves is no longer the list's jump. */
@@ -202,7 +198,7 @@ export class OwnScrollWatch {
     const move: OwnMove = {
       goal, start: native.top, origin: this.#origin(native.top), smooth, slack: 0, mark: this.#mark(index),
       last: native.top, still: 0, time: this.#frameTime(), movedAt: performance.now(), steps: 0, replaced: running !== undefined,
-      grace: 0, way: goal - native.top, left: false, mapped: false,
+      grace: 0, way: goal - native.top, left: false,
     };
     // `scroll-behavior: smooth` in a style sheet also applies to a move that asked for nothing else.
     if (!smooth && this.#away(move, native)) move.smooth = true;
@@ -212,14 +208,17 @@ export class OwnScrollWatch {
         move.grace = REPLACE_GRACE_FRAMES;
         this.#scheduleGrace(move);
       }
-    } else if (running !== undefined) {
-      const rest = running.move.goal - goal;
-      // The step belongs to the replaced scroll, however far the new place is from its goal.
-      const { way, mapped } = running.move;
-      move.slack = Math.sign(mapped ? way : rest) *
-        Math.max(LATE_STEP_PX, Math.abs(rest) * LATE_STEP_SHARE, Math.abs(way) * LATE_STEP_SHARE);
+    } else {
+      if (running !== undefined) {
+        const rest = running.move.goal - goal;
+        // The step belongs to the replaced scroll and has its direction, wherever the new place is.
+        const { way } = running.move;
+        move.slack = Math.sign(way) *
+          Math.max(LATE_STEP_PX, Math.abs(rest) * LATE_STEP_SHARE, Math.abs(way) * LATE_STEP_SHARE);
+      } else if (previous) move.slack = previous.slack;
+      // A correction still serves the jump before it.
+      if (move.slack && (running !== undefined || !correction)) this.#focus = activeFocusFromHost(this.geometry.container!);
     }
-    else if (previous && !correction) move.slack = previous.slack;
     this.#move = move;
   }
 
@@ -256,12 +255,20 @@ export class OwnScrollWatch {
 
   get hasSlack(): boolean { return !!this.#move?.slack; }
 
-  /** Accept the one late browser step before application callbacks in the new frame. */
+  /** Takes the one late browser step back, before application callbacks in the new frame. */
   finishLateStep(index: number): void {
     const move = this.#move;
-    if (!move?.slack) return;
-    this.moved(index);
+    const native = this.geometry.readNativePosition();
+    if (!move?.slack || !native) return;
+    this.#follow(move, native.top);
+    // Scroll anchoring and a new focus also move the scroller, and the list stays there.
+    if (Math.abs(native.top - move.goal) > 1.5 && !this.#away(move, native) &&
+      !this.#sameMark(move) && !focusMovedFrom(this.geometry.container!, this.#focus)) {
+      this.geometry.scrollNative(move.goal);
+    }
+    const foreign = this.moved(index);
     move.slack = 0;
+    if (!foreign) this.rendered(index);
   }
 
   /** Follows a smooth scroll at each scroll event, before anybody can scroll again. */
@@ -285,8 +292,9 @@ export class OwnScrollWatch {
     const native = this.geometry.readNativePosition();
     if (!move || !native) return false;
     if (move.smooth) return false;
+    this.#follow(move, native.top);
     if (this.#away(move, native) && !this.#sameMark(move) && !this.#focusScrolled(move, native.top)) return true;
-    this.#adopt(move, index, native.top);
+    this.#adopt(move, index, native);
     return false;
   }
 
@@ -294,7 +302,7 @@ export class OwnScrollWatch {
   rendered(index: number): void {
     const move = this.#move;
     const native = this.geometry.readNativePosition();
-    if (move && native && !move.smooth) this.#adopt(move, index, native.top);
+    if (move && native && !move.smooth) this.#adopt(move, index, native);
   }
 
   /** Judges a smooth scroll after a quiet moment. */
@@ -318,7 +326,7 @@ export class OwnScrollWatch {
         return dropped ? 'dropped' : 'foreign';
       }
       move.smooth = false;
-      if (index !== undefined) this.#adopt(move, index, native.top);
+      if (index !== undefined) this.#adopt(move, index, native);
     }
     this.#cancelGrace();
     this.#running = undefined;
@@ -328,7 +336,9 @@ export class OwnScrollWatch {
   #look(move: OwnMove, top: number): void {
     const time = this.#frameTime();
     const step = (top - move.last) * Math.sign(move.way);
-    if (move.grace === 0 && (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * (performance.now() - move.movedAt) + 1.5)) {
+    // Safari and Firefox round the clock to whole milliseconds, so the first step can seem to take no time.
+    const elapsed = performance.now() - move.movedAt + 1;
+    if (move.grace === 0 && (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * elapsed + 1.5)) {
       move.left = true;
     }
     if (this.#step(move, top)) move.still = 0;
@@ -346,10 +356,21 @@ export class OwnScrollWatch {
     return true;
   }
 
-  #adopt(move: OwnMove, index: number, top: number): void {
-    if (Math.abs(top - move.goal) > 1.5) {
-      move.goal = top;
-      move.slack = 0;
+  /** Content that changed before the list has moved the row, and the scroller along with it but for a late step. */
+  #follow(move: OwnMove, top: number): void {
+    const shift = this.#origin(top) - move.origin;
+    const step = (top - move.goal - shift) * Math.sign(move.slack);
+    if (!move.slack || Math.abs(top - move.goal) <= 1.5 || step < -1.5 || step > Math.abs(move.slack)) return;
+    move.goal += shift;
+    move.origin += shift;
+  }
+
+  /** Records a position as the list's own. One that only the slack allows stays open until `finishLateStep()`. */
+  #adopt(move: OwnMove, index: number, native: { top: number; max: number }): void {
+    if (Math.abs(native.top - move.goal) > 1.5) {
+      if (move.slack && !this.#away(move, native)) return;
+      move.goal = native.top;
+      move.origin = this.#origin(native.top);
     }
     move.mark = this.#mark(index);
   }

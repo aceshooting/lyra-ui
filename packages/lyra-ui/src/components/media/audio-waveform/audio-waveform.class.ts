@@ -6,6 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { bdi } from '../../../internal/bidi.js';
 import { reportFailedSource } from '../../../internal/failed-source.js';
 import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { DEFAULT_CANVAS_COLOR, resolveCanvasColor } from '../../../internal/canvas-color.js';
@@ -715,12 +716,11 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   private requestSeek(seconds: number, forceTimeChange: boolean): boolean {
     const target = this.clampTime(seconds);
-    const media = this.activeMedia;
     const source = this.externalMedia ?? this.data ?? this.src;
     const connected = this.isConnected;
     const seekEvent = this.emit('lr-seek-request', { currentTime: target }, { cancelable: true });
-    // An owned audio element can survive a source change until the next render.
-    if (seekEvent.defaultPrevented || (connected && !this.isConnected) || media !== this.activeMedia ||
+    // The clip decides, not its audio element: `play()` in a listener can attach a new one for the same clip.
+    if (seekEvent.defaultPrevented || (connected && !this.isConnected) ||
       source !== (this.externalMedia ?? this.data ?? this.src)) return false;
     this.currentTime = target;
     this.emitTimeChange(forceTimeChange);
@@ -1574,7 +1574,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
               aria-label=${this.localize(this.playing ? 'pause' : 'play')}
               @click=${this.onPlayClick}
             >${this.playing ? pauseIcon() : playIcon()}</button>
-            <span part="time">${this.positionText(this.currentTimeState)}</span>
+            <span part="time">${bdi(this.positionText(this.currentTimeState))}</span>
             ${this.trimShown
               ? html`<span part="selection-text">${this.localize('audioWaveformSelection', undefined, {
                   start: this.formatTrimTime(range.start),

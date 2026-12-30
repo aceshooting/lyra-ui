@@ -1,4 +1,5 @@
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
+import { bdi } from '../../../internal/bidi.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
@@ -1039,7 +1040,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     const showEdges = this.withEdges && !this.indeterminate;
 
     return html`<nav part="base pagination" aria-label=${navigationLabel} aria-busy=${this.loading ? 'true' : 'false'}>
-        ${!showSummary ? nothing : html`<span part="summary">${this.summaryText()}</span>`}
+        ${!showSummary ? nothing : html`<span part="summary">${bdi(this.summaryText())}</span>`}
         <div part="controls">
           ${showEdges ? this.renderStepButton('first') : nothing}
           ${this.withoutNav ? nothing : this.renderStepButton('previous')}

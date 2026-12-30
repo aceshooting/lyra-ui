@@ -79,6 +79,26 @@ describe('virtual list: keep-position', () => {
       });
     }
 
+    it(`keeps a tall row whose start is far above the view, ${source}`, async () => {
+      for (const [name, change] of [
+        ['rows in front', rows => [...rowsOf('new', 5), ...rows]], ['rows removed in front', rows => rows.slice(3)],
+      ] as [string, Change][]) {
+        for (const tall of [5, 19]) {
+          const rows = rowsOf('r', 20).map((row, index) => index === tall ? { ...row, height: 900 } : row);
+          const list = await make(rows, source, 'auto');
+          // The first time ends at the estimated heights.
+          for (let i = 0; i < 3; i++) await scrollTo(list, 100_000);
+          if (tall === 5) await scrollTo(list, list.offsetForIndex(5) + 400);
+          const [first, top] = [...inView(list)][0]!;
+          expect([first, top < -48]).to.deep.equal([`r${tall}`, true]);
+          show(list, change(rows), source);
+          await settle(list);
+          expect(inView(list).get(first), `${name}, r${tall}`).to.be.closeTo(top, 1);
+          list.remove();
+        }
+      }
+    });
+
     it(`keeps the next row when the first one in view is replaced, ${source}`, async () => {
       const rows = rowsOf('r', 60);
       const list = await make(rows, source, '40');
@@ -174,6 +194,19 @@ describe('virtual list: keep-position', () => {
     show(list, [...rows.slice(0, 2), ...rowsOf('new', 2), ...rows.slice(2)], 'items');
     await settle(list);
     expect(inView(list).get('r2')).to.be.closeTo(top, 1.5);
+  });
+
+  it('keeps a grid row that stood right behind the new end of the list', async () => {
+    const rows = rowsOf('r', 60);
+    const list = await make(rows, 'items', '40');
+    Object.assign(list, { columns: 2, cellGap: 20 });
+    await settle(list);
+    await scrollTo(list, 1565);
+    const [first, top] = [...inView(list)][0]!;
+    expect(first).to.equal('r52');
+    show(list, rows.slice(8), 'items');
+    await settle(list);
+    expect(inView(list).get(first)).to.be.closeTo(top, 1);
   });
 
   for (const [height, before] of [['auto', false], ['40', false], ['40', true]] as const) {

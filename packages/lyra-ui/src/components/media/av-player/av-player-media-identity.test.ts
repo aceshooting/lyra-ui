@@ -139,3 +139,18 @@ it('drops a refused source error when the cue clear listener replaces or removes
     expect(assertiveAnnouncements()).not.to.include('Discarded source failed');
   }
 });
+
+it('reports no cue for the old position when a time listener replaces the clip and its cues', async () => {
+  const el = await fixture<LyraAvPlayer>(html`<lr-av-player kind="audio" preload="none" src=${MP3_SRC}></lr-av-player>`);
+  const media = loadMetadata(el);
+  const seen: unknown[] = [];
+  el.addEventListener('lr-cue-change', (event) => seen.push(event.detail));
+  el.addEventListener('lr-time-change', () => {
+    el.src = 'https://example.test/other.mp3';
+    el.cues = [{ cueId: 'later', start: 18, end: 22, text: 'Later' }];
+  }, { once: true });
+  Object.defineProperty(media, 'currentTime', { configurable: true, value: 20 });
+  media.dispatchEvent(new Event('timeupdate'));
+  await el.updateComplete;
+  expect(seen).to.deep.equal([]);
+});
