@@ -617,6 +617,16 @@ function deactivateEntry(
   return release;
 }
 
+/** Whether every overlay above `entry` is a popup inside it, such as the list of a combobox whose
+ *  choice closes the popover around it before the list itself has closed. They vanish with it. */
+function onlyOwnPopupsAbove(entry: OverlayEntry): boolean {
+  const { stack } = entry.state;
+  const index = stack.indexOf(entry);
+  return index >= 0 && stack.slice(index + 1).every(
+    (above) => !above.options.modal && composedContains(entry.options.host, above.options.host),
+  );
+}
+
 function deactivateActiveEntry(
   entry: OverlayEntry,
   restoreFocus: boolean,
@@ -634,7 +644,8 @@ function deactivateActiveEntry(
   // Retiring the last overlay of the document forgets its presses.
   const pressLanding = entry.state.insidePress?.landed;
   rebaseReturnTargets(entry);
-  const ownedFocus = focusSuccessor(entry.state) === entry;
+  const ownedFocus =
+    focusSuccessor(entry.state) === entry || (restoreFocus && heldFocus && onlyOwnPopupsAbove(entry));
   const { release, wasTopmost } = retireEntry(entry, deferResourceRelease);
   // A tooltip that only shows text can be open above an overlay that still owns the focus.
   if (!wasTopmost && !ownedFocus) return { release, outcome: 'none' };

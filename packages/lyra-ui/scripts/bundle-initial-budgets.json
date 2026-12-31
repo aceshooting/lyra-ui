@@ -37,7 +37,7 @@
     "dist/components/lr-color-picker.js": 39.5,
     "dist/components/lr-combobox.js": 61.625,
     "dist/components/lr-date-input.js": 56.8125,
-    "dist/components/lr-time-input.js": 38.9375,
+    "dist/components/lr-time-input.js": 39,
     "dist/components/lr-locale-picker.js": 41.75,
     "dist/components/lr-select.js": 51.0625,
     "dist/components/lr-app-rail-item.js": 13.625,
@@ -49,6 +49,6 @@
     "dist/components/lr-entity-chip.js": 9.5,
     "dist/components/lr-export-button.js": 20.875,
     "dist/components/lr-mention-popover.js": 19.5625,
-    "dist/components/lr-tour.js": 26.75
+    "dist/components/lr-tour.js": 26.8125
   }
 }

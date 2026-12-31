@@ -82,7 +82,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-toggle-group` · lr-toggle-group.js · `stable` since `21.0.0` · ~54 KiB gzip — a set of `<lr-toggle>` children behind one tab stop.
 - `lr-currency-picker` · lr-currency-picker.js · `stable` since `25.5.0` · ~176 KiB gzip — a form-associated currency-code selector.
 - `lr-country-picker` · lr-country-picker.js · `stable` since `25.5.0` · ~176 KiB gzip — a form-associated country and territory selector.
-- `lr-time-zone-picker` · lr-time-zone-picker.js · `stable` since `25.5.0` · ~176 KiB gzip — a form-associated time-zone identifier selector.
+- `lr-time-zone-picker` · lr-time-zone-picker.js · `stable` since `25.5.0` · ~177 KiB gzip — a form-associated time-zone identifier selector.
 - `lr-unit-picker` · lr-unit-picker.js · `stable` since `25.5.0` · ~176 KiB gzip — a form-associated measurement-unit identifier selector.
 - `lr-signature-pad` · lr-signature-pad.js · `stable` since `26.0.0` · ~67 KiB gzip — a form control that captures a drawn signature with a pointer, touch or the keyboard, and submits it as a PNG data URL.
 - `lr-period-picker` · lr-period-picker.js · `experimental` since `34.0.0` · ~158 KiB gzip — a dashboard period navigator: previous and next buttons around a trigger that names the current period (`‹ November 2026 ›`).
@@ -207,7 +207,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-popover` · lr-popover.js · `stable` since `4.0.0` · ~83 KiB gzip — a light-dismiss floating surface, click-triggered by default.
 - `lr-tooltip` · lr-tooltip.js · `stable` since `4.0.0` · ~84 KiB gzip — a localized tooltip for a consumer-owned trigger.
 - `lr-dropdown` · lr-dropdown.js · `stable` since `4.0.0` · ~115 KiB gzip — a trigger-owned action menu.
-- `lr-context-menu` · lr-context-menu.js · `stable` since `21.0.0` · ~118 KiB gzip — turns any slotted region into a context-menu target.
+- `lr-context-menu` · lr-context-menu.js · `stable` since `21.0.0` · ~119 KiB gzip — turns any slotted region into a context-menu target.
 - `lr-spinner` · lr-spinner.js · `stable` since `4.0.0` · ~43 KiB gzip — an indeterminate busy indicator.
 - `lr-progress-bar` · lr-progress-bar.js · `stable` since `4.0.0` · ~46 KiB gzip — a determinate or indeterminate progress indicator.
 - `lr-progress-ring` · lr-progress-ring.js · `stable` since `4.0.0` · ~46 KiB gzip — a circular determinate or indeterminate progress indicator.
@@ -314,7 +314,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-dataset-viewer` · lr-dataset-viewer.js · `stable` since `4.0.0` · ~115 KiB gzip — Fetches delimited text or Apache Parquet datasets and renders a virtualized, accessible data table: a `role="table"` container with a...
 - `lr-contact-viewer` · lr-contact-viewer.js · `stable` since `4.0.0` · ~76 KiB gzip — Fetches a vCard document and renders one accessible card per contact.
 - `lr-pdf-viewer` · lr-pdf-viewer.js · `stable` since `4.0.0` · ~202 KiB gzip — Fetches PDF bytes and renders their pages with the optional `pdfjs-dist` peer.
-- `lr-spreadsheet-viewer` · lr-spreadsheet-viewer.js · `stable` since `4.0.0` · ~208 KiB gzip — Fetches and renders Excel workbooks (`.xlsx`, `.xlsm`, `.xlsb`, legacy `.xls`) and `.ods` files with virtualized rows and sheet tabs.
+- `lr-spreadsheet-viewer` · lr-spreadsheet-viewer.js · `stable` since `4.0.0` · ~209 KiB gzip — Fetches and renders Excel workbooks (`.xlsx`, `.xlsm`, `.xlsb`, legacy `.xls`) and `.ods` files with virtualized rows and sheet tabs.
 - `lr-csv-viewer` · lr-csv-viewer.js · `stable` since `4.0.0` · ~106 KiB gzip — Fetches CSV text, parses quoted fields with PapaParse, and virtualizes its rows.
 - `lr-include` · lr-include.js · `stable` since `4.0.0` · ~71 KiB gzip — `<lr-include>` loads an HTML fragment from `src` and transcludes it into the page as sanitized light-DOM content, so the fragment...
 - `lr-highlight-layer` · lr-highlight-layer.js · `stable` since `4.0.0` · ~46 KiB gzip — a presentational overlay that paints highlight rectangles (percent-of-box coordinates) over positioned content and owns their activation...
@@ -335,7 +335,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-markdown-core` · lr-markdown-core.js · `stable` since `4.0.0` · ~109 KiB gzip — a build-lean variant of `<lr-markdown>` for a consumer whose `languages` map already covers every language it will ever render.
 - `lr-chat-message` · lr-chat-message.js · `stable` since `4.0.0` · ~46 KiB gzip — a role-based message bubble *shell* for a chat/ agent conversation surface.
 - `lr-typing-indicator` · lr-typing-indicator.js · `stable` since `4.0.0` · ~40 KiB gzip — a purely presentational "assistant is responding" presence cue.
-- `lr-chat-composer` · lr-chat-composer.js · `stable` since `4.0.0` · ~92 KiB gzip — the message input for a chat/agent conversation surface: an auto-resizing textarea plus a send/stop button.
+- `lr-chat-composer` · lr-chat-composer.js · `stable` since `4.0.0` · ~93 KiB gzip — the message input for a chat/agent conversation surface: an auto-resizing textarea plus a send/stop button.
 - `lr-stream-status` · lr-stream-status.js · `stable` since `4.0.0` · ~68 KiB gzip — a compact status indicator for a single streaming connection (SSE, WebSocket, long-poll, …), with built-in heartbeat-aware stall detection.
 - `lr-conversation-item` · lr-conversation-item.js · `stable` since `4.0.0` · ~49 KiB gzip — a selectable row representing one chat session in a history sidebar list.
 - `lr-model-select` · lr-model-select.js · `stable` since `4.0.0` · ~106 KiB gzip — a provider/model picker that renders as a closed dropdown when a fixed `catalog` is available, or as a filterable free-text combobox when...
@@ -396,7 +396,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-context-inspector` · lr-context-inspector.js · `stable` since `4.1.0` · ~141 KiB gzip — an inspection view of the exact context assembled for a model call: per-segment token estimates via `<lr-context-meter>`, source...
 - `lr-eval-dataset` · lr-eval-dataset.js · `stable` since `4.1.0` · ~225 KiB gzip — dataset management for an evaluation suite: a filterable/taggable list of `EvalExample` rows, plus add/remove/import/export affordances.
 - `lr-eval-result` · lr-eval-result.js · `stable` since `4.1.0` · ~308 KiB gzip — rubric scoring, human review, and comparison across a single evaluation example's runs (one per model or prompt version)...
-- `lr-eval-run` · lr-eval-run.js · `stable` since `9.0.0` · ~335 KiB gzip — an evaluation batch's live progress: an overall `<lr-progress-bar>` counting terminal (done/error/cancelled) examples against the batch...
+- `lr-eval-run` · lr-eval-run.js · `stable` since `9.0.0` · ~336 KiB gzip — an evaluation batch's live progress: an overall `<lr-progress-bar>` counting terminal (done/error/cancelled) examples against the batch...
 - `lr-policy-summary` · lr-policy-summary.js · `stable` since `4.1.0` · ~78 KiB gzip — a read-only list of guardrail, permission, privacy, and tool-policy decisions, each carrying an `allow` / `deny` / `needs-review` state...
 - `lr-tool-timeline` · lr-tool-timeline.js · `stable` since `4.1.0` · ~234 KiB gzip — a chronological list of an agent run's tool/function calls, each rendered through `<lr-tool-call-chip>` (name/status/duration) and...
 - `lr-agent-eval-dashboard` · lr-agent-eval-dashboard.js · `stable` since `6.2.0` · ~177 KiB gzip — a controlled evaluation overview with metric cards, a trend chart, and run-status history.
@@ -407,7 +407,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-subagent-panel` · lr-subagent-panel.js · `stable` since `7.0.0` · ~70 KiB gzip — a controlled hierarchy of nested agent runs with lifecycle status, task/model context, progress, selection, cancellation, and retry intents.
 - `lr-tool-call-block` · lr-tool-call-block.js · `stable` since `21.0.0` · ~183 KiB gzip — one tool call shown inline as a collapsed-by-default disclosure.
 - `lr-change-review` · lr-change-review.js · `stable` since `22.0.0` · ~107 KiB gzip — Multi-file change review with host-owned per-hunk keep/discard decisions.
-- `lr-agent-question` · lr-agent-question.js · `stable` since `22.0.0` · ~175 KiB gzip — A structured agent question with accept, decline and cancel responses compatible with MCP form elicitation actions.
+- `lr-agent-question` · lr-agent-question.js · `stable` since `22.0.0` · ~176 KiB gzip — A structured agent question with accept, decline and cancel responses compatible with MCP form elicitation actions.
 - `lr-permission-rules` · lr-permission-rules.js · `stable` since `22.0.0` · ~50 KiB gzip — a controlled list of host-defined permission rules with a native keyboard-operable decision select for each rule.
 - `lr-permission-grant` · lr-permission-grant.js · `stable` since `22.0.0` · ~58 KiB gzip — a provider-neutral view of one permission request with explicit allow-once, allow-for-session, and deny request events.
 - `lr-connector-manager` · lr-connector-manager.js · `stable` since `22.0.0` · ~68 KiB gzip — a controlled, provider-neutral connector list.
