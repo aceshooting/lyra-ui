@@ -920,6 +920,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   createGraphGl2Engine({ wheelZoom: () => true });      // after
   ```
 
+  Where the wheel zooms a 3D view, it now zooms towards the pointer, not the centre. This covers `lr-graph` in 3D too.
+  For the old behaviour in `createLyra3dViewport()` and `createGraphGl2Engine()`, pass `zoomAnchor: 'center'`.
+
 - **`@aceshooting/lyra-flags`**: `lr-flag` works with version 3 and 4. In 4 the flag tables are typed as readonly, and a
   lookup can be `undefined`. Copy a table before you edit it, and use `flagUrl()` where a code has no asset of its own.
   `@aceshooting/lyra-flags/flags/*` now serves only `.svg` and `.webp` files; import modules from the documented entries.

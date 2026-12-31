@@ -17,8 +17,10 @@ import {
   orbitCameraPose,
   panBy,
   projectOrbitPoint,
+  zoomAt,
   zoomBy,
   type Lyra3dOrbitCamera,
+  type Lyra3dZoomAnchor,
 } from './orbit.js';
 import { Lyra3dIdPicker } from './picking.js';
 import { createShownItem, placeHit, withinClickSlop } from './shown-item.js';
@@ -166,11 +168,16 @@ export function createLyra3dViewport(container: HTMLElement, host: Lyra3dHost, o
     primaryPan: options.primaryPan?.bind(options), wheelZoom: options.wheelZoom?.bind(options), pickAt: options.pick,
     constrain: options.constrain?.bind(options), onRestore: options.onRestore?.bind(options), loadGlow: services.loadGlow,
     drawn: (options as ViewportDrawOptions)[viewportDraw],
-  }, options.antialias);
+  }, options.antialias, options.zoomAnchor);
 }
 
 // Nested work sees only this clearable callback cell, never the caller's host/options/services bags.
-function createViewport(container: HTMLElement, application: ViewportApplication | undefined, antialias: boolean | undefined): Lyra3dViewport {
+function createViewport(
+  container: HTMLElement,
+  application: ViewportApplication | undefined,
+  antialias: boolean | undefined,
+  zoomAnchor: Lyra3dZoomAnchor | undefined,
+): Lyra3dViewport {
   const doc = typeof container.ownerDocument?.createElement === 'function' ? container.ownerDocument : document;
   const view = container.ownerDocument?.defaultView ?? doc.defaultView ?? globalThis;
   const scheduleFrame = (cb: FrameRequestCallback): number =>
@@ -473,14 +480,16 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       cell.pendingRender = true;
       if (frame === 0) frame = scheduleFrame(tick);
     }
-    const userCamera = (next: Lyra3dOrbitCamera) => {
-      if (disposed || cell.lost) return;
-      const target = constrain(next);
+    const commitUserCamera = (target: Lyra3dOrbitCamera) => {
       if (disposed || cell.lost) return;
       cell.transition = undefined;
       cell.orbit = target;
       cell.cameraChanged = true;
       invalidate();
+    };
+    const userCamera = (next: Lyra3dOrbitCamera) => {
+      if (disposed || cell.lost) return;
+      commitUserCamera(constrain(next));
     };
     const pressAt = (x: number, y: number) => {
       pointer = { x, y };
@@ -585,7 +594,13 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       if (disposed || cell.lost) return;
       event.preventDefault();
       const delta = Math.min(300, Math.max(-300, Number.isFinite(event.deltaY) ? event.deltaY : 0));
-      userCamera(zoomBy(cell.orbit, Math.exp(delta * 0.002)));
+      const factor = Math.exp(delta * 0.002);
+      if (zoomAnchor === 'center') {
+        userCamera(zoomBy(cell.orbit, factor));
+        return;
+      }
+      const point = local(event);
+      commitUserCamera(zoomAt(cell.orbit, factor, point, { width: cell.width, height: cell.height }, constrain));
     };
     const contextMenu = (event: MouseEvent) => {
       if (!suppressContextMenu) return;

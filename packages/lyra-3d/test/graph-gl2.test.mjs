@@ -13,7 +13,7 @@ import { Gl2LabelOverlay, Gl2TextWidthCache } from '../dist/graph-gl2/gl2-labels
 import { Gl2Picker, decodeGl2PickPixel } from '../dist/graph-gl2/gl2-picking.js';
 import { EDGE_LINE_FRAGMENT_SHADER, EDGE_LINE_VERTEX_SHADER, NODE_FRAGMENT_SHADER, NODE_VERTEX_SHADER, compileGl2Program, specializeGl2Shader } from '../dist/graph-gl2/gl2-shaders.js';
 import { buildOrbitViewProj } from '../dist/graph-gl2/graph-gl2-engine.js';
-import { projectOrbitPoint } from '../dist/core/orbit.js';
+import { LYRA_3D_FIELD_OF_VIEW, projectOrbitPoint } from '../dist/core/orbit.js';
 import { createFakeGl, installFakeBrowser, pointerEvent, wheelEvent } from './fake-browser.mjs';
 
 const { createEngine, createGraphGl2Engine } = graphGl2;
@@ -1385,4 +1385,104 @@ test('graph-gl2 hit shapes follow new point and line sizes, and other style chan
   browser.flushFrames();
   assert.ok(pickDraws() > 0);
   engine.dispose();
+});
+
+test('graph-gl2 wheel zoom anchors on the pointer by default, handles CSS scale, limits without drift and supports zoomAnchor center', async (t) => {
+  const start = { yaw: 0.25, pitch: -0.2, distance: 400, target: { x: 0, y: 0, z: 0 } };
+  const units = (2 * start.distance * Math.tan(LYRA_3D_FIELD_OF_VIEW / 2)) / 300;
+  const sy = Math.sin(start.yaw), cy = Math.cos(start.yaw), sp = Math.sin(start.pitch), cp = Math.cos(start.pitch);
+  const pointer = { x: 320, y: 75 };
+  const ox = pointer.x - 200, oy = pointer.y - 150;
+  const anchor = {
+    x: units * (cy * ox - sy * sp * oy),
+    y: units * cp * oy,
+    z: units * (-sy * ox - cy * sp * oy),
+  };
+
+  const runWheel = async (options, rect, clientX, clientY, deltas) => {
+    const b = installFakeBrowser();
+    try {
+      const e = createGraphGl2Engine(options);
+      const cams = [];
+      await e.mount(b.container, { hover() {}, pick() {}, camera: (c) => cams.push(c), lost() {} });
+      e.resize(400, 300);
+      e.setData({ nodeCount: 1, positions: new Float32Array([anchor.x, anchor.y, anchor.z]), source: new Uint32Array(), target: new Uint32Array() }, 1);
+      e.setCamera(start);
+      b.canvas.getBoundingClientRect = () => rect;
+      const before = e.project(0);
+      for (const deltaY of deltas) {
+        b.canvas.dispatchEvent(wheelEvent(deltaY, { clientX, clientY }));
+        b.flushFrames();
+      }
+      const after = e.project(0);
+      e.dispose();
+      return { cams, before, after };
+    } finally { b.restore(); }
+  };
+
+  // Default pointer anchor keeps the target-plane node fixed and roundtrips cleanly.
+  const plain = await runWheel(
+    { wheelZoom: () => true },
+    { left: 10, top: 20, width: 400, height: 300 },
+    10 + pointer.x,
+    20 + pointer.y,
+    [-120],
+  );
+  assert.ok(Math.hypot(plain.before.x - pointer.x, plain.before.y - pointer.y) < 1e-4);
+  assert.ok(Math.hypot(plain.after.x - pointer.x, plain.after.y - pointer.y) < 0.5);
+  assert.ok(plain.cams[0].distance < start.distance);
+  assert.notDeepEqual(plain.cams[0].target, start.target);
+
+  const roundtrip = await runWheel(
+    { wheelZoom: () => true },
+    { left: 10, top: 20, width: 400, height: 300 },
+    10 + pointer.x,
+    20 + pointer.y,
+    [-120, 120],
+  );
+  assert.ok(Math.abs(roundtrip.cams.at(-1).distance - start.distance) < 1e-6);
+  assert.ok(Math.abs(roundtrip.cams.at(-1).target.x - start.target.x) < 1e-6);
+  assert.ok(Math.abs(roundtrip.cams.at(-1).target.y - start.target.y) < 1e-6);
+  assert.ok(Math.abs(roundtrip.cams.at(-1).target.z - start.target.z) < 1e-6);
+
+  // Scaled ancestor matches unscaled pointer zoom identically.
+  const scaled = await runWheel(
+    { wheelZoom: () => true },
+    { left: 10, top: 20, width: 200, height: 600 },
+    10 + pointer.x * 0.5,
+    20 + pointer.y * 2,
+    [-120],
+  );
+  assert.ok(Math.abs(scaled.cams[0].distance - plain.cams[0].distance) < 1e-9);
+  assert.ok(Math.abs(scaled.cams[0].target.x - plain.cams[0].target.x) < 1e-9);
+  assert.ok(Math.abs(scaled.cams[0].target.y - plain.cams[0].target.y) < 1e-9);
+  assert.ok(Math.abs(scaled.cams[0].target.z - plain.cams[0].target.z) < 1e-9);
+
+  // zoomAnchor: 'center' zooms without moving the target.
+  const centered = await runWheel(
+    { wheelZoom: () => true, zoomAnchor: 'center' },
+    { left: 10, top: 20, width: 400, height: 300 },
+    10 + pointer.x,
+    20 + pointer.y,
+    [-120],
+  );
+  assert.ok(Math.abs(centered.cams[0].distance - plain.cams[0].distance) < 1e-9);
+  assert.deepEqual(centered.cams[0].target, start.target);
+
+  // Built-in minimum distance (0.01) produces zero sideways drift across repeated turns.
+  const b = installFakeBrowser();
+  t.after(() => b.restore());
+  const limited = createGraphGl2Engine({ wheelZoom: () => true });
+  const limitCams = [];
+  await limited.mount(b.container, { hover() {}, pick() {}, camera: (c) => limitCams.push(c), lost() {} });
+  limited.resize(400, 300);
+  limited.setCamera({ yaw: 0.2, pitch: 0.1, distance: 0.01, target: { x: 4, y: -6, z: 8 } });
+  b.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 });
+  for (let i = 0; i < 5; i += 1) {
+    b.canvas.dispatchEvent(wheelEvent(-200, { clientX: 350, clientY: 40 }));
+    b.flushFrames();
+  }
+  assert.equal(limitCams.at(-1).distance, 0.01);
+  assert.deepEqual(limitCams.at(-1).target, { x: 4, y: -6, z: 8 });
+  limited.dispose();
 });

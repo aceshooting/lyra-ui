@@ -24,6 +24,7 @@ export {
   fittedGraphCamera,
   panGraphCamera,
   projectSpatialPoint,
+  zoomGraphCameraAt,
 } from './graph-spatial-camera.js';
 export type {
   SpatialHit,

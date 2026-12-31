@@ -34,12 +34,14 @@ export {
   orbitNearPlane,
   panBy,
   projectOrbitPoint,
+  zoomAt,
   zoomBy,
   type Lyra3dBounds,
   type Lyra3dCameraPose,
   type Lyra3dOrbitCamera,
   type Lyra3dProjectedPoint,
   type Lyra3dViewportSize,
+  type Lyra3dZoomAnchor,
 } from './orbit.js';
 export {
   LYRA_3D_MAX_PICK_ITEMS,

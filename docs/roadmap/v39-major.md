@@ -291,7 +291,7 @@ viewer, and class subpaths that differ from the tag.
 
 ## 7. Wheel zoom in 3D views
 
-> **Decided 2026-12-31:** part of `39.0.0`, because it changes a default. In progress.
+> **Decided 2026-12-31:** part of `39.0.0`, because it changes a default. Implemented.
 
 Where the wheel already zooms a 3D view, it zooms towards the pointer instead of the centre: the point under the
 pointer stays in place, and the view does not drift once a distance limit is reached. This covers `lr-graph` in 3D and

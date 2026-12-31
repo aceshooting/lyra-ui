@@ -148,6 +148,42 @@ export function panGraphCamera(camera: LyraGraphCamera, dx: number, dy: number, 
   }, camera);
 }
 
+const positiveFinite = (value: number): boolean => Number.isFinite(value) && value > 0;
+
+/**
+ * Moves the camera to `distance` while keeping the target-plane point under `point` (layout pixels
+ * of `viewport`) fixed on screen. When `point` is absent/invalid, at the viewport center, or the
+ * normalized distance does not change, returns the distance-only camera without shifting `target`.
+ */
+export function zoomGraphCameraAt(
+  camera: LyraGraphCamera,
+  distance: number,
+  point: { readonly x: number; readonly y: number } | undefined,
+  viewport: SpatialViewport,
+  normalize = normalizeGraphCamera,
+): LyraGraphCamera {
+  const zoomed = normalize({ ...camera, distance }, camera);
+  if (
+    !point ||
+    !positiveFinite(camera.distance) ||
+    !Number.isFinite(point.x) ||
+    !Number.isFinite(point.y) ||
+    !positiveFinite(viewport.width) ||
+    !positiveFinite(viewport.height)
+  ) {
+    return zoomed;
+  }
+  const offsetX = point.x - viewport.width / 2;
+  const offsetY = point.y - viewport.height / 2;
+  const ratio = zoomed.distance / camera.distance;
+  if ((offsetX === 0 && offsetY === 0) || !Number.isFinite(ratio) || ratio === 1) {
+    return zoomed;
+  }
+  const shift = -(1 - ratio);
+  const panned = panGraphCamera(camera, shift * offsetX, shift * offsetY, viewport, normalize);
+  return normalize({ ...zoomed, target: panned.target }, zoomed);
+}
+
 /** The bounded backing store for a CSS-sized spatial 2D canvas at the device pixel ratio. */
 export function spatialCanvasAllocation(canvas: HTMLCanvasElement, size: { readonly width: number; readonly height: number }) {
   return resolveBoundedCanvasAllocation({

@@ -18,6 +18,9 @@ export interface Lyra3dViewportSize {
   readonly height: number;
 }
 
+/** Where wheel zooming anchors the view: the pointer position on the target plane or the viewport center. */
+export type Lyra3dZoomAnchor = 'pointer' | 'center';
+
 /** Axis-aligned bounds in world units. */
 export interface Lyra3dBounds {
   readonly min: Lyra3dWorldPoint;
@@ -53,6 +56,7 @@ const ORIGIN: Lyra3dWorldPoint = Object.freeze({ x: 0, y: 0, z: 0 });
 export const DEFAULT_ORBIT_CAMERA: Lyra3dOrbitCamera = Object.freeze({ yaw: 0, pitch: 0, distance: 500, target: ORIGIN });
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const positiveFinite = (value: number) => Number.isFinite(value) && value > 0;
 
 function ownNumber(source: unknown, key: string): number | undefined {
   if (typeof source !== 'object' || source === null) return undefined;
@@ -216,6 +220,43 @@ export function orbitBy(camera: Lyra3dOrbitCamera, yaw: number, pitch: number): 
 /** Multiplies the distance by `factor` (below 1 moves closer). */
 export function zoomBy(camera: Lyra3dOrbitCamera, factor: number): Lyra3dOrbitCamera {
   return normalizeOrbitCamera({ ...camera, distance: camera.distance * factor }, camera);
+}
+
+/**
+ * Multiplies the distance by `factor` (below 1 moves closer) while keeping the world point on the
+ * target plane under `point` (CSS pixels from the top-left of `viewport`) fixed on screen.
+ * When `point` is at the viewport center, or `point` or `viewport` is invalid, behaves like
+ * {@link zoomBy}. When `constrain` is given, it runs before measuring the achieved distance ratio
+ * and again after shifting the target, so hitting a distance limit produces no sideways drift.
+ */
+export function zoomAt(
+  camera: Lyra3dOrbitCamera,
+  factor: number,
+  point: Lyra3dScreenPoint,
+  viewport: Lyra3dViewportSize,
+  constrain?: (camera: Lyra3dOrbitCamera) => Lyra3dOrbitCamera,
+): Lyra3dOrbitCamera {
+  const apply = (candidate: Lyra3dOrbitCamera): Lyra3dOrbitCamera =>
+    constrain ? normalizeOrbitCamera(constrain(candidate), candidate) : candidate;
+  const zoomed = apply(zoomBy(camera, factor));
+  if (
+    !positiveFinite(camera.distance) ||
+    !Number.isFinite(point.x) ||
+    !Number.isFinite(point.y) ||
+    !positiveFinite(viewport.width) ||
+    !positiveFinite(viewport.height)
+  ) {
+    return zoomed;
+  }
+  const offsetX = point.x - viewport.width / 2;
+  const offsetY = point.y - viewport.height / 2;
+  const ratio = zoomed.distance / camera.distance;
+  if ((offsetX === 0 && offsetY === 0) || !Number.isFinite(ratio) || ratio === 1) {
+    return zoomed;
+  }
+  const shift = -(1 - ratio);
+  const panned = panBy(camera, shift * offsetX, shift * offsetY, viewport);
+  return apply(Object.freeze({ ...zoomed, target: panned.target }));
 }
 
 /** Moves the target by a screen-space drag of `dx`, `dy` CSS pixels, keeping the orientation. */

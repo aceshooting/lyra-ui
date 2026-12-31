@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW } from '../dist/core/orbit.js';
+import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW, zoomBy } from '../dist/core/orbit.js';
 import { encodePickId } from '../dist/core/picking.js';
 import { LYRA_3D_MAX_BACKING_PIXELS, Lyra3dUnsupportedError, cappedPixelRatio, createLyra3dViewport, probeSoftwareRendering } from '../dist/core/viewport.js';
 import { FakeCanvas, createFakeGl, installFakeBrowser, pointerEvent, recordBackingSizes, wheelEvent } from './fake-browser.mjs';
@@ -915,4 +915,110 @@ test('dispose attempts every cleanup step and reports the first failure', (t) =>
   assert.equal(gl.loseContextCalls, 1, 'the context was still released');
   assert.equal(viewport.disposed, true);
   assert.equal(browser.pendingFrames(), 0);
+});
+
+test('wheel zooms toward the pointer by default, respects CSS scale and supports zoomAnchor center', (t) => {
+  const start = { yaw: 0.35, pitch: -0.25, distance: 400, target: { x: 10, y: -15, z: 20 } };
+  const units = (2 * start.distance * Math.tan(LYRA_3D_FIELD_OF_VIEW / 2)) / 300;
+  const sy = Math.sin(start.yaw), cy = Math.cos(start.yaw), sp = Math.sin(start.pitch), cp = Math.cos(start.pitch);
+  const pointer = { x: 310, y: 80 };
+  const ox = pointer.x - 200, oy = pointer.y - 150;
+  const anchor = {
+    x: start.target.x + units * (cy * ox - sy * sp * oy),
+    y: start.target.y + units * cp * oy,
+    z: start.target.z + units * (-sy * ox - cy * sp * oy),
+  };
+
+  // Default zoomAnchor ('pointer') keeps the target-plane point fixed on zoom in and zoom out.
+  const first = setup(t, { wheelZoom: () => true });
+  first.viewport.resize(400, 300);
+  first.viewport.setOrbit(start);
+  first.canvas.getBoundingClientRect = () => ({ left: 20, top: 40, width: 400, height: 300 });
+  const before = first.viewport.project(anchor);
+  near(before.x, pointer.x, 1e-6);
+  near(before.y, pointer.y, 1e-6);
+  first.canvas.dispatchEvent(wheelEvent(-120, { clientX: 20 + pointer.x, clientY: 40 + pointer.y }));
+  first.browser.flushFrames();
+  const zoomedIn = first.calls.camera.at(-1);
+  assert.ok(zoomedIn.distance < start.distance);
+  assert.notDeepEqual(zoomedIn.target, start.target);
+  const afterIn = first.viewport.project(anchor);
+  assert.ok(Math.hypot(afterIn.x - pointer.x, afterIn.y - pointer.y) < 0.5);
+  first.canvas.dispatchEvent(wheelEvent(120, { clientX: 20 + pointer.x, clientY: 40 + pointer.y }));
+  first.browser.flushFrames();
+  const back = first.calls.camera.at(-1);
+  near(back.distance, start.distance, 1e-6);
+  near(back.target.x, start.target.x, 1e-6);
+  near(back.target.y, start.target.y, 1e-6);
+  near(back.target.z, start.target.z, 1e-6);
+
+  // Scaled ancestor transform (2x wide, 0.5x tall) produces the exact same camera as unscaled.
+  const scaled = setup(t, { wheelZoom: () => true });
+  scaled.viewport.resize(400, 300);
+  scaled.viewport.setOrbit(start);
+  scaled.canvas.getBoundingClientRect = () => ({ left: 15, top: 25, width: 800, height: 150 });
+  scaled.canvas.dispatchEvent(wheelEvent(-120, { clientX: 15 + pointer.x * 2, clientY: 25 + pointer.y * 0.5 }));
+  scaled.browser.flushFrames();
+  const scaledCam = scaled.calls.camera.at(-1);
+  near(scaledCam.distance, zoomedIn.distance, 1e-9);
+  near(scaledCam.target.x, zoomedIn.target.x, 1e-9);
+  near(scaledCam.target.y, zoomedIn.target.y, 1e-9);
+  near(scaledCam.target.z, zoomedIn.target.z, 1e-9);
+
+  // zoomAnchor: 'center' matches zoomBy and leaves target untouched.
+  const centered = setup(t, { wheelZoom: () => true, zoomAnchor: 'center' });
+  centered.viewport.resize(400, 300);
+  centered.viewport.setOrbit(start);
+  centered.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 });
+  centered.canvas.dispatchEvent(wheelEvent(-120, { clientX: pointer.x, clientY: pointer.y }));
+  centered.browser.flushFrames();
+  assert.deepEqual(centered.calls.camera.at(-1), zoomBy(start, Math.exp(-120 * 0.002)));
+  assert.deepEqual(centered.calls.camera.at(-1).target, start.target);
+
+  // Programmatic transitionTo stays centered (never shifts target toward a prior pointer).
+  first.viewport.setStyle({ reducedMotion: true });
+  first.viewport.transitionTo({ ...start, distance: 200 });
+  first.browser.flushFrames();
+  assert.deepEqual(first.viewport.orbit.target, start.target);
+});
+
+test('pointer-anchored wheel zoom obeys host constrain distance limits with zero drift and tolerates re-entrant dispose', (t) => {
+  const { browser, calls, canvas, viewport } = setup(t, {
+    wheelZoom: () => true,
+    constrain: (camera) => ({ ...camera, distance: Math.min(600, Math.max(200, camera.distance)) }),
+  });
+  viewport.resize(400, 300);
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 });
+
+  // Hit minimum distance limit repeatedly at an off-center pointer.
+  viewport.setOrbit({ ...DEFAULT_ORBIT_CAMERA, distance: 200 });
+  for (let i = 0; i < 6; i += 1) {
+    canvas.dispatchEvent(wheelEvent(-200, { clientX: 350, clientY: 50 }));
+    browser.flushFrames();
+    assert.equal(viewport.orbit.distance, 200);
+    assert.deepEqual(viewport.orbit.target, DEFAULT_ORBIT_CAMERA.target);
+  }
+
+  // Hit maximum distance limit repeatedly at an off-center pointer.
+  viewport.setOrbit({ ...DEFAULT_ORBIT_CAMERA, distance: 600 });
+  for (let i = 0; i < 6; i += 1) {
+    canvas.dispatchEvent(wheelEvent(200, { clientX: 40, clientY: 260 }));
+    browser.flushFrames();
+    assert.equal(viewport.orbit.distance, 600);
+    assert.deepEqual(viewport.orbit.target, DEFAULT_ORBIT_CAMERA.target);
+  }
+  assert.ok(calls.camera.length > 0);
+
+  // A re-entrant constrain callback that disposes the viewport stops committing cleanly.
+  let closingViewport;
+  const closing = setup(t, {
+    wheelZoom: () => true,
+    constrain: (camera) => { closingViewport.dispose(); return camera; },
+  });
+  closingViewport = closing.viewport;
+  closing.viewport.resize(400, 300);
+  closing.canvas.dispatchEvent(wheelEvent(-120, { clientX: 300, clientY: 50 }));
+  closing.browser.flushFrames();
+  assert.equal(closing.viewport.disposed, true);
+  assert.deepEqual(closing.calls.camera, []);
 });

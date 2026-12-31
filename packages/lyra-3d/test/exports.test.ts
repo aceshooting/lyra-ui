@@ -4,11 +4,13 @@ import {
   fitOrbitCamera,
   resolveLyra3dStyle,
   startLyra3dTask,
+  zoomAt,
   type Lyra3dEngine,
   type Lyra3dEngineModule,
   type Lyra3dHost,
   type Lyra3dOrbitCamera,
   type Lyra3dStyle,
+  type Lyra3dZoomAnchor,
 } from '@aceshooting/lyra-3d/core';
 
 declare const container: HTMLElement;
@@ -16,9 +18,14 @@ declare const host: Lyra3dHost;
 declare const style: Lyra3dStyle;
 
 const contract: 1 = LYRA_3D_CONTRACT;
-const viewport = createLyra3dViewport(container, host, { wheelZoom: (event) => event.ctrlKey });
+const zoomAnchor: Lyra3dZoomAnchor = 'pointer';
+const viewport = createLyra3dViewport(container, host, { wheelZoom: (event) => event.ctrlKey, zoomAnchor });
 const camera: Lyra3dOrbitCamera = fitOrbitCamera(null, { width: viewport.width, height: viewport.height });
-viewport.transitionTo(camera);
+const zoomedCamera: Lyra3dOrbitCamera = zoomAt(camera, 0.8, { x: 10, y: 20 }, { width: viewport.width, height: viewport.height });
+viewport.transitionTo(zoomedCamera);
+// @ts-expect-error zoomAnchor accepts only 'pointer' or 'center'.
+const badZoomAnchor: Lyra3dZoomAnchor = 'origin';
+void badZoomAnchor;
 const pointSize: number = resolveLyra3dStyle(style).pointSize;
 const task = startLyra3dTask({
   input: { steps: 1 },
@@ -50,7 +57,8 @@ void [graphModule, graphAppearance];
 
 import { createEngine as createGraphGl2Engine, type GraphGl2Data, type GraphGl2SpatialAppearance } from '@aceshooting/lyra-3d/graph-gl2';
 const graphGl2Module: Lyra3dEngineModule<GraphGl2Data, Lyra3dOrbitCamera> = { createEngine: createGraphGl2Engine };
-void graphGl2Module;
+const graphGl2Centered = createGraphGl2Engine({ wheelZoom: () => true, zoomAnchor: 'center' });
+void [graphGl2Module, graphGl2Centered];
 const gl2Appearance: GraphGl2SpatialAppearance = { sizeUnits: 'world' };
 // @ts-expect-error Custom node meshes need the /graph engine.
 const gl2Meshes: GraphGl2Data = { nodeCount: 1, source: new Uint32Array(), target: new Uint32Array(), spatialAppearance: { nodeMeshes: [null] } };

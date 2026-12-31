@@ -24,6 +24,7 @@ import {
   parseCssColor,
   projectOrbitPoint,
   resolveLyra3dStyle,
+  zoomAt,
   zoomBy,
 } from '../dist/core/index.js';
 
@@ -242,4 +243,134 @@ test('recognizes software rasterizers by their renderer string', () => {
   for (const name of ['ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla V100S-PCIE-32GB), NVIDIA)', 'Apple M2', 'WebKit WebGL', '', undefined]) {
     assert.equal(isSoftwareRendererName(name), false, String(name));
   }
+});
+
+/** World point on the camera's target plane that projects to `point` in CSS pixels. */
+function targetPlanePoint(camera, point, viewport) {
+  const units = (2 * camera.distance * Math.tan(LYRA_3D_FIELD_OF_VIEW / 2)) / viewport.height;
+  const ox = point.x - viewport.width / 2;
+  const oy = point.y - viewport.height / 2;
+  const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw), sp = Math.sin(camera.pitch), cp = Math.cos(camera.pitch);
+  return {
+    x: camera.target.x + units * (cy * ox - sy * sp * oy),
+    y: camera.target.y + units * cp * oy,
+    z: camera.target.z + units * (-sy * ox - cy * sp * oy),
+  };
+}
+
+test('zoomAt keeps the target-plane point under the pointer fixed across orientations, directions and roundtrips', () => {
+  const viewport = { width: 640, height: 480 };
+  const pointers = [{ x: 110, y: 90 }, { x: 520, y: 370 }, { x: 320, y: 70 }, { x: 50, y: 240 }];
+  for (const yaw of [0, 0.7, -2.1, Math.PI]) {
+    for (const pitch of [0, 0.45, -0.95, 1.15]) {
+      const start = normalizeOrbitCamera({ yaw, pitch, distance: 400, target: { x: 12, y: -18, z: 25 } });
+      for (const pointer of pointers) {
+        const anchor = targetPlanePoint(start, pointer, viewport);
+        const before = projectOrbitPoint(anchor, start, viewport);
+        close(before.x, pointer.x, 1e-6);
+        close(before.y, pointer.y, 1e-6);
+        for (const factor of [0.5, 0.8, 1.25, 2.2]) {
+          const next = zoomAt(start, factor, pointer, viewport);
+          close(next.distance, start.distance * factor, 1e-9);
+          assert.equal(next.yaw, start.yaw);
+          assert.equal(next.pitch, start.pitch);
+          const after = projectOrbitPoint(anchor, next, viewport);
+          assert.ok(after && Math.hypot(after.x - pointer.x, after.y - pointer.y) < 0.5,
+            `yaw=${yaw} pitch=${pitch} factor=${factor} drifted to (${after?.x}, ${after?.y}) vs (${pointer.x}, ${pointer.y})`);
+          // Zooming back out/in by the inverse factor at the same pointer returns to the start.
+          const back = zoomAt(next, 1 / factor, pointer, viewport);
+          close(back.distance, start.distance, 1e-6);
+          close(back.target.x, start.target.x, 1e-6);
+          close(back.target.y, start.target.y, 1e-6);
+          close(back.target.z, start.target.z, 1e-6);
+        }
+      }
+    }
+  }
+});
+
+test('zoomAt equals zoomBy at the viewport center and on invalid or non-finite inputs', () => {
+  const viewport = { width: 400, height: 300 };
+  const start = normalizeOrbitCamera({ yaw: 0.4, pitch: -0.3, distance: 350, target: { x: 10, y: 20, z: -5 } });
+  const center = { x: 200, y: 150 };
+  assert.deepEqual(zoomAt(start, 0.75, center, viewport), zoomBy(start, 0.75));
+  assert.deepEqual(zoomAt(start, 1.5, center, viewport), zoomBy(start, 1.5));
+  assert.deepEqual(zoomAt(start, 1, { x: 50, y: 80 }, viewport), zoomBy(start, 1));
+  assert.deepEqual(zoomAt(start, Number.NaN, { x: 50, y: 80 }, viewport), zoomBy(start, Number.NaN));
+
+  for (const [point, size] of [
+    [{ x: Number.NaN, y: 50 }, viewport],
+    [{ x: 50, y: Number.POSITIVE_INFINITY }, viewport],
+    [{ x: 50, y: 50 }, { width: 0, height: 300 }],
+    [{ x: 50, y: 50 }, { width: 400, height: 0 }],
+    [{ x: 50, y: 50 }, { width: -10, height: 300 }],
+    [{ x: 50, y: 50 }, { width: Number.POSITIVE_INFINITY, height: 300 }],
+    [{ x: 50, y: 50 }, { width: 400, height: Number.NaN }],
+  ]) {
+    assert.deepEqual(zoomAt(start, 0.5, point, size), zoomBy(start, 0.5));
+  }
+  for (const badDistance of [0, -10, Number.NaN, Number.MIN_VALUE]) {
+    const degenerate = { ...start, distance: badDistance };
+    const result = zoomAt(degenerate, 0.5, { x: 50, y: 50 }, viewport);
+    assert.deepEqual(result, zoomBy(degenerate, 0.5));
+    assert.deepEqual(result.target, start.target);
+  }
+});
+
+test('zoomAt produces zero sideways drift at built-in and host-constrained min and max limits', () => {
+  const viewport = { width: 500, height: 400 };
+  const pointer = { x: 420, y: 60 };
+  // Built-in minimum (0.01) and maximum distance limits.
+  let atMin = normalizeOrbitCamera({ yaw: 0.3, pitch: 0.2, distance: 0.01, target: { x: 5, y: -3, z: 2 } });
+  const minTarget = atMin.target;
+  for (let i = 0; i < 6; i += 1) {
+    atMin = zoomAt(atMin, 0.5, pointer, viewport);
+    assert.equal(atMin.distance, 0.01);
+    assert.deepEqual(atMin.target, minTarget);
+  }
+  let atMax = normalizeOrbitCamera({ yaw: -0.4, pitch: 0.1, distance: Number.MAX_VALUE, target: { x: 10, y: 20, z: 30 } });
+  const maxDist = atMax.distance;
+  const maxTarget = atMax.target;
+  for (let i = 0; i < 6; i += 1) {
+    atMax = zoomAt(atMax, 2, pointer, viewport);
+    assert.equal(atMax.distance, maxDist);
+    assert.deepEqual(atMax.target, maxTarget);
+  }
+
+  // Host constrain callback bounding distance to [100, 800] and clamping target.x to [-500, 500].
+  const constrain = (camera) => ({
+    ...camera,
+    distance: Math.min(800, Math.max(100, camera.distance)),
+    target: { ...camera.target, x: Math.min(500, Math.max(-500, camera.target.x)) },
+  });
+  const nearMin = normalizeOrbitCamera({ yaw: 0.5, pitch: -0.25, distance: 120, target: { x: 0, y: 0, z: 0 } });
+  const anchorMin = targetPlanePoint(nearMin, pointer, viewport);
+  const clampedMin = zoomAt(nearMin, 0.5, pointer, viewport, constrain);
+  assert.equal(clampedMin.distance, 100);
+  const projMin = projectOrbitPoint(anchorMin, clampedMin, viewport);
+  assert.ok(Math.hypot(projMin.x - pointer.x, projMin.y - pointer.y) < 0.5, 'partial step to min limit keeps anchor fixed');
+  let repeatMin = clampedMin;
+  for (let i = 0; i < 10; i += 1) {
+    repeatMin = zoomAt(repeatMin, 0.5, pointer, viewport, constrain);
+    assert.equal(repeatMin.distance, 100);
+    assert.deepEqual(repeatMin.target, clampedMin.target);
+  }
+
+  const nearMax = normalizeOrbitCamera({ yaw: -0.6, pitch: 0.35, distance: 700, target: { x: 0, y: 0, z: 0 } });
+  const anchorMax = targetPlanePoint(nearMax, pointer, viewport);
+  const clampedMax = zoomAt(nearMax, 2, pointer, viewport, constrain);
+  assert.equal(clampedMax.distance, 800);
+  const projMax = projectOrbitPoint(anchorMax, clampedMax, viewport);
+  assert.ok(Math.hypot(projMax.x - pointer.x, projMax.y - pointer.y) < 0.5, 'partial step to max limit keeps anchor fixed');
+  let repeatMax = clampedMax;
+  for (let i = 0; i < 10; i += 1) {
+    repeatMax = zoomAt(repeatMax, 2, pointer, viewport, constrain);
+    assert.equal(repeatMax.distance, 800);
+    assert.deepEqual(repeatMax.target, clampedMax.target);
+  }
+
+  // Constrain also applies to the shifted target.
+  const farRight = normalizeOrbitCamera({ yaw: 0, pitch: 0, distance: 500, target: { x: 490, y: 0, z: 0 } });
+  const targetClamped = zoomAt(farRight, 0.5, { x: 500, y: 200 }, viewport, constrain);
+  assert.equal(targetClamped.target.x, 500);
 });

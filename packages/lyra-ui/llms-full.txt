@@ -76814,9 +76814,12 @@ the existing contract of not moving DOM focus. `focusNodeId` still centers and p
 halo. The toolbar emits `lr-graph-view-change` with `{ view }` after a user switch; property assignments
 are silent.
 
-Drag to orbit; Shift-drag pans. Wheel zoom is active only while the canvas has focus or an active
-gesture. With canvas focus, arrows orbit (horizontal keys honor RTL), Shift-arrows pan, +/- zoom,
-and Home fits. Native toolbar buttons offer the same camera operations. Node activation, expansion,
+Drag to orbit; Shift-drag pans. Wheel zoom is active only while the 3D surface has focus or an active
+gesture and zooms toward the pointer on the target plane in both the built-in Canvas and WebGL
+renderers (respecting `minZoom`/`maxZoom` limits without sideways drift). With canvas focus, arrows
+orbit (horizontal keys honor RTL), Shift-arrows pan, +/- zoom toward the center, and Home fits.
+Native toolbar buttons and programmatic camera calls also keep zooming toward the center. Node
+activation, expansion,
 hover, edge activation and controlled selection use the existing events. Spatial/list
 `lr-node-activate` adds `z` and returns world x/y/z; 2D still returns its unchanged local x/y.
 The visible list provides native keyboard activation, with repeated Enter/Space expanding a node.

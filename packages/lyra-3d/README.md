@@ -167,8 +167,10 @@ positioned graphs that do not request custom 3D node meshes or glow:
   without resetting the camera; `setPins` atomically validates and patches node coordinates in
   place via dirty texture rows. Primary drag orbits, Shift-drag or secondary-button drag pans
   with CSS-transform scale compensation, and wheel zooming is opt-in via
-  `createGraphGl2Engine({ wheelZoom })` (or `createEngine({ wheelZoom })`) so page scrolling is
-  preserved by default.
+  `createGraphGl2Engine({ wheelZoom, zoomAnchor })` (or `createEngine({ wheelZoom, zoomAnchor })`)
+  so page scrolling is preserved by default. Opt-in wheel zoom anchors on the pointer's point on
+  the target plane by default (`zoomAnchor: 'pointer'`); pass `zoomAnchor: 'center'` to zoom
+  toward the viewport center instead.
 - **Picking, labels and resource caps:** Hover uses a half-resolution pick framebuffer with
   double-buffered async PBO/fence readbacks that cancel across pointer leave, drags, resizes and
   data/appearance changes. `engine.pick()` reads the drawn frame. Between `setData()` and the next
@@ -483,13 +485,21 @@ asset.dispose();
   interaction and reports `host.lost('error', 'Rendering failed.')` once; dispose that viewport
   before mounting a replacement. Application callback exceptions remain observable to the caller.
   Pointer positions are mapped from the canvas's on-screen box into the size passed to `resize()`,
-  so picking, hover and panning stay accurate under a CSS transform such as `scale()`. The backing
+  so picking, hover, panning and pointer-anchored wheel zoom stay accurate under a CSS transform
+  such as `scale()`. Opt-in wheel zooming (`wheelZoom`) anchors on the pointer's target-plane
+  point by default (`zoomAnchor: 'pointer'`), keeping the point under the pointer fixed and
+  applying `constrain` before and after the target shift so distance limits produce no sideways
+  drift; pass `zoomAnchor: 'center'` to zoom toward the viewport center instead. The backing
   store lowers its device pixel ratio when needed so that neither edge exceeds 8192 device pixels
   or the GPU's reported viewport, renderbuffer and texture limits, and its area stays within
   33,554,432 device pixels; CSS sizes and coordinates are unchanged.
-- `fitOrbitCamera`, `focusOrbitCamera`, `orbitBy`, `panBy`, `zoomBy` and `projectOrbitPoint` use
-  the same camera fields (`yaw`, `pitch`, `distance`, `target`) and orientation convention as
-  Lyra UI's built-in Canvas 3D renderer. World coordinates are bounded independently of camera
+- `fitOrbitCamera`, `focusOrbitCamera`, `orbitBy`, `panBy`, `zoomBy`, `zoomAt` and
+  `projectOrbitPoint` use the same camera fields (`yaw`, `pitch`, `distance`, `target`) and
+  orientation convention as Lyra UI's built-in Canvas 3D renderer. `zoomAt(camera, factor, point,
+  viewport, constrain?)` multiplies distance by `factor` while keeping the target-plane point
+  under `point` fixed on screen, falling back to `zoomBy` at the viewport center or on non-finite
+  or zero-size inputs, and avoiding sideways drift at built-in or `constrain` distance limits.
+  World coordinates are bounded independently of camera
   distance, so fitting large scenes and narrow viewports can place the eye beyond the scene bounds.
 - `createPickColors`, `createPickMaterial` and `Lyra3dIdPicker` implement GPU id picking: a pick
   costs about the same at any item count.

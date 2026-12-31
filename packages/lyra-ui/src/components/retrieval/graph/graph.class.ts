@@ -121,8 +121,9 @@ export interface LyraGraphEventMap {
  * Community hull painting is 2D-only; community activation remains available in `view="list"`.
  * `view="list"` provides visible paginated buttons for every node, link and community. Both views
  * work without d3. The spatial toolbar switches between 3D and list and provides camera controls.
- * Drag to orbit, Shift-drag to pan; wheel over the focused canvas to zoom. On the canvas, arrows
- * orbit, Shift-arrows pan, +/- zoom and Home fits. Horizontal keys respect inherited direction.
+ * Drag to orbit, Shift-drag to pan; wheel over the focused 3D surface zooms toward the pointer.
+ * On the canvas, arrows orbit, Shift-arrows pan, +/- zoom toward the center and Home fits.
+ * Horizontal keys respect inherited direction.
  * `fit()` and `focusNode()` update the spatial camera immediately, including under reduced motion.
  * Per-node/edge SVG parts are unavailable in 3D, just as in the 2D canvas renderer.
  *

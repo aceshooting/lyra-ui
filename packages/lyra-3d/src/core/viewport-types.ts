@@ -1,6 +1,6 @@
 import type { Group, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { Lyra3dStyle, Lyra3dWorldPoint } from './contract.js';
-import type { Lyra3dOrbitCamera, Lyra3dProjectedPoint } from './orbit.js';
+import type { Lyra3dOrbitCamera, Lyra3dProjectedPoint, Lyra3dZoomAnchor } from './orbit.js';
 import type { ResolvedLyra3dStyle } from './style.js';
 
 export interface Lyra3dViewportOptions {
@@ -9,6 +9,12 @@ export interface Lyra3dViewportOptions {
   readonly primaryPan?: () => boolean;
   /** Whether a wheel event zooms; by default the page keeps scrolling over the view. */
   readonly wheelZoom?: (event: WheelEvent) => boolean;
+  /**
+   * Where wheel zooming anchors the view (`'pointer'` by default). `'pointer'` keeps the point
+   * under the pointer on the target plane fixed on screen; `'center'` zooms toward the viewport
+   * center.
+   */
+  readonly zoomAnchor?: Lyra3dZoomAnchor;
   /**
    * Item under a CSS-pixel point, used for hover and activation. Defaults to
    * {@link Lyra3dViewport.pickAt}; `null` turns hover and activation off.

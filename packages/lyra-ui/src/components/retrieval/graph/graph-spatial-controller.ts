@@ -37,6 +37,7 @@ import {
   panGraphCamera,
   projectSpatialPoint,
   spatialSurfacePoint,
+  zoomGraphCameraAt,
   type GraphBuiltin3dFrame,
   type GraphBuiltin3dPaint,
   type SpatialHit,
@@ -691,9 +692,15 @@ export class GraphSpatialController {
     return finiteRange(value, 1, Math.min(min, max), Math.max(min, max));
   }
 
-  private zoom(factor: number): void {
+  private zoom(factor: number, point?: { readonly x: number; readonly y: number }): void {
     const zoom = this.#safeZoom((this.fittedDistance / this.currentCamera.distance) * factor);
-    this.#changeCamera({ ...this.currentCamera, distance: this.fittedDistance / zoom });
+    const distance = this.fittedDistance / zoom;
+    const normalize = this.preference === 'webgl' ? graphWebglCamera : normalizeGraphCamera;
+    this.#changeCamera(
+      point
+        ? zoomGraphCameraAt(this.currentCamera, distance, point, this.viewport(), normalize)
+        : { ...this.currentCamera, distance },
+    );
   }
 
   private orbit(yaw: number, pitch: number): void {
@@ -944,11 +951,12 @@ export class GraphSpatialController {
       return;
     }
     // Only ever bound as a listener on the canvas or engine surface, so currentTarget is that element.
-    const delta = wheelZoomDelta(event, (event.currentTarget as Element).clientHeight);
+    const surface = event.currentTarget as Element;
+    const delta = wheelZoomDelta(event, surface.clientHeight);
     // A horizontal swipe carries no zoom and stays with the page.
     if (delta === 0) return;
     event.preventDefault();
-    this.zoom(wheelZoomFactor(delta));
+    this.zoom(wheelZoomFactor(delta), spatialSurfacePoint(surface, event.clientX, event.clientY));
   };
   readonly #keyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;

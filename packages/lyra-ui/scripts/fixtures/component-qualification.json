@@ -32625,6 +32625,7 @@
           "src/components/retrieval/graph/graph-spatial-render.test.ts",
           "src/components/retrieval/graph/graph-spatial-scale.test.ts",
           "src/components/retrieval/graph/graph-spatial-wheel-ownership.test.ts",
+          "src/components/retrieval/graph/graph-spatial-zoom-pointer.test.ts",
           "src/components/retrieval/graph/graph-spatial.test.ts",
           "src/components/retrieval/graph/graph-svg-pointer.test.ts",
           "src/components/retrieval/graph/graph-unset-inputs.test.ts",

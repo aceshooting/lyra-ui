@@ -27,8 +27,10 @@ import {
   orbitNearPlane,
   panBy,
   projectOrbitPoint,
+  zoomAt,
   zoomBy,
   type Lyra3dOrbitCamera,
+  type Lyra3dZoomAnchor,
 } from '../core/orbit.js';
 import {
   DEFAULT_LYRA_3D_STYLE,
@@ -117,6 +119,12 @@ export interface GraphGl2Appearance extends GraphGl2DecorationData {
 export interface GraphGl2EngineOptions {
   /** Opt in to wheel zooming on the canvas; returning true prevents page scrolling. */
   readonly wheelZoom?: (event: WheelEvent) => boolean;
+  /**
+   * Where wheel zooming anchors the view (`'pointer'` by default). `'pointer'` keeps the point
+   * under the pointer on the target plane fixed on screen; `'center'` zooms toward the viewport
+   * center.
+   */
+  readonly zoomAnchor?: Lyra3dZoomAnchor;
 }
 
 export interface GraphGl2Engine extends Lyra3dEngine<GraphGl2Data, Lyra3dOrbitCamera> {
@@ -351,6 +359,7 @@ interface StoredGraph {
 }
 
 export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): GraphGl2Engine {
+  const zoomAnchor = options.zoomAnchor;
   let container: HTMLElement | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let gl: WebGL2RenderingContext | null = null;
@@ -1241,7 +1250,10 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     // The callback may have disposed this engine.
     if (disposed) return;
     const delta = Math.max(-300, Math.min(300, event.deltaY));
-    camera = zoomBy(camera, Math.exp(delta * 0.002));
+    const factor = Math.exp(delta * 0.002);
+    camera = zoomAnchor === 'center'
+      ? zoomBy(camera, factor)
+      : zoomAt(camera, factor, canvasCoords(event.clientX, event.clientY), { width: cssWidth, height: cssHeight });
     pendingCameraNotify = true;
     deferLabelsDuringMotion();
     requestRedraw(true, false);
