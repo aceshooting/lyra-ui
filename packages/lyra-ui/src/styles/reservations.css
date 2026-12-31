@@ -123,11 +123,11 @@
     block-size: var(--lr-map-height, var(--lr-size-24rem, 24rem));
   }
 
-  /* Flag. Matches flag.styles.ts: a 1em-tall box on a 4/3 ratio, so it reserves its inline size
-     from the surrounding font size exactly as the defined element does. */
+  /* Flag. Matches flag.styles.ts: --lr-flag-size tall, or 1em without it, on a 4/3 ratio, so it
+     reserves its inline size exactly as the defined element does. */
   lr-flag:not(:defined) {
     display: inline-block;
-    block-size: var(--lr-size-1em, 1em);
+    block-size: var(--lr-flag-size, var(--lr-size-1em, 1em));
     aspect-ratio: var(--lr-flag-aspect-ratio, 4 / 3);
   }
 

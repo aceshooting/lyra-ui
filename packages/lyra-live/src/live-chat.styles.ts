@@ -394,6 +394,7 @@ export const styles = css`
   .data [data-numeric] { text-align: end; font-variant-numeric: tabular-nums; }
   .history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--lr-space-2xs); }
   .history-item { display: flex; align-items: center; gap: var(--lr-space-xs); }
+  .history-item > .live-button { flex: none; }
   [part~='history-open'] {
     flex: 1 1 auto;
     display: flex;

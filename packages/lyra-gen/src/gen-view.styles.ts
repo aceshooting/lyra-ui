@@ -8,6 +8,8 @@ export const styles = css`
     font: inherit;
   }
   [part='surface'] { min-inline-size: 0; overflow-wrap: anywhere; }
+  /* A table scrolls sideways when it is narrow: "anywhere" would let its columns shrink to single letters. */
+  :where([data-gen-type='table']) { overflow-wrap: break-word; }
   [part='node'] { display: contents; }
   [data-gen-type] { min-inline-size: 0; max-inline-size: 100%; }
   :where([data-gen-type='stack']:not([hidden]), [data-gen-type='form']:not([hidden])) {

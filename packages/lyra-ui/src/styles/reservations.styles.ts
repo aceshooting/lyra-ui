@@ -106,7 +106,7 @@ export const reservationStyles: CSSResult = css`
 
     lr-flag:not(:defined) {
       display: inline-block;
-      block-size: var(--lr-size-1em, 1em);
+      block-size: var(--lr-flag-size, var(--lr-size-1em, 1em));
       aspect-ratio: var(--lr-flag-aspect-ratio, 4 / 3);
     }
 

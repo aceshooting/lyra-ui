@@ -238,6 +238,7 @@ describe('reservations.css upgrade shift', () => {
         <p id="stat-after">after stat</p>
         <lr-stat id="wide-stat" orientation="horizontal" label="Total" value="10"></lr-stat>
         <p id="flag-line"><lr-flag id="flag" label="Lebanon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'/%3E"></lr-flag> Lebanon</p>
+        <p><lr-flag id="sized-flag" style="--lr-flag-size: 40px" label="Lebanon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'/%3E"></lr-flag></p>
         <lr-table id="table" aria-label="Names"></lr-table>
         <p id="table-after">after table</p>
       </div>

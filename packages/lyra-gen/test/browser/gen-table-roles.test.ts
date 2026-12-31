@@ -20,6 +20,22 @@ const mounted = async (document: LyraGenView): Promise<LyraGenViewElement> => {
 };
 
 describe('generated table roles', () => {
+  it('keeps short words whole in a table that is wider than its place', async () => {
+    const host = await mounted(view(board({ caption: 'Plans',
+      columns: [{ key: 'c0', label: 'Plan' }, { key: 'c1', label: 'Clients', align: 'end' }, { key: 'c2', label: 'Current revenue', align: 'end' }],
+      rows: [{ c0: 'Enterprise', c1: 128, c2: 1234567.89 }, { c0: 'Premium', c1: 64, c2: 234567.89 }] })));
+    host.parentElement!.style.inlineSize = '200px';
+    const table = host.elementForNode('hosts') as LyraTable;
+    await waitUntil(() => table.shadowRoot?.querySelector('tbody td') != null);
+    await table.updateComplete;
+    const cell = table.shadowRoot!.querySelector('tbody td')!;
+    const text = document.createRange();
+    text.selectNodeContents(cell);
+    // One line box: a word broken in the middle has two.
+    expect(new Set([...text.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top))).size).to.equal(1);
+    expect(host.getBoundingClientRect().width).to.be.at.most(200);
+  });
+
   it('renders the initial sort, column align and priority, and lets the reader keep a later sort across renders', async () => {
     const host = await mounted(view(board({ sortKey: 'c1', sortDir: 'desc' })));
     const table = host.elementForNode('hosts') as LyraTable;

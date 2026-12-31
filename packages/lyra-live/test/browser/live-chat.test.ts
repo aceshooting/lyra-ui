@@ -191,6 +191,20 @@ describe('lr-live-chat', () => {
     await expect(element).to.be.accessible();
   });
 
+  it('keeps the whole delete label beside a long first question', async () => {
+    const entry = { createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:05:00Z', mode: 'hosted' as const, provider: 'fake', model: 'model-a', turns: 1 };
+    const store = memoryStore([{ ...entry, conversationId: 'conversation-1', firstPrompt: 'Sales?' }, { ...entry, conversationId: 'conversation-2', firstPrompt: 'How did the sales of every region change last year, and which products explain it? '.repeat(3) }]);
+    const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[]] });
+    const element = await mountServer(transport, { history: store });
+    element.strings = { liveHistoryDelete: 'Supprimer la conversation' };
+    await elementUpdated(element);
+    element.shadowRoot?.querySelector<HTMLElement>('[data-action="history"]')?.click();
+    await waitFor(element, '[data-delete="conversation-2"]');
+    const width = (id: string): number => element.shadowRoot!.querySelector(`[data-delete="${id}"]`)!.getBoundingClientRect().width;
+    await waitUntil(() => width('conversation-1') > 0);
+    expect(width('conversation-2')).to.be.closeTo(width('conversation-1'), 1);
+  });
+
   it('Escape closes the history panel and returns focus to its button', async () => {
     const store = memoryStore([]);
     const transport = fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [[]] });
