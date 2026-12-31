@@ -10,7 +10,7 @@ import type { LiveTool, LiveToolResult } from './tools.js';
 import { LiveStoppedError, orAborted, withTimeLimit } from './time-limit.js';
 import type { JsonValue, LiveMessage, LiveToolApprovalHandler } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
+import { canonicalLocale, readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
 
 /** A finished tool step: the `lr-live-tool` detail and the `toolResultView` argument. */
 export interface LiveToolStep {
@@ -79,6 +79,8 @@ export interface ToolRunOptions {
   endpoint?: string;
   fetch?: typeof fetch;
   context?: JsonValue;
+  /** Optional BCP 47 locale forwarded to `{endpoint}/tools` and local tools. */
+  locale?: string;
   tools: readonly LiveTool[];
   conversation: LiveMessage[];
   /** Approves or denies local `requiresApproval` tool runs; unset fails closed with `forbidden`. */
@@ -101,10 +103,11 @@ export function detached(value: JsonValue): JsonValue {
 const failed = (code: string): LiveToolResult => ({ output: code, isError: true });
 
 async function postTool(endpoint: string, name: string, input: JsonValue, o: ToolRunOptions, signal: AbortSignal): Promise<LiveToolResult> {
+  const locale = canonicalLocale(o.locale);
   const response = await (o.fetch ?? fetch)(`${withoutTrailingSlashes(endpoint)}/tools`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, input, ...(o.context === undefined ? {} : { context: o.context }) }),
+    body: JSON.stringify({ name, input, ...(o.context === undefined ? {} : { context: o.context }), ...(locale ? { locale } : {}) }),
     credentials: 'same-origin',
     signal,
   });
@@ -174,7 +177,14 @@ export async function runLiveTool(name: string, input: JsonValue, o: ToolRunOpti
     }
     // The tool may change its own arguments; the report shows what it was given.
     o.onAdmitted?.(detached(admitted.value));
-    const { result } = await runAdmittedTool(tool, admitted.value, { signal: o.signal, conversation: o.conversation }, TOOL_TIMEOUT_MS);
+    const locale = canonicalLocale(o.locale);
+    const { result } = await runAdmittedTool(tool, admitted.value, {
+      signal: o.signal,
+      conversation: o.conversation,
+      direct: true,
+      ...(o.context === undefined ? {} : { requestContext: detached(o.context) }),
+      ...(locale ? { locale } : {}),
+    }, TOOL_TIMEOUT_MS);
     if (o.signal.aborted) return failed('aborted');
     return result.isError ? failed('tool-failed') : result;
   } catch (error) {

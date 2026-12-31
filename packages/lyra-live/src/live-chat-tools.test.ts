@@ -271,3 +271,62 @@ test('detached copies plain arguments and passes on what cannot be copied, such 
   const reactive = new Proxy(plain, {});
   assert.equal(detached(reactive), reactive);
 });
+
+test('runLiveTool forwards canonical locale and context to server /tools and local LiveToolContext', async () => {
+  const posted: Record<string, unknown>[] = [];
+  const serverFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    return Response.json({ output: 'ok' });
+  }) as typeof fetch;
+
+  await runLiveTool('lookup', { city: 'Paris' }, {
+    endpoint: '/api/live',
+    fetch: serverFetch,
+    context: { period: '2026-Q4' },
+    locale: 'fr-fr',
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  await runLiveTool('lookup', { city: 'Paris' }, {
+    endpoint: '/api/live',
+    fetch: serverFetch,
+    locale: 'not a valid locale!',
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  assert.deepEqual(posted, [
+    { name: 'lookup', input: { city: 'Paris' }, context: { period: '2026-Q4' }, locale: 'fr-FR' },
+    { name: 'lookup', input: { city: 'Paris' } },
+  ]);
+
+  const seen: { requestContext?: JsonValue; locale?: string; direct?: boolean }[] = [];
+  const localContext = { period: '2026-Q4' };
+  const inspector = defineTool({
+    name: 'inspect',
+    description: 'Inspect local context.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_input, ctx) {
+      seen.push({
+        ...(ctx.requestContext === undefined ? {} : { requestContext: structuredClone(ctx.requestContext) }),
+        ...(ctx.locale === undefined ? {} : { locale: ctx.locale }),
+        ...(ctx.direct === undefined ? {} : { direct: ctx.direct }),
+      });
+      if (ctx.requestContext && typeof ctx.requestContext === 'object' && !Array.isArray(ctx.requestContext)) {
+        (ctx.requestContext as Record<string, JsonValue>)['period'] = 'MUTATED';
+      }
+      return 'ok';
+    },
+  });
+  const localRes = await runLiveTool('inspect', {}, {
+    context: localContext,
+    locale: 'EN-us',
+    tools: [inspector],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  assert.deepEqual(localRes, { output: 'ok', isError: false });
+  assert.deepEqual(seen, [{ requestContext: { period: '2026-Q4' }, locale: 'en-US', direct: true }]);
+  assert.deepEqual(localContext, { period: '2026-Q4' }, 'local tool mutation must not corrupt caller context');
+});

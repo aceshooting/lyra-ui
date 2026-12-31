@@ -12,6 +12,7 @@ import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools
 import { validateHistoryRecord, type HistoryRecord, type LiveOwner, type LiveOwnerScope } from './history.js';
 import { runAgentTurn } from './loop.js';
 import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
+import type { LiveRequestExtensions } from './request-extensions.js';
 import type { ChatRequest } from './server-chat-request.js';
 import { awaitClientApproval, candidateTool } from './server-client-dashboard.js';
 import { turnMessages, type HandlerSettings, type LiveTurnReport } from './server-options.js';
@@ -98,12 +99,14 @@ interface TurnTrace {
   toolCalls: HistoryRecord['toolCalls'];
 }
 
-/** What the route resolved before the turn: host context, limiter grant, owner and per-turn options. */
+/** What the route resolved before the turn: host context, limiter grant, owner, extensions and per-turn options. */
 export interface TurnExtras {
   context?: string;
   /** Turns left as the rate limiter reported them. */
   turnsLeft?: number;
   owner?: LiveOwner;
+  /** Trusted server-side request extensions from middleware and/or `authorize`. */
+  extensions?: LiveRequestExtensions;
   /** The caller's scope for `transcripts`, with an `identify` hook. */
   scope?: LiveOwnerScope;
   serverTools?: boolean;
@@ -294,8 +297,10 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           ...(chat.effort === undefined ? {} : { effort: chat.effort }),
           ...(chat.viewContext === undefined ? {} : { viewContext: chat.viewContext }),
           ...(chat.locale === undefined ? {} : { locale: chat.locale }),
+          ...(chat.context === undefined ? {} : { requestContext: chat.context }),
           ...(context === undefined ? {} : { context }),
           ...(owner === undefined ? {} : { owner }),
+          ...(extras.extensions === undefined ? {} : { extensions: extras.extensions }),
           ...(onToolError ? { onToolError: onToolError.bind(settings.options) } : {}),
           ...(approveTool ? { approveTool } : {}),
           ...(price ? { price: (_provider: string, id: string, usage: LiveUsage) => price.call(settings.options, chat.provider.id, id, usage) } : {}),

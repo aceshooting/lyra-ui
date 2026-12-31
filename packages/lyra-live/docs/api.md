@@ -102,8 +102,10 @@ text when the request has `reasoning`; a connector without such text ignores tha
 `runAgentTurn(options)` runs one user turn and never rejects. Required: `connector`, `model`,
 `system`, `history`, `prompt`, `tools`, `signal`, `onEvent`. Optional: `effort`, `reasoning`
 (`'off'`, `'titles'` or `'summary'`; [what each provider offers](../README.md#show-the-models-reasoning)), `viewContext`
-(untrusted view state), `locale` (the model is asked to reply in, for example, `French (fr)`),
-`context` (host text, at most 2048 bytes), `limits`, `serverTools` (`false` strips provider-run
+(untrusted view state), `locale` (canonicalized BCP 47 tag; asks the model to reply in, for example, `French (fr)` and reaches tools as `ctx.locale`),
+`context` (host text, at most 2048 bytes), `requestContext` (validated client context JSON passed to
+tools as a deep-cloned `ctx.requestContext`), `extensions` (trusted `LiveRequestExtensions` passed
+to tools as `ctx.extensions`, never serialized), `limits`, `serverTools` (`false` strips provider-run
 server tools from every call), `usageSource`, `price(provider, model, usage)`, `owner` (handed to
 tools as `ctx.owner`) and `onToolError(error, tool)` (see [tools.js](#toolsjs)). It returns
 `{ ok, history, usage, stopReason, error?, costUsd?, refusalCategory? }`; on failure or abort `history` is the input
@@ -133,14 +135,22 @@ Unknown tools and unparseable tool input become short error results the model ca
   (`^[A-Za-z0-9_-]{1,64}$`) and the schema, then returns the tool. `inputSchema` is lyra-gen's
   bounded JSON-schema subset; with a `validate(input)` hook it may be any object schema, sent to the
   provider as is, and `validate` owns input checking.
-- `runTool(tool, input, { signal, conversation, owner? }, timeoutMs, onError?)` validates, runs under
+- `runTool(tool, input, { signal, conversation, owner?, requestContext?, locale?, extensions?, direct? }, timeoutMs, onError?)` validates, runs under
   a timeout (default 15000, at most 60000) and never rejects: every failure is an `isError` result.
 - `LiveToolError`: throw it when the message is written for the model (for example a repair list);
   it reaches the model up to **8000** characters, and the page, so keep secrets out of it. Messages
   from `validate` failures reach both up to **2000** characters. Any other thrown error becomes
   `tool failed`; the original goes only to `onError(error)`, in the handler to `onToolError`.
-- `ctx.owner` is the caller as named by the handler's `identify` hook, so a tool can read only that
-  user's data. It is absent on a public `POST {base}/tools`.
+- `LiveToolContext` carries `signal`, `conversation`, `owner` (as named by `identify`; absent on a
+  public `POST {base}/tools`), `requestContext` (validated client `context` JSON from the HTTP
+  request, deep-cloned per tool invocation; never populated from model arguments), `locale`
+  (canonicalized BCP 47 tag from the HTTP request), `extensions` (trusted opaque
+  `LiveRequestExtensions` from middleware and/or `authorize`), and `direct` (`true` for direct
+  `POST {base}/tools` or `runLiveTool()` calls, `false` during a `/chat` turn).
+- `LiveRequestExtensions`, `createRequestExtensions(entries?)` and `isRequestExtensions(value)`
+  (exported from the root entry and `server.js`) provide an immutable, opaque container keyed by
+  `symbol | string` (`get`, `has`, `size`, `with`, `merge`). `toJSON()` returns `undefined` and
+  `toString()` / `util.inspect()` return `LiveRequestExtensions(..)`.
 - `remoteTool({ name, description, inputSchema, url, fetch?, maxResponseBytes? })` runs on your
   server: it posts `{ name, input }` to `url` (the handler's `POST {base}/tools`) and expects
   `{ output, isError? }`. Default response cap 262144 bytes.
@@ -208,8 +218,12 @@ The handler and the browser transport add both tools themselves; tool names `ren
 
 ## server.js
 
-`createLiveChatHandler(options)` returns `(request: Request) => Promise<Response>`. Required:
-`providers`, `catalog`, `authorize`; with a `store` or `transcripts` also `identify` or `sharedHistory: true`.
+`createLiveChatHandler(options)` returns `(request: Request, context?: LiveRequestContext) => Promise<Response>`.
+Outer middleware may pass `{ extensions: createRequestExtensions(...) }` as the optional second
+argument; any other second argument passed by a Fetch runtime (Deno, Bun, Workers, routers) is
+ignored so runtime objects never fail requests or populate extensions. Required options:
+`providers`, `catalog`, `authorize`; with a `store` or `transcripts` also `identify` or
+`sharedHistory: true`.
 
 | Option | Purpose |
 | --- | --- |
@@ -217,7 +231,7 @@ The handler and the browser transport add both tools themselves; tool names `ren
 | `defaultProvider` | provider used when a request names none; default the first one with a usable id that lists its models or has a model with a usable id |
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
-| `authorize(request, signal)` | runs before any body read; only `true` admits |
+| `authorize(request, signal)` | runs before any body read; returns `true` or `{ ok: true, extensions? }` to admit (layering `extensions` on top of middleware extensions without mutating them), `{ ok: false, status: 403 }` to answer 403 `forbidden`, or `false` / `{ ok: false, status?: 401 }` to answer 401 `unauthorized`. Any other value fails closed as 401 `unauthorized` |
 | `identify(request)` | names the caller after `authorize`, on every route but a public `/tools`; each caller then lists, reads, exports, deletes and continues only their own conversations (the `store` and `transcripts` get the owner as `scope`), and tools get `ctx.owner`; a throw is 401. The owner is a string (1 to 200 characters) or a JSON object (at most 2048 characters serialized, `LiveOwner`); anything else is unnamed. Required with a `store` or `transcripts`, unless `sharedHistory` is `true`. Return only what the hook verified: it also runs on public appends, which `authorize` does not check |
 | `toolsAccess` | `'authorized'` (default) or `'public'`: whether `POST {base}/tools` needs `authorize`; public stays rate-limited as `tool` |
 | `rateLimit(request, kind, signal)` | `kind` is `chat` (checked after body validation), `tool` or `history-append`; return a boolean or `{ ok, retryAfterMs?, remaining?, release? }`. `remaining` caps `done.turnsLeft`; `release()` runs once when the admitted work ends (a chat turn when its stream closes), for one-turn-per-session limits |
@@ -275,13 +289,35 @@ is then 429 `rate-limited` with `retry-after: 2`; nothing of it was run or count
 handler. When several processes share a store, send the requests of a conversation to the same one, or
 let `save` reject a transcript that does not continue the stored one.
 
-- `toNodeListener(handler, { origin? })` adapts the handler to `node:http`:
+- `toNodeListener(handler, { origin?, extensions? })` adapts the handler to `node:http`:
   `createServer(toNodeListener(handler))`. It streams the body in and out with backpressure, aborts
   `request.signal` when the client disconnects and answers 500 `failed` if the handler throws.
+  Optional `extensions(req)` extracts trusted server-side extensions (`LiveRequestExtensions`,
+  `Map<symbol | string, unknown>`, or plain object) from each incoming Node request, converts them
+  with `createRequestExtensions()` (returning 500 `failed` on an invalid shape), and passes them to
+  `handler(request, { extensions })`.
 - `livePeerAddress(request)` returns the socket address of a request built by `toNodeListener`, for
-  `authorize`, `identify` or `rateLimit`; `liveRequestHost(request)` returns its `Host` header.
+  `authorize`, `identify` or `rateLimit`; `liveRequestHost(request)` returns its `Host` header;
+  `liveRequestExtensions(request)` returns the `LiveRequestExtensions` attached by middleware and/or
+  `authorize` (updated after `authorize` resolves, so `identify`, `rateLimit`, `turnOptions` and
+  `context` see the merged extensions).
 
-Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `encodeNdjson` and `readNdjson`.
+Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `LiveRequestExtensions`,
+`createRequestExtensions`, `isRequestExtensions`, `encodeNdjson` and `readNdjson`.
+
+In the Rust server crate (`packages/lyra-live/server-rust/`):
+
+- `Host::authorize(&self, request: &RequestInfo) -> AuthVerdict` returns `AuthVerdict::Allow`,
+  `AuthVerdict::AllowWith(RequestExtensions)` (or `AuthVerdict::allow_with(...)`),
+  `AuthVerdict::Unauthorized` (401 `unauthorized`), or `AuthVerdict::Forbidden` (403 `forbidden`).
+- `RequestExtensions` (`Arc`-backed, opaque `Debug` printing `RequestExtensions(..)`, `get::<T>()`,
+  `contains::<T>()`, `merge()`, `RequestExtensions::builder()` / `RequestExtensionsBuilder::insert()`)
+  captures Axum `parts.extensions` on `LiveServer::handle()` and layers `AuthVerdict::AllowWith` on
+  top without mutating middleware extensions. Both `RequestInfo` and `ToolContext` expose
+  `extensions` and `.extension::<T>()`.
+- `ToolContext` exposes `request_context: Option<Arc<Json>>`, canonical `locale: Option<String>`,
+  `extensions: RequestExtensions`, and `direct: bool` (`true` on `POST {base}/tools`, `false` during
+  `/chat`).
 
 ## transports.js
 

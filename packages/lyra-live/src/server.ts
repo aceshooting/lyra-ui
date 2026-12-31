@@ -16,23 +16,45 @@
 import type { LiveModelInfo } from './connector.js';
 import type { LiveOwner } from './history.js';
 import { encodeNdjson, readNdjson, type ReadNdjsonOptions } from './ndjson.js';
+import {
+  attachRequestExtensions,
+  createRequestExtensions,
+  isRequestExtensions,
+  LiveRequestExtensions,
+  liveRequestExtensions,
+  type LiveExtensionKey,
+  type LiveRequestExtensionsInput,
+} from './request-extensions.js';
 import { approvalDecisionRoute, dashboardResultRoute } from './server-client-dashboard.js';
 import { appendRoute, deleteRoute, exportRoute, listRoute, readRoute } from './server-history.js';
 import { checkAuthorized, checkOrigin, failure, identifyCaller, json, ownerScope, Refusal } from './server-http.js';
-import { isUsableId, LIVE_PROTOCOL, modelEfforts, modelTags, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions, type ResolvedProvider } from './server-options.js';
+import {
+  isUsableId,
+  LIVE_PROTOCOL,
+  modelEfforts,
+  modelTags,
+  providerModels,
+  resolveSettings,
+  type HandlerSettings,
+  type LiveHandlerOptions,
+  type LiveRequestContext,
+  type ResolvedProvider,
+} from './server-options.js';
 import { chatRoute, toolsRoute } from './server-routes.js';
 import { cutText, MAX_CONFIG_BYTES, utf8Bytes } from './utf8.js';
 
-export { encodeNdjson, readNdjson, LIVE_PROTOCOL };
+export { createRequestExtensions, encodeNdjson, isRequestExtensions, LIVE_PROTOCOL, LiveRequestExtensions, liveRequestExtensions, readNdjson };
 export { livePeerAddress, liveRequestHost, toNodeListener } from './server-node.js';
 export type { NodeListenerOptions, NodeRequestLike, NodeResponseLike } from './server-node.js';
-export type { ReadNdjsonOptions };
+export type { LiveExtensionKey, LiveRequestExtensionsInput, ReadNdjsonOptions };
 export type {
+  LiveAuthorizeResult,
   LiveChatRequestBody,
   LiveHandlerLimits,
   LiveHandlerOptions,
   LiveRateLimitKind,
   LiveRateLimitResult,
+  LiveRequestContext,
   LiveServerProvider,
   LiveTranscript,
   LiveTranscriptStore,
@@ -51,7 +73,7 @@ interface Route {
   methods: readonly string[];
   /** The hooks before `run`: `authorize` then `identify`, `identify` alone (a public history append), or neither (a public `/tools`). */
   gate(method: string): 'authorize' | 'identify' | 'none';
-  run(request: Request, owner: LiveOwner | undefined): Promise<Response>;
+  run(request: Request, owner: LiveOwner | undefined, extensions: LiveRequestExtensions | undefined): Promise<Response>;
 }
 
 /** Cap a `/config` list to its protocol ceiling, keeping the default entry when present. */
@@ -177,9 +199,9 @@ function route(settings: HandlerSettings, path: string): Route | undefined {
     case '/config':
       return { methods: ['GET'], gate: authorize, run: () => configRoute(settings) };
     case '/chat':
-      return { methods: ['POST'], gate: authorize, run: (request, owner) => chatRoute(settings, request, owner) };
+      return { methods: ['POST'], gate: authorize, run: (request, owner, extensions) => chatRoute(settings, request, owner, extensions) };
     case '/tools':
-      return { methods: ['POST'], gate: () => (settings.options.toolsAccess === 'public' ? 'none' : 'authorize'), run: (request, owner) => toolsRoute(settings, request, owner) };
+      return { methods: ['POST'], gate: () => (settings.options.toolsAccess === 'public' ? 'none' : 'authorize'), run: (request, owner, extensions) => toolsRoute(settings, request, owner, extensions) };
     case '/dashboard-result':
       return settings.dashboardValidation === 'client' ? { methods: ['POST'], gate: authorize, run: (request, owner) => dashboardResultRoute(settings, request, owner) } : undefined;
     case '/approval-decision':
@@ -205,9 +227,9 @@ function route(settings: HandlerSettings, path: string): Route | undefined {
  * `defaultProvider`, a provider without models, an unknown `defaultModel` or `defaultEffort`, a
  * repeated or reserved tool name). `toNodeListener` adapts the handler to `node:http`.
  */
-export function createLiveChatHandler(options: LiveHandlerOptions): (request: Request) => Promise<Response> {
+export function createLiveChatHandler(options: LiveHandlerOptions): (request: Request, context?: LiveRequestContext) => Promise<Response> {
   const settings = resolveSettings(options);
-  return async request => {
+  return async (request, context) => {
     const pathname = new URL(request.url).pathname;
     const base = settings.basePath;
     if (base && pathname !== base && !pathname.startsWith(`${base}/`)) return failure(404, 'request');
@@ -217,9 +239,22 @@ export function createLiveChatHandler(options: LiveHandlerOptions): (request: Re
     try {
       checkOrigin(settings, request);
       if (request.method === 'DELETE' && request.headers.get('x-lyra-live') !== '1') return failure(403, 'forbidden');
+      // Fetch runtimes (Deno, Bun, Workers, routers) pass their own 2nd argument; ignore anything
+      // unless its `extensions` property is a real LiveRequestExtensions instance.
+      const candidate = typeof context === 'object' && context !== null
+        ? (context as { extensions?: unknown }).extensions
+        : undefined;
+      let extensions: LiveRequestExtensions | undefined = isRequestExtensions(candidate) ? candidate : undefined;
+      attachRequestExtensions(request, extensions);
       const gate = target.gate(request.method);
-      if (gate === 'authorize') await checkAuthorized(settings, request);
-      return await target.run(request, gate === 'none' ? undefined : await identifyCaller(settings, request));
+      if (gate === 'authorize') {
+        const authExtensions = await checkAuthorized(settings, request);
+        if (authExtensions) {
+          extensions = extensions ? extensions.merge(authExtensions) : authExtensions;
+          attachRequestExtensions(request, extensions);
+        }
+      }
+      return await target.run(request, gate === 'none' ? undefined : await identifyCaller(settings, request), extensions);
     } catch (error) {
       if (error instanceof Refusal) return error.response;
       return failure(500, 'failed');

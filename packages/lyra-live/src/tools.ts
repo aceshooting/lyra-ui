@@ -7,6 +7,7 @@
 import { validateSchema } from '@aceshooting/lyra-gen/schema.js';
 import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import type { LiveOwner } from './history.js';
+import type { LiveRequestExtensions } from './request-extensions.js';
 import { invokeSafe } from './time-limit.js';
 import type { JsonValue, LiveMessage } from './types.js';
 import { cutText, readBoundedResponseText, utf8Bytes } from './utf8.js';
@@ -40,12 +41,20 @@ export class LiveToolError extends Error {
   }
 }
 
-/** What a running tool may observe: an abort signal, the conversation so far (read-only) and the caller. */
+/** What a running tool may observe: an abort signal, the conversation so far (read-only), the caller, validated request context/locale and trusted server-side extensions. */
 export interface LiveToolContext {
   signal: AbortSignal;
   conversation: readonly LiveMessage[];
   /** The caller as named by the handler's `identify` hook; absent without one, for an unnamed caller and on a public `/tools` route. */
   owner?: LiveOwner;
+  /** Validated `context` JSON from the HTTP request (or element `requestContext`). Untrusted client page data; never populated from model tool arguments. */
+  readonly requestContext?: JsonValue;
+  /** Canonicalized BCP 47 `locale` from the HTTP request (or element locale). */
+  readonly locale?: string;
+  /** Trusted server-side request extensions from middleware and/or `authorize`. */
+  readonly extensions?: LiveRequestExtensions;
+  /** `true` for direct `POST {base}/tools` or `runLiveTool()` invocations; `false` during a `/chat` turn. */
+  readonly direct?: boolean;
 }
 
 /**

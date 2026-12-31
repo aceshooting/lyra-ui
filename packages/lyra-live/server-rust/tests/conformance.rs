@@ -16,9 +16,9 @@ use axum::body::Body;
 use axum::http::Request;
 use futures::StreamExt;
 use lyra_live_server::{
-    BoxFuture, ConversationStore, Effort, Host, Json, Limits, LiveServer, MemoryStore, ModelInfo,
-    ProviderConfig, Reasoning, RequestInfo, ScriptedConnector, Tool, ToolContext, ToolError,
-    validate_history_record,
+    AuthVerdict, BoxFuture, ConversationStore, Effort, Host, Json, Limits, LiveServer, MemoryStore,
+    ModelInfo, ProviderConfig, Reasoning, RequestInfo, ScriptedConnector, Tool, ToolContext,
+    ToolError, validate_history_record,
 };
 use serde_json::{Map, json};
 use tokio::sync::watch;
@@ -87,8 +87,12 @@ struct FixtureHost {
 }
 
 impl Host for FixtureHost {
-    fn authorize(&self, request: &RequestInfo) -> bool {
-        request.header(&self.header) == Some(self.value.as_str())
+    fn authorize(&self, request: &RequestInfo) -> AuthVerdict {
+        if request.header(&self.header) == Some(self.value.as_str()) {
+            AuthVerdict::Allow
+        } else {
+            AuthVerdict::Unauthorized
+        }
     }
 }
 

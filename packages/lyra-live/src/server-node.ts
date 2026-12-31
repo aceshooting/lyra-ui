@@ -9,6 +9,8 @@
  * The parameter types are structural, so this module needs no Node type definitions; an
  * `IncomingMessage` and a `ServerResponse` satisfy them.
  */
+import { createRequestExtensions, type LiveRequestExtensionsInput } from './request-extensions.js';
+import type { LiveRequestContext } from './server-options.js';
 import { withoutTrailingSlashes } from './url-path.js';
 import { encodeUtf8 } from './utf8.js';
 
@@ -37,6 +39,8 @@ export interface NodeResponseLike {
 export interface NodeListenerOptions {
   /** Origin the request URLs are built on; default `'http://localhost'`. Only the path and query reach the handler's routing. */
   origin?: string;
+  /** Optional hook extracting trusted server-side request extensions from the incoming Node request (forwarded to the handler as `{ extensions }`). */
+  extensions?(req: NodeRequestLike): LiveRequestExtensionsInput | undefined;
 }
 
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'host', 'expect', 'proxy-connection']);
@@ -137,7 +141,7 @@ async function writeBody(res: NodeResponseLike, body: ReadableStream<Uint8Array>
  * dropped, a handler that throws answers 500 `{ "error": "failed" }`, and a client that leaves
  * mid-stream aborts `request.signal`.
  */
-export function toNodeListener(handler: (request: Request) => Promise<Response>, options: NodeListenerOptions = {}): (req: NodeRequestLike, res: NodeResponseLike) => Promise<void> {
+export function toNodeListener(handler: (request: Request, context?: LiveRequestContext) => Promise<Response>, options: NodeListenerOptions = {}): (req: NodeRequestLike, res: NodeResponseLike) => Promise<void> {
   const origin = withoutTrailingSlashes((options.origin ?? 'http://localhost'));
   return async (req, res) => {
     const controller = new AbortController();
@@ -154,7 +158,9 @@ export function toNodeListener(handler: (request: Request) => Promise<Response>,
       if (peer) peers.set(request, peer);
       const { host } = req.headers;
       if (typeof host === 'string') hosts.set(request, host);
-      const response = await handler(request);
+      const rawExtensions = options.extensions?.(req);
+      const extensions = rawExtensions === undefined ? undefined : createRequestExtensions(rawExtensions);
+      const response = await (extensions === undefined ? handler(request) : handler(request, { extensions }));
       if (controller.signal.aborted) {
         await response.body?.cancel().catch(() => undefined);
         return;

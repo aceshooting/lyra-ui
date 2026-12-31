@@ -10,7 +10,7 @@ import { failure, isRecord, Refusal } from './server-http.js';
 import { modelEfforts, providerModels, type HandlerSettings, type LiveTranscript, type ResolvedProvider } from './server-options.js';
 import { askStore } from './time-limit.js';
 import type { JsonValue, LiveEffort, LiveMessage, LivePart } from './types.js';
-import { utf8Bytes } from './utf8.js';
+import { canonicalLocale, utf8Bytes } from './utf8.js';
 
 /** A chat request that passed every check. */
 export interface ChatRequest {
@@ -34,7 +34,7 @@ export interface ChatRequest {
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const MAX_LABEL = 200;
-const MAX_LOCALE = 35;
+const MAX_CONTEXT_DEPTH = 64;
 const MAX_VIEW_CONTEXT_BYTES = 6144;
 const ROLES = new Set(['user', 'assistant', 'tool']);
 
@@ -86,14 +86,25 @@ function history(value: unknown, maxMessages: number): LiveMessage[] {
   return messages;
 }
 
-function locale(value: unknown): string | undefined {
+function contextDepthOk(value: unknown, depth = 0): boolean {
+  if (depth > MAX_CONTEXT_DEPTH) return false;
+  if (Array.isArray(value)) return value.every(item => contextDepthOk(item, depth + 1));
+  if (isRecord(value)) return Object.values(value).every(item => contextDepthOk(item, depth + 1));
+  return true;
+}
+
+/** Validate and canonicalize an optional BCP 47 `locale` field from a `/chat` or `/tools` request body. */
+export function parseRequestLocale(value: unknown): string | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_LOCALE) return bad();
-  try {
-    return Intl.getCanonicalLocales(value)[0] ?? bad();
-  } catch {
-    return bad();
-  }
+  return canonicalLocale(value) ?? bad();
+}
+
+/** Validate an optional `context` field from a `/chat` or `/tools` request body (depth <= 64, UTF-8 bytes <= `maxBytes`). */
+export function parseRequestContext(value: unknown, maxBytes: number): JsonValue | undefined {
+  if (value === undefined) return undefined;
+  if (!contextDepthOk(value)) return bad();
+  if (utf8Bytes(JSON.stringify(value)) > maxBytes) throw new Refusal(failure(413, 'context-too-large'));
+  return value as JsonValue;
 }
 
 /** Parse the view context with lyra-gen; anything that fails is dropped. */
@@ -152,9 +163,8 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown,
   const stored = isNew ? undefined : await transcript(settings, conversationId, scope);
   // A stateful server owns the conversation, so a client-sent history is ignored there.
   const messages = settings.options.transcripts ? stored?.history ?? [] : history(body['history'], settings.limits.maxMessages);
-  const tag = locale(body['locale']);
-  const context = body['context'] as JsonValue | undefined;
-  if (context !== undefined && utf8Bytes(JSON.stringify(context)) > settings.limits.maxContextBytes) throw new Refusal(failure(413, 'context-too-large'));
+  const tag = parseRequestLocale(body['locale']);
+  const context = parseRequestContext(body['context'], settings.limits.maxContextBytes);
   const effort = body['effort'];
   const model = await allowedModel(provider, modelId);
   if (effort !== undefined && !modelEfforts(provider, model).includes(effort as LiveEffort)) return bad();

@@ -13,10 +13,10 @@ use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use futures::StreamExt;
 use lyra_live_server::{
-    Access, BoxFuture, Connector, ConversationStore, ErrorCode, EventStream, FileStore, Host, Json,
-    Limits, LiveServer, LiveServerBuilder, MemoryStore, ModelInfo, ModelRequest, Part,
-    ProviderConfig, ProviderError, Reasoning, RequestInfo, ScriptedConnector, StopReason,
-    StreamEvent, Tool, ToolContext, ToolError, TurnReport, Usage,
+    Access, AuthVerdict, BoxFuture, Connector, ConversationStore, ErrorCode, EventStream,
+    FileStore, Host, Json, Limits, LiveServer, LiveServerBuilder, MemoryStore, ModelInfo,
+    ModelRequest, Part, ProviderConfig, ProviderError, Reasoning, RequestInfo, ScriptedConnector,
+    StopReason, StreamEvent, Tool, ToolContext, ToolError, TurnReport, Usage,
 };
 use serde_json::json;
 
@@ -32,8 +32,12 @@ struct TestHost {
 }
 
 impl Host for TestHost {
-    fn authorize(&self, request: &RequestInfo) -> bool {
-        request.header("x-anonymous").is_none()
+    fn authorize(&self, request: &RequestInfo) -> AuthVerdict {
+        if request.header("x-anonymous").is_none() {
+            AuthVerdict::Allow
+        } else {
+            AuthVerdict::Unauthorized
+        }
     }
     fn identify(&self, request: &RequestInfo) -> Option<String> {
         request.header("x-user").map(str::to_owned)

@@ -10,6 +10,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::connector::{BoxFuture, ToolSpec};
+use crate::host::RequestExtensions;
 use crate::schema;
 use crate::types::{Json, Message};
 
@@ -20,7 +21,7 @@ const MAX_GUIDED_ERROR_CHARS: usize = 8000;
 const MAX_VALIDATION_CHARS: usize = 2000;
 
 /// What a running tool may observe.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ToolContext {
     /// The model's call id (empty for a direct `POST {base}/tools` run).
     pub call_id: String,
@@ -30,6 +31,23 @@ pub struct ToolContext {
     pub owner: Option<String>,
     /// The conversation so far, read-only.
     pub conversation: Arc<Vec<Message>>,
+    /// Validated `context` JSON from the HTTP request (`requestContext` on `<lr-live-chat>`).
+    /// Untrusted client page data; never populated from model tool arguments.
+    pub request_context: Option<Arc<Json>>,
+    /// Canonicalized BCP 47 `locale` from the HTTP request, if present.
+    pub locale: Option<String>,
+    /// Trusted server-side request extensions from HTTP middleware and/or [`crate::Host::authorize`].
+    pub extensions: RequestExtensions,
+    /// `true` for direct `POST {base}/tools` invocations; `false` during a `/chat` turn.
+    pub direct: bool,
+}
+
+impl ToolContext {
+    /// Looks up a typed server-side extension attached by HTTP middleware or [`crate::Host::authorize`].
+    #[must_use]
+    pub fn extension<T: Send + Sync + 'static>(&self) -> Option<&T> {
+        self.extensions.get::<T>()
+    }
 }
 
 /// Why a tool failed.

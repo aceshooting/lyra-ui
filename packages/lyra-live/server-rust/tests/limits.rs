@@ -10,11 +10,11 @@ use axum::http::Request;
 use axum::response::Response;
 use futures::StreamExt;
 use lyra_live_server::{
-    AnthropicConnector, BoxFuture, ChatBody, Connector, ConversationStore, Effort, ErrorCode,
-    HistoryRecord, HistorySummary, Host, Json, Limits, ListQuery, LiveServer, LiveServerBuilder,
-    ModelInfo, OpenAiPreset, OwnerScope, ProviderConfig, RateGrant, RateLimitKind, RateVerdict,
-    RequestInfo, ScriptedConnector, StoreError, Tool, ToolContext, ToolError, Transcript,
-    TranscriptStore, TurnReport,
+    AnthropicConnector, AuthVerdict, BoxFuture, ChatBody, Connector, ConversationStore, Effort,
+    ErrorCode, HistoryRecord, HistorySummary, Host, Json, Limits, ListQuery, LiveServer,
+    LiveServerBuilder, ModelInfo, OpenAiPreset, OwnerScope, ProviderConfig, RateGrant,
+    RateLimitKind, RateVerdict, RequestInfo, ScriptedConnector, StoreError, Tool, ToolContext,
+    ToolError, Transcript, TranscriptStore, TurnReport,
 };
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -36,8 +36,8 @@ struct LimitHost {
 }
 
 impl Host for LimitHost {
-    fn authorize(&self, _request: &RequestInfo) -> bool {
-        true
+    fn authorize(&self, _request: &RequestInfo) -> AuthVerdict {
+        AuthVerdict::Allow
     }
     fn rate_limit(&self, _request: &RequestInfo, kind: RateLimitKind) -> RateVerdict {
         self.shared.asked.lock().unwrap().push(kind);

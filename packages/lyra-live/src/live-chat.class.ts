@@ -557,6 +557,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           endpoint,
           ...(this.fetch ? { fetch: this.fetch } : {}),
           ...(context === false || context === undefined ? {} : { context }),
+          locale: this.effectiveLocale,
           tools,
           conversation: this.messages,
           approveTool: this.handleApproval,

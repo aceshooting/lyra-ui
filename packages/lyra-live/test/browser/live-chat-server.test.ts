@@ -117,13 +117,15 @@ describe('lr-live-chat with a server', () => {
     expect(element.shadowRoot?.querySelector('[part~="error"]')?.getAttribute('data-code')).to.equal('context-too-large');
   });
 
-  it('runTool posts context through the element fetch', async () => {
+  it('runTool posts context and locale through the element fetch', async () => {
     const spy = server({ providers: [provider] }, () => ndjson([done]), () => Response.json({ output: { columns: ['city'], rows: [['Paris']] } }));
     const element = await mount(spy, { requestContext: { period: 'Q4' } });
+    element.lang = 'en-GB';
+    await elementUpdated(element);
     const result = await element.runTool('lookup_city', { city: 'Paris' });
     expect(result.isError).to.equal(false);
     const posted = spy.seen.find(entry => entry.path === '/tools');
-    expect(posted?.body).to.deep.equal({ name: 'lookup_city', input: { city: 'Paris' }, context: { period: 'Q4' } });
+    expect(posted?.body).to.deep.equal({ name: 'lookup_city', input: { city: 'Paris' }, context: { period: 'Q4' }, locale: 'en-GB' });
   });
 
   it('a tools-only server hides the pickers and the composer and offers quick tools', async () => {

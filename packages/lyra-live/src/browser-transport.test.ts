@@ -599,3 +599,26 @@ test('browserTransport handles empty valid presets and an already-aborted send s
   const nullCfg = await nullResponse.config!(new AbortController().signal);
   assert.equal(nullCfg.providers[0]?.modelsError, 'failed');
 });
+
+test('browserTransport forwards requestContext, canonical locale and direct: false to host tools', async () => {
+  const seen: { requestContext?: unknown; locale?: string; direct?: boolean }[] = [];
+  const inspect = defineTool({
+    name: 'inspect',
+    description: 'Inspect.',
+    inputSchema: { type: 'object', properties: {} },
+    run: async (_input, ctx) => {
+      seen.push({ requestContext: ctx.requestContext, locale: ctx.locale, direct: ctx.direct });
+      return { ok: true };
+    },
+  });
+  const transport = toolTurn([inspect], [{ name: 'inspect', args: {} }]);
+  const events = await collect(transport.send(request({ context: { period: '2026-Q4' }, locale: 'fr-fr' }), new AbortController().signal));
+  assert.equal(events.at(-1)?.type, 'done');
+  const transportNull = toolTurn([inspect], [{ name: 'inspect', args: {} }]);
+  const eventsNull = await collect(transportNull.send(request({ context: null }), new AbortController().signal));
+  assert.equal(eventsNull.at(-1)?.type, 'done');
+  assert.deepEqual(seen, [
+    { requestContext: { period: '2026-Q4' }, locale: 'fr-FR', direct: false },
+    { requestContext: null, locale: undefined, direct: false },
+  ]);
+});

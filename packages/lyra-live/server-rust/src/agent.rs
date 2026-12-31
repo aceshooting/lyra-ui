@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::chat::WireEmitter;
 use crate::connector::{Connector, ModelRequest, ProviderError, StopReason, StreamEvent};
+use crate::host::RequestExtensions;
 use crate::locale;
 use crate::settings::Limits;
 use crate::tool::{Tool, ToolContext, ToolResult, fit_output, run_tool, truncate, truncate_utf16};
@@ -45,6 +46,12 @@ pub(crate) struct TurnInput<'a> {
     pub emit: &'a WireEmitter,
     /// Receives a failed tool's name and the text of its [`crate::ToolError::Failed`].
     pub on_tool_error: &'a (dyn Fn(&str, &str) + Sync),
+}
+
+/// Request-scoped data propagated from the HTTP layer into every [`ToolContext`] of a turn.
+pub(crate) struct TurnRequestContext<'a> {
+    pub request_context: Option<Arc<Json>>,
+    pub extensions: &'a RequestExtensions,
 }
 
 /// The outcome of one turn. On failure `history` is the input history and `error` is set; `usage`
@@ -83,13 +90,15 @@ impl From<ProviderError> for Failure {
 
 /// The user message: the prompt, then an optional `<context>` part (language, host context,
 /// view context).
-fn user_message(input: &TurnInput<'_>) -> Result<Message, ErrorCode> {
+fn user_message(
+    input: &TurnInput<'_>,
+    canonical_locale: Option<&str>,
+) -> Result<Message, ErrorCode> {
     let mut lines = Vec::new();
-    if let Some(tag) = input.locale {
-        let tag = locale::canonical(tag).ok_or(ErrorCode::Request)?;
+    if let Some(tag) = canonical_locale {
         lines.push(format!(
             "Language: write the reply in {}.",
-            locale::language_name(&tag)
+            locale::language_name(tag)
         ));
     }
     if let Some(context) = input.context {
@@ -254,11 +263,16 @@ fn rejected(output: &str) -> ToolResult {
 /// Runs one round's tool calls in parallel, emitting `status` and `tool` events around each.
 async fn run_calls(
     input: &TurnInput<'_>,
+    turn_ctx: &TurnRequestContext<'_>,
     calls: &[(String, String, Json)],
     conversation: Arc<Vec<Message>>,
+    canonical_locale: Option<&str>,
 ) -> Message {
     let runs = calls.iter().enumerate().map(|(index, (id, name, call))| {
         let conversation = Arc::clone(&conversation);
+        let request_context = turn_ctx.request_context.clone();
+        let locale = canonical_locale.map(str::to_owned);
+        let extensions = turn_ctx.extensions.clone();
         async move {
             let started = Instant::now();
             (input.emit)(WireEvent::Tool {
@@ -284,6 +298,10 @@ async fn run_calls(
                         cancel: input.cancel.clone(),
                         owner: input.owner.map(str::to_owned),
                         conversation,
+                        request_context,
+                        locale,
+                        extensions,
+                        direct: false,
                     };
                     let on_failed = |error: &str| (input.on_tool_error)(name, error);
                     let timeout = input.limits.tool_timeout;
@@ -348,6 +366,7 @@ fn round_failure(round: &Round) -> Option<Failure> {
 
 async fn run(
     input: &TurnInput<'_>,
+    turn_ctx: &TurnRequestContext<'_>,
     spent: &mut Spent,
 ) -> Result<(Vec<Message>, StopReason), Failure> {
     let limits = input.limits;
@@ -364,8 +383,12 @@ async fn run(
     if used >= limits.max_turns {
         return Err(ErrorCode::ConversationFull.into());
     }
+    let canonical_locale = match input.locale {
+        Some(tag) => Some(locale::canonical(tag).ok_or(ErrorCode::Request)?),
+        None => None,
+    };
     let mut messages = input.history.to_vec();
-    messages.push(user_message(input)?);
+    messages.push(user_message(input, canonical_locale.as_deref())?);
     let tools = input
         .tools
         .iter()
@@ -410,7 +433,16 @@ async fn run(
         }
         if !round.calls.is_empty() {
             let conversation = Arc::new(messages.clone());
-            messages.push(run_calls(input, &round.calls, conversation).await);
+            messages.push(
+                run_calls(
+                    input,
+                    turn_ctx,
+                    &round.calls,
+                    conversation,
+                    canonical_locale.as_deref(),
+                )
+                .await,
+            );
             if input.cancel.is_cancelled() {
                 return Err(ErrorCode::Aborted.into());
             }
@@ -419,15 +451,32 @@ async fn run(
     }
 }
 
+/// Runs one user turn without request-scoped context or extensions.
+#[cfg(test)]
+pub(crate) async fn run_turn(input: TurnInput<'_>) -> TurnResult {
+    let empty = RequestExtensions::default();
+    run_turn_with(
+        input,
+        TurnRequestContext {
+            request_context: None,
+            extensions: &empty,
+        },
+    )
+    .await
+}
+
 /// Runs one user turn. Before any provider call an empty or over-long prompt, an invalid locale
 /// or an oversized host context fails with `request`, and a history already holding `max_turns`
 /// user turns with `conversation-full`. A reply cut by `max_tokens` counts when it is text, and
 /// fails with `too-long` when a tool call was cut or nothing was said; an unknown stop that brought
 /// nothing fails with `provider-stream`. Never emits `done` or `error`: the caller does, after
 /// storing the turn.
-pub(crate) async fn run_turn(input: TurnInput<'_>) -> TurnResult {
+pub(crate) async fn run_turn_with(
+    input: TurnInput<'_>,
+    turn_ctx: TurnRequestContext<'_>,
+) -> TurnResult {
     let mut spent = Spent::default();
-    let outcome = run(&input, &mut spent).await;
+    let outcome = run(&input, &turn_ctx, &mut spent).await;
     let rounds = spent.rounds;
     let usage = match spent.running {
         Some(running) => spent.usage.add(&running),

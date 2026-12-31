@@ -106,8 +106,21 @@ trusted endpoint before moving a conversation. History records and their exports
 - `POST {base}/tools` runs only the host tools you configured (never the dashboard tools and never a
   model), after `authorize`, `rateLimit` and the tool's input check.
 - Tool input is validated before `run`: against the tool's lyra-gen schema subset, or by its own
-  `validate` hook. A tool that serves one user's data takes the user from `ctx.owner`, never from its
-  input, which the model writes.
+  `validate` hook. A tool that serves one user's data takes the user from `ctx.owner` or trusted
+  server-side `ctx.extensions`, never from its input (which the model writes) or from
+  `ctx.requestContext` (which comes from the client).
+- **Origin separation:** `ctx.requestContext` / `ctx.request_context`, `ctx.locale`, and
+  `ctx.extensions` originate strictly from the server's validated HTTP request envelope, middleware
+  or `authorize` callback — never from model tool-call arguments. `ctx.requestContext` is shared
+  read-only (`Arc<Json>` in Rust) or deep-cloned per tool invocation (TypeScript), so one tool call
+  cannot mutate another's snapshot.
+- **Request extensions are server-only:** `LiveRequestExtensions` (TypeScript) and
+  `RequestExtensions` (Rust) hold trusted server-side state such as signed-in principals, workspace
+  handles or internal tokens. They are never serialized into model prompts, `<context>` blocks,
+  `done.history`, stored transcripts, history records, NDJSON wire events, turn reports, HTTP error
+  bodies or `Debug`/`util.inspect` output. On a public `POST {base}/tools` route (`toolsAccess:
+  'public'` / `Access::Public`), `authorize` never runs and `owner` is absent; do not rely on
+  middleware-attached user principals on a public `/tools` route without enforcing authorization.
 - A tool's output reaches the model provider and the page. Outputs over `maxToolOutputBytes`
   (128 KiB by default) are refused.
 - The open-data tools need no keys. Each request is https-only, limited to `OPEN_DATA_HOSTS`, refuses
@@ -116,18 +129,19 @@ trusted endpoint before moving a conversation. History records and their exports
 
 ## Untrusted input
 
-The prompt, `history`, `viewContext` (the dashboard on screen), `requestContext` and dashboard
-verdicts all come from the client. The handler bounds and validates each one and passes the view
-context to the model as untrusted data. Provider blocks in a `history` are accepted only in assistant
-messages. The Anthropic connector replays only the block types the API itself streams. OpenAI
-Responses reconstructs only encrypted reasoning items and recognized assistant phases from those
-blocks. The Chat Completions connector replays only validated `thinking` blocks (text sub-items plus
-optional `closed` or `signature` fields) and tool-call `extra_content` belonging to the same
-provider, dropping any smuggled media, document, audio or tool blocks. When `prompt_cache_key` is
-enabled, server turns pass only the validated conversation id, never user content or credentials. A
-stateless server cannot tell whether a user edited the
-history it receives; a server that needs a trusted transcript should be stateful (`transcripts`).
-Never use `requestContext` for authorization.
+The prompt, `history`, `viewContext` (the dashboard on screen), `requestContext` (request `context`),
+`locale` and dashboard verdicts all come from the client. The handler bounds and validates each one
+(including `context` nesting depth ≤ 64 and `maxContextBytes` on both `POST {base}/chat` and
+`POST {base}/tools`) and passes the view context to the model as untrusted data. Provider blocks in
+a `history` are accepted only in assistant messages. The Anthropic connector replays only the block
+types the API itself streams. OpenAI Responses reconstructs only encrypted reasoning items and
+recognized assistant phases from those blocks. The Chat Completions connector replays only validated
+`thinking` blocks (text sub-items plus optional `closed` or `signature` fields) and tool-call
+`extra_content` belonging to the same provider, dropping any smuggled media, document, audio or tool
+blocks. When `prompt_cache_key` is enabled, server turns pass only the validated conversation id,
+never user content or credentials. A stateless server cannot tell whether a user edited the history
+it receives; a server that needs a trusted transcript should be stateful (`transcripts`). Never use
+`requestContext` for authorization or tenancy; validate domain values before using them in tools.
 
 ## Errors
 
@@ -141,7 +155,13 @@ only, never prompt text, replies, tool data or keys.
 
 ## Server checklist
 
-- `authorize` runs before the body is read; only the exact value `true` admits a request.
+- `authorize` runs before the body is read; only `true` or `{ ok: true, extensions? }` admits a
+  request (`{ ok: false, status: 403 }` answers 403 `forbidden`; everything else fails closed as 401
+  `unauthorized`). In Rust, `Host::authorize` returns `AuthVerdict` (`Allow`, `AllowWith`,
+  `Unauthorized`, or `Forbidden`).
+- `createLiveChatHandler` ignores any runtime 2nd argument (Deno, Bun, Workers, routers) unless its
+  `extensions` property is a real `LiveRequestExtensions` instance from `createRequestExtensions()`,
+  so a runtime `env` object can never accidentally populate tool extensions.
 - With more than one user, add `identify`, or they all share one history.
 - Set `allowedOrigins` when the handler is reachable from other sites.
 - Add `rateLimit` for public pages; a refusal answers 429 with `retry-after` when you give

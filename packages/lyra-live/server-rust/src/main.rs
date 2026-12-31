@@ -13,10 +13,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lyra_live_server::{
-    Access, AddressSource, AnthropicConnector, AnthropicServerTool, ConfigError, FileStore, Host,
-    LiveServer, LoginEvent, MemoryStore, ModelInfo, OpenAiPreset, PasswordLogin, PasswordSessions,
-    ProviderConfig, RateGrant, RateLimitKind, RateVerdict, Reasoning, RequestInfo,
-    ScriptedConnector, SlidingWindowLimiter, TurnReport,
+    Access, AddressSource, AnthropicConnector, AnthropicServerTool, AuthVerdict, ConfigError,
+    FileStore, Host, LiveServer, LoginEvent, MemoryStore, ModelInfo, OpenAiPreset, PasswordLogin,
+    PasswordSessions, ProviderConfig, RateGrant, RateLimitKind, RateVerdict, Reasoning,
+    RequestInfo, ScriptedConnector, SlidingWindowLimiter, TurnReport,
 };
 
 const DEFAULT_PORT: u16 = 8787;
@@ -169,10 +169,16 @@ fn refuse(limiter: &SlidingWindowLimiter, key: &str) -> RateVerdict {
 }
 
 impl Host for EnvHost {
-    fn authorize(&self, request: &RequestInfo) -> bool {
-        self.sessions
+    fn authorize(&self, request: &RequestInfo) -> AuthVerdict {
+        if self
+            .sessions
             .as_ref()
             .is_none_or(|s| s.session(request).is_some())
+        {
+            AuthVerdict::Allow
+        } else {
+            AuthVerdict::Unauthorized
+        }
     }
 
     // No `identify`: one shared password names nobody, so everyone who signs in shares one history,
@@ -417,6 +423,7 @@ async fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use axum::http::{HeaderMap, Method, Uri, header};
+    use lyra_live_server::RequestExtensions;
 
     use super::*;
 
@@ -429,6 +436,7 @@ mod tests {
             uri: Uri::from_static("/chat"),
             headers,
             peer: Some(peer.parse().expect("an address")),
+            extensions: RequestExtensions::default(),
         }
     }
 

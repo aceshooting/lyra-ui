@@ -7,10 +7,11 @@
  */
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
 import type { LiveOwner } from './history.js';
-import { admitForApproval, fitToolOutput, runAdmittedTool, runTool, toolRequiresApproval, type LiveTool, type LiveToolResult } from './tools.js';
+import type { LiveRequestExtensions } from './request-extensions.js';
+import { admitForApproval, fitToolOutput, runAdmittedTool, runTool, toolRequiresApproval, type LiveTool, type LiveToolContext, type LiveToolResult } from './tools.js';
 import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveReasoning, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
-import { cutText, utf8Bytes } from './utf8.js';
+import { canonicalLocale, cutText, utf8Bytes } from './utf8.js';
 
 /** Per-turn bounds. Missing, non-finite or out-of-range values fall back to the default; values above a cap clamp to it. */
 export interface LiveLimits {
@@ -49,6 +50,10 @@ export interface AgentTurnOptions {
   locale?: string;
   /** Host-written context (for example today's date), at most 2048 UTF-8 bytes, appended to the context block. */
   context?: string;
+  /** Validated client `context` JSON passed to tools as `ctx.requestContext` (deep-cloned per call). Untrusted client data; never from model arguments. */
+  requestContext?: JsonValue;
+  /** Trusted server-side request extensions passed to tools as `ctx.extensions`. Never serialized into prompts, history or wire events. */
+  extensions?: LiveRequestExtensions;
   tools: LiveTool[];
   limits?: LiveLimits;
   /** `false` asks the connector to leave its provider-run server tools out of every call of this turn. */
@@ -93,7 +98,6 @@ const LIMITS: { [K in keyof LiveLimits]-?: { fallback: number; cap: number; min:
   maxServerToolUses: { fallback: 6, cap: 50, min: 0 },
   maxToolOutputBytes: { fallback: 131_072, cap: 524_288, min: 1024 },
 };
-const MAX_LOCALE_LENGTH = 35;
 const MAX_CONTEXT_BYTES = 2048;
 const MAX_SUMMARY_LENGTH = 200;
 const MAX_NAME_ECHO = 64;
@@ -128,21 +132,10 @@ function languageName(locale: string): string {
   }
 }
 
-function canonicalLocale(locale: string): string | undefined {
-  if (locale.length > MAX_LOCALE_LENGTH) return undefined;
-  try {
-    return Intl.getCanonicalLocales(locale)[0];
-  } catch {
-    return undefined;
-  }
-}
-
 /** The user message: the prompt, then an optional `<context>` text part (language, host context, view context). */
-function userMessage(o: AgentTurnOptions): LiveMessage {
+function userMessage(o: AgentTurnOptions, locale: string | undefined): LiveMessage {
   const lines: string[] = [];
-  if (o.locale !== undefined) {
-    const locale = typeof o.locale === 'string' ? canonicalLocale(o.locale) : undefined;
-    if (!locale) throw new TurnError('request');
+  if (locale !== undefined) {
     lines.push(`Language: write the reply in ${languageName(locale)}.`);
   }
   if (o.context !== undefined) {
@@ -245,7 +238,7 @@ function serverToolUses(usage: LiveUsage): number {
 const rejected = (output: string): LiveToolResult => ({ output, isError: true });
 
 /** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
-async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>): Promise<LiveMessage> {
+async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>, locale: string | undefined): Promise<LiveMessage> {
   const byName = new Map<string, LiveTool>();
   for (const t of o.tools) if (!byName.has(t.name)) byName.set(t.name, t);
   // A listener can end the turn while siblings are running or waiting for approval.
@@ -307,7 +300,15 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
         }
         if (!result) {
           notify({ type: 'status', tool: call.name });
-          const context = { signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
+          const context: LiveToolContext = {
+            signal,
+            conversation,
+            direct: false,
+            ...(o.owner === undefined ? {} : { owner: o.owner }),
+            ...(o.requestContext === undefined ? {} : { requestContext: structuredClone(o.requestContext) }),
+            ...(locale === undefined ? {} : { locale }),
+            ...(o.extensions === undefined ? {} : { extensions: o.extensions }),
+          };
           const ran = checked
             ? (await runAdmittedTool(tool, checked.value, context, limits.toolTimeoutMs, onError)).result
             : await runTool(tool, call.input, context, limits.toolTimeoutMs, onError);
@@ -361,7 +362,12 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
   try {
     if (typeof o.prompt !== 'string' || !o.prompt.trim() || o.prompt.length > limits.maxPromptChars) throw new TurnError('request');
     if (o.history.filter(message => message.role === 'user').length >= limits.maxTurns) throw new TurnError('conversation-full');
-    const messages: LiveMessage[] = [...o.history, userMessage(o)];
+    let locale: string | undefined;
+    if (o.locale !== undefined) {
+      locale = canonicalLocale(o.locale);
+      if (!locale) throw new TurnError('request');
+    }
+    const messages: LiveMessage[] = [...o.history, userMessage(o, locale)];
     const seenTools = new Set<string>();
     const tools: LiveToolSpec[] = [];
     for (const t of o.tools) {
@@ -400,7 +406,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       }
       if (round >= limits.maxRounds) throw new TurnError('too-many-rounds');
       if (result.calls.length) {
-        messages.push(await runCalls(o, result.calls, [...messages], limits));
+        messages.push(await runCalls(o, result.calls, [...messages], limits, locale));
         if (o.signal.aborted) throw new TurnError('aborted');
       }
     }

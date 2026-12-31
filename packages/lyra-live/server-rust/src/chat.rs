@@ -17,13 +17,13 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::agent::{self, TurnInput};
+use crate::agent::{self, TurnInput, TurnRequestContext};
 use crate::claims::Claim;
 use crate::connector::BoxFuture;
 use crate::dashboard::{CandidateTool, TurnDashboards};
 use crate::docs::DocsTool;
 use crate::history::{HistoryRecord, RecordToolCall, Transcript, is_id, validate_record};
-use crate::host::{ChatBody, Outcome, RateGrant, TurnReport};
+use crate::host::{ChatBody, Outcome, RateGrant, RequestExtensions, TurnReport};
 use crate::http::{self, Refusal, refuse};
 use crate::locale;
 use crate::server::{Inner, run_blocking_store};
@@ -34,6 +34,7 @@ use crate::view_context::parse_view_context;
 
 const MAX_LABEL: usize = 200;
 const MAX_HOST_CONTEXT_BYTES: usize = 2048;
+const MAX_CONTEXT_DEPTH: usize = 64;
 /// The longest line clients accept, its newline not counted.
 const MAX_LINE_BYTES: usize = 524_288;
 /// Bounded per-turn stream queue so slow readers apply backpressure to upstream LLM reads.
@@ -69,6 +70,49 @@ pub(crate) struct ChatRequest {
 
 fn bad() -> Refusal {
     refuse(StatusCode::BAD_REQUEST, ErrorCode::Request)
+}
+
+fn context_depth_ok(value: &Json, depth: usize) -> bool {
+    if depth > MAX_CONTEXT_DEPTH {
+        return false;
+    }
+    match value {
+        Json::Array(items) => items.iter().all(|item| context_depth_ok(item, depth + 1)),
+        Json::Object(members) => members
+            .values()
+            .all(|item| context_depth_ok(item, depth + 1)),
+        _ => true,
+    }
+}
+
+/// Validates an optional BCP 47 `locale` field from a `/chat` or `/tools` request body.
+pub(crate) fn parse_locale(value: Option<&Json>) -> Result<Option<String>, Refusal> {
+    match value {
+        None => Ok(None),
+        Some(Json::String(tag)) => Ok(Some(locale::canonical(tag).ok_or_else(bad)?)),
+        Some(_) => Err(bad()),
+    }
+}
+
+/// Validates an optional `context` field from a `/chat` or `/tools` request body: depth <= 64
+/// (400 `request`) and serialized UTF-8 byte length <= `max_bytes` (413 `context-too-large`).
+pub(crate) fn parse_context(
+    value: Option<&Json>,
+    max_bytes: usize,
+) -> Result<Option<Json>, Refusal> {
+    let Some(context) = value else {
+        return Ok(None);
+    };
+    if !context_depth_ok(context, 0) {
+        return Err(bad());
+    }
+    if context.to_string().len() > max_bytes {
+        return Err(refuse(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            ErrorCode::ContextTooLarge,
+        ));
+    }
+    Ok(Some(context.clone()))
 }
 
 fn label(value: Option<&Json>) -> Result<String, Refusal> {
@@ -207,21 +251,8 @@ pub(crate) async fn parse(
     } else {
         history(body.get("history"), settings.limits.max_messages)?
     };
-    let locale = match body.get("locale") {
-        None => None,
-        Some(Json::String(tag)) => Some(locale::canonical(tag).ok_or_else(bad)?),
-        Some(_) => return Err(bad()),
-    };
-    let context = body.get("context").cloned();
-    if context
-        .as_ref()
-        .is_some_and(|c| c.to_string().len() > settings.limits.max_context_bytes)
-    {
-        return Err(refuse(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            ErrorCode::ContextTooLarge,
-        ));
-    }
+    let locale = parse_locale(body.get("locale"))?;
+    let context = parse_context(body.get("context"), settings.limits.max_context_bytes)?;
     let models = provider
         .models()
         .await
@@ -277,6 +308,7 @@ pub(crate) async fn parse(
 pub(crate) struct TurnExtras {
     pub context: Option<String>,
     pub owner: Option<String>,
+    pub extensions: RequestExtensions,
     pub server_tools: bool,
     pub grant: RateGrant,
 }
@@ -597,26 +629,33 @@ async fn run(
             .filter_map(|name| settings.tools.get(name).cloned()),
     );
     let on_tool_error = |tool: &str, error: &str| inner.host.on_tool_error(tool, error);
-    let turn = agent::run_turn(TurnInput {
-        connector: provider.config.connector.as_ref(),
-        model: &chat.body.model,
-        effort: chat.body.effort,
-        reasoning: settings.reasoning,
-        system: &settings.system,
-        history: &chat.history,
-        prompt: &chat.body.prompt,
-        view_context: chat.view_context.as_deref(),
-        locale: chat.body.locale.as_deref(),
-        context: extras.context.as_deref(),
-        tools: &tools,
-        limits: &settings.limits,
-        server_tools: extras.server_tools,
-        prompt_cache_key: Some(&chat.body.conversation_id),
-        owner,
-        cancel: &cancel,
-        emit: &emit,
-        on_tool_error: &on_tool_error,
-    });
+    let request_context = chat.body.context.as_ref().map(|c| Arc::new(c.clone()));
+    let turn = agent::run_turn_with(
+        TurnInput {
+            connector: provider.config.connector.as_ref(),
+            model: &chat.body.model,
+            effort: chat.body.effort,
+            reasoning: settings.reasoning,
+            system: &settings.system,
+            history: &chat.history,
+            prompt: &chat.body.prompt,
+            view_context: chat.view_context.as_deref(),
+            locale: chat.body.locale.as_deref(),
+            context: extras.context.as_deref(),
+            tools: &tools,
+            limits: &settings.limits,
+            server_tools: extras.server_tools,
+            prompt_cache_key: Some(&chat.body.conversation_id),
+            owner,
+            cancel: &cancel,
+            emit: &emit,
+            on_tool_error: &on_tool_error,
+        },
+        TurnRequestContext {
+            request_context,
+            extensions: &extras.extensions,
+        },
+    );
     let mut turn = std::pin::pin!(turn);
     let mut timed_out = false;
     let turn = tokio::select! {

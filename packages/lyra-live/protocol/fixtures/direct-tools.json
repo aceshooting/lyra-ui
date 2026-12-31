@@ -36,6 +36,21 @@
       "id": "unknown-tool",
       "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "no_such_tool", "input": {} } },
       "response": { "status": 404, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
+    },
+    {
+      "id": "run-with-context-and-locale",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "lookup_population", "input": { "city": "Paris" }, "locale": "fr-FR", "context": { "period": "2026-Q4" } } },
+      "response": { "status": 200, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "output": { "city": "Paris", "population": 2102650 } } }
+    },
+    {
+      "id": "context-too-large",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "lookup_population", "input": { "city": "Paris" }, "context": "" }, "generate": { "pointer": "/context", "repeat": "x", "count": 4200 } },
+      "response": { "status": 413, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "context-too-large" } }
+    },
+    {
+      "id": "invalid-locale",
+      "request": { "method": "POST", "path": "/tools", "headers": { "content-type": "application/json" }, "body": { "name": "lookup_population", "input": { "city": "Paris" }, "locale": "not a locale" } },
+      "response": { "status": 400, "headers": { "content-type": "application/json", "cache-control": "no-store" }, "body": { "error": "request" } }
     }
   ]
 }

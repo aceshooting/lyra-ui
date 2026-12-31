@@ -7,7 +7,6 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
-use tokio_util::sync::CancellationToken;
 
 use super::fetch::test_support::FakeHttp;
 use super::fetch::{HttpResponse, TransportError};
@@ -71,12 +70,7 @@ fn find(tools: &[Arc<dyn Tool>], name: &str) -> Arc<dyn Tool> {
 }
 
 fn ctx() -> ToolContext {
-    ToolContext {
-        call_id: String::new(),
-        cancel: CancellationToken::new(),
-        owner: None,
-        conversation: Arc::new(Vec::new()),
-    }
+    ToolContext::default()
 }
 
 async fn run(http: Arc<FakeHttp>, name: &str, input: Json) -> Result<Json, ToolError> {

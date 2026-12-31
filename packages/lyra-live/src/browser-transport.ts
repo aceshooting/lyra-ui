@@ -276,6 +276,9 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         // A copy: the page may change what it is shown, while the model still reads the original.
         return { ...event, result: JSON.parse(result) as JsonValue };
       };
+      const requestContext = r.context === undefined || r.context === null || typeof r.context === 'string'
+        ? r.context
+        : (JSON.parse(context!) as JsonValue);
       const turn = runAgentTurn({
         connector,
         model: r.model,
@@ -286,6 +289,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         ...(r.viewContext ? { viewContext: r.viewContext } : {}),
         ...(r.locale ? { locale: r.locale } : {}),
         ...(context === undefined ? {} : { context }),
+        ...(requestContext === undefined ? {} : { requestContext }),
         tools: [...own, ...(o.tools ?? [])],
         ...(o.limits ? { limits: o.limits } : {}),
         ...(o.reasoning ? { reasoning: o.reasoning } : {}),

@@ -106,6 +106,18 @@ export async function readBoundedResponseText(
   return read.ok ? { ok: true, text: decodeUtf8(read.bytes) } : read;
 }
 
+const MAX_LOCALE_LENGTH = 35;
+
+/** Canonical form of a BCP 47 locale tag of 1 to 35 characters, or `undefined` when invalid. */
+export function canonicalLocale(locale: unknown): string | undefined {
+  if (typeof locale !== 'string' || !locale || locale.length > MAX_LOCALE_LENGTH) return undefined;
+  try {
+    return Intl.getCanonicalLocales(locale)[0];
+  } catch {
+    return undefined;
+  }
+}
+
 /** The largest `GET /config` answer in bytes: what the transport reads, and what the handler shortens its lists to. */
 export const MAX_CONFIG_BYTES = 1_048_576;
 

@@ -16,6 +16,8 @@ export type {
 } from './types.js';
 export { defineTool, LiveToolError, remoteTool, runTool } from './tools.js';
 export type { JsonObjectSchema, JsonSchema, LiveTool, LiveToolContext, LiveToolResult, LiveToolValidation, RemoteToolOptions } from './tools.js';
+export { createRequestExtensions, isRequestExtensions, LiveRequestExtensions } from './request-extensions.js';
+export type { LiveExtensionKey, LiveRequestExtensionsInput } from './request-extensions.js';
 export { mcpTools } from './mcp-tools.js';
 export type { McpClientLike, McpContentBlock, McpToolCallResult, McpToolDefinition, McpToolsOptions } from './mcp-tools.js';
 export { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';

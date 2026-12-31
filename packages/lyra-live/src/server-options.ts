@@ -9,6 +9,7 @@ import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith } 
 import type { ConversationStore, LiveOwner, LiveOwnerScope } from './history.js';
 import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
+import type { LiveRequestExtensions, LiveRequestExtensionsInput } from './request-extensions.js';
 import { orAborted } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveReasoning, LiveToolApprovalHandler, LiveUsage } from './types.js';
@@ -125,6 +126,21 @@ export interface LiveHandlerLimits extends LiveLimits {
   maxContextBytes?: number;
 }
 
+/** Result of `authorize(request, signal)`. Any other value fails closed as 401 `unauthorized`. */
+export type LiveAuthorizeResult =
+  | boolean
+  | { readonly ok: true; readonly extensions?: LiveRequestExtensionsInput }
+  | { readonly ok: false; readonly status?: 401 | 403 };
+
+/**
+ * Optional trusted server-side context passed into the Fetch handler by outer middleware.
+ * Only a real {@link LiveRequestExtensions} instance (from `createRequestExtensions()`) is read;
+ * any other 2nd argument passed by a Fetch runtime (Deno, Bun, Workers, routers) is ignored.
+ */
+export interface LiveRequestContext {
+  readonly extensions?: LiveRequestExtensions;
+}
+
 /** Options for `createLiveChatHandler`. `providers`, `catalog` and `authorize` are required; with a `store` or `transcripts` also `identify` or `sharedHistory`. */
 export interface LiveHandlerOptions {
   /** Server-held providers by id. Requests name one of these ids. Empty (with `tools`) makes a tools-only server: `/config` lists no provider and `/chat` answers 400. */
@@ -139,8 +155,8 @@ export interface LiveHandlerOptions {
   system?: string;
   /** Surface id of generated views; default `'live'`. A view context for this surface continues its revision. */
   surfaceId?: string;
-  /** Runs before any body read; only the exact value `true` admits the request. */
-  authorize(request: Request, signal: AbortSignal): Promise<boolean>;
+  /** Runs before any body read; `true` or `{ ok: true, extensions? }` admits, `{ ok: false, status: 403 }` answers 403 `forbidden`, and any other value answers 401 `unauthorized`. */
+  authorize(request: Request, signal: AbortSignal): Promise<LiveAuthorizeResult> | LiveAuthorizeResult;
   /**
    * Names the caller: a user or session id (1 to 200 characters) or a JSON object (at most 2048
    * characters serialized); anything else counts as unnamed. Runs after `authorize` on every route it

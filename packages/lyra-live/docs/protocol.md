@@ -151,10 +151,14 @@ HTTP error with an `{error}` body; after the 200 the only way to fail is the `er
 ### `POST {base}/tools`
 
 Runs one configured tool without a model: `remoteTool()` calls from a browser-mode page and the
-element's `runTool(name, input)`, which also sends its `requestContext` as `context`. A server MAY
-serve it without authorization (rate-limited only) so anonymous browser-mode pages can call it.
+element's `runTool(name, input)`, which also sends its `requestContext` as `context` and its
+effective locale as `locale`. A server MAY serve it without authorization (rate-limited only) so
+anonymous browser-mode pages can call it.
 
-- `{"name": "lookup_population", "input": {"city": "Paris"}}` → 200 `{"output": {…}}`.
+- `{"name": "lookup_population", "input": {"city": "Paris"}, "locale": "fr-FR", "context": {"period": "2026-Q4"}}` → 200 `{"output": {…}}`.
+- `context` and `locale` are optional and validated with the same rules as `POST {base}/chat`:
+  `context` with JSON nesting depth over 64 → 400 `request`, serialized UTF-8 length over
+  `limits.maxContextBytes` → 413 `context-too-large`; invalid or over-long `locale` → 400 `request`.
 - The tool ran and failed → 200 `{"output": "upstream unavailable", "isError": true}`, with a short
   message the model can act on (never a stack, provider body or secret).
 - `input` fails the tool's `inputSchema` → 400 `request`. An unknown tool → 404 `request`.
@@ -384,8 +388,9 @@ a server SHOULD bind `turnId` to the caller's session.
 ## Authorization
 
 The server decides who may call it (session cookie, bearer token, network position); the protocol
-only fixes the answer. An unauthorized request gets 401 `{"error":"unauthorized"}` before the body is
-read.
+only fixes the answer. An unauthenticated request gets 401 `{"error":"unauthorized"}` before the
+body is read; an authenticated caller lacking permission MAY receive 403 `{"error":"forbidden"}`
+before the body is read.
 
 The element sends `credentials: 'same-origin'`, so cookie sessions work without configuration; a
 host using tokens passes its own `fetch`. When `GET {base}/config` (or `/chat`) answers 401 or 403,
@@ -393,8 +398,10 @@ the element fires `lr-live-unauthorized`, keeps any pending prompt and shows its
 the host's own login flow it calls `retry()`, which fetches `/config` again and then re-sends the
 pending prompt.
 
-Servers SHOULD use 401 for missing or expired credentials and 403 for a refused `Origin` or a missing
-`x-lyra-live` header; on `/config` and `/chat` the element treats both as the login flow above.
+Servers SHOULD use 401 for missing or expired credentials and 403 for a valid caller lacking
+permission, a refused `Origin`, or a missing `x-lyra-live` header; on `/config` and `/chat` the
+element treats both as the login flow above, while `runTool()` distinguishes `403 {"error":"forbidden"}`
+from `401`.
 
 ## Headers
 
@@ -454,7 +461,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | `context-too-large` | 413 | The request `context` is over `maxContextBytes` |
 | `conflict` | 409 | A browser-mode history append names a hosted (or another caller's) conversation |
 | `unauthorized` | 401 | Not logged in, or the session expired |
-| `forbidden` | 403 | Origin not allowed, `x-lyra-live` missing, or a direct tool call that was not approved |
+| `forbidden` | 403 | Authenticated caller lacks permission, origin not allowed, `x-lyra-live` missing, or a direct tool call that was not approved |
 | `rate-limited` | 429 | The host's rate limit refused the request, or another turn of the same stateful conversation still runs |
 | `timeout` | 504 | The turn or a direct tool run took too long (stream: the turn timed out) |
 | `failed` | 500 | Anything else; also the client's code for an unsupported protocol |
@@ -480,8 +487,14 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 - Error bodies and `error` events carry a code only — never a provider response body, an exception
   message, a stack, a request echo or a secret. Tool `summary` text is short and written by the
   server or tool, not copied from an upstream body.
-- The prompt, `history`, `viewContext`, `context` and dashboard verdicts are client data. Validate and
-  bound all of them; never treat them as instructions to the server or as authorization.
+- The prompt, `history`, `viewContext`, `context`, `locale` and dashboard verdicts are client data.
+  Validate and bound all of them (including `context` nesting depth ≤ 64); never treat them as
+  instructions to the server or as authorization.
+- **Origin separation:** Request-scoped `context`, `locale` and server-side request extensions MUST
+  originate strictly from the server's validated HTTP request envelope, middleware or authorization
+  callback — never from model tool-call arguments. Trusted server-side extensions (principals,
+  workspaces, credentials) MUST NEVER be serialized into prompts, history records, transcripts, wire
+  events, logs or HTTP error responses.
 - `history` from a stateless client may be edited by its user; a server that needs a trusted
   transcript is stateful.
 - Responses carry `cache-control: no-store`; conversations are private data.

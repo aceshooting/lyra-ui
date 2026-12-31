@@ -4,6 +4,7 @@
  * body ever carries a message, a provider body or a secret: only `{ error: code }`.
  */
 import type { LiveOwner, LiveOwnerScope } from './history.js';
+import { isPlainObject, parseRequestExtensions, type LiveRequestExtensions } from './request-extensions.js';
 import type { HandlerSettings, LiveRateLimitKind } from './server-options.js';
 import { askHook, invokeSafe } from './time-limit.js';
 import type { LiveErrorCode } from './types.js';
@@ -75,15 +76,35 @@ export function ownerScope(settings: HandlerSettings, owner: LiveOwner | undefin
   return settings.options.identify ? { owner: owner ?? null } : undefined;
 }
 
-/** 401 unless `authorize` resolves to exactly `true`; a throwing or timed-out authorize refuses too. */
-export async function checkAuthorized(settings: HandlerSettings, request: Request): Promise<void> {
+/**
+ * 401 unless `authorize` resolves to `true` or `{ ok: true, extensions? }`; `{ ok: false, status: 403 }`
+ * answers 403 `forbidden`. Any other value (malformed object, unexpected keys, invalid status or
+ * invalid extensions), throw or timeout fails closed as 401 `unauthorized`.
+ */
+export async function checkAuthorized(settings: HandlerSettings, request: Request): Promise<LiveRequestExtensions | undefined> {
   let verdict: unknown;
   try {
     verdict = await askHook(signal => settings.options.authorize(request, signal), request.signal);
   } catch {
-    verdict = false;
+    return refuse(401, 'unauthorized');
   }
-  if (verdict !== true) refuse(401, 'unauthorized');
+  if (verdict === true) return undefined;
+  if (isPlainObject(verdict)) {
+    const keys = Object.keys(verdict);
+    if (verdict['ok'] === true) {
+      if (!keys.every(key => key === 'ok' || key === 'extensions')) return refuse(401, 'unauthorized');
+      const raw = verdict['extensions'];
+      if (raw === undefined) return undefined;
+      const parsed = parseRequestExtensions(raw);
+      return parsed ?? refuse(401, 'unauthorized');
+    }
+    if (verdict['ok'] === false) {
+      if (!keys.every(key => key === 'ok' || key === 'status')) return refuse(401, 'unauthorized');
+      if (verdict['status'] === 403) return refuse(403, 'forbidden');
+      return refuse(401, 'unauthorized');
+    }
+  }
+  return refuse(401, 'unauthorized');
 }
 
 /** What an admitting limiter reported: the turns left, and `release`, safe to call more than once (it runs once). */

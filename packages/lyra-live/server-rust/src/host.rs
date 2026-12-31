@@ -4,12 +4,176 @@
 
 use std::fmt;
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 
-use axum::http::{HeaderMap, Method, Uri};
+use axum::http::{Extensions, HeaderMap, Method, Uri};
 use serde::Serialize;
 
 use crate::types::{Effort, ErrorCode, Json, Usage};
+
+/// Mutable builder for constructing a [`RequestExtensions`] bag before freezing it (for example in
+/// [`Host::authorize`] with [`AuthVerdict::AllowWith`] or in unit tests).
+///
+/// [`fmt::Debug`] is opaque so inserted principals or tokens are never written to logs.
+#[derive(Default)]
+pub struct RequestExtensionsBuilder {
+    inner: Extensions,
+}
+
+impl RequestExtensionsBuilder {
+    /// Creates an empty builder.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Inserts a typed value, returning any earlier value of the same type.
+    pub fn insert<T: Clone + Send + Sync + 'static>(&mut self, value: T) -> Option<T> {
+        self.inner.insert(value)
+    }
+
+    /// Inserts a typed value and returns `self` for chaining.
+    #[must_use]
+    pub fn with<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.inner.insert(value);
+        self
+    }
+
+    /// Freezes the builder into a read-only [`RequestExtensions`].
+    #[must_use]
+    pub fn build(self) -> RequestExtensions {
+        RequestExtensions::from(self.inner)
+    }
+}
+
+impl From<Extensions> for RequestExtensionsBuilder {
+    fn from(inner: Extensions) -> Self {
+        Self { inner }
+    }
+}
+
+impl fmt::Debug for RequestExtensionsBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RequestExtensionsBuilder(..)")
+    }
+}
+
+/// Read-only, cheaply cloneable bag of trusted server-side extensions attached by HTTP middleware
+/// (`axum::http::Request::extensions`) and/or [`Host::authorize`] via [`AuthVerdict::AllowWith`].
+///
+/// Extensions are typed (`Send + Sync + 'static`), read via [`RequestExtensions::get`], and never
+/// serialized into prompts, history, wire events or error responses. [`fmt::Debug`] is opaque so
+/// principals or secrets are never logged.
+#[derive(Clone, Default)]
+pub struct RequestExtensions {
+    layers: Vec<Arc<Extensions>>,
+}
+
+impl RequestExtensions {
+    /// Creates an empty extension bag.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Starts a [`RequestExtensionsBuilder`] for inserting multiple typed extensions.
+    #[must_use]
+    pub fn builder() -> RequestExtensionsBuilder {
+        RequestExtensionsBuilder::new()
+    }
+
+    /// Creates a [`RequestExtensions`] holding a single typed value.
+    #[must_use]
+    pub fn with<T: Clone + Send + Sync + 'static>(value: T) -> Self {
+        Self::builder().with(value).build()
+    }
+
+    /// Looks up a typed server-side extension; later layers (such as [`AuthVerdict::AllowWith`])
+    /// take precedence over earlier layers (such as HTTP middleware) on the same type.
+    #[must_use]
+    pub fn get<T: Send + Sync + 'static>(&self) -> Option<&T> {
+        self.layers.iter().rev().find_map(|layer| layer.get::<T>())
+    }
+
+    /// Whether a value of type `T` is present.
+    #[must_use]
+    pub fn contains<T: Send + Sync + 'static>(&self) -> bool {
+        self.get::<T>().is_some()
+    }
+
+    /// Whether no extensions are attached.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.layers.is_empty()
+    }
+
+    /// Returns a new [`RequestExtensions`] with `overlay` layered on top of `self`, without
+    /// mutating either bag or any shared `Arc`. Values in `overlay` win over `self` on the same
+    /// type.
+    #[must_use]
+    pub fn merge(&self, overlay: &Self) -> Self {
+        if overlay.layers.is_empty() {
+            return self.clone();
+        }
+        if self.layers.is_empty() {
+            return overlay.clone();
+        }
+        let mut layers = Vec::with_capacity(self.layers.len() + overlay.layers.len());
+        layers.extend(self.layers.iter().cloned());
+        layers.extend(overlay.layers.iter().cloned());
+        Self { layers }
+    }
+}
+
+impl From<Extensions> for RequestExtensions {
+    fn from(extensions: Extensions) -> Self {
+        if extensions.is_empty() {
+            Self::default()
+        } else {
+            Self {
+                layers: vec![Arc::new(extensions)],
+            }
+        }
+    }
+}
+
+impl From<RequestExtensionsBuilder> for RequestExtensions {
+    fn from(builder: RequestExtensionsBuilder) -> Self {
+        builder.build()
+    }
+}
+
+impl fmt::Debug for RequestExtensions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RequestExtensions(..)")
+    }
+}
+
+/// Decision returned by [`Host::authorize`].
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum AuthVerdict {
+    /// Admit the request, keeping any middleware extensions already on [`RequestInfo`].
+    Allow,
+    /// Admit the request and layer additional server-side extensions onto [`RequestInfo`] and
+    /// every downstream [`ToolContext`](crate::ToolContext). Auth extensions take precedence over
+    /// middleware extensions on the same type.
+    AllowWith(RequestExtensions),
+    /// Refuse with `401 {"error":"unauthorized"}` (missing or expired credentials).
+    Unauthorized,
+    /// Refuse with `403 {"error":"forbidden"}` (valid credentials lacking permission).
+    Forbidden,
+}
+
+impl AuthVerdict {
+    /// Admits the request and layers `extensions` onto [`RequestInfo`] and downstream
+    /// [`ToolContext`](crate::ToolContext) values.
+    #[must_use]
+    pub fn allow_with(extensions: impl Into<RequestExtensions>) -> Self {
+        Self::AllowWith(extensions.into())
+    }
+}
 
 /// What a hook may read about a request. The body is never included: authorization runs before
 /// it is read.
@@ -23,6 +187,8 @@ pub struct RequestInfo {
     pub headers: HeaderMap,
     /// The TCP peer, when the listener reports it.
     pub peer: Option<SocketAddr>,
+    /// Trusted server-side extensions attached by HTTP middleware and/or [`Host::authorize`].
+    pub extensions: RequestExtensions,
 }
 
 impl RequestInfo {
@@ -44,6 +210,12 @@ impl RequestInfo {
                 let (key, value) = pair.split_once('=')?;
                 (key.trim() == name).then(|| value.trim())
             })
+    }
+
+    /// Looks up a typed server-side extension attached by HTTP middleware or [`Host::authorize`].
+    #[must_use]
+    pub fn extension<T: Send + Sync + 'static>(&self) -> Option<&T> {
+        self.extensions.get::<T>()
     }
 }
 
@@ -189,8 +361,11 @@ pub struct TurnReport {
 
 /// The host's decisions. Only [`Host::authorize`] is required.
 pub trait Host: Send + Sync + 'static {
-    /// Runs before any body read; `false` answers 401 `unauthorized`.
-    fn authorize(&self, request: &RequestInfo) -> bool;
+    /// Runs before any body read. [`AuthVerdict::Unauthorized`] answers 401 `unauthorized`,
+    /// [`AuthVerdict::Forbidden`] answers 403 `forbidden`, and [`AuthVerdict::AllowWith`] layers
+    /// trusted server-side extensions onto [`RequestInfo`] before [`Host::identify`],
+    /// [`Host::rate_limit`], [`Host::turn_options`], [`Host::context`] and every tool call.
+    fn authorize(&self, request: &RequestInfo) -> AuthVerdict;
 
     /// Names the caller (1 to 200 characters). Each conversation belongs to the caller who started
     /// it: only they can list, read, export, delete or continue it, and callers left unnamed (the
@@ -256,7 +431,58 @@ pub trait Host: Send + Sync + 'static {
 pub struct OpenHost;
 
 impl Host for OpenHost {
-    fn authorize(&self, _request: &RequestInfo) -> bool {
-        true
+    fn authorize(&self, _request: &RequestInfo) -> AuthVerdict {
+        AuthVerdict::Allow
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct Principal(&'static str);
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct Workspace(&'static str);
+
+    #[test]
+    fn request_extensions_debug_is_opaque_and_merge_prefers_overlay_without_mutating() {
+        let mut mw_ext = Extensions::new();
+        mw_ext.insert(Principal("mw-secret-principal"));
+        mw_ext.insert(Workspace("ws-shared"));
+        let middleware = RequestExtensions::from(mw_ext);
+
+        let mut builder = RequestExtensions::builder();
+        assert_eq!(builder.insert(Principal("auth-secret-principal")), None);
+        assert_eq!(
+            format!("{builder:?}"),
+            "RequestExtensionsBuilder(..)",
+            "builder debug must stay opaque"
+        );
+        let auth = builder.build();
+        let merged = middleware.merge(&auth);
+
+        assert_eq!(
+            merged.get::<Principal>(),
+            Some(&Principal("auth-secret-principal"))
+        );
+        assert_eq!(merged.get::<Workspace>(), Some(&Workspace("ws-shared")));
+        assert!(merged.contains::<Principal>());
+        assert!(!merged.is_empty());
+        // Middleware bag was not mutated when layered with auth extensions.
+        assert_eq!(
+            middleware.get::<Principal>(),
+            Some(&Principal("mw-secret-principal"))
+        );
+
+        let debug = format!("{merged:?}");
+        assert_eq!(debug, "RequestExtensions(..)");
+        assert!(!debug.contains("secret"));
+
+        let verdict = AuthVerdict::allow_with(RequestExtensions::with(Principal("token-xyz")));
+        let verdict_debug = format!("{verdict:?}");
+        assert!(!verdict_debug.contains("token-xyz"));
+        assert!(verdict_debug.contains("RequestExtensions(..)"));
     }
 }

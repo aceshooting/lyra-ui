@@ -11,8 +11,8 @@ use axum::http::{HeaderValue, Request, StatusCode, header};
 use axum::response::Response;
 use futures::StreamExt;
 use lyra_live_server::{
-    Access, BoxFuture, Connector, EventStream, FileStore, Host, Json, Limits, LiveServer,
-    MemoryStore, ModelInfo, ModelRequest, OpenHost, PasswordLogin, PasswordSessions,
+    Access, AuthVerdict, BoxFuture, Connector, EventStream, FileStore, Host, Json, Limits,
+    LiveServer, MemoryStore, ModelInfo, ModelRequest, OpenHost, PasswordLogin, PasswordSessions,
     ProviderConfig, ProviderError, RequestInfo, ScriptedConnector, StopReason, StoreError,
     StreamEvent, Tool, ToolContext, ToolError, Transcript, TranscriptStore,
 };
@@ -54,8 +54,12 @@ struct SessionHost {
 }
 
 impl Host for SessionHost {
-    fn authorize(&self, request: &RequestInfo) -> bool {
-        self.sessions.session(request).is_some()
+    fn authorize(&self, request: &RequestInfo) -> AuthVerdict {
+        if self.sessions.session(request).is_some() {
+            AuthVerdict::Allow
+        } else {
+            AuthVerdict::Unauthorized
+        }
     }
 }
 
@@ -66,8 +70,8 @@ fn a_server_that_stores_conversations_builds_only_with_a_decision_about_whose_th
         declared: bool,
     }
     impl Host for NamingHost {
-        fn authorize(&self, _request: &RequestInfo) -> bool {
-            true
+        fn authorize(&self, _request: &RequestInfo) -> AuthVerdict {
+            AuthVerdict::Allow
         }
         fn identify(&self, request: &RequestInfo) -> Option<String> {
             request.header("x-user").map(str::to_owned)

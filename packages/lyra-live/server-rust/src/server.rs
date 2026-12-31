@@ -25,7 +25,10 @@ use crate::history::{
     ConversationStore, HistoryRecord, ListQuery, Mode, OwnerScope, Reject, StoreError, is_id,
     validate_record,
 };
-use crate::host::{Access, Host, RateGrant, RateLimitKind, RateVerdict, RequestInfo};
+use crate::host::{
+    Access, AuthVerdict, Host, RateGrant, RateLimitKind, RateVerdict, RequestExtensions,
+    RequestInfo,
+};
 use crate::http::{self, Refusal, failure, no_content, refuse};
 use crate::settings::{
     Limits, LiveServerBuilder, MAX_CONFIG_BYTES, MAX_CONFIG_MODELS, MAX_LABEL_LEN, Provider,
@@ -236,12 +239,14 @@ impl LiveServer {
 
     /// Answers one request; `peer` is the TCP peer when known.
     pub async fn handle(&self, request: Request, peer: Option<SocketAddr>) -> Response {
+        let peer = peer.or_else(|| peer_of(&request));
         let (parts, body) = request.into_parts();
-        let info = RequestInfo {
+        let mut info = RequestInfo {
             method: parts.method,
             uri: parts.uri,
             headers: parts.headers,
             peer,
+            extensions: RequestExtensions::from(parts.extensions),
         };
         let inner = &self.inner;
         let settings = &inner.settings;
@@ -279,8 +284,19 @@ impl LiveServer {
         let public_append = route == Route::History
             && info.method == Method::POST
             && settings.history_append == Access::Public;
-        if !public_tools && !public_append && !inner.host.authorize(&info) {
-            return failure(StatusCode::UNAUTHORIZED, ErrorCode::Unauthorized);
+        if !public_tools && !public_append {
+            match inner.host.authorize(&info) {
+                AuthVerdict::Allow => {}
+                AuthVerdict::AllowWith(extra) => {
+                    info.extensions = info.extensions.merge(&extra);
+                }
+                AuthVerdict::Unauthorized => {
+                    return failure(StatusCode::UNAUTHORIZED, ErrorCode::Unauthorized);
+                }
+                AuthVerdict::Forbidden => {
+                    return failure(StatusCode::FORBIDDEN, ErrorCode::Forbidden);
+                }
+            }
         }
         // Nothing vouches for the caller of a public tool.
         let owner = if public_tools {
@@ -425,6 +441,7 @@ impl LiveServer {
         let extras = chat::TurnExtras {
             context,
             owner,
+            extensions: info.extensions,
             server_tools: options.server_tools,
             grant,
         };
@@ -448,11 +465,16 @@ impl LiveServer {
         let _grant = self.rate_limit(info, RateLimitKind::Tool)?;
         let settings = &self.inner.settings;
         let body = http::read_json(&info.headers, body, settings.limits.max_body_bytes).await?;
-        let (Some(name), Some(input)) =
-            (body.get("name").and_then(Json::as_str), body.get("input"))
+        let Some(map) = body.as_object() else {
+            return Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request));
+        };
+        let (Some(name), Some(input)) = (map.get("name").and_then(Json::as_str), map.get("input"))
         else {
             return Err(refuse(StatusCode::BAD_REQUEST, ErrorCode::Request));
         };
+        let locale = chat::parse_locale(map.get("locale"))?;
+        let request_context =
+            chat::parse_context(map.get("context"), settings.limits.max_context_bytes)?;
         let tool = settings
             .tools
             .get(name)
@@ -465,6 +487,10 @@ impl LiveServer {
             cancel: CancellationToken::new(),
             owner,
             conversation: Arc::new(Vec::new()),
+            request_context: request_context.map(Arc::new),
+            locale,
+            extensions: info.extensions.clone(),
+            direct: true,
         };
         let outcome = run_validated_tool_outcome(
             tool.as_ref(),

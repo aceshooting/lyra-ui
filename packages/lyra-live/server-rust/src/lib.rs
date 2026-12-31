@@ -71,8 +71,8 @@ pub use history::{
     validate_history_record,
 };
 pub use host::{
-    Access, ChatBody, Host, OpenHost, Outcome, RateGrant, RateLimitKind, RateVerdict, RequestInfo,
-    TurnOptions, TurnReport,
+    Access, AuthVerdict, ChatBody, Host, OpenHost, Outcome, RateGrant, RateLimitKind, RateVerdict,
+    RequestExtensions, RequestExtensionsBuilder, RequestInfo, TurnOptions, TurnReport,
 };
 pub use http_client::ca_certificates_missing;
 pub use login::{AddressSource, LoginEvent, PasswordLogin};

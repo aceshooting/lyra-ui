@@ -221,8 +221,8 @@ describe('forced colors', () => {
   forced('keeps the focus ring visible on a selected fill', async () => {
     const emoji = await mount(html`<lr-emoji-picker .groups=${EMOJI} value="🧪"></lr-emoji-picker>`);
     const time = await mount<LyraTimeInput>(html`<lr-time-input value="10:00"></lr-time-input>`);
-    time.open = true;
-    await time.updateComplete;
+    // The popup takes no focus until it is placed and visible.
+    await time.show();
     for (const [el, selector] of [[emoji, '[part="emoji"][aria-selected="true"]'], [time, '[part~="column-item-selected"]']] as const) {
       const target = await find(el, selector);
       await focusByKeyboard(target);

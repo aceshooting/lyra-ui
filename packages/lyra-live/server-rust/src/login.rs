@@ -16,7 +16,7 @@ use bytes::Bytes;
 use http_body_util::{BodyExt, LengthLimitError, Limited};
 use serde_json::json;
 
-use crate::host::RequestInfo;
+use crate::host::{RequestExtensions, RequestInfo};
 use crate::http;
 use crate::rate_limit::SlidingWindowLimiter;
 use crate::server::LiveServer;
@@ -176,6 +176,7 @@ impl PasswordLogin {
                     uri: parts.uri,
                     headers: parts.headers,
                     peer,
+                    extensions: RequestExtensions::from(parts.extensions),
                 };
                 if let Some(allowed) = &self.allowed_origins
                     && !http::origin_allowed(&info.headers, allowed)
@@ -702,6 +703,7 @@ mod tests {
                 uri: Uri::from_static("/login"),
                 headers,
                 peer: peer.map(|p| p.parse().unwrap()),
+                extensions: RequestExtensions::default(),
             }
         };
 

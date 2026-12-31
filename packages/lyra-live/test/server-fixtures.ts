@@ -1,7 +1,7 @@
 /** Shared, network-free fixtures for the server handler suites: a configured handler, request builders and an in-memory store. */
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { ConversationStore, HistoryRecord, HistorySummary } from '../src/history.js';
-import { createLiveChatHandler, type LiveHandlerOptions } from '../src/server.js';
+import { createLiveChatHandler, type LiveHandlerOptions, type LiveRequestContext } from '../src/server.js';
 import { readNdjson } from '../src/ndjson.js';
 import type { JsonValue } from '../src/types.js';
 import { fakeConnector, textRound, type FakeConnector, type FakeRound } from './fake-connector.js';
@@ -52,7 +52,7 @@ export function keyedConnector(rounds: FakeRound[], provider = 'fake'): FakeConn
 }
 
 export interface Harness {
-  handler: (request: Request) => Promise<Response>;
+  handler: (request: Request, context?: LiveRequestContext) => Promise<Response>;
   connector: FakeConnector;
   store: MemoryStore;
   authorizeCalls: Request[];

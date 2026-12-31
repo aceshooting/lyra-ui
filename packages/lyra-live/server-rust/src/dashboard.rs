@@ -718,9 +718,7 @@ mod tests {
             json!({ "title": "Board", "board": { "id": "b", "type": "board", "children": [] } });
         let ctx_for = |call_id: &str| ToolContext {
             call_id: call_id.to_owned(),
-            cancel: tokio_util::sync::CancellationToken::new(),
-            owner: None,
-            conversation: Arc::new(Vec::new()),
+            ..ToolContext::default()
         };
 
         let t1 = Arc::clone(&tool);
@@ -784,9 +782,7 @@ mod tests {
             json!({ "title": "Board", "board": { "id": "b", "type": "board", "children": [] } });
         let ctx = ToolContext {
             call_id: "call-dup".to_owned(),
-            cancel: tokio_util::sync::CancellationToken::new(),
-            owner: None,
-            conversation: Arc::new(Vec::new()),
+            ..ToolContext::default()
         };
         assert!(tool.run(input, ctx).await.is_err());
         // Original waiter must still be registered and open.

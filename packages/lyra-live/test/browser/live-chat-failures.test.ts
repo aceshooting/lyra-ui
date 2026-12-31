@@ -119,10 +119,14 @@ describe('lr-live-chat failures', () => {
       endpoint: '/api', requestContext: false,
       fetch: (async (_url: unknown, init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>); return Response.json({ output: 'fine' }); }) as typeof fetch,
     });
+    element.lang = 'en';
     expect(await element.runTool('lookup', {})).to.deep.equal({ output: 'fine', isError: false });
     element.requestContext = true;
     await element.runTool('lookup', {});
-    expect(bodies).to.deep.equal([{ name: 'lookup', input: {} }, { name: 'lookup', input: {}, context: true }]);
+    expect(bodies).to.deep.equal([
+      { name: 'lookup', input: {}, locale: 'en' },
+      { name: 'lookup', input: {}, context: true, locale: 'en' },
+    ]);
     element.requestContext = false;
     await sendAndWait(element, 'Q');
     expect(transport.requests.map(request => 'context' in request)).to.deep.equal([false]);

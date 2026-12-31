@@ -4,13 +4,14 @@
  * after the router's origin, authorize and identify gates.
  */
 import type { LiveOwner } from './history.js';
-import { isConversationId, parseChatRequest, type ChatRequest } from './server-chat-request.js';
+import type { LiveRequestExtensions } from './request-extensions.js';
+import { isConversationId, parseChatRequest, parseRequestContext, parseRequestLocale, type ChatRequest } from './server-chat-request.js';
 import { claimConversation } from './conversation-claims.js';
 import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal, type RateLimitGrant } from './server-http.js';
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
 import { askHook, orAborted } from './time-limit.js';
-import { admitForApproval, admitToolInput, fitToolOutput, runAdmittedTool, toolRequiresApproval } from './tools.js';
+import { admitForApproval, admitToolInput, fitToolOutput, runAdmittedTool, toolRequiresApproval, type LiveToolContext } from './tools.js';
 import type { JsonValue } from './types.js';
 import { utf8Bytes } from './utf8.js';
 
@@ -63,7 +64,7 @@ async function hostContext(settings: HandlerSettings, request: Request, chat: Ch
  * the stream ends, or at once when a later step refuses the request. A stateful conversation takes
  * one turn at a time: another one is 429 `rate-limited`.
  */
-export async function chatRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
+export async function chatRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined, extensions?: LiveRequestExtensions): Promise<Response> {
   const scope = ownerScope(settings, owner);
   const body = await readJsonBody(settings, request);
   const stateful = settings.options.transcripts !== undefined;
@@ -81,6 +82,7 @@ export async function chatRoute(settings: HandlerSettings, request: Request, own
       ...(context === undefined ? {} : { context }),
       ...(limit.remaining === undefined ? {} : { turnsLeft: limit.remaining }),
       ...(owner === undefined ? {} : { owner }),
+      ...(extensions === undefined ? {} : { extensions }),
       ...(scope ? { scope } : {}),
       ...(options.serverTools === false ? { serverTools: false } : {}),
       ...(claim ? { claim } : {}),
@@ -94,23 +96,26 @@ export async function chatRoute(settings: HandlerSettings, request: Request, own
 }
 
 /**
- * `POST {base}/tools` with `{ name, input }`: runs one configured host tool (never a dashboard tool,
- * never a model call). Answers `{ output }`, or `{ output, isError: true }` when the tool ran and
- * failed, a throwing `validate` included; an unknown tool is 404 and input its check refuses is 400.
+ * `POST {base}/tools` with `{ name, input, locale?, context? }`: runs one configured host tool
+ * (never a dashboard tool, never a model call). Answers `{ output }`, or `{ output, isError: true }`
+ * when the tool ran and failed, a throwing `validate` included; an unknown tool is 404 and input
+ * its check refuses is 400.
  */
-export async function toolsRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
+export async function toolsRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined, extensions?: LiveRequestExtensions): Promise<Response> {
   const limit = await checkRateLimit(settings, request, 'tool');
   try {
-    return await runDirect(settings, request, owner);
+    return await runDirect(settings, request, owner, extensions);
   } finally {
     limit.release();
   }
 }
 
 /** Validate and run one direct tool call. */
-async function runDirect(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
+async function runDirect(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined, extensions: LiveRequestExtensions | undefined): Promise<Response> {
   const body = await readJsonBody(settings, request);
   if (!isRecord(body) || typeof body['name'] !== 'string' || !Object.hasOwn(body, 'input')) return failure(400, 'request');
+  const locale = parseRequestLocale(body['locale']);
+  const requestContext = parseRequestContext(body['context'], settings.limits.maxContextBytes);
   const tool = settings.tools.get(body['name']);
   if (!tool) return failure(404, 'request');
   const onError = (error: unknown) => settings.options.onToolError?.(error, tool.name);
@@ -139,7 +144,15 @@ async function runDirect(settings: HandlerSettings, request: Request, owner: Liv
       if (!approved) return failure(403, 'forbidden');
     }
   }
-  const context = { signal: request.signal, conversation: [], ...(owner === undefined ? {} : { owner }) };
+  const context: LiveToolContext = {
+    signal: request.signal,
+    conversation: [],
+    direct: true,
+    ...(owner === undefined ? {} : { owner }),
+    ...(requestContext === undefined ? {} : { requestContext: structuredClone(requestContext) }),
+    ...(locale === undefined ? {} : { locale }),
+    ...(extensions === undefined ? {} : { extensions }),
+  };
   const outcome = await runAdmittedTool(tool, admitted.value, context, settings.limits.toolTimeoutMs, onError);
   if (outcome.timedOut) return failure(504, 'timeout');
   const result = fitToolOutput(outcome.result, settings.limits.maxToolOutputBytes, onError);
