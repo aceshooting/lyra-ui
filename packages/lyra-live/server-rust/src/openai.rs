@@ -15,16 +15,19 @@ use std::fmt;
 use std::pin::Pin;
 use std::time::Duration;
 
+#[cfg(test)]
 use bytes::Bytes;
 use futures::{Stream, StreamExt, stream};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 
 use crate::connector::{
-    BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StreamEvent,
+    BoxFuture, Connector, EventStream, HttpFailure, ModelInfo, ModelRequest, ProviderError,
+    RetryPolicy, RetryUsage, StopReason, StreamEvent, is_content_event, is_retryable_http_failure,
+    is_retryable_stream_error, parse_retry_after, retry_delay,
 };
 use crate::settings::{ConfigError, MAX_TURN_TIMEOUT, is_plain_http_url};
 use crate::sse::{self, SseError, SseEvent};
-use crate::types::{ErrorCode, Json};
+use crate::types::{Effort, ErrorCode, Json};
 
 pub use preset::{OpenAiPreset, is_loopback_url};
 pub use responses::OpenAiResponsesConnector;
@@ -50,6 +53,7 @@ pub struct OpenAiCompatibleConnector {
     headers: HeaderMap,
     client: reqwest::Client,
     options: BodyOptions,
+    retry: RetryPolicy,
     responses: bool,
 }
 
@@ -66,6 +70,7 @@ impl fmt::Debug for OpenAiCompatibleConnector {
                     .then_some("<redacted>"),
             )
             .field("options", &self.options)
+            .field("retry", &self.retry)
             .field("responses", &self.responses)
             .finish_non_exhaustive()
     }
@@ -128,6 +133,7 @@ impl OpenAiCompatibleConnector {
                 strict_call_ids: is_mistral(provider_id, &base_url),
                 ..BodyOptions::default()
             },
+            retry: RetryPolicy::none(),
             provider: provider_id.to_owned(),
             base_url,
             headers,
@@ -173,6 +179,39 @@ impl OpenAiCompatibleConnector {
         self
     }
 
+    /// Enables or disables sending `reasoning_effort` on Chat Completions requests.
+    #[must_use]
+    pub fn reasoning_effort(mut self, enabled: bool) -> Self {
+        self.options.reasoning_effort = enabled;
+        self
+    }
+
+    /// Sets the default reasoning effort used when a Chat Completions request omits `effort`.
+    /// Passing `Some(_)` also enables sending `reasoning_effort`.
+    #[must_use]
+    pub fn default_reasoning_effort(mut self, effort: Option<Effort>) -> Self {
+        self.options.default_reasoning_effort = effort;
+        if effort.is_some() {
+            self.options.reasoning_effort = true;
+        }
+        self
+    }
+
+    /// Enables or disables sending `prompt_cache_key` when a request carries one.
+    #[must_use]
+    pub fn prompt_cache_key(mut self, enabled: bool) -> Self {
+        self.options.prompt_cache_key = enabled;
+        self
+    }
+
+    /// Sets the bounded retry policy for transient overload and pre-output stream failures.
+    /// Out-of-range values clamp to safe ceilings.
+    #[must_use]
+    pub fn retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.retry = policy.clamped();
+        self
+    }
+
     /// Sends the output-token cap as `max_completion_tokens` instead of `max_tokens`.
     #[must_use]
     pub fn with_max_completion_tokens(mut self) -> Self {
@@ -201,15 +240,17 @@ impl OpenAiCompatibleConnector {
 async fn send(
     builder: reqwest::RequestBuilder,
     responses: bool,
-) -> Result<reqwest::Response, ProviderError> {
-    let response = builder
-        .send()
-        .await
-        .map_err(|_| ProviderError::new(ErrorCode::Network))?;
+    max_retry_delay: Duration,
+) -> Result<reqwest::Response, HttpFailure> {
+    let response = builder.send().await.map_err(|_| HttpFailure {
+        error: ProviderError::new(ErrorCode::Network),
+        retry_after: None,
+    })?;
     let status = response.status();
     if status.is_success() {
         Ok(response)
     } else {
+        let retry_after = parse_retry_after(response.headers(), max_retry_delay);
         let mut error = ProviderError::from_status(status.as_u16());
         if responses
             && status == reqwest::StatusCode::BAD_REQUEST
@@ -219,7 +260,7 @@ async fn send(
         {
             error.code = ErrorCode::ContextFull;
         }
-        Err(error)
+        Err(HttpFailure { error, retry_after })
     }
 }
 
@@ -252,6 +293,7 @@ trait Reader: Default + Send + 'static {
     fn finish(self, flow: Flow) -> Result<Vec<StreamEvent>, ProviderError>;
 }
 
+#[cfg(test)]
 struct ReadState<R> {
     sse: Option<SseStream>,
     reader: R,
@@ -260,6 +302,7 @@ struct ReadState<R> {
 
 /// Neutral events `reader` finds in an SSE body. Any body or decoding failure is
 /// `provider-stream`; the stream ends after its first error.
+#[cfg(test)]
 fn read_events<S, E: 'static, R: Reader>(
     body: S,
     reader: R,
@@ -306,21 +349,281 @@ where
     })
 }
 
-impl OpenAiCompatibleConnector {
-    fn post(&self, endpoint: &str, body: Json, mut reader: impl Reader) -> EventStream {
-        let builder = self
-            .client
-            .post(format!("{}/{endpoint}", self.base_url))
-            .headers(self.headers.clone())
-            .body(body.to_string());
-        let response = stream::once(send(builder, endpoint == "responses"));
-        Box::pin(response.flat_map(move |response| match response {
-            Ok(response) => {
-                let reader = std::mem::take(&mut reader);
-                read_events(Box::pin(response.bytes_stream()), reader).boxed()
+enum StreamPhase<R> {
+    Connect {
+        attempt: u32,
+        light_retry: bool,
+        delay: Option<Duration>,
+    },
+    Reading {
+        attempt: u32,
+        light_retry: bool,
+        emitted_content: bool,
+        sse: SseStream,
+        reader: Box<R>,
+    },
+    Done,
+}
+
+type AttemptFactory<R> = Box<dyn Fn(bool) -> (reqwest::RequestBuilder, R) + Send>;
+
+struct RetryStreamState<R> {
+    phase: StreamPhase<R>,
+    queue: VecDeque<Result<StreamEvent, ProviderError>>,
+    usage: RetryUsage,
+    retry: RetryPolicy,
+    can_downgrade: bool,
+    responses: bool,
+    make_attempt: AttemptFactory<R>,
+}
+
+fn record_dropped_usage(usage: &mut RetryUsage, events: &[StreamEvent]) {
+    for event in events {
+        if let StreamEvent::Usage(u) = event {
+            usage.record(u.clone());
+        }
+    }
+}
+
+fn stream_with_retries<R: Reader>(
+    retry: RetryPolicy,
+    can_downgrade: bool,
+    responses: bool,
+    make_attempt: AttemptFactory<R>,
+) -> EventStream {
+    let state = RetryStreamState {
+        phase: StreamPhase::Connect {
+            attempt: 0,
+            light_retry: false,
+            delay: None,
+        },
+        queue: VecDeque::new(),
+        usage: RetryUsage::default(),
+        retry,
+        can_downgrade,
+        responses,
+        make_attempt,
+    };
+    Box::pin(stream::unfold(state, |mut state| async move {
+        loop {
+            if let Some(item) = state.queue.pop_front() {
+                return Some((item, state));
             }
-            Err(error) => stream::iter([Err(error)]).boxed(),
-        }))
+            match std::mem::replace(&mut state.phase, StreamPhase::Done) {
+                StreamPhase::Done => return None,
+                StreamPhase::Connect {
+                    attempt,
+                    light_retry,
+                    delay,
+                } => {
+                    if let Some(wait) = delay
+                        && !wait.is_zero()
+                    {
+                        tokio::time::sleep(wait).await;
+                    }
+                    let (builder, reader) = (state.make_attempt)(light_retry);
+                    match send(builder, state.responses, state.retry.max_delay).await {
+                        Ok(response) => {
+                            state.phase = StreamPhase::Reading {
+                                attempt,
+                                light_retry,
+                                emitted_content: false,
+                                sse: Box::pin(sse::decode(
+                                    Box::pin(response.bytes_stream()),
+                                    R::LIMIT,
+                                )),
+                                reader: Box::new(reader),
+                            };
+                        }
+                        Err(failure) => {
+                            if attempt < state.retry.max_retries
+                                && is_retryable_http_failure(&failure)
+                            {
+                                let wait = retry_delay(state.retry, attempt, failure.retry_after);
+                                state.phase = StreamPhase::Connect {
+                                    attempt: attempt + 1,
+                                    light_retry,
+                                    delay: Some(wait),
+                                };
+                            } else {
+                                if let Some(u) = state.usage.flush_before_error() {
+                                    state.queue.push_back(Ok(u));
+                                }
+                                state.queue.push_back(Err(failure.error));
+                            }
+                        }
+                    }
+                }
+                StreamPhase::Reading {
+                    attempt,
+                    light_retry,
+                    mut emitted_content,
+                    mut sse,
+                    mut reader,
+                } => {
+                    let next = sse.next().await;
+                    let mut out = Vec::new();
+                    let outcome = match next {
+                        Some(Ok(event)) => reader
+                            .feed_event(&event, &mut out)
+                            .map(|flow| (flow == Flow::Done).then_some(flow)),
+                        Some(Err(_)) => Err(wire::stream_failure()),
+                        None => Ok(Some(Flow::More)),
+                    };
+                    let chunk_has_content = out.iter().any(is_content_event);
+                    match outcome {
+                        Ok(None) => {
+                            emitted_content |= chunk_has_content;
+                            for event in out {
+                                state.queue.push_back(Ok(state.usage.map_event(event)));
+                            }
+                            state.phase = StreamPhase::Reading {
+                                attempt,
+                                light_retry,
+                                emitted_content,
+                                sse,
+                                reader,
+                            };
+                        }
+                        Ok(Some(flow)) => {
+                            emitted_content |= chunk_has_content;
+                            match reader.finish(flow) {
+                                Ok(final_events) => {
+                                    let stop_reason =
+                                        final_events.iter().find_map(|event| match event {
+                                            StreamEvent::Stop { reason, .. } => Some(*reason),
+                                            _ => None,
+                                        });
+                                    let has_calls = final_events
+                                        .iter()
+                                        .any(|event| matches!(event, StreamEvent::ToolCall { .. }));
+                                    let has_text = final_events
+                                        .iter()
+                                        .any(|event| matches!(event, StreamEvent::TextDelta(_)));
+                                    if !emitted_content
+                                        && !has_text
+                                        && attempt < state.retry.max_retries
+                                        && stop_reason == Some(StopReason::MaxTokens)
+                                        && state.can_downgrade
+                                    {
+                                        record_dropped_usage(&mut state.usage, &out);
+                                        record_dropped_usage(&mut state.usage, &final_events);
+                                        state.usage.drop_attempt();
+                                        state.phase = StreamPhase::Connect {
+                                            attempt: attempt + 1,
+                                            light_retry: true,
+                                            delay: None,
+                                        };
+                                    } else if !emitted_content
+                                        && !has_text
+                                        && attempt < state.retry.max_retries
+                                        && stop_reason == Some(StopReason::ToolUse)
+                                        && !has_calls
+                                    {
+                                        record_dropped_usage(&mut state.usage, &out);
+                                        record_dropped_usage(&mut state.usage, &final_events);
+                                        state.usage.drop_attempt();
+                                        let next_light = light_retry
+                                            || (state.can_downgrade
+                                                && attempt + 1 == state.retry.max_retries);
+                                        let wait = retry_delay(state.retry, attempt, None);
+                                        state.phase = StreamPhase::Connect {
+                                            attempt: attempt + 1,
+                                            light_retry: next_light,
+                                            delay: Some(wait),
+                                        };
+                                    } else {
+                                        for event in out.into_iter().chain(final_events) {
+                                            state.queue.push_back(Ok(state.usage.map_event(event)));
+                                        }
+                                    }
+                                }
+                                Err(error) => {
+                                    if !emitted_content
+                                        && attempt < state.retry.max_retries
+                                        && is_retryable_stream_error(error.code)
+                                    {
+                                        record_dropped_usage(&mut state.usage, &out);
+                                        state.usage.drop_attempt();
+                                        let next_light = light_retry
+                                            || (state.can_downgrade
+                                                && attempt + 1 == state.retry.max_retries);
+                                        let wait = retry_delay(state.retry, attempt, None);
+                                        state.phase = StreamPhase::Connect {
+                                            attempt: attempt + 1,
+                                            light_retry: next_light,
+                                            delay: Some(wait),
+                                        };
+                                    } else {
+                                        for event in out {
+                                            state.queue.push_back(Ok(state.usage.map_event(event)));
+                                        }
+                                        if let Some(u) = state.usage.flush_before_error() {
+                                            state.queue.push_back(Ok(u));
+                                        }
+                                        state.queue.push_back(Err(error));
+                                    }
+                                }
+                            }
+                        }
+                        Err(error) => {
+                            if !emitted_content
+                                && !chunk_has_content
+                                && attempt < state.retry.max_retries
+                                && is_retryable_stream_error(error.code)
+                            {
+                                record_dropped_usage(&mut state.usage, &out);
+                                state.usage.drop_attempt();
+                                let next_light = light_retry
+                                    || (state.can_downgrade
+                                        && attempt + 1 == state.retry.max_retries);
+                                let wait = retry_delay(state.retry, attempt, None);
+                                state.phase = StreamPhase::Connect {
+                                    attempt: attempt + 1,
+                                    light_retry: next_light,
+                                    delay: Some(wait),
+                                };
+                            } else {
+                                for event in out {
+                                    state.queue.push_back(Ok(state.usage.map_event(event)));
+                                }
+                                if let Some(u) = state.usage.flush_before_error() {
+                                    state.queue.push_back(Ok(u));
+                                }
+                                state.queue.push_back(Err(error));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }))
+}
+
+impl OpenAiCompatibleConnector {
+    fn post_with<R: Reader>(
+        &self,
+        endpoint: &'static str,
+        make_body: impl Fn(bool) -> Json + Send + 'static,
+        make_reader: impl Fn() -> R + Send + 'static,
+        can_downgrade: bool,
+    ) -> EventStream {
+        let client = self.client.clone();
+        let url = format!("{}/{endpoint}", self.base_url);
+        let headers = self.headers.clone();
+        let retry = self.retry;
+        stream_with_retries(
+            retry,
+            can_downgrade,
+            endpoint == "responses",
+            Box::new(move |light_retry| {
+                let builder = client
+                    .post(&url)
+                    .headers(headers.clone())
+                    .body(make_body(light_retry).to_string());
+                (builder, make_reader())
+            }),
+        )
     }
 }
 
@@ -333,10 +636,16 @@ impl Connector for OpenAiCompatibleConnector {
         if self.responses {
             return responses::stream(self, &request, responses::body(&request, self, false));
         }
-        self.post(
+        let provider = self.provider.clone();
+        let options = self.options;
+        let can_downgrade = self.retry.downgrade_effort_on_retry
+            && wire::can_downgrade_reasoning_effort(&request, options);
+        let request_for_reader = request.clone();
+        self.post_with(
             "chat/completions",
-            wire::request_body(&request, &self.provider, self.options),
-            ChunkReader::after(&request.messages),
+            move |light_retry| wire::request_body_for(&request, &provider, options, light_retry),
+            move || ChunkReader::for_request(&request_for_reader),
+            can_downgrade,
         )
     }
 
@@ -354,7 +663,10 @@ impl Connector for OpenAiCompatibleConnector {
             wire::ModelList::Chat
         };
         Some(Box::pin(async move {
-            read_models(send(builder, false).await?, list).await
+            let response = send(builder, false, Duration::ZERO)
+                .await
+                .map_err(|failure| failure.error)?;
+            read_models(response, list).await
         }))
     }
 }

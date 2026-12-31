@@ -38,6 +38,28 @@ export interface LiveModelRequest {
   reasoning?: Exclude<LiveReasoning, 'off'>;
   /** `false` leaves the connector's provider-run server tools (web search, fetch) out of this call. */
   serverTools?: boolean;
+  /** Stable cache routing key (for example the conversation id) for providers that accept `prompt_cache_key`. */
+  promptCacheKey?: string;
+}
+
+/**
+ * Bounded retry settings for transient provider overload and pre-output stream failures.
+ * Retries happen only before any visible event (`text-delta`, `reasoning-delta`, `tool-call`
+ * or `provider-block`) has been yielded; once output starts, a stream never retries.
+ */
+export interface LiveRetryPolicy {
+  /** Additional attempts after the initial request (default 0; 2 on the Mistral preset; hard cap 4). */
+  maxRetries?: number;
+  /** Base backoff in milliseconds before doubling (default 2000; clamped 10 to 5000). */
+  baseDelayMs?: number;
+  /** Upper bound in milliseconds on any single wait, including `Retry-After` headers (default 10000; hard cap 30000). */
+  maxDelayMs?: number;
+  /**
+   * On the final retry, or after a pre-output `max-tokens` cut, lower `reasoning_effort` to light
+   * reasoning (`'none'` on binary-reasoning models, `'low'` otherwise) when the connector sends
+   * `reasoning_effort`. Default `false` (`true` on the Mistral preset).
+   */
+  downgradeEffortOnRetry?: boolean;
 }
 
 /**

@@ -3,6 +3,7 @@
  * loopback check behind `dataLeavesHost`. Separate from the connectors so the browser transport
  * lists providers without loading them.
  */
+import type { LiveRetryPolicy } from './connector.js';
 import { normalizeBaseUrl } from './provider-http.js';
 
 /** Built-in preset ids. */
@@ -25,6 +26,10 @@ export interface LiveProviderPreset {
   includeUsage: boolean;
   effortParam: 'reasoning_effort' | null;
   maxTokensParam: 'max_completion_tokens' | 'max_tokens';
+  /** Send `prompt_cache_key` when a request carries `promptCacheKey`. */
+  promptCacheKey: boolean;
+  /** Default retry policy applied by `createConnector` for this preset, if any. */
+  retryPolicy?: LiveRetryPolicy;
   /** Where a user gets a key; empty when the server is the user's own. */
   keyUrl: string;
   /** A server the user runs (Ollama, vLLM, any custom endpoint): the key is optional. */
@@ -47,6 +52,7 @@ function preset(id: LivePresetId, label: string, baseUrl: string, kind: LiveProv
     includeUsage: false,
     effortParam: null,
     maxTokensParam: 'max_tokens',
+    promptCacheKey: false,
     keyUrl: '',
     selfHosted,
     dataLeavesHost: !selfHosted || !isLoopbackUrl(baseUrl),
@@ -69,7 +75,12 @@ export const providerPresets: Readonly<Record<LivePresetId, LiveProviderPreset>>
     maxTokensParam: 'max_completion_tokens',
     keyUrl: 'https://platform.openai.com/api-keys',
   }),
-  mistral: preset('mistral', 'Mistral AI', 'https://api.mistral.ai/v1', 'openai-compatible', { keyUrl: 'https://console.mistral.ai/api-keys' }),
+  mistral: preset('mistral', 'Mistral AI', 'https://api.mistral.ai/v1', 'openai-compatible', {
+    effortParam: 'reasoning_effort',
+    promptCacheKey: true,
+    retryPolicy: Object.freeze({ maxRetries: 2, downgradeEffortOnRetry: true }),
+    keyUrl: 'https://console.mistral.ai/api-keys',
+  }),
   ovh: preset('ovh', 'OVHcloud AI Endpoints', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', 'openai-compatible', { keyUrl: 'https://endpoints.ai.cloud.ovh.net/' }),
   gemini: preset('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta', 'gemini', { keyUrl: 'https://aistudio.google.com/apikey' }),
   'gemini-openai': preset('gemini-openai', 'Google Gemini (OpenAI-compatible)', 'https://generativelanguage.googleapis.com/v1beta/openai', 'openai-compatible', {

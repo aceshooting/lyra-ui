@@ -59,6 +59,7 @@ pub(crate) async fn events_after<C: Connector>(
         effort: None,
         reasoning: Reasoning::Off,
         server_tools: false,
+        prompt_cache_key: None,
     };
     let events = tokio::spawn(connect(url).stream(request).try_collect::<Vec<_>>());
     was_asked.await.unwrap();

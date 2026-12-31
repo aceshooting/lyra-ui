@@ -5,10 +5,11 @@
  * other type are not replayed: a history may come from a browser.
  */
 import { SentCallIds } from './call-ids.js';
-import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
+import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveRetryPolicy, type LiveStreamEvent } from './connector.js';
 import {
   MAX_ARGUMENT_CHARS,
   MAX_TOOL_CALLS,
+  clampRetryPolicy,
   count,
   endedEarly,
   isObject,
@@ -56,6 +57,8 @@ export interface AnthropicConnectorOptions {
    * into the body but never replace `model`, `messages`, `system`, `tools` or `stream`.
    */
   extraBody?: (model: string) => Record<string, JsonValue> | undefined;
+  /** Bounded retry settings for transient overload and pre-output stream failures. Default: no retries. */
+  retryPolicy?: LiveRetryPolicy;
   fetch?: typeof fetch;
 }
 
@@ -416,11 +419,12 @@ export function createAnthropicConnectorWithRefusedTitles(
     ...(betas ? { 'anthropic-beta': betas } : {}),
   });
 
+  const retry = clampRetryPolicy(opts.retryPolicy);
   const call = providerStream(send, req => ({
     url: `${base}/v1/messages`,
     headers: headers([betasFor(req.model), req.reasoning === 'titles' ? TITLES_BETA : ''].filter(Boolean).join(',')),
     body: requestBody(req, opts),
-  }), readEvents);
+  }), readEvents, undefined, retry);
 
   return {
     provider: PROVIDER,

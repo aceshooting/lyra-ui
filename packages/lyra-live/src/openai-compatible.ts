@@ -6,11 +6,13 @@
  * any chunk or none, no `[DONE]` after a finish reason).
  */
 import { SentCallIds } from './call-ids.js';
-import type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent } from './connector.js';
+import type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveRetryPolicy, LiveStreamEvent } from './connector.js';
 import { LiveProviderError } from './connector.js';
 import {
   MAX_ARGUMENT_CHARS,
   MAX_TOOL_CALLS,
+  RetryStreamSignal,
+  clampRetryPolicy,
   count,
   endedEarly,
   isObject,
@@ -22,6 +24,7 @@ import {
   streamObject,
   usageChanges,
   type JsonObject,
+  type StreamReadContext,
 } from './provider-http.js';
 import { parseSse } from './sse.js';
 import type { JsonValue, LiveEffort, LiveMessage, LiveUsage } from './types.js';
@@ -42,20 +45,33 @@ export interface OpenAiCompatibleOptions {
   includeUsage?: boolean;
   /**
    * Request field for the reasoning effort, or `null` (default) to never send one. Efforts above
-   * `high` are clamped to `high`, the strongest value every compatible endpoint accepts.
+   * `high` are clamped to `high`; models that only toggle reasoning map `low`/`medium` to `none`.
    */
   effortParam?: 'reasoning_effort' | null;
+  /**
+   * Default reasoning effort used when a request omits `effort`. Setting this enables
+   * `reasoning_effort` unless `effortParam` is explicitly `null`.
+   */
+  defaultReasoningEffort?: LiveEffort | 'none';
   /** Request field for the output-token cap. Default `max_tokens`. */
   maxTokensParam?: 'max_completion_tokens' | 'max_tokens';
+  /** Send `prompt_cache_key` when a request carries `promptCacheKey`. Default `false` (`true` on the Mistral preset). */
+  promptCacheKey?: boolean;
   /**
    * Send every tool-call id as nine letters and digits, the only form Mistral accepts; ids another
    * provider gave are renamed. Default `true` for the provider `mistral` and for a `mistral.ai`
    * host. Set it for a gateway to Mistral or a self-hosted server that checks ids the same way.
    */
   strictCallIds?: boolean;
+  /** Bounded retry settings for transient overload and pre-output stream failures. Default: no retries (2 on the Mistral preset). */
+  retryPolicy?: LiveRetryPolicy;
 }
 
 type StopReason = Extract<LiveStreamEvent, { type: 'stop' }>['reason'];
+
+const MAX_THINKING_BLOCKS = 256;
+const DONE_PLACEHOLDER = '(done)';
+const BINARY_REASONING_MODEL = /^(?:mistral-small-(?:2603|4)(?:-|$)|mistral-medium-3-5(?:-|$)|mistral-(?:small|medium)-latest$)/iu;
 
 const FINISH_REASONS: Readonly<Record<string, StopReason>> = Object.freeze(Object.assign(Object.create(null) as Record<string, StopReason>, {
   stop: 'end',
@@ -66,6 +82,16 @@ const FINISH_REASONS: Readonly<Record<string, StopReason>> = Object.freeze(Objec
   model_length: 'context-full',
 }));
 const EFFORTS: Readonly<Record<LiveEffort, string>> = { low: 'low', medium: 'medium', high: 'high', xhigh: 'high', max: 'high' };
+
+function lightEffortValue(model: string): string {
+  return BINARY_REASONING_MODEL.test(model) ? 'none' : 'low';
+}
+
+function effortValue(model: string, effort: LiveEffort | 'none'): string {
+  if (effort === 'none') return 'none';
+  if (BINARY_REASONING_MODEL.test(model)) return effort === 'low' || effort === 'medium' ? 'none' : 'high';
+  return EFFORTS[effort];
+}
 
 function toolContent(output: JsonValue | string, isError: boolean | undefined): string {
   const text = typeof output === 'string' ? output : JSON.stringify(output);
@@ -93,32 +119,82 @@ function callExtras(message: LiveMessage, provider: string | undefined): Map<str
 }
 
 /**
- * Neutral history to Chat Completions messages: text parts join into one `content` string,
- * tool calls become `assistant.tool_calls` (unparseable input sent as `{}`), each tool result its
- * own `role: 'tool'` message, and opaque `provider` parts are dropped, except what the endpoint named
- * `provider` attached to its own calls. Ids it would refuse are renamed.
+ * Validate a stored `thinking` provider block before replaying it in an assistant `content` array.
+ * Only `type: 'thinking'` blocks carrying text sub-items (and optional `closed`/`signature`
+ * metadata) are accepted, preventing history smuggling of images, documents, audio or tool blocks.
+ */
+function replayedThinking(block: JsonValue): JsonObject | undefined {
+  if (!isObject(block) || block['type'] !== 'thinking' || !Array.isArray(block['thinking'])) return undefined;
+  const cleanItems: JsonObject[] = [];
+  for (const item of block['thinking']) {
+    if (!isObject(item) || Object.keys(item).length !== 2 || item['type'] !== 'text' || typeof item['text'] !== 'string') return undefined;
+    cleanItems.push({ type: 'text', text: item['text'] });
+  }
+  const clean: JsonObject = { type: 'thinking', thinking: cleanItems };
+  for (const [key, value] of Object.entries(block)) {
+    if (key === 'type' || key === 'thinking') continue;
+    if (key === 'closed' && typeof value === 'boolean') clean['closed'] = value;
+    else if (key === 'signature' && typeof value === 'string') clean['signature'] = value;
+    else return undefined;
+  }
+  return clean;
+}
+
+/**
+ * Neutral history to Chat Completions messages: text parts join into one `content` string (or an
+ * ordered content array when the assistant message carries validated `thinking` blocks from this
+ * provider), tool calls become `assistant.tool_calls` (unparseable input sent as `{}`), each tool
+ * result its own `role: 'tool'` message, and opaque `provider` parts are dropped except what the
+ * endpoint named `provider` attached to its own calls or streamed as `thinking`. Ids it would
+ * refuse are renamed.
  */
 export function toOpenAiMessages(system: string, messages: readonly LiveMessage[], options: { provider?: string; strictCallIds?: boolean } = {}): JsonObject[] {
   const out: JsonObject[] = system ? [{ role: 'system', content: system }] : [];
   const ids = new SentCallIds(options.strictCallIds ? STRICT_CALL_IDS : CALL_IDS);
   for (const message of messages) {
-    const text = message.parts.map(part => (part.type === 'text' ? part.text : '')).join('');
     const extras = callExtras(message, options.provider);
     const calls: JsonObject[] = [];
     const results: JsonObject[] = [];
+    const contentBlocks: JsonObject[] = [];
+    let text = '';
+    let pendingText = '';
+    let hasThinking = false;
     for (const part of message.parts) {
-      if (part.type === 'tool-call') {
+      if (part.type === 'text') {
+        text += part.text;
+        pendingText += part.text;
+      } else if (part.type === 'tool-call') {
         const args = isObject(part.input) ? JSON.stringify(part.input) : '{}';
         const extra = extras.get(part.id);
         calls.push({ id: ids.call(part.id), type: 'function', function: { name: part.name, arguments: args }, ...(extra ? { extra_content: extra } : {}) });
       } else if (part.type === 'tool-result') {
         results.push({ role: 'tool', tool_call_id: ids.result(part.id), content: toolContent(part.output, part.isError) });
+      } else if (part.type === 'provider' && message.role === 'assistant' && options.provider !== undefined && part.provider === options.provider) {
+        const thinking = replayedThinking(part.block);
+        if (thinking) {
+          if (pendingText) {
+            contentBlocks.push({ type: 'text', text: pendingText });
+            pendingText = '';
+          }
+          hasThinking = true;
+          contentBlocks.push(thinking);
+        }
       }
     }
     out.push(...results);
     if (message.role === 'assistant') {
-      if (!text && !calls.length) continue;
-      out.push({ role: 'assistant', ...(text ? { content: text } : {}), ...(calls.length ? { tool_calls: calls } : {}) });
+      if (hasThinking) {
+        if (pendingText) contentBlocks.push({ type: 'text', text: pendingText });
+        const finalBlocks = options.strictCallIds && !calls.length && !text.trim()
+          ? [...contentBlocks.filter(item => item['type'] !== 'text'), { type: 'text', text: DONE_PLACEHOLDER }]
+          : contentBlocks;
+        out.push({ role: 'assistant', content: finalBlocks, ...(calls.length ? { tool_calls: calls } : {}) });
+      } else if (text || calls.length) {
+        const content = options.strictCallIds && !calls.length && !text.trim() ? DONE_PLACEHOLDER : text;
+        out.push({ role: 'assistant', ...(content ? { content } : {}), ...(calls.length ? { tool_calls: calls } : {}) });
+      } else if (options.strictCallIds) {
+        out.push({ role: 'assistant', content: DONE_PLACEHOLDER });
+      }
     } else if (message.role === 'user' && text) {
       out.push({ role: 'user', content: text });
     }
@@ -126,7 +202,7 @@ export function toOpenAiMessages(system: string, messages: readonly LiveMessage[
   return out;
 }
 
-function requestBody(req: LiveModelRequest, opts: OpenAiCompatibleOptions): JsonObject {
+function requestBody(req: LiveModelRequest, opts: OpenAiCompatibleOptions, lightRetry = false): JsonObject {
   const body: JsonObject = { model: req.model, stream: true, messages: toOpenAiMessages(req.system, req.messages, opts) };
   body[opts.maxTokensParam ?? 'max_tokens'] = req.maxTokens;
   if (req.tools.length) {
@@ -135,7 +211,12 @@ function requestBody(req: LiveModelRequest, opts: OpenAiCompatibleOptions): Json
       .map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.inputSchema as unknown as JsonValue } }));
   }
   if (opts.includeUsage) body['stream_options'] = { include_usage: true };
-  if (opts.effortParam && req.effort) body[opts.effortParam] = EFFORTS[req.effort];
+  const chosen = req.effort ?? opts.defaultReasoningEffort;
+  if (opts.effortParam && chosen) {
+    const initial = effortValue(req.model, chosen);
+    body[opts.effortParam] = lightRetry && initial !== 'none' ? lightEffortValue(req.model) : initial;
+  }
+  if (opts.promptCacheKey && req.promptCacheKey) body['prompt_cache_key'] = req.promptCacheKey;
   return body;
 }
 
@@ -215,24 +296,67 @@ class CallAccumulator {
   }
 }
 
-/** Visible text of a delta: a string, or the `text` items of a content array (thinking items skipped). */
-function deltaText(content: JsonValue | undefined): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.map(item => (isObject(item) && item['type'] === 'text' && typeof item['text'] === 'string' ? item['text'] : '')).join('');
-}
-
 function streamError(error: JsonValue): LiveProviderError {
   const fields = isObject(error) ? [error['type'], error['code'], error['status']].map(String).join(' ') : '';
   return new LiveProviderError(/rate|429|exhausted|overload/iu.test(fields) ? 'provider-rate-limit' : 'provider-unavailable');
 }
 
-async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal, newId: (own?: string) => string): AsyncGenerator<LiveStreamEvent, void, undefined> {
+async function* readEvents(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  newId: (own?: string) => string,
+  context: StreamReadContext,
+): AsyncGenerator<LiveStreamEvent, void, undefined> {
   const calls = new CallAccumulator(newId);
   const changed = usageChanges();
   let counted = false;
   let finish: string | undefined;
   let done = false;
+  let openThinking: JsonObject | undefined;
+  let thinkingBlocks = 0;
+  let thinkingChars = 0;
+  let emittedContent = false;
+
+  const flushThinking = (): LiveStreamEvent | undefined => {
+    if (!openThinking) return undefined;
+    const block = openThinking;
+    openThinking = undefined;
+    emittedContent = true;
+    return { type: 'provider-block', block };
+  };
+
+  const pushThinking = (item: JsonObject): LiveStreamEvent[] => {
+    const out: LiveStreamEvent[] = [];
+    if (openThinking?.['closed'] === true) out.push(flushThinking()!);
+    if (!openThinking) {
+      if (++thinkingBlocks > MAX_THINKING_BLOCKS) throw streamFailure();
+      openThinking = { type: 'thinking', thinking: [] };
+    }
+    const parts = openThinking['thinking'] as JsonObject[];
+    if (Array.isArray(item['thinking'])) {
+      for (const piece of item['thinking']) {
+        if (!isObject(piece) || piece['type'] !== 'text' || typeof piece['text'] !== 'string') continue;
+        const text = piece['text'];
+        thinkingChars += text.length;
+        if (thinkingChars > MAX_ARGUMENT_CHARS) throw streamFailure();
+        if (text && context.emitReasoning) {
+          emittedContent = true;
+          out.push({ type: 'reasoning-delta', text });
+        }
+        const last = parts[0];
+        if (last) last['text'] = `${last['text'] as string}${text}`;
+        else parts.push({ type: 'text', text });
+      }
+    }
+    if (typeof item['closed'] === 'boolean') openThinking['closed'] = item['closed'];
+    if (typeof item['signature'] === 'string') {
+      thinkingChars += item['signature'].length;
+      if (thinkingChars > MAX_ARGUMENT_CHARS) throw streamFailure();
+      openThinking['signature'] = item['signature'];
+    }
+    return out;
+  };
+
   for await (const sse of parseSse(body, { signal })) {
     if (sse.data.trim() === '[DONE]') {
       done = true;
@@ -240,6 +364,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
     }
     const data = streamObject(sse.data);
     if (data['error'] !== undefined && data['error'] !== null) throw streamError(data['error']);
+    if (data['object'] === 'error') throw streamError(data);
     if (isObject(data['usage'])) {
       counted = true;
       yield* changed(toUsage(data['usage']));
@@ -247,8 +372,27 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
     const choice = Array.isArray(data['choices']) ? data['choices'][0] : undefined;
     if (!isObject(choice)) continue;
     const delta = isObject(choice['delta']) ? choice['delta'] : {};
-    const text = deltaText(delta['content']);
-    if (text) yield { type: 'text-delta', text };
+    const content = delta['content'];
+    if (typeof content === 'string') {
+      if (content) {
+        const flushed = flushThinking();
+        if (flushed) yield flushed;
+        emittedContent = true;
+        yield { type: 'text-delta', text: content };
+      }
+    } else if (Array.isArray(content)) {
+      for (const item of content) {
+        if (!isObject(item)) continue;
+        if (item['type'] === 'text' && typeof item['text'] === 'string' && item['text']) {
+          const flushed = flushThinking();
+          if (flushed) yield flushed;
+          emittedContent = true;
+          yield { type: 'text-delta', text: item['text'] };
+        } else if (item['type'] === 'thinking') {
+          yield* pushThinking(item);
+        }
+      }
+    }
     if (Array.isArray(delta['tool_calls'])) for (const fragment of delta['tool_calls']) calls.add(fragment);
     if (typeof choice['finish_reason'] === 'string' && choice['finish_reason']) {
       if (choice['finish_reason'] === 'error') throw new LiveProviderError('provider-unavailable');
@@ -257,12 +401,20 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
   }
   // Without [DONE], only a clean end after a finish reason is complete.
   if (!done && (finish === undefined || signal.aborted)) throw endedEarly(signal);
-  const events = calls.events();
-  yield* events;
-  if (!counted) yield* changed(toUsage(undefined));
-  const reason = finish !== undefined && Object.hasOwn(FINISH_REASONS, finish) ? FINISH_REASONS[finish]! : 'other';
+  const callEvents = calls.events();
+  const hasCalls = callEvents.some(event => event.type === 'tool-call');
+  const rawReason = finish !== undefined && Object.hasOwn(FINISH_REASONS, finish) ? FINISH_REASONS[finish]! : 'other';
   // Some endpoints report `stop` for a reply that carries calls.
-  yield { type: 'stop', reason: events.length && reason === 'end' ? 'tool-use' : reason };
+  const reason: StopReason = hasCalls && rawReason === 'end' ? 'tool-use' : rawReason;
+  if (!emittedContent && context.canRetry) {
+    if (reason === 'max-tokens' && context.canDowngrade) throw new RetryStreamSignal(true, true);
+    if (reason === 'tool-use' && !hasCalls) throw new RetryStreamSignal(false, false);
+  }
+  const trailingThinking = flushThinking();
+  if (trailingThinking) yield trailingThinking;
+  yield* callEvents;
+  if (!counted) yield* changed(toUsage(undefined));
+  yield { type: 'stop', reason };
 }
 
 function modelInfo(entry: unknown): LiveModelInfo | undefined {
@@ -290,7 +442,13 @@ export function createOpenAiCompatibleConnector(opts: OpenAiCompatibleOptions): 
   const base = normalizeBaseUrl(opts.baseUrl, 'createOpenAiCompatibleConnector');
   const send = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const mistral = opts.provider === 'mistral' || /(?:^|\.)mistral\.ai$/u.test(new URL(base).hostname);
-  const options = { ...opts, strictCallIds: opts.strictCallIds ?? mistral };
+  const effortParam = opts.effortParam === undefined && opts.defaultReasoningEffort !== undefined ? 'reasoning_effort' : opts.effortParam;
+  const options: OpenAiCompatibleOptions = { ...opts, effortParam: effortParam ?? null, strictCallIds: opts.strictCallIds ?? mistral };
+  const retry = clampRetryPolicy(opts.retryPolicy);
+  const canDowngrade = (req: LiveModelRequest): boolean => {
+    const chosen = req.effort ?? options.defaultReasoningEffort;
+    return Boolean(options.effortParam) && retry.downgradeEffortOnRetry && chosen !== undefined && effortValue(req.model, chosen) !== 'none';
+  };
   const headers = (): Record<string, string> => ({
     ...(opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}),
     'content-type': 'application/json',
@@ -301,8 +459,15 @@ export function createOpenAiCompatibleConnector(opts: OpenAiCompatibleOptions): 
     async listModels(signal) {
       return listProviderModels(send, `${base}/models`, headers(), signal, modelInfo);
     },
-    stream: providerStream(send, req => ({
-      url: `${base}/chat/completions`, headers: headers(), body: requestBody(req, options),
-    }), readEvents),
+    stream: providerStream(
+      send,
+      (req, lightRetry) => ({
+        url: `${base}/chat/completions`, headers: headers(), body: requestBody(req, options, lightRetry),
+      }),
+      readEvents,
+      undefined,
+      retry,
+      canDowngrade,
+    ),
   };
 }

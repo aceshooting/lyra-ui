@@ -53,6 +53,8 @@ export interface AgentTurnOptions {
   limits?: LiveLimits;
   /** `false` asks the connector to leave its provider-run server tools out of every call of this turn. */
   serverTools?: boolean;
+  /** Stable cache routing key (for example the conversation id) passed to connectors that use `prompt_cache_key`. */
+  promptCacheKey?: string;
   signal: AbortSignal;
   /** The caller, passed to every tool as `ctx.owner`. */
   owner?: LiveOwner;
@@ -373,6 +375,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       if (o.effort) req.effort = o.effort;
       if (o.reasoning === 'titles' || o.reasoning === 'summary') req.reasoning = o.reasoning;
       if (o.serverTools === false) req.serverTools = false;
+      if (o.promptCacheKey) req.promptCacheKey = o.promptCacheKey;
       const result = await streamRound(o, req, running);
       usage = addUsage(usage, result.usage);
       delete running.usage;

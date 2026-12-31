@@ -3,6 +3,7 @@
 
 use super::wire::{BodyOptions, MaxTokensParam};
 use super::{OpenAiCompatibleConnector, normalize_base_url};
+use crate::connector::RetryPolicy;
 use crate::settings::ConfigError;
 
 /// A built-in OpenAI-compatible endpoint. Anthropic and native Gemini have their own connectors
@@ -118,7 +119,9 @@ impl OpenAiPreset {
                 self,
                 Self::OpenAi | Self::GeminiOpenAi | Self::Ollama | Self::Vllm
             ),
-            reasoning_effort: matches!(self, Self::OpenAi | Self::GeminiOpenAi),
+            reasoning_effort: matches!(self, Self::OpenAi | Self::Mistral | Self::GeminiOpenAi),
+            default_reasoning_effort: None,
+            prompt_cache_key: self == Self::Mistral,
             max_tokens_param: if self == Self::OpenAi {
                 MaxTokensParam::MaxCompletionTokens
             } else {
@@ -157,6 +160,9 @@ impl OpenAiPreset {
             strict_call_ids: connector.options.strict_call_ids,
             ..self.body_options()
         };
+        if self == Self::Mistral {
+            connector.retry = RetryPolicy::mistral();
+        }
         Ok(connector)
     }
 }

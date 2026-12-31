@@ -32,7 +32,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 | Target | Kind | Open scope |
 |---|---|---|
-| **Minors** | minor | [Test health](roadmap/test-health.md), [georeferenced models](roadmap/geospatial-scenes.md#p1) subject to GPU qualification, and demand-gated looks and locales. |
+| **Minors** | minor | [Test health](roadmap/test-health.md), [interactive 3D scenes](roadmap/lyra-3d.md#open-work), [speed](roadmap/speed.md), additions to `lr-lite-chart`, [georeferenced models](roadmap/geospatial-scenes.md#p1) subject to GPU qualification, and demand-gated looks and locales. |
 | **[39.0.0](roadmap/v39-major.md)** | major | Public API consistency, large-data defaults, readers for old Office, Visio and metafile formats, and an experimental spreadsheet editor in `lyra-docs`; see [below](#planned-for-3900-next-major). |
 | **`lyra-docs` 1.0.0** | companion major | After `39.0.0`: the [DOCX qualification](roadmap/document-editing.md). |
 
@@ -53,6 +53,13 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 4. **[Test health](roadmap/test-health.md):**
    progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
    under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.
+5. **[Interactive 3D scenes](roadmap/lyra-3d.md#open-work)** after `39.0.0`: pinch zoom, room for overlaid panels and
+   a guide for custom scenes first, then a component for buildings, factories and machines with selectable parts.
+6. **`lr-lite-chart` additions** after `39.0.0`, each either built or answered with a documented alternative: a
+   draggable time marker, bars and a line on one axis, and stacked areas. `stacked` stays ignored for line charts, so
+   stacked areas get their own option.
+7. **[Speed](roadmap/speed.md)** after `39.0.0`: first display and memory of charts, code highlighting, popups and
+   large tables.
 
 #### Explicitly demand-gated / deferred items
 
@@ -84,6 +91,7 @@ Scope, decisions, migration contract and release gates are in
    and the pre-release checklist.
 5. **[Large-data rendering defaults](roadmap/v39-major.md#5-large-data-rendering-defaults).**
 6. **[Public API consistency](roadmap/v39-major.md#6-public-api-consistency)** across all components.
+7. **[Wheel zoom towards the pointer](roadmap/v39-major.md#7-wheel-zoom-in-3d-views)** in 3D views.
 
 ### Independent companion programs
 
@@ -93,7 +101,7 @@ Scope, decisions, migration contract and release gates are in
 | [lyra-docs](roadmap/document-editing.md) | The experimental spreadsheet editor, then the rest of phases 4 to 8 (pagination and Word fidelity API, prose edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
 | [lyra-map](roadmap/geospatial-scenes.md) | [Georeferenced models](roadmap/geospatial-scenes.md#p1). |
 | [Lyra Live](roadmap/lyra-live.md) | Hosted-provider qualification, opening saved dashboards, and freezing `lyra-live/1` toward 1.0.0. |
-| [lyra-3d](roadmap/lyra-3d.md#later) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
+| [lyra-3d](roadmap/lyra-3d.md#open-work) | Touch gestures, room for overlaid panels and an [interactive scene component](roadmap/lyra-3d.md#2-interactive-scene-component), then 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and
 maintained consumers are upgraded afterwards as described in

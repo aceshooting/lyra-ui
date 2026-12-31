@@ -611,6 +611,7 @@ async fn run(
         tools: &tools,
         limits: &settings.limits,
         server_tools: extras.server_tools,
+        prompt_cache_key: Some(&chat.body.conversation_id),
         owner,
         cancel: &cancel,
         emit: &emit,

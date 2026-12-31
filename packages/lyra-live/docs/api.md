@@ -19,9 +19,10 @@ fallback: `Object.hasOwn(LIVE_ERROR_KEYS, code) ? LIVE_ERROR_KEYS[code as LiveEr
 
 The single entry point for provider I/O.
 
-- `createConnector(preset, { apiKey?, anthropicVersion?, browser?, baseUrl?, anthropic?, openai?, fetch? })` builds the
-  connector a preset describes; `anthropic: { betas?, extraBody?, serverTools? }` reaches the
-  Anthropic connector. Throws a `TypeError` for a missing key (hosted presets), a missing
+- `createConnector(preset, { apiKey?, anthropicVersion?, browser?, baseUrl?, anthropic?, openai?, chatCompletions?, fetch? })` builds the
+  connector a preset describes; `anthropic: { betas?, extraBody?, serverTools?, retryPolicy? }` reaches the
+  Anthropic connector and `chatCompletions: { defaultReasoningEffort?, promptCacheKey?, retryPolicy? }`
+  configures Chat Completions presets. Throws a `TypeError` for a missing key (hosted presets), a missing
   `anthropicVersion`, a missing or non-http base URL, or an unknown preset.
 - `providerPresets`: `anthropic`, `openai`, `mistral`, `ovh`, `gemini` (native), `gemini-openai`,
   `ollama` (`http://localhost:11434/v1`), `vllm` (`http://localhost:8000/v1`) and `custom` (any
@@ -29,7 +30,7 @@ The single entry point for provider I/O.
   whether it is self-hosted (key optional) and `dataLeavesHost`.
 - `resolvePreset(preset, baseUrl?)` points a preset at another base URL and recomputes
   `dataLeavesHost`; `isLoopbackUrl(url)` is the loopback test it uses.
-- `createAnthropicConnector({ apiKey, version, baseUrl?, browser?, serverTools?, betas?, extraBody?, fetch? })`:
+- `createAnthropicConnector({ apiKey, version, baseUrl?, browser?, serverTools?, betas?, extraBody?, retryPolicy?, fetch? })`:
   Messages API streaming. `version` (the `anthropic-version` header) is required; the package never
   picks one. With an effort, requests use adaptive thinking and `output_config.effort`, never a
   thinking token budget. Prompt caching is automatic, with a 1-hour breakpoint on the system
@@ -41,7 +42,10 @@ The single entry point for provider I/O.
   the provider's policy `category` (never its explanation). A request with `reasoning` (`'titles'` or
   `'summary'`) asks for adaptive thinking with that display, also without an effort. When one with
   `'titles'` is refused with status 400, the connector repeats it once without them and, if that works,
-  leaves them out for that model.
+  leaves them out for that model. `retryPolicy` (`LiveRetryPolicy`, default 0 retries; hard caps 4 retries
+  and 30 s per wait) retries transient HTTP overload (`429`, `500`, `502`, `503`, `504`, `529`, network)
+  and pre-output stream failures while respecting `Retry-After` and cancellation; once any visible text,
+  reasoning, tool call or provider block has been yielded, a stream never retries.
 - `createOpenAiResponsesConnector({ apiKey, baseUrl?, reasoningEffort?, fetch? })` streams
   `POST /responses` with `store: false`. It defaults to `https://api.openai.com/v1`. The
   `openai` preset selects this connector on `api.openai.com` and Chat Completions on other
@@ -60,13 +64,25 @@ The single entry point for provider I/O.
   - Function calls and results share a `call_id`. The transcript keeps encrypted reasoning
     items and assistant message phases for reuse with Responses. Existing Chat Completions
     history works without conversion. See [Conversations and history](security.md#conversations-and-history).
-- `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, maxTokensParam?, strictCallIds?, fetch? })`:
+- `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, defaultReasoningEffort?, maxTokensParam?, promptCacheKey?, strictCallIds?, retryPolicy?, fetch? })`:
   Chat Completions streaming for OpenAI, Mistral, OVHcloud, Gemini's compatibility endpoint and
   self-hosted servers. The stream reader tolerates missing tool-call `index`/`id`, whole calls in one
-  chunk and missing usage (reported as estimated). An empty key omits `Authorization`. The
-  `extra_content` of a tool call (Gemini's thought signature) is kept and returned to the same
-  provider only. `strictCallIds` limits call ids to nine letters or digits, which Mistral requires; it
-  is on by default for the provider `mistral` and for a `mistral.ai` address.
+  chunk, missing usage (reported as estimated), and Mistral structured `thinking` content chunks
+  (streamed as `reasoning-delta` only when `reasoning` is requested, and captured as bounded
+  `provider-block` entries replayed in ordered `content` arrays to the same provider). An empty key
+  omits `Authorization`. The `extra_content` of a tool call (Gemini's thought signature) is kept and
+  returned to the same provider only. `strictCallIds` limits call ids to nine letters or digits and
+  guards empty assistant turns with `(done)`, which Mistral requires; it is on by default for the
+  provider `mistral` and for a `mistral.ai` address. The `mistral` preset enables `reasoning_effort`
+  (mapping `low`/`medium` to `none` for Mistral Small 4, Medium 3.5 and their `-latest` aliases that
+  only toggle reasoning on or off),
+  `promptCacheKey` (populated from the conversation id during server turns), and bounded transient
+  retries (`maxRetries: 2`, `downgradeEffortOnRetry: true`), while direct construction and other
+  presets default to `0` retries. Lowered-effort retries run only when the initial request sent
+  `reasoning_effort`, and usage from dropped retry attempts is summed into subsequent and terminal
+  `usage` events. In Rust, `OpenAiCompatibleConnector` exposes `.reasoning_effort(bool)`,
+  `.default_reasoning_effort(Option<Effort>)`, `.prompt_cache_key(bool)` and `.retry_policy(RetryPolicy)`,
+  and `AnthropicConnector` exposes `.retry_policy(RetryPolicy)`.
 - `createGeminiConnector({ apiKey, baseUrl?, fetch? })`: the native `streamGenerateContent` API,
   key in the `x-goog-api-key` header only, with thought signatures replayed. A request with
   `reasoning: 'summary'` asks for thought summaries; `'titles'` is ignored.

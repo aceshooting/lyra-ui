@@ -121,7 +121,11 @@ verdicts all come from the client. The handler bounds and validates each one and
 context to the model as untrusted data. Provider blocks in a `history` are accepted only in assistant
 messages. The Anthropic connector replays only the block types the API itself streams. OpenAI
 Responses reconstructs only encrypted reasoning items and recognized assistant phases from those
-blocks. A stateless server cannot tell whether a user edited the
+blocks. The Chat Completions connector replays only validated `thinking` blocks (text sub-items plus
+optional `closed` or `signature` fields) and tool-call `extra_content` belonging to the same
+provider, dropping any smuggled media, document, audio or tool blocks. When `prompt_cache_key` is
+enabled, server turns pass only the validated conversation id, never user content or credentials. A
+stateless server cannot tell whether a user edited the
 history it receives; a server that needs a trusted transcript should be stateful (`transcripts`).
 Never use `requestContext` for authorization.
 

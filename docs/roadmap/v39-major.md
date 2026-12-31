@@ -286,3 +286,15 @@ renames and updated defaults) are listed in the
 
 Left as they are because the gain is small: `null` for "nothing selected", the `follow` default of the log
 viewer, and class subpaths that differ from the tag.
+
+---
+
+## 7. Wheel zoom in 3D views
+
+> **Decided 2026-12-31:** part of `39.0.0`, because it changes a default. In progress.
+
+Where the wheel already zooms a 3D view, it zooms towards the pointer instead of the centre: the point under the
+pointer stays in place, and the view does not drift once a distance limit is reached. This covers `lr-graph` in 3D and
+the `@aceshooting/lyra-3d` viewport and graph engine, whose `zoomAnchor: 'center'` option keeps the old behaviour.
+Buttons and keys still zoom to the centre, and a view that leaves the wheel to the page keeps doing so. The other 3D
+work follows after this release; see [the 3D roadmap](lyra-3d.md#open-work).

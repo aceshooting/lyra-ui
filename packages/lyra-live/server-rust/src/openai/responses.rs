@@ -133,7 +133,13 @@ pub(super) fn stream(
     request: &ModelRequest,
     body: Json,
 ) -> EventStream {
-    connector.post("responses", body, ResponseReader::after(&request.messages))
+    let messages = request.messages.clone();
+    connector.post_with(
+        "responses",
+        move |_| body.clone(),
+        move || ResponseReader::after(&messages),
+        false,
+    )
 }
 
 /// Normalize only a dated snapshot suffix. A gateway alias with a similar prefix may have

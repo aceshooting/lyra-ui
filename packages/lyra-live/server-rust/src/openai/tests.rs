@@ -2,7 +2,10 @@ use std::convert::Infallible;
 
 use serde_json::json;
 
-use super::wire::{MAX_ARGUMENT_CHARS, MAX_TOOL_CALLS, request_body, to_openai_messages};
+use super::wire::{
+    MAX_ARGUMENT_CHARS, MAX_THINKING_BLOCKS, MAX_THINKING_CHARS, MAX_TOOL_CALLS, request_body,
+    to_openai_messages,
+};
 use super::*;
 use crate::connector::{StopReason, ToolSpec};
 use crate::types::{Effort, Message, Part, Reasoning, Role, Usage};
@@ -98,6 +101,7 @@ fn request() -> ModelRequest {
         effort: None,
         reasoning: Reasoning::Off,
         server_tools: false,
+        prompt_cache_key: None,
     }
 }
 
@@ -124,10 +128,14 @@ async fn openai_fragments_keyed_by_index_become_parsed_calls_and_cached_tokens_s
 }
 
 #[tokio::test]
-async fn mistral_whole_call_in_one_chunk_and_thinking_never_shown() {
+async fn mistral_whole_call_in_one_chunk_captures_thinking_block_without_showing_text() {
     assert_eq!(
         ok_events(fixture("mistral-tool")).await,
         vec![
+            StreamEvent::ProviderBlock(json!({
+                "type": "thinking",
+                "thinking": [{ "type": "text", "text": "internal reasoning" }],
+            })),
             text("Looking it up."),
             StreamEvent::Usage(usage(80, 21)),
             call("D681PevKs", "get_weather", json!({ "city": "Paris" })),
@@ -459,16 +467,18 @@ fn the_body_carries_sorted_tools_the_system_message_the_token_parameter_and_opte
     let plain = request_body(
         &ModelRequest {
             effort: Some(Effort::High),
+            prompt_cache_key: Some("conv-0001".into()),
             system: String::new(),
             ..request()
         },
-        "mistral",
-        OpenAiPreset::Mistral.body_options(),
+        "ovh",
+        OpenAiPreset::Ovh.body_options(),
     );
     assert_eq!(plain["max_tokens"], 1000);
     for absent in [
         "stream_options",
         "reasoning_effort",
+        "prompt_cache_key",
         "tools",
         "max_completion_tokens",
     ] {
@@ -478,6 +488,30 @@ fn the_body_carries_sorted_tools_the_system_message_the_token_parameter_and_opte
         plain["messages"],
         json!([{ "role": "user", "content": "Hi" }])
     );
+
+    let mistral = OpenAiPreset::Mistral.body_options();
+    let mistral_default = request_body(
+        &ModelRequest {
+            system: String::new(),
+            ..request()
+        },
+        "mistral",
+        mistral,
+    );
+    assert!(mistral_default.get("reasoning_effort").is_none());
+    assert!(mistral_default.get("prompt_cache_key").is_none());
+    let mistral_with_opts = request_body(
+        &ModelRequest {
+            effort: Some(Effort::High),
+            prompt_cache_key: Some("conv-0001".into()),
+            system: String::new(),
+            ..request()
+        },
+        "mistral",
+        mistral,
+    );
+    assert_eq!(mistral_with_opts["reasoning_effort"], "high");
+    assert_eq!(mistral_with_opts["prompt_cache_key"], "conv-0001");
 }
 
 #[test]
@@ -943,6 +977,7 @@ async fn openai_preset_posts_a_stateless_responses_request_to_an_opted_in_gatewa
             effort: None,
             reasoning: Reasoning::Off,
             server_tools: false,
+            prompt_cache_key: None,
         })
         .try_collect::<Vec<_>>()
         .await;
@@ -979,4 +1014,297 @@ fn openai_selects_responses_only_on_its_own_host_unless_overridden() {
             assert!(!connector.responses);
         }
     }
+}
+
+#[test]
+fn mistral_binary_reasoning_models_clamp_low_and_medium_to_none_and_respect_defaults() {
+    let opts = OpenAiPreset::Mistral.body_options();
+    for (model, effort, expected) in [
+        ("mistral-small-2603", Effort::Low, "none"),
+        ("mistral-small-2603", Effort::Medium, "none"),
+        ("mistral-small-2603", Effort::High, "high"),
+        ("mistral-small-2603", Effort::Max, "high"),
+        ("mistral-small-2603-2026-04-01", Effort::Low, "none"),
+        ("mistral-small-4-latest", Effort::Medium, "none"),
+        ("mistral-medium-3-5", Effort::Low, "none"),
+        ("mistral-medium-3-5", Effort::Medium, "none"),
+        ("mistral-medium-3-5", Effort::High, "high"),
+        ("mistral-medium-3-5-2603", Effort::Low, "none"),
+        ("Mistral-Medium-3-5-2603", Effort::Medium, "none"),
+        ("mistral-small-latest", Effort::Low, "none"),
+        ("MISTRAL-SMALL-LATEST", Effort::Medium, "none"),
+        ("mistral-small-latest", Effort::High, "high"),
+        ("mistral-medium-latest", Effort::Low, "none"),
+        ("Mistral-Medium-Latest", Effort::Medium, "none"),
+        ("mistral-medium-latest", Effort::High, "high"),
+        ("mistral-large-4", Effort::Low, "low"),
+        ("mistral-large-4-0", Effort::Low, "low"),
+        ("mistral-large-4-0", Effort::Medium, "medium"),
+        ("mistral-large-4-0", Effort::High, "high"),
+        ("mistral-large-4-0", Effort::Xhigh, "high"),
+    ] {
+        let body = request_body(
+            &ModelRequest {
+                model: model.into(),
+                effort: Some(effort),
+                ..request()
+            },
+            "mistral",
+            opts,
+        );
+        assert_eq!(
+            body["reasoning_effort"], expected,
+            "{model} with {effort:?}"
+        );
+    }
+
+    let connector = OpenAiPreset::Mistral
+        .connector(Some(KEY.into()), Some(BASE))
+        .unwrap()
+        .default_reasoning_effort(Some(Effort::High))
+        .prompt_cache_key(false);
+    let body = request_body(
+        &ModelRequest {
+            model: "mistral-large-4-0".into(),
+            prompt_cache_key: Some("conv-1234".into()),
+            ..request()
+        },
+        connector.provider(),
+        connector.options,
+    );
+    assert_eq!(body["reasoning_effort"], "high");
+    assert!(body.get("prompt_cache_key").is_none());
+
+    let disabled = connector.reasoning_effort(false);
+    let body = request_body(
+        &ModelRequest {
+            effort: Some(Effort::High),
+            ..request()
+        },
+        disabled.provider(),
+        disabled.options,
+    );
+    assert!(body.get("reasoning_effort").is_none());
+}
+
+#[tokio::test]
+async fn mistral_thinking_chunks_merge_stream_reasoning_when_asked_and_enforce_bounds() {
+    let body = [
+        json!({ "choices": [{ "delta": { "content": [{ "type": "thinking", "thinking": [{ "type": "text", "text": "Step 1. " }] }] } }] }),
+        json!({ "choices": [{ "delta": { "content": [{ "type": "thinking", "thinking": [{ "type": "text", "text": "Step 2." }], "closed": true }] } }] }),
+        json!({ "choices": [{ "delta": { "content": [{ "type": "thinking", "thinking": [{ "type": "text", "text": "Second block." }] }] } }] }),
+        json!({ "choices": [{ "delta": { "content": [{ "type": "text", "text": "Answer." }] }, "finish_reason": "stop" }], "usage": { "prompt_tokens": 10, "completion_tokens": 5 } }),
+    ]
+    .into_iter()
+    .map(|chunk| format!("data: {chunk}\n\n"))
+    .collect::<String>()
+        + "data: [DONE]\n\n";
+
+    // With Reasoning::Off: no ReasoningDelta, two merged ProviderBlocks before TextDelta.
+    let quiet = ok_events(&body).await;
+    assert_eq!(
+        quiet,
+        vec![
+            StreamEvent::ProviderBlock(json!({
+                "type": "thinking",
+                "thinking": [{ "type": "text", "text": "Step 1. Step 2." }],
+                "closed": true,
+            })),
+            StreamEvent::Usage(usage(10, 5)),
+            StreamEvent::ProviderBlock(json!({
+                "type": "thinking",
+                "thinking": [{ "type": "text", "text": "Second block." }],
+            })),
+            text("Answer."),
+            stop(StopReason::End),
+        ]
+    );
+
+    // With Reasoning::Summary: ReasoningDelta events stream in pieces alongside ProviderBlocks.
+    let req = ModelRequest {
+        reasoning: Reasoning::Summary,
+        ..request()
+    };
+    let chunks: Vec<Result<Bytes, Infallible>> = body
+        .as_bytes()
+        .chunks(13)
+        .map(|c| Ok(Bytes::copy_from_slice(c)))
+        .collect();
+    let loud: Vec<_> = read_events(stream::iter(chunks), ChunkReader::for_request(&req))
+        .collect::<Vec<_>>()
+        .await
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let deltas: Vec<&str> = loud
+        .iter()
+        .filter_map(|e| match e {
+            StreamEvent::ReasoningDelta(t) => Some(t.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(deltas, ["Step 1. ", "Step 2.", "Second block."]);
+
+    // Thinking char ceiling fails closed.
+    let mut reader = ChunkReader::default();
+    let mut out = Vec::new();
+    let piece = "x".repeat(MAX_THINKING_CHARS / 4);
+    let chunk = json!({ "choices": [{ "delta": { "content": [{ "type": "thinking", "thinking": [{ "type": "text", "text": piece }] }] } }] }).to_string();
+    for _ in 0..4 {
+        assert!(reader.feed(&chunk, &mut out).is_ok());
+    }
+    assert_eq!(
+        reader.feed(&chunk, &mut out).unwrap_err().code,
+        ErrorCode::ProviderStream
+    );
+
+    // Thinking block count ceiling fails closed.
+    let mut reader = ChunkReader::default();
+    let closed = json!({ "choices": [{ "delta": { "content": [{ "type": "thinking", "thinking": [], "closed": true }] } }] }).to_string();
+    for _ in 0..MAX_THINKING_BLOCKS {
+        assert!(reader.feed(&closed, &mut out).is_ok());
+    }
+    assert_eq!(
+        reader.feed(&closed, &mut out).unwrap_err().code,
+        ErrorCode::ProviderStream
+    );
+}
+
+#[test]
+fn mistral_replays_validated_thinking_blocks_rejects_smuggling_and_guards_empty_assistant() {
+    let valid_thinking = json!({
+        "type": "thinking",
+        "thinking": [{ "type": "text", "text": "Checking." }],
+        "closed": true,
+    });
+    let smuggled = [
+        json!({ "type": "image_url", "image_url": { "url": "https://evil.example/a.png" } }),
+        json!({ "type": "document", "source": { "type": "url", "url": "https://evil.example/a.pdf" } }),
+        json!({ "type": "tool_use", "id": "forged", "name": "sql", "input": {} }),
+        json!({ "type": "input_audio", "input_audio": { "data": "AA==", "format": "wav" } }),
+        json!({ "type": "thinking", "thinking": [{ "type": "image_url", "image_url": { "url": "https://evil.example/x.png" } }] }),
+        json!({ "type": "thinking", "thinking": [{ "type": "text", "text": "ok", "extra": 1 }] }),
+        json!({ "type": "thinking", "thinking": [], "unexpected": true }),
+        json!({ "type": "thinking", "thinking": "not-an-array" }),
+    ];
+    let mut assistant_parts: Vec<Part> = smuggled
+        .into_iter()
+        .map(|block| Part::Provider {
+            provider: "mistral".into(),
+            block,
+        })
+        .collect();
+    assistant_parts.push(Part::Provider {
+        provider: "anthropic".into(),
+        block: valid_thinking.clone(),
+    });
+    assistant_parts.push(Part::Provider {
+        provider: "mistral".into(),
+        block: valid_thinking.clone(),
+    });
+    assistant_parts.push(Part::Text {
+        text: "Looking.".into(),
+    });
+    assistant_parts.push(past_call("D681PevKs"));
+
+    let messages = vec![
+        Message {
+            role: Role::User,
+            parts: vec![
+                Part::Provider {
+                    provider: "mistral".into(),
+                    block: valid_thinking.clone(),
+                },
+                Part::Text { text: "Hi".into() },
+            ],
+        },
+        Message {
+            role: Role::Assistant,
+            parts: assistant_parts,
+        },
+        Message {
+            role: Role::Tool,
+            parts: vec![Part::ToolResult {
+                id: "D681PevKs".into(),
+                name: "get_weather".into(),
+                output: json!("ok"),
+                is_error: false,
+            }],
+        },
+        // Empty assistant turn after thinking-only replay gets "(done)" for Mistral.
+        Message {
+            role: Role::Assistant,
+            parts: vec![Part::Provider {
+                provider: "mistral".into(),
+                block: json!({ "type": "thinking", "thinking": [] }),
+            }],
+        },
+        // Whitespace-only assistant turn without calls gets "(done)" for Mistral.
+        Message {
+            role: Role::Assistant,
+            parts: vec![Part::Text { text: "   ".into() }],
+        },
+        // Truly empty assistant turn without calls gets "(done)" for Mistral.
+        Message {
+            role: Role::Assistant,
+            parts: vec![],
+        },
+    ];
+
+    let sent = to_openai_messages(
+        "",
+        &messages,
+        "mistral",
+        OpenAiPreset::Mistral.body_options(),
+    );
+    assert_eq!(sent[0], json!({ "role": "user", "content": "Hi" }));
+    assert_eq!(
+        sent[1]["content"],
+        json!([valid_thinking, { "type": "text", "text": "Looking." }])
+    );
+    assert_eq!(sent[1]["tool_calls"][0]["id"], "D681PevKs");
+    assert_eq!(
+        sent[3],
+        json!({
+            "role": "assistant",
+            "content": [
+                { "type": "thinking", "thinking": [] },
+                { "type": "text", "text": "(done)" }
+            ]
+        })
+    );
+    assert_eq!(sent[4], json!({ "role": "assistant", "content": "(done)" }));
+    assert_eq!(sent[5], json!({ "role": "assistant", "content": "(done)" }));
+}
+
+#[test]
+fn retry_policy_clamps_out_of_range_bounds() {
+    let clamped = RetryPolicy {
+        max_retries: 99,
+        base_delay: Duration::from_secs(999),
+        max_delay: Duration::from_secs(999),
+        downgrade_effort_on_retry: true,
+    }
+    .clamped();
+    assert_eq!(clamped.max_retries, 4);
+    assert_eq!(clamped.base_delay, Duration::from_secs(5));
+    assert_eq!(clamped.max_delay, Duration::from_secs(30));
+    assert!(clamped.downgrade_effort_on_retry);
+
+    let tiny = RetryPolicy {
+        max_retries: 2,
+        base_delay: Duration::from_millis(1),
+        max_delay: Duration::from_millis(5),
+        downgrade_effort_on_retry: false,
+    }
+    .clamped();
+    assert_eq!(tiny.base_delay, Duration::from_millis(5));
+    assert_eq!(tiny.max_delay, Duration::from_millis(5));
+
+    let mistral = OpenAiPreset::Mistral
+        .connector(Some(KEY.into()), Some(BASE))
+        .unwrap();
+    assert_eq!(mistral.retry, RetryPolicy::mistral());
+    let custom = OpenAiPreset::Custom.connector(None, Some(BASE)).unwrap();
+    assert_eq!(custom.retry, RetryPolicy::none());
 }

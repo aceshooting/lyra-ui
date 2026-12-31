@@ -27,8 +27,9 @@ test('OpenAI: text streams, fragmented arguments keyed by index become parsed ca
   ]);
 });
 
-test('Mistral: a complete call in one chunk is one call, thinking content is never shown as text', async () => {
+test('Mistral: a complete call in one chunk captures thinking as a provider block without showing it as text', async () => {
   assert.deepEqual(await events('mistral-tool', { provider: 'mistral' }), [
+    { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'internal reasoning' }] } },
     { type: 'text-delta', text: 'Looking it up.' },
     { type: 'usage', usage: { input: 80, output: 21 } },
     { type: 'tool-call', id: 'D681PevKs', name: 'get_weather', input: { city: 'Paris' } },
@@ -318,4 +319,343 @@ test('a fragment joins the call that its index or its id names', async () => {
     const out = await collect(connector(() => sseResponse(`${body}data: [DONE]\n\n`)).stream(request(), new AbortController().signal));
     assert.deepEqual(out.flatMap(event => (event.type === 'tool-call' ? [[event.name, event.input]] : [])), names.map(name => [name, {}]));
   }
+});
+
+test('Mistral prompt_cache_key, defaultReasoningEffort and binary-reasoning model clamping', async () => {
+  const cases: Array<[string, 'low' | 'medium' | 'high' | 'max', string]> = [
+    ['mistral-small-2603', 'low', 'none'],
+    ['mistral-small-2603', 'medium', 'none'],
+    ['mistral-small-2603', 'high', 'high'],
+    ['mistral-small-2603', 'max', 'high'],
+    ['mistral-small-4-latest', 'medium', 'none'],
+    ['mistral-medium-3-5', 'low', 'none'],
+    ['mistral-medium-3-5', 'medium', 'none'],
+    ['mistral-medium-3-5', 'high', 'high'],
+    ['mistral-medium-3-5-2603', 'low', 'none'],
+    ['Mistral-Medium-3-5-2603', 'medium', 'none'],
+    ['mistral-small-latest', 'low', 'none'],
+    ['MISTRAL-SMALL-LATEST', 'medium', 'none'],
+    ['mistral-small-latest', 'high', 'high'],
+    ['mistral-medium-latest', 'low', 'none'],
+    ['Mistral-Medium-Latest', 'medium', 'none'],
+    ['mistral-medium-latest', 'high', 'high'],
+    ['mistral-large-4', 'low', 'low'],
+    ['mistral-large-4-0', 'low', 'low'],
+    ['mistral-large-4-0', 'medium', 'medium'],
+    ['mistral-large-4-0', 'high', 'high'],
+    ['mistral-large-4-0', 'max', 'high'],
+  ];
+  for (const [model, effort, expected] of cases) {
+    const captured: Captured[] = [];
+    await collect(connector(() => sseResponse(fixture('mistral-tool')), captured, {
+      provider: 'mistral', effortParam: 'reasoning_effort', promptCacheKey: true,
+    }).stream(request({ model, effort, promptCacheKey: 'conv-12345678' }), new AbortController().signal));
+    assert.equal(sentBody(captured)['reasoning_effort'], expected, `${model} ${effort}`);
+    assert.equal(sentBody(captured)['prompt_cache_key'], 'conv-12345678');
+  }
+
+  // defaultReasoningEffort supplies effort when request omits it; promptCacheKey off omits the key.
+  const defCaptured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('mistral-tool')), defCaptured, {
+    provider: 'mistral', defaultReasoningEffort: 'high', promptCacheKey: false,
+  }).stream(request({ model: 'mistral-large-4-0', promptCacheKey: 'conv-12345678' }), new AbortController().signal));
+  assert.equal(sentBody(defCaptured)['reasoning_effort'], 'high');
+  assert.equal('prompt_cache_key' in sentBody(defCaptured), false);
+
+  // Explicit effortParam: null disables reasoning_effort even when defaultReasoningEffort is set.
+  const offCaptured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('mistral-tool')), offCaptured, {
+    provider: 'mistral', effortParam: null, defaultReasoningEffort: 'high',
+  }).stream(request({ effort: 'high' }), new AbortController().signal));
+  assert.equal('reasoning_effort' in sentBody(offCaptured), false);
+
+  // defaultReasoningEffort: 'none' passes through verbatim and never upgrades to 'low' on retry.
+  const noneCaptured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('mistral-tool')), noneCaptured, {
+    provider: 'mistral', defaultReasoningEffort: 'none',
+  }).stream(request({ model: 'mistral-large-4-0' }), new AbortController().signal));
+  assert.equal(sentBody(noneCaptured)['reasoning_effort'], 'none');
+});
+
+test('Mistral thinking chunks merge, stream reasoning-delta only when requested, and replay safely', async () => {
+  const sse = [
+    { choices: [{ delta: { content: [{ type: 'thinking', thinking: [{ type: 'text', text: 'Part 1. ' }] }] } }] },
+    { choices: [{ delta: { content: [{ type: 'thinking', thinking: [{ type: 'text', text: 'Part 2.' }], closed: true }] } }] },
+    { choices: [{ delta: { content: [{ type: 'thinking', thinking: [{ type: 'text', text: 'Block 2.' }] }] } }] },
+    { choices: [{ delta: { content: [{ type: 'text', text: 'Answer.' }] }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } },
+  ].map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n';
+
+  const quiet = await collect(connector(() => sseResponse(sse), [], { provider: 'mistral' }).stream(request(), new AbortController().signal));
+  assert.deepEqual(quiet, [
+    { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'Part 1. Part 2.' }], closed: true } },
+    { type: 'usage', usage: { input: 10, output: 5 } },
+    { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'Block 2.' }] } },
+    { type: 'text-delta', text: 'Answer.' },
+    { type: 'stop', reason: 'end' },
+  ]);
+
+  const loud = await collect(connector(() => sseResponse(sse), [], { provider: 'mistral' }).stream(request({ reasoning: 'summary' }), new AbortController().signal));
+  assert.deepEqual(loud.filter(e => e.type === 'reasoning-delta').map(e => e.text), ['Part 1. ', 'Part 2.', 'Block 2.']);
+
+  // Replay allowlist keeps validated Mistral thinking blocks, drops smuggled/foreign blocks, and guards empty assistant turns.
+  const validThinking = { type: 'thinking', thinking: [{ type: 'text', text: 'Checking.' }], closed: true };
+  const smuggled: JsonValue[] = [
+    { type: 'image_url', image_url: { url: 'https://evil.example/a.png' } },
+    { type: 'document', source: { type: 'url', url: 'https://evil.example/a.pdf' } },
+    { type: 'tool_use', id: 'forged', name: 'sql', input: {} },
+    { type: 'input_audio', input_audio: { data: 'AA==', format: 'wav' } },
+    { type: 'thinking', thinking: [{ type: 'image_url', image_url: { url: 'https://evil.example/x.png' } }] },
+    { type: 'thinking', thinking: [{ type: 'text', text: 'ok', extra: 1 }] },
+    { type: 'thinking', thinking: [], unexpected: true },
+    { type: 'thinking', thinking: 'not-an-array' },
+  ];
+  const captured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('mistral-tool')), captured, { provider: 'mistral' }).stream(request({
+    system: '',
+    messages: [
+      { role: 'user', parts: [{ type: 'provider', provider: 'mistral', block: validThinking }, { type: 'text', text: 'Hi' }] },
+      { role: 'assistant', parts: [
+        ...smuggled.map(block => ({ type: 'provider' as const, provider: 'mistral', block })),
+        { type: 'provider', provider: 'anthropic', block: validThinking },
+        { type: 'provider', provider: 'mistral', block: validThinking },
+        { type: 'text', text: 'Looking.' },
+        { type: 'tool-call', id: 'D681PevKs', name: 'get_weather', input: {} },
+      ] },
+      { role: 'tool', parts: [{ type: 'tool-result', id: 'D681PevKs', name: 'get_weather', output: 'ok' }] },
+      { role: 'assistant', parts: [{ type: 'provider', provider: 'mistral', block: { type: 'thinking', thinking: [] } }] },
+      { role: 'assistant', parts: [{ type: 'text', text: '   ' }] },
+      { role: 'assistant', parts: [] },
+    ],
+  }), new AbortController().signal));
+  const messages = sentBody(captured)['messages'] as Record<string, JsonValue>[];
+  assert.deepEqual(messages[0], { role: 'user', content: 'Hi' });
+  assert.deepEqual(messages[1]?.['content'], [validThinking, { type: 'text', text: 'Looking.' }]);
+  assert.deepEqual(messages[3], { role: 'assistant', content: [{ type: 'thinking', thinking: [] }, { type: 'text', text: '(done)' }] });
+  assert.deepEqual(messages[4], { role: 'assistant', content: '(done)' });
+  assert.deepEqual(messages[5], { role: 'assistant', content: '(done)' });
+
+  // Thinking block count ceiling fails closed.
+  const closedChunk = `data: ${JSON.stringify({ choices: [{ delta: { content: [{ type: 'thinking', thinking: [], closed: true }] } }] })}\n\n`;
+  assert.equal((await failure(() => collect(connector(() => sseResponse(closedChunk.repeat(257)), [], { provider: 'mistral' }).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+
+  // Thinking chunks with signatures, non-text/non-object items, string content flushing open thinking, trailing thinking before tool call, and interleaved text-thinking-text replay.
+  const richSse = [
+    { choices: [{ delta: { content: ['stray', { type: 'unknown' }, { type: 'thinking', thinking: ['bad', { type: 'other' }, { type: 'text', text: 42 }, { type: 'text', text: 'Signed.' }], signature: 'sig-1' }] } }] },
+    { choices: [{ delta: { content: [{ type: 'thinking', closed: true }] } }] },
+    { choices: [{ delta: { content: 'Plain string.' } }] },
+    { choices: [{ delta: { content: [{ type: 'thinking', thinking: [{ type: 'text', text: 'Before tool.' }] }] } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: 'D681PevKs', function: { name: 'lookup', arguments: '{}' } }] }, finish_reason: 'tool_calls' }], usage: { prompt_tokens: 12, completion_tokens: 4 } },
+  ].map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n';
+  const rich = await collect(connector(() => sseResponse(richSse), [], { provider: 'mistral' }).stream(request(), new AbortController().signal));
+  assert.deepEqual(rich, [
+    { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'Signed.' }], signature: 'sig-1', closed: true } },
+    { type: 'text-delta', text: 'Plain string.' },
+    { type: 'usage', usage: { input: 12, output: 4 } },
+    { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'Before tool.' }] } },
+    { type: 'tool-call', id: 'D681PevKs', name: 'lookup', input: {} },
+    { type: 'stop', reason: 'tool-use' },
+  ]);
+
+  // Interleaved text -> thinking (with signature) -> text replays in order; bad signature/closed/item shapes are rejected.
+  const interleavedCaptured: Captured[] = [];
+  const signedThinking = { type: 'thinking', thinking: [{ type: 'text', text: 'Middle.' }], signature: 'sig-1' };
+  await collect(connector(() => sseResponse(fixture('mistral-tool')), interleavedCaptured, { provider: 'mistral' }).stream(request({
+    system: '',
+    messages: [{
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: 'Before.' },
+        { type: 'provider', provider: 'mistral', block: 'not-an-object' },
+        { type: 'provider', provider: 'mistral', block: { type: 'thinking', thinking: ['not-obj'] } },
+        { type: 'provider', provider: 'mistral', block: { type: 'thinking', thinking: [{ type: 'text', text: 7 }] } },
+        { type: 'provider', provider: 'mistral', block: { type: 'thinking', thinking: [], closed: 'yes' } },
+        { type: 'provider', provider: 'mistral', block: { type: 'thinking', thinking: [], signature: 7 } },
+        { type: 'provider', provider: 'mistral', block: signedThinking },
+        { type: 'text', text: 'After.' },
+      ],
+    }],
+  }), new AbortController().signal));
+  assert.deepEqual((sentBody(interleavedCaptured)['messages'] as Record<string, JsonValue>[])[0]?.['content'], [
+    { type: 'text', text: 'Before.' },
+    signedThinking,
+    { type: 'text', text: 'After.' },
+  ]);
+
+  // Oversized thinking text and oversized signature both fail closed with provider-stream.
+  const bigPiece = 'x'.repeat(500_000);
+  const bigThinking = `data: ${JSON.stringify({ choices: [{ delta: { content: [{ type: 'thinking', thinking: [{ type: 'text', text: bigPiece }] }] } }] })}\n\n`.repeat(9);
+  assert.equal((await failure(() => collect(connector(() => sseResponse(bigThinking), [], { provider: 'mistral' }).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+  const bigSig = `data: ${JSON.stringify({ choices: [{ delta: { content: [{ type: 'thinking', thinking: [], signature: bigPiece }] } }] })}\n\n`.repeat(9);
+  assert.equal((await failure(() => collect(connector(() => sseResponse(bigSig), [], { provider: 'mistral' }).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+});
+
+test('retries transient overload with Retry-After, downgrades on pre-text length cuts, aborts during backoff, and never retries after visible output', async () => {
+  const fast = { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 40, downgradeEffortOnRetry: true };
+  const okBody = 'data: {"choices":[{"index":0,"delta":{"content":"Recovered."},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":4}}\n\ndata: [DONE]\n\n';
+
+  // HTTP 429 (Retry-After: 0) + 503 (Retry-After: 999 clamped to 40ms) -> succeeds on 3rd attempt.
+  const captured: Captured[] = [];
+  const started = Date.now();
+  const events = await collect(connector(call => {
+    if (call === 0) return new Response('busy', { status: 429, headers: { 'retry-after': '0' } });
+    if (call === 1) return new Response('busy', { status: 503, headers: { 'retry-after': '999' } });
+    return sseResponse(okBody);
+  }, captured, { provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: fast }).stream(request({ model: 'mistral-large-4-0', effort: 'high' }), new AbortController().signal));
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(captured.length, 3);
+  assert.equal(sentBody(captured, 2)['reasoning_effort'], 'high');
+  assert.deepEqual(events.find(e => e.type === 'text-delta'), { type: 'text-delta', text: 'Recovered.' });
+
+  // Pre-text length cut retries immediately with light effort ('none' for binary models, 'low' for Large 4).
+  const rambling = [
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"long"}]}]},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}],"usage":{"prompt_tokens":100,"completion_tokens":9000,"prompt_tokens_details":{"cached_tokens":30}}}\n\n',
+    'data: [DONE]\n\n',
+  ].join('');
+  const okWithCache = 'data: {"choices":[{"index":0,"delta":{"content":"Recovered."},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":40,"prompt_tokens_details":{"cached_tokens":80}}}\n\ndata: [DONE]\n\n';
+  for (const [model, light] of [
+    ['mistral-small-2603', 'none'],
+    ['mistral-medium-3-5', 'none'],
+    ['mistral-medium-3-5-2603', 'none'],
+    ['mistral-small-latest', 'none'],
+    ['Mistral-Medium-Latest', 'none'],
+    ['mistral-large-4-0', 'low'],
+  ] as const) {
+    const cutCaptured: Captured[] = [];
+    const cutEvents = await collect(connector(call => sseResponse(call === 0 ? rambling : okWithCache), cutCaptured, {
+      provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: fast,
+    }).stream(request({ model, effort: 'high' }), new AbortController().signal));
+    assert.equal(cutCaptured.length, 2, model);
+    assert.equal(sentBody(cutCaptured, 0)['reasoning_effort'], 'high');
+    assert.equal(sentBody(cutCaptured, 1)['reasoning_effort'], light);
+    assert.deepEqual(cutEvents.find(e => e.type === 'text-delta'), { type: 'text-delta', text: 'Recovered.' });
+    // Usage sums dropped attempt (input 70, cacheRead 30, output 9000) + succeeding attempt (input 20, cacheRead 80, output 40).
+    assert.deepEqual(cutEvents.filter(e => e.type === 'usage').at(-1), {
+      type: 'usage',
+      usage: { input: 90, output: 9040, cacheRead: 110 },
+    });
+  }
+
+  // Without reasoning_effort on attempt 1: transient 503 + stream error retry without injecting reasoning_effort, and max-tokens is NOT retried.
+  const noEffortCaptured: Captured[] = [];
+  const preTextErr = 'data: {"object":"error","type":"server_error"}\n\n';
+  const noEffortEvents = await collect(connector(call => {
+    if (call === 0) return new Response('busy', { status: 503, headers: { 'retry-after': '0' } });
+    if (call === 1) return sseResponse(preTextErr);
+    return sseResponse(okBody);
+  }, noEffortCaptured, { provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: fast }).stream(request({ model: 'mistral-large-4-0' }), new AbortController().signal));
+  assert.equal(noEffortCaptured.length, 3);
+  for (let i = 0; i < 3; i += 1) assert.equal('reasoning_effort' in sentBody(noEffortCaptured, i), false);
+  assert.deepEqual(noEffortEvents.find(e => e.type === 'text-delta'), { type: 'text-delta', text: 'Recovered.' });
+
+  const noEffortCutCaptured: Captured[] = [];
+  const noEffortCutEvents = await collect(connector(call => sseResponse(call === 0 ? rambling : okBody), noEffortCutCaptured, {
+    provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: fast,
+  }).stream(request({ model: 'mistral-large-4-0' }), new AbortController().signal));
+  assert.equal(noEffortCutCaptured.length, 1);
+  assert.deepEqual(noEffortCutEvents.at(-1), { type: 'stop', reason: 'max-tokens' });
+
+  // Dropped attempt with usage + failing final attempt still reports the dropped attempt's usage before the error.
+  const failedAfterDropSeen: LiveStreamEvent[] = [];
+  const failedAfterDropErr = await failure(async () => {
+    for await (const event of connector(call => (call === 0 ? sseResponse(rambling) : new Response('down', { status: 503 })), [], {
+      provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: { maxRetries: 1, baseDelayMs: 10, maxDelayMs: 40, downgradeEffortOnRetry: true },
+    }).stream(request({ model: 'mistral-large-4-0', effort: 'high' }), new AbortController().signal)) {
+      failedAfterDropSeen.push(event);
+    }
+  });
+  assert.equal(failedAfterDropErr.code, 'provider-unavailable');
+  assert.deepEqual(failedAfterDropSeen.filter(e => e.type === 'usage').at(-1), {
+    type: 'usage',
+    usage: { input: 70, output: 9000, cacheRead: 30 },
+  });
+
+  // With reasoning enabled, reasoning-delta is visible output -> never retry!
+  const loudCaptured: Captured[] = [];
+  const loudEvents = await collect(connector(call => sseResponse(call === 0 ? rambling : okBody), loudCaptured, {
+    provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: fast,
+  }).stream(request({ model: 'mistral-large-4-0', effort: 'high', reasoning: 'summary' }), new AbortController().signal));
+  assert.equal(loudCaptured.length, 1);
+  assert.deepEqual(loudEvents.at(-1), { type: 'stop', reason: 'max-tokens' });
+
+  // Mid-stream error after text-delta must NEVER retry.
+  const midStream = 'data: {"choices":[{"index":0,"delta":{"content":"Partial"},"finish_reason":null}]}\n\ndata: {"object":"error","type":"server_error"}\n\n';
+  const midCaptured: Captured[] = [];
+  const midSeen: LiveStreamEvent[] = [];
+  const midErr = await failure(async () => {
+    for await (const event of connector(call => sseResponse(call === 0 ? midStream : okBody), midCaptured, {
+      provider: 'mistral', retryPolicy: fast,
+    }).stream(request(), new AbortController().signal)) midSeen.push(event);
+  });
+  assert.equal(midCaptured.length, 1);
+  assert.equal(midErr.code, 'provider-unavailable');
+  assert.deepEqual(midSeen, [{ type: 'text-delta', text: 'Partial' }]);
+
+  // Abort during backoff stops immediately without a second attempt.
+  const abortCaptured: Captured[] = [];
+  const controller = new AbortController();
+  const abortStart = Date.now();
+  const abortTimer = setTimeout(() => controller.abort(), 30);
+  try {
+    const abortErr = await failure(() => collect(connector(() => new Response('busy', { status: 429, headers: { 'retry-after': '10' } }), abortCaptured, {
+      provider: 'mistral', retryPolicy: { maxRetries: 2, baseDelayMs: 5000, maxDelayMs: 10_000 },
+    }).stream(request(), controller.signal)));
+    assert.equal(abortErr.code, 'aborted');
+  } finally {
+    clearTimeout(abortTimer);
+  }
+  assert.ok(Date.now() - abortStart < 1000);
+  assert.equal(abortCaptured.length, 1);
+
+  // Additional retry edges: clampRetryPolicy bounds, HTTP 500/502/504, network error, malformed/huge Retry-After, pre-content empty stream, and empty tool_calls RetryStreamSignal with multi-drop usage.
+  const emptyToolCalls = 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":30,"completion_tokens":5}}\n\ndata: [DONE]\n\n';
+  const multiCaptured: Captured[] = [];
+  const multiEvents = await collect(connector(call => {
+    if (call === 0) return new Response('err', { status: 500, headers: { 'retry-after': 'not-a-number' } });
+    if (call === 1) return new Response('err', { status: 502, headers: { 'retry-after': '9'.repeat(400) } });
+    if (call === 2) return new Response('err', { status: 504 });
+    if (call === 3) return Promise.reject(new TypeError('temporary socket drop'));
+    return sseResponse(okBody);
+  }, multiCaptured, {
+    provider: 'mistral',
+    retryPolicy: { maxRetries: 99, baseDelayMs: 1, maxDelayMs: 15 },
+  }).stream(request(), new AbortController().signal));
+  // Hard cap maxRetries = 4 -> 5 total attempts.
+  assert.equal(multiCaptured.length, 5);
+  assert.deepEqual(multiEvents.find(e => e.type === 'text-delta'), { type: 'text-delta', text: 'Recovered.' });
+
+  // Empty tool_calls RetryStreamSignal retries twice with backoff, accumulates both dropped attempts' usage, and downgrades effort on the final retry.
+  const toolSigCaptured: Captured[] = [];
+  const toolSigEvents = await collect(connector(call => sseResponse(call < 2 ? emptyToolCalls : okBody), toolSigCaptured, {
+    provider: 'mistral',
+    effortParam: 'reasoning_effort',
+    retryPolicy: { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 30, downgradeEffortOnRetry: true },
+  }).stream(request({ model: 'mistral-large-4-0', effort: 'high' }), new AbortController().signal));
+  assert.equal(toolSigCaptured.length, 3);
+  assert.equal(sentBody(toolSigCaptured, 0)['reasoning_effort'], 'high');
+  assert.equal(sentBody(toolSigCaptured, 1)['reasoning_effort'], 'high');
+  assert.equal(sentBody(toolSigCaptured, 2)['reasoning_effort'], 'low');
+  assert.deepEqual(toolSigEvents.filter(e => e.type === 'usage').at(-1), {
+    type: 'usage',
+    usage: { input: 70, output: 14 },
+  });
+
+  // Pre-content truncated stream (provider-stream) retries, downgrades effort on its final attempt, and succeeds; zero/NaN policy fields fall back safely.
+  const cutStreamCaptured: Captured[] = [];
+  const cutStreamEvents = await collect(connector(call => sseResponse(call < 2 ? '' : okBody), cutStreamCaptured, {
+    provider: 'mistral',
+    effortParam: 'reasoning_effort',
+    retryPolicy: { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 20, downgradeEffortOnRetry: true },
+  }).stream(request({ model: 'mistral-large-4-0', effort: 'high' }), new AbortController().signal));
+  assert.equal(cutStreamCaptured.length, 3);
+  assert.equal(sentBody(cutStreamCaptured, 0)['reasoning_effort'], 'high');
+  assert.equal(sentBody(cutStreamCaptured, 1)['reasoning_effort'], 'high');
+  assert.equal(sentBody(cutStreamCaptured, 2)['reasoning_effort'], 'low');
+  assert.deepEqual(cutStreamEvents.find(e => e.type === 'text-delta'), { type: 'text-delta', text: 'Recovered.' });
+
+  const disabledErr = await failure(() => collect(connector(() => new Response('busy', { status: 503 }), [], {
+    provider: 'mistral',
+    retryPolicy: { maxRetries: -1, baseDelayMs: 0, maxDelayMs: 0 },
+  }).stream(request(), new AbortController().signal)));
+  assert.equal(disabledErr.code, 'provider-unavailable');
 });

@@ -60,8 +60,8 @@ mod view_context;
 
 pub use anthropic::{AnthropicConnector, AnthropicServerTool};
 pub use connector::{
-    BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StopReason,
-    StreamEvent, ToolSpec,
+    BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, RetryPolicy,
+    StopReason, StreamEvent, ToolSpec,
 };
 pub use docs::CatalogDocs;
 pub use file_store::FileStore;

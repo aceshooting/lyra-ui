@@ -67,6 +67,40 @@ Not in scope:
 
 ## Open work
 
+Wheel zoom towards the pointer changes a default, so it is part of
+[39.0.0](v39-major.md#7-wheel-zoom-in-3d-views). Everything below follows in minor releases, in this order.
+
+### 1. Shared viewport
+
+- [ ] **Pinch zoom and two-finger pan.** Today a second finger is ignored. One finger keeps its behaviour, so this
+  can be on by default. It covers `core/viewport.ts` and `graph-gl2`, and a pinch in a panorama changes the field of
+  view. A pinch never selects an item, and going between one and two fingers causes no jump. It reuses the pointer
+  zoom of 39.0.0 and needs a check on a real touch screen.
+- [ ] **Room for overlaid panels.** Insets in CSS pixels centre the subject in the free area, also for fit and focus.
+  Projection, panning, pointer zoom and picking must share the same offset; the id picker currently clears the camera
+  offset after each read, so it has to restore it.
+- [ ] **Guide for custom scenes:** a tested example for `createLyra3dViewport` with the y-down world, lights, id
+  picking with instanced meshes, restoring after a lost context, reduced motion and disposal.
+
+### 2. Interactive scene component
+
+An application should be able to show a building, factory or machine whose parts have ids and can be hovered,
+selected, coloured by live value, hidden and labelled, by mouse, touch and keyboard.
+
+- [ ] **Design, approved before any code:** a new component or an extension of `lr-model-viewer` (proposed: a new
+  component with its own engine entry), where geometry comes from (proposed: parts described as data first, then
+  glTF nodes by name), limits checked before GPU work, and what the first version leaves out (proposed: animated
+  flows between parts).
+- [ ] **Parts:** stable ids, labels and parents; controlled selection; colours updated for thousands of parts without
+  rebuilding geometry; show, hide or dim by id or level; hidden parts cannot be picked.
+- [ ] **Camera and labels:** fit all, fly to a part, and labels with collision handling and a cap.
+- [ ] **Accessibility and states:** a list or tree of the same parts with selection in sync, every action by keyboard,
+  localized text, RTL, forced colours and reduced motion; loading, empty, error and no-WebGL states. Without the
+  companion, or with one that lacks the engine, the list shows.
+- [ ] **Acceptance scene:** generated data with 33 floors, 1,328 rooms, 4,681 selectable devices and about 3,000
+  decorative objects, with colours changing every second. Budgets for frame, colour update and pick time, memory and
+  size come from its first measurements.
+
 ### Later
 
 - [ ] 100k graph nodes with progressive layout and a real-GPU performance gate. It starts from

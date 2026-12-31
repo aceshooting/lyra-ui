@@ -7,11 +7,17 @@ use serde_json::{Map, json};
 
 use crate::call_ids::{NewCallIds, SentCallIds};
 use crate::connector::{ModelInfo, ModelRequest, ProviderError, StopReason, StreamEvent};
-use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, Usage};
+use crate::types::{Effort, ErrorCode, Json, Message, Part, Reasoning, Role, Usage};
 
 /// Ceiling for the tool-call argument text (UTF-16 units, as the TypeScript connector counts) a
 /// single streamed reply may accumulate.
 pub(super) const MAX_ARGUMENT_CHARS: usize = 4_194_304;
+
+/// Ceiling for the thinking text (UTF-16 units) a single streamed reply may accumulate.
+pub(super) const MAX_THINKING_CHARS: usize = 4_194_304;
+
+/// Ceiling for the thinking blocks a single streamed reply may accumulate.
+pub(super) const MAX_THINKING_BLOCKS: usize = 256;
 
 /// Ceiling for the tool calls a single streamed reply may carry.
 pub(super) const MAX_TOOL_CALLS: usize = 64;
@@ -19,6 +25,10 @@ pub(super) const MAX_TOOL_CALLS: usize = 64;
 /// Provider block for what an endpoint attaches to a call and wants back with it, such as Gemini's
 /// thought signature.
 const CALL_EXTRA: &str = "tool-call-extra";
+
+/// Placeholder text inserted when replaying an empty assistant message without tool calls to
+/// endpoints (such as Mistral) that reject empty assistant turns.
+const DONE_PLACEHOLDER: &str = "(done)";
 
 /// Request field for the output-token cap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +55,10 @@ pub(super) struct BodyOptions {
     pub include_usage: bool,
     /// Send the effort as `reasoning_effort`.
     pub reasoning_effort: bool,
+    /// Default effort sent when the request omits `effort`.
+    pub default_reasoning_effort: Option<Effort>,
+    /// Send `prompt_cache_key` when the request provides one.
+    pub prompt_cache_key: bool,
     /// The output-token field.
     pub max_tokens_param: MaxTokensParam,
     /// Send every tool-call id as nine letters and digits, the only form Mistral accepts.
@@ -56,6 +70,8 @@ impl Default for BodyOptions {
         Self {
             include_usage: false,
             reasoning_effort: false,
+            default_reasoning_effort: None,
+            prompt_cache_key: false,
             max_tokens_param: MaxTokensParam::MaxTokens,
             strict_call_ids: false,
         }
@@ -66,13 +82,56 @@ pub(super) fn stream_failure() -> ProviderError {
     ProviderError::new(ErrorCode::ProviderStream)
 }
 
-/// Efforts above `high` clamp to `high`, the strongest value every compatible endpoint accepts.
-fn effort_value(effort: Effort) -> &'static str {
-    match effort {
-        Effort::Low => "low",
-        Effort::Medium => "medium",
-        Effort::High | Effort::Xhigh | Effort::Max => "high",
+/// Models that only switch reasoning on (`"high"`) or off (`"none"`), rejecting intermediate
+/// values such as `"low"` or `"medium"`.
+fn is_binary_reasoning_model(model: &str) -> bool {
+    let lower = model.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "mistral-small-2603"
+            | "mistral-small-4"
+            | "mistral-medium-3-5"
+            | "mistral-small-latest"
+            | "mistral-medium-latest"
+    ) || lower.starts_with("mistral-small-2603-")
+        || lower.starts_with("mistral-small-4-")
+        || lower.starts_with("mistral-medium-3-5-")
+}
+
+/// Least reasoning accepted by `model` when retrying after a cut or pre-output stream failure.
+pub(super) fn light_effort_value(model: &str) -> &'static str {
+    if is_binary_reasoning_model(model) {
+        "none"
+    } else {
+        "low"
     }
+}
+
+/// Efforts above `high` clamp to `high`, the strongest value every compatible endpoint accepts.
+/// Models that only switch reasoning on or off map `low` and `medium` to `none`.
+fn effort_value(model: &str, effort: Effort) -> &'static str {
+    if is_binary_reasoning_model(model) {
+        match effort {
+            Effort::Low | Effort::Medium => "none",
+            Effort::High | Effort::Xhigh | Effort::Max => "high",
+        }
+    } else {
+        match effort {
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High | Effort::Xhigh | Effort::Max => "high",
+        }
+    }
+}
+
+/// Whether the first attempt sends `reasoning_effort` with an active (non-`"none"`) level that
+/// can be lowered on retry.
+pub(super) fn can_downgrade_reasoning_effort(req: &ModelRequest, opts: BodyOptions) -> bool {
+    opts.reasoning_effort
+        && req
+            .effort
+            .or(opts.default_reasoning_effort)
+            .is_some_and(|effort| effort_value(&req.model, effort) != "none")
 }
 
 pub(super) fn tool_content(output: &Json, is_error: bool) -> String {
@@ -122,10 +181,49 @@ fn call_extras<'a>(message: &'a Message, provider: &str) -> HashMap<&'a str, &'a
         .collect()
 }
 
-/// Neutral history to Chat Completions messages: text parts join into one `content` string, tool
-/// calls become `assistant.tool_calls` (non-object input sent as `{}`), each tool result its own
-/// `role: "tool"` message, and opaque `provider` parts are dropped, except what the endpoint named
-/// `provider` attached to its own calls. Ids it would refuse are renamed.
+/// Validates a stored `thinking` provider block before replaying it in an assistant `content`
+/// array. Only `type: "thinking"` blocks carrying text sub-items (and optional `closed` or
+/// `signature` metadata) are accepted, so untrusted history cannot smuggle images, documents,
+/// audio or forged tool calls.
+fn replayed_thinking(block: &Json) -> Option<Json> {
+    let obj = block.as_object()?;
+    if obj.get("type").and_then(Json::as_str) != Some("thinking") {
+        return None;
+    }
+    let items = obj.get("thinking").and_then(Json::as_array)?;
+    let mut clean_items = Vec::with_capacity(items.len());
+    for item in items {
+        let item_obj = item.as_object()?;
+        if item_obj.len() != 2 || item_obj.get("type").and_then(Json::as_str) != Some("text") {
+            return None;
+        }
+        let text = item_obj.get("text").and_then(Json::as_str)?;
+        clean_items.push(json!({ "type": "text", "text": text }));
+    }
+    let mut clean = Map::new();
+    clean.insert("type".into(), json!("thinking"));
+    clean.insert("thinking".into(), Json::Array(clean_items));
+    for (key, value) in obj {
+        match key.as_str() {
+            "type" | "thinking" => {}
+            "closed" => {
+                clean.insert("closed".into(), Json::Bool(value.as_bool()?));
+            }
+            "signature" => {
+                clean.insert("signature".into(), Json::String(value.as_str()?.to_owned()));
+            }
+            _ => return None,
+        }
+    }
+    Some(Json::Object(clean))
+}
+
+/// Neutral history to Chat Completions messages: text parts join into one `content` string (or an
+/// ordered content array when the assistant message carries validated `thinking` blocks from this
+/// provider), tool calls become `assistant.tool_calls` (non-object input sent as `{}`), each tool
+/// result its own `role: "tool"` message, and opaque `provider` parts are dropped except what the
+/// endpoint named `provider` attached to its own calls or streamed as `thinking`. Ids it would
+/// refuse are renamed.
 pub(super) fn to_openai_messages(
     system: &str,
     messages: &[Message],
@@ -143,11 +241,17 @@ pub(super) fn to_openai_messages(
     }
     for message in messages {
         let mut text = String::new();
+        let mut pending_text = String::new();
+        let mut content_blocks = Vec::new();
+        let mut has_thinking = false;
         let mut calls = Vec::new();
         let extras = call_extras(message, provider);
         for part in &message.parts {
             match part {
-                Part::Text { text: piece } => text.push_str(piece),
+                Part::Text { text: piece } => {
+                    text.push_str(piece);
+                    pending_text.push_str(piece);
+                }
                 Part::ToolCall { id, name, input } => {
                     let args = if input.is_object() {
                         input.to_string()
@@ -168,20 +272,60 @@ pub(super) fn to_openai_messages(
                 } => {
                     out.push(json!({ "role": "tool", "tool_call_id": ids.result(id), "content": tool_content(output, *is_error) }));
                 }
+                Part::Provider {
+                    provider: by,
+                    block,
+                } if message.role == Role::Assistant && by == provider => {
+                    if let Some(thinking) = replayed_thinking(block) {
+                        if !pending_text.is_empty() {
+                            content_blocks.push(
+                                json!({ "type": "text", "text": std::mem::take(&mut pending_text) }),
+                            );
+                        }
+                        has_thinking = true;
+                        content_blocks.push(thinking);
+                    }
+                }
                 Part::Provider { .. } => {}
             }
         }
         match message.role {
-            Role::Assistant if !text.is_empty() || !calls.is_empty() => {
-                let mut entry = Map::new();
-                entry.insert("role".into(), json!("assistant"));
-                if !text.is_empty() {
-                    entry.insert("content".into(), Json::String(text));
+            Role::Assistant => {
+                if has_thinking {
+                    if !pending_text.is_empty() {
+                        content_blocks.push(json!({ "type": "text", "text": pending_text }));
+                    }
+                    if opts.strict_call_ids && calls.is_empty() && text.trim().is_empty() {
+                        content_blocks
+                            .retain(|item| item.get("type").and_then(Json::as_str) != Some("text"));
+                        content_blocks.push(json!({ "type": "text", "text": DONE_PLACEHOLDER }));
+                    }
+                    let mut entry = Map::new();
+                    entry.insert("role".into(), json!("assistant"));
+                    entry.insert("content".into(), Json::Array(content_blocks));
+                    if !calls.is_empty() {
+                        entry.insert("tool_calls".into(), Json::Array(calls));
+                    }
+                    out.push(Json::Object(entry));
+                } else if !text.is_empty() || !calls.is_empty() {
+                    let mut entry = Map::new();
+                    entry.insert("role".into(), json!("assistant"));
+                    if !text.is_empty() {
+                        let content =
+                            if opts.strict_call_ids && calls.is_empty() && text.trim().is_empty() {
+                                DONE_PLACEHOLDER.to_owned()
+                            } else {
+                                text
+                            };
+                        entry.insert("content".into(), Json::String(content));
+                    }
+                    if !calls.is_empty() {
+                        entry.insert("tool_calls".into(), Json::Array(calls));
+                    }
+                    out.push(Json::Object(entry));
+                } else if opts.strict_call_ids {
+                    out.push(json!({ "role": "assistant", "content": DONE_PLACEHOLDER }));
                 }
-                if !calls.is_empty() {
-                    entry.insert("tool_calls".into(), Json::Array(calls));
-                }
-                out.push(Json::Object(entry));
             }
             Role::User if !text.is_empty() => out.push(json!({ "role": "user", "content": text })),
             _ => {}
@@ -191,7 +335,18 @@ pub(super) fn to_openai_messages(
 }
 
 /// The streamed Chat Completions request body for the endpoint named `provider`.
+#[cfg(test)]
 pub(super) fn request_body(req: &ModelRequest, provider: &str, opts: BodyOptions) -> Json {
+    request_body_for(req, provider, opts, false)
+}
+
+/// Like [`request_body`], optionally lowering `reasoning_effort` for a retry.
+pub(super) fn request_body_for(
+    req: &ModelRequest,
+    provider: &str,
+    opts: BodyOptions,
+    light_retry: bool,
+) -> Json {
     let mut body = Map::new();
     body.insert("model".into(), json!(req.model));
     body.insert("stream".into(), json!(true));
@@ -221,8 +376,24 @@ pub(super) fn request_body(req: &ModelRequest, provider: &str, opts: BodyOptions
     if opts.include_usage {
         body.insert("stream_options".into(), json!({ "include_usage": true }));
     }
-    if let (true, Some(effort)) = (opts.reasoning_effort, req.effort) {
-        body.insert("reasoning_effort".into(), json!(effort_value(effort)));
+    if opts.reasoning_effort
+        && let Some(effort) = req.effort.or(opts.default_reasoning_effort)
+    {
+        let initial = effort_value(&req.model, effort);
+        let value = if light_retry && initial != "none" {
+            light_effort_value(&req.model)
+        } else {
+            initial
+        };
+        body.insert("reasoning_effort".into(), json!(value));
+    }
+    if opts.prompt_cache_key
+        && let Some(key) = req
+            .prompt_cache_key
+            .as_deref()
+            .filter(|key| !key.is_empty())
+    {
+        body.insert("prompt_cache_key".into(), json!(key));
     }
     Json::Object(body)
 }
@@ -399,19 +570,6 @@ impl CallAccumulator {
     }
 }
 
-/// Visible text of a delta: a string, or the `text` items of a content array (thinking skipped).
-fn delta_text(content: Option<&Json>) -> String {
-    match content {
-        Some(Json::String(text)) => text.clone(),
-        Some(Json::Array(items)) => items
-            .iter()
-            .filter(|item| item.get("type").and_then(Json::as_str) == Some("text"))
-            .filter_map(|item| item.get("text").and_then(Json::as_str))
-            .collect(),
-        _ => String::new(),
-    }
-}
-
 /// An in-stream `error` object: rate-limit-like fields map to `provider-rate-limit`, anything else
 /// to `provider-unavailable`. The provider's message is never read.
 fn stream_error(error: &Json) -> ProviderError {
@@ -444,11 +602,18 @@ pub(super) enum Flow {
 }
 
 /// Streamed chunk reader. It tolerates the dialects: missing `index`/`id`, whole calls in one
-/// chunk, usage in any chunk or none, no `[DONE]` after a finish reason.
+/// chunk, usage in any chunk or none, no `[DONE]` after a finish reason, and Mistral's structured
+/// `thinking` content chunks.
 #[derive(Debug, Default)]
 pub(super) struct ChunkReader {
     ids: NewCallIds,
     calls: CallAccumulator,
+    /// Currently open Mistral `thinking` chunk merged across consecutive deltas.
+    open_thinking: Option<Map<String, Json>>,
+    thinking_blocks: usize,
+    thinking_chars: usize,
+    /// Whether streamed thinking text is forwarded as [`StreamEvent::ReasoningDelta`].
+    emit_reasoning: bool,
     /// The last usage reported.
     usage: Option<Usage>,
     finish: Option<String>,
@@ -456,16 +621,147 @@ pub(super) struct ChunkReader {
 
 impl ChunkReader {
     /// A reader for the reply that follows `messages`.
+    #[cfg(test)]
     pub(super) fn after(messages: &[Message]) -> Self {
         Self {
             ids: NewCallIds::after(messages),
             ..Self::default()
         }
     }
+
+    /// A reader configured for `request`.
+    pub(super) fn for_request(request: &ModelRequest) -> Self {
+        Self {
+            ids: NewCallIds::after(&request.messages),
+            emit_reasoning: request.reasoning != Reasoning::Off,
+            ..Self::default()
+        }
+    }
+
+    fn flush_thinking(&mut self, out: &mut Vec<StreamEvent>) {
+        if let Some(block) = self.open_thinking.take() {
+            out.push(StreamEvent::ProviderBlock(Json::Object(block)));
+        }
+    }
+
+    fn push_thinking(
+        &mut self,
+        item: &Map<String, Json>,
+        out: &mut Vec<StreamEvent>,
+    ) -> Result<(), ProviderError> {
+        if self
+            .open_thinking
+            .as_ref()
+            .and_then(|block| block.get("closed"))
+            == Some(&Json::Bool(true))
+        {
+            self.flush_thinking(out);
+        }
+        if self.open_thinking.is_none() {
+            self.thinking_blocks += 1;
+            if self.thinking_blocks > MAX_THINKING_BLOCKS {
+                return Err(stream_failure());
+            }
+            let mut block = Map::new();
+            block.insert("type".into(), json!("thinking"));
+            block.insert("thinking".into(), Json::Array(Vec::new()));
+            self.open_thinking = Some(block);
+        }
+        let block = self
+            .open_thinking
+            .as_mut()
+            .expect("open_thinking initialized above");
+        if let Some(Json::Array(pieces)) = item.get("thinking") {
+            let Some(Json::Array(parts)) = block.get_mut("thinking") else {
+                return Err(stream_failure());
+            };
+            for piece in pieces {
+                let Some(piece_obj) = piece.as_object() else {
+                    continue;
+                };
+                if piece_obj.get("type").and_then(Json::as_str) != Some("text") {
+                    continue;
+                }
+                let Some(text) = piece_obj.get("text").and_then(Json::as_str) else {
+                    continue;
+                };
+                self.thinking_chars = self
+                    .thinking_chars
+                    .saturating_add(text.encode_utf16().count());
+                if self.thinking_chars > MAX_THINKING_CHARS {
+                    return Err(stream_failure());
+                }
+                if self.emit_reasoning && !text.is_empty() {
+                    out.push(StreamEvent::ReasoningDelta(text.to_owned()));
+                }
+                if let Some(Json::Object(last)) = parts.last_mut()
+                    && last.get("type").and_then(Json::as_str) == Some("text")
+                    && let Some(Json::String(existing)) = last.get_mut("text")
+                {
+                    existing.push_str(text);
+                } else {
+                    self.thinking_blocks += 1;
+                    if self.thinking_blocks > MAX_THINKING_BLOCKS {
+                        return Err(stream_failure());
+                    }
+                    parts.push(json!({ "type": "text", "text": text }));
+                }
+            }
+        }
+        if let Some(Json::Bool(closed)) = item.get("closed") {
+            block.insert("closed".into(), Json::Bool(*closed));
+        }
+        if let Some(Json::String(signature)) = item.get("signature") {
+            self.thinking_chars = self
+                .thinking_chars
+                .saturating_add(signature.encode_utf16().count());
+            if self.thinking_chars > MAX_THINKING_CHARS {
+                return Err(stream_failure());
+            }
+            block.insert("signature".into(), Json::String(signature.clone()));
+        }
+        Ok(())
+    }
+
+    fn push_content(
+        &mut self,
+        content: Option<&Json>,
+        out: &mut Vec<StreamEvent>,
+    ) -> Result<(), ProviderError> {
+        match content {
+            Some(Json::String(text)) if !text.is_empty() => {
+                self.flush_thinking(out);
+                out.push(StreamEvent::TextDelta(text.clone()));
+            }
+            Some(Json::Array(items)) => {
+                for item in items {
+                    let Some(obj) = item.as_object() else {
+                        continue;
+                    };
+                    match obj.get("type").and_then(Json::as_str) {
+                        Some("text") => {
+                            if let Some(text) = obj
+                                .get("text")
+                                .and_then(Json::as_str)
+                                .filter(|t| !t.is_empty())
+                            {
+                                self.flush_thinking(out);
+                                out.push(StreamEvent::TextDelta(text.to_owned()));
+                            }
+                        }
+                        Some("thinking") => self.push_thinking(obj, out)?,
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
 }
 
 impl super::Reader for ChunkReader {
-    /// Reads one SSE `data` payload, pushing the text and new token counts it carries onto `out`.
+    /// Reads one SSE `data` payload, pushing the text, thinking and new token counts it carries onto `out`.
     fn feed(&mut self, data: &str, out: &mut Vec<StreamEvent>) -> Result<Flow, ProviderError> {
         if data.trim() == "[DONE]" {
             return Ok(Flow::Done);
@@ -475,6 +771,9 @@ impl super::Reader for ChunkReader {
         };
         if let Some(error) = chunk.get("error").filter(|e| !e.is_null()) {
             return Err(stream_error(error));
+        }
+        if chunk.get("object").and_then(Json::as_str) == Some("error") {
+            return Err(stream_error(&Json::Object(chunk)));
         }
         if let Some(Json::Object(usage)) = chunk.remove("usage") {
             let usage = to_usage(Some(&usage));
@@ -488,10 +787,7 @@ impl super::Reader for ChunkReader {
             return Ok(Flow::More);
         };
         let delta = choice.get("delta").filter(|d| d.is_object());
-        let text = delta_text(delta.and_then(|d| d.get("content")));
-        if !text.is_empty() {
-            out.push(StreamEvent::TextDelta(text));
-        }
+        self.push_content(delta.and_then(|d| d.get("content")), out)?;
         if let Some(Json::Array(fragments)) = delta.and_then(|d| d.get("tool_calls")) {
             for fragment in fragments {
                 self.calls.add(fragment)?;
@@ -510,19 +806,25 @@ impl super::Reader for ChunkReader {
         Ok(Flow::More)
     }
 
-    /// Ends the call: the tool calls, an estimated usage when none was reported, and the stop. Without `[DONE]`, only an end after
-    /// a finish reason is complete.
-    fn finish(self, flow: Flow) -> Result<Vec<StreamEvent>, ProviderError> {
+    /// Ends the call: any open thinking block, the tool calls, an estimated usage when none was
+    /// reported, and the stop. Without `[DONE]`, only an end after a finish reason is complete.
+    fn finish(mut self, flow: Flow) -> Result<Vec<StreamEvent>, ProviderError> {
         if flow == Flow::More && self.finish.is_none() {
             return Err(stream_failure());
         }
-        let mut events = self.calls.into_events(self.ids)?;
+        let mut events = Vec::new();
+        self.flush_thinking(&mut events);
+        let call_events = self.calls.into_events(self.ids)?;
+        let has_calls = call_events
+            .iter()
+            .any(|event| matches!(event, StreamEvent::ToolCall { .. }));
+        events.extend(call_events);
         let reason = self
             .finish
             .as_deref()
             .map_or(StopReason::Other, stop_reason);
         // Some endpoints report `stop` for a reply that carries calls.
-        let reason = if !events.is_empty() && reason == StopReason::End {
+        let reason = if has_calls && reason == StopReason::End {
             StopReason::ToolUse
         } else {
             reason

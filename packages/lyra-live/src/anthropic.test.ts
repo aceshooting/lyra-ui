@@ -469,3 +469,94 @@ test('a reply that ends inside a tool call, or announces a tool and sends none, 
   const text = await streamed(block({ type: 'text', text: 'Hi' }), { type: 'message_delta', delta: { stop_reason: 'end_turn' } }, { type: 'message_stop' });
   assert.deepEqual(text.map(event => event.type), ['text-delta', 'usage', 'stop'], 'open text is complete');
 });
+
+test('retryPolicy retries transient HTTP and pre-content overload errors, respects Retry-After and abort, and never retries after visible output or 401', async () => {
+  const fast = { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 40 };
+  const preContentOverload = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":0}}}\n\n',
+    'data: {"type":"error","error":{"type":"overloaded_error"}}\n\n',
+  ].join('');
+  let calls = 0;
+  const captured: Captured[] = [];
+  const started = Date.now();
+  const run = connector(() => {
+    const n = calls++;
+    if (n === 0) return new Response('busy', { status: 529, headers: { 'retry-after': '999' } });
+    if (n === 1) return sseResponse(preContentOverload);
+    return sseResponse(fixture('anthropic-text'));
+  }, captured, { retryPolicy: fast });
+  const events = await collect(run.stream(request(), new AbortController().signal));
+  assert.ok(Date.now() - started < 2000);
+  assert.equal(captured.length, 3);
+  assert.deepEqual(events.at(-1), { type: 'stop', reason: 'end' });
+  // Combined usage includes the dropped attempt's message_start input (10) plus anthropic-text (12 input, 9 output).
+  assert.deepEqual(events.filter(e => e.type === 'usage').at(-1), {
+    type: 'usage',
+    usage: { input: 22, output: 9, cacheRead: 50, cacheWrite: 100 },
+  });
+
+  // Dropped attempt with usage + failing final attempt with usage emits combined usage before terminal error.
+  const overloadA = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":100,"output_tokens":2,"cache_read_input_tokens":40,"cache_creation_input_tokens":10}}}\n\n',
+    'data: {"type":"error","error":{"type":"overloaded_error"}}\n\n',
+  ].join('');
+  const overloadB = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":50,"output_tokens":3,"cache_read_input_tokens":20,"cache_creation_input_tokens":5}}}\n\n',
+    'data: {"type":"error","error":{"type":"overloaded_error"}}\n\n',
+  ].join('');
+  let failCalls = 0;
+  const failSeen: LiveStreamEvent[] = [];
+  const failErr = await failure(async () => {
+    for await (const event of connector(() => sseResponse(failCalls++ === 0 ? overloadA : overloadB), [], {
+      retryPolicy: { maxRetries: 1, baseDelayMs: 10, maxDelayMs: 40 },
+    }).stream(request(), new AbortController().signal)) failSeen.push(event);
+  });
+  assert.equal(failErr.code, 'provider-rate-limit');
+  assert.deepEqual(failSeen.filter(e => e.type === 'usage').at(-1), {
+    type: 'usage',
+    usage: { input: 150, output: 5, cacheRead: 60, cacheWrite: 15 },
+  });
+
+  // Mid-stream overload after text-delta must NEVER retry.
+  const midOverload = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":0}}}\n\n',
+    'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":"Shown"}}\n\n',
+    'data: {"type":"error","error":{"type":"overloaded_error"}}\n\n',
+  ].join('');
+  const midCaptured: Captured[] = [];
+  const midSeen: LiveStreamEvent[] = [];
+  const midErr = await failure(async () => {
+    for await (const event of connector(() => sseResponse(midOverload), midCaptured, { retryPolicy: fast }).stream(request(), new AbortController().signal)) midSeen.push(event);
+  });
+  assert.equal(midCaptured.length, 1);
+  assert.equal(midErr.code, 'provider-rate-limit');
+  assert.ok(midSeen.some(e => e.type === 'text-delta' && e.text === 'Shown'));
+
+  // 401 is never retried.
+  const authCaptured: Captured[] = [];
+  const authErr = await failure(() => collect(connector(() => new Response('denied', { status: 401 }), authCaptured, { retryPolicy: fast }).stream(request(), new AbortController().signal)));
+  assert.equal(authCaptured.length, 1);
+  assert.equal(authErr.code, 'provider-auth');
+
+  // Abort during backoff stops immediately.
+  const abortCaptured: Captured[] = [];
+  const controller = new AbortController();
+  const abortTimer = setTimeout(() => controller.abort(), 30);
+  try {
+    const err = await failure(() => collect(connector(() => new Response('busy', { status: 429, headers: { 'retry-after': '10' } }), abortCaptured, {
+      retryPolicy: { maxRetries: 2, baseDelayMs: 5000, maxDelayMs: 10_000 },
+    }).stream(request(), controller.signal)));
+    assert.equal(err.code, 'aborted');
+  } finally {
+    clearTimeout(abortTimer);
+  }
+  assert.equal(abortCaptured.length, 1);
+
+  // Request-build failure on an already-aborted signal reports 'aborted' without sending.
+  const alreadyAborted = new AbortController();
+  alreadyAborted.abort();
+  const buildAbortErr = await failure(() => collect(connector(() => sseResponse(fixture('anthropic-text')), [], {
+    extraBody: () => { throw new Error('host callback'); },
+  }).stream(request(), alreadyAborted.signal)));
+  assert.equal(buildAbortErr.code, 'aborted');
+});

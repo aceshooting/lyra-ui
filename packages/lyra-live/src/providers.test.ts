@@ -14,7 +14,11 @@ test('presets carry the documented endpoints, kinds and request options', () => 
     return { baseUrl, kind, includeUsage, effortParam, maxTokensParam, selfHosted, dataLeavesHost };
   };
   assert.deepEqual(pick('openai'), { baseUrl: 'https://api.openai.com/v1', kind: 'openai-compatible', includeUsage: true, effortParam: 'reasoning_effort', maxTokensParam: 'max_completion_tokens', selfHosted: false, dataLeavesHost: true });
-  assert.deepEqual(pick('mistral'), { baseUrl: 'https://api.mistral.ai/v1', kind: 'openai-compatible', includeUsage: false, effortParam: null, maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.deepEqual(pick('mistral'), { baseUrl: 'https://api.mistral.ai/v1', kind: 'openai-compatible', includeUsage: false, effortParam: 'reasoning_effort', maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.equal(providerPresets.mistral.promptCacheKey, true);
+  assert.deepEqual(providerPresets.mistral.retryPolicy, { maxRetries: 2, downgradeEffortOnRetry: true });
+  assert.equal(providerPresets.openai.promptCacheKey, false);
+  assert.equal(providerPresets.ovh.promptCacheKey, false);
   assert.deepEqual(pick('ovh'), { baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', kind: 'openai-compatible', includeUsage: false, effortParam: null, maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
   assert.deepEqual(pick('gemini-openai'), { baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', kind: 'openai-compatible', includeUsage: true, effortParam: 'reasoning_effort', maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
   assert.equal(providerPresets.gemini.kind, 'gemini');
@@ -123,19 +127,40 @@ test('createConnector accepts a preset object and rejects an unknown kind', asyn
   assert.throws(() => createConnector('nope' as LivePresetId, { apiKey: KEY }), TypeError);
 });
 
-test('createConnector forwards the anthropic betas, extraBody and serverTools', async () => {
+test('createConnector forwards the anthropic betas, extraBody, serverTools and retryPolicy, plus chatCompletions options', async () => {
   const captured: Captured[] = [];
   const an = createConnector('anthropic', {
     apiKey: KEY,
     anthropicVersion: 'version-fixture',
-    anthropic: { betas: ['beta-one'], extraBody: () => ({ fallbacks: 'default' }), serverTools: { webSearch: { type: 'web_search_v-fixture' } } },
-    fetch: fakeFetch(() => sseResponse(fixture('anthropic-text')), captured),
+    anthropic: { betas: ['beta-one'], extraBody: () => ({ fallbacks: 'default' }), serverTools: { webSearch: { type: 'web_search_v-fixture' } }, retryPolicy: { maxRetries: 1, baseDelayMs: 10, maxDelayMs: 20 } },
+    fetch: fakeFetch(call => (call === 0 ? new Response('busy', { status: 529, headers: { 'retry-after': '0' } }) : sseResponse(fixture('anthropic-text'))), captured),
   });
   await collect(an.stream(request(), new AbortController().signal));
+  assert.equal(captured.length, 2);
   assert.equal((captured[0]?.init.headers as Record<string, string>)['anthropic-beta'], 'beta-one');
   const body = sentBody(captured);
   assert.equal(body['fallbacks'], 'default');
   assert.deepEqual(body['tools'], [{ type: 'web_search_v-fixture', name: 'web_search', allowed_callers: ['direct'] }]);
+
+  const mistralCaptured: Captured[] = [];
+  const mistral = createConnector('mistral', {
+    apiKey: KEY,
+    chatCompletions: { defaultReasoningEffort: 'high', promptCacheKey: false, retryPolicy: { maxRetries: 1, baseDelayMs: 10, maxDelayMs: 20 } },
+    fetch: fakeFetch(call => (call === 0 ? new Response('busy', { status: 429, headers: { 'retry-after': '0' } }) : sseResponse(fixture('mistral-tool'))), mistralCaptured),
+  });
+  await collect(mistral.stream(request({ model: 'mistral-large-4-0', promptCacheKey: 'conv-12345678' }), new AbortController().signal));
+  assert.equal(mistralCaptured.length, 2);
+  assert.equal(sentBody(mistralCaptured)['reasoning_effort'], 'high');
+  assert.equal('prompt_cache_key' in sentBody(mistralCaptured), false);
+
+  // Mistral preset defaults (without chatCompletions overrides) apply preset promptCacheKey and retryPolicy.
+  const mistralDefaults: Captured[] = [];
+  const mistralDefaultConn = createConnector('mistral', {
+    apiKey: KEY,
+    fetch: fakeFetch(() => sseResponse(fixture('mistral-tool')), mistralDefaults),
+  });
+  await collect(mistralDefaultConn.stream(request({ model: 'mistral-large-4-0', promptCacheKey: 'conv-87654321' }), new AbortController().signal));
+  assert.equal(sentBody(mistralDefaults)['prompt_cache_key'], 'conv-87654321');
 });
 
 test('all connectors disable redirects and omit credentials, reject redirects, and forbid URL credentials/query/fragment', async () => {

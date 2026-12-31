@@ -39,6 +39,7 @@ pub(crate) struct TurnInput<'a> {
     pub tools: &'a [Arc<dyn Tool>],
     pub limits: &'a Limits,
     pub server_tools: bool,
+    pub prompt_cache_key: Option<&'a str>,
     pub owner: Option<&'a str>,
     pub cancel: &'a CancellationToken,
     pub emit: &'a WireEmitter,
@@ -384,6 +385,7 @@ async fn run(
             effort: input.effort,
             reasoning: input.reasoning,
             server_tools: input.server_tools,
+            prompt_cache_key: input.prompt_cache_key.map(str::to_owned),
         };
         let round = stream_round(input, &request, spent).await?;
         spent.usage = spent.usage.add(&round.usage);

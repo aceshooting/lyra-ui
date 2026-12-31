@@ -21,7 +21,7 @@ export type { McpClientLike, McpContentBlock, McpToolCallResult, McpToolDefiniti
 export { createHistoryRecord, httpConversationStore, LiveHistoryConflictError, validateHistoryRecord } from './history.js';
 export type { ConversationStore, HistoryAppendOptions, HistoryRecord, HistorySummary, HttpConversationStoreOptions, LiveOwner, LiveOwnerScope } from './history.js';
 export { LiveProviderError } from './connector.js';
-export type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent, LiveToolSpec } from './connector.js';
+export type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveRetryPolicy, LiveStreamEvent, LiveToolSpec } from './connector.js';
 export { createAnthropicConnector } from './anthropic.js';
 export type { AnthropicConnectorOptions, AnthropicServerTool } from './anthropic.js';
 export { buildLiveSystemPrompt, readElementDocsTool, renderDashboardTool } from './dashboard-tools.js';

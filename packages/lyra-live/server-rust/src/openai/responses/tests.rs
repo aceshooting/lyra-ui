@@ -18,6 +18,7 @@ fn request() -> ModelRequest {
         effort: Some(Effort::Xhigh),
         reasoning: Reasoning::Summary,
         server_tools: false,
+        prompt_cache_key: None,
     }
 }
 

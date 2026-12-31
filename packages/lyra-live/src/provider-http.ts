@@ -5,8 +5,8 @@
  * a response body into an error.
  */
 import { newCallIds } from './call-ids.js';
-import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
-import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
+import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveRetryPolicy, type LiveStreamEvent } from './connector.js';
+import { addUsage, type JsonValue, type LiveErrorCode, type LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 import { readBoundedResponseText } from './utf8.js';
 
@@ -24,6 +24,114 @@ export const MAX_ARGUMENT_CHARS = 4_194_304;
 
 /** Ceiling for the tool calls a single streamed reply may carry. */
 export const MAX_TOOL_CALLS = 64;
+
+const MAX_RETRIES = 4;
+const MIN_RETRY_BASE_MS = 10;
+const MAX_RETRY_BASE_MS = 5000;
+const MAX_RETRY_DELAY_MS = 30_000;
+
+/** Resolved, clamped retry settings. */
+export interface ResolvedRetryPolicy {
+  readonly maxRetries: number;
+  readonly baseDelayMs: number;
+  readonly maxDelayMs: number;
+  readonly downgradeEffortOnRetry: boolean;
+}
+
+/** Clamp optional retry settings into their safe bounds. */
+export function clampRetryPolicy(policy?: LiveRetryPolicy): ResolvedRetryPolicy {
+  const num = (v: number | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : Number.NaN);
+  const rawRetries = num(policy?.maxRetries);
+  const maxRetries = Number.isNaN(rawRetries) || rawRetries <= 0 ? 0 : Math.min(rawRetries, MAX_RETRIES);
+  const rawBase = num(policy?.baseDelayMs);
+  const base = Number.isNaN(rawBase) || rawBase <= 0 ? 2000 : Math.min(Math.max(rawBase, MIN_RETRY_BASE_MS), MAX_RETRY_BASE_MS);
+  const rawMax = num(policy?.maxDelayMs);
+  const maxDelayMs = Number.isNaN(rawMax) || rawMax <= 0 ? 10_000 : Math.min(rawMax, MAX_RETRY_DELAY_MS);
+  return {
+    maxRetries,
+    baseDelayMs: Math.min(base, maxDelayMs),
+    maxDelayMs,
+    downgradeEffortOnRetry: policy?.downgradeEffortOnRetry === true,
+  };
+}
+
+/** Internal signal thrown by a stream reader before any visible output to trigger a bounded retry. */
+export class RetryStreamSignal {
+  constructor(
+    readonly lightEffort: boolean,
+    readonly immediate: boolean,
+  ) {}
+}
+
+/** Per-attempt stream reader context passed by `providerStream`. */
+export interface StreamReadContext {
+  readonly canRetry: boolean;
+  readonly canDowngrade: boolean;
+  readonly emitReasoning: boolean;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504 || status === 529;
+}
+
+function isRetryableHttpError(error: LiveProviderError): boolean {
+  return error.status === undefined ? error.code === 'network' : isRetryableStatus(error.status);
+}
+
+function isRetryableStreamCode(code: LiveErrorCode): boolean {
+  return code === 'provider-rate-limit' || code === 'provider-unavailable' || code === 'provider-stream';
+}
+
+function isContentEvent(event: LiveStreamEvent): boolean {
+  return event.type === 'text-delta' || event.type === 'reasoning-delta' || event.type === 'tool-call' || event.type === 'provider-block';
+}
+
+function parseRetryAfterMs(headers: Headers, maxDelayMs: number): number | undefined {
+  const raw = headers.get('retry-after')?.trim();
+  if (!raw || !/^\d+$/u.test(raw)) return undefined;
+  const seconds = Number(raw);
+  if (!Number.isFinite(seconds)) return maxDelayMs;
+  return Math.min(seconds * 1000, maxDelayMs);
+}
+
+function retryDelayMs(policy: ResolvedRetryPolicy, attempt: number, retryAfterMs?: number): number {
+  const backoff = Math.min(policy.baseDelayMs * (2 ** Math.min(attempt, 10)), policy.maxDelayMs);
+  return Math.min(retryAfterMs ?? backoff, policy.maxDelayMs);
+}
+
+function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(new LiveProviderError('aborted'));
+    };
+    const timer: ReturnType<typeof setTimeout> = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+const ZERO_USAGE: LiveUsage = { input: 0, output: 0 };
+
+/** Shared usage accumulator across retried attempts so dropped attempts stay counted in the turn total. */
+class RetryUsage {
+  private dropped: LiveUsage | undefined;
+  private attempt: Partial<LiveUsage> | undefined;
+
+  onUsage(usage: Partial<LiveUsage>): Partial<LiveUsage> {
+    this.attempt = usage;
+    return this.dropped ? addUsage(this.dropped, usage) : usage;
+  }
+
+  dropAttempt(): void {
+    if (!this.attempt) return;
+    this.dropped = addUsage(this.dropped ?? ZERO_USAGE, this.attempt);
+    this.attempt = undefined;
+  }
+}
 
 export function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -94,6 +202,36 @@ export function parseArguments(text: string): JsonValue | string {
 /** Optional hook that refines the code of a non-OK response from a bounded peek at its body. */
 export type RefineStatus = (response: Response, code: LiveErrorCode) => Promise<LiveErrorCode>;
 
+/** Internal fetch helper returning any parsed `Retry-After` alongside the `LiveProviderError`. */
+async function fetchForStream(
+  send: FetchLike,
+  url: string,
+  init: RequestInit,
+  signal: AbortSignal,
+  maxDelayMs: number,
+  refine?: RefineStatus,
+): Promise<{ ok: true; response: Response } | { ok: false; error: LiveProviderError; retryAfterMs?: number }> {
+  let response: Response;
+  try {
+    response = await send(url, { ...init, redirect: 'manual', credentials: 'omit', signal });
+  } catch {
+    return { ok: false, error: new LiveProviderError(signal.aborted ? 'aborted' : 'network') };
+  }
+  if (!response.ok) {
+    const retryAfterMs = parseRetryAfterMs(response.headers, maxDelayMs);
+    let code = statusCode(response.status);
+    if (refine) code = await refine(response, code).catch(() => code);
+    void response.body?.cancel().catch(() => undefined);
+    // A browser answers a refused redirect with status 0, which says nothing.
+    return {
+      ok: false,
+      error: new LiveProviderError(code, response.status || undefined),
+      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+    };
+  }
+  return { ok: true, response };
+}
+
 /**
  * `fetch` with the connector's headers and signal. A rejected fetch is `network` (or `aborted`); a
  * non-OK status cancels the body and maps to a code carrying only the status. A redirect is such a
@@ -106,20 +244,9 @@ export async function guardedFetch(
   signal: AbortSignal,
   refine?: RefineStatus,
 ): Promise<Response> {
-  let response: Response;
-  try {
-    response = await send(url, { ...init, redirect: 'manual', credentials: 'omit', signal });
-  } catch {
-    throw new LiveProviderError(signal.aborted ? 'aborted' : 'network');
-  }
-  if (!response.ok) {
-    let code = statusCode(response.status);
-    if (refine) code = await refine(response, code).catch(() => code);
-    void response.body?.cancel().catch(() => undefined);
-    // A browser answers a refused redirect with status 0, which says nothing.
-    throw new LiveProviderError(code, response.status || undefined);
-  }
-  return response;
+  const outcome = await fetchForStream(send, url, init, signal, 0, refine);
+  if (!outcome.ok) throw outcome.error;
+  return outcome.response;
 }
 
 /** Read at most `maxBytes` of a body as text; `undefined` when it is larger or unreadable. */
@@ -165,33 +292,78 @@ export async function listProviderModels(
   return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
 }
 
-/** Defer request construction until iteration, and guard it as well as HTTP and stream failures. Reasoning nobody asked for is left out. */
+/** Defer request construction until iteration, guard HTTP and stream failures, and apply bounded pre-output retries. Reasoning nobody asked for is left out. */
 export function providerStream(
   send: FetchLike,
-  request: (req: LiveModelRequest) => { url: string; headers: HeadersInit; body: JsonObject },
-  readEvents: (body: ReadableStream<Uint8Array>, signal: AbortSignal, newId: (own?: string) => string) => AsyncIterable<LiveStreamEvent>,
+  request: (req: LiveModelRequest, lightRetry?: boolean) => { url: string; headers: HeadersInit; body: JsonObject },
+  readEvents: (
+    body: ReadableStream<Uint8Array>,
+    signal: AbortSignal,
+    newId: (own?: string) => string,
+    context: StreamReadContext,
+  ) => AsyncIterable<LiveStreamEvent>,
   refine?: RefineStatus,
+  retry?: ResolvedRetryPolicy,
+  canDowngrade: boolean | ((req: LiveModelRequest) => boolean) = false,
 ): LiveConnector['stream'] {
+  const policy = retry ?? clampRetryPolicy();
   return async function* (req, signal) {
-    let url: string;
-    let init: RequestInit;
-    try {
-      const { headers, body, ...target } = request(req);
-      url = target.url;
-      init = { method: 'POST', headers, body: JSON.stringify(body) };
-    } catch (error) {
-      // A host callback such as `extraBody` failed, or a value cannot be sent. Its message stays here.
-      throw error instanceof LiveProviderError ? error : new LiveProviderError(signal.aborted ? 'aborted' : 'failed');
-    }
-    const response = await guardedFetch(send, url, init, signal, refine);
-    if (!response.body) throw streamFailure();
-    try {
-      for await (const event of readEvents(response.body, signal, newCallIds(req.messages))) {
-        if (event.type !== 'reasoning-delta' || req.reasoning) yield event;
+    const downgrade = typeof canDowngrade === 'function' ? canDowngrade(req) : canDowngrade;
+    const usage = new RetryUsage();
+    let lightRetry = false;
+    for (let attempt = 0; ; attempt += 1) {
+      let url: string;
+      let init: RequestInit;
+      try {
+        const { headers, body, ...target } = request(req, lightRetry);
+        url = target.url;
+        init = { method: 'POST', headers, body: JSON.stringify(body) };
+      } catch (error) {
+        // A host callback such as `extraBody` failed, or a value cannot be sent. Its message stays here.
+        throw error instanceof LiveProviderError ? error : new LiveProviderError(signal.aborted ? 'aborted' : 'failed');
       }
-    } catch (error) {
-      if (error instanceof LiveProviderError) throw error;
-      throw endedEarly(signal);
+      const fetched = await fetchForStream(send, url, init, signal, policy.maxDelayMs, refine);
+      if (!fetched.ok) {
+        if (!signal.aborted && attempt < policy.maxRetries && isRetryableHttpError(fetched.error)) {
+          await sleepWithAbort(retryDelayMs(policy, attempt, fetched.retryAfterMs), signal);
+          continue;
+        }
+        throw fetched.error;
+      }
+      if (!fetched.response.body) throw streamFailure();
+      let emittedContent = false;
+      const context: StreamReadContext = {
+        canRetry: attempt < policy.maxRetries,
+        canDowngrade: downgrade,
+        emitReasoning: Boolean(req.reasoning),
+      };
+      try {
+        for await (const event of readEvents(fetched.response.body, signal, newCallIds(req.messages), context)) {
+          if (event.type === 'reasoning-delta' && !req.reasoning) continue;
+          if (event.type === 'usage') {
+            yield { type: 'usage', usage: usage.onUsage(event.usage) };
+            continue;
+          }
+          if (isContentEvent(event)) emittedContent = true;
+          yield event;
+        }
+        break;
+      } catch (error) {
+        if (error instanceof RetryStreamSignal && !emittedContent && !signal.aborted && attempt < policy.maxRetries) {
+          usage.dropAttempt();
+          if (error.lightEffort || (downgrade && attempt + 1 === policy.maxRetries)) lightRetry = true;
+          if (!error.immediate) await sleepWithAbort(retryDelayMs(policy, attempt), signal);
+          continue;
+        }
+        const providerError = error instanceof LiveProviderError ? error : endedEarly(signal);
+        if (!emittedContent && !signal.aborted && attempt < policy.maxRetries && isRetryableStreamCode(providerError.code)) {
+          usage.dropAttempt();
+          if (downgrade && attempt + 1 === policy.maxRetries) lightRetry = true;
+          await sleepWithAbort(retryDelayMs(policy, attempt), signal);
+          continue;
+        }
+        throw providerError;
+      }
     }
   };
 }

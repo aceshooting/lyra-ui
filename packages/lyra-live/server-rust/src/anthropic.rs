@@ -13,8 +13,9 @@ use serde_json::{Map, json};
 
 use crate::call_ids::{NewCallIds, SentCallIds};
 use crate::connector::{
-    BoxFuture, Connector, EventStream, ModelInfo, ModelRequest, ProviderError, StopReason,
-    StreamEvent,
+    BoxFuture, Connector, EventStream, HttpFailure, ModelInfo, ModelRequest, ProviderError,
+    RetryPolicy, RetryUsage, StopReason, StreamEvent, is_content_event, is_retryable_http_failure,
+    is_retryable_stream_error, parse_retry_after, retry_delay,
 };
 use crate::settings::{ConfigError, MAX_TURN_TIMEOUT, is_plain_http_url};
 use crate::sse::{self, SseEvent};
@@ -94,6 +95,7 @@ pub struct AnthropicConnector {
     web_fetch: Option<AnthropicServerTool>,
     betas: Option<ModelHook>,
     extra_body: Option<BodyHook>,
+    retry: RetryPolicy,
     /// The models that answered 400 to a request for titles, but not to its repeat without them,
     /// ordered from least to most recently used.
     refused_titles: Arc<Mutex<Vec<String>>>,
@@ -104,6 +106,7 @@ impl fmt::Debug for AnthropicConnector {
         f.debug_struct("AnthropicConnector")
             .field("base_url", &self.base_url)
             .field("version", &self.version)
+            .field("retry", &self.retry)
             .field("api_key", &"<redacted>")
             .finish_non_exhaustive()
     }
@@ -166,6 +169,7 @@ impl AnthropicConnector {
             web_fetch: None,
             betas: None,
             extra_body: None,
+            retry: RetryPolicy::none(),
             refused_titles: Arc::default(),
         })
     }
@@ -211,6 +215,14 @@ impl AnthropicConnector {
         self
     }
 
+    /// Sets the bounded retry policy for transient overload and pre-output stream failures.
+    /// Out-of-range values clamp to safe ceilings.
+    #[must_use]
+    pub fn retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.retry = policy.clamped();
+        self
+    }
+
     /// The request of one model call.
     fn call(&self, req: &ModelRequest) -> reqwest::RequestBuilder {
         let beta = (req.reasoning == Reasoning::Titles).then_some(TITLES_BETA);
@@ -218,9 +230,9 @@ impl AnthropicConnector {
             .body(self.body(req).to_string())
     }
 
-    /// Sends a model call. A model that answers a request for titles with 400 is asked once more
+    /// Sends one model call. A model that answers a request for titles with 400 is asked once more
     /// without them, and never again unless that is refused too.
-    async fn open(self, mut req: ModelRequest) -> Result<reqwest::Response, ProviderError> {
+    async fn open_once(&self, req: &mut ModelRequest) -> Result<reqwest::Response, HttpFailure> {
         let refused = || {
             self.refused_titles
                 .lock()
@@ -234,14 +246,23 @@ impl AnthropicConnector {
                 req.reasoning = Reasoning::Off;
             }
         }
-        match send(self.call(&req)).await {
-            Err(error) if req.reasoning == Reasoning::Titles && error.status == Some(400) => {
+        match send(self.call(req), self.retry.max_delay).await {
+            Err(HttpFailure { error, .. })
+                if req.reasoning == Reasoning::Titles && error.status == Some(400) =>
+            {
                 req.reasoning = Reasoning::Off;
-                let result = send(self.call(&req)).await;
+                let result = send(self.call(req), self.retry.max_delay).await;
                 // Remember only after the plain repeat is accepted or fails without an HTTP status
                 // (transport failure, so the turn's retry skips titles); an HTTP refusal without
                 // titles means titles were not the reason, so leave the cache untouched.
-                if matches!(&result, Ok(_) | Err(ProviderError { status: None, .. })) {
+                if matches!(
+                    &result,
+                    Ok(_)
+                        | Err(HttpFailure {
+                            error: ProviderError { status: None, .. },
+                            ..
+                        })
+                ) {
                     let mut refused = refused();
                     if let Some(position) = refused.iter().position(|model| model == &req.model) {
                         let model = refused.remove(position);
@@ -250,7 +271,7 @@ impl AnthropicConnector {
                         if refused.len() >= MAX_REFUSED_MODELS {
                             refused.remove(0);
                         }
-                        refused.push(req.model);
+                        refused.push(req.model.clone());
                     }
                 }
                 result
@@ -819,16 +840,22 @@ impl Reader {
     }
 }
 
-async fn send(builder: reqwest::RequestBuilder) -> Result<reqwest::Response, ProviderError> {
-    let response = builder
-        .send()
-        .await
-        .map_err(|_| ProviderError::new(ErrorCode::Network))?;
+async fn send(
+    builder: reqwest::RequestBuilder,
+    max_retry_delay: Duration,
+) -> Result<reqwest::Response, HttpFailure> {
+    let response = builder.send().await.map_err(|_| HttpFailure {
+        error: ProviderError::new(ErrorCode::Network),
+        retry_after: None,
+    })?;
     let status = response.status();
     if status.is_success() {
         Ok(response)
     } else {
-        Err(ProviderError::from_status(status.as_u16()))
+        Err(HttpFailure {
+            error: ProviderError::from_status(status.as_u16()),
+            retry_after: parse_retry_after(response.headers(), max_retry_delay),
+        })
     }
 }
 
@@ -858,54 +885,179 @@ fn model_info(entry: &Json) -> Option<ModelInfo> {
     })
 }
 
+type SseEvents =
+    std::pin::Pin<Box<dyn futures::Stream<Item = Result<SseEvent, ProviderError>> + Send>>;
+
+enum AnthropicPhase {
+    Connect {
+        attempt: u32,
+        delay: Option<Duration>,
+    },
+    Reading {
+        attempt: u32,
+        emitted_content: bool,
+        events: SseEvents,
+        reader: Box<Reader>,
+    },
+    Done,
+}
+
+struct AnthropicStreamState {
+    connector: AnthropicConnector,
+    request: ModelRequest,
+    phase: AnthropicPhase,
+    ready: VecDeque<Result<StreamEvent, ProviderError>>,
+    usage: RetryUsage,
+}
+
 impl Connector for AnthropicConnector {
     fn provider(&self) -> &str {
         PROVIDER
     }
 
     fn stream(&self, request: ModelRequest) -> EventStream {
-        let reader = Reader::after(&request.messages);
-        let events = futures::stream::once(self.clone().open(request))
-            .map(|response| match response {
-                Ok(response) => sse::decode(
-                    Box::pin(response.bytes_stream()),
-                    sse::DEFAULT_MAX_EVENT_BYTES,
-                )
-                .map(|event| event.map_err(|_| failure()))
-                .boxed(),
-                Err(error) => futures::stream::iter([Err(error)]).boxed(),
-            })
-            .flatten();
-        let state = (
-            events.boxed(),
-            reader,
-            VecDeque::<StreamEvent>::new(),
-            false,
-        );
-        futures::stream::unfold(
-            state,
-            |(mut events, mut reader, mut ready, done)| async move {
-                loop {
-                    if let Some(event) = ready.pop_front() {
-                        return Some((Ok(event), (events, reader, ready, done)));
+        let state = AnthropicStreamState {
+            connector: self.clone(),
+            request,
+            phase: AnthropicPhase::Connect {
+                attempt: 0,
+                delay: None,
+            },
+            ready: VecDeque::new(),
+            usage: RetryUsage::default(),
+        };
+        futures::stream::unfold(state, |mut state| async move {
+            loop {
+                if let Some(item) = state.ready.pop_front() {
+                    return Some((item, state));
+                }
+                let retry = state.connector.retry;
+                match std::mem::replace(&mut state.phase, AnthropicPhase::Done) {
+                    AnthropicPhase::Done => return None,
+                    AnthropicPhase::Connect { attempt, delay } => {
+                        if let Some(wait) = delay
+                            && !wait.is_zero()
+                        {
+                            tokio::time::sleep(wait).await;
+                        }
+                        match state.connector.open_once(&mut state.request).await {
+                            Ok(response) => {
+                                let events = sse::decode(
+                                    Box::pin(response.bytes_stream()),
+                                    sse::DEFAULT_MAX_EVENT_BYTES,
+                                )
+                                .map(|event| event.map_err(|_| failure()))
+                                .boxed();
+                                state.phase = AnthropicPhase::Reading {
+                                    attempt,
+                                    emitted_content: false,
+                                    events,
+                                    reader: Box::new(Reader::after(&state.request.messages)),
+                                };
+                            }
+                            Err(err) => {
+                                if attempt < retry.max_retries && is_retryable_http_failure(&err) {
+                                    let wait = retry_delay(retry, attempt, err.retry_after);
+                                    state.phase = AnthropicPhase::Connect {
+                                        attempt: attempt + 1,
+                                        delay: Some(wait),
+                                    };
+                                } else {
+                                    if let Some(u) = state.usage.flush_before_error() {
+                                        state.ready.push_back(Ok(u));
+                                    }
+                                    state.ready.push_back(Err(err.error));
+                                }
+                            }
+                        }
                     }
-                    if done || reader.finished {
-                        return None;
-                    }
-                    match events.next().await {
+                    AnthropicPhase::Reading {
+                        attempt,
+                        mut emitted_content,
+                        mut events,
+                        mut reader,
+                    } => match events.next().await {
                         Some(Ok(sse)) => match reader.event(&sse) {
-                            Ok(out) => ready.extend(out),
-                            Err(error) => return Some((Err(error), (events, reader, ready, true))),
+                            Ok(out) => {
+                                let emit_reasoning = state.request.reasoning != Reasoning::Off;
+                                for event in out {
+                                    if !emit_reasoning
+                                        && matches!(event, StreamEvent::ReasoningDelta(_))
+                                    {
+                                        continue;
+                                    }
+                                    if is_content_event(&event) {
+                                        emitted_content = true;
+                                    }
+                                    state.ready.push_back(Ok(state.usage.map_event(event)));
+                                }
+                                if !reader.finished {
+                                    state.phase = AnthropicPhase::Reading {
+                                        attempt,
+                                        emitted_content,
+                                        events,
+                                        reader,
+                                    };
+                                }
+                            }
+                            Err(error) => {
+                                if !emitted_content
+                                    && attempt < retry.max_retries
+                                    && is_retryable_stream_error(error.code)
+                                {
+                                    state.usage.drop_attempt();
+                                    let wait = retry_delay(retry, attempt, None);
+                                    state.phase = AnthropicPhase::Connect {
+                                        attempt: attempt + 1,
+                                        delay: Some(wait),
+                                    };
+                                } else {
+                                    if let Some(u) = state.usage.flush_before_error() {
+                                        state.ready.push_back(Ok(u));
+                                    }
+                                    state.ready.push_back(Err(error));
+                                }
+                            }
                         },
                         Some(Err(error)) => {
-                            return Some((Err(error), (events, reader, ready, true)));
+                            if !emitted_content
+                                && attempt < retry.max_retries
+                                && is_retryable_stream_error(error.code)
+                            {
+                                state.usage.drop_attempt();
+                                let wait = retry_delay(retry, attempt, None);
+                                state.phase = AnthropicPhase::Connect {
+                                    attempt: attempt + 1,
+                                    delay: Some(wait),
+                                };
+                            } else {
+                                if let Some(u) = state.usage.flush_before_error() {
+                                    state.ready.push_back(Ok(u));
+                                }
+                                state.ready.push_back(Err(error));
+                            }
                         }
                         // Ended before message_stop: whatever arrived is incomplete.
-                        None => return Some((Err(failure()), (events, reader, ready, true))),
-                    }
+                        None => {
+                            let error = failure();
+                            if !emitted_content && attempt < retry.max_retries {
+                                state.usage.drop_attempt();
+                                let wait = retry_delay(retry, attempt, None);
+                                state.phase = AnthropicPhase::Connect {
+                                    attempt: attempt + 1,
+                                    delay: Some(wait),
+                                };
+                            } else {
+                                if let Some(u) = state.usage.flush_before_error() {
+                                    state.ready.push_back(Ok(u));
+                                }
+                                state.ready.push_back(Err(error));
+                            }
+                        }
+                    },
                 }
-            },
-        )
+            }
+        })
         .boxed()
     }
 
@@ -914,8 +1066,10 @@ impl Connector for AnthropicConnector {
             let response = send(
                 self.request(reqwest::Method::GET, "/v1/models?limit=1000", "", None)
                     .timeout(MODELS_TIMEOUT),
+                Duration::ZERO,
             )
-            .await?;
+            .await
+            .map_err(|err| err.error)?;
             read_models(response).await
         }))
     }
@@ -1306,6 +1460,7 @@ mod tests {
             effort: Some(Effort::High),
             reasoning: Reasoning::Off,
             server_tools: true,
+            prompt_cache_key: None,
         });
         assert_eq!(body["model"], "m");
         assert_eq!(body["fallbacks"], "default");
@@ -1378,6 +1533,7 @@ mod tests {
             effort,
             reasoning,
             server_tools: false,
+            prompt_cache_key: None,
         }
     }
 
@@ -1782,6 +1938,7 @@ mod tests {
             tools: &[],
             limits: &Limits::default(),
             server_tools: false,
+            prompt_cache_key: None,
             owner: None,
             cancel: &CancellationToken::new(),
             emit: &emit,

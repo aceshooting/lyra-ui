@@ -5,12 +5,13 @@
  * is the single entry point for provider I/O.
  */
 import { createAnthropicConnector, type AnthropicConnectorOptions } from './anthropic.js';
-import type { LiveConnector } from './connector.js';
+import type { LiveConnector, LiveRetryPolicy } from './connector.js';
 import { createGeminiConnector } from './gemini.js';
-import { createOpenAiCompatibleConnector } from './openai-compatible.js';
+import { createOpenAiCompatibleConnector, type OpenAiCompatibleOptions } from './openai-compatible.js';
 import { createOpenAiResponsesConnector, type OpenAiPresetOptions } from './openai-responses.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
 
+export type { LiveRetryPolicy };
 export { createAnthropicConnector, toAnthropicMessages } from './anthropic.js';
 export type { AnthropicConnectorOptions, AnthropicServerTool } from './anthropic.js';
 export { createGeminiConnector, toGeminiContents } from './gemini.js';
@@ -33,10 +34,12 @@ export interface CreateConnectorOptions {
   browser?: boolean;
   /** Overrides the preset's base URL; required for `custom`. */
   baseUrl?: string;
-  /** Anthropic-kind extras passed to `createAnthropicConnector`: beta flags, extra body fields and provider-run server tools. Ignored by other kinds. */
-  anthropic?: Pick<AnthropicConnectorOptions, 'betas' | 'extraBody' | 'serverTools'>;
+  /** Anthropic-kind extras passed to `createAnthropicConnector`: beta flags, extra body fields, provider-run server tools and retries. Ignored by other kinds. */
+  anthropic?: Pick<AnthropicConnectorOptions, 'betas' | 'extraBody' | 'serverTools' | 'retryPolicy'>;
   /** Protocol and default Responses effort for the OpenAI preset only. */
   openai?: OpenAiPresetOptions;
+  /** Chat Completions extras for OpenAI-compatible presets: default reasoning effort, prompt cache key and retries. */
+  chatCompletions?: Pick<OpenAiCompatibleOptions, 'defaultReasoningEffort' | 'promptCacheKey' | 'retryPolicy'>;
   fetch?: typeof fetch;
 }
 
@@ -63,6 +66,7 @@ export function createConnector(id: LivePresetId | LiveProviderPreset, opts: Cre
         }
         if (api !== 'chat-completions') throw new TypeError('Unknown OpenAI API.');
       }
+      const retryPolicy = opts.chatCompletions?.retryPolicy ?? target.retryPolicy;
       return createOpenAiCompatibleConnector({
         provider: target.id,
         apiKey,
@@ -70,6 +74,9 @@ export function createConnector(id: LivePresetId | LiveProviderPreset, opts: Cre
         includeUsage: target.includeUsage,
         effortParam: target.effortParam,
         maxTokensParam: target.maxTokensParam,
+        promptCacheKey: opts.chatCompletions?.promptCacheKey ?? target.promptCacheKey,
+        ...(opts.chatCompletions?.defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort: opts.chatCompletions.defaultReasoningEffort }),
+        ...(retryPolicy === undefined ? {} : { retryPolicy }),
         ...fetchOpt,
       });
     default:
