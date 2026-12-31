@@ -16,7 +16,7 @@ use lyra_live_server::{
     Access, AuthVerdict, BoxFuture, Connector, ConversationStore, ErrorCode, EventStream,
     FileStore, Host, Json, Limits, LiveServer, LiveServerBuilder, MemoryStore, ModelInfo,
     ModelRequest, Part, ProviderConfig, ProviderError, Reasoning, RequestInfo, ScriptedConnector,
-    StopReason, StreamEvent, Tool, ToolContext, ToolError, TurnReport, Usage,
+    StopReason, StreamEvent, Tool, ToolContext, ToolError, ToolOutput, TurnReport, Usage,
 };
 use serde_json::json;
 
@@ -81,8 +81,12 @@ impl Tool for TestTool {
     fn input_schema(&self) -> &Json {
         &self.schema
     }
-    fn run<'a>(&'a self, _input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
-        Box::pin(async move { (self.run)(ctx) })
+    fn run<'a>(
+        &'a self,
+        _input: Json,
+        ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
+        Box::pin(async move { (self.run)(ctx).map(ToolOutput::new) })
     }
 }
 
@@ -1037,11 +1041,11 @@ impl Tool for SlowTool {
         &'a self,
         _input: Json,
         _ctx: ToolContext,
-    ) -> BoxFuture<'a, Result<Json, ToolError>> {
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         let delay = self.delay;
         Box::pin(async move {
             tokio::time::sleep(delay).await;
-            Ok(json!("late"))
+            Ok(ToolOutput::text("late"))
         })
     }
 }

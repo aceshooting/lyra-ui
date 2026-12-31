@@ -123,7 +123,20 @@ trusted endpoint before moving a conversation. History records and their exports
   'public'` / `Access::Public`), `authorize` never runs and `owner` is absent; do not rely on
   middleware-attached user principals on a public `/tools` route without enforcing authorization.
 - A tool's output reaches the model provider and the page. Outputs over `maxToolOutputBytes`
-  (128 KiB by default) are refused.
+  (128 KiB by default) are refused. When using structured tool outputs (`toolOutput()` /
+  `ToolOutput`), `result` (capped at 384 KiB on the wire, never emitted on error and never stored in
+  history records) and `summary` (truncated to 200 UTF-16 code units) are sent directly to the
+  browser; tools MUST NEVER put secrets, credentials, stack traces, or raw upstream response bodies
+  in either.
+- **Candidate board checks (`checkDashboard` / `Host::check_dashboard`):** Host checks run after
+  envelope parsing and before any board is validated or emitted as `dashboard` or
+  `dashboard-candidate` (for both `render_dashboard` and host-tool emitted dashboards). TypeScript
+  clones `board` and `requestContext` before invoking `checkDashboard` and fails closed with a
+  terminal `'failed'` turn error if the hook throws, times out (10 s), or returns a malformed
+  result — an unchecked board is never admitted. Repair messages from `render_dashboard` rejections
+  reach the model (up to 8000 characters) and the page (`tool.summary`, up to 200 characters), and
+  host-tool rejection messages reach `onToolError` / `Host::on_tool_error`, so never include
+  secrets, PII, or raw upstream bodies in repair text.
 - The open-data tools need no keys. Each request is https-only, limited to `OPEN_DATA_HOSTS`, refuses
   redirects, is byte-capped while streaming and is retried once; outputs are numbers and short
   labels, and failures never include a response body.

@@ -644,6 +644,93 @@ test('client validation: a board is shown when the server took it, not after a r
   assert.deepEqual(await shown(never, candidate('A') + candidate('B'), '', closed('B', 'done') + closed('A', 'done') + end), ['done', 'A', 'B', 'done', 'done'], 'boards keep the order the server sent them in');
 });
 
+test('client validation: non-render_dashboard host tool done does not assume acceptance before POST /dashboard-result answers', async () => {
+  const candidate = (id: string, title: string, revision: number) =>
+    line({ type: 'dashboard-candidate', turnId: 'turn-1', callId: id, title, board: goodBoard, revision });
+  const hostClosed = (id: string, state: 'done' | 'error') =>
+    line({ type: 'tool', id, name: 'simulate', state, input: {} });
+  const end = line({ type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' });
+
+  // Case 1: Host tool candidate times out on server -> server emits tool(done) -> client POST gets 404.
+  // Board MUST NOT be shown, and a second accepted candidate in the same turn MUST still render cleanly.
+  const verdictResponders: Array<(status: number) => void> = [];
+  let emitStreamPart2!: () => void;
+  const part2Ready = new Promise<void>(resolve => { emitStreamPart2 = resolve; });
+  let emitStreamEnd!: () => void;
+  const endReady = new Promise<void>(resolve => { emitStreamEnd = resolve; });
+
+  const transport1 = serverTransport({
+    url: BASE,
+    catalog: liveDashboardCatalog,
+    fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+      const href = String(url);
+      if (href.endsWith('/config')) return Response.json(config({ dashboardValidation: 'client' }));
+      if (href.endsWith('/dashboard-result')) {
+        const body = JSON.parse(String(init?.body)) as { callId: string };
+        return new Promise<Response>(resolve => {
+          verdictResponders.push(status => resolve(new Response(null, { status })));
+          if (body.callId === 'sim-1') {
+            // Delay the 404 until AFTER tool(done) has already been read by the transport.
+            setTimeout(() => {
+              verdictResponders[0]!(404);
+              emitStreamPart2();
+            }, 15);
+          } else if (body.callId === 'sim-2') {
+            setTimeout(() => {
+              verdictResponders[1]!(204);
+              setTimeout(() => emitStreamEnd(), 10);
+            }, 15);
+          }
+        });
+      }
+      return new Response(new ReadableStream<Uint8Array>({
+        async start(c) {
+          c.enqueue(encoder.encode(
+            line({ type: 'start', conversationId: 'conv-host-01', turnId: 'turn-1' }) +
+            line({ type: 'tool', id: 'sim-1', name: 'simulate', state: 'running', input: {} }) +
+            candidate('sim-1', 'TimedOutAuto', 1) +
+            hostClosed('sim-1', 'done'),
+          ));
+          await part2Ready;
+          c.enqueue(encoder.encode(
+            line({ type: 'tool', id: 'sim-2', name: 'simulate', state: 'running', input: {} }) +
+            candidate('sim-2', 'AcceptedAuto', 1) +
+            hostClosed('sim-2', 'done'),
+          ));
+          await endReady;
+          c.enqueue(encoder.encode(end));
+          c.close();
+        },
+      }), { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+    }) as typeof fetch,
+  });
+
+  const events1 = await collect(transport1.send(request(), signal()));
+  const shownTitles = events1.filter((e): e is Extract<LiveWireEvent, { type: 'dashboard' }> => e.type === 'dashboard').map(e => e.title);
+  assert.deepEqual(shownTitles, ['AcceptedAuto']);
+
+  // Case 2: Host tool closes with error while POST /dashboard-result is hanging -> settled as not shown.
+  const transport2 = serverTransport({
+    url: BASE,
+    catalog: liveDashboardCatalog,
+    fetch: (async (url: string | URL | Request) => {
+      const href = String(url);
+      if (href.endsWith('/config')) return Response.json(config({ dashboardValidation: 'client' }));
+      if (href.endsWith('/dashboard-result')) return new Promise<Response>(() => undefined);
+      return chunked(
+        line({ type: 'start', conversationId: 'conv-host-02', turnId: 'turn-1' }) +
+        line({ type: 'tool', id: 'sim-err', name: 'simulate', state: 'running', input: {} }) +
+        candidate('sim-err', 'ErroredAuto', 1) +
+        hostClosed('sim-err', 'error') +
+        end,
+        4096,
+      );
+    }) as typeof fetch,
+  });
+  const events2 = await collect(transport2.send(request(), signal()));
+  assert.equal(events2.some(e => e.type === 'dashboard'), false);
+});
+
 test('a stop while the catalog loads posts no verdict, and an approval without a turn is not answered', async () => {
   const controller = new AbortController();
   const candidate = line({ type: 'dashboard-candidate', turnId: 'turn-0001-fixture', callId: 'call-1', title: 'Weather', board: goodBoard, revision: 1 });

@@ -9,8 +9,73 @@ import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import type { LiveOwner } from './history.js';
 import type { LiveRequestExtensions } from './request-extensions.js';
 import { invokeSafe } from './time-limit.js';
-import type { JsonValue, LiveMessage } from './types.js';
+import type { JsonValue, LiveErrorCode, LiveMessage } from './types.js';
 import { cutText, readBoundedResponseText, utf8Bytes } from './utf8.js';
+
+const TOOL_OUTPUT_BRAND: unique symbol = Symbol('lyra-live.tool-output');
+
+/** A candidate dashboard emitted directly by a host tool during a `/chat` turn. */
+export interface LiveToolDashboard {
+  /** Canvas heading (1 to 120 UTF-16 code units after trimming). */
+  readonly title: string;
+  /** Complete board JSON object (`{ id, type: 'board', children: [...] }`). */
+  readonly board: JsonValue;
+  /** Optional extra sentence folded into the automatic acceptance note appended to the tool's model output. */
+  readonly modelNote?: string;
+  /** Optional override for the client verdict wait in milliseconds (clamped to the turn's verdict wait). */
+  readonly verdictTimeoutMs?: number;
+}
+
+/** Input shape accepted by {@link toolOutput}. */
+export interface LiveToolOutputInit {
+  /** Payload returned to the model in `tool-result` (and as `output` on direct `POST {base}/tools`). */
+  readonly output: JsonValue | string;
+  /** Optional browser-facing payload emitted as `tool.result` on `state: 'done'` (up to 384 KiB). Never sent to the model. */
+  readonly result?: JsonValue;
+  /** Optional short success summary emitted as `tool.summary` on `state: 'done'` (truncated to 200 UTF-16 code units). */
+  readonly summary?: string;
+  /** Optional candidate dashboard produced directly by the tool during `/chat`. */
+  readonly dashboard?: LiveToolDashboard;
+  /** Optional hint marking whether the turn has chart-worthy data. */
+  readonly drawable?: boolean;
+}
+
+/** Symbol-branded structured tool output created by {@link toolOutput}. */
+export interface LiveToolOutput extends LiveToolOutputInit {
+  readonly [TOOL_OUTPUT_BRAND]: true;
+}
+
+/**
+ * Construct a structured tool output carrying separate model `output`, optional browser-facing
+ * `result`, `summary`, candidate `dashboard`, and `drawable` hint without colliding with plain
+ * JSON objects that happen to share those keys.
+ */
+export function toolOutput(init: LiveToolOutputInit): LiveToolOutput {
+  if (!isRecord(init) || !Object.hasOwn(init, 'output')) {
+    throw new TypeError('toolOutput() requires an object with an output field.');
+  }
+  return Object.freeze({
+    output: init.output === undefined ? null : init.output,
+    ...(init.result === undefined ? {} : { result: init.result }),
+    ...(typeof init.summary === 'string' ? { summary: init.summary } : {}),
+    ...(init.dashboard === undefined ? {} : { dashboard: init.dashboard }),
+    ...(typeof init.drawable === 'boolean' ? { drawable: init.drawable } : {}),
+    [TOOL_OUTPUT_BRAND]: true as const,
+  });
+}
+
+/** Whether `value` is a structured {@link LiveToolOutput} created by {@link toolOutput}. */
+export function isToolOutput(value: unknown): value is LiveToolOutput {
+  return typeof value === 'object' && value !== null && (value as { [TOOL_OUTPUT_BRAND]?: unknown })[TOOL_OUTPUT_BRAND] === true;
+}
+
+/** @internal Signals a terminal turn abort triggered by `checkDashboard`. */
+export class DashboardAbortError extends Error {
+  constructor(readonly code: LiveErrorCode) {
+    super(code);
+    this.name = 'DashboardAbortError';
+  }
+}
 
 /**
  * A tool input schema: lyra-gen's bounded JSON-schema subset (`type`, `properties`, `required`,
@@ -77,13 +142,21 @@ export interface LiveTool<I = JsonValue> {
    * object unless `validate` admits another value; a predicate that throws asks.
    */
   requiresApproval?: boolean | ((args: JsonValue) => boolean);
-  run(input: I, ctx: LiveToolContext): Promise<JsonValue | string>;
+  run(input: I, ctx: LiveToolContext): Promise<JsonValue | string | LiveToolOutput>;
 }
 
-/** The outcome of one tool call, ready to travel back to the model as a tool result. */
+/** The outcome of one tool call, ready to travel back to the model (plus optional structured metadata). */
 export interface LiveToolResult {
   output: JsonValue | string;
   isError: boolean;
+  /** Optional browser-facing payload from `toolOutput({ result })`; absent on error. */
+  result?: JsonValue;
+  /** Optional short success summary from `toolOutput({ summary })`; absent on error. */
+  summary?: string;
+  /** Optional candidate dashboard from `toolOutput({ dashboard })`; absent on error. */
+  dashboard?: LiveToolDashboard;
+  /** Optional drawable hint from `toolOutput({ drawable })`; absent on error. */
+  drawable?: boolean;
 }
 
 /** Options for a tool that runs on the host behind `POST {url}`. */
@@ -204,10 +277,26 @@ export function defineTool<I = JsonValue>(tool: LiveTool<I>): LiveTool<I> {
   return tool;
 }
 
-/** Outcome of one tool run, distinguishing timeout from ordinary tool errors. */
+/** Outcome of one tool run, distinguishing timeout and dashboard aborts from ordinary tool errors. */
 export interface LiveToolOutcome {
   result: LiveToolResult;
   timedOut: boolean;
+  /** @internal Set when `checkDashboard` triggered a terminal turn abort. */
+  abortCode?: LiveErrorCode;
+}
+
+function toToolResult(raw: JsonValue | string | LiveToolOutput | undefined): LiveToolResult {
+  if (isToolOutput(raw)) {
+    return {
+      output: raw.output,
+      isError: false,
+      ...(raw.result === undefined ? {} : { result: raw.result }),
+      ...(raw.summary === undefined ? {} : { summary: raw.summary }),
+      ...(raw.dashboard === undefined ? {} : { dashboard: raw.dashboard }),
+      ...(raw.drawable === undefined ? {} : { drawable: raw.drawable }),
+    };
+  }
+  return { output: raw === undefined ? null : raw, isError: false };
 }
 
 /**
@@ -249,9 +338,13 @@ export async function runAdmittedTool(tool: LiveTool, value: JsonValue, ctx: Liv
   const completed = Promise.resolve()
     .then(() => ctx.signal.aborted ? undefined : tool.run(value, { ...ctx, signal: controller.signal }))
     .then(
-      (output): LiveToolOutcome => ({ result: { output: output === undefined ? null : output, isError: false }, timedOut: false }),
+      (output): LiveToolOutcome => ({ result: toToolResult(output), timedOut: false }),
       // After a timeout or abort the tool only reports that it was stopped.
-      (error: unknown): LiveToolOutcome => ({ result: controller.signal.aborted ? errorResult(TOOL_FAILED) : failedResult(error, onError), timedOut: false }),
+      (error: unknown): LiveToolOutcome => (
+        error instanceof DashboardAbortError
+          ? { result: errorResult(TOOL_FAILED), timedOut: false, abortCode: error.code }
+          : { result: controller.signal.aborted ? errorResult(TOOL_FAILED) : failedResult(error, onError), timedOut: false }
+      ),
     );
   let finished = false;
   try {

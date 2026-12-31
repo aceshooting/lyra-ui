@@ -14,7 +14,7 @@ use lyra_live_server::{
     Access, AuthVerdict, BoxFuture, Connector, EventStream, FileStore, Host, Json, Limits,
     LiveServer, MemoryStore, ModelInfo, ModelRequest, OpenHost, PasswordLogin, PasswordSessions,
     ProviderConfig, ProviderError, RequestInfo, ScriptedConnector, StopReason, StoreError,
-    StreamEvent, Tool, ToolContext, ToolError, Transcript, TranscriptStore,
+    StreamEvent, Tool, ToolContext, ToolError, ToolOutput, Transcript, TranscriptStore,
 };
 use serde_json::json;
 use tokio::sync::Notify;
@@ -768,14 +768,18 @@ impl Tool for WaitCancelTool {
             std::sync::LazyLock::new(|| json!({ "type": "object" }));
         &SCHEMA
     }
-    fn run<'a>(&'a self, _input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+    fn run<'a>(
+        &'a self,
+        _input: Json,
+        ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         let started = Arc::clone(&self.started);
         let captured = Arc::clone(&self.captured);
         Box::pin(async move {
             *captured.lock().unwrap() = Some(ctx.cancel.clone());
             started.notify_one();
             ctx.cancel.cancelled().await;
-            Ok(json!("cancelled"))
+            Ok(ToolOutput::text("cancelled"))
         })
     }
 }
@@ -844,7 +848,7 @@ impl Tool for CountingGuidedErrorTool {
         &'a self,
         _input: Json,
         _ctx: ToolContext,
-    ) -> BoxFuture<'a, Result<Json, ToolError>> {
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         let text = self.error_text.clone();
         Box::pin(async move { Err(ToolError::Guided(text)) })
     }

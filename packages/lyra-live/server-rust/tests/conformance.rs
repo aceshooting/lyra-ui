@@ -18,7 +18,7 @@ use futures::StreamExt;
 use lyra_live_server::{
     AuthVerdict, BoxFuture, ConversationStore, Effort, Host, Json, Limits, LiveServer, MemoryStore,
     ModelInfo, ProviderConfig, Reasoning, RequestInfo, ScriptedConnector, Tool, ToolContext,
-    ToolError, validate_history_record,
+    ToolError, ToolOutput, validate_history_record,
 };
 use serde_json::{Map, json};
 use tokio::sync::watch;
@@ -119,11 +119,11 @@ impl Tool for FixtureTool {
         &'a self,
         _input: Json,
         _ctx: ToolContext,
-    ) -> BoxFuture<'a, Result<Json, ToolError>> {
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         Box::pin(async move {
             match &self.error {
                 Some(message) => Err(ToolError::Guided(message.clone())),
-                None => Ok(self.output.clone()),
+                None => Ok(ToolOutput::new(self.output.clone())),
             }
         })
     }

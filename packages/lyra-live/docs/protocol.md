@@ -155,7 +155,7 @@ element's `runTool(name, input)`, which also sends its `requestContext` as `cont
 effective locale as `locale`. A server MAY serve it without authorization (rate-limited only) so
 anonymous browser-mode pages can call it.
 
-- `{"name": "lookup_population", "input": {"city": "Paris"}, "locale": "fr-FR", "context": {"period": "2026-Q4"}}` → 200 `{"output": {…}}`.
+- `{"name": "lookup_population", "input": {"city": "Paris"}, "locale": "fr-FR", "context": {"period": "2026-Q4"}}` → 200 `{"output": {…}}`. When a tool returns structured output (`ToolOutput` / `toolOutput()`), this route always returns `output` — never substituting `result` and ignoring `summary`, `dashboard`, and `drawable`.
 - `context` and `locale` are optional and validated with the same rules as `POST {base}/chat`:
   `context` with JSON nesting depth over 64 → 400 `request`, serialized UTF-8 length over
   `limits.maxContextBytes` → 413 `context-too-large`; invalid or over-long `locale` → 400 `request`.
@@ -237,7 +237,8 @@ lines. When the client disconnects, the server MUST abort the turn (and its prov
    and precedes its closing `tool` event.
 6. `dashboard` appears only under `dashboardValidation: "server"`, `dashboard-candidate` only under
    `"client"`. Both come between the `running` and closing `tool` events of the call that produced
-   them.
+   them — whether that call is `render_dashboard` or a host tool emitting a candidate dashboard
+   directly (using that host tool call's own `callId`).
 7. When `done` arrives, no tool call is still running. After an `error`, running calls are void.
 8. `text` events may appear anywhere between `start` and the terminal event; their concatenation is
    the visible reply. `reasoning` events may appear anywhere between them.
@@ -274,9 +275,13 @@ the same information and more.
 ```
 
 The element shows one collapsible step per call. `input` is the call's input; `summary` (at most 200
-characters) is a short error description on `state: "error"`; `ms` is the call's duration;
-`result` is optional and, when tabular (`{columns, rows}` or `exportViewData`-compatible), is shown
-in the element's live dashboard. A server MUST NOT put secrets or raw upstream bodies in any of them.
+UTF-16 code units) is a short error description on `state: "error"` or an optional short success
+summary on `state: "done"` (omitted when absent or empty); `ms` is the call's duration; `result` is
+optional on `state: "done"` (up to 384 KiB serialized UTF-8, never emitted on error and never stored
+in `HistoryRecord.toolCalls`) and, when tabular (`{columns, rows}` or `exportViewData`-compatible),
+is shown in the element's live dashboard. If a closing `tool` event exceeds the 512 KiB NDJSON line
+ceiling, a server drops `result` first and then `input` rather than omitting the closing `tool`
+event. A server MUST NOT put secrets or raw upstream bodies in any of them.
 
 ### `dashboard`
 
@@ -376,11 +381,16 @@ lyra-gen and emits `dashboard` for an accepted board. Use it when the backend ca
    error result, `done` otherwise). A stateful server stores the accepted `view` in the turn's history record. The view came from the
    client, so the server stores it as untrusted data; every replay validates it again.
 
-Timeouts and duplicates: the server waits at most its tool timeout (default 15 s, at most 60 s). With
-no verdict by then it answers the model with the error result `dashboard validation timed out`,
-emits `tool` with `state: "error"` and that summary, and continues the turn. The first verdict for a
-call wins; a second one, one for a finished or timed-out call, or one naming an unknown turn answers
-404 `request`. When the chat stream closes, every pending candidate is dropped.
+Timeouts and duplicates: the server waits at most its tool timeout (default 15 s, at most 60 s). For
+`render_dashboard`, with no verdict by then it answers the model with the error result
+`dashboard validation timed out`, emits `tool` with `state: "error"` and that summary, and continues
+the turn. For a host tool emitting an optional candidate dashboard directly, a verdict timeout or
+client rejection soft-fails the board (no revision increment, no acceptance note) while the host
+tool still closes with `state: "done"`; clients therefore settle non-`render_dashboard` candidates
+from the `POST {base}/dashboard-result` status (`204` accepted vs `404` expired/dropped) rather than
+assuming acceptance from `state: "done"`. The first verdict for a call wins; a second one, one for a
+finished or timed-out call, or one naming an unknown turn answers 404 `request`. When the chat
+stream closes, every pending candidate is dropped.
 
 The verdict request MUST pass the same authorization as the chat request that created the turn, and
 a server SHOULD bind `turnId` to the caller's session.

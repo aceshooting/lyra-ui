@@ -353,12 +353,15 @@ pub enum WireEvent {
         /// The call input.
         #[serde(skip_serializing_if = "Option::is_none")]
         input: Option<Json>,
-        /// A short error description (at most 200 characters).
+        /// A short description (at most 200 UTF-16 code units).
         #[serde(skip_serializing_if = "Option::is_none")]
         summary: Option<String>,
         /// The call's duration in milliseconds.
         #[serde(skip_serializing_if = "Option::is_none")]
         ms: Option<u64>,
+        /// Optional browser-facing tool result (omitted when absent or too large for the wire).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        result: Option<Json>,
     },
     /// A board the element validates and answers on `POST {base}/dashboard-result`.
     DashboardCandidate {

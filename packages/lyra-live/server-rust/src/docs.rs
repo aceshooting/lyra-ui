@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::connector::BoxFuture;
-use crate::tool::{Tool, ToolContext, ToolError};
+use crate::tool::{Tool, ToolContext, ToolError, ToolOutput};
 use crate::types::Json;
 
 const OVERVIEW_QUERY_LIMIT: usize = 40;
@@ -188,11 +188,15 @@ impl Tool for DocsTool {
         &self.schema
     }
 
-    fn run<'a>(&'a self, input: Json, _ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+    fn run<'a>(
+        &'a self,
+        input: Json,
+        _ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         Box::pin(async move {
             self.docs
                 .lookup(&input)
-                .map(Json::String)
+                .map(ToolOutput::text)
                 .map_err(ToolError::Guided)
         })
     }

@@ -61,7 +61,15 @@ export type {
   LiveTurnOptions,
   LiveTurnReport,
 } from './server-options.js';
-export type { DashboardRenderWith } from './dashboard-tools.js';
+export type {
+  DashboardRenderWith,
+  LiveDashboardCheckContext,
+  LiveDashboardChecker,
+  LiveDashboardCheckResult,
+  LiveDashboardSource,
+} from './dashboard-tools.js';
+export { isToolOutput, toolOutput } from './tools.js';
+export type { LiveToolDashboard, LiveToolOutput, LiveToolOutputInit } from './tools.js';
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const MAX_CONFIG_PROVIDERS = 200;

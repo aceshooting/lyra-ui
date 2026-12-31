@@ -371,9 +371,9 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
         void entry.checked
           .then(async board => {
             const taken = board && await report(board.verdict, turn.signal);
-            if (taken || !board?.shown) settle(entry, board?.shown);
+            settle(entry, taken ? board.shown : undefined);
           })
-          // A refused or lost verdict leaves the outcome to the stream, as does a check that failed.
+          // A lost verdict leaves the outcome to the stream, as does a check that failed.
           .catch(() => undefined);
       };
       /** The boards to show, in the order the server sent them. */
@@ -405,8 +405,11 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
           }
           if (event.type === 'tool' && event.state !== 'running') {
             const closed = candidates.find(entry => entry.callId === event.id && entry.state === 'open');
-            // `done` says that the server took the verdict, also when its answer is still on the way.
-            if (closed) settle(closed, event.state === 'done' ? (await orAborted(closed.checked, signal).catch(() => undefined))?.shown : undefined);
+            // For `render_dashboard`, `done` proves the server took the verdict even when its HTTP answer is still on the way.
+            // For any other host tool, `done` can also follow a soft-failed verdict timeout, so only `error` settles it here.
+            if (closed && (event.state === 'error' || event.name === 'render_dashboard')) {
+              settle(closed, event.state === 'done' ? (await orAborted(closed.checked, signal).catch(() => undefined))?.shown : undefined);
+            }
           }
           if (event.type === 'done' || event.type === 'error') for (const entry of candidates) settle(entry);
           yield* boards();

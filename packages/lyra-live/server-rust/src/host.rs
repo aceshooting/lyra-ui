@@ -10,7 +10,7 @@ use std::time::Duration;
 use axum::http::{Extensions, HeaderMap, Method, Uri};
 use serde::Serialize;
 
-use crate::types::{Effort, ErrorCode, Json, Usage};
+use crate::types::{Effort, ErrorCode, Json, Message, Usage};
 
 /// Mutable builder for constructing a [`RequestExtensions`] bag before freezing it (for example in
 /// [`Host::authorize`] with [`AuthVerdict::AllowWith`] or in unit tests).
@@ -359,6 +359,54 @@ pub struct TurnReport {
     pub refusal_category: Option<String>,
 }
 
+/// Where a candidate dashboard came from during a `/chat` turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DashboardSource<'a> {
+    /// The model invoked the built-in `render_dashboard` tool.
+    RenderTool,
+    /// The named host tool emitted a candidate dashboard in its [`ToolOutput`](crate::ToolOutput).
+    HostTool(&'a str),
+}
+
+/// Read-only context passed to [`Host::check_dashboard`] before a candidate board is sent to the
+/// client for validation.
+#[derive(Debug)]
+pub struct DashboardCheckContext<'a> {
+    /// Trimmed candidate title (1..=120 UTF-16 code units).
+    pub title: &'a str,
+    /// Parsed candidate board JSON object.
+    pub board: &'a Json,
+    /// Whether `render_dashboard` or a host tool produced the candidate.
+    pub source: DashboardSource<'a>,
+    /// The caller, as named by [`Host::identify`].
+    pub owner: Option<&'a str>,
+    /// Canonicalized BCP 47 `locale` from the HTTP request, if present.
+    pub locale: Option<&'a str>,
+    /// Validated `context` JSON from the HTTP request, if present.
+    pub request_context: Option<&'a Json>,
+    /// Trusted server-side request extensions.
+    pub extensions: &'a RequestExtensions,
+    /// Read-only conversation messages so far.
+    pub conversation: &'a [Message],
+}
+
+/// Decision returned by [`Host::check_dashboard`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DashboardCheck {
+    /// Admit the candidate to client validation.
+    Accept,
+    /// Reject with a guided repair message (up to 8000 characters).
+    ///
+    /// For [`DashboardSource::RenderTool`], returned to the model as an error tool result for
+    /// self-correction. For [`DashboardSource::HostTool`], rejection is silent for the model: it
+    /// soft-fails the auto-board and reports the message via [`Host::on_tool_error`] without
+    /// failing the data tool or sending the repair text to the model.
+    Reject(String),
+    /// Terminal turn failure (ends the turn with `error { code }`).
+    Abort(ErrorCode),
+}
+
 /// The host's decisions. Only [`Host::authorize`] is required.
 pub trait Host: Send + Sync + 'static {
     /// Runs before any body read. [`AuthVerdict::Unauthorized`] answers 401 `unauthorized`,
@@ -411,6 +459,15 @@ pub trait Host: Send + Sync + 'static {
     fn price(&self, provider: &str, model: &str, usage: &Usage) -> Option<f64> {
         let _ = (provider, model, usage);
         None
+    }
+
+    /// Checks a candidate board before emitting `dashboard-candidate` to the client.
+    ///
+    /// Runs for both `render_dashboard` and host-tool emitted dashboards (after envelope parsing).
+    /// Default: [`DashboardCheck::Accept`].
+    fn check_dashboard(&self, ctx: &DashboardCheckContext<'_>) -> DashboardCheck {
+        let _ = ctx;
+        DashboardCheck::Accept
     }
 
     /// Receives the text of every [`ToolError::Failed`](crate::ToolError::Failed), for your logs:

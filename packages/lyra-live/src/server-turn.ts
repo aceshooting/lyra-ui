@@ -8,13 +8,13 @@
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LiveConnector } from './connector.js';
 import { claimConversation, type ConversationClaim } from './conversation-claims.js';
-import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
+import { createServerDashboardPipeline, type DashboardToolResult } from './dashboard-tools.js';
 import { validateHistoryRecord, type HistoryRecord, type LiveOwner, type LiveOwnerScope } from './history.js';
 import { runAgentTurn } from './loop.js';
 import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import type { LiveRequestExtensions } from './request-extensions.js';
 import type { ChatRequest } from './server-chat-request.js';
-import { awaitClientApproval, candidateTool } from './server-client-dashboard.js';
+import { awaitClientApproval, createClientDashboardPipeline } from './server-client-dashboard.js';
 import { turnMessages, type HandlerSettings, type LiveTurnReport } from './server-options.js';
 import { askStore, invokeSafe } from './time-limit.js';
 import type { LiveTool } from './tools.js';
@@ -53,7 +53,14 @@ function wireLines(event: LiveWireEvent): Uint8Array[] {
     return lines;
   }
   if (event.type === 'tool') {
+    if (event.result !== undefined) {
+      const withoutResult = { ...event };
+      delete withoutResult.result;
+      const line = encodeNdjson(withoutResult);
+      if (fitsLine(line)) return [line];
+    }
     const step = { ...event };
+    delete step.result;
     delete step.input;
     const line = encodeNdjson(step);
     if (fitsLine(line)) return [line];
@@ -249,13 +256,13 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           }
         }
         emit({ type: 'start', conversationId: chat.conversationId, turnId });
-        const dashboard = settings.dashboardValidation === 'client'
-          ? candidateTool(settings, {
+        const dashboardPipeline = settings.dashboardValidation === 'client'
+          ? createClientDashboardPipeline(settings, {
             turnId,
             emit,
             claim: input => {
               const at = running.findIndex(call => call.input === JSON.stringify(input));
-              return at === -1 ? undefined : running.splice(at, 1)[0]?.id;
+              return at === -1 ? undefined : running.splice(at, 1)[0]!.id;
             },
             nextRevision: () => revision + 1,
             accept: (accepted, next) => {
@@ -263,18 +270,20 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
               trace.dashboards.push(accepted);
             },
           })
-          : renderDashboardTool(settings.options.catalog, {
+          : createServerDashboardPipeline(settings.options.catalog, {
             surfaceId: settings.surfaceId,
             nextRevision: () => revision + 1,
             ...(settings.options.renderWith ? { renderWith: settings.options.renderWith } : {}),
+            ...(settings.options.checkDashboard ? { checkDashboard: settings.options.checkDashboard } : {}),
+            ...(onToolError ? { onToolError: onToolError.bind(settings.options) } : {}),
             onDashboard: accepted => {
               revision += 1;
-              const wireView = accepted.storable ?? accepted.view;
+              const wireView = accepted.storable!;
               trace.dashboards.push({ title: accepted.title, view: wireView });
               emit({ type: 'dashboard', title: accepted.title, view: wireView, ...(accepted.provisional ? { provisional: true } : {}) });
             },
           });
-        const tools: LiveTool[] = [dashboard, settings.docsTool, ...settings.tools.values()];
+        const tools: LiveTool[] = [dashboardPipeline.tool, settings.docsTool, ...settings.tools.values()];
         const price = settings.options.price;
         const hasApprovalTools = [...settings.tools.values()].some(tool => tool.requiresApproval !== undefined);
         const approveTool = settings.options.approveTool
@@ -302,6 +311,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           ...(owner === undefined ? {} : { owner }),
           ...(extras.extensions === undefined ? {} : { extensions: extras.extensions }),
           ...(onToolError ? { onToolError: onToolError.bind(settings.options) } : {}),
+          onToolDashboard: dashboardPipeline.onToolDashboard,
           ...(approveTool ? { approveTool } : {}),
           ...(price ? { price: (_provider: string, id: string, usage: LiveUsage) => price.call(settings.options, chat.provider.id, id, usage) } : {}),
           onEvent: event => {

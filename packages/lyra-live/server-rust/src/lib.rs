@@ -71,8 +71,9 @@ pub use history::{
     validate_history_record,
 };
 pub use host::{
-    Access, AuthVerdict, ChatBody, Host, OpenHost, Outcome, RateGrant, RateLimitKind, RateVerdict,
-    RequestExtensions, RequestExtensionsBuilder, RequestInfo, TurnOptions, TurnReport,
+    Access, AuthVerdict, ChatBody, DashboardCheck, DashboardCheckContext, DashboardSource, Host,
+    OpenHost, Outcome, RateGrant, RateLimitKind, RateVerdict, RequestExtensions,
+    RequestExtensionsBuilder, RequestInfo, TurnOptions, TurnReport,
 };
 pub use http_client::ca_certificates_missing;
 pub use login::{AddressSource, LoginEvent, PasswordLogin};
@@ -87,7 +88,10 @@ pub use session::{PasswordSessions, Session};
 pub use settings::{
     ConfigError, DEFAULT_SYSTEM_PROMPT, Limits, LiveServerBuilder, Models, ProviderConfig,
 };
-pub use tool::{Tool, ToolContext, ToolError, ToolResult, is_valid_tool_name, run_tool, truncate};
+pub use tool::{
+    Tool, ToolContext, ToolDashboard, ToolError, ToolOutput, ToolResult, is_valid_tool_name,
+    run_tool, truncate,
+};
 pub use types::{
     Effort, ErrorCode, Json, Message, Part, Reasoning, Role, ToolState, Usage, WireEvent,
 };

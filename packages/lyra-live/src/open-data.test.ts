@@ -41,7 +41,7 @@ function tools(fetchImpl: typeof fetch): Record<string, LiveTool> {
 
 function run(tool: LiveTool | undefined, input: unknown): Promise<JsonValue | string> {
   assert.ok(tool);
-  return tool.run(input as JsonValue, { signal: new AbortController().signal, conversation: [] });
+  return tool.run(input as JsonValue, { signal: new AbortController().signal, conversation: [] }) as Promise<JsonValue | string>;
 }
 
 const fetchOptions = (fetchImpl: typeof fetch, extra: Record<string, unknown> = {}) => ({

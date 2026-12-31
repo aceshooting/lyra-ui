@@ -12,8 +12,8 @@ use lyra_live_server::{
     Access, AuthVerdict, BoxFuture, ChatBody, Connector, ConversationStore, EventStream, Host,
     Json, Limits, LiveServer, MemoryStore, ModelInfo, ModelRequest, OpenHost, OwnerScope,
     ProviderConfig, RateGrant, RateLimitKind, RateVerdict, RequestExtensions, RequestInfo, Role,
-    ScriptedConnector, StopReason, StreamEvent, Tool, ToolContext, ToolError, TranscriptStore,
-    TurnOptions, TurnReport, Usage,
+    ScriptedConnector, StopReason, StreamEvent, Tool, ToolContext, ToolError, ToolOutput,
+    TranscriptStore, TurnOptions, TurnReport, Usage,
 };
 use serde_json::json;
 
@@ -81,7 +81,11 @@ impl Tool for InspectTool {
     fn input_schema(&self) -> &Json {
         &self.schema
     }
-    fn run<'a>(&'a self, input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+    fn run<'a>(
+        &'a self,
+        input: Json,
+        ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         let observed = Arc::clone(&self.observed);
         Box::pin(async move {
             let record = ObservedCall {
@@ -95,7 +99,7 @@ impl Tool for InspectTool {
                 ctx_debug: format!("{ctx:?}"),
             };
             observed.lock().unwrap().push(record);
-            Ok(json!({ "ok": true }))
+            Ok(ToolOutput::new(json!({ "ok": true })))
         })
     }
 }

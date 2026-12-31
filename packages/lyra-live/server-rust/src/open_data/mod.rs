@@ -23,7 +23,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use self::fetch::{FetchOptions, HttpGet, OpenDataError, safe_json_fetch, safe_text_fetch};
 pub use self::indicators::{FAO_SERIES, WORLD_BANK_INDICATORS};
 use crate::connector::BoxFuture;
-use crate::tool::{Tool, ToolContext, ToolError};
+use crate::tool::{Tool, ToolContext, ToolError, ToolOutput};
 use crate::types::Json;
 
 /// Hosts the open-data tools may contact.
@@ -156,7 +156,11 @@ impl Tool for OpenDataTool {
         &self.spec.input_schema
     }
 
-    fn run<'a>(&'a self, input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+    fn run<'a>(
+        &'a self,
+        input: Json,
+        ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         Box::pin(async move {
             let now = self
                 .now
@@ -174,6 +178,7 @@ impl Tool for OpenDataTool {
             };
             (self.run)(&input, &net)
                 .await
+                .map(ToolOutput::new)
                 .map_err(|error| ToolError::Guided(error.to_string()))
         })
     }

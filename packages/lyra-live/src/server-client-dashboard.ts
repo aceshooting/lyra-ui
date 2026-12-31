@@ -8,12 +8,13 @@
 import { DASHBOARD_TITLE_MAX_LENGTH, describeDashboardInputOutcome, type LyraGenDashboardInputResult } from '@aceshooting/lyra-gen/dashboard-input.js';
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LyraGenView } from '@aceshooting/lyra-gen/types.js';
-import { RENDER_DASHBOARD_SPEC, type DashboardToolResult } from './dashboard-tools.js';
+import { createDashboardGate, parseDashboardEnvelope, RENDER_DASHBOARD_SPEC, runDashboardCheck, type DashboardToolResult, type HostToolDashboardHandler } from './dashboard-tools.js';
 import type { LiveOwner } from './history.js';
 import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import { failure, isRecord, noContent, readJsonBody, sameOwner } from './server-http.js';
 import type { DashboardVerdict, HandlerSettings } from './server-options.js';
-import { defineTool, LiveToolError, type LiveTool } from './tools.js';
+import { invokeSafe } from './time-limit.js';
+import { DashboardAbortError, defineTool, LiveToolError, type LiveTool } from './tools.js';
 import type { JsonValue, LiveWireEvent } from './types.js';
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
@@ -60,16 +61,64 @@ function parseBoard(text: string): unknown {
   }
 }
 
+type CandidateSubmission =
+  | { readonly status: 'verdict'; readonly verdict: DashboardVerdict; readonly revision: number }
+  | { readonly status: 'too-large' | 'duplicate' | 'timed-out' };
+
 /**
- * The client-validated `render_dashboard` tool for one turn: same name, description and input
- * check as `renderDashboardTool`, but the board goes to the element as a `dashboard-candidate`. The
- * wait ends shortly before the tool timeout with the error result `dashboard validation timed out`.
+ * Shared client-validation pipeline for one turn: both `render_dashboard` and host-tool emitted
+ * candidate dashboards share the exact same revision gate and `checkDashboard` hook.
+ * `tool` has the name, description and input check of `renderDashboardTool`, but the board goes to the element
+ * as a `dashboard-candidate`; the wait ends shortly before the tool timeout with `dashboard validation timed out`.
  */
-export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): LiveTool {
-  const waitMs = Math.max(50, settings.limits.toolTimeoutMs - 100);
-  // The boards of one reply are sent one after another: the revision of the next depends on the verdict before it.
-  let last: Promise<void> = Promise.resolve();
-  return defineTool({
+export function createClientDashboardPipeline(
+  settings: HandlerSettings,
+  turn: CandidateTurn,
+): { tool: LiveTool; onToolDashboard: HostToolDashboardHandler } {
+  const maxWaitMs = Math.max(50, settings.limits.toolTimeoutMs - 100);
+  const gate = createDashboardGate();
+
+  const submitCandidate = async (
+    callId: string,
+    title: string,
+    board: JsonValue,
+    owner: LiveOwner | undefined,
+    waitMs: number,
+    signal: AbortSignal,
+  ): Promise<CandidateSubmission> => {
+    const id = key(turn.turnId, callId);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onAbort: (() => void) | undefined;
+    const ended = new Promise<'ended'>(resolve => {
+      timer = setTimeout(() => resolve('ended'), waitMs);
+      onAbort = () => resolve('ended');
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      const slot = await gate(ended, async (): Promise<CandidateSubmission> => {
+        const revision = turn.nextRevision();
+        const candidateEvent: LiveWireEvent = { type: 'dashboard-candidate', turnId: turn.turnId, callId, title, board, revision };
+        if (encodeNdjson(candidateEvent).byteLength - 1 > DEFAULT_MAX_LINE_BYTES) return { status: 'too-large' };
+        if (settings.verdicts.has(id)) return { status: 'duplicate' };
+        const verdict = await new Promise<DashboardVerdict | undefined>(resolve => {
+          settings.verdicts.set(id, { resolve, owner });
+          void ended.then(() => resolve(undefined));
+          turn.emit(candidateEvent);
+        });
+        if (!verdict) return { status: 'timed-out' };
+        if (verdict.ok) turn.accept({ title, view: verdict.view ?? null }, revision);
+        return { status: 'verdict', verdict, revision };
+      });
+      return slot.ran ? slot.value : { status: 'timed-out' };
+    } finally {
+      settings.verdicts.delete(id);
+      clearTimeout(timer);
+      if (onAbort) signal.removeEventListener('abort', onAbort);
+    }
+  };
+
+  const tool = defineTool({
     ...RENDER_DASHBOARD_SPEC,
     async run(input, ctx) {
       const callId = turn.claim(input);
@@ -80,44 +129,47 @@ export function candidateTool(settings: HandlerSettings, turn: CandidateTurn): L
       }
       const board = typeof input['board'] === 'string' ? parseBoard(input['board']) : input['board'];
       if (!isRecord(board)) throw new LiveToolError('board must be an object with id, type "board" and children.');
-      const id = key(turn.turnId, callId);
-      const previous = last;
-      let release!: (value: void | Promise<void>) => void;
-      last = new Promise<void>(resolve => { release = resolve; });
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let onAbort: (() => void) | undefined;
-      const ended = new Promise<'ended'>(resolve => {
-        timer = setTimeout(() => resolve('ended'), waitMs);
-        onAbort = () => resolve('ended');
-        if (ctx.signal.aborted) onAbort();
-        else ctx.signal.addEventListener('abort', onAbort, { once: true });
-      });
-      try {
-        if (await Promise.race([previous, ended]) === 'ended') throw new LiveToolError(TIMED_OUT);
-        const revision = turn.nextRevision();
-        const candidateEvent: LiveWireEvent = { type: 'dashboard-candidate', turnId: turn.turnId, callId, title, board: board as JsonValue, revision };
-        if (encodeNdjson(candidateEvent).byteLength - 1 > DEFAULT_MAX_LINE_BYTES) {
-          throw new LiveToolError('dashboard is too large to send');
-        }
-        const verdict = await new Promise<DashboardVerdict | undefined>(resolve => {
-          settings.verdicts.set(id, { resolve, owner: ctx.owner });
-          void ended.then(() => resolve(undefined));
-          turn.emit(candidateEvent);
-        });
-        if (!verdict) throw new LiveToolError(TIMED_OUT);
-        const outcome = verdictOutcome(verdict);
-        if (outcome.isError) throw new LiveToolError(outcome.text);
-        if (verdict.ok) turn.accept({ title, view: verdict.view ?? null }, revision);
-        return outcome.text;
-      } finally {
-        settings.verdicts.delete(id);
-        clearTimeout(timer);
-        if (onAbort) ctx.signal.removeEventListener('abort', onAbort);
-        // One that gave up in the queue leaves the boards before it to finish.
-        release(previous);
+      const decision = await runDashboardCheck(
+        settings.options.checkDashboard,
+        { title, board: board as JsonValue, source: { kind: 'render-tool' }, ctx },
+        ctx.signal,
+      );
+      if (decision.status === 'reject') throw new LiveToolError(decision.repair);
+      if (decision.status === 'abort') throw new DashboardAbortError(decision.code);
+      const submitted = await submitCandidate(callId, title, board as JsonValue, ctx.owner, maxWaitMs, ctx.signal);
+      if (submitted.status !== 'verdict') {
+        if (submitted.status === 'too-large') throw new LiveToolError('dashboard is too large to send');
+        if (submitted.status === 'duplicate') throw new LiveToolError('a dashboard verdict is already pending for this call');
+        throw new LiveToolError(TIMED_OUT);
       }
+      const outcome = verdictOutcome(submitted.verdict);
+      if (outcome.isError) throw new LiveToolError(outcome.text);
+      return outcome.text;
     },
   });
+
+  const onToolDashboard: HostToolDashboardHandler = async ({ callId, tool: toolName, dashboard, ctx }) => {
+    const envelope = parseDashboardEnvelope(dashboard.title, dashboard.board);
+    if (!envelope) return { accepted: false };
+    const decision = await runDashboardCheck(
+      settings.options.checkDashboard,
+      { title: envelope.title, board: envelope.board, source: { kind: 'host-tool', tool: toolName }, ctx },
+      ctx.signal,
+    );
+    if (decision.status === 'abort') throw new DashboardAbortError(decision.code);
+    if (decision.status === 'reject') {
+      invokeSafe(() => settings.options.onToolError?.call(settings.options, new Error(decision.repair), toolName));
+      return { accepted: false };
+    }
+    const waitMs = typeof dashboard.verdictTimeoutMs === 'number' && Number.isFinite(dashboard.verdictTimeoutMs) && dashboard.verdictTimeoutMs >= 1
+      ? Math.min(Math.floor(dashboard.verdictTimeoutMs), maxWaitMs)
+      : maxWaitMs;
+    const submitted = await submitCandidate(callId, envelope.title, envelope.board, ctx.owner, waitMs, ctx.signal);
+    if (submitted.status !== 'verdict' || !submitted.verdict.ok) return { accepted: false };
+    return { accepted: true, revision: submitted.revision, title: envelope.title };
+  };
+
+  return { tool, onToolDashboard };
 }
 
 function entries<T>(value: unknown, pick: (entry: Record<string, unknown>) => T | undefined): T[] | undefined | null {

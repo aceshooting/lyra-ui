@@ -144,7 +144,28 @@ Unknown tools and unparseable tool input become short error results the model ca
 - `defineTool({ name, description, inputSchema, validate?, run })` checks the name
   (`^[A-Za-z0-9_-]{1,64}$`) and the schema, then returns the tool. `inputSchema` is lyra-gen's
   bounded JSON-schema subset; with a `validate(input)` hook it may be any object schema, sent to the
-  provider as is, and `validate` owns input checking.
+  provider as is, and `validate` owns input checking. `run` returns a JSON value, string, or a
+  branded `LiveToolOutput` created by `toolOutput()`.
+- `toolOutput({ output, result?, summary?, dashboard?, drawable? })` and `isToolOutput(value)`
+  (exported from the root entry, `tools.js`, and `server.js`) wrap structured tool results using a
+  private symbol brand so plain JSON objects containing `output`/`result`/`summary` keys never
+  collide:
+  - `output`: payload sent to the model in `tool-result` (subject to `maxToolOutputBytes`) and
+    returned as `{"output": ...}` on direct `POST {base}/tools`.
+  - `result`: optional browser-facing payload emitted on closing `tool` events (`state: 'done'`) up
+    to **384 KiB** (never sent to the model, never emitted on error, never stored in history
+    records, never substituted on direct `POST {base}/tools`). In `browserTransport`, explicit
+    `result` overrides the 64 KiB implicit plain-tool fallback.
+  - `summary`: optional short success summary emitted on `state: 'done'` (truncated to 200 UTF-16
+    code units; omitted when absent or empty).
+  - `dashboard`: optional `LiveToolDashboard` (`{ title, board, modelNote?, verdictTimeoutMs? }`)
+    validated and emitted during `/chat` (and `browserTransport`) strictly before the tool's closing
+    `tool` event using the tool's own `callId`, sharing the turn's monotonic revision gate with
+    `render_dashboard`. Acceptance appends a model note (with optional `modelNote`) when the noted
+    output fits within `maxToolOutputBytes`, and omits the note without failing the tool if
+    appending it would exceed that limit. Envelope, validation, rejection, and timeout failures
+    soft-fail without failing the data tool. Ignored on direct `POST {base}/tools`.
+  - `drawable`: optional boolean hint indicating chart-worthy data.
 - `runTool(tool, input, { signal, conversation, owner?, requestContext?, locale?, extensions?, direct? }, timeoutMs, onError?)` validates, runs under
   a timeout (default 15000, at most 60000) and never rejects: every failure is an `isError` result.
 - `LiveToolError`: throw it when the message is written for the model (for example a repair list);
@@ -184,14 +205,15 @@ Options: `allow`, `deny`, `prefix`, `requiresApproval`, `maxTools`, `maxOutputBy
 
 From `@aceshooting/lyra-live`:
 
-- `renderDashboardTool(catalog, { surfaceId, onDashboard, nextRevision, renderWith? })`: the
+- `renderDashboardTool(catalog, { surfaceId, onDashboard, nextRevision, renderWith?, checkDashboard? })`: the
   `render_dashboard` tool, input `{ title, board }`, answered with lyra-gen's
   `describeDashboardInputOutcome()`. A rejected board returns lyra-gen's repair message; isolated
   defects and blocking layout warnings come back as non-error results asking for one more render.
   `nextRevision()` returns the revision the next shown board gets and is also called for boards that
   are not shown, so advance the counter in `onDashboard`, which only a shown board calls.
   `renderWith: { isolated?, warnings? }` also shows such a board (with lyra-gen isolation markers, or
-  as laid out) and passes it to `onDashboard` with `provisional: true`.
+  as laid out) and passes it to `onDashboard` with `provisional: true`. Optional `checkDashboard`
+  runs before validation/emission (see `LiveDashboardChecker` below).
 - `readElementDocsTool(catalog)`: the `read_element_docs` tool, input `{ element, query? }`
   (`element: 'overview'` lists the catalog roles).
 - `buildLiveSystemPrompt(catalog, { preamble? })`: lyra-gen's `buildDashboardAgentPrompt()` rules plus
@@ -251,6 +273,7 @@ ignored so runtime objects never fail requests or populate extensions. Required 
 | `onTurn(report)` | per-turn metrics (provider, model, usage, `ms`, `rounds`, `outcome`, `errorCode`, `costUsd`, `owner`, `refusalCategory`); never content or keys; synchronous throws and rejected promises are ignored |
 | `onToolError(error, tool)` | the original error of a tool that failed without a `LiveToolError`, for your logs; the model and the page only get `tool failed`; synchronous throws and rejected promises are ignored |
 | `dashboardValidation` | `'server'` (default) or `'client'` |
+| `checkDashboard(ctx, signal)` | optional host check invoked before validating or emitting any candidate board (both `render_dashboard` and host-tool emitted dashboards) in server validation, client validation, and `browserTransport`. Receives `{ title, board, source, owner?, locale?, requestContext?, extensions?, conversation }` (`board` and `requestContext` cloned). Returns `{ ok: true }`, `{ ok: false, repair }`, or `{ ok: false, abort: true, code? }` (terminal `error` event). For `render_dashboard`, `{ ok: false, repair }` returns the repair text to the model as a guided error result; for a host-tool automatic board (`source.kind === 'host-tool'`), rejection is silent for the model — it soft-fails the automatic board and reports the rejection to `onToolError` without failing the data tool or sending `repair` to the model. Fails closed as terminal `'failed'` on throw, timeout (10 s), or malformed return |
 | `reasoning` | `'off'` (default), `'titles'` or `'summary'`: streams the model's reasoning as `reasoning` events, at most 32,768 characters per turn; [what each provider offers](../README.md#show-the-models-reasoning) and where its text is kept |
 | `renderWith` | server validation: `{ isolated?, warnings? }` shows boards with isolated components or layout advice as `provisional` while asking the model for a fix |
 | `transcripts` | a `LiveTranscriptStore` (`load(id, scope?)`, `save(id, transcript, scope?)`); makes the handler stateful. A new conversation is saved empty before its first turn, so a turn that fails or is stopped can be sent again |
@@ -325,9 +348,21 @@ In the Rust server crate (`packages/lyra-live/server-rust/`):
   captures Axum `parts.extensions` on `LiveServer::handle()` and layers `AuthVerdict::AllowWith` on
   top without mutating middleware extensions. Both `RequestInfo` and `ToolContext` expose
   `extensions` and `.extension::<T>()`.
-- `ToolContext` exposes `request_context: Option<Arc<Json>>`, canonical `locale: Option<String>`,
-  `extensions: RequestExtensions`, and `direct: bool` (`true` on `POST {base}/tools`, `false` during
-  `/chat`).
+- `Tool::run(&self, input: Json, ctx: ToolContext) -> BoxFuture<'_, Result<ToolOutput, ToolError>>`
+  returns `ToolOutput` (`ToolOutput::new(Json)`, `ToolOutput::text(...)`, `From<Json|String|&str>`,
+  `.with_result(Json)`, `.with_summary(...)`, `.with_dashboard(ToolDashboard)`, `.with_drawable(bool)`).
+  `ToolDashboard::new(title, board)` supports `.with_model_note(...)` and `.with_verdict_timeout(...)`.
+  When an automatic host-tool board is accepted, the acceptance note is appended to the tool's model
+  output only if the noted output fits within `max_tool_output_bytes`, and is omitted without
+  failing the tool otherwise.
+- `Host::check_dashboard(&self, ctx: &DashboardCheckContext<'_>) -> DashboardCheck` checks every
+  candidate board (`DashboardSource::RenderTool` or `DashboardSource::HostTool(&str)`) before
+  client emission, returning `DashboardCheck::Accept`, `DashboardCheck::Reject(String)`, or
+  `DashboardCheck::Abort(ErrorCode)`. For `DashboardSource::RenderTool`, `Reject(msg)` returns the
+  repair text to the model as a guided error result; for `DashboardSource::HostTool`, rejection is
+  silent for the model — it soft-fails the automatic board and reports the message to
+  `Host::on_tool_error` without failing the data tool or sending the repair text to the model.
+  Default: `DashboardCheck::Accept`.
 
 ## transports.js
 
@@ -350,14 +385,17 @@ with the first turn that needs it.
   the buttons appear when it also has `back()` (and `restart()` for Start over). `step` may return
   `view: null` for an empty step (choices over an empty canvas); choosing it, Back and Start over then empty
   the canvas and focus the first choice, and the next step must return a full view, not a patch.
-- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, openai?, tools?, system?, history?, limits?, reasoning?, price?, onToolError?, surfaceId?, fetch? })`
+- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, openai?, tools?, system?, history?, limits?, reasoning?, price?, onToolError?, approveTool?, checkDashboard?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini` (`deepseek`
   and `kimi` are excluded because their APIs do not send browser CORS headers; use them in server mode
   or behind a proxy). A hosted
   provider without a stored key fails with `provider-auth`. A provider that refuses to list its
   models, or takes longer than 10 seconds, gets that code as `modelsError` in the config. A `context`
   over 2 KiB fails the turn with `context-too-large` before anything is sent. The finished event of a
-  tool that succeeded carries its `result`, up to 64 KiB of JSON; a tool that throws anything but a
+  plain non-built-in tool that succeeded carries its `result` up to 64 KiB of JSON; an explicit
+  `toolOutput({ result })` overrides that fallback (capped at 384 KiB). Host tools may also attach a
+  `dashboard` via `toolOutput({ dashboard })`, checked by `checkDashboard` and sharing the turn's
+  revision gate with `render_dashboard`. A tool that throws anything but a
   `LiveToolError` only reports `tool failed`, and `onToolError(error, tool)` receives the original. A
   store that fails after `done`, or takes longer than 30 seconds, yields a trailing `status` event
   `history-failed` (`history-conflict` for a `LiveHistoryConflictError`). `reasoning` is the option of

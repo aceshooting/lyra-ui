@@ -1,0 +1,17 @@
+---
+"@aceshooting/lyra-live": minor
+---
+
+`lyra-live` now supports structured tool outputs (`output`, browser `result`, `summary`, candidate `dashboard`, `drawable`), tool-emitted candidate dashboards, and host-side `checkDashboard` / `Host::check_dashboard` validation hooks across both TypeScript and Rust servers:
+
+- **Structured tool output (`tool.result` & `tool.summary`):**
+  - TypeScript exports symbol-branded `toolOutput()` and `isToolOutput()` (`LiveToolOutput`, `LiveToolOutputInit`, `LiveToolDashboard`) from `@aceshooting/lyra-live`, `@aceshooting/lyra-live/tools.js`, and `@aceshooting/lyra-live/server.js`, widening `LiveTool.run` to `Promise<JsonValue | string | LiveToolOutput>` without colliding with plain JSON objects.
+  - Closing `tool` events (`state: "done"`) emit explicit `result` up to 384 KiB (never on errors, never in `HistoryRecord.toolCalls`) and optional `summary` truncated to 200 UTF-16 code units. Oversized closing `tool` lines (> 512 KiB) drop `result` first and then `input` so closing events are never silently dropped. Direct `POST {base}/tools` always returns `{ output }`. In `browserTransport`, explicit `toolOutput({ result })` overrides the 64 KiB implicit plain-tool fallback.
+- **Tool-emitted candidate dashboards:**
+  - Host tools may attach `ToolDashboard` / `LiveToolDashboard` (`title`, `board`, `modelNote?`, `verdictTimeoutMs?`) during `/chat` (and `browserTransport`). Candidates run through envelope parsing, `checkDashboard`, and the turn's shared monotonic revision gate with `render_dashboard`, emitting `dashboard` / `dashboard-candidate` strictly before the host tool's closing `tool` event under its own `callId`. Acceptance appends a model note when the noted output fits within `maxToolOutputBytes` (omitting the note without failing the tool otherwise); envelope, check rejection, client rejection, or verdict timeout soft-fail without failing the data tool.
+  - `serverTransport` only auto-settles an open `dashboard-candidate` from a `tool { state: "done" }` event when `name === "render_dashboard"`, letting `POST /dashboard-result` (`204` vs `404`) settle soft-failable host-tool candidates accurately.
+- **Host dashboard validator hook (`checkDashboard` / `Host::check_dashboard`):**
+  - TypeScript adds optional `checkDashboard` (`LiveDashboardChecker`, `LiveDashboardCheckContext`, `LiveDashboardCheckResult`, `LiveDashboardSource`) to `LiveHandlerOptions`, `DashboardToolOptions`, and `BrowserTransportOptions`, working identically in server validation, client validation, and `browserTransport`, and failing closed as terminal `'failed'` on throws, timeouts, or malformed results. Rejecting a `render_dashboard` candidate returns the repair text to the model; rejecting a host-tool automatic board is silent for the model (soft-fails the board and reports to `onToolError` without failing the data tool).
+- **Rust server crate (`packages/lyra-live/server-rust/`):**
+  - **Breaking for crate callers:** `Tool::run` now returns `BoxFuture<'a, Result<ToolOutput, ToolError>>` directly (instead of `Result<Json, ToolError>`). Added `ToolOutput` (`new`, `text`, `From<Json|String|&str>`, `.with_result`, `.with_summary`, `.with_dashboard`, `.with_drawable`) and `ToolDashboard` (`new`, `.with_model_note`, `.with_verdict_timeout`).
+  - Added `DashboardSource`, `DashboardCheckContext`, `DashboardCheck` (`Accept`, `Reject(String)`, `Abort(ErrorCode)`), and defaulted `Host::check_dashboard`.

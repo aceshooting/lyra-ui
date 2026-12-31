@@ -6,9 +6,10 @@
  * in-page and the server handler runs the same function per request.
  */
 import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
+import { formatAutoDashboardNote, type HostToolDashboardHandler } from './dashboard-tools.js';
 import type { LiveOwner } from './history.js';
 import type { LiveRequestExtensions } from './request-extensions.js';
-import { admitForApproval, fitToolOutput, runAdmittedTool, runTool, toolRequiresApproval, type LiveTool, type LiveToolContext, type LiveToolResult } from './tools.js';
+import { admitForApproval, DashboardAbortError, fitToolOutput, runAdmittedTool, runToolOutcome, toolRequiresApproval, type LiveTool, type LiveToolContext, type LiveToolResult } from './tools.js';
 import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveReasoning, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
 import { canonicalLocale, cutText, utf8Bytes } from './utf8.js';
@@ -68,8 +69,10 @@ export interface AgentTurnOptions {
   approveTool?: LiveToolApprovalHandler;
   /** Receives what a tool threw when the model and the browser only see `tool failed`, with the tool's name; errors it throws are ignored. */
   onToolError?(error: unknown, tool: string): void;
-  /** @internal What a call that succeeded returned, right before its `done` event. */
+  /** @internal What a call that succeeded returned without an explicit `result`, right before its `done` event. */
   onToolOutput?(callId: string, output: unknown): void;
+  /** @internal Handles a candidate dashboard emitted directly by a host tool before its closing `tool` event. */
+  onToolDashboard?: HostToolDashboardHandler;
   /** Who counted the usage; defaults to `'provider'`. */
   usageSource?: LiveUsageSource;
   /** Host price function; a finite, non-negative result becomes `done.costUsd`. The package ships no price table. */
@@ -101,6 +104,8 @@ const LIMITS: { [K in keyof LiveLimits]-?: { fallback: number; cap: number; min:
 const MAX_CONTEXT_BYTES = 2048;
 const MAX_SUMMARY_LENGTH = 200;
 const MAX_NAME_ECHO = 64;
+/** Maximum serialized UTF-8 byte length of an explicit `tool.result` wire payload (384 KiB). */
+const MAX_WIRE_TOOL_RESULT_BYTES = 393_216;
 /** Reasoning passed on per turn, in characters. */
 const MAX_REASONING = 32_768;
 
@@ -237,24 +242,51 @@ function serverToolUses(usage: LiveUsage): number {
 
 const rejected = (output: string): LiveToolResult => ({ output, isError: true });
 
+function wireResultField(result: LiveToolResult): { result?: JsonValue } {
+  if (result.isError || !Object.hasOwn(result, 'result') || result.result === undefined) return {};
+  try {
+    const serialized = JSON.stringify(result.result);
+    if (serialized === undefined || utf8Bytes(serialized) > MAX_WIRE_TOOL_RESULT_BYTES) return {};
+    return { result: JSON.parse(serialized) as JsonValue };
+  } catch {
+    return {};
+  }
+}
+
 /** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
 async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>, locale: string | undefined): Promise<LiveMessage> {
   const byName = new Map<string, LiveTool>();
   for (const t of o.tools) if (!byName.has(t.name)) byName.set(t.name, t);
-  // A listener can end the turn while siblings are running or waiting for approval.
-  const failed = calls.length > 1 ? new AbortController() : undefined;
-  const signal = failed ? AbortSignal.any([o.signal, failed.signal]) : o.signal;
+  // A listener or `checkDashboard` abort can end the turn while siblings are running or waiting for approval.
+  const failed = new AbortController();
+  const signal = AbortSignal.any([o.signal, failed.signal]);
+  let turnAbortCode: LiveErrorCode | undefined;
+  const abortTurn = (code: LiveErrorCode): void => {
+    turnAbortCode ??= code;
+    failed.abort();
+  };
   const notify = (event: LiveWireEvent, result?: LiveToolResult): void => {
     try {
-      if (result && !result.isError && event.type === 'tool') o.onToolOutput?.(event.id, result.output);
+      if (result && !result.isError && event.type === 'tool' && !Object.hasOwn(result, 'result')) {
+        o.onToolOutput?.(event.id, result.output);
+      }
       emit(o, event);
     } catch (error) {
-      failed?.abort();
+      failed.abort();
       throw error;
     }
   };
+  const makeContext = (): LiveToolContext => ({
+    signal,
+    conversation,
+    direct: false,
+    ...(o.owner === undefined ? {} : { owner: o.owner }),
+    ...(o.requestContext === undefined ? {} : { requestContext: structuredClone(o.requestContext) }),
+    ...(locale === undefined ? {} : { locale }),
+    ...(o.extensions === undefined ? {} : { extensions: o.extensions }),
+  });
   const outcomes = await Promise.all(calls.map(async (call, index): Promise<LiveToolResult> => {
-    if (failed?.signal.aborted) return rejected('tool aborted');
+    if (failed.signal.aborted) return rejected('tool aborted');
     const started = Date.now();
     const tool = byName.get(call.name);
     // The running event precedes validation. Its listener must not edit a pending call.
@@ -300,31 +332,63 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
         }
         if (!result) {
           notify({ type: 'status', tool: call.name });
-          const context: LiveToolContext = {
-            signal,
-            conversation,
-            direct: false,
-            ...(o.owner === undefined ? {} : { owner: o.owner }),
-            ...(o.requestContext === undefined ? {} : { requestContext: structuredClone(o.requestContext) }),
-            ...(locale === undefined ? {} : { locale }),
-            ...(o.extensions === undefined ? {} : { extensions: o.extensions }),
-          };
-          const ran = checked
-            ? (await runAdmittedTool(tool, checked.value, context, limits.toolTimeoutMs, onError)).result
-            : await runTool(tool, call.input, context, limits.toolTimeoutMs, onError);
-          result = fitToolOutput(ran, limits.maxToolOutputBytes, onError);
+          const context = makeContext();
+          const ranOutcome = checked
+            ? await runAdmittedTool(tool, checked.value, context, limits.toolTimeoutMs, onError)
+            : await runToolOutcome(tool, call.input, context, limits.toolTimeoutMs, onError);
+          if (ranOutcome.abortCode !== undefined) {
+            abortTurn(ranOutcome.abortCode);
+            return rejected('tool aborted');
+          }
+          result = fitToolOutput(ranOutcome.result, limits.maxToolOutputBytes, onError);
+          if (!result.isError && result.dashboard && o.onToolDashboard && !signal.aborted) {
+            try {
+              const outcome = await o.onToolDashboard({
+                callId: call.id,
+                tool: call.name,
+                dashboard: result.dashboard,
+                ctx: makeContext(),
+              });
+              if (signal.aborted) return rejected('tool aborted');
+              if (outcome.accepted) {
+                const base = typeof result.output === 'string' ? result.output : JSON.stringify(result.output);
+                const noted = `${base}${formatAutoDashboardNote(outcome.revision, outcome.title, result.dashboard.modelNote)}`;
+                if (utf8Bytes(JSON.stringify(noted)) <= limits.maxToolOutputBytes) {
+                  result = { ...result, output: noted };
+                }
+              }
+            } catch (error) {
+              if (error instanceof DashboardAbortError) {
+                abortTurn(error.code);
+                return rejected('tool aborted');
+              }
+              throw error;
+            }
+          }
         }
       }
     }
-    if (failed?.signal.aborted) return rejected('tool aborted');
-    const summary = result.isError && typeof result.output === 'string' ? { summary: cutText(result.output, MAX_SUMMARY_LENGTH) } : {};
-    notify({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started }, result);
+    if (failed.signal.aborted) return rejected('tool aborted');
+    const summaryText = result.isError
+      ? cutText(String(result.output), MAX_SUMMARY_LENGTH)
+      : (result.summary ? cutText(result.summary, MAX_SUMMARY_LENGTH) : undefined);
+    notify({
+      type: 'tool',
+      id: call.id,
+      name: call.name,
+      state: result.isError ? 'error' : 'done',
+      input: call.input,
+      ...(summaryText === undefined ? {} : { summary: summaryText }),
+      ...wireResultField(result),
+      ms: Date.now() - started,
+    }, result);
     return result;
   }));
+  if (turnAbortCode !== undefined && !o.signal.aborted) throw new TurnError(turnAbortCode);
   return {
     role: 'tool',
     parts: calls.map((call, i) => {
-      const { output, isError } = outcomes[i] ?? rejected('tool failed');
+      const { output, isError } = outcomes[i]!;
       return { type: 'tool-result', id: call.id, name: call.name, output: output as JsonValue | string, ...(isError ? { isError: true } : {}) };
     }),
   };

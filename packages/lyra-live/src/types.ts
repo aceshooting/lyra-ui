@@ -69,6 +69,33 @@ export type LiveErrorCode =
   | 'conflict'
   | 'failed';
 
+/** All built-in {@link LiveErrorCode} values. */
+export const LIVE_ERROR_CODES: ReadonlySet<string> = new Set<LiveErrorCode>([
+  'aborted',
+  'provider-auth',
+  'provider-rate-limit',
+  'provider-rejected',
+  'provider-unavailable',
+  'provider-stream',
+  'too-many-rounds',
+  'too-long',
+  'context-full',
+  'refusal',
+  'tool-failed',
+  'unauthorized',
+  'forbidden',
+  'rate-limited',
+  'request',
+  'too-large',
+  'timeout',
+  'network',
+  'conversation-full',
+  'search-limit',
+  'context-too-large',
+  'conflict',
+  'failed',
+]);
+
 /** Who counted the usage reported by a `done` event. */
 export type LiveUsageSource = 'provider' | 'browser';
 

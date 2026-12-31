@@ -5,7 +5,7 @@
  * history appends and events never carry it. The provider connectors load on first use.
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
-import { buildLiveSystemPrompt, readElementDocsTool, renderDashboardTool } from './dashboard-tools.js';
+import { buildLiveSystemPrompt, createServerDashboardPipeline, readElementDocsTool, type LiveDashboardChecker } from './dashboard-tools.js';
 import type { LiveConnector, LiveModelInfo } from './connector.js';
 import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, type HistoryRecord } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
@@ -48,6 +48,8 @@ export interface BrowserTransportOptions {
   onToolError?(error: unknown, tool: string): void;
   /** Approves or denies host tool calls flagged with `requiresApproval`. */
   approveTool?: LiveToolApprovalHandler;
+  /** Optional host check invoked before validating or emitting any candidate board. Fail-closed on throw, timeout or malformed return. */
+  checkDashboard?: LiveDashboardChecker;
   /** Surface id of generated views; default `'lyra-live'`. */
   surfaceId?: string;
   /** Fetch used by the provider connectors only. */
@@ -263,14 +265,22 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
       let reply = '';
       /** What each host tool returned, by call, from its end to its last event. */
       const results = new Map<string, string>();
-      const own: LiveTool[] = [
-        renderDashboardTool(catalog, { surfaceId, nextRevision: () => revision + 1, onDashboard: d => { revision += 1; boards.push(d); queue.push({ type: 'dashboard', title: d.title, view: d.view }); } }),
-        readElementDocsTool(catalog),
-      ];
+      const dashboardPipeline = createServerDashboardPipeline(catalog, {
+        surfaceId,
+        nextRevision: () => revision + 1,
+        ...(o.checkDashboard ? { checkDashboard: o.checkDashboard } : {}),
+        ...(o.onToolError ? { onToolError: o.onToolError.bind(o) } : {}),
+        onDashboard: d => {
+          revision += 1;
+          boards.push(d);
+          queue.push({ type: 'dashboard', title: d.title, view: d.view });
+        },
+      });
+      const own: LiveTool[] = [dashboardPipeline.tool, readElementDocsTool(catalog)];
       const ownNames = new Set(own.map(tool => tool.name));
       const complete = (event: ToolEvent): ToolEvent => {
         const result = results.get(event.id);
-        // A built-in tool reports none.
+        // A built-in tool reports none; an explicit `toolOutput({ result })` already arrived on `event`.
         if (result === undefined || ownNames.has(event.name)) return event;
         results.delete(event.id);
         // A copy: the page may change what it is shown, while the model still reads the original.
@@ -298,6 +308,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         ...(o.price ? { price: o.price } : {}),
         ...(o.onToolError ? { onToolError: o.onToolError.bind(o) } : {}),
         ...(o.approveTool ? { approveTool: o.approveTool } : {}),
+        onToolDashboard: dashboardPipeline.onToolDashboard,
         onToolOutput: (callId, output) => {
           const text = resultText(output);
           if (text !== undefined) results.set(callId, text);

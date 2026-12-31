@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::chat::WireEmitter;
 use crate::connector::{Connector, ModelRequest, ProviderError, StopReason, StreamEvent};
+use crate::dashboard::{HostDashboardOutcome, TurnDashboards};
 use crate::host::RequestExtensions;
 use crate::locale;
 use crate::settings::Limits;
@@ -22,6 +23,8 @@ use crate::types::{
 const MAX_CONTEXT_BYTES: usize = 2048;
 const MAX_SUMMARY_CHARS: usize = 200;
 const MAX_NAME_ECHO: usize = 64;
+/// Maximum serialized UTF-8 byte length of a `tool.result` wire payload (384 KiB).
+const MAX_WIRE_TOOL_RESULT_BYTES: usize = 393_216;
 /// Reasoning passed on per turn, in UTF-16 code units.
 const MAX_REASONING: usize = 32_768;
 
@@ -52,6 +55,7 @@ pub(crate) struct TurnInput<'a> {
 pub(crate) struct TurnRequestContext<'a> {
     pub request_context: Option<Arc<Json>>,
     pub extensions: &'a RequestExtensions,
+    pub dashboards: Option<Arc<TurnDashboards>>,
 }
 
 /// The outcome of one turn. On failure `history` is the input history and `error` is set; `usage`
@@ -257,7 +261,34 @@ fn rejected(output: &str) -> ToolResult {
     ToolResult {
         output: Json::String(output.to_owned()),
         is_error: true,
+        result: None,
+        summary: None,
+        dashboard: None,
+        drawable: None,
     }
+}
+
+fn append_dashboard_note(
+    output: &Json,
+    revision: u64,
+    title: &str,
+    model_note: Option<&str>,
+) -> Json {
+    let base_owned;
+    let base = match output {
+        Json::String(text) => text.as_str(),
+        other => {
+            base_owned = other.to_string();
+            base_owned.as_str()
+        }
+    };
+    let extra = model_note
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map_or_else(String::new, |note| format!(" {note}"));
+    Json::String(format!(
+        "{base}\n\n[Dashboard revision {revision} ({title}) was rendered automatically from these results.{extra} Do not redraw the same summary; call render_dashboard only if the user asked for a different view.]"
+    ))
 }
 
 /// Runs one round's tool calls in parallel, emitting `status` and `tool` events around each.
@@ -267,12 +298,18 @@ async fn run_calls(
     calls: &[(String, String, Json)],
     conversation: Arc<Vec<Message>>,
     canonical_locale: Option<&str>,
-) -> Message {
+) -> Result<Message, ErrorCode> {
+    let round_cancel = turn_ctx
+        .dashboards
+        .as_deref()
+        .map_or_else(|| input.cancel.child_token(), TurnDashboards::cancel_token);
     let runs = calls.iter().enumerate().map(|(index, (id, name, call))| {
         let conversation = Arc::clone(&conversation);
         let request_context = turn_ctx.request_context.clone();
         let locale = canonical_locale.map(str::to_owned);
         let extensions = turn_ctx.extensions.clone();
+        let dashboards = turn_ctx.dashboards.clone();
+        let round_cancel = round_cancel.clone();
         async move {
             let started = Instant::now();
             (input.emit)(WireEvent::Tool {
@@ -282,10 +319,11 @@ async fn run_calls(
                 input: Some(call.clone()),
                 summary: None,
                 ms: None,
+                result: None,
             })
             .await;
             let tool = input.tools.iter().find(|tool| tool.name() == name);
-            let result = if index >= input.limits.max_tool_calls_per_round {
+            let mut result = if index >= input.limits.max_tool_calls_per_round {
                 rejected("too many tool calls")
             } else if let Some(tool) = tool {
                 // Connectors pass a tool input whose JSON did not parse through as the raw string.
@@ -295,7 +333,7 @@ async fn run_calls(
                     (input.emit)(WireEvent::Status { tool: name.clone() }).await;
                     let ctx = ToolContext {
                         call_id: id.clone(),
-                        cancel: input.cancel.clone(),
+                        cancel: round_cancel.clone(),
                         owner: input.owner.map(str::to_owned),
                         conversation,
                         request_context,
@@ -303,18 +341,74 @@ async fn run_calls(
                         extensions,
                         direct: false,
                     };
+                    let dash_ctx = ctx.clone();
                     let on_failed = |error: &str| (input.on_tool_error)(name, error);
                     let timeout = input.limits.tool_timeout;
-                    let result =
-                        run_tool(tool.as_ref(), call.clone(), ctx, timeout, &on_failed).await;
-                    fit_output(result, input.limits.max_tool_output_bytes)
+                    let ran = run_tool(tool.as_ref(), call.clone(), ctx, timeout, &on_failed).await;
+                    let mut fitted = fit_output(ran, input.limits.max_tool_output_bytes);
+                    if !fitted.is_error
+                        && let Some(dash) = fitted.dashboard.take()
+                        && let Some(dashboards) = &dashboards
+                    {
+                        let model_note = dash.model_note.clone();
+                        match dashboards
+                            .submit_host_tool_dashboard(name, dash, &dash_ctx, input.on_tool_error)
+                            .await
+                        {
+                            HostDashboardOutcome::Accepted { revision, title } => {
+                                let noted = append_dashboard_note(
+                                    &fitted.output,
+                                    revision,
+                                    &title,
+                                    model_note.as_deref(),
+                                );
+                                if noted.to_string().len() <= input.limits.max_tool_output_bytes {
+                                    fitted.output = noted;
+                                }
+                            }
+                            HostDashboardOutcome::SoftFailed => {}
+                            HostDashboardOutcome::Abort(_) | HostDashboardOutcome::Cancelled => {
+                                return Part::ToolResult {
+                                    id: id.clone(),
+                                    name: name.clone(),
+                                    output: Json::String("tool aborted".to_owned()),
+                                    is_error: true,
+                                };
+                            }
+                        }
+                    }
+                    fitted
                 }
             } else {
                 rejected(&format!("unknown tool: {}", truncate(name, MAX_NAME_ECHO)))
             };
-            let summary = match (&result.output, result.is_error) {
-                (Json::String(text), true) => Some(truncate(text, MAX_SUMMARY_CHARS)),
-                _ => None,
+            if dashboards.as_ref().and_then(|d| d.abort_code()).is_some() {
+                return Part::ToolResult {
+                    id: id.clone(),
+                    name: name.clone(),
+                    output: Json::String("tool aborted".to_owned()),
+                    is_error: true,
+                };
+            }
+            let summary = if result.is_error {
+                match &result.output {
+                    Json::String(text) => Some(truncate_utf16(text, MAX_SUMMARY_CHARS)),
+                    _ => None,
+                }
+            } else {
+                result
+                    .summary
+                    .as_deref()
+                    .map(|text| truncate_utf16(text, MAX_SUMMARY_CHARS))
+                    .filter(|text| !text.is_empty())
+            };
+            let wire_result = if result.is_error {
+                None
+            } else {
+                result
+                    .result
+                    .take()
+                    .filter(|value| value.to_string().len() <= MAX_WIRE_TOOL_RESULT_BYTES)
             };
             (input.emit)(WireEvent::Tool {
                 id: id.clone(),
@@ -327,6 +421,7 @@ async fn run_calls(
                 input: Some(call.clone()),
                 summary,
                 ms: Some(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)),
+                result: wire_result,
             })
             .await;
             Part::ToolResult {
@@ -337,10 +432,19 @@ async fn run_calls(
             }
         }
     });
-    Message {
-        role: Role::Tool,
-        parts: futures::future::join_all(runs).await,
+    let parts = futures::future::join_all(runs).await;
+    if let Some(code) = turn_ctx
+        .dashboards
+        .as_ref()
+        .and_then(|dashboards| dashboards.abort_code())
+        && !input.cancel.is_cancelled()
+    {
+        return Err(code);
     }
+    Ok(Message {
+        role: Role::Tool,
+        parts,
+    })
 }
 
 /// Why a finished model call ends the turn, if it does: a refusal, a full context, and a cut or odd
@@ -441,7 +545,7 @@ async fn run(
                     conversation,
                     canonical_locale.as_deref(),
                 )
-                .await,
+                .await?,
             );
             if input.cancel.is_cancelled() {
                 return Err(ErrorCode::Aborted.into());
@@ -460,6 +564,7 @@ pub(crate) async fn run_turn(input: TurnInput<'_>) -> TurnResult {
         TurnRequestContext {
             request_context: None,
             extensions: &empty,
+            dashboards: None,
         },
     )
     .await

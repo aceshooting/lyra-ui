@@ -14,8 +14,8 @@ export type {
   LiveUsageSource,
   LiveWireEvent,
 } from './types.js';
-export { defineTool, LiveToolError, remoteTool, runTool } from './tools.js';
-export type { JsonObjectSchema, JsonSchema, LiveTool, LiveToolContext, LiveToolResult, LiveToolValidation, RemoteToolOptions } from './tools.js';
+export { defineTool, isToolOutput, LiveToolError, remoteTool, runTool, toolOutput } from './tools.js';
+export type { JsonObjectSchema, JsonSchema, LiveTool, LiveToolContext, LiveToolDashboard, LiveToolOutput, LiveToolOutputInit, LiveToolResult, LiveToolValidation, RemoteToolOptions } from './tools.js';
 export { createRequestExtensions, isRequestExtensions, LiveRequestExtensions } from './request-extensions.js';
 export type { LiveExtensionKey, LiveRequestExtensionsInput } from './request-extensions.js';
 export { mcpTools } from './mcp-tools.js';
@@ -27,7 +27,16 @@ export type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveRetryPolicy, L
 export { createAnthropicConnector } from './anthropic.js';
 export type { AnthropicConnectorOptions, AnthropicServerTool } from './anthropic.js';
 export { buildLiveSystemPrompt, readElementDocsTool, renderDashboardTool } from './dashboard-tools.js';
-export type { DashboardRenderWith, DashboardToolOptions, DashboardToolResult, LiveSystemPromptOptions } from './dashboard-tools.js';
+export type {
+  DashboardRenderWith,
+  DashboardToolOptions,
+  DashboardToolResult,
+  LiveDashboardCheckContext,
+  LiveDashboardChecker,
+  LiveDashboardCheckResult,
+  LiveDashboardSource,
+  LiveSystemPromptOptions,
+} from './dashboard-tools.js';
 export { createGeminiConnector } from './gemini.js';
 export type { GeminiConnectorOptions } from './gemini.js';
 export { createOpenAiCompatibleConnector } from './openai-compatible.js';

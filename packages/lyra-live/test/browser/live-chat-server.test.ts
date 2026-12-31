@@ -1,5 +1,5 @@
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { initialCatalog, liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
 import { composerOf, loadDeferredParts, sendAndWait, submit, waitFor } from './fake-transport.js';
@@ -32,7 +32,7 @@ function server(config: Record<string, unknown>, chat: (body: Record<string, unk
 const provider = { id: 'fixture', label: 'Fixture', models: [{ id: 'model-a', label: 'Model A' }], dataLeavesHost: true };
 
 async function mount(fetchFn: typeof fetch, extra: Partial<LyraLiveChatElement> = {}): Promise<LyraLiveChatElement> {
-  const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" endpoint=${BASE} .catalog=${initialCatalog} .fetch=${fetchFn}
+  const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" endpoint=${BASE} .catalog=${extra.catalog ?? initialCatalog} .fetch=${fetchFn}
     .requestContext=${extra.requestContext} .quickTools=${extra.quickTools ?? []} .toolLabel=${extra.toolLabel}></lr-live-chat>`);
   await elementUpdated(element);
   return element;
@@ -187,5 +187,94 @@ describe('lr-live-chat with a server', () => {
     document.querySelector<HTMLElement>('[data-lr-confirm-action="confirm"]')!.click();
     await waitUntil(() => deletes.length === 1 && element.shadowRoot?.querySelector('[data-delete="conv-server-01"]') === null, 'DELETE sent and row removed', { timeout: 3000 });
     expect(deletes).to.deep.equal([{ path: '/history/conv-server-01', header: '1' }]);
+  });
+
+  it('renders tabular tool.result and summary emitted on a server closing tool event', async () => {
+    const spy = server({ providers: [provider] }, () => ndjson([
+      { type: 'start', conversationId: 'conv-tool-res-1', turnId: 'turn-tool-res-1' },
+      { type: 'tool', id: 'c1', name: 'run_query', state: 'running', input: { q: 'cities' } },
+      { type: 'status', tool: 'run_query' },
+      {
+        type: 'tool',
+        id: 'c1',
+        name: 'run_query',
+        state: 'done',
+        input: { q: 'cities' },
+        summary: '2 rows',
+        result: { columns: ['city', 'score'], rows: [['Paris', 91], ['Lyon', 84]] },
+        ms: 12,
+      },
+      { type: 'text', text: 'Here are the cities.' },
+      done,
+    ]));
+    const element = await mount(spy, { toolLabel: name => (name === 'run_query' ? 'SQL Query' : undefined) });
+    await sendAndWait(element, 'Show cities');
+    await waitFor(element, '[part~="data"] caption');
+    expect(element.shadowRoot?.querySelector('[part~="data"] caption')?.textContent).to.equal('SQL Query');
+    expect(element.shadowRoot?.querySelector('[part~="data"]')?.textContent).to.include('Paris');
+  });
+
+  it('does not render a soft-failed host-tool candidate on 404 after tool done, and renders an accepted one on 204', async () => {
+    const board = {
+      id: 'board',
+      type: 'board',
+      children: [
+        { id: 'kpis', type: 'metric-row', children: [{ id: 's1', type: 'stat', props: { label: 'Total', value: 12 } }, { id: 's2', type: 'stat', props: { label: 'Delta', value: 3 } }] },
+        {
+          id: 'p1',
+          type: 'panel',
+          props: { label: 'Trend', span: 'full' },
+          children: [
+            { id: 'c1', type: 'series-chart', props: { label: 'Weekly', type: 'line', labels: ['Mon', 'Tue'], datasets: [{ label: 'Total', data: [9, 12] }] } },
+          ],
+        },
+      ],
+    };
+    const encoder = new TextEncoder();
+    let turnCount = 0;
+    const fetchFn = (async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+      const path = new URL(String(input), location.href).pathname.slice(BASE.length);
+      if (path === '/config') {
+        return Response.json({ protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'client', providers: [provider] });
+      }
+      if (path === '/dashboard-result') {
+        const body = JSON.parse(String(init.body)) as { callId: string };
+        if (body.callId === 'sim-timeout') {
+          await new Promise(resolve => setTimeout(resolve, 25));
+          return new Response(null, { status: 404 });
+        }
+        return new Response(null, { status: 204 });
+      }
+      if (path === '/chat') {
+        turnCount += 1;
+        const callId = turnCount === 1 ? 'sim-timeout' : 'sim-ok';
+        const title = turnCount === 1 ? 'Timed Out Board' : 'Accepted Host Board';
+        const stream = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(encoder.encode(
+              `${JSON.stringify({ type: 'start', conversationId: 'conv-auto-01', turnId: `turn-auto-000${turnCount}` })}\n` +
+              `${JSON.stringify({ type: 'tool', id: callId, name: 'simulate', state: 'running', input: {} })}\n` +
+              `${JSON.stringify({ type: 'dashboard-candidate', turnId: `turn-auto-000${turnCount}`, callId, title, board, revision: 1 })}\n` +
+              `${JSON.stringify({ type: 'tool', id: callId, name: 'simulate', state: 'done', input: {}, ms: 5 })}\n`,
+            ));
+            await new Promise(resolve => setTimeout(resolve, 80));
+            controller.enqueue(encoder.encode(
+              `${JSON.stringify({ type: 'text', text: turnCount === 1 ? 'Timed out.' : 'Rendered.' })}\n` +
+              `${JSON.stringify(done)}\n`,
+            ));
+            controller.close();
+          },
+        });
+        return new Response(stream, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+      }
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+
+    const element = await mount(fetchFn, { catalog: liveDashboardCatalog });
+    await sendAndWait(element, 'First run');
+    expect(element.shadowRoot?.querySelector('lr-gen-view')).to.equal(null);
+    await sendAndWait(element, 'Second run');
+    await waitFor(element, 'lr-gen-view');
+    expect(element.shadowRoot?.querySelector('[part~="canvas"]')?.textContent).to.include('Accepted Host Board');
   });
 });

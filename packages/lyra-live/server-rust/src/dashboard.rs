@@ -10,23 +10,56 @@ use std::time::Duration;
 
 use serde_json::{Map, json};
 use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
 
 use crate::chat::WireEmitter;
 use crate::connector::BoxFuture;
 use crate::history::{RecordDashboard, is_id, view_ok};
-use crate::tool::{Tool, ToolContext, ToolError};
-use crate::types::{Json, WireEvent};
+use crate::host::{DashboardCheck, DashboardCheckContext, DashboardSource};
+use crate::tool::{Tool, ToolContext, ToolDashboard, ToolError, ToolOutput, truncate};
+use crate::types::{ErrorCode, Json, WireEvent};
 
 const MAX_CALL_ID: usize = 200;
 const MAX_REPAIR: usize = 4000;
+const MAX_GUIDED_REPAIR: usize = 8000;
 const MAX_ENTRIES: usize = 16;
 const MAX_NODE_ID: usize = 200;
 const MAX_WARNING_CODE: usize = 64;
 const MAX_ENTRY_TEXT: usize = 1000;
 const TITLE_MAX_LENGTH: usize = 120;
 const TIMED_OUT: &str = "dashboard validation timed out";
+const DEFAULT_REJECT_MESSAGE: &str = "The dashboard did not pass validation.";
 const DOCS_TOOL: &str = "read_element_docs";
 const RENDER_TOOL: &str = "render_dashboard";
+
+/// Host check callback invoked before emitting any `dashboard-candidate`.
+pub(crate) type DashboardChecker =
+    Arc<dyn Fn(&DashboardCheckContext<'_>) -> DashboardCheck + Send + Sync>;
+
+/// Outcome of submitting a host-tool emitted candidate dashboard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum HostDashboardOutcome {
+    /// Accepted by the client at `revision` with trimmed `title`.
+    Accepted { revision: u64, title: String },
+    /// Soft-failed (invalid envelope, host reject, oversized, timeout or client rejection).
+    SoftFailed,
+    /// Host check requested terminal turn abort.
+    Abort(ErrorCode),
+    /// Turn was cancelled while waiting.
+    Cancelled,
+}
+
+enum CandidateOutcome {
+    Verdict {
+        verdict: Verdict,
+        revision: u64,
+        title: String,
+    },
+    TooLarge,
+    DuplicateCall,
+    TimedOut,
+    Cancelled,
+}
 
 /// A layout warning the element reported.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,13 +155,17 @@ fn outcome(verdict: &Verdict) -> (String, bool) {
     (text.split_whitespace().collect::<Vec<_>>().join(" "), false)
 }
 
-/// One turn's dashboard state, shared by its `render_dashboard` calls.
+/// One turn's dashboard state, shared by `render_dashboard` and host-tool candidate boards.
 pub(crate) struct TurnDashboards {
     pub turn_id: String,
     pub emit: WireEmitter,
     pub pending: Arc<PendingVerdicts>,
     pub wait: Duration,
-    /// Serializes concurrent `render_dashboard` calls within one turn so revisions increase
+    checker: DashboardChecker,
+    /// Child of the turn's cancel token; cancelled on turn cancel OR `DashboardCheck::Abort`.
+    cancel: CancellationToken,
+    abort: Mutex<Option<ErrorCode>>,
+    /// Serializes concurrent dashboard submissions within one turn so revisions increase
     /// strictly monotonically.
     gate: tokio::sync::Mutex<()>,
     revision: Mutex<u64>,
@@ -143,6 +180,27 @@ impl std::fmt::Debug for TurnDashboards {
     }
 }
 
+fn parse_envelope(title: &str, board: Json) -> Option<(String, Json)> {
+    let trimmed = title.trim().to_owned();
+    if trimmed.is_empty() || trimmed.encode_utf16().count() > TITLE_MAX_LENGTH {
+        return None;
+    }
+    let parsed = match board {
+        Json::String(text) => serde_json::from_str::<Json>(&text).ok(),
+        other => Some(other),
+    };
+    Some((trimmed, parsed.filter(Json::is_object)?))
+}
+
+fn repair_message(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        DEFAULT_REJECT_MESSAGE.to_owned()
+    } else {
+        truncate(trimmed, MAX_GUIDED_REPAIR)
+    }
+}
+
 impl TurnDashboards {
     pub fn new(
         turn_id: String,
@@ -150,6 +208,8 @@ impl TurnDashboards {
         pending: Arc<PendingVerdicts>,
         tool_timeout: Duration,
         revision: u64,
+        checker: DashboardChecker,
+        cancel: CancellationToken,
     ) -> Self {
         Self {
             turn_id,
@@ -159,10 +219,33 @@ impl TurnDashboards {
             wait: tool_timeout
                 .saturating_sub(Duration::from_millis(100))
                 .max(Duration::from_millis(50)),
+            checker,
+            cancel,
+            abort: Mutex::new(None),
             gate: tokio::sync::Mutex::new(()),
             revision: Mutex::new(revision),
             accepted: Mutex::new(Vec::new()),
         }
+    }
+
+    /// Child cancel token shared across tool calls of this turn.
+    pub fn cancel_token(&self) -> CancellationToken {
+        self.cancel.clone()
+    }
+
+    /// Records the first terminal abort code and cancels sibling tool work.
+    pub fn record_abort(&self, code: ErrorCode) {
+        let mut slot = self.abort.lock().expect("abort code poisoned");
+        if slot.is_none() {
+            *slot = Some(code);
+        }
+        drop(slot);
+        self.cancel.cancel();
+    }
+
+    /// Terminal abort code triggered by [`crate::Host::check_dashboard`], if any.
+    pub fn abort_code(&self) -> Option<ErrorCode> {
+        *self.abort.lock().expect("abort code poisoned")
     }
 
     /// The revision of the last accepted board.
@@ -176,6 +259,150 @@ impl TurnDashboards {
             .lock()
             .expect("accepted boards poisoned")
             .clone()
+    }
+
+    async fn submit_candidate(
+        &self,
+        call_id: &str,
+        owner: Option<&str>,
+        title: String,
+        board: Json,
+        wait: Duration,
+        cancel: &CancellationToken,
+    ) -> CandidateOutcome {
+        let _turn_guard = tokio::select! {
+            guard = self.gate.lock() => guard,
+            () = cancel.cancelled() => return CandidateOutcome::Cancelled,
+        };
+        if cancel.is_cancelled() {
+            return CandidateOutcome::Cancelled;
+        }
+        let revision = self.revision() + 1;
+        let candidate = WireEvent::DashboardCandidate {
+            turn_id: self.turn_id.clone(),
+            call_id: call_id.to_owned(),
+            title: title.clone(),
+            board,
+            revision,
+        };
+        if !crate::chat::fits_line(&candidate) {
+            return CandidateOutcome::TooLarge;
+        }
+        let key = (self.turn_id.clone(), call_id.to_owned());
+        let (sender, receiver) = oneshot::channel();
+        {
+            let mut map = self.pending.lock();
+            if map.contains_key(&key) {
+                return CandidateOutcome::DuplicateCall;
+            }
+            map.insert(
+                key.clone(),
+                PendingEntry {
+                    owner: owner.map(str::to_owned),
+                    sender,
+                },
+            );
+        }
+        let _registration = Registration {
+            pending: &self.pending,
+            key,
+        };
+        (self.emit)(candidate).await;
+        let verdict = tokio::select! {
+            result = tokio::time::timeout(wait, receiver) => match result {
+                Ok(Ok(verdict)) => Some(verdict),
+                Ok(Err(_)) | Err(_) => return CandidateOutcome::TimedOut,
+            },
+            () = cancel.cancelled() => None,
+        };
+        let Some(verdict) = verdict else {
+            return CandidateOutcome::Cancelled;
+        };
+        if verdict.ok {
+            let mut current = self.revision.lock().expect("revision poisoned");
+            *current = (*current).max(revision);
+            self.accepted
+                .lock()
+                .expect("accepted boards poisoned")
+                .push(RecordDashboard {
+                    title: title.clone(),
+                    view: verdict.view.clone().unwrap_or(Json::Null),
+                });
+        }
+        CandidateOutcome::Verdict {
+            verdict,
+            revision,
+            title,
+        }
+    }
+
+    /// Validates, checks and emits a host-tool candidate dashboard before the tool's
+    /// closing event. Never fails the data tool unless [`crate::Host::check_dashboard`] returns
+    /// [`DashboardCheck::Abort`].
+    pub(crate) async fn submit_host_tool_dashboard(
+        &self,
+        tool_name: &str,
+        dash: ToolDashboard,
+        ctx: &ToolContext,
+        on_tool_error: &(dyn Fn(&str, &str) + Sync),
+    ) -> HostDashboardOutcome {
+        if self.cancel.is_cancelled() {
+            return self
+                .abort_code()
+                .map_or(HostDashboardOutcome::Cancelled, HostDashboardOutcome::Abort);
+        }
+        let Some((title, board)) = parse_envelope(&dash.title, dash.board) else {
+            return HostDashboardOutcome::SoftFailed;
+        };
+        let check_ctx = DashboardCheckContext {
+            title: &title,
+            board: &board,
+            source: DashboardSource::HostTool(tool_name),
+            owner: ctx.owner.as_deref(),
+            locale: ctx.locale.as_deref(),
+            request_context: ctx.request_context.as_deref(),
+            extensions: &ctx.extensions,
+            conversation: &ctx.conversation,
+        };
+        match (self.checker)(&check_ctx) {
+            DashboardCheck::Accept => {}
+            DashboardCheck::Reject(message) => {
+                on_tool_error(tool_name, &repair_message(&message));
+                return HostDashboardOutcome::SoftFailed;
+            }
+            DashboardCheck::Abort(code) => {
+                self.record_abort(code);
+                return HostDashboardOutcome::Abort(code);
+            }
+        }
+        let wait = dash
+            .verdict_timeout
+            .filter(|duration| !duration.is_zero())
+            .map_or(self.wait, |duration| duration.min(self.wait));
+        match self
+            .submit_candidate(
+                &ctx.call_id,
+                ctx.owner.as_deref(),
+                title,
+                board,
+                wait,
+                &self.cancel,
+            )
+            .await
+        {
+            CandidateOutcome::Verdict {
+                verdict,
+                revision,
+                title,
+            } if verdict.ok => HostDashboardOutcome::Accepted { revision, title },
+            CandidateOutcome::Verdict { .. }
+            | CandidateOutcome::TooLarge
+            | CandidateOutcome::DuplicateCall
+            | CandidateOutcome::TimedOut => HostDashboardOutcome::SoftFailed,
+            CandidateOutcome::Cancelled => self
+                .abort_code()
+                .map_or(HostDashboardOutcome::Cancelled, HostDashboardOutcome::Abort),
+        }
     }
 }
 
@@ -240,7 +467,11 @@ impl Tool for CandidateTool {
         }
     }
 
-    fn run<'a>(&'a self, input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+    fn run<'a>(
+        &'a self,
+        input: Json,
+        ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         Box::pin(async move {
             let turn = &self.turn;
             let board = match input.get("board") {
@@ -263,70 +494,55 @@ impl Tool for CandidateTool {
                     "title must be a non-empty string of at most {TITLE_MAX_LENGTH} characters."
                 )));
             }
-            let _turn_guard = tokio::select! {
-                guard = turn.gate.lock() => guard,
-                () = ctx.cancel.cancelled() => {
-                    return Err(ToolError::Guided(TIMED_OUT.to_owned()));
+            let check_ctx = DashboardCheckContext {
+                title: &title,
+                board: &board,
+                source: DashboardSource::RenderTool,
+                owner: ctx.owner.as_deref(),
+                locale: ctx.locale.as_deref(),
+                request_context: ctx.request_context.as_deref(),
+                extensions: &ctx.extensions,
+                conversation: &ctx.conversation,
+            };
+            match (turn.checker)(&check_ctx) {
+                DashboardCheck::Accept => {}
+                DashboardCheck::Reject(message) => {
+                    return Err(ToolError::Guided(repair_message(&message)));
                 }
-            };
-            let revision = turn.revision() + 1;
-            let candidate = WireEvent::DashboardCandidate {
-                turn_id: turn.turn_id.clone(),
-                call_id: ctx.call_id.clone(),
-                title: title.clone(),
-                board,
-                revision,
-            };
-            if !crate::chat::fits_line(&candidate) {
-                return Err(ToolError::Guided(
-                    "dashboard is too large to send".to_owned(),
-                ));
+                DashboardCheck::Abort(code) => {
+                    turn.record_abort(code);
+                    ctx.cancel.cancel();
+                    return Err(ToolError::Failed(String::new()));
+                }
             }
-            let key = (turn.turn_id.clone(), ctx.call_id.clone());
-            let (sender, receiver) = oneshot::channel();
+            match turn
+                .submit_candidate(
+                    &ctx.call_id,
+                    ctx.owner.as_deref(),
+                    title,
+                    board,
+                    turn.wait,
+                    &ctx.cancel,
+                )
+                .await
             {
-                let mut map = turn.pending.lock();
-                if map.contains_key(&key) {
-                    return Err(ToolError::Guided(
-                        "a dashboard verdict is already pending for this call".to_owned(),
-                    ));
+                CandidateOutcome::Verdict { verdict, .. } => {
+                    let (text, is_error) = outcome(&verdict);
+                    if is_error {
+                        return Err(ToolError::Guided(text));
+                    }
+                    Ok(ToolOutput::text(text))
                 }
-                map.insert(
-                    key.clone(),
-                    PendingEntry {
-                        owner: ctx.owner.clone(),
-                        sender,
-                    },
-                );
+                CandidateOutcome::TooLarge => Err(ToolError::Guided(
+                    "dashboard is too large to send".to_owned(),
+                )),
+                CandidateOutcome::DuplicateCall => Err(ToolError::Guided(
+                    "a dashboard verdict is already pending for this call".to_owned(),
+                )),
+                CandidateOutcome::TimedOut | CandidateOutcome::Cancelled => {
+                    Err(ToolError::Guided(TIMED_OUT.to_owned()))
+                }
             }
-            let _registration = Registration {
-                pending: &turn.pending,
-                key,
-            };
-            (turn.emit)(candidate).await;
-            let verdict = tokio::select! {
-                verdict = tokio::time::timeout(turn.wait, receiver) => verdict.ok().and_then(Result::ok),
-                () = ctx.cancel.cancelled() => None,
-            };
-            let Some(verdict) = verdict else {
-                return Err(ToolError::Guided(TIMED_OUT.to_owned()));
-            };
-            let (text, is_error) = outcome(&verdict);
-            if is_error {
-                return Err(ToolError::Guided(text));
-            }
-            if verdict.ok {
-                let mut current = turn.revision.lock().expect("revision poisoned");
-                *current = (*current).max(revision);
-                turn.accepted
-                    .lock()
-                    .expect("accepted boards poisoned")
-                    .push(RecordDashboard {
-                        title: title.trim().to_owned(),
-                        view: verdict.view.unwrap_or(Json::Null),
-                    });
-            }
-            Ok(Json::String(text))
         })
     }
 }
@@ -712,6 +928,8 @@ mod tests {
             Arc::clone(&pending),
             Duration::from_secs(5),
             0,
+            Arc::new(|_| DashboardCheck::Accept),
+            CancellationToken::new(),
         ));
         let tool = Arc::new(CandidateTool::new(Arc::clone(&turn)));
         let input =
@@ -776,6 +994,8 @@ mod tests {
             Arc::clone(&pending),
             Duration::from_secs(5),
             0,
+            Arc::new(|_| DashboardCheck::Accept),
+            CancellationToken::new(),
         ));
         let tool = CandidateTool::new(turn);
         let input =

@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 use crate::agent::{self, TurnInput, TurnRequestContext};
 use crate::claims::Claim;
 use crate::connector::BoxFuture;
-use crate::dashboard::{CandidateTool, TurnDashboards};
+use crate::dashboard::{CandidateTool, DashboardChecker, TurnDashboards};
 use crate::docs::DocsTool;
 use crate::history::{HistoryRecord, RecordToolCall, Transcript, is_id, validate_record};
 use crate::host::{ChatBody, Outcome, RateGrant, RequestExtensions, TurnReport};
@@ -399,21 +399,41 @@ impl Output {
                 id,
                 name,
                 state,
-                input: Some(_),
+                input,
                 summary,
                 ms,
+                result,
             } => {
-                // Drop oversized input so running/done/error tool event pairs are never omitted.
-                let compact = WireEvent::Tool {
-                    id: id.clone(),
-                    name: name.clone(),
-                    state: *state,
-                    input: None,
-                    summary: summary.clone(),
-                    ms: *ms,
-                };
-                if let Some(bytes) = line(&compact) {
-                    self.send_bytes(bytes, false).await;
+                // First drop `result` (keeping `input`); if still over 512 KiB, also drop `input`
+                // so running/done/error tool event pairs are never omitted silently.
+                if result.is_some() {
+                    let without_result = WireEvent::Tool {
+                        id: id.clone(),
+                        name: name.clone(),
+                        state: *state,
+                        input: input.clone(),
+                        summary: summary.clone(),
+                        ms: *ms,
+                        result: None,
+                    };
+                    if let Some(bytes) = line(&without_result) {
+                        self.send_bytes(bytes, false).await;
+                        return;
+                    }
+                }
+                if input.is_some() {
+                    let compact = WireEvent::Tool {
+                        id: id.clone(),
+                        name: name.clone(),
+                        state: *state,
+                        input: None,
+                        summary: summary.clone(),
+                        ms: *ms,
+                        result: None,
+                    };
+                    if let Some(bytes) = line(&compact) {
+                        self.send_bytes(bytes, false).await;
+                    }
                 }
             }
             _ => {}
@@ -557,7 +577,7 @@ pub(crate) fn stream(inner: Arc<Inner>, chat: ChatRequest, extras: TurnExtras) -
 }
 
 async fn run(
-    inner: &Inner,
+    inner: &Arc<Inner>,
     mut chat: ChatRequest,
     extras: TurnExtras,
     output: &Arc<Output>,
@@ -611,12 +631,18 @@ async fn run(
         turn_id: turn_id.clone(),
     })
     .await;
+    let checker: DashboardChecker = {
+        let host_inner = Arc::clone(inner);
+        Arc::new(move |ctx| host_inner.host.check_dashboard(ctx))
+    };
     let dashboards = Arc::new(TurnDashboards::new(
         turn_id.clone(),
         Arc::clone(&emit),
         Arc::clone(&inner.verdicts),
         settings.limits.tool_timeout,
         chat.revision,
+        checker,
+        cancel.child_token(),
     ));
     let mut tools: Vec<Arc<dyn Tool>> = vec![
         Arc::new(CandidateTool::new(Arc::clone(&dashboards))),
@@ -654,6 +680,7 @@ async fn run(
         TurnRequestContext {
             request_context,
             extensions: &extras.extensions,
+            dashboards: Some(Arc::clone(&dashboards)),
         },
     );
     let mut turn = std::pin::pin!(turn);
@@ -857,6 +884,7 @@ mod tests {
                 input: Some(json!({ "i": i })),
                 summary: None,
                 ms: Some(1),
+                result: None,
             });
             assert_eq!(trace.truncated, i >= MAX_RECORD_TOOL_CALLS);
         }

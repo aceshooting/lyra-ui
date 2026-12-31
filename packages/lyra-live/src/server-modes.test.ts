@@ -4,7 +4,7 @@ import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { textRound, toolRound } from '../test/fake-connector.js';
 import { chat, get, goodBoard, harness, lines, post, readStream } from '../test/server-fixtures.js';
 import type { LiveHandlerOptions, LiveTranscript, LiveTranscriptStore } from './server.js';
-import { awaitClientApproval, candidateTool } from './server-client-dashboard.js';
+import { awaitClientApproval, createClientDashboardPipeline } from './server-client-dashboard.js';
 import { providerModels, resolveSettings } from './server-options.js';
 import { defineTool } from './tools.js';
 import type { JsonValue, LiveMessage } from './types.js';
@@ -86,7 +86,7 @@ test('client validation: a board that waits behind an unanswered one is never se
   for (const stop of ['before', 'while waiting'] as const) {
     const sent: unknown[] = [];
     let calls = 0;
-    const tool = candidateTool(settings, {
+    const { tool } = createClientDashboardPipeline(settings, {
       turnId: 'turn-1234', emit: event => { sent.push(event.type === 'dashboard-candidate' && event.callId); return true; },
       claim: () => `call-${calls += 1}`, nextRevision: () => 1, accept: () => assert.fail('nothing was accepted'),
     });
@@ -340,12 +340,12 @@ test('server abort, direct tool approval validation, keepalive, malformed histor
   assert.equal(scalarRes.status, 200);
   assert.equal(seenApprovalArgs, 'plain');
 
-  // candidateTool direct guard checks: unclaimed call, non-string title, and accepted verdict with null view fallback.
+  // Direct guard checks of the client-validated render_dashboard tool: unclaimed call, non-string title, and accepted verdict with null view fallback.
   const settingsForCandidate = noListSettings;
   let acceptedView: unknown;
-  const unclaimed = candidateTool(settingsForCandidate, { turnId: 'turn-1234', emit() {}, claim: () => undefined, nextRevision: () => 1, accept() {} });
+  const { tool: unclaimed } = createClientDashboardPipeline(settingsForCandidate, { turnId: 'turn-1234', emit() {}, claim: () => undefined, nextRevision: () => 1, accept() {} });
   await assert.rejects(unclaimed.run({ title: 'T', board: goodBoard }, { signal: new AbortController().signal, conversation: [] }), /matched/u);
-  const claimed = candidateTool(settingsForCandidate, {
+  const { tool: claimed } = createClientDashboardPipeline(settingsForCandidate, {
     turnId: 'turn-1234',
     emit(ev) {
       if (ev.type === 'dashboard-candidate') {

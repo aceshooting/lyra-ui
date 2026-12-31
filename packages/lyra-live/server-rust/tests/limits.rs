@@ -14,7 +14,7 @@ use lyra_live_server::{
     ErrorCode, HistoryRecord, HistorySummary, Host, Json, Limits, ListQuery, LiveServer,
     LiveServerBuilder, ModelInfo, OpenAiPreset, OwnerScope, ProviderConfig, RateGrant,
     RateLimitKind, RateVerdict, RequestInfo, ScriptedConnector, StoreError, Tool, ToolContext,
-    ToolError, Transcript, TranscriptStore, TurnReport,
+    ToolError, ToolOutput, Transcript, TranscriptStore, TurnReport,
 };
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -77,13 +77,17 @@ impl Tool for Probe {
             std::sync::LazyLock::new(|| json!({ "type": "object" }));
         &SCHEMA
     }
-    fn run<'a>(&'a self, _input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>> {
+    fn run<'a>(
+        &'a self,
+        _input: Json,
+        ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>> {
         *self.cancel.lock().unwrap() = ctx.cancel;
         self.runs.fetch_add(1, Ordering::SeqCst);
         if self.waits {
             return Box::pin(std::future::pending());
         }
-        Box::pin(async { Ok(json!("ran")) })
+        Box::pin(async { Ok(ToolOutput::text("ran")) })
     }
 }
 

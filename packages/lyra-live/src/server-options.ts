@@ -5,7 +5,7 @@
  */
 import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { LiveProviderError, type LiveConnector, type LiveModelInfo } from './connector.js';
-import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith } from './dashboard-tools.js';
+import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith, type LiveDashboardChecker } from './dashboard-tools.js';
 import type { ConversationStore, LiveOwner, LiveOwnerScope } from './history.js';
 import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
@@ -199,6 +199,8 @@ export interface LiveHandlerOptions {
   dashboardValidation?: 'server' | 'client';
   /** Server validation only: show boards with isolated components or layout advice while asking the model for a fix (`dashboard.provisional`). */
   renderWith?: DashboardRenderWith;
+  /** Optional host check invoked before validating or emitting any candidate board (both `render_dashboard` and host-tool emitted dashboards). Fail-closed on throw, timeout or malformed return. */
+  checkDashboard?: LiveDashboardChecker;
   /** Keeps conversations on the server (stateful mode); see `LiveTranscriptStore`. */
   transcripts?: LiveTranscriptStore;
   /** Stores hosted turns and serves the history routes; without it those routes answer 404. */

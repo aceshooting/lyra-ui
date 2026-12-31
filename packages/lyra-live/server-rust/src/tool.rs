@@ -71,6 +71,132 @@ impl fmt::Display for ToolError {
 
 impl std::error::Error for ToolError {}
 
+/// A candidate dashboard emitted directly by a host tool during a `/chat` turn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolDashboard {
+    /// Canvas heading (1..=120 UTF-16 code units after trimming).
+    pub title: String,
+    /// Complete board JSON object (`{ id, type: "board", children: [...] }`).
+    pub board: Json,
+    /// Optional extra sentence folded into the automatic acceptance note appended to the tool's
+    /// model output after acceptance.
+    pub model_note: Option<String>,
+    /// Optional override for the client verdict wait (clamped to the turn's verdict wait).
+    pub verdict_timeout: Option<Duration>,
+}
+
+impl ToolDashboard {
+    /// Creates a candidate dashboard with `title` and `board`.
+    #[must_use]
+    pub fn new(title: impl Into<String>, board: Json) -> Self {
+        Self {
+            title: title.into(),
+            board,
+            model_note: None,
+            verdict_timeout: None,
+        }
+    }
+
+    /// Sets an optional extra sentence folded into the model acceptance note.
+    #[must_use]
+    pub fn with_model_note(mut self, note: impl Into<String>) -> Self {
+        self.model_note = Some(note.into());
+        self
+    }
+
+    /// Sets an optional client verdict wait override (clamped to the turn's verdict wait).
+    #[must_use]
+    pub fn with_verdict_timeout(mut self, timeout: Duration) -> Self {
+        self.verdict_timeout = Some(timeout);
+        self
+    }
+}
+
+/// Structured output returned by [`Tool::run`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolOutput {
+    /// Payload returned to the model in `Part::ToolResult` (subject to `max_tool_output_bytes`).
+    /// For `POST {base}/tools`, this is the `output` response field.
+    pub output: Json,
+    /// Optional browser-facing payload emitted as `tool.result` on `state: "done"` during `/chat`.
+    /// Omitted on the wire when `None` or over 384 KiB. Never sent to the model.
+    pub result: Option<Json>,
+    /// Optional short success summary emitted as `tool.summary` on `state: "done"` (truncated to
+    /// 200 UTF-16 code units; omitted when absent or empty).
+    pub summary: Option<String>,
+    /// Optional candidate dashboard produced directly by the tool during `/chat`.
+    pub dashboard: Option<ToolDashboard>,
+    /// Optional hint marking whether the turn has chart-worthy data.
+    pub drawable: Option<bool>,
+}
+
+impl ToolOutput {
+    /// Creates a plain output carrying `output` for the model and no browser result, summary or
+    /// candidate dashboard.
+    #[must_use]
+    pub fn new(output: Json) -> Self {
+        Self {
+            output,
+            result: None,
+            summary: None,
+            dashboard: None,
+            drawable: None,
+        }
+    }
+
+    /// Creates a plain text output for the model.
+    #[must_use]
+    pub fn text(text: impl Into<String>) -> Self {
+        Self::new(Json::String(text.into()))
+    }
+
+    /// Attaches a browser-facing `tool.result` payload (never sent to the model).
+    #[must_use]
+    pub fn with_result(mut self, result: Json) -> Self {
+        self.result = Some(result);
+        self
+    }
+
+    /// Attaches a short success summary emitted as `tool.summary` on `state: "done"`.
+    #[must_use]
+    pub fn with_summary(mut self, summary: impl Into<String>) -> Self {
+        self.summary = Some(summary.into());
+        self
+    }
+
+    /// Attaches a candidate dashboard emitted during `/chat`.
+    #[must_use]
+    pub fn with_dashboard(mut self, dashboard: ToolDashboard) -> Self {
+        self.dashboard = Some(dashboard);
+        self
+    }
+
+    /// Marks whether the turn has chart-worthy data.
+    #[must_use]
+    pub fn with_drawable(mut self, drawable: bool) -> Self {
+        self.drawable = Some(drawable);
+        self
+    }
+}
+
+impl From<Json> for ToolOutput {
+    fn from(output: Json) -> Self {
+        Self::new(output)
+    }
+}
+
+impl From<String> for ToolOutput {
+    fn from(text: String) -> Self {
+        Self::text(text)
+    }
+}
+
+impl From<&str> for ToolOutput {
+    fn from(text: &str) -> Self {
+        Self::text(text)
+    }
+}
+
 /// A model-callable tool.
 pub trait Tool: Send + Sync + fmt::Debug {
     /// 1 to 64 ASCII letters, digits, underscores or hyphens.
@@ -93,7 +219,11 @@ pub trait Tool: Send + Sync + fmt::Debug {
     }
 
     /// Runs the tool on an input that passed [`Tool::validate`].
-    fn run<'a>(&'a self, input: Json, ctx: ToolContext) -> BoxFuture<'a, Result<Json, ToolError>>;
+    fn run<'a>(
+        &'a self,
+        input: Json,
+        ctx: ToolContext,
+    ) -> BoxFuture<'a, Result<ToolOutput, ToolError>>;
 
     /// The tool as the model sees it.
     fn spec(&self) -> ToolSpec {
@@ -114,13 +244,22 @@ pub fn is_valid_tool_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// The outcome of one tool call, ready to travel back to the model.
+/// The outcome of one tool call, ready to travel back to the model (with optional structured
+/// metadata for the browser and dashboard pipeline).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolResult {
     /// The output, or the error text.
     pub output: Json,
     /// Whether `output` is an error result.
     pub is_error: bool,
+    /// Optional browser-facing payload from [`ToolOutput::result`]; always `None` on error.
+    pub result: Option<Json>,
+    /// Optional short success summary from [`ToolOutput::summary`]; always `None` on error.
+    pub summary: Option<String>,
+    /// Optional candidate dashboard from [`ToolOutput::dashboard`]; always `None` on error.
+    pub dashboard: Option<ToolDashboard>,
+    /// Optional drawable hint from [`ToolOutput::drawable`]; always `None` on error.
+    pub drawable: Option<bool>,
 }
 
 impl ToolResult {
@@ -130,6 +269,10 @@ impl ToolResult {
         Self {
             output: Json::String(truncate(message, limit)),
             is_error: true,
+            result: None,
+            summary: None,
+            dashboard: None,
+            drawable: None,
         }
     }
 }
@@ -172,12 +315,10 @@ pub(crate) fn fit_output(result: ToolResult, max: usize) -> ToolResult {
     if result.output.to_string().len() <= max {
         return result;
     }
-    ToolResult {
-        output: Json::String(format!(
-            "tool output is over {max} bytes; ask for less data"
-        )),
-        is_error: true,
-    }
+    ToolResult::error(
+        &format!("tool output is over {max} bytes; ask for less data"),
+        MAX_ERROR_CHARS,
+    )
 }
 
 /// Outcome of one tool run, distinguishing timeout from ordinary tool errors.
@@ -232,8 +373,12 @@ pub(crate) async fn run_validated_tool_outcome(
             cancel_on_drop.disarm();
             ToolOutcome {
                 result: ToolResult {
-                    output,
+                    output: output.output,
                     is_error: false,
+                    result: output.result,
+                    summary: output.summary,
+                    dashboard: output.dashboard,
+                    drawable: output.drawable,
                 },
                 timed_out: false,
             }

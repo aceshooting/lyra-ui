@@ -74,7 +74,10 @@ fn ctx() -> ToolContext {
 }
 
 async fn run(http: Arc<FakeHttp>, name: &str, input: Json) -> Result<Json, ToolError> {
-    find(&tools_with(http), name).run(input, ctx()).await
+    find(&tools_with(http), name)
+        .run(input, ctx())
+        .await
+        .map(|out| out.output)
 }
 
 /// Whether this build's `serde_json` keeps object keys in insertion order.
