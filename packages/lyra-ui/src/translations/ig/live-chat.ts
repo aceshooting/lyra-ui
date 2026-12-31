@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Njikọ netwọk ahụ arụghị ọrụ. Lelee njikọ gị, nwaa ọzọ.',
   liveErrorConversationFull: 'Mkparịta ụka a ejula. Malite mkparịta ụka ọhụrụ.',
   liveErrorSearchLimit: 'Eruola oke nchọcha maka azịza a.',
+  liveErrorTokenLimit: 'Azịza a chọrọ ọtụtụ token karịa ka o kwesịrị. Jụọ ajụjụ kọwapụtara nke ọma karị.',
   liveErrorFailed: 'E nwere ihe na-agaghị nke ọma. Nwaa ọzọ.',
   liveErrorContextTooLarge: 'Ibe a zipụrụ data karịrị akarị ya na ajụjụ ahụ.',
   liveErrorConflict: 'Enweghị ike ịchekwa mkparịta ụka a ebe a.',

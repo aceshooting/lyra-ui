@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'നെറ്റ്‌വർക്ക് കണക്ഷൻ പരാജയപ്പെട്ടു. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   liveErrorConversationFull: 'സംഭാഷണം പരിധിയിലെത്തി. പുതിയ ചാറ്റ് ആരംഭിക്കുക.',
   liveErrorSearchLimit: 'ഈ ഉത്തരത്തിനുള്ള തിരയലുകളുടെ പരിധിയിലെത്തി.',
+  liveErrorTokenLimit: 'ഈ ഉത്തരത്തിന് വളരെയധികം ടോക്കണുകൾ വേണ്ടിവന്നു. കൂടുതൽ കൃത്യമായ ചോദ്യം ചോദിക്കുക.',
   liveErrorFailed: 'ഒരു പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കുക.',
   liveErrorContextTooLarge: 'ഈ പേജ് ചോദ്യത്തോടൊപ്പം അമിതമായ ഡാറ്റ അയച്ചു.',
   liveErrorConflict: 'ഈ സംഭാഷണം ഇവിടെ സംരക്ഷിക്കാനാകില്ല.',

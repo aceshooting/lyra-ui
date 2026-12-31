@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Hindi makakonekta sa network. Suriin ang koneksyon mo at subukang muli.',
   liveErrorConversationFull: 'Puno na ang pag-uusap. Magsimula ng bagong chat.',
   liveErrorSearchLimit: 'Naabot na ang limitasyon sa paghahanap para sa sagot na ito.',
+  liveErrorTokenLimit: 'Nangailangan ng napakaraming token ang sagot na ito. Subukan ang mas partikular na tanong.',
   liveErrorFailed: 'Nagkaproblema. Subukang muli.',
   liveErrorContextTooLarge: 'Nagpadala ang pahinang ito ng sobrang daming data kasama ng tanong.',
   liveErrorConflict: 'Hindi maaaring i-save dito ang pag-uusap na ito.',

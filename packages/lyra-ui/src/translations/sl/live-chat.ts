@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Povezava z omrežjem ni uspela. Preverite povezavo in poskusite znova.',
   liveErrorConversationFull: 'Pogovor je dosegel omejitev. Začnite nov klepet.',
   liveErrorSearchLimit: 'Doseženo je največje število iskanj za ta odgovor.',
+  liveErrorTokenLimit: 'Za ta odgovor je bilo potrebnih preveč žetonov. Poskusite z ožjim vprašanjem.',
   liveErrorFailed: 'Prišlo je do napake. Poskusite znova.',
   liveErrorContextTooLarge: 'Ta stran je z vprašanjem poslala preveč podatkov.',
   liveErrorConflict: 'Tega pogovora tukaj ni mogoče shraniti.',

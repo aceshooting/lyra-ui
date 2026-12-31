@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Theip ar an gceangal líonra. Seiceáil do cheangal agus bain triail eile as.',
   liveErrorConversationFull: 'Tá an comhrá lán. Tosaigh comhrá nua.',
   liveErrorSearchLimit: 'Baineadh an teorainn chuardaigh don fhreagra seo amach.',
+  liveErrorTokenLimit: 'Bhí an iomarca comharthaí ag teastáil don fhreagra seo. Bain triail as ceist níos sainiúla.',
   liveErrorFailed: 'Chuaigh rud éigin amú. Bain triail eile as.',
   liveErrorContextTooLarge: 'Sheol an leathanach seo an iomarca sonraí leis an gceist.',
   liveErrorConflict: 'Ní féidir an comhrá seo a shábháil anseo.',

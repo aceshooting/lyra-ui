@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Nepavyko prisijungti prie tinklo. Patikrinkite ryšį ir bandykite dar kartą.',
   liveErrorConversationFull: 'Pokalbis pasiekė ribą. Pradėkite naują pokalbį.',
   liveErrorSearchLimit: 'Pasiekta šio atsakymo paieškų riba.',
+  liveErrorTokenLimit: 'Šiam atsakymui prireikė per daug žetonų. Užduokite konkretesnį klausimą.',
   liveErrorFailed: 'Įvyko klaida. Bandykite dar kartą.',
   liveErrorContextTooLarge: 'Šis puslapis su klausimu išsiuntė per daug duomenų.',
   liveErrorConflict: 'Šio pokalbio čia išsaugoti negalima.',

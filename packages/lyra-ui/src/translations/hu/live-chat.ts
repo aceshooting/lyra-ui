@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'A hálózati kapcsolat megszakadt. Ellenőrizze a kapcsolatot, majd próbálja újra.',
   liveErrorConversationFull: 'A beszélgetés megtelt. Indítson új beszélgetést.',
   liveErrorSearchLimit: 'A válaszhoz engedélyezett keresések száma elérte a korlátot.',
+  liveErrorTokenLimit: 'Ehhez a válaszhoz túl sok tokenre volt szükség. Tegyen fel szűkebb kérdést.',
   liveErrorFailed: 'Hiba történt. Próbálja újra.',
   liveErrorContextTooLarge: 'Ez az oldal túl sok adatot küldött a kérdéssel.',
   liveErrorConflict: 'Ez a beszélgetés itt nem menthető.',

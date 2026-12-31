@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'नेटवर्क जडान असफल भयो। जडान जाँचेर फेरि प्रयास गर्नुहोस्।',
   liveErrorConversationFull: 'कुराकानीको सीमा पुगेको छ। नयाँ च्याट सुरु गर्नुहोस्।',
   liveErrorSearchLimit: 'यो जवाफका लागि खोजीको सीमा पुगेको छ।',
+  liveErrorTokenLimit: 'यो जवाफका लागि आवश्यकताभन्दा बढी टोकन लागे। अझ विशिष्ट प्रश्न सोध्नुहोस्।',
   liveErrorFailed: 'केही गडबड भयो। फेरि प्रयास गर्नुहोस्।',
   liveErrorContextTooLarge: 'यो पृष्ठले प्रश्नसँगै धेरै डेटा पठायो।',
   liveErrorConflict: 'यो कुराकानी यहाँ सुरक्षित गर्न सकिँदैन।',

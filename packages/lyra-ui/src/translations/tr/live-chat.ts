@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Ağ bağlantısı kurulamadı. Bağlantınızı kontrol edip yeniden deneyin.',
   liveErrorConversationFull: 'Sohbet sınırına ulaşıldı. Yeni bir sohbet başlatın.',
   liveErrorSearchLimit: 'Bu yanıt için arama sınırına ulaşıldı.',
+  liveErrorTokenLimit: 'Bu yanıt çok fazla belirteç gerektirdi. Daha dar kapsamlı bir soru sorun.',
   liveErrorFailed: 'Bir sorun oluştu. Yeniden deneyin.',
   liveErrorContextTooLarge: 'Bu sayfa soruyla birlikte çok fazla veri gönderdi.',
   liveErrorConflict: 'Bu sohbet buraya kaydedilemez.',

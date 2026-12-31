@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Желіге қосылу мүмкін болмады. Байланысты тексеріп, қайталап көріңіз.',
   liveErrorConversationFull: 'Сөйлесу шегіне жетті. Жаңа чат бастаңыз.',
   liveErrorSearchLimit: 'Осы жауап үшін іздеу саны шегіне жетті.',
+  liveErrorTokenLimit: 'Бұл жауап үшін тым көп токен қажет болды. Нақтырақ сұрақ қойып көріңіз.',
   liveErrorFailed: 'Қате шықты. Қайталап көріңіз.',
   liveErrorContextTooLarge: 'Бұл бет сұрақпен бірге тым көп дерек жіберді.',
   liveErrorConflict: 'Бұл сөйлесуді мұнда сақтау мүмкін емес.',

@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'નેટવર્ક કનેક્શન નિષ્ફળ ગયું. તમારું કનેક્શન તપાસીને ફરી પ્રયાસ કરો.',
   liveErrorConversationFull: 'વાતચીતની મર્યાદા પૂરી થઈ ગઈ છે. નવી ચૅટ શરૂ કરો.',
   liveErrorSearchLimit: 'આ જવાબ માટે શોધની મર્યાદા પૂરી થઈ ગઈ છે.',
+  liveErrorTokenLimit: 'આ જવાબ માટે ઘણા વધારે ટોકન જરૂરી હતા. વધુ ચોક્કસ પ્રશ્ન પૂછો.',
   liveErrorFailed: 'કંઈક ખોટું થયું. ફરી પ્રયાસ કરો.',
   liveErrorContextTooLarge: 'આ પેજે પ્રશ્ન સાથે ખૂબ વધુ ડેટા મોકલ્યો.',
   liveErrorConflict: 'આ વાતચીત અહીં સાચવી શકાતી નથી.',

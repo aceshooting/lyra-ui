@@ -65,6 +65,7 @@ export type LiveErrorCode =
   | 'network'
   | 'conversation-full'
   | 'search-limit'
+  | 'token-limit'
   | 'context-too-large'
   | 'conflict'
   | 'failed';
@@ -91,6 +92,7 @@ export const LIVE_ERROR_CODES: ReadonlySet<string> = new Set<LiveErrorCode>([
   'network',
   'conversation-full',
   'search-limit',
+  'token-limit',
   'context-too-large',
   'conflict',
   'failed',

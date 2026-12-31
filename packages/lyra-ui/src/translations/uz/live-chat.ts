@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Tarmoqqa ulanib boʻlmadi. Ulanishni tekshirib, qayta urinib koʻring.',
   liveErrorConversationFull: 'Suhbat hajmi chegaraga yetdi. Yangi suhbat boshlang.',
   liveErrorSearchLimit: 'Bu javob uchun qidiruvlar soni chegaraga yetdi.',
+  liveErrorTokenLimit: 'Bu javob uchun juda koʻp token kerak boʻldi. Aniqroq savol bering.',
   liveErrorFailed: 'Xatolik yuz berdi. Qayta urinib koʻring.',
   liveErrorContextTooLarge: 'Bu sahifa savol bilan birga juda koʻp maʼlumot yubordi.',
   liveErrorConflict: 'Bu suhbatni bu yerda saqlab boʻlmaydi.',

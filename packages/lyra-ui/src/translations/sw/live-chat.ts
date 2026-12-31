@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Muunganisho wa mtandao umeshindikana. Angalia muunganisho wako, kisha ujaribu tena.',
   liveErrorConversationFull: 'Mazungumzo yamefikia kikomo. Anzisha mazungumzo mapya.',
   liveErrorSearchLimit: 'Kikomo cha utafutaji kwa jibu hili kimefikiwa.',
+  liveErrorTokenLimit: 'Jibu hili lilihitaji tokeni nyingi mno. Jaribu swali mahususi zaidi.',
   liveErrorFailed: 'Hitilafu imetokea. Jaribu tena.',
   liveErrorContextTooLarge: 'Ukurasa huu ulituma data nyingi mno pamoja na swali.',
   liveErrorConflict: 'Mazungumzo haya hayawezi kuhifadhiwa hapa.',

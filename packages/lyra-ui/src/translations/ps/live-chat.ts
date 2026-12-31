@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'د شبکې اړیکه ناکامه شوه. خپله اړیکه وګورئ او بیا هڅه وکړئ.',
   liveErrorConversationFull: 'خبرې اترې خپل حد ته رسېدلې دي. نوې خبرې اترې پیل کړئ.',
   liveErrorSearchLimit: 'د دې ځواب لپاره د لټونونو حد پوره شو.',
+  liveErrorTokenLimit: 'دې ځواب تر اندازې ډېرو ټوکنونو ته اړتیا لرله. یوه مشخصه پوښتنه وکړئ.',
   liveErrorFailed: 'یوه ستونزه رامنځته شوه. بیا هڅه وکړئ.',
   liveErrorContextTooLarge: 'دې پاڼې له پوښتنې سره ډېر زیات معلومات ولېږل.',
   liveErrorConflict: 'دا خبرې اترې دلته نه شي خوندي کېدای.',

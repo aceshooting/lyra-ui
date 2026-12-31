@@ -274,6 +274,7 @@ error_codes! {
     ToolFailed => "tool-failed",
     ConversationFull => "conversation-full",
     SearchLimit => "search-limit",
+    TokenLimit => "token-limit",
     Aborted => "aborted",
     Network => "network",
 }

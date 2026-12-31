@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Неуспешна връзка с мрежата. Проверете връзката си и опитайте отново.',
   liveErrorConversationFull: 'Разговорът достигна лимита си. Започнете нов чат.',
   liveErrorSearchLimit: 'Достигнат е лимитът за търсения за този отговор.',
+  liveErrorTokenLimit: 'Този отговор изискваше твърде много токени. Опитайте с по-конкретен въпрос.',
   liveErrorFailed: 'Възникна грешка. Опитайте отново.',
   liveErrorContextTooLarge: 'Тази страница изпрати твърде много данни с въпроса.',
   liveErrorConflict: 'Този разговор не може да бъде запазен тук.',

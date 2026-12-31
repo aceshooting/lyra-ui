@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: '네트워크에 연결하지 못했습니다. 연결 상태를 확인한 후 다시 시도하세요.',
   liveErrorConversationFull: '대화가 한도에 도달했습니다. 새 채팅을 시작하세요.',
   liveErrorSearchLimit: '이 답변에 사용할 수 있는 검색 횟수가 한도에 도달했습니다.',
+  liveErrorTokenLimit: '이 답변을 생성하는 데 너무 많은 토큰이 필요했습니다. 더 구체적인 질문을 해 보세요.',
   liveErrorFailed: '오류가 발생했습니다. 다시 시도하세요.',
   liveErrorContextTooLarge: '이 페이지가 질문과 함께 너무 많은 데이터를 보냈습니다.',
   liveErrorConflict: '이 대화는 여기에 저장할 수 없습니다.',

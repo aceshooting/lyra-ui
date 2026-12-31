@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'D’Netzverbindung ass feelgeschloen. Kontrolléiert Är Verbindung a probéiert et nach eng Kéier.',
   liveErrorConversationFull: 'D’Gespréich ass voll. Fänkt en neie Chat un.',
   liveErrorSearchLimit: 'D’Limitt fir d’Sichufroe fir dës Äntwert ass erreecht.',
+  liveErrorTokenLimit: 'Fir dës Äntwert waren ze vill Tokens néideg. Stellt eng méi gezielt Fro.',
   liveErrorFailed: 'Eppes ass schifgaangen. Probéiert et nach eng Kéier.',
   liveErrorContextTooLarge: 'Dës Säit huet mat der Fro ze vill Donnéeë geschéckt.',
   liveErrorConflict: 'Dëst Gespréich kann hei net gespäichert ginn.',

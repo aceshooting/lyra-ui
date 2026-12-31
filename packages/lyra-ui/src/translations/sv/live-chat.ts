@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Nätverksanslutningen misslyckades. Kontrollera anslutningen och försök igen.',
   liveErrorConversationFull: 'Konversationen är full. Starta en ny chatt.',
   liveErrorSearchLimit: 'Gränsen för antalet sökningar för det här svaret har nåtts.',
+  liveErrorTokenLimit: 'Det här svaret krävde för många token. Prova en mer avgränsad fråga.',
   liveErrorFailed: 'Något gick fel. Försök igen.',
   liveErrorContextTooLarge: 'Den här sidan skickade för mycket data med frågan.',
   liveErrorConflict: 'Konversationen kan inte sparas här.',

@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: '网络连接失败。请检查网络连接后重试。',
   liveErrorConversationFull: '对话已达上限。请开始新对话。',
   liveErrorSearchLimit: '已达到本次回答的搜索次数上限。',
+  liveErrorTokenLimit: '此回答需要的 token 过多。请尝试更具体的问题。',
   liveErrorFailed: '出现错误。请重试。',
   liveErrorContextTooLarge: '此页面随问题发送的数据过多。',
   liveErrorConflict: '无法在此保存此对话。',

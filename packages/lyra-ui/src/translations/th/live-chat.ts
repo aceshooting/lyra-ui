@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'เชื่อมต่อเครือข่ายไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง',
   liveErrorConversationFull: 'การสนทนานี้ถึงขีดจำกัดแล้ว โปรดเริ่มแชตใหม่',
   liveErrorSearchLimit: 'จำนวนการค้นหาสำหรับคำตอบนี้ถึงขีดจำกัดแล้ว',
+  liveErrorTokenLimit: 'คำตอบนี้ต้องใช้โทเค็นมากเกินไป ลองถามคำถามที่เฉพาะเจาะจงมากขึ้น',
   liveErrorFailed: 'เกิดข้อผิดพลาด โปรดลองอีกครั้ง',
   liveErrorContextTooLarge: 'หน้านี้ส่งข้อมูลมาพร้อมกับคำถามมากเกินไป',
   liveErrorConflict: 'ไม่สามารถบันทึกการสนทนานี้ที่นี่ได้',

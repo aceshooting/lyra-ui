@@ -7,7 +7,7 @@ import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { LiveProviderError, type LiveConnector, type LiveModelInfo } from './connector.js';
 import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith, type LiveDashboardChecker } from './dashboard-tools.js';
 import type { ConversationStore, LiveOwner, LiveOwnerScope } from './history.js';
-import { clampLimits, type LiveLimits } from './loop.js';
+import { clampLimits, type LiveLimits, type LiveTurnEndings, type ResolvedLiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
 import type { LiveRequestExtensions, LiveRequestExtensionsInput } from './request-extensions.js';
 import { orAborted } from './time-limit.js';
@@ -36,7 +36,7 @@ export interface LiveServerProvider {
   dataLeavesHost?: boolean;
   /** The model the picker preselects (`/config` `defaultModel`). Must be one of static `models`; a listed provider reports it only while the list holds it. */
   defaultModel?: string;
-  /** The effort the picker preselects (`/config` `defaultEffort`) for a model that offers it. Must be in `efforts` or a static model's `efforts`; any effort for a listed provider. */
+  /** The effort preselected in `/config` (when efforts are advertised) and used server-side when `POST /chat` omits `effort`. May be set even when `efforts` is empty to hide the effort picker while still sending a server-side default effort. */
   defaultEffort?: LiveEffort;
 }
 
@@ -114,16 +114,22 @@ export interface LiveChatRequestBody {
   context?: JsonValue;
 }
 
-/** Handler bounds: the agent-loop limits plus the request bounds. */
+/** Handler bounds: the agent-loop limits plus the request and direct-tool bounds. */
 export interface LiveHandlerLimits extends LiveLimits {
   /** Request body ceiling in bytes, history included; default 262144, range 1024 to 4194304. */
   maxBodyBytes?: number;
-  /** History messages per request; default `maxTurns` × 2 × `maxRounds` (120), which fits every turn the other limits allow; cap 1200. Over it: 400 `conversation-full`. */
+  /** History messages per request; default `min(maxTurns * 2 * maxRounds, 1200)` (120 with defaults), cap 1200. Over it: 400 `conversation-full`. */
   maxMessages?: number;
   /** Whole-turn timeout in milliseconds; default 120000, range 1000 to 600000. */
   timeoutMs?: number;
   /** Serialized `context` (the element's `requestContext`) in UTF-8 bytes; default 4096, range 256 to `maxBodyBytes`. Over it: 413 `context-too-large`. */
   maxContextBytes?: number;
+  /** Timeout for direct `POST {base}/tools` runs in milliseconds; unset inherits `toolTimeoutMs`. When set, 1 to 300000. */
+  directToolTimeoutMs?: number;
+  /** Client verdict wait for `render_dashboard` and host-tool candidate boards in milliseconds; unset inherits `max(50, min(toolTimeoutMs, 60000) - 100)`. When set, 50 to 60000. */
+  dashboardVerdictTimeoutMs?: number;
+  /** Serialized output ceiling for direct `POST {base}/tools` only in UTF-8 bytes; unset inherits `maxToolOutputBytes`. When set, 1024 to 2097152 (2 MiB). */
+  maxDirectToolOutputBytes?: number;
 }
 
 /** Result of `authorize(request, signal)`. Any other value fails closed as 401 `unauthorized`. */
@@ -227,6 +233,8 @@ export interface LiveHandlerOptions {
   /** Path prefix of every route, for example `'/api/live'`; default `''`. */
   basePath?: string;
   limits?: LiveHandlerLimits;
+  /** Opt-in turn-ending policies (`wrapUp`, `drawReminder`, `preserveAcceptedDashboard`). */
+  turnEndings?: LiveTurnEndings;
 }
 
 /** A verdict as posted by the element. */
@@ -279,7 +287,15 @@ export interface HandlerSettings {
   /** Stored conversations with a running turn or deletion; each promise resolves when its claim ends. */
   claims: Map<string, Promise<void>>;
   basePath: string;
-  limits: Required<LiveLimits> & { maxBodyBytes: number; maxMessages: number; timeoutMs: number; maxContextBytes: number };
+  limits: ResolvedLiveLimits & {
+    maxBodyBytes: number;
+    maxMessages: number;
+    timeoutMs: number;
+    maxContextBytes: number;
+    directToolTimeoutMs?: number;
+    dashboardVerdictTimeoutMs: number;
+    maxDirectToolOutputBytes: number;
+  };
 }
 
 const LIST_TTL_MS = 600_000;
@@ -301,6 +317,11 @@ export function modelTags(tags: unknown): string[] {
 
 function bounded(raw: unknown, fallback: number, min: number, max: number): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min) return fallback;
+  return Math.min(Math.floor(raw), max);
+}
+
+function boundedOptional(raw: unknown, min: number, max: number): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min) return undefined;
   return Math.min(Math.floor(raw), max);
 }
 
@@ -334,8 +355,11 @@ function resolveProvider(id: string, entry: LiveServerProvider): ResolvedProvide
   }
   const { defaultModel, defaultEffort } = entry;
   if (defaultModel !== undefined && (typeof defaultModel !== 'string' || (models && !models.some(model => model.id === defaultModel)))) throw new TypeError(`Provider ${id} has an unknown defaultModel.`);
-  const offered = models ? [...providerEfforts, ...models.flatMap(model => efforts(model.efforts))] : EFFORTS;
-  if (defaultEffort !== undefined && !offered.includes(defaultEffort)) throw new TypeError(`Provider ${id} has a defaultEffort no model offers.`);
+  if (defaultEffort !== undefined) {
+    if (!EFFORTS.includes(defaultEffort)) throw new TypeError(`Provider ${id} has an invalid defaultEffort.`);
+    const offered = models ? [...providerEfforts, ...models.flatMap(model => efforts(model.efforts))] : [];
+    if (offered.length > 0 && !offered.includes(defaultEffort)) throw new TypeError(`Provider ${id} has a defaultEffort no model offers.`);
+  }
   return {
     id, label, connector: entry.connector, dataLeavesHost: disclosure(entry), efforts: providerEfforts, models,
     ...(defaultModel === undefined ? {} : { defaultModel }),
@@ -371,6 +395,10 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
   const raw = options.limits ?? {};
   const turn = clampLimits(raw);
   const maxBodyBytes = bounded(raw.maxBodyBytes, 262_144, 1024, 4_194_304);
+  const directToolTimeoutMs = boundedOptional(raw.directToolTimeoutMs, 1, 300_000);
+  const defaultVerdictTimeoutMs = Math.max(50, Math.min(turn.toolTimeoutMs, 60_000) - 100);
+  const dashboardVerdictTimeoutMs = bounded(raw.dashboardVerdictTimeoutMs, defaultVerdictTimeoutMs, 50, 60_000);
+  const maxDirectToolOutputBytes = bounded(raw.maxDirectToolOutputBytes, turn.maxToolOutputBytes, 1024, 2_097_152);
   return {
     options,
     providers,
@@ -389,9 +417,12 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     limits: {
       ...turn,
       maxBodyBytes,
-      maxMessages: bounded(raw.maxMessages, turn.maxTurns * turnMessages(turn), 1, 1200),
+      maxMessages: bounded(raw.maxMessages, Math.min(turn.maxTurns * turnMessages(turn), 1200), 1, 1200),
       timeoutMs: bounded(raw.timeoutMs, 120_000, 1000, 600_000),
       maxContextBytes: Math.min(bounded(raw.maxContextBytes, 4096, 256, 4_194_304), maxBodyBytes),
+      ...(directToolTimeoutMs === undefined ? {} : { directToolTimeoutMs }),
+      dashboardVerdictTimeoutMs,
+      maxDirectToolOutputBytes,
     },
   };
 }

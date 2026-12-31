@@ -74,7 +74,8 @@
         "maxMessages": { "type": "integer", "minimum": 1 },
         "maxBodyBytes": { "type": "integer", "minimum": 1 },
         "maxTurns": { "type": "integer", "minimum": 1 },
-        "maxContextBytes": { "description": "Serialized context bound in UTF-8 bytes (default 4096, never above maxBodyBytes); over it the server answers 413 context-too-large.", "type": "integer", "minimum": 1 }
+        "maxContextBytes": { "description": "Serialized context bound in UTF-8 bytes (default 4096, never above maxBodyBytes); over it the server answers 413 context-too-large.", "type": "integer", "minimum": 1 },
+        "directToolTimeoutMs": { "description": "Timeout in milliseconds for direct POST {base}/tools runs; present when configured separately or above 60000 ms.", "type": "integer", "minimum": 1, "maximum": 300000 }
       },
       "additionalProperties": false
     }

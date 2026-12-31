@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Võrguühendus nurjus. Kontrollige ühendust ja proovige uuesti.',
   liveErrorConversationFull: 'Vestlus on täis. Alustage uut vestlust.',
   liveErrorSearchLimit: 'Selle vastuse otsingute piirarv on täis.',
+  liveErrorTokenLimit: 'See vastus nõudis liiga palju tokeneid. Proovige kitsamat küsimust.',
   liveErrorFailed: 'Midagi läks valesti. Proovige uuesti.',
   liveErrorContextTooLarge: 'See leht saatis küsimusega liiga palju andmeid.',
   liveErrorConflict: 'Seda vestlust ei saa siia salvestada.',

@@ -42,7 +42,7 @@ test('a server tool ends with aborted when its conversation does', async () => {
 });
 
 test('postTool bounds response size, validates error codes and uses own-property output check', async () => {
-  const oversized = (async () => new Response(' '.repeat(1_200_000), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+  const oversized = (async () => new Response(' '.repeat(2_200_000), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
   assert.deepEqual(
     await runLiveTool('lookup', {}, { endpoint: '/api/live', fetch: oversized, tools: [], conversation: [], signal: new AbortController().signal }),
     { output: 'too-large', isError: true },
@@ -329,4 +329,112 @@ test('runLiveTool forwards canonical locale and context to server /tools and loc
   assert.deepEqual(localRes, { output: 'ok', isError: false });
   assert.deepEqual(seen, [{ requestContext: { period: '2026-Q4' }, locale: 'en-US', direct: true }]);
   assert.deepEqual(localContext, { period: '2026-Q4' }, 'local tool mutation must not corrupt caller context');
+});
+
+test('runLiveTool accepts 820 KB and exact 2 MiB serialized direct tool outputs inside JSON envelopes, and rejects over-ceiling responses', async () => {
+  const payload820k = 'a'.repeat(820_000);
+  const fetch820k = (async () => Response.json({ output: payload820k })) as typeof fetch;
+  const res820k = await runLiveTool('dump', {}, {
+    endpoint: '/api/live',
+    fetch: fetch820k,
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  assert.equal(res820k.isError, false);
+  assert.equal(typeof res820k.output, 'string');
+  assert.equal((res820k.output as string).length, 820_000);
+
+  // Exact 2 MiB (2,097,152 bytes) serialized JSON string output wrapped in {"output":...} arrives whole.
+  const exact2MiBString = 'b'.repeat(2_097_150);
+  assert.equal(Buffer.byteLength(JSON.stringify(exact2MiBString)), 2_097_152);
+  const fetchExact2MiB = (async () => Response.json({ output: exact2MiBString })) as typeof fetch;
+  const resExact2MiB = await runLiveTool('dump', {}, {
+    endpoint: '/api/live',
+    fetch: fetchExact2MiB,
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  assert.equal(resExact2MiB.isError, false);
+  assert.equal((resExact2MiB.output as string).length, 2_097_150);
+
+  // Responses exceeding 2 MiB + 1 KiB JSON-envelope headroom still reject with too-large.
+  const overCeiling = 'c'.repeat(2_097_152 + 2048);
+  const fetchOver = (async () => Response.json({ output: overCeiling })) as typeof fetch;
+  const resOver = await runLiveTool('dump', {}, {
+    endpoint: '/api/live',
+    fetch: fetchOver,
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  assert.deepEqual(resOver, { output: 'too-large', isError: true });
+});
+
+test('runLiveTool honors server directToolTimeoutMs past 65 s and clamps to [65 s, 305 s]', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  // Server advertises 150 s direct tool timeout -> client waits up to 155 s, NOT cut off at 65 s or 120 s.
+  let resolveSlow!: (response: Response) => void;
+  let slowSignal: AbortSignal | undefined;
+  let started!: () => void;
+  const asked = new Promise<void>(resolve => { started = resolve; });
+  const slowFetch = ((_url: string | URL | Request, init?: RequestInit) => {
+    slowSignal = init?.signal ?? undefined;
+    started();
+    return new Promise<Response>((resolve, reject) => {
+      resolveSlow = resolve;
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+    });
+  }) as typeof fetch;
+
+  const run = runLiveTool('long_job', {}, {
+    endpoint: '/api/live',
+    fetch: slowFetch,
+    directToolTimeoutMs: 150_000,
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  await asked;
+  t.mock.timers.tick(65_000);
+  assert.equal(slowSignal?.aborted, false, 'must NOT cut off at 65 s');
+  t.mock.timers.tick(55_000); // 120 s elapsed
+  assert.equal(slowSignal?.aborted, false, 'still open at 120 s');
+  resolveSlow(Response.json({ output: { completedAfterSeconds: 120 } }));
+  assert.deepEqual(await run, { output: { completedAfterSeconds: 120 }, isError: false });
+
+  // Silent server with directToolTimeoutMs = 150_000 aborts at 155 s.
+  const silent1 = silentServer();
+  const runSilent = runLiveTool('long_job', {}, {
+    endpoint: '/api/live',
+    fetch: silent1.fetchFn,
+    directToolTimeoutMs: 150_000,
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  await silent1.asked;
+  t.mock.timers.tick(154_999);
+  assert.equal(silent1.seen.signal?.aborted, false);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await runSilent, { output: 'timeout', isError: true });
+  assert.equal(silent1.seen.signal?.aborted, true);
+
+  // Extreme values clamp to 305 s max and 65 s min.
+  const silentMax = silentServer();
+  const runMax = runLiveTool('long_job', {}, {
+    endpoint: '/api/live',
+    fetch: silentMax.fetchFn,
+    directToolTimeoutMs: 999_999,
+    tools: [],
+    conversation: [],
+    signal: new AbortController().signal,
+  });
+  await silentMax.asked;
+  t.mock.timers.tick(304_999);
+  assert.equal(silentMax.seen.signal?.aborted, false);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await runMax, { output: 'timeout', isError: true });
 });

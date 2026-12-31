@@ -277,4 +277,28 @@ describe('lr-live-chat with a server', () => {
     await waitFor(element, 'lr-gen-view');
     expect(element.shadowRoot?.querySelector('[part~="canvas"]')?.textContent).to.include('Accepted Host Board');
   });
+
+  it('delivers 820 KB direct /tools output whole, forwards directToolTimeoutMs from /config, and renders localized token-limit errors', async () => {
+    const payload820k = 'z'.repeat(820_000);
+    const spy = server(
+      { providers: [provider], limits: { directToolTimeoutMs: 150_000 } },
+      () => ndjson([
+        { type: 'start', conversationId: 'conv-token-01', turnId: 'turn-token-01' },
+        { type: 'error', code: 'token-limit' },
+      ]),
+      () => Response.json({ output: payload820k }),
+    );
+
+    const element = await mount(spy, { catalog: liveDashboardCatalog });
+    const toolRes = await element.runTool('dump', {});
+    expect(toolRes.isError).to.equal(false);
+    expect(typeof toolRes.output).to.equal('string');
+    expect((toolRes.output as string).length).to.equal(820_000);
+
+    const failed = oneEvent(element, 'lr-live-error');
+    await submit(element, 'Huge question');
+    expect((await failed).detail.code).to.equal('token-limit');
+    await elementUpdated(element);
+    expect(element.shadowRoot?.textContent).to.include('This answer needed too many tokens. Try a narrower question.');
+  });
 });

@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Neizdevās izveidot tīkla savienojumu. Pārbaudiet savienojumu un mēģiniet vēlreiz.',
   liveErrorConversationFull: 'Saruna ir sasniegusi ierobežojumu. Sāciet jaunu sarunu.',
   liveErrorSearchLimit: 'Šai atbildei sasniegts maksimālais meklējumu skaits.',
+  liveErrorTokenLimit: 'Šai atbildei vajadzēja pārāk daudz marķieru. Uzdodiet konkrētāku jautājumu.',
   liveErrorFailed: 'Radās kļūda. Mēģiniet vēlreiz.',
   liveErrorContextTooLarge: 'Šī lapa kopā ar jautājumu nosūtīja pārāk daudz datu.',
   liveErrorConflict: 'Šo sarunu šeit nevar saglabāt.',

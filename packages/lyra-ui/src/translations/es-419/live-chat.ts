@@ -23,6 +23,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Falló la conexión de red. Revise su conexión y vuelva a intentarlo.',
   liveErrorConversationFull: 'La conversación llegó a su límite. Inicie un chat nuevo.',
   liveErrorSearchLimit: 'Se alcanzó el límite de búsquedas para esta respuesta.',
+  liveErrorTokenLimit: 'Esta respuesta requirió demasiados tokens. Pruebe con una pregunta más específica.',
   liveErrorFailed: 'Algo salió mal. Vuelva a intentarlo.',
   liveReplyCut: 'La respuesta alcanzó el límite de longitud.',
 };

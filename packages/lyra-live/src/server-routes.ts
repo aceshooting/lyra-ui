@@ -122,7 +122,7 @@ async function runDirect(settings: HandlerSettings, request: Request, owner: Liv
   const admitted = (tool.requiresApproval === undefined ? admitToolInput : admitForApproval)(tool, body['input'], onError);
   if ('refused' in admitted) {
     if (!admitted.failed) return failure(400, 'request');
-    const refused = fitToolOutput(admitted.refused, settings.limits.maxToolOutputBytes, onError);
+    const refused = fitToolOutput(admitted.refused, settings.limits.maxDirectToolOutputBytes, onError);
     return json({ output: refused.output, isError: true });
   }
   if ('shown' in admitted) {
@@ -153,8 +153,9 @@ async function runDirect(settings: HandlerSettings, request: Request, owner: Liv
     ...(locale === undefined ? {} : { locale }),
     ...(extensions === undefined ? {} : { extensions }),
   };
-  const outcome = await runAdmittedTool(tool, admitted.value, context, settings.limits.toolTimeoutMs, onError);
+  const directTimeoutMs = settings.limits.directToolTimeoutMs ?? settings.limits.toolTimeoutMs;
+  const outcome = await runAdmittedTool(tool, admitted.value, context, directTimeoutMs, onError);
   if (outcome.timedOut) return failure(504, 'timeout');
-  const result = fitToolOutput(outcome.result, settings.limits.maxToolOutputBytes, onError);
+  const result = fitToolOutput(outcome.result, settings.limits.maxDirectToolOutputBytes, onError);
   return json(result.isError ? { output: result.output, isError: true } : { output: result.output });
 }

@@ -14,14 +14,20 @@ import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
 import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveReasoning, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
 import { canonicalLocale, cutText, utf8Bytes } from './utf8.js';
 
-/** Per-turn bounds. Missing, non-finite or out-of-range values fall back to the default; values above a cap clamp to it. */
+/** Per-turn bounds. Missing, non-finite or out-of-range values fall back to the default (`undefined` for optional bounds); values above a cap clamp to it. */
 export interface LiveLimits {
-  /** Model calls per turn; default 6, cap 12. */
+  /** Model calls per turn; default 6, cap 24. */
   maxRounds?: number;
   /** Tool calls run per round; default 8, cap 32. Extra calls get an error result. */
   maxToolCallsPerRound?: number;
-  /** Per-tool timeout in milliseconds; default 15000, cap 60000. */
+  /** Per-tool timeout in milliseconds; default 15000, cap 300000. */
   toolTimeoutMs?: number;
+  /** Total non-`render_dashboard` tool calls across all rounds of a turn; unset is unbounded beyond `maxRounds * maxToolCallsPerRound`. When set, 1 to 256. */
+  maxToolCallsPerTurn?: number;
+  /** Cumulative turn input token limit (`input + cacheRead + cacheWrite`), checked after each round (`token-limit`); unset is unbounded. When set, 1 to 10000000. */
+  maxTurnInputTokens?: number;
+  /** Cumulative turn output token limit, checked after each round (`token-limit`); unset is unbounded. When set, 1 to 500000. */
+  maxTurnOutputTokens?: number;
   /** Output tokens per model call; default 16000, cap 64000. */
   maxTokens?: number;
   /** Prompt length in characters; default 4000, cap 16000. */
@@ -32,6 +38,59 @@ export interface LiveLimits {
   maxServerToolUses?: number;
   /** One tool result in UTF-8 bytes as JSON; default 131072, range 1024 to 524288. A larger one becomes an error result that asks the model for less data. */
   maxToolOutputBytes?: number;
+}
+
+/** Resolved per-turn bounds produced by {@link clampLimits}. */
+export type ResolvedLiveLimits = Required<Pick<
+  LiveLimits,
+  | 'maxRounds'
+  | 'maxToolCallsPerRound'
+  | 'toolTimeoutMs'
+  | 'maxTokens'
+  | 'maxPromptChars'
+  | 'maxTurns'
+  | 'maxServerToolUses'
+  | 'maxToolOutputBytes'
+>> & Pick<LiveLimits, 'maxToolCallsPerTurn' | 'maxTurnInputTokens' | 'maxTurnOutputTokens'>;
+
+/** Configuration for the wrap-up budget note appended to the last tool result of a round. */
+export interface LiveWrapUpConfig {
+  /** Trigger when remaining rounds `<= roundsLeft` (0 or omitted disables). */
+  roundsLeft?: number;
+  /** Trigger when remaining tool calls (requires `maxToolCallsPerTurn`) `<= callsLeft` (0 or omitted disables). */
+  callsLeft?: number;
+  /** Trigger when remaining turn wall time `< timeLeftMs` (0 or omitted disables). */
+  timeLeftMs?: number;
+  /** Optional lower effort applied to subsequent rounds once wrap-up triggers. */
+  lightEffort?: LiveEffort;
+  /** Optional custom note (supports `{rounds_left}` substitution; truncated to 1000 characters). */
+  note?: string;
+}
+
+/**
+ * Configuration for the single hidden draw reminder.
+ * Triggers only when a tool marked the turn drawable (`toolOutput({ drawable: true })`) and no
+ * later tool cleared it (`drawable: false`).
+ */
+export interface LiveDrawReminderConfig {
+  /** Remaining wall-time cap once the reminder fires in milliseconds; default 60000 (clamped 5000 to 120000). */
+  timeoutMs?: number;
+  /** Minimum remaining rounds required to send the reminder; default 2 (min 1). */
+  minRoundsLeft?: number;
+  /** Optional lower effort applied to reminder round(s). */
+  lightEffort?: LiveEffort;
+  /** Optional custom hidden prompt (truncated to 1000 characters). */
+  message?: string;
+}
+
+/** Opt-in turn-ending policies (all disabled by default). */
+export interface LiveTurnEndings {
+  /** Inject a remaining-budget note into the last tool result when running low on steps, calls or wall time. */
+  wrapUp?: LiveWrapUpConfig;
+  /** Send at most one hidden reminder asking the model to render a dashboard after chart-worthy tool data. */
+  drawReminder?: LiveDrawReminderConfig;
+  /** Preserve an already-accepted dashboard instead of discarding the turn when a later round fails with a recoverable error. */
+  preserveAcceptedDashboard?: boolean;
 }
 
 /** Everything one turn needs. Only `connector`, `model`, `system`, `history`, `prompt`, `tools`, `signal` and `onEvent` are required. */
@@ -57,6 +116,10 @@ export interface AgentTurnOptions {
   extensions?: LiveRequestExtensions;
   tools: LiveTool[];
   limits?: LiveLimits;
+  /** Opt-in turn-ending policies (`wrapUp`, `drawReminder`, `preserveAcceptedDashboard`). */
+  turnEndings?: LiveTurnEndings;
+  /** Epoch timestamp (milliseconds) when the whole turn times out; used by `wrapUp.timeLeftMs` and `drawReminder.timeoutMs`. */
+  turnDeadlineMs?: number;
   /** `false` asks the connector to leave its provider-run server tools out of every call of this turn. */
   serverTools?: boolean;
   /** Stable cache routing key (for example the conversation id) passed to connectors that use `prompt_cache_key`. */
@@ -73,6 +136,10 @@ export interface AgentTurnOptions {
   onToolOutput?(callId: string, output: unknown): void;
   /** @internal Handles a candidate dashboard emitted directly by a host tool before its closing `tool` event. */
   onToolDashboard?: HostToolDashboardHandler;
+  /** @internal Returns the count of dashboards accepted in this turn (covering both `render_dashboard` and host-tool dashboards). */
+  acceptedDashboards?(): number;
+  /** @internal Minimum timeout in milliseconds for `render_dashboard` so a longer client verdict wait is not preempted by a shorter `toolTimeoutMs`. */
+  renderDashboardTimeoutMs?: number;
   /** Who counted the usage; defaults to `'provider'`. */
   usageSource?: LiveUsageSource;
   /** Host price function; a finite, non-negative result becomes `done.costUsd`. The package ships no price table. */
@@ -91,15 +158,32 @@ export interface AgentTurnResult {
   refusalCategory?: string;
 }
 
-const LIMITS: { [K in keyof LiveLimits]-?: { fallback: number; cap: number; min: number } } = {
-  maxRounds: { fallback: 6, cap: 12, min: 1 },
+type RequiredLimitKey =
+  | 'maxRounds'
+  | 'maxToolCallsPerRound'
+  | 'toolTimeoutMs'
+  | 'maxTokens'
+  | 'maxPromptChars'
+  | 'maxTurns'
+  | 'maxServerToolUses'
+  | 'maxToolOutputBytes';
+
+type OptionalLimitKey = 'maxToolCallsPerTurn' | 'maxTurnInputTokens' | 'maxTurnOutputTokens';
+
+const LIMITS: Record<RequiredLimitKey, { fallback: number; cap: number; min: number }> = {
+  maxRounds: { fallback: 6, cap: 24, min: 1 },
   maxToolCallsPerRound: { fallback: 8, cap: 32, min: 1 },
-  toolTimeoutMs: { fallback: 15_000, cap: 60_000, min: 1 },
+  toolTimeoutMs: { fallback: 15_000, cap: 300_000, min: 1 },
   maxTokens: { fallback: 16_000, cap: 64_000, min: 1 },
   maxPromptChars: { fallback: 4000, cap: 16_000, min: 1 },
   maxTurns: { fallback: 10, cap: 50, min: 1 },
   maxServerToolUses: { fallback: 6, cap: 50, min: 0 },
   maxToolOutputBytes: { fallback: 131_072, cap: 524_288, min: 1024 },
+};
+const OPTIONAL_LIMITS: Record<OptionalLimitKey, { cap: number; min: number }> = {
+  maxToolCallsPerTurn: { cap: 256, min: 1 },
+  maxTurnInputTokens: { cap: 10_000_000, min: 1 },
+  maxTurnOutputTokens: { cap: 500_000, min: 1 },
 };
 const MAX_CONTEXT_BYTES = 2048;
 const MAX_SUMMARY_LENGTH = 200;
@@ -108,17 +192,133 @@ const MAX_NAME_ECHO = 64;
 const MAX_WIRE_TOOL_RESULT_BYTES = 393_216;
 /** Reasoning passed on per turn, in characters. */
 const MAX_REASONING = 32_768;
+const RENDER_DASHBOARD_TOOL = 'render_dashboard';
+const TOOL_CALL_LIMIT_OUTPUT = 'Not run: this turn reached its tool-call limit.';
+const TOOL_CALL_LIMIT_SUMMARY = 'tool-call limit reached';
+const DEFAULT_DRAW_REMINDER_TIMEOUT_MS = 60_000;
+const MIN_DRAW_REMINDER_TIMEOUT_MS = 5000;
+const MAX_DRAW_REMINDER_TIMEOUT_MS = 120_000;
+const DEFAULT_DRAW_REMINDER_MIN_ROUNDS_LEFT = 2;
+const MAX_TURN_ENDING_NOTE_LENGTH = 1000;
+const DEFAULT_DRAW_REMINDER = '[Server note, not written by the user: your reply is shown, but no dashboard was rendered yet. If the data from this turn warrants a visual dashboard and the user did not ask for text only, call render_dashboard now. Write no further text.]';
+const DASHBOARD_RENDERED_FILLER = '(dashboard rendered)';
+const EFFORT_RANK: Record<LiveEffort, number> = { low: 0, medium: 1, high: 2, xhigh: 3, max: 4 };
+const RECOVERABLE_BOARD_ERRORS: ReadonlySet<LiveErrorCode> = new Set([
+  'provider-unavailable',
+  'provider-rate-limit',
+  'provider-stream',
+  'network',
+  'too-long',
+  'too-many-rounds',
+  'token-limit',
+]);
 
 /** Resolve `limits` against the defaults and hard caps; fractional values round down. */
-export function clampLimits(limits: LiveLimits = {}): Required<LiveLimits> {
-  const out = {} as Required<LiveLimits>;
-  for (const key of Object.keys(LIMITS) as (keyof LiveLimits)[]) {
+export function clampLimits(limits: LiveLimits = {}): ResolvedLiveLimits {
+  const out = {} as ResolvedLiveLimits;
+  for (const key of Object.keys(LIMITS) as RequiredLimitKey[]) {
     const { fallback, cap, min } = LIMITS[key];
     const raw = limits[key];
     const value = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : Number.NaN;
     out[key] = Number.isNaN(value) || value < min ? fallback : Math.min(value, cap);
   }
+  for (const key of Object.keys(OPTIONAL_LIMITS) as OptionalLimitKey[]) {
+    const { cap, min } = OPTIONAL_LIMITS[key];
+    const raw = limits[key];
+    const value = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : Number.NaN;
+    if (!Number.isNaN(value) && value >= min) out[key] = Math.min(value, cap);
+  }
   return out;
+}
+
+function positiveInt(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 ? Math.floor(value) : 0;
+}
+
+function boundedNote(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? cutText(trimmed, MAX_TURN_ENDING_NOTE_LENGTH) : undefined;
+}
+
+function validEffort(value: unknown): LiveEffort | undefined {
+  return typeof value === 'string' && Object.hasOwn(EFFORT_RANK, value) ? value as LiveEffort : undefined;
+}
+
+interface ResolvedWrapUp {
+  roundsLeft: number;
+  callsLeft: number;
+  timeLeftMs: number;
+  lightEffort?: LiveEffort;
+  note?: string;
+}
+
+interface ResolvedDrawReminder {
+  timeoutMs: number;
+  minRoundsLeft: number;
+  lightEffort?: LiveEffort;
+  message?: string;
+}
+
+interface ResolvedTurnEndings {
+  wrapUp?: ResolvedWrapUp;
+  drawReminder?: ResolvedDrawReminder;
+  preserveAcceptedDashboard: boolean;
+}
+
+function resolveTurnEndings(raw: LiveTurnEndings | undefined): ResolvedTurnEndings {
+  if (!raw) return { preserveAcceptedDashboard: false };
+  let wrapUp: ResolvedWrapUp | undefined;
+  if (raw.wrapUp) {
+    const lightEffort = validEffort(raw.wrapUp.lightEffort);
+    const note = boundedNote(raw.wrapUp.note);
+    wrapUp = {
+      roundsLeft: positiveInt(raw.wrapUp.roundsLeft),
+      callsLeft: positiveInt(raw.wrapUp.callsLeft),
+      timeLeftMs: positiveInt(raw.wrapUp.timeLeftMs),
+      ...(lightEffort ? { lightEffort } : {}),
+      ...(note ? { note } : {}),
+    };
+  }
+  let drawReminder: ResolvedDrawReminder | undefined;
+  if (raw.drawReminder) {
+    const rawTimeout = positiveInt(raw.drawReminder.timeoutMs);
+    const timeoutMs = rawTimeout === 0
+      ? DEFAULT_DRAW_REMINDER_TIMEOUT_MS
+      : Math.min(MAX_DRAW_REMINDER_TIMEOUT_MS, Math.max(MIN_DRAW_REMINDER_TIMEOUT_MS, rawTimeout));
+    const minRoundsLeft = positiveInt(raw.drawReminder.minRoundsLeft) || DEFAULT_DRAW_REMINDER_MIN_ROUNDS_LEFT;
+    const lightEffort = validEffort(raw.drawReminder.lightEffort);
+    const message = boundedNote(raw.drawReminder.message);
+    drawReminder = {
+      timeoutMs,
+      minRoundsLeft,
+      ...(lightEffort ? { lightEffort } : {}),
+      ...(message ? { message } : {}),
+    };
+  }
+  return {
+    ...(wrapUp ? { wrapUp } : {}),
+    ...(drawReminder ? { drawReminder } : {}),
+    preserveAcceptedDashboard: raw.preserveAcceptedDashboard === true,
+  };
+}
+
+function lowerEffort(current: LiveEffort | undefined, light: LiveEffort | undefined): LiveEffort | undefined {
+  if (!light) return current;
+  if (!current) return light;
+  return EFFORT_RANK[light] < EFFORT_RANK[current] ? light : current;
+}
+
+function formatWrapUpNote(cfg: ResolvedWrapUp, remainingRounds: number): string {
+  if (cfg.note) return cfg.note.replaceAll('{rounds_left}', String(remainingRounds));
+  return `[Step budget: ${remainingRounds} steps left for this answer. Stop exploring: if a dashboard is needed, draw it now from the data you already have, and keep the last step for your written reply.]`;
+}
+
+function appendWrapUpNote(toolMessage: LiveMessage, note: string, maxBytes: number): void {
+  const last = toolMessage.parts.at(-1) as Extract<LivePart, { type: 'tool-result' }>;
+  const base = typeof last.output === 'string' ? last.output : JSON.stringify(last.output);
+  const noted = `${base}\n\n${note}`;
+  if (utf8Bytes(JSON.stringify(noted)) <= maxBytes) last.output = noted;
 }
 
 class TurnError extends Error {
@@ -180,28 +380,35 @@ interface Running {
  * Stream one model call. One re-issue only for a `network` failure before the first event. `running`
  * holds the usage known so far, so a round that is stopped or breaks off still counts.
  */
-async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: Running): Promise<Round & { stop: NonNullable<Round['stop']> }> {
+async function streamRound(
+  o: AgentTurnOptions,
+  req: LiveModelRequest,
+  running: Running,
+  roundSignal: AbortSignal,
+  muteText: boolean,
+): Promise<Round & { stop: NonNullable<Round['stop']> }> {
+  const abortError = (): TurnError => new TurnError(o.signal.aborted ? 'aborted' : 'timeout');
   for (let attempt = 0; ; attempt += 1) {
     const round: Round = { parts: [], calls: [], usage: {} };
     let seen = false;
     let iterator: AsyncIterator<LiveStreamEvent> | undefined;
     try {
-      iterator = o.connector.stream(req, o.signal)[Symbol.asyncIterator]();
+      iterator = o.connector.stream(req, roundSignal)[Symbol.asyncIterator]();
       for (;;) {
-        if (o.signal.aborted) throw new TurnError('aborted');
-        const next = await orAborted(Promise.resolve(iterator.next()), o.signal);
-        if (!next) throw new TurnError('aborted');
+        if (roundSignal.aborted) throw abortError();
+        const next = await orAborted(Promise.resolve(iterator.next()), roundSignal);
+        if (!next) throw abortError();
         if (next.done) break;
         const event = next.value;
         if (!seen) running.usage = { estimated: true };
         seen = true;
-        if (o.signal.aborted) throw new TurnError('aborted');
+        if (roundSignal.aborted) throw abortError();
         if (event.type === 'text-delta') {
           if (!event.text) continue;
           const last = round.parts.at(-1);
           if (last?.type === 'text') last.text += event.text;
           else round.parts.push({ type: 'text', text: event.text });
-          emit(o, { type: 'text', text: event.text });
+          if (!muteText) emit(o, { type: 'text', text: event.text });
         } else if (event.type === 'reasoning-delta') {
           const text = req.reasoning ? cutText(event.text, MAX_REASONING - running.reasoning) : '';
           running.reasoning += text.length;
@@ -223,10 +430,10 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: 
     } catch (error) {
       // A listener can throw while the provider is suspended at a yield.
       invokeSafe(() => iterator?.return?.());
-      if (!seen && attempt === 0 && !o.signal.aborted && error instanceof LiveProviderError && error.code === 'network') continue;
+      if (!seen && attempt === 0 && !roundSignal.aborted && error instanceof LiveProviderError && error.code === 'network') continue;
       throw error;
     }
-    if (o.signal.aborted) throw new TurnError('aborted');
+    if (roundSignal.aborted) throw abortError();
     // A connector stream that ends without its stop event failed; its partial events are discarded.
     if (!round.stop) throw new TurnError('provider-stream');
     return { ...round, stop: round.stop };
@@ -253,13 +460,32 @@ function wireResultField(result: LiveToolResult): { result?: JsonValue } {
   }
 }
 
+type CallSlot = 'run' | 'round-limit' | 'turn-limit';
+
 /** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
-async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>, locale: string | undefined): Promise<LiveMessage> {
+async function runCalls(
+  o: AgentTurnOptions,
+  calls: Round['calls'],
+  conversation: readonly LiveMessage[],
+  limits: ResolvedLiveLimits,
+  locale: string | undefined,
+  callsUsed: { count: number },
+  localAccepted: { count: number },
+  roundSignal: AbortSignal,
+): Promise<{ message: LiveMessage; drawable?: boolean }> {
   const byName = new Map<string, LiveTool>();
   for (const t of o.tools) if (!byName.has(t.name)) byName.set(t.name, t);
+  const slots: CallSlot[] = calls.map((call, index) => {
+    if (index >= limits.maxToolCallsPerRound) return 'round-limit';
+    if (call.name !== RENDER_DASHBOARD_TOOL && limits.maxToolCallsPerTurn !== undefined && callsUsed.count >= limits.maxToolCallsPerTurn) {
+      return 'turn-limit';
+    }
+    if (call.name !== RENDER_DASHBOARD_TOOL) callsUsed.count += 1;
+    return 'run';
+  });
   // A listener or `checkDashboard` abort can end the turn while siblings are running or waiting for approval.
   const failed = new AbortController();
-  const signal = AbortSignal.any([o.signal, failed.signal]);
+  const signal = AbortSignal.any([roundSignal, failed.signal]);
   let turnAbortCode: LiveErrorCode | undefined;
   const abortTurn = (code: LiveErrorCode): void => {
     turnAbortCode ??= code;
@@ -287,6 +513,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
   });
   const outcomes = await Promise.all(calls.map(async (call, index): Promise<LiveToolResult> => {
     if (failed.signal.aborted) return rejected('tool aborted');
+    const slot = slots[index]!;
     const started = Date.now();
     const tool = byName.get(call.name);
     // The running event precedes validation. Its listener must not edit a pending call.
@@ -300,8 +527,21 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
       }
     }
     notify({ type: 'tool', id: call.id, name: call.name, state: 'running', input });
+    if (slot === 'turn-limit') {
+      const limited = rejected(TOOL_CALL_LIMIT_OUTPUT);
+      notify({
+        type: 'tool',
+        id: call.id,
+        name: call.name,
+        state: 'error',
+        input: call.input,
+        summary: TOOL_CALL_LIMIT_SUMMARY,
+        ms: 0,
+      }, limited);
+      return limited;
+    }
     let result: LiveToolResult | undefined;
-    if (index >= limits.maxToolCallsPerRound) result = rejected('too many tool calls');
+    if (slot === 'round-limit') result = rejected('too many tool calls');
     else if (!tool) result = rejected(`unknown tool: ${cutText(call.name, MAX_NAME_ECHO)}`);
     // Connectors pass a tool input whose JSON did not parse through as the raw string.
     else if (typeof call.input === 'string') result = rejected('tool input is not valid JSON; send a JSON object');
@@ -333,9 +573,12 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
         if (!result) {
           notify({ type: 'status', tool: call.name });
           const context = makeContext();
+          const toolTimeoutMs = call.name === RENDER_DASHBOARD_TOOL && o.renderDashboardTimeoutMs !== undefined
+            ? Math.max(limits.toolTimeoutMs, o.renderDashboardTimeoutMs)
+            : limits.toolTimeoutMs;
           const ranOutcome = checked
-            ? await runAdmittedTool(tool, checked.value, context, limits.toolTimeoutMs, onError)
-            : await runToolOutcome(tool, call.input, context, limits.toolTimeoutMs, onError);
+            ? await runAdmittedTool(tool, checked.value, context, toolTimeoutMs, onError)
+            : await runToolOutcome(tool, call.input, context, toolTimeoutMs, onError);
           if (ranOutcome.abortCode !== undefined) {
             abortTurn(ranOutcome.abortCode);
             return rejected('tool aborted');
@@ -351,6 +594,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
               });
               if (signal.aborted) return rejected('tool aborted');
               if (outcome.accepted) {
+                localAccepted.count += 1;
                 const base = typeof result.output === 'string' ? result.output : JSON.stringify(result.output);
                 const noted = `${base}${formatAutoDashboardNote(outcome.revision, outcome.title, result.dashboard.modelNote)}`;
                 if (utf8Bytes(JSON.stringify(noted)) <= limits.maxToolOutputBytes) {
@@ -385,12 +629,15 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
     return result;
   }));
   if (turnAbortCode !== undefined && !o.signal.aborted) throw new TurnError(turnAbortCode);
+  let drawable: boolean | undefined;
+  const parts: LivePart[] = calls.map((call, i) => {
+    const outcome = outcomes[i]!;
+    if (!outcome.isError && typeof outcome.drawable === 'boolean') drawable = outcome.drawable;
+    return { type: 'tool-result', id: call.id, name: call.name, output: outcome.output as JsonValue | string, ...(outcome.isError ? { isError: true } : {}) };
+  });
   return {
-    role: 'tool',
-    parts: calls.map((call, i) => {
-      const { output, isError } = outcomes[i]!;
-      return { type: 'tool-result', id: call.id, name: call.name, output: output as JsonValue | string, ...(isError ? { isError: true } : {}) };
-    }),
+    message: { role: 'tool', parts },
+    ...(drawable === undefined ? {} : { drawable }),
   };
 }
 
@@ -421,8 +668,24 @@ function priceOf(o: AgentTurnOptions, usage: LiveUsage): number | undefined {
  */
 export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult> {
   const limits = clampLimits(o.limits);
+  const endings = resolveTurnEndings(o.turnEndings);
   let usage: LiveUsage = { input: 0, output: 0 };
   const running: Running = { reasoning: 0 };
+  const localAccepted = { count: 0 };
+  const acceptedCount = (): number => (o.acceptedDashboards ? o.acceptedDashboards() : localAccepted.count);
+  let messages: LiveMessage[] = [];
+  let cleanCheckpoint = 0;
+  let replyCheckpoint: number | undefined;
+  let reminderTimer: ReturnType<typeof setTimeout> | undefined;
+  const finishTurn = (stopReason: string): AgentTurnResult => {
+    const costUsd = priceOf(o, usage);
+    const done: LiveWireEvent = {
+      type: 'done', provider: o.connector.provider, model: o.model, usage, usageSource: o.usageSource ?? 'provider',
+      stopReason, history: messages, ...(costUsd === undefined ? {} : { costUsd }),
+    };
+    invokeSafe(() => o.onEvent(done));
+    return { ok: true, history: messages, usage, stopReason, ...(costUsd === undefined ? {} : { costUsd }) };
+  };
   try {
     if (typeof o.prompt !== 'string' || !o.prompt.trim() || o.prompt.length > limits.maxPromptChars) throw new TurnError('request');
     if (o.history.filter(message => message.role === 'user').length >= limits.maxTurns) throw new TurnError('conversation-full');
@@ -431,7 +694,8 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       locale = canonicalLocale(o.locale);
       if (!locale) throw new TurnError('request');
     }
-    const messages: LiveMessage[] = [...o.history, userMessage(o, locale)];
+    messages = [...o.history, userMessage(o, locale)];
+    cleanCheckpoint = messages.length;
     const seenTools = new Set<string>();
     const tools: LiveToolSpec[] = [];
     for (const t of o.tools) {
@@ -439,17 +703,28 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       seenTools.add(t.name);
       tools.push({ name: t.name, description: t.description, inputSchema: t.inputSchema });
     }
+    const callsUsed = { count: 0 };
+    let drawable = false;
+    let roundEffort = o.effort;
+    let muteText = false;
+    let roundSignal = o.signal;
+    let reminderDeadlineMs: number | undefined;
     for (let round = 1; ; round += 1) {
       if (o.signal.aborted) throw new TurnError('aborted');
       const req: LiveModelRequest = { model: o.model, system: o.system, messages: [...messages], tools, maxTokens: limits.maxTokens };
-      if (o.effort) req.effort = o.effort;
+      if (roundEffort) req.effort = roundEffort;
       if (o.reasoning === 'titles' || o.reasoning === 'summary') req.reasoning = o.reasoning;
       if (o.serverTools === false) req.serverTools = false;
       if (o.promptCacheKey) req.promptCacheKey = o.promptCacheKey;
-      const result = await streamRound(o, req, running);
+      const result = await streamRound(o, req, running, roundSignal, muteText);
       usage = addUsage(usage, result.usage);
       delete running.usage;
       if (serverToolUses(usage) > limits.maxServerToolUses) throw new TurnError('search-limit');
+      const totalInput = usage.input + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+      if ((limits.maxTurnInputTokens !== undefined && totalInput > limits.maxTurnInputTokens)
+          || (limits.maxTurnOutputTokens !== undefined && usage.output > limits.maxTurnOutputTokens)) {
+        throw new TurnError('token-limit');
+      }
       if (result.stop === 'refusal' || result.stop === 'context-full') throw new TurnError(result.stop, result.category);
       const silent = !result.calls.length && !hasText(result);
       // A cut call would be answered with an error, and the model would write the same call again.
@@ -459,30 +734,79 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       if (result.parts.length) messages.push({ role: 'assistant', parts: result.parts });
       const more = result.calls.length > 0 || result.stop === 'pause';
       if (!more) {
-        const history = messages;
-        const costUsd = priceOf(o, usage);
-        const done: LiveWireEvent = {
-          type: 'done', provider: o.connector.provider, model: o.model, usage, usageSource: o.usageSource ?? 'provider',
-          stopReason: result.stop, history, ...(costUsd === undefined ? {} : { costUsd }),
-        };
-        invokeSafe(() => o.onEvent(done));
-        return { ok: true, history, usage, stopReason: result.stop, ...(costUsd === undefined ? {} : { costUsd }) };
+        if (replyCheckpoint !== undefined) {
+          messages.length = replyCheckpoint;
+          return finishTurn('end');
+        }
+        const remainingRounds = Math.max(0, limits.maxRounds - round);
+        if (endings.drawReminder && acceptedCount() === 0 && drawable && remainingRounds >= endings.drawReminder.minRoundsLeft) {
+          replyCheckpoint = messages.length;
+          muteText = true;
+          roundEffort = lowerEffort(roundEffort, endings.drawReminder.lightEffort);
+          const now = Date.now();
+          const cap = now + endings.drawReminder.timeoutMs;
+          reminderDeadlineMs = o.turnDeadlineMs === undefined ? cap : Math.min(o.turnDeadlineMs, cap);
+          const reminderAbort = new AbortController();
+          reminderTimer = setTimeout(() => reminderAbort.abort(), Math.max(0, reminderDeadlineMs - now));
+          roundSignal = AbortSignal.any([o.signal, reminderAbort.signal]);
+          messages.push({ role: 'user', parts: [{ type: 'text', text: endings.drawReminder.message ?? DEFAULT_DRAW_REMINDER }] });
+          continue;
+        }
+        return finishTurn(result.stop);
       }
-      if (round >= limits.maxRounds) throw new TurnError('too-many-rounds');
+      if (round >= limits.maxRounds && (replyCheckpoint === undefined || !result.calls.length)) throw new TurnError('too-many-rounds');
       if (result.calls.length) {
-        messages.push(await runCalls(o, result.calls, [...messages], limits, locale));
+        const ran = await runCalls(o, result.calls, [...messages], limits, locale, callsUsed, localAccepted, roundSignal);
         if (o.signal.aborted) throw new TurnError('aborted');
+        if (roundSignal.aborted) throw new TurnError('timeout');
+        if (ran.drawable !== undefined) drawable = ran.drawable;
+        if (replyCheckpoint !== undefined && acceptedCount() > 0) {
+          messages.length = replyCheckpoint;
+          return finishTurn('end');
+        }
+        if (round >= limits.maxRounds) throw new TurnError('too-many-rounds');
+        if (endings.wrapUp) {
+          const remainingRounds = Math.max(0, limits.maxRounds - round);
+          const remainingCalls = limits.maxToolCallsPerTurn === undefined
+            ? undefined
+            : Math.max(0, limits.maxToolCallsPerTurn - callsUsed.count);
+          const effectiveDeadline = Math.min(o.turnDeadlineMs ?? Infinity, reminderDeadlineMs ?? Infinity);
+          const remainingTimeMs = Number.isFinite(effectiveDeadline) ? Math.max(0, effectiveDeadline - Date.now()) : undefined;
+          const trigger = (endings.wrapUp.roundsLeft > 0 && remainingRounds <= endings.wrapUp.roundsLeft)
+            || (endings.wrapUp.callsLeft > 0 && remainingCalls !== undefined && remainingCalls <= endings.wrapUp.callsLeft)
+            || (endings.wrapUp.timeLeftMs > 0 && remainingTimeMs !== undefined && remainingTimeMs < endings.wrapUp.timeLeftMs);
+          if (trigger) {
+            appendWrapUpNote(ran.message, formatWrapUpNote(endings.wrapUp, remainingRounds), limits.maxToolOutputBytes);
+            roundEffort = lowerEffort(roundEffort, endings.wrapUp.lightEffort);
+          }
+        }
+        messages.push(ran.message);
+        cleanCheckpoint = messages.length;
       }
     }
   } catch (error) {
     const code = errorCode(error, o.signal);
+    if (running.usage) {
+      usage = addUsage(usage, running.usage);
+      delete running.usage;
+    }
+    if (!o.signal.aborted && replyCheckpoint !== undefined) {
+      messages.length = replyCheckpoint;
+      return finishTurn('end');
+    }
+    if (!o.signal.aborted && endings.preserveAcceptedDashboard && acceptedCount() > 0 && RECOVERABLE_BOARD_ERRORS.has(code)) {
+      messages.length = cleanCheckpoint;
+      messages.push({ role: 'assistant', parts: [{ type: 'text', text: DASHBOARD_RENDERED_FILLER }] });
+      return finishTurn('end');
+    }
     invokeSafe(() => o.onEvent({ type: 'error', code }));
     const category = error instanceof TurnError && code === 'refusal' ? error.category : undefined;
-    if (running.usage) usage = addUsage(usage, running.usage);
     const costUsd = priceOf(o, usage);
     return {
       ok: false, history: [...o.history], usage, stopReason: 'error', error: code,
       ...(costUsd === undefined ? {} : { costUsd }), ...(category ? { refusalCategory: category } : {}),
     };
+  } finally {
+    clearTimeout(reminderTimer);
   }
 }

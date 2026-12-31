@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'نیٹ ورک سے رابطہ نہیں ہو سکا۔ اپنا کنکشن چیک کریں، پھر دوبارہ کوشش کریں۔',
   liveErrorConversationFull: 'گفتگو کی حد پوری ہو گئی ہے۔ نئی چیٹ شروع کریں۔',
   liveErrorSearchLimit: 'اس جواب کے لیے تلاش کی حد پوری ہو گئی ہے۔',
+  liveErrorTokenLimit: 'اس جواب کے لیے بہت زیادہ ٹوکن درکار تھے۔ کوئی زیادہ مخصوص سوال پوچھیں۔',
   liveErrorFailed: 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔',
   liveErrorContextTooLarge: 'اس صفحے نے سوال کے ساتھ بہت زیادہ ڈیٹا بھیجا۔',
   liveErrorConflict: 'یہ گفتگو یہاں محفوظ نہیں کی جا سکتی۔',

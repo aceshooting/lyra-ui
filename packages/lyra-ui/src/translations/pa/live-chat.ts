@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'ਨੈੱਟਵਰਕ ਨਾਲ ਕਨੈਕਸ਼ਨ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਆਪਣਾ ਕਨੈਕਸ਼ਨ ਜਾਂਚੋ ਤੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
   liveErrorConversationFull: 'ਗੱਲਬਾਤ ਦੀ ਹੱਦ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਨਵੀਂ ਚੈਟ ਸ਼ੁਰੂ ਕਰੋ।',
   liveErrorSearchLimit: 'ਇਸ ਜਵਾਬ ਲਈ ਖੋਜਾਂ ਦੀ ਹੱਦ ਪੂਰੀ ਹੋ ਗਈ ਹੈ।',
+  liveErrorTokenLimit: 'ਇਸ ਜਵਾਬ ਲਈ ਬਹੁਤ ਜ਼ਿਆਦਾ ਟੋਕਨ ਲੋੜੀਂਦੇ ਸਨ। ਕੋਈ ਵਧੇਰੇ ਸਪਸ਼ਟ ਸਵਾਲ ਪੁੱਛੋ।',
   liveErrorFailed: 'ਕੁਝ ਗੜਬੜ ਹੋ ਗਈ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
   liveErrorContextTooLarge: 'ਇਸ ਪੰਨੇ ਨੇ ਸਵਾਲ ਦੇ ਨਾਲ ਬਹੁਤ ਜ਼ਿਆਦਾ ਡਾਟਾ ਭੇਜਿਆ।',
   liveErrorConflict: 'ਇਹ ਗੱਲਬਾਤ ਇੱਥੇ ਸੰਭਾਲੀ ਨਹੀਂ ਜਾ ਸਕਦੀ।',

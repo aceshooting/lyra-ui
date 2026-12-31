@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Walitti hidhamiinsi neetworkii hin milkoofne. Walitti hidhamiinsa kee sakatta\'iitii irra deebi\'ii yaali.',
   liveErrorConversationFull: 'Haasawni guuteera. Haasawa haaraa jalqabi.',
   liveErrorSearchLimit: 'Daangaan barbaacha deebii kanaaf hayyamamee ga’ameera.',
+  liveErrorTokenLimit: 'Deebiin kun tokeniiwwan garmalee baay’ee barbaade. Gaaffii murtaa’aa ta’e yaali.',
   liveErrorFailed: 'Rakkoon uumame. Irra deebi\'ii yaali.',
   liveErrorContextTooLarge: 'Fuulli kun gaaffii waliin daataa baay’ee ergeera.',
   liveErrorConflict: 'Haasawni kun asitti olkaa’amuu hin danda’u.',

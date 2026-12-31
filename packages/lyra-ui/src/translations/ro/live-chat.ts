@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Conexiunea la rețea a eșuat. Verificați-vă conexiunea și încercați din nou.',
   liveErrorConversationFull: 'Conversația a atins limita. Începeți o conversație nouă.',
   liveErrorSearchLimit: 'S-a atins limita de căutări pentru acest răspuns.',
+  liveErrorTokenLimit: 'Acest răspuns a necesitat prea multe tokenuri. Încercați o întrebare mai specifică.',
   liveErrorFailed: 'A apărut o problemă. Încercați din nou.',
   liveErrorContextTooLarge: 'Această pagină a trimis prea multe date împreună cu întrebarea.',
   liveErrorConflict: 'Această conversație nu poate fi salvată aici.',

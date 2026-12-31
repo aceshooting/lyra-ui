@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Koneksi jaringan gagal. Periksa koneksi Anda, lalu coba lagi.',
   liveErrorConversationFull: 'Percakapan sudah penuh. Mulai percakapan baru.',
   liveErrorSearchLimit: 'Batas pencarian untuk jawaban ini telah tercapai.',
+  liveErrorTokenLimit: 'Jawaban ini memerlukan terlalu banyak token. Coba ajukan pertanyaan yang lebih spesifik.',
   liveErrorFailed: 'Terjadi kesalahan. Coba lagi.',
   liveErrorContextTooLarge: 'Halaman ini mengirim terlalu banyak data bersama pertanyaan.',
   liveErrorConflict: 'Percakapan ini tidak dapat disimpan di sini.',

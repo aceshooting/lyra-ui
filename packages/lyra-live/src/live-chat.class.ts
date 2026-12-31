@@ -556,6 +556,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       : await runLiveTool(name, used, {
           endpoint,
           ...(this.fetch ? { fetch: this.fetch } : {}),
+          ...(this.config?.limits?.directToolTimeoutMs === undefined ? {} : { directToolTimeoutMs: this.config.limits.directToolTimeoutMs }),
           ...(context === false || context === undefined ? {} : { context }),
           locale: this.effectiveLocale,
           tools,

@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Мрежна веза није успостављена. Проверите везу, па покушајте поново.',
   liveErrorConversationFull: 'Достигнута је највећа дужина разговора. Започните нови разговор.',
   liveErrorSearchLimit: 'Достигнут је највећи број претрага за овај одговор.',
+  liveErrorTokenLimit: 'За овај одговор било је потребно превише токена. Поставите конкретније питање.',
   liveErrorFailed: 'Дошло је до грешке. Покушајте поново.',
   liveErrorContextTooLarge: 'Ова страница је уз питање послала превише података.',
   liveErrorConflict: 'Овај разговор не може да се сачува овде.',

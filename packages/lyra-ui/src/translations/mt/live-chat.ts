@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Il-konnessjoni man-network ma rnexxietx. Iċċekkja l-konnessjoni tiegħek u erġa’ pprova.',
   liveErrorConversationFull: 'Il-konversazzjoni laħqet il-limitu tagħha. Ibda konversazzjoni ġdida.',
   liveErrorSearchLimit: 'Intlaħaq il-limitu ta’ tfittxijiet għal din it-tweġiba.',
+  liveErrorTokenLimit: 'Din it-tweġiba kienet teħtieġ wisq tokens. Ipprova mistoqsija aktar speċifika.',
   liveErrorFailed: 'Xi ħaġa marret ħażin. Erġa’ pprova.',
   liveErrorContextTooLarge: 'Din il-paġna bagħtet wisq data mal-mistoqsija.',
   liveErrorConflict: 'Din il-konversazzjoni ma tistax tiġi ssejvjata hawn.',

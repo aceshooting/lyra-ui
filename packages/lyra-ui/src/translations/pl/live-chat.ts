@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Nie udało się połączyć z siecią. Sprawdź połączenie i spróbuj ponownie.',
   liveErrorConversationFull: 'Osiągnięto limit długości rozmowy. Rozpocznij nowy czat.',
   liveErrorSearchLimit: 'Osiągnięto limit wyszukiwań dla tej odpowiedzi.',
+  liveErrorTokenLimit: 'Ta odpowiedź wymagała zbyt wielu tokenów. Spróbuj zadać bardziej szczegółowe pytanie.',
   liveErrorFailed: 'Coś poszło nie tak. Spróbuj ponownie.',
   liveErrorContextTooLarge: 'Ta strona wysłała z pytaniem zbyt dużo danych.',
   liveErrorConflict: 'Tej rozmowy nie można tutaj zapisać.',

@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Připojení k síti se nezdařilo. Zkontrolujte připojení a zkuste to znovu.',
   liveErrorConversationFull: 'Konverzace je plná. Zahajte nový chat.',
   liveErrorSearchLimit: 'Byl dosažen limit vyhledávání pro tuto odpověď.',
+  liveErrorTokenLimit: 'Tato odpověď vyžadovala příliš mnoho tokenů. Zkuste konkrétnější otázku.',
   liveErrorFailed: 'Něco se pokazilo. Zkuste to znovu.',
   liveErrorContextTooLarge: 'Tato stránka odeslala s dotazem příliš mnoho dat.',
   liveErrorConflict: 'Tuto konverzaci zde nelze uložit.',

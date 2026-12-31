@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Ìsopọ̀ nẹ́tíwọ́ọ̀kì kùnà. Ṣàyẹ̀wò ìsopọ̀ rẹ kí o sì tún gbìyànjú.',
   liveErrorConversationFull: 'Ìjíròrò náà ti kún. Bẹ̀rẹ̀ ìjíròrò tuntun.',
   liveErrorSearchLimit: 'A ti dé òpin iye ìṣàwárí tí a lè ṣe fún ìdáhùn yìí.',
+  liveErrorTokenLimit: 'Ìdáhùn yìí gba ọ̀pọ̀ tókìnì jù. Gbìyànjú ìbéèrè tó ṣe pàtó sí i.',
   liveErrorFailed: 'Ìṣòro kan ṣẹlẹ̀. Tún gbìyànjú.',
   liveErrorContextTooLarge: 'Ojú-ìwé yìí fi dátà tó pọ̀ jù ránṣẹ́ pẹ̀lú ìbéèrè náà.',
   liveErrorConflict: 'A kò lè fi ìjíròrò yìí pamọ́ síbí.',

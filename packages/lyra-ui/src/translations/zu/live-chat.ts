@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Ukuxhumeka kunethiwekhi kuhlulekile. Hlola uxhumano lwakho bese uzama futhi.',
   liveErrorConversationFull: 'Ingxoxo isigcwele. Qala ingxoxo entsha.',
   liveErrorSearchLimit: 'Kufinyelelwe emkhawulweni wokusesha wale mpendulo.',
+  liveErrorTokenLimit: 'Le mpendulo idinge amathokheni amaningi kakhulu. Zama umbuzo oqondile kunalo.',
   liveErrorFailed: 'Kukhona okungahambanga kahle. Zama futhi.',
   liveErrorContextTooLarge: 'Leli khasi lithumele idatha eningi kakhulu nombuzo.',
   liveErrorConflict: 'Le ngxoxo ayikwazi ukulondolozwa lapha.',

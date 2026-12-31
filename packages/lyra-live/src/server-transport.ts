@@ -159,7 +159,7 @@ function parseConfig(body: unknown): LiveTransportConfig {
     ...(typeof body['history'] === 'boolean' ? { history: body['history'] } : {}),
     ...(isString(body['defaultProvider']) ? { defaultProvider: body['defaultProvider'] } : {}),
     providers,
-    ...(limits ? { limits: { ...bound('maxPromptChars'), ...bound('maxMessages'), ...bound('maxBodyBytes'), ...bound('maxTurns'), ...bound('maxContextBytes') } } : {}),
+    ...(limits ? { limits: { ...bound('maxPromptChars'), ...bound('maxMessages'), ...bound('maxBodyBytes'), ...bound('maxTurns'), ...bound('maxContextBytes'), ...bound('directToolTimeoutMs') } } : {}),
   };
 }
 

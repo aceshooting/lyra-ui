@@ -103,7 +103,11 @@ fn config_provider(provider: &Provider, models: &[ModelInfo], max_models: usize)
     if let Some(model) = listed.iter().find(|model| is_default(model)) {
         entry.insert("defaultModel".into(), json!(model.id));
     }
-    if let Some(effort) = config.default_effort {
+    if let Some(effort) = config.default_effort
+        && listed
+            .iter()
+            .any(|model| provider.efforts(model).contains(&effort))
+    {
         entry.insert("defaultEffort".into(), json!(effort));
     }
     entry.insert("dataLeavesHost".into(), json!(config.data_leaves_host));
@@ -496,14 +500,17 @@ impl LiveServer {
             tool.as_ref(),
             input.clone(),
             ctx,
-            settings.limits.tool_timeout,
+            settings.limits.effective_direct_tool_timeout(),
             &|error| self.inner.host.on_tool_error(name, error),
         )
         .await;
         if outcome.timed_out {
             return Ok(failure(StatusCode::GATEWAY_TIMEOUT, ErrorCode::Timeout));
         }
-        let result = fit_output(outcome.result, settings.limits.max_tool_output_bytes);
+        let result = fit_output(
+            outcome.result,
+            settings.limits.effective_direct_tool_output_bytes(),
+        );
         let body = if result.is_error {
             json!({ "output": result.output, "isError": true })
         } else {
@@ -727,11 +734,17 @@ fn reported_limits(limits: &Limits) -> Map<String, Json> {
             d.max_context_bytes as u64,
         ),
     ];
-    pairs
+    let mut map: Map<String, Json> = pairs
         .into_iter()
         .filter(|(_, value, fallback)| value != fallback)
         .map(|(key, value, _)| (key.to_owned(), json!(value)))
-        .collect()
+        .collect();
+    if limits.direct_tool_timeout.is_some() || limits.tool_timeout > Duration::from_secs(60) {
+        let ms =
+            u64::try_from(limits.effective_direct_tool_timeout().as_millis()).unwrap_or(u64::MAX);
+        map.insert("directToolTimeoutMs".into(), json!(ms));
+    }
+    map
 }
 
 /// The TCP peer `axum::serve` recorded, when served with connect info.

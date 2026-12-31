@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Не вдалося підключитися до мережі. Перевірте з’єднання й спробуйте ще раз.',
   liveErrorConversationFull: 'Досягнуто граничної довжини розмови. Почніть новий чат.',
   liveErrorSearchLimit: 'Досягнуто ліміту пошукових запитів для цієї відповіді.',
+  liveErrorTokenLimit: 'Для цієї відповіді знадобилося забагато токенів. Поставте вужче запитання.',
   liveErrorFailed: 'Сталася помилка. Спробуйте ще раз.',
   liveErrorContextTooLarge: 'Ця сторінка надіслала разом із запитанням забагато даних.',
   liveErrorConflict: 'Цю розмову не можна зберегти тут.',

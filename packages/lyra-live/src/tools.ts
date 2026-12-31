@@ -172,7 +172,7 @@ export interface RemoteToolOptions {
 
 const TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/u;
 const DEFAULT_TIMEOUT_MS = 15_000;
-const MAX_TIMEOUT_MS = 60_000;
+const MAX_TIMEOUT_MS = 300_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 262_144;
 const TOOL_FAILED = 'tool failed';
 const MAX_GUIDED_ERROR_LENGTH = 8000;
@@ -364,7 +364,7 @@ export async function runAdmittedTool(tool: LiveTool, value: JsonValue, ctx: Liv
 
 /**
  * Validate `input` (with `tool.validate` when present), then run `tool` under `ctx.signal` and a timeout (`timeoutMs`, clamped to
- * 60000; non-positive or non-finite values use 15000). Never rejects: schema failures, thrown
+ * 300000; non-positive or non-finite values use 15000). Never rejects: schema failures, thrown
  * errors, timeouts and aborts become `isError` results, and a timeout or abort also aborts the
  * signal the tool received. Only a `LiveToolError` keeps its message; anything else `run` or
  * `validate` throws becomes `tool failed` and is handed to `onError`, whose own errors are ignored.

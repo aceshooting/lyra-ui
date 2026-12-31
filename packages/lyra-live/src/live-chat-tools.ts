@@ -34,9 +34,11 @@ export type LiveToolCanvas = { view: LyraGenView } | { data: LiveDataTable | Tem
 
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
 const TOOL_TIMEOUT_MS = 15_000;
-/** A server ends its own tools after at most 60 seconds; its answer needs a little longer. */
-const SERVER_TOOL_TIMEOUT_MS = 65_000;
-const MAX_TOOL_RESPONSE_BYTES = 1_048_576;
+const DEFAULT_SERVER_TOOL_WAIT_MS = 60_000;
+const MIN_SERVER_TOOL_TIMEOUT_MS = 65_000;
+const MAX_SERVER_TOOL_TIMEOUT_MS = 305_000;
+const SERVER_TOOL_TIMEOUT_SLACK_MS = 5000;
+const MAX_TOOL_RESPONSE_BYTES = 2_097_152 + 1024;
 const MAX_FORBIDDEN_ERROR_BYTES = 65_536;
 const ERROR_CODE = /^[a-z][a-z0-9-]{0,47}$/u;
 
@@ -78,6 +80,8 @@ export interface ToolRunOptions {
   /** Server mode: post to `{endpoint}/tools` with `fetch`. */
   endpoint?: string;
   fetch?: typeof fetch;
+  /** Server-reported direct tool timeout in milliseconds (from `/config` `limits.directToolTimeoutMs`). */
+  directToolTimeoutMs?: number;
   context?: JsonValue;
   /** Optional BCP 47 locale forwarded to `{endpoint}/tools` and local tools. */
   locale?: string;
@@ -146,11 +150,18 @@ async function postTool(endpoint: string, name: string, input: JsonValue, o: Too
   return body['isError'] === true ? failed('tool-failed') : { output: body['output'] as JsonValue, isError: false };
 }
 
+function serverToolTimeoutMs(directToolTimeoutMs: number | undefined): number {
+  const serverMs = typeof directToolTimeoutMs === 'number' && Number.isFinite(directToolTimeoutMs) && directToolTimeoutMs > 0
+    ? Math.floor(directToolTimeoutMs)
+    : DEFAULT_SERVER_TOOL_WAIT_MS;
+  return Math.min(MAX_SERVER_TOOL_TIMEOUT_MS, Math.max(MIN_SERVER_TOOL_TIMEOUT_MS, serverMs + SERVER_TOOL_TIMEOUT_SLACK_MS));
+}
+
 /** Run one tool without a model; failures, an abort (`aborted`) and a silent server (`timeout`) resolve with `isError: true` and an error code as `output`. */
 export async function runLiveTool(name: string, input: JsonValue, o: ToolRunOptions): Promise<LiveToolResult> {
   const { endpoint } = o;
   try {
-    if (endpoint) return await withTimeLimit(signal => postTool(endpoint, name, input, o, signal), o.signal, SERVER_TOOL_TIMEOUT_MS);
+    if (endpoint) return await withTimeLimit(signal => postTool(endpoint, name, input, o, signal), o.signal, serverToolTimeoutMs(o.directToolTimeoutMs));
     const tool = o.tools.find(entry => entry.name === name);
     if (!tool) return failed('request');
     const { admitForApproval, admitToolInput, runAdmittedTool, toolRequiresApproval } = await import('./live-chat-local-tools.js');

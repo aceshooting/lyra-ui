@@ -219,6 +219,18 @@ fn server_for(fixture: &Json) -> LiveServer {
             let n = value.as_u64().unwrap();
             match key.as_str() {
                 "toolTimeoutMs" => set.tool_timeout = Duration::from_millis(n),
+                "directToolTimeoutMs" => set.direct_tool_timeout = Some(Duration::from_millis(n)),
+                "dashboardVerdictTimeoutMs" => {
+                    set.dashboard_verdict_timeout = Some(Duration::from_millis(n));
+                }
+                "maxToolCallsPerTurn" => {
+                    set.max_tool_calls_per_turn = Some(usize::try_from(n).unwrap())
+                }
+                "maxTurnInputTokens" => set.max_turn_input_tokens = Some(n),
+                "maxTurnOutputTokens" => set.max_turn_output_tokens = Some(n),
+                "maxDirectToolOutputBytes" => {
+                    set.max_direct_tool_output_bytes = Some(usize::try_from(n).unwrap());
+                }
                 "maxContextBytes" => set.max_context_bytes = usize::try_from(n).unwrap(),
                 "maxTurns" => set.max_turns = n,
                 "maxPromptChars" => set.max_prompt_chars = usize::try_from(n).unwrap(),

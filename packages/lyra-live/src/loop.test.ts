@@ -331,17 +331,40 @@ test('clampLimits applies defaults and hard caps', () => {
   assert.deepEqual(clampLimits(), {
     maxRounds: 6, maxToolCallsPerRound: 8, toolTimeoutMs: 15000, maxTokens: 16000, maxPromptChars: 4000, maxTurns: 10, maxServerToolUses: 6, maxToolOutputBytes: 131072,
   });
-  const capped = clampLimits({ maxRounds: 99, toolTimeoutMs: 1e9, maxTokens: 1e9, maxTurns: 1000, maxToolCallsPerRound: 1000 });
-  assert.equal(capped.maxRounds, 12);
-  assert.equal(capped.toolTimeoutMs, 60000);
+  const capped = clampLimits({
+    maxRounds: 99,
+    toolTimeoutMs: 1e9,
+    maxTokens: 1e9,
+    maxTurns: 1000,
+    maxToolCallsPerRound: 1000,
+    maxToolCallsPerTurn: 999,
+    maxTurnInputTokens: 99_000_000,
+    maxTurnOutputTokens: 9_000_000,
+  });
+  assert.equal(capped.maxRounds, 24);
+  assert.equal(capped.toolTimeoutMs, 300_000);
   assert.equal(capped.maxTokens, 64000);
   assert.equal(capped.maxTurns, 50);
   assert.equal(capped.maxToolCallsPerRound, 32);
-  const invalid = clampLimits({ maxRounds: Number.NaN, maxTokens: -5, maxTurns: 0, maxServerToolUses: Infinity });
+  assert.equal(capped.maxToolCallsPerTurn, 256);
+  assert.equal(capped.maxTurnInputTokens, 10_000_000);
+  assert.equal(capped.maxTurnOutputTokens, 500_000);
+  const invalid = clampLimits({
+    maxRounds: Number.NaN,
+    maxTokens: -5,
+    maxTurns: 0,
+    maxServerToolUses: Infinity,
+    maxToolCallsPerTurn: 0,
+    maxTurnInputTokens: Number.NaN,
+    maxTurnOutputTokens: -1,
+  });
   assert.equal(invalid.maxRounds, 6);
   assert.equal(invalid.maxTokens, 16000);
   assert.equal(invalid.maxTurns, 10);
   assert.equal(invalid.maxServerToolUses, 6);
+  assert.equal(invalid.maxToolCallsPerTurn, undefined);
+  assert.equal(invalid.maxTurnInputTokens, undefined);
+  assert.equal(invalid.maxTurnOutputTokens, undefined);
   assert.equal(clampLimits({ maxServerToolUses: 0 }).maxServerToolUses, 0, 'zero disables server tools');
   assert.equal(clampLimits({ maxRounds: 3.7 }).maxRounds, 3);
 });

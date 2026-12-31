@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'नेटवर्क कनेक्शन विफल रहा। अपना कनेक्शन जाँचकर फिर आज़माएँ।',
   liveErrorConversationFull: 'बातचीत की सीमा पूरी हो गई है। नई चैट शुरू करें।',
   liveErrorSearchLimit: 'इस जवाब के लिए खोजों की सीमा पूरी हो गई है।',
+  liveErrorTokenLimit: 'इस जवाब के लिए बहुत ज़्यादा टोकन लगे। कोई अधिक सीमित सवाल पूछें।',
   liveErrorFailed: 'कुछ गड़बड़ी हुई। फिर आज़माएँ।',
   liveErrorContextTooLarge: 'इस पृष्ठ ने प्रश्न के साथ बहुत अधिक डेटा भेजा।',
   liveErrorConflict: 'यह बातचीत यहाँ सहेजी नहीं जा सकती।',

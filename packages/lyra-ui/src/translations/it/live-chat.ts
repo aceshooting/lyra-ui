@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Connessione di rete non riuscita. Controlla la connessione e riprova.',
   liveErrorConversationFull: 'La conversazione ha raggiunto il limite. Inizia una nuova chat.',
   liveErrorSearchLimit: 'È stato raggiunto il limite di ricerche per questa risposta.',
+  liveErrorTokenLimit: 'Questa risposta ha richiesto troppi token. Prova con una domanda più mirata.',
   liveErrorFailed: 'Si è verificato un errore. Riprova.',
   liveErrorContextTooLarge: 'Questa pagina ha inviato troppi dati con la domanda.',
   liveErrorConflict: 'Questa conversazione non può essere salvata qui.',

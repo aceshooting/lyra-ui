@@ -27,7 +27,7 @@ use crate::host::{ChatBody, Outcome, RateGrant, RequestExtensions, TurnReport};
 use crate::http::{self, Refusal, refuse};
 use crate::locale;
 use crate::server::{Inner, run_blocking_store};
-use crate::settings::{Limits, Provider};
+use crate::settings::{DrawReminderConfig, Limits, Provider, TurnEndings, WrapUpConfig};
 use crate::tool::{Tool, truncate_utf16};
 use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, ToolState, WireEvent};
 use crate::view_context::parse_view_context;
@@ -66,6 +66,8 @@ pub(crate) struct ChatRequest {
     pub is_new: bool,
     /// Size of the smallest next request with the same members and no history.
     pub envelope_bytes: usize,
+    /// Efforts advertised for the selected model; empty when the model offers no effort picker.
+    pub offered_efforts: Vec<Effort>,
 }
 
 fn bad() -> Refusal {
@@ -258,11 +260,15 @@ pub(crate) async fn parse(
         .await
         .ok_or_else(|| refuse(StatusCode::BAD_GATEWAY, ErrorCode::ProviderUnavailable))?;
     let model = models.iter().find(|m| m.id == model_id).ok_or_else(bad)?;
+    let offered_efforts = provider.efforts(model);
     let effort = match body.get("effort") {
-        None => None,
+        None => provider
+            .config
+            .default_effort
+            .filter(|e| offered_efforts.is_empty() || offered_efforts.contains(e)),
         Some(value) => {
             let effort = value.as_str().and_then(Effort::parse).ok_or_else(bad)?;
-            if !provider.efforts(model).contains(&effort) {
+            if !offered_efforts.contains(&effort) {
                 return Err(bad());
             }
             Some(effort)
@@ -301,7 +307,51 @@ pub(crate) async fn parse(
         claim,
         is_new,
         envelope_bytes,
+        offered_efforts,
     })
+}
+
+fn effective_light_effort(
+    light: Option<Effort>,
+    offered_efforts: &[Effort],
+    provider_default_effort: Option<Effort>,
+) -> Option<Effort> {
+    let light = light?;
+    let allowed = if offered_efforts.is_empty() {
+        provider_default_effort.is_some()
+    } else {
+        offered_efforts.contains(&light)
+    };
+    allowed.then_some(light)
+}
+
+fn effective_turn_endings(
+    endings: &TurnEndings,
+    offered_efforts: &[Effort],
+    provider_default_effort: Option<Effort>,
+) -> TurnEndings {
+    TurnEndings {
+        wrap_up: endings.wrap_up.as_ref().map(|cfg| WrapUpConfig {
+            light_effort: effective_light_effort(
+                cfg.light_effort,
+                offered_efforts,
+                provider_default_effort,
+            ),
+            ..cfg.clone()
+        }),
+        draw_reminder: endings
+            .draw_reminder
+            .as_ref()
+            .map(|cfg| DrawReminderConfig {
+                light_effort: effective_light_effort(
+                    cfg.light_effort,
+                    offered_efforts,
+                    provider_default_effort,
+                ),
+                ..cfg.clone()
+            }),
+        preserve_accepted_dashboard: endings.preserve_accepted_dashboard,
+    }
 }
 
 /// What the route resolved before the turn.
@@ -639,7 +689,7 @@ async fn run(
         turn_id.clone(),
         Arc::clone(&emit),
         Arc::clone(&inner.verdicts),
-        settings.limits.tool_timeout,
+        settings.limits.effective_dashboard_verdict_timeout(),
         chat.revision,
         checker,
         cancel.child_token(),
@@ -656,6 +706,12 @@ async fn run(
     );
     let on_tool_error = |tool: &str, error: &str| inner.host.on_tool_error(tool, error);
     let request_context = chat.body.context.as_ref().map(|c| Arc::new(c.clone()));
+    let turn_deadline = tokio::time::Instant::now() + settings.limits.timeout;
+    let turn_endings = effective_turn_endings(
+        &settings.turn_endings,
+        &chat.offered_efforts,
+        provider.config.default_effort,
+    );
     let turn = agent::run_turn_with(
         TurnInput {
             connector: provider.config.connector.as_ref(),
@@ -670,6 +726,8 @@ async fn run(
             context: extras.context.as_deref(),
             tools: &tools,
             limits: &settings.limits,
+            turn_endings: &turn_endings,
+            turn_deadline: Some(turn_deadline),
             server_tools: extras.server_tools,
             prompt_cache_key: Some(&chat.body.conversation_id),
             owner,
@@ -687,7 +745,7 @@ async fn run(
     let mut timed_out = false;
     let turn = tokio::select! {
         turn = &mut turn => turn,
-        () = tokio::time::sleep(settings.limits.timeout) => {
+        () = tokio::time::sleep_until(turn_deadline) => {
             // The turn ends itself, so its report counts what it spent.
             timed_out = true;
             cancel.cancel();

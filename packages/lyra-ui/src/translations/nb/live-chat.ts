@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Nettverksforbindelsen sviktet. Sjekk forbindelsen og prøv igjen.',
   liveErrorConversationFull: 'Samtalen er full. Start en ny samtale.',
   liveErrorSearchLimit: 'Grensen for antall søk for dette svaret er nådd.',
+  liveErrorTokenLimit: 'Dette svaret krevde for mange tokener. Prøv et mer avgrenset spørsmål.',
   liveErrorFailed: 'Noe gikk galt. Prøv igjen.',
   liveErrorContextTooLarge: 'Denne siden sendte for mye data med spørsmålet.',
   liveErrorConflict: 'Denne samtalen kan ikke lagres her.',

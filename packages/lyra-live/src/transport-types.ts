@@ -75,8 +75,8 @@ export interface LiveTransportConfig {
   defaultProvider?: string;
   /** May be empty: a tools-only server answers `runTool` but no chat turn. */
   providers: LiveProviderConfig[];
-  /** Bounds the server reports. `maxContextBytes` (default 4096) bounds the serialized `context`; over it the transport fails the turn with `context-too-large` before sending. */
-  limits?: { maxPromptChars?: number; maxMessages?: number; maxBodyBytes?: number; maxTurns?: number; maxContextBytes?: number };
+  /** Bounds the server reports. `maxContextBytes` (default 4096) bounds the serialized `context`; over it the transport fails the turn with `context-too-large` before sending. `directToolTimeoutMs` (when reported) aligns `<lr-live-chat>.runTool()` with long server direct-tool timeouts. */
+  limits?: { maxPromptChars?: number; maxMessages?: number; maxBodyBytes?: number; maxTurns?: number; maxContextBytes?: number; directToolTimeoutMs?: number };
 }
 
 /**

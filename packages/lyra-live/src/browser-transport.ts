@@ -9,7 +9,7 @@ import { buildLiveSystemPrompt, createServerDashboardPipeline, readElementDocsTo
 import type { LiveConnector, LiveModelInfo } from './connector.js';
 import { createHistoryRecord, LiveHistoryConflictError, type ConversationStore, type HistoryRecord } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
-import { runAgentTurn, type LiveLimits } from './loop.js';
+import { runAgentTurn, type LiveLimits, type LiveTurnEndings } from './loop.js';
 import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './presets.js';
 import type { OpenAiPresetOptions } from './openai-responses.js';
 import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
@@ -37,6 +37,8 @@ export interface BrowserTransportOptions {
   /** Where finished turns are appended as `byok` records; an append that fails or takes longer than 30 seconds never fails the turn. */
   history?: ConversationStore;
   limits?: LiveLimits;
+  /** Opt-in turn-ending policies (`wrapUp`, `drawReminder`, `preserveAcceptedDashboard`). */
+  turnEndings?: LiveTurnEndings;
   /** Shows reasoning while the model works. Anthropic offers titles and summaries, Gemini and OpenAI Responses offer summaries. Default 'off'. */
   reasoning?: LiveReasoning;
   /** Host price function; a finite, non-negative result becomes `done.costUsd` and the record's `costUsd`. */
@@ -302,6 +304,8 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         ...(requestContext === undefined ? {} : { requestContext }),
         tools: [...own, ...(o.tools ?? [])],
         ...(o.limits ? { limits: o.limits } : {}),
+        ...(o.turnEndings ? { turnEndings: o.turnEndings } : {}),
+        acceptedDashboards: () => boards.length,
         ...(o.reasoning ? { reasoning: o.reasoning } : {}),
         signal: controller.signal,
         usageSource: 'browser',

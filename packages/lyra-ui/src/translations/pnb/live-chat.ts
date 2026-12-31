@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'نیٹ ورک نال رابطہ نئیں ہو سکیا۔ اپنا کنکشن ویکھ کے فیر کوشش کرو۔',
   liveErrorConversationFull: 'گل بات دی حد پوری ہو گئی اے۔ نویں چیٹ شروع کرو۔',
   liveErrorSearchLimit: 'ایس جواب لئی کھوجاں دی حد پوری ہو گئی اے۔',
+  liveErrorTokenLimit: 'ایس جواب لئی بہت زیادہ ٹوکن درکار سن۔ کوئی ودھیک خاص سوال پچھو۔',
   liveErrorFailed: 'کجھ گڑبڑ ہو گئی۔ فیر کوشش کرو۔',
   liveErrorContextTooLarge: 'ایس صفحے نے سوال دے نال بہت ودھ ڈیٹا بھیجیا۔',
   liveErrorConflict: 'ایہہ گل بات ایتھے محفوظ نئیں ہو سکدی۔',

@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Ha fallat la connexió de xarxa. Comproveu la connexió i torneu-ho a provar.',
   liveErrorConversationFull: 'La conversa ha arribat al límit. Comenceu un xat nou.',
   liveErrorSearchLimit: 'S’ha arribat al límit de cerques per a aquesta resposta.',
+  liveErrorTokenLimit: 'Aquesta resposta ha requerit massa tokens. Proveu de fer una pregunta més concreta.',
   liveErrorFailed: 'S’ha produït un error. Torneu-ho a provar.',
   liveErrorContextTooLarge: 'Aquesta pàgina ha enviat massa dades amb la pregunta.',
   liveErrorConflict: 'Aquesta conversa no es pot desar aquí.',

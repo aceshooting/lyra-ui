@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'የአውታረ መረብ ግንኙነቱ አልተሳካም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።',
   liveErrorConversationFull: 'ውይይቱ ሞልቷል። አዲስ ውይይት ይጀምሩ።',
   liveErrorSearchLimit: 'ለዚህ መልስ የተፈቀደው የፍለጋ ብዛት ገደብ ላይ ደርሷል።',
+  liveErrorTokenLimit: 'ይህ መልስ እጅግ ብዙ ቶከኖችን ጠይቋል። ይበልጥ የተወሰነ ጥያቄ ይሞክሩ።',
   liveErrorFailed: 'ችግር ተፈጥሯል። እንደገና ይሞክሩ።',
   liveErrorContextTooLarge: 'ይህ ገጽ ከጥያቄው ጋር በጣም ብዙ ውሂብ ልኳል።',
   liveErrorConflict: 'ይህ ውይይት እዚህ ሊቀመጥ አይችልም።',

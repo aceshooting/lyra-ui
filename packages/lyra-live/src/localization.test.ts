@@ -7,7 +7,7 @@ const ERROR_CODES: readonly LiveErrorCode[] = [
   'aborted', 'provider-auth', 'provider-rate-limit', 'provider-rejected', 'provider-unavailable',
   'provider-stream', 'too-many-rounds', 'too-long', 'context-full', 'refusal', 'tool-failed',
   'unauthorized', 'forbidden', 'rate-limited', 'request', 'too-large', 'timeout', 'network', 'conversation-full',
-  'search-limit', 'failed', 'context-too-large', 'conflict',
+  'search-limit', 'token-limit', 'failed', 'context-too-large', 'conflict',
 ];
 
 test('every error code maps to its own error message', () => {

@@ -30,6 +30,8 @@ export interface ChatRequest {
   viewContext?: string;
   /** Revision of the current dashboard: the stateful transcript's, else the view context's when it names this handler's surface. */
   revision?: number;
+  /** Efforts advertised for the selected model; empty when the model offers no effort picker. */
+  offeredEfforts: readonly LiveEffort[];
 }
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
@@ -165,9 +167,16 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown,
   const messages = settings.options.transcripts ? stored?.history ?? [] : history(body['history'], settings.limits.maxMessages);
   const tag = parseRequestLocale(body['locale']);
   const context = parseRequestContext(body['context'], settings.limits.maxContextBytes);
-  const effort = body['effort'];
+  const rawEffort = body['effort'];
   const model = await allowedModel(provider, modelId);
-  if (effort !== undefined && !modelEfforts(provider, model).includes(effort as LiveEffort)) return bad();
+  const offeredEfforts = modelEfforts(provider, model);
+  let effort: LiveEffort | undefined;
+  if (rawEffort !== undefined) {
+    if (!offeredEfforts.includes(rawEffort as LiveEffort)) return bad();
+    effort = rawEffort as LiveEffort;
+  } else if (provider.defaultEffort !== undefined && (offeredEfforts.length === 0 || offeredEfforts.includes(provider.defaultEffort))) {
+    effort = provider.defaultEffort;
+  }
   const view = viewContext(body['viewContext'], settings.surfaceId);
   const revision = settings.options.transcripts ? stored?.revision ?? 0 : view?.revision;
   return {
@@ -178,7 +187,8 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown,
     conversationId,
     envelopeBytes: utf8Bytes(JSON.stringify({ ...body, prompt: '?', conversationId, history: [] })),
     isNew,
-    ...(effort === undefined ? {} : { effort: effort as LiveEffort }),
+    offeredEfforts,
+    ...(effort === undefined ? {} : { effort }),
     ...(tag === undefined ? {} : { locale: tag }),
     ...(context === undefined ? {} : { context }),
     ...(view ? { viewContext: view.text } : {}),

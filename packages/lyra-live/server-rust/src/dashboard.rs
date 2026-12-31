@@ -206,7 +206,7 @@ impl TurnDashboards {
         turn_id: String,
         emit: WireEmitter,
         pending: Arc<PendingVerdicts>,
-        tool_timeout: Duration,
+        wait: Duration,
         revision: u64,
         checker: DashboardChecker,
         cancel: CancellationToken,
@@ -215,10 +215,7 @@ impl TurnDashboards {
             turn_id,
             emit,
             pending,
-            // Ends shortly before the tool timeout, so the model reads the timeout result.
-            wait: tool_timeout
-                .saturating_sub(Duration::from_millis(100))
-                .max(Duration::from_millis(50)),
+            wait,
             checker,
             cancel,
             abort: Mutex::new(None),
@@ -261,6 +258,14 @@ impl TurnDashboards {
             .clone()
     }
 
+    /// Number of dashboards accepted so far in this turn.
+    pub fn accepted_count(&self) -> usize {
+        self.accepted
+            .lock()
+            .expect("accepted boards poisoned")
+            .len()
+    }
+
     async fn submit_candidate(
         &self,
         call_id: &str,
@@ -270,12 +275,18 @@ impl TurnDashboards {
         wait: Duration,
         cancel: &CancellationToken,
     ) -> CandidateOutcome {
+        let deadline = tokio::time::Instant::now() + wait;
         let _turn_guard = tokio::select! {
-            guard = self.gate.lock() => guard,
+            biased;
             () = cancel.cancelled() => return CandidateOutcome::Cancelled,
+            () = tokio::time::sleep_until(deadline) => return CandidateOutcome::TimedOut,
+            guard = self.gate.lock() => guard,
         };
         if cancel.is_cancelled() {
             return CandidateOutcome::Cancelled;
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return CandidateOutcome::TimedOut;
         }
         let revision = self.revision() + 1;
         let candidate = WireEvent::DashboardCandidate {
@@ -309,14 +320,12 @@ impl TurnDashboards {
         };
         (self.emit)(candidate).await;
         let verdict = tokio::select! {
-            result = tokio::time::timeout(wait, receiver) => match result {
-                Ok(Ok(verdict)) => Some(verdict),
+            biased;
+            () = cancel.cancelled() => return CandidateOutcome::Cancelled,
+            result = tokio::time::timeout_at(deadline, receiver) => match result {
+                Ok(Ok(verdict)) => verdict,
                 Ok(Err(_)) | Err(_) => return CandidateOutcome::TimedOut,
             },
-            () = cancel.cancelled() => None,
-        };
-        let Some(verdict) = verdict else {
-            return CandidateOutcome::Cancelled;
         };
         if verdict.ok {
             let mut current = self.revision.lock().expect("revision poisoned");

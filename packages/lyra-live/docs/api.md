@@ -8,7 +8,7 @@ subpath named in each heading (for example `@aceshooting/lyra-live/providers.js`
 
 Provider-neutral contracts shared by everything else: `LiveMessage` (role `user`, `assistant` or
 `tool`, with `text`, `tool-call`, `tool-result` and opaque `provider` parts), `LiveUsage`,
-`LiveEffort` (`low` to `max`), the closed `LiveErrorCode` union (including `context-too-large` and `conflict`), and `LiveWireEvent`, the events a
+`LiveEffort` (`low` to `max`), the closed `LiveErrorCode` union (including `token-limit`, `context-too-large` and `conflict`), and `LiveWireEvent`, the events a
 transport delivers for one turn (`start`, `text`, `status`, `tool`, `dashboard`,
 `dashboard-candidate`, then exactly one `done` or `error`). `LiveUsage.cacheWrite1h` is the part of
 `cacheWrite` written with a one-hour lifetime. `addUsage()` sums two usage records.
@@ -115,7 +115,8 @@ text when the request has `reasoning`; a connector without such text ignores tha
 (untrusted view state), `locale` (canonicalized BCP 47 tag; asks the model to reply in, for example, `French (fr)` and reaches tools as `ctx.locale`),
 `context` (host text, at most 2048 bytes), `requestContext` (validated client context JSON passed to
 tools as a deep-cloned `ctx.requestContext`), `extensions` (trusted `LiveRequestExtensions` passed
-to tools as `ctx.extensions`, never serialized), `limits`, `serverTools` (`false` strips provider-run
+to tools as `ctx.extensions`, never serialized), `limits`, `turnEndings` (opt-in `wrapUp`, `drawReminder`,
+and `preserveAcceptedDashboard` policies, all disabled by default), `turnDeadlineMs`, `serverTools` (`false` strips provider-run
 server tools from every call), `usageSource`, `price(provider, model, usage)`, `owner` (handed to
 tools as `ctx.owner`) and `onToolError(error, tool)` (see [tools.js](#toolsjs)). It returns
 `{ ok, history, usage, stopReason, error?, costUsd?, refusalCategory? }`; on failure or abort `history` is the input
@@ -124,18 +125,50 @@ model call the turn made, marked `estimated` when the last one did not finish. A
 the output limit ends the turn with `stopReason: 'max-tokens'` and is kept; the element notes that it
 was cut.
 
-`LiveLimits` (resolved by `clampLimits()`; out-of-range values use the default, larger ones clamp):
+`LiveLimits` (resolved by `clampLimits()`; out-of-range values use the default or `undefined` for optional bounds, larger ones clamp):
 
 | Limit | Default | Cap | Over it |
 | --- | --- | --- | --- |
-| `maxRounds` (model calls per turn) | 6 | 12 | `too-many-rounds` |
+| `maxRounds` (model calls per turn) | 6 | 24 | `too-many-rounds` |
 | `maxToolCallsPerRound` | 8 | 32 | extra calls get an error result |
-| `toolTimeoutMs` | 15000 | 60000 | error result to the model |
+| `maxToolCallsPerTurn` (non-`render_dashboard`, across rounds) | unset | 256 | error result (`ms: 0`, `summary: 'tool-call limit reached'`); `render_dashboard` exempt |
+| `toolTimeoutMs` | 15000 | 300000 | error result to the model |
+| `maxTurnInputTokens` (`input + cacheRead + cacheWrite`) | unset | 10000000 | `token-limit` |
+| `maxTurnOutputTokens` | unset | 500000 | `token-limit` |
 | `maxTokens` (output per call) | 16000 | 64000 | `stopReason: 'max-tokens'`; `too-long` when the reply has no text or stops inside a tool call |
 | `maxPromptChars` | 4000 | 16000 | `request` |
 | `maxTurns` (user turns per conversation) | 10 | 50 | `conversation-full` |
 | `maxServerToolUses` (per turn) | 6 | 50 | `search-limit` |
 | `maxToolOutputBytes` (serialized, per call) | 131072 | 524288 | error result asking for less data |
+
+`LiveTurnEndings` (all opt-in and off by default):
+
+- `wrapUp` (`LiveWrapUpConfig`): `{ roundsLeft?, callsLeft?, timeLeftMs?, lightEffort?, note? }`.
+  After a tool step, when remaining steps `<= roundsLeft`, remaining tool calls `<= callsLeft`
+  (with `maxToolCallsPerTurn`), or remaining wall time `< timeLeftMs` (with `turnDeadlineMs`),
+  appends a budget note (custom `note` supports `{rounds_left}` substitution, max 1000 characters)
+  to the last `tool-result` sent to the model (never emitted on `WireEvent` `tool` events) and
+  lowers subsequent steps' effort to `lightEffort` when absent or stronger (on the server, applied
+  only when the chosen model offers `lightEffort`, or when no efforts are advertised and the
+  provider configures `defaultEffort`).
+- `drawReminder` (`LiveDrawReminderConfig`): `{ timeoutMs?, minRoundsLeft?, lightEffort?, message? }`
+  (`timeoutMs` default 60000, clamped 5000 to 120000; `minRoundsLeft` default 2, min 1; `message`
+  max 1000 characters). Triggers at most once when a step ends without tool calls or `pause`, no
+  dashboard has been accepted yet, remaining steps `>= minRoundsLeft`, and a tool marked the turn
+  `drawable: true` (not cleared by a later `drawable: false`). Tightens the remaining deadline,
+  mutes follow-up `text` events and stored reply text, lowers effort to `lightEffort` (when allowed
+  for the model), and prompts once to render a dashboard; on acceptance, closes immediately and
+  truncates the hidden reminder prompt from stored and returned history (keeping the written reply
+  and accepted dashboard), or rolls back cleanly to the written reply on a text-only reply or any
+  failure other than an outer caller abort.
+- `preserveAcceptedDashboard` (`boolean`, default `false`): if at least one dashboard was already
+  accepted in the turn and a later step fails with a recoverable error (`provider-unavailable`,
+  `provider-rate-limit`, `provider-stream`, `network`, `too-long`, `too-many-rounds`, `token-limit`),
+  truncates history to the last clean completed boundary (never past a `pause` stop), appends
+  `"(dashboard rendered)"` to preserve role alternation, and finishes cleanly with `done`
+  (`stopReason: 'end'`), preserving usage, transcript persistence and history records. `aborted`,
+  `timeout`, `refusal`, `provider-auth`, `provider-rejected`, `context-full` and other
+  non-recoverable errors always emit `error` and roll back.
 
 Unknown tools and unparseable tool input become short error results the model can act on.
 
@@ -167,7 +200,7 @@ Unknown tools and unparseable tool input become short error results the model ca
     soft-fail without failing the data tool. Ignored on direct `POST {base}/tools`.
   - `drawable`: optional boolean hint indicating chart-worthy data.
 - `runTool(tool, input, { signal, conversation, owner?, requestContext?, locale?, extensions?, direct? }, timeoutMs, onError?)` validates, runs under
-  a timeout (default 15000, at most 60000) and never rejects: every failure is an `isError` result.
+  a timeout (default 15000, at most 300000) and never rejects: every failure is an `isError` result.
 - `LiveToolError`: throw it when the message is written for the model (for example a repair list);
   it reaches the model up to **8000** characters, and the page, so keep secrets out of it. Messages
   from `validate` failures reach both up to **2000** characters. Any other thrown error becomes
@@ -259,7 +292,7 @@ ignored so runtime objects never fail requests or populate extensions. Required 
 
 | Option | Purpose |
 | --- | --- |
-| `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. `defaultEffort` may name an effort of the provider's `efforts` or of any static model (any effort for `'list'`); it is preselected only for models offering it. May be `{}` when `tools` is set: a tools-only server |
+| `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. `defaultEffort` preselects the effort picker when efforts are advertised and supplies the server-side effort whenever `POST /chat` omits `effort`. It may be set even when `efforts` is empty (omitting `defaultEffort` from `/config` to keep the picker hidden while still sending that default effort to the provider); when `efforts` or static model `efforts` are non-empty, `defaultEffort` must name an offered effort. May be `{}` when `tools` is set: a tools-only server |
 | `defaultProvider` | provider used when a request names none; default the first one with a usable id that lists its models or has a model with a usable id |
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
@@ -282,7 +315,8 @@ ignored so runtime objects never fail requests or populate extensions. Required 
 | `historyAppend` | `'authorized'` (default) or `'public'`: whether `POST {base}/history` needs `authorize`; public stays rate-limited as `history-append` |
 | `allowedOrigins` | origins allowed to call; others get 403 |
 | `basePath` | route prefix, for example `/api/live` |
-| `limits` | `LiveLimits` plus `maxBodyBytes` (default 262144, 1024 to 4194304), `maxMessages` (history messages per request; default `maxTurns` × 2 × `maxRounds`, 120 with the defaults, at most 1200; over it 400 `conversation-full`), `timeoutMs` (default 120000, 1000 to 600000) and `maxContextBytes` (default 4096, at most `maxBodyBytes`; over it 413 `context-too-large`) |
+| `limits` | `LiveLimits` plus `maxBodyBytes` (default 262144, 1024 to 4194304), `maxMessages` (history messages per request; default `min(maxTurns × 2 × maxRounds, 1200)`, 120 with defaults, at most 1200; over it 400 `conversation-full`), `timeoutMs` (default 120000, 1000 to 600000), `maxContextBytes` (default 4096, at most `maxBodyBytes`; over it 413 `context-too-large`), `directToolTimeoutMs` (direct `POST {base}/tools` timeout; inherits `toolTimeoutMs`, 1 to 300000; advertised in `/config` `limits` when set or when `toolTimeoutMs > 60000`), `dashboardVerdictTimeoutMs` (client verdict wait; inherits `max(50, min(toolTimeoutMs, 60000) - 100)`, 50 to 60000; `render_dashboard` runs under at least `dashboardVerdictTimeoutMs + 100`), and `maxDirectToolOutputBytes` (direct `POST {base}/tools` serialized output ceiling; inherits `maxToolOutputBytes`, 1024 to 2097152) |
+| `turnEndings` | optional `LiveTurnEndings` (`wrapUp`, `drawReminder`, `preserveAcceptedDashboard`), all disabled by default |
 
 Routes under `basePath`: `GET /config`, `POST /chat` (NDJSON stream), `POST /tools`,
 `POST /dashboard-result` (client validation only), `GET` and `POST /history`,
@@ -363,6 +397,18 @@ In the Rust server crate (`packages/lyra-live/server-rust/`):
   silent for the model — it soft-fails the automatic board and reports the message to
   `Host::on_tool_error` without failing the data tool or sending the repair text to the model.
   Default: `DashboardCheck::Accept`.
+- `Limits` exposes configurable ceilings (`max_rounds` 1..=24, `tool_timeout` 1 ms..=300 s,
+  `direct_tool_timeout` 1 ms..=300 s, `dashboard_verdict_timeout` 50 ms..=60 s,
+  `max_tool_calls_per_turn` 1..=256, `max_turn_input_tokens` 1..=10_000_000,
+  `max_turn_output_tokens` 1..=500_000, `max_direct_tool_output_bytes` 1024..=2_097_152) with
+  unchanged defaults and auto-computed `max_messages` clamped to 1200. `ProviderConfig::default_effort`
+  works both with advertised picker efforts and with empty `efforts` (hidden picker) to supply the
+  turn effort whenever `POST /chat` omits `effort`.
+- `LiveServerBuilder::turn_endings(TurnEndings)` configures opt-in `WrapUpConfig`,
+  `DrawReminderConfig` (triggered only when a tool marked `ToolOutput::with_drawable(true)` and no
+  later tool cleared it), and `preserve_accepted_dashboard`.
+- Parallel dashboard candidate submissions within one turn share a single deadline covering both
+  gate acquisition and verdict wait so queued host-tool boards never stack `N × verdict_timeout`.
 
 ## transports.js
 
@@ -385,7 +431,7 @@ with the first turn that needs it.
   the buttons appear when it also has `back()` (and `restart()` for Start over). `step` may return
   `view: null` for an empty step (choices over an empty canvas); choosing it, Back and Start over then empty
   the canvas and focus the first choice, and the next step must return a full view, not a patch.
-- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, openai?, tools?, system?, history?, limits?, reasoning?, price?, onToolError?, approveTool?, checkDashboard?, surfaceId?, fetch? })`
+- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, openai?, tools?, system?, history?, limits?, turnEndings?, reasoning?, price?, onToolError?, approveTool?, checkDashboard?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini` (`deepseek`
   and `kimi` are excluded because their APIs do not send browser CORS headers; use them in server mode
   or behind a proxy). A hosted
@@ -404,9 +450,12 @@ with the first turn that needs it.
   `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP 401 or 403 yields
   `unauthorized`; `config()` then rejects with a `LiveTransportError`, as it does with `failed` for a
   server whose `/config` names another protocol. The config keeps each
-  provider's `defaultModel` and `defaultEffort`, model `tags` and `limits.maxContextBytes`, and may
+  provider's `defaultModel` and `defaultEffort`, model `tags`, `limits.maxContextBytes` and
+  `limits.directToolTimeoutMs`, and may
   list no provider (a tools-only server). A `context` over `maxContextBytes` (default 4096) fails the
-  turn with `context-too-large` before anything is sent.
+  turn with `context-too-large` before anything is sent. `<lr-live-chat>.runTool()` aligns its
+  client-side direct-tool wait to `min(305000, max(65000, (directToolTimeoutMs ?? 60000) + 5000))`
+  and reads direct-tool responses carrying outputs up to 2 MiB (plus 1 KiB JSON-envelope headroom).
 - `createKeyStorage({ namespace?, session?, local? })`: `get`, `set(provider, key, remember)`,
   `remembered` and `forget`.
 

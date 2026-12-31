@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'ನೆಟ್‌ವರ್ಕ್ ಸಂಪರ್ಕ ವಿಫಲವಾಗಿದೆ. ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   liveErrorConversationFull: 'ಸಂಭಾಷಣೆಯ ಮಿತಿ ತಲುಪಿದೆ. ಹೊಸ ಚಾಟ್ ಪ್ರಾರಂಭಿಸಿ.',
   liveErrorSearchLimit: 'ಈ ಉತ್ತರಕ್ಕಾಗಿ ಹುಡುಕಾಟಗಳ ಮಿತಿಯನ್ನು ತಲುಪಲಾಗಿದೆ.',
+  liveErrorTokenLimit: 'ಈ ಉತ್ತರಕ್ಕೆ ತುಂಬಾ ಟೋಕನ್‌ಗಳು ಬೇಕಾದವು. ಇನ್ನಷ್ಟು ನಿರ್ದಿಷ್ಟವಾದ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
   liveErrorFailed: 'ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   liveErrorContextTooLarge: 'ಈ ಪುಟವು ಪ್ರಶ್ನೆಯೊಂದಿಗೆ ಅತಿಯಾದ ಡೇಟಾವನ್ನು ಕಳುಹಿಸಿದೆ.',
   liveErrorConflict: 'ಈ ಸಂಭಾಷಣೆಯನ್ನು ಇಲ್ಲಿ ಉಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',

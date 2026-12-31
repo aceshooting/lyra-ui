@@ -122,8 +122,14 @@ trusted endpoint before moving a conversation. History records and their exports
   bodies or `Debug`/`util.inspect` output. On a public `POST {base}/tools` route (`toolsAccess:
   'public'` / `Access::Public`), `authorize` never runs and `owner` is absent; do not rely on
   middleware-attached user principals on a public `/tools` route without enforcing authorization.
-- A tool's output reaches the model provider and the page. Outputs over `maxToolOutputBytes`
-  (128 KiB by default) are refused. When using structured tool outputs (`toolOutput()` /
+- A tool's output reaches the model provider and the page. Chat tool outputs over
+  `maxToolOutputBytes` (128 KiB by default, cap 512 KiB) are refused; direct `POST {base}/tools`
+  outputs may be configured up to `maxDirectToolOutputBytes` (cap 2 MiB, matched by `<lr-live-chat>`'s
+  2 MiB output + 1 KiB JSON-envelope cap) without widening chat tool outputs sent to model providers. Every
+  configurable limit (`maxRounds` ≤ 24, `toolTimeoutMs` / `directToolTimeoutMs` ≤ 300 s,
+  `dashboardVerdictTimeoutMs` ≤ 60 s, `maxToolCallsPerTurn` ≤ 256, `maxTurnInputTokens` ≤ 10M,
+  `maxTurnOutputTokens` ≤ 500k) enforces an immutable hard upper ceiling at construction time.
+  When using structured tool outputs (`toolOutput()` /
   `ToolOutput`), `result` (capped at 384 KiB on the wire, never emitted on error and never stored in
   history records) and `summary` (truncated to 200 UTF-16 code units) are sent directly to the
   browser; tools MUST NEVER put secrets, credentials, stack traces, or raw upstream response bodies

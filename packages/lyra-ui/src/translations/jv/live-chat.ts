@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Sambungan jaringan gagal. Priksa sambungan sampeyan, banjur coba maneh.',
   liveErrorConversationFull: 'Pacelathon wis kebak. Wiwiti pacelathon anyar.',
   liveErrorSearchLimit: 'Wates panelusuran kanggo wangsulan iki wis tekan.',
+  liveErrorTokenLimit: 'Wangsulan iki mbutuhake kakehan token. Coba pitakon sing luwih mirunggan.',
   liveErrorFailed: 'Ana sing salah. Coba maneh.',
   liveErrorContextTooLarge: 'Kaca iki ngirim data kakehan bebarengan karo pitakonan.',
   liveErrorConflict: 'Pacelathon iki ora bisa disimpen ing kene.',

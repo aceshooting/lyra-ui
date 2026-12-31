@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'De netwerkverbinding is mislukt. Controleer uw verbinding en probeer het opnieuw.',
   liveErrorConversationFull: 'Het gesprek is vol. Start een nieuwe chat.',
   liveErrorSearchLimit: 'De zoeklimiet voor dit antwoord is bereikt.',
+  liveErrorTokenLimit: 'Voor dit antwoord waren te veel tokens nodig. Probeer een specifiekere vraag.',
   liveErrorFailed: 'Er is iets misgegaan. Probeer het opnieuw.',
   liveErrorContextTooLarge: 'Deze pagina heeft te veel gegevens met de vraag meegestuurd.',
   liveErrorConflict: 'Dit gesprek kan hier niet worden opgeslagen.',

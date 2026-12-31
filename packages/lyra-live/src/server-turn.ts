@@ -10,7 +10,7 @@ import type { LiveConnector } from './connector.js';
 import { claimConversation, type ConversationClaim } from './conversation-claims.js';
 import { createServerDashboardPipeline, type DashboardToolResult } from './dashboard-tools.js';
 import { validateHistoryRecord, type HistoryRecord, type LiveOwner, type LiveOwnerScope } from './history.js';
-import { runAgentTurn } from './loop.js';
+import { runAgentTurn, type LiveTurnEndings } from './loop.js';
 import { DEFAULT_MAX_LINE_BYTES, encodeNdjson } from './ndjson.js';
 import type { LiveRequestExtensions } from './request-extensions.js';
 import type { ChatRequest } from './server-chat-request.js';
@@ -18,7 +18,7 @@ import { awaitClientApproval, createClientDashboardPipeline } from './server-cli
 import { turnMessages, type HandlerSettings, type LiveTurnReport } from './server-options.js';
 import { askStore, invokeSafe } from './time-limit.js';
 import type { LiveTool } from './tools.js';
-import type { JsonValue, LiveErrorCode, LiveMessage, LiveUsage, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage, LiveWireEvent } from './types.js';
 import { cutText, utf8Bytes } from './utf8.js';
 
 const MAX_RECORD_PROMPT = 4000;
@@ -178,6 +178,39 @@ function remainingTurns(settings: HandlerSettings, chat: ChatRequest, history: r
   return Math.max(0, Math.min(limiter ?? Infinity, limits.maxTurns - used, fitting));
 }
 
+function effectiveLightEffort(
+  light: LiveEffort | undefined,
+  offeredEfforts: readonly LiveEffort[],
+  providerDefaultEffort: LiveEffort | undefined,
+): LiveEffort | undefined {
+  if (light === undefined) return undefined;
+  const allowed = offeredEfforts.length === 0 ? providerDefaultEffort !== undefined : offeredEfforts.includes(light);
+  return allowed ? light : undefined;
+}
+
+function withAllowedLightEffort<T extends { lightEffort?: LiveEffort }>(
+  cfg: T,
+  offeredEfforts: readonly LiveEffort[],
+  providerDefaultEffort: LiveEffort | undefined,
+): T {
+  const { lightEffort, ...rest } = cfg;
+  const allowed = effectiveLightEffort(lightEffort, offeredEfforts, providerDefaultEffort);
+  return (allowed === undefined ? rest : { ...rest, lightEffort: allowed }) as T;
+}
+
+function effectiveTurnEndings(
+  endings: LiveTurnEndings | undefined,
+  offeredEfforts: readonly LiveEffort[],
+  providerDefaultEffort: LiveEffort | undefined,
+): LiveTurnEndings | undefined {
+  if (!endings) return undefined;
+  return {
+    ...(endings.wrapUp ? { wrapUp: withAllowedLightEffort(endings.wrapUp, offeredEfforts, providerDefaultEffort) } : {}),
+    ...(endings.drawReminder ? { drawReminder: withAllowedLightEffort(endings.drawReminder, offeredEfforts, providerDefaultEffort) } : {}),
+    ...(endings.preserveAcceptedDashboard === undefined ? {} : { preserveAcceptedDashboard: endings.preserveAcceptedDashboard }),
+  };
+}
+
 /** Report the finished turn; synchronous throws and rejected promises from `onTurn` are ignored. */
 function reportTurn(settings: HandlerSettings, report: LiveTurnReport): void {
   const { onTurn } = settings.options;
@@ -291,6 +324,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           : hasApprovalTools
             ? (req: { callId: string }, signal: AbortSignal) => unasked.has(req.callId) ? Promise.resolve(false) : awaitClientApproval(settings, turnId, req.callId, owner, signal)
             : undefined;
+        const turnEndings = effectiveTurnEndings(settings.options.turnEndings, chat.offeredEfforts, chat.provider.defaultEffort);
         const result = await runAgentTurn({
           connector: model.connector,
           model: chat.model,
@@ -299,6 +333,10 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           prompt: chat.prompt,
           tools,
           limits: settings.limits,
+          ...(turnEndings ? { turnEndings } : {}),
+          turnDeadlineMs: started + settings.limits.timeoutMs,
+          acceptedDashboards: () => trace.dashboards.length,
+          renderDashboardTimeoutMs: Math.max(settings.limits.toolTimeoutMs, settings.limits.dashboardVerdictTimeoutMs + 100),
           promptCacheKey: chat.conversationId,
           signal: abort.signal,
           ...(settings.options.reasoning ? { reasoning: settings.options.reasoning } : {}),

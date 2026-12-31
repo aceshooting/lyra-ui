@@ -15,7 +15,7 @@ use crate::schema;
 use crate::types::{Json, Message};
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_millis(15_000);
-const MAX_TIMEOUT: Duration = Duration::from_millis(60_000);
+const MAX_TIMEOUT: Duration = Duration::from_millis(300_000);
 const MAX_ERROR_CHARS: usize = 500;
 const MAX_GUIDED_ERROR_CHARS: usize = 8000;
 const MAX_VALIDATION_CHARS: usize = 2000;
@@ -300,7 +300,7 @@ pub fn truncate_utf16(text: &str, max_units: usize) -> String {
     text.to_owned()
 }
 
-/// The per-tool timeout: `timeout` clamped to 60 s, 15 s when zero.
+/// The per-tool timeout: `timeout` clamped to 300 s, 15 s when zero.
 #[must_use]
 pub fn clamp_timeout(timeout: Duration) -> Duration {
     if timeout.is_zero() {

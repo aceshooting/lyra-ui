@@ -902,6 +902,7 @@ const strings: LyraLocaleStrings = {
   liveErrorTimeout: 'O pedido demorou demasiado tempo. Tente novamente.',
   liveErrorNetwork: 'A ligação à rede falhou. Verifique a sua ligação e tente novamente.',
   liveErrorSearchLimit: 'Foi atingido o limite de pesquisas para esta resposta.',
+  liveErrorTokenLimit: 'Esta resposta exigiu demasiados tokens. Experimente fazer uma pergunta mais específica.',
   liveErrorFailed: 'Algo correu mal. Tente novamente.',
   liveErrorContextTooLarge: 'Esta página enviou demasiados dados com a pergunta.',
   liveErrorConflict: 'Não é possível guardar esta conversa aqui.',

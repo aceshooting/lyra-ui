@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'নেটওয়ার্ক সংযোগ ব্যর্থ হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
   liveErrorConversationFull: 'কথোপকথনের সীমা পূর্ণ হয়েছে। একটি নতুন চ্যাট শুরু করুন।',
   liveErrorSearchLimit: 'এই উত্তরের জন্য অনুসন্ধানের সীমা পূর্ণ হয়েছে।',
+  liveErrorTokenLimit: 'এই উত্তরের জন্য অনেক বেশি টোকেনের প্রয়োজন হয়েছে। আরও নির্দিষ্ট একটি প্রশ্ন করুন।',
   liveErrorFailed: 'একটি সমস্যা হয়েছে। আবার চেষ্টা করুন।',
   liveErrorContextTooLarge: 'এই পাতাটি প্রশ্নের সঙ্গে অত্যধিক ডেটা পাঠিয়েছে।',
   liveErrorConflict: 'এই কথোপকথনটি এখানে সংরক্ষণ করা যাবে না।',

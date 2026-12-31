@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Connexion na réseau esimbi te. Talá connexion na yo mpe meka lisusu.',
   liveErrorConversationFull: 'Lisolo etondi. Bandá lisolo ya sika.',
   liveErrorSearchLimit: 'Motángo ya boluki oyo epesami nzela mpo na eyano oyo ekómi na nsuka.',
+  liveErrorTokenLimit: 'Eyano oyo esɛngaki batoken mingi koleka. Meká motuna ya sikisiki koleka.',
   liveErrorFailed: 'Mokakatano moko ebimi. Meka lisusu.',
   liveErrorContextTooLarge: 'Lokasa oyo etindaki ba données mingi koleka elongo na motuna.',
   liveErrorConflict: 'Lisolo oyo ekoki kobombama awa te.',

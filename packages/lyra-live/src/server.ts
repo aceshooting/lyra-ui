@@ -70,6 +70,7 @@ export type {
 } from './dashboard-tools.js';
 export { isToolOutput, toolOutput } from './tools.js';
 export type { LiveToolDashboard, LiveToolOutput, LiveToolOutputInit } from './tools.js';
+export type { LiveDrawReminderConfig, LiveTurnEndings, LiveWrapUpConfig } from './loop.js';
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/u;
 const MAX_CONFIG_PROVIDERS = 200;
@@ -117,6 +118,8 @@ async function offeredProvider(provider: ResolvedProvider): Promise<OfferedProvi
 /** One `/config` provider entry with at most `maxModels` models. */
 function configProvider({ provider, models }: OfferedProvider, maxModels: number) {
   const listed = boundedConfig(models, maxModels, provider.defaultModel);
+  const showDefaultEffort = provider.defaultEffort !== undefined
+    && listed.some(model => modelEfforts(provider, model).includes(provider.defaultEffort!));
   return {
     id: provider.id,
     label: cutText(provider.label || provider.id, MAX_LABEL_LENGTH),
@@ -128,7 +131,7 @@ function configProvider({ provider, models }: OfferedProvider, maxModels: number
     ...(listed.length < models.length ? { modelsTruncated: true } : {}),
     ...(provider.efforts.length ? { efforts: provider.efforts } : {}),
     ...(provider.defaultModel !== undefined && listed.some(model => model.id === provider.defaultModel) ? { defaultModel: provider.defaultModel } : {}),
-    ...(provider.defaultEffort === undefined ? {} : { defaultEffort: provider.defaultEffort }),
+    ...(showDefaultEffort ? { defaultEffort: provider.defaultEffort } : {}),
     dataLeavesHost: provider.dataLeavesHost,
   };
 }
@@ -143,10 +146,13 @@ function configProvider({ provider, models }: OfferedProvider, maxModels: number
 async function configRoute(settings: HandlerSettings): Promise<Response> {
   const offered = (await Promise.all([...settings.providers.values()].map(offeredProvider))).flat();
   if (!offered.length && settings.providers.size) return failure(502, 'provider-unavailable');
-  const limits = Object.fromEntries(Object.entries(DEFAULT_LIMITS).flatMap(([key, fallback]) => {
+  const limits: Record<string, number> = Object.fromEntries(Object.entries(DEFAULT_LIMITS).flatMap(([key, fallback]) => {
     const value = settings.limits[key as keyof typeof DEFAULT_LIMITS];
     return value === fallback ? [] : [[key, value]];
   }));
+  if (settings.limits.directToolTimeoutMs !== undefined || settings.limits.toolTimeoutMs > 60_000) {
+    limits['directToolTimeoutMs'] = settings.limits.directToolTimeoutMs ?? settings.limits.toolTimeoutMs;
+  }
   let maxProviders = Math.min(offered.length, MAX_CONFIG_PROVIDERS);
   let maxModels = MAX_CONFIG_MODELS;
   for (;;) {

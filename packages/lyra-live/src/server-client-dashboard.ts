@@ -75,7 +75,7 @@ export function createClientDashboardPipeline(
   settings: HandlerSettings,
   turn: CandidateTurn,
 ): { tool: LiveTool; onToolDashboard: HostToolDashboardHandler } {
-  const maxWaitMs = Math.max(50, settings.limits.toolTimeoutMs - 100);
+  const maxWaitMs = settings.limits.dashboardVerdictTimeoutMs;
   const gate = createDashboardGate();
 
   const submitCandidate = async (

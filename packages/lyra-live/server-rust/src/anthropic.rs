@@ -1937,6 +1937,8 @@ mod tests {
             context: None,
             tools: &[],
             limits: &Limits::default(),
+            turn_endings: &crate::settings::TurnEndings::default(),
+            turn_deadline: None,
             server_tools: false,
             prompt_cache_key: None,
             owner: None,

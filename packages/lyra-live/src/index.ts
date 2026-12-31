@@ -46,7 +46,15 @@ export type { OpenAiPresetOptions, OpenAiResponsesOptions } from './openai-respo
 export { createConnector, isLoopbackUrl, providerPresets, resolvePreset } from './providers.js';
 export type { CreateConnectorOptions, LivePresetId, LiveProviderKind, LiveProviderPreset } from './providers.js';
 export { clampLimits, runAgentTurn } from './loop.js';
-export type { AgentTurnOptions, AgentTurnResult, LiveLimits } from './loop.js';
+export type {
+  AgentTurnOptions,
+  AgentTurnResult,
+  LiveDrawReminderConfig,
+  LiveLimits,
+  LiveTurnEndings,
+  LiveWrapUpConfig,
+  ResolvedLiveLimits,
+} from './loop.js';
 export { browserTransport, createKeyStorage, LiveTransportError, scriptedTransport, serverTransport } from './transports.js';
 export type {
   BrowserTransportOptions,

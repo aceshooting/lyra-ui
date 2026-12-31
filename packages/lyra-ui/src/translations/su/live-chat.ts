@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Sambungan jaringan gagal. Pariksa sambungan anjeun, tuluy coba deui.',
   liveErrorConversationFull: 'Paguneman geus pinuh. Mimitian paguneman anyar.',
   liveErrorSearchLimit: 'Jumlah pamilarian pikeun jawaban ieu geus ngahontal watesna.',
+  liveErrorTokenLimit: 'Jawaban ieu merlukeun loba teuing token. Coba patarosan nu leuwih husus.',
   liveErrorFailed: 'Aya nu salah. Coba deui.',
   liveErrorContextTooLarge: 'Kaca ieu ngirim data loba teuing babarengan jeung patarosan.',
   liveErrorConflict: 'Paguneman ieu teu bisa disimpen di dieu.',

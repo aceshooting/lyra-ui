@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Không thể kết nối mạng. Hãy kiểm tra kết nối rồi thử lại.',
   liveErrorConversationFull: 'Cuộc trò chuyện đã đạt giới hạn. Hãy bắt đầu cuộc trò chuyện mới.',
   liveErrorSearchLimit: 'Đã đạt giới hạn số lượt tìm kiếm cho câu trả lời này.',
+  liveErrorTokenLimit: 'Câu trả lời này cần quá nhiều token. Hãy thử một câu hỏi cụ thể hơn.',
   liveErrorFailed: 'Đã xảy ra lỗi. Hãy thử lại.',
   liveErrorContextTooLarge: 'Trang này đã gửi quá nhiều dữ liệu kèm theo câu hỏi.',
   liveErrorConflict: 'Không thể lưu cuộc trò chuyện này tại đây.',

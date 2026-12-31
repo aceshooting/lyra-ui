@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'החיבור לרשת נכשל. יש לבדוק את החיבור ולנסות שוב.',
   liveErrorConversationFull: 'השיחה הגיעה למגבלת האורך. יש להתחיל שיחה חדשה.',
   liveErrorSearchLimit: 'הושג מספר החיפושים המרבי עבור תשובה זו.',
+  liveErrorTokenLimit: 'תשובה זו דרשה יותר מדי אסימונים. כדאי לנסות שאלה ממוקדת יותר.',
   liveErrorFailed: 'משהו השתבש. יש לנסות שוב.',
   liveErrorContextTooLarge: 'הדף הזה שלח יותר מדי נתונים עם השאלה.',
   liveErrorConflict: 'לא ניתן לשמור את השיחה הזו כאן.',

@@ -983,978 +983,978 @@
     },
     "live-chat": {
       "source": {
-        "keyCount": 100,
-        "sha256": "sha256:7c521ef5d35ddfbcc439484426e12ae15402b67d835664b8e20a2e46406cf7be"
+        "keyCount": 101,
+        "sha256": "sha256:5ccc4b6f2865e913caa1523276ee109d9888de34177f3d14e0ab5bdd675240ce"
       },
       "locales": {
         "am": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:a9cfce289ff61cd5a7371a66d204569f9c09b1dec49530855882f35329abafa4"
+            "keyCount": 101,
+            "sha256": "sha256:377a959bae00782bc74705fe4bd507d04e530bb57c365f96da5797c63e1e58aa"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ar": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:1ea4d2433f380f06446eeff8b30c4e1990a632f218b9c9321e602952844036c5"
+            "keyCount": 101,
+            "sha256": "sha256:3a9243d764b677238db0e9bd9c600e89374a13b043a6c39e95ec1e1d2bcb54cf"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "bg": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:2915d7ba7801b214abc9d06b74b90245fa1048060223bf8c57294fcbc833608d"
+            "keyCount": 101,
+            "sha256": "sha256:325079340222d129d2a3432b9f679229b2f70599cac081b3a514e08f455e7547"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "bho": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:41b2df8ea50e56bb8d68255c45f68c3b74a954f345e1a505c333104157dfc807"
+            "keyCount": 101,
+            "sha256": "sha256:77c780d745333b68d705cf1dbaa9eee88e3f264adec15fc4f20bf79c766f08e4"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "bn": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:d80e2b6bb29c6ab35b723d8fd4b876f21c9773ce6c37efc462b25180e60e4358"
+            "keyCount": 101,
+            "sha256": "sha256:8f3573ab91fc0e01c3ec16f561a6301462304d1f09f98a3beec5bbea531856b0"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ca": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:067943183879698bd9134c89c5de15a4435822f40cce894af36f31d2ed2624ca"
+            "keyCount": 101,
+            "sha256": "sha256:f201cb4772cae75f5222ffe72b1ff2e1ac9f813e9814604e8342ede6d981f090"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "cs": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:cc7cceefe454755edb2d7fed65ac2ee142533e71544f9bbc47f7c739a21bedce"
+            "keyCount": 101,
+            "sha256": "sha256:af40205e1119dc6d27f8b9df7d70af3a9b71882a0d6b6f8c361bb4ffa59ba754"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "da": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:283934dd79995dc7e86d14bf377f3ce127efb4052a9650067c0de8a00ad9075b"
+            "keyCount": 101,
+            "sha256": "sha256:f9ed76a9582e0d32ee2bb023fbcdcc01a20fb5dce724972b9347788322aaa73e"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "de": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:074c4481c1f88d264b0c56d33568f993c61c773b76ca573d3f49f4ec2f3932ad"
+            "keyCount": 101,
+            "sha256": "sha256:f1bd6c81c6e8cdba9091ff271888fa25b9891bf77185cb371cb3333c2310f4c8"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "de-CH": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:31c6245263e35c6ae658602f24cf11dd39f8e91c3def9e04386e5feb870107c7"
+            "keyCount": 101,
+            "sha256": "sha256:bc1078ff83bb48504e2fb5982b7a2a27baf93fbf48eceb4bd5b495836118b71b"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "el": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:aae608f99871056fea2808b0c3b58b7615ffad61e488784b70a5b96564fb3e49"
+            "keyCount": 101,
+            "sha256": "sha256:5129fe683efc87b9d001c813f0eb00904cf5f4cc9f5072fdf4a90a4ba810935f"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "en-GB": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:7c521ef5d35ddfbcc439484426e12ae15402b67d835664b8e20a2e46406cf7be"
+            "keyCount": 101,
+            "sha256": "sha256:5ccc4b6f2865e913caa1523276ee109d9888de34177f3d14e0ab5bdd675240ce"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "es": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:38eb89fd467d67d8c0558b11be3caf7005fb9db390ccaf7707af51671b7c1cf8"
+            "keyCount": 101,
+            "sha256": "sha256:538bcc8f495237279259ea4b7053c02814314beab0694162062c4e2a91486b6d"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "es-419": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:62a400845c19b9c07b4ff2b47df37eeb23941f55bb420ccc8aba6e8597953994"
+            "keyCount": 101,
+            "sha256": "sha256:2ab1daf84a407dae76335acec466ba42b7124ce9381d8937ca515b1b0f4915ee"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "et": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:5ed30f9fa7deb33680bc21b3ec6259ba3455f86f51909fdc0f08d1e0aff31173"
+            "keyCount": 101,
+            "sha256": "sha256:4b3dbbab947c67c717d0eb4dda2f1abe45184c8d9b66f6c269b1470615265429"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "fa": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:e68afa15e32f2c9b5561208262c67e643f1edceeb833ce15a53288d9d26c75e0"
+            "keyCount": 101,
+            "sha256": "sha256:eddd955c148cfefb0b2320ddf329deaec947859e218f7375e074dc739e034900"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "fa-AF": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:b24ba754a3a787687d6283e2e86c22b5b02c05c14ad28dcd1736d429637e3537"
+            "keyCount": 101,
+            "sha256": "sha256:2cc2c82a5e4fce818ad0500c9a2097cc1a79452757dd1e45ca28dccc9de0e380"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "fi": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:2da3174c481e0850a2d3d270e71857ed93f5b36219fe7bff5278a282523cf251"
+            "keyCount": 101,
+            "sha256": "sha256:ec109f88f9c3a2637f2f888519ae094b54c484ab9826a33e778af2b17d1ad3be"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "fr": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:ce216512b900f6510d619c6d1fea9c470b14b4686657c9b272d3dba9c859dfda"
+            "keyCount": 101,
+            "sha256": "sha256:2a642155e045ee055ae0efcf245af0b44030809b4a5a8b59e16c59b9af641377"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "fr-CA": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:ce216512b900f6510d619c6d1fea9c470b14b4686657c9b272d3dba9c859dfda"
+            "keyCount": 101,
+            "sha256": "sha256:2a642155e045ee055ae0efcf245af0b44030809b4a5a8b59e16c59b9af641377"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ga": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:2a62c3a6d6c95a8b75bae10c8bb597d59488a4df6e86164d2b67f3c7ec9f8e9c"
+            "keyCount": 101,
+            "sha256": "sha256:6979454e883c6a20daec3fdfef6a247533e9ee3ce81c8b58ec019dfb6db8a71c"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "gu": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:745bb854b7707f06fc4c6b81aee4d429aef890dd755bc41cf77bf245f5dc5678"
+            "keyCount": 101,
+            "sha256": "sha256:df8f5fa95a74c40b7181b578fd1f1a1bca5a59b6c8420a3d421d436177c01439"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ha": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:c53f524e0cf638d2156824546740be400790cef81ffa82f101a86ca1241adee1"
+            "keyCount": 101,
+            "sha256": "sha256:b135115497757969f5e9a73958b1ca6379ca7ced238ee22bc91e1d752084e578"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "he": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:c0db4aa91c412e8ffbe2cb5d9aa7347fb777f12df71c63113ddeb05ff82307c3"
+            "keyCount": 101,
+            "sha256": "sha256:6129a4959bfb0c10201d733d1a57fa4f69159db306321e67055e3b1983c1db81"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "hi": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:e4758bd306019717bce3b928233e41ef6822eeed12f3786a8c36b27fb21b94c4"
+            "keyCount": 101,
+            "sha256": "sha256:dc10ff7851f574a226bc4e445fa790aa862c3838989765ffd661edf0811bc703"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "hr": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:296adb2944e9fff6daaec3728c982a9263764a22b2f320c46bc0dc71c12f3875"
+            "keyCount": 101,
+            "sha256": "sha256:3e693e7128068105f552e7f3214846a869657e2dfbeffbe5c6a46cb2c3a26c48"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "hu": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:cf46f6c28706b88a5465130d0b938aec72706ca2c40c42e3027b016aff73ff5d"
+            "keyCount": 101,
+            "sha256": "sha256:f6d980c4e93c42ee4402af9747312f643e3d81d6079c491c4aa5df64b1e7c2b1"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "id": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:94ce41cb335a80a14914144921b31b34175587f9e6f20f0f4054a5986a703523"
+            "keyCount": 101,
+            "sha256": "sha256:78f257b6c0836ab21780c03b199a1473d996d43b2932853aaf3ebab7d14f4027"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ig": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:4132d0dc6e82ea00daccf47df5435e9e1b2b9fee44d2948e8cd1ae0b7855aa42"
+            "keyCount": 101,
+            "sha256": "sha256:003b9407797f4d70511ddd551bece97e6a5cd005fc4340755dd559690c1f1e38"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "it": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:89d2b0e4ab9fabd71b53c6cf3b594a051401d52247887ba94debf1db0585cae7"
+            "keyCount": 101,
+            "sha256": "sha256:c76b5b9760c5c769c5fa5de2f94f32db73c420ecda8fd4d89aa9634548598e4c"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ja": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:bedfed026007eac6d9fd142c6545c5eefd237c76b5148cbc9e3094328493188c"
+            "keyCount": 101,
+            "sha256": "sha256:15afcbda0b1c296285896ee56c8f4b7ef26fd6f1db81fdbb6b83ee3e9050b75e"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "jv": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:b0c7b7de490894d71365058b7d51bd9d3c80f60cf0ec2f709b5bc67b57c58f00"
+            "keyCount": 101,
+            "sha256": "sha256:fc5c3999baff898ac9dac069e537b63bba98ddb40ccb3d0db626bcc7f71a6474"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) and 1 reworded message (liveStop) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) and 1 reworded message (liveStop) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "kk": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:6572c0b396c8589e6cadd0226f123c3bf387fa000e0507bf7dab31b1a6e6304b"
+            "keyCount": 101,
+            "sha256": "sha256:2053130091674d97c4ca3230e543ffb01e156855ec771a4cfd94b74589c6d772"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "kn": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:a47209887f77da3d64e8ee7e801dce6150052938893e0d124328380501d36e27"
+            "keyCount": 101,
+            "sha256": "sha256:138c447af7a52483b0f70a8c872a2b1aaa8a134ad78fb8913af6506b3a1f1930"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ko": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:b0e5555bf198b279b9022e3360aeb0edaefd845f8bac70cc433256bc4d3c944b"
+            "keyCount": 101,
+            "sha256": "sha256:6f7de7982aae338074187a94c515370b9b5b54ea2a62476b38d27c23e7f6e052"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "lb": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:86c28ec2afd94842b7465eea993c49ec5bab681ec62f46ad7a029aa6a00ad515"
+            "keyCount": 101,
+            "sha256": "sha256:55b36c0928e07b3edb9eb8f8d1ec91b594bf7036217b30e3580a9a6d5ec72499"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ln": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:47a63650071960331c1f19f76d82a1c7f30ca9c2cd50253eecc884b80e9abf58"
+            "keyCount": 101,
+            "sha256": "sha256:e611f00141d357c3b3c294f072f7855534cf1b7e745ed7c8a5cb257f6c369a42"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "lt": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:934158790712210eddc70e8c6bc016468c1a288c01997be23b8025217836a415"
+            "keyCount": 101,
+            "sha256": "sha256:3d84f92f0ba42a0d53256f40fb2188ececb8fb5510982da9b10e9b6fec6dd9d6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "lv": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:883700e9eb29496f76978973b78fa42f0f39e3a170f0ad88d2c9f807f8e35e00"
+            "keyCount": 101,
+            "sha256": "sha256:49d61df2cc198e42d1f5d58622a948ad76014f055b0052a8068ba052a8af810c"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ml": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:f3a592d0e3057dc04a0ae7ad9bac8d160d92aa7b73faa376c318e1ab70c3c4ce"
+            "keyCount": 101,
+            "sha256": "sha256:2aa72dc7807c1f73fa6979347f450156483da4bc80356c4656a7795d7a72e860"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "mr": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:360423a04e868f32a7279f5e29c351a1bc4944018c8e5f2da31cd91043e70525"
+            "keyCount": 101,
+            "sha256": "sha256:26d547496bbf79a1f789ff9fe04a199982f900884eebc357821ad447fc332daf"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ms": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:10e2313c53ab063c2d833fc468882ea8f8f82c9b4f062ad5b7d2a19c3d4ef0da"
+            "keyCount": 101,
+            "sha256": "sha256:18103cb6cc0560cc895108deaf080b77491bc726581f6978fa1cb52f8cdb7837"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "mt": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:9855be78dd252eb6bf672822792146fab782226301f090c5ee97a832258e94d1"
+            "keyCount": 101,
+            "sha256": "sha256:b97a478a200ec85e37074381c54e600cdd5038bbdb330f681016dce9b2b4c112"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "my": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:4ac15d5ce66c331ec2e2305a8197eb15fccea6af23197195a3097f7268a16c4a"
+            "keyCount": 101,
+            "sha256": "sha256:72b43812a8ef00ab35b9e66a20584cba6b6f54c0283b4aeed370e60f86d8f18a"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "nb": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:1711da28ed4300b68f9e4cd37d95ba7277c38c6c102bf8f43836e106b6204f4b"
+            "keyCount": 101,
+            "sha256": "sha256:f5cad7f2b2feee65345c27f48645315c235434f8bfcb2b695898c7d3497d66a3"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ne": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:f355ad42d68b74c3868bc52508ea030ccbe303e264d369568f68c46808f94392"
+            "keyCount": 101,
+            "sha256": "sha256:6db0351999c8a43d42436ed3860ead5f368f7d23dc2dae76f5ccc729f57d2f38"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "nl": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:4f31765f3f45313ee6479b2faa2923698e7707ae0748d85fcd89c0f27a6ab35b"
+            "keyCount": 101,
+            "sha256": "sha256:12efa1cd1b7826825690e370c2834ddbb3dba8f306b0e21cebd8c21fe9e32dc6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "nn": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:a9e15faf6c359b467145c5e130cd7b4e776da925608535235bafeabd90962ebb"
+            "keyCount": 101,
+            "sha256": "sha256:217ee376029695f7e2957b0a74dce223a5acf038a8c4ca0ae3773d46f06a11e5"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "om": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:99cfc6e37e507ec3efcbfc58659f8a4a319cf56e3abdb10e7427febd550e6119"
+            "keyCount": 101,
+            "sha256": "sha256:96e194daa91412a7720ccdedb91625e4750cf4972e444c97c04724fe11d17728"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "or": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:169c204676e1a9ab37e4a25c129a77141bf680ca72c097909cf884ecd807ab68"
+            "keyCount": 101,
+            "sha256": "sha256:6bc1aecfc735fc9e74085fdb279d04372cf1598a33fcb4b2825cfb02785abe79"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "pa": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:c2703c2c5e2638280b0712aa07e853d3c11acbab7e0170ab6f4fe1b111d7e056"
+            "keyCount": 101,
+            "sha256": "sha256:c07d41752cc29fa9a0cee151c9b91ad4e2f013dfbb2b9e413dde1ab608da0b32"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "pcm": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:dee0d4a8899b35ed37db2d1684c97e24c27608516152d887eb660ec12eb6d74d"
+            "keyCount": 101,
+            "sha256": "sha256:61350ed5ab8fc52770ed4b1905675c67bf44441fed8869f592919636ec972980"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "pl": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:cbdd64e826e38ef75d434130d33a72861513bc86c6422e6850ab9e27f0cce156"
+            "keyCount": 101,
+            "sha256": "sha256:e5524c1df9b81ec8d5441380d1c4712c8376ca546725ca471ff1b0ea06dbe591"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "pnb": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:25817f7c0d5c94f66855faa30ba40788a6a9220f9f9a4bc634213adacab301ac"
+            "keyCount": 101,
+            "sha256": "sha256:f27d51980dfc3d2685f0749411132091b568281186f76172534857bf15fcec14"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ps": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:bc6f5902c51a317804b6595e88513ee066356961d12c4d5f13895c76219ef2e4"
+            "keyCount": 101,
+            "sha256": "sha256:a424fcdf099ec946a702f0257308cd02accb666341c816ce1c6774206d783785"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "pt-BR": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:f0abdadfd1dc0e9fa37472fa02247a6affea69d1467fefeadeede4a025080431"
+            "keyCount": 101,
+            "sha256": "sha256:5aae1998998081ff8fa35095bf56bc358df2a431eb888cee92c7c3badaf74966"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "pt-PT": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:a6574bf36e6e80a6cb6e80777f4592f1458aa8149b90e9337c91dda7c26ef1f0"
+            "keyCount": 101,
+            "sha256": "sha256:116168d987e6dc2fd5143bf526b7dfab9c6432376bf2ea5d3dfecbcef093ec84"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology, and corrected liveTableColumnLimit, liveTableRowLimit."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology, and corrected liveTableColumnLimit, liveTableRowLimit. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ro": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:cd8151cf67fd06c1aaf5cf061a016ad2b33a5a50d2415b15c58b00a9b1662e66"
+            "keyCount": 101,
+            "sha256": "sha256:efa3c70ba0bc497b1c786dc07fbf54d1ec4cd3a829a936743a2f425ca5f4dbf6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ru": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:6a92aecbb95052037603753c5fa9f98930efa334ba42b5aa3b804ee9988dac1d"
+            "keyCount": 101,
+            "sha256": "sha256:0868e148b2d1f0e33e7207b4c1c1efa33f46d8bb9dbed7952ead50eb478ae10f"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "sd": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:b44a230312f46e29da58011d5e581b8f473e6c1eebd943b899ccf060403db1ca"
+            "keyCount": 101,
+            "sha256": "sha256:5c50bfcaee922df90456821416f0bc95ac352c5118da4f68c3c7394effb0306f"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "sk": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:8fe23334f8139c0613337fbbd5e4f01ddba6d33c1a0eb2c8d95065dc6c3e693f"
+            "keyCount": 101,
+            "sha256": "sha256:7c15e1c0a9671929f9a430e5a015300f1702fc10ecdfe34e9b3ba201db843d7d"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "sl": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:c73465d21c332e3a778fdad32bc28ba774d15bbb18b6e9a1ca5144f9c19d9e86"
+            "keyCount": 101,
+            "sha256": "sha256:dce727aa842a279513273a272b45ce36f005e3de0add349af2fe281ae9c5919a"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "sr": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:83c45c8dfb8cf58fce1e06f189f3049b6233267a3b5d6ba4753931887ad7cf98"
+            "keyCount": 101,
+            "sha256": "sha256:896e1d187dcd63c7c520b9b3eb467c42cd3216d17e5a588bce74b06c0012fbd9"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "sr-Latn": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:0cc36266cc789e5e68612f7f4c3969cfedfcbfe6127b813807f310b7b32794dd"
+            "keyCount": 101,
+            "sha256": "sha256:9f573de29edccca98f213c037775dffb30cc6a31d1d649c294f01e44b56ff883"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "su": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:17cb725b1203f169fb57c370ebbfe91086e2e1134ecfe87b8b6f1b3e7e15a1e6"
+            "keyCount": 101,
+            "sha256": "sha256:951b2229bdc567be6d69cd1cc1a69da2bc137c237071da07a73c80de4809b03d"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "sv": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:7c1a3e23f2bd2160ee9d23e094d8307721a922bcd3d02fd3059c06c4cde93375"
+            "keyCount": 101,
+            "sha256": "sha256:0f2645181c24d72882f9b53cabef5b6ad5525cac30ddbcc5daad6046437521ee"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "sw": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:30eecbff078fa3adefd381482ca002e1fcf83c0023bbcc0197e3d27d321187a6"
+            "keyCount": 101,
+            "sha256": "sha256:a886c45367e9e9cd8c7eb5124af0198c56b5a3ac9c5ad2e045b66960da7bebdf"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ta": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:9aa88f006f012905b1e53747e69af0a3b529804e13e2b0d003dcf05cfa59a451"
+            "keyCount": 101,
+            "sha256": "sha256:5bd667fd8fa1a3550a8b6131e01c60802b31385758b67b1bbc7cf067b1774d34"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "te": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:b72a529e3d35255977f0fccc60221788913c38e155b120cf2b3f604b2d6dacf3"
+            "keyCount": 101,
+            "sha256": "sha256:9f2c5225e1e00e7999257d3abc28b4f8b31c729a81ddabf75afe887572576306"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "th": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:38ebc8a3a11e021766e4105d7cda11fdd2bc6c74aef180cc3b3fbb6b38841299"
+            "keyCount": 101,
+            "sha256": "sha256:cbd5542bb064d1c9c8d500bfedd28d461d1711b8d0cd7b5271e604649339119c"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "tl": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:7709726b0270b2b86efd7fad93ee4991524c1bd0d1020c03bea904d37cc552b5"
+            "keyCount": 101,
+            "sha256": "sha256:40bd08e72e64549078bec88c336c647a105e80de6845c23e6853c4a3d6cec960"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "tr": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:e952dcc6fadd4ea46646776018839b2ccd1275bfd78f649b92aea376b72da1e1"
+            "keyCount": 101,
+            "sha256": "sha256:3b2a40316ca7ec2e7d3e4c80a33fe1cb7b264d8b05de66835b7455c06ee1f432"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "uk": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:f7587d7532af184cd5c5c25cdb135cfc4b138bc3bfdcccf64ea3e1d2ff39158d"
+            "keyCount": 101,
+            "sha256": "sha256:8d99b8bcdcad1eacb8580336638b2b760b3ad56d185f2f1a910de2537fd8e2b9"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "ur": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:2ee5cc1886a9fbc7b389c5568105c6ba7d64f1cce448bd4753361dec02182bf6"
+            "keyCount": 101,
+            "sha256": "sha256:d910865601990d72e91d3919d7498c2cc0747761ccdf64e863d0e22d56bd9fbd"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "uz": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:fe74805405b13174876ce51a428b641e6e06d1eefcfe56c2c482a65166264e36"
+            "keyCount": 101,
+            "sha256": "sha256:1375d5116d5f78d1cde01e0174e340bd2799ca8c23f07410ae41f80f2ab42c45"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "vi": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:9b06569e3ca8f218d2ed995ed977ea0797463bf3ca94c13a3c50729002e10085"
+            "keyCount": 101,
+            "sha256": "sha256:bb12c317110fe5f02d2d5248780403b8e7ccc1c8297a8c6e7335a9d58b6e2fb6"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "yo": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:b52f30c1af4e8f08cdaf3bf63577a094c5a2f4739186323b6c54f881ed30e35c"
+            "keyCount": 101,
+            "sha256": "sha256:4882ee53854394504e1f919a421e46e425d5835283234f0341594b5f8393d52f"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "zh-CN": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:92cea82b711d6c0f06eaf3061fa6edcedf9a153484574e1fdbf40dd0924a3da3"
+            "keyCount": 101,
+            "sha256": "sha256:8c9e1a660da11db511e65954239a48e0447acec51bde1fc26e34e577ffb47733"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "zh-HK": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:7f62300fa2c43f8be4a40529baaac8dd753816c41a2d94eb327a12f1aa0301f5"
+            "keyCount": 101,
+            "sha256": "sha256:87d9f763b62c75118f270a367985b58eb257989ac3dbeeaa7c83f43622ca4175"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared the regional overrides and the 26 inherited live-chat messages in scope (live-dashboard heading, API key notice, stored-conversation notice, token usage line, sign-in prompt, cut-reply note and 19 error messages) with the source. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "zh-TW": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:1a246852a986ade58891656ae704446d3f872f9300e782eeba0271090bf1f797"
+            "keyCount": 101,
+            "sha256": "sha256:f5c9282d5f54207a77eb826c236ac3acadf12a66d41d430c1336c696760de1e7"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
         "zu": {
           "catalog": {
-            "keyCount": 100,
-            "sha256": "sha256:337b8991c4d03280e5fb49ed45646a0b86f5aa0da24a393c9733d6b458f2dc07"
+            "keyCount": 101,
+            "sha256": "sha256:94592ac463676419aed02e3ae571886bef5ce23e9820c99489202a36d1a33aba"
           },
           "aiReview": {
             "status": "spot-checked",
-            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology."
+            "scope": "Compared 26 live-chat messages with the source: the live-dashboard heading, the API key notice, the stored-conversation notice, the token usage line and its placeholders, the sign-in prompt, the cut-reply note and 19 error messages. On 2026-12-27, also compared 2 added messages (liveTableColumnLimit, liveTableRowLimit) with the source for meaning, placeholders and terminology. On 2026-12-31, also compared 1 added message (liveErrorTokenLimit) with the source for meaning and terminology."
           },
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"

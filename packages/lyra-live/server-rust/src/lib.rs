@@ -86,7 +86,8 @@ pub use scripted::ScriptedConnector;
 pub use server::{LiveServer, serve};
 pub use session::{PasswordSessions, Session};
 pub use settings::{
-    ConfigError, DEFAULT_SYSTEM_PROMPT, Limits, LiveServerBuilder, Models, ProviderConfig,
+    ConfigError, DEFAULT_SYSTEM_PROMPT, DrawReminderConfig, Limits, LiveServerBuilder, Models,
+    ProviderConfig, TurnEndings, WrapUpConfig,
 };
 pub use tool::{
     Tool, ToolContext, ToolDashboard, ToolError, ToolOutput, ToolResult, is_valid_tool_name,

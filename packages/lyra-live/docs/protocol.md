@@ -85,6 +85,9 @@ request never consumes one of the caller's turns (the reference handler does).
   `runTool()`) but no chat turn, omits `defaultProvider` and answers `POST {base}/chat` with 400
   `request`.
 - `defaultModel` and `defaultEffort` (optional) name the model and effort the pickers preselect;
+  servers emit `defaultEffort` in `/config` only when at least one listed model advertises picker
+  efforts (so configuring a server-side `defaultEffort` without picker `efforts` keeps the effort
+  picker hidden while still applying that default when `POST /chat` omits `effort`).
   `models` has at most 200 entries: the reference servers send the first 200 of a longer list and keep
   `defaultModel` among them, so name the models to offer when a provider has more. Such a provider
   carries `modelsTruncated: true`; without it the list is complete. A model left out of the list
@@ -101,9 +104,11 @@ request never consumes one of the caller's turns (the reference handler does).
 - `stateful` and `dashboardValidation` are described in
   [Stateless and stateful servers](#stateless-and-stateful-servers) and
   [Dashboard validation](#dashboard-validation).
-- `limits` is optional and lists the bounds that differ from the defaults in [Bounds](#bounds). It is
-  informative (the composer counter, and the element's own `context` check against
-  `maxContextBytes`); the server enforces its own bounds either way.
+- `limits` is optional and lists the bounds that differ from the defaults in [Bounds](#bounds)
+  (plus `directToolTimeoutMs` whenever configured separately or above 60000 ms). It is
+  informative (the composer counter, the element's own `context` check against
+  `maxContextBytes`, and `<lr-live-chat>.runTool()` timeout alignment against `directToolTimeoutMs`);
+  the server enforces its own bounds either way.
 
 ### `POST {base}/chat`
 
@@ -381,7 +386,8 @@ lyra-gen and emits `dashboard` for an accepted board. Use it when the backend ca
    error result, `done` otherwise). A stateful server stores the accepted `view` in the turn's history record. The view came from the
    client, so the server stores it as untrusted data; every replay validates it again.
 
-Timeouts and duplicates: the server waits at most its tool timeout (default 15 s, at most 60 s). For
+Timeouts and duplicates: the server waits at most its dashboard verdict timeout (default
+`min(toolTimeout, 60 s) - 100 ms`, at least 50 ms; configurable separately up to 60 s). For
 `render_dashboard`, with no verdict by then it answers the model with the error result
 `dashboard validation timed out`, emits `tool` with `state: "error"` and that summary, and continues
 the turn. For a host tool emitting an optional candidate dashboard directly, a verdict timeout or
@@ -431,12 +437,12 @@ Two kinds of bound appear below. A **MUST** bound is part of the protocol: clien
 rely on it, so a server MUST enforce it as written (and MUST NOT accept more). A **reference
 default** is what `createLiveChatHandler` uses unless configured; another server MAY choose its own
 value, SHOULD report the ones `/config` `limits` can carry (`maxPromptChars`, `maxMessages`,
-`maxBodyBytes`, `maxTurns`, `maxContextBytes`), and answers with the same code when it is exceeded.
+`maxBodyBytes`, `maxTurns`, `maxContextBytes`, `directToolTimeoutMs`), and answers with the same code when it is exceeded.
 
 | Bound | Kind | Value | Over the bound |
 | --- | --- | --- | --- |
 | Request body (history included) | reference default | 256 KiB (1 KiB to 4 MiB) | 413 `too-large` |
-| History messages | reference default | 120: `maxTurns` × 2 × model calls per turn (at most 1200) | 400 `conversation-full` |
+| History messages | reference default | 120: `min(maxTurns × 2 × maxRounds, 1200)` (at most 1200) | 400 `conversation-full` |
 | Prompt | reference default, MUST at most 16000 | 4000 characters | 400 `request` |
 | `viewContext` | MUST | 6144 bytes | dropped (untrusted) or 400 `request` |
 | `context` | reference default, MUST at most the body bound | 4096 bytes serialized | 413 `context-too-large` |
@@ -444,11 +450,17 @@ value, SHOULD report the ones `/config` `limits` can carry (`maxPromptChars`, `m
 | NDJSON line | MUST | 512 KiB | the client skips the line; a server whose `done` would not fit sends the `error` event `too-large` instead |
 | Tool `summary` | MUST | 200 characters | the event fails the schema |
 | Turn duration | reference default | 120 s (1 s to 600 s) | `error` event `timeout` |
-| Tool call | reference default | 15 s (at most 60 s) | error result to the model |
-| Tool output | reference default | 128 KiB serialized (at most 512 KiB) | error result to the model |
-| Model calls per turn | reference default | 6 (at most 12) | `error` event `too-many-rounds` |
-| User turns per conversation | reference default | 10 (at most 50) | `error` event `conversation-full` |
-| Provider server-tool uses per turn | reference default | 6 (at most 50) | `error` event `search-limit` |
+| Chat tool call | reference default | 15 s (1 ms to 300 s) | error result to the model |
+| Direct `POST {base}/tools` call | reference default | inherits chat tool timeout (1 ms to 300 s) | 504 `timeout` |
+| Dashboard verdict wait | reference default | `max(50 ms, min(toolTimeout, 60 s) - 100 ms)` (50 ms to 60 s) | `render_dashboard`: error result; host tool: soft-fail |
+| Chat tool output | reference default | 128 KiB serialized (1 KiB to 512 KiB) | error result to the model |
+| Direct `POST {base}/tools` output | reference default | inherits chat tool output (1 KiB to 2 MiB) | error result in `{ output, isError: true }` |
+| Model calls per turn | reference default | 6 (1 to 24) | `error` event `too-many-rounds` |
+| Total non-`render_dashboard` tool calls per turn | reference default | unbounded (optional 1 to 256) | error result (`ms: 0`, `summary: "tool-call limit reached"`); `render_dashboard` exempt |
+| Cumulative turn input tokens (`input + cacheRead + cacheWrite`) | reference default | unbounded (optional 1 to 10,000,000) | `error` event `token-limit` |
+| Cumulative turn output tokens | reference default | unbounded (optional 1 to 500,000) | `error` event `token-limit` |
+| User turns per conversation | reference default | 10 (1 to 50) | `error` event `conversation-full` |
+| Provider server-tool uses per turn | reference default | 6 (0 to 50) | `error` event `search-limit` |
 | History record | MUST | 512 KiB | 413 `too-large` |
 
 ## Error codes
@@ -487,6 +499,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | `tool-failed` | stream only | A tool failure ended the turn |
 | `conversation-full` | 400 | The history holds more messages than the server accepts (stream: the conversation reached its turn limit) |
 | `search-limit` | stream only | Too many provider server-tool uses in one turn |
+| `token-limit` | stream only | Cumulative turn input or output tokens exceeded the configured limit |
 | `aborted` | stream only | The turn was cancelled |
 | `network` | never sent | Client-side: the connection failed or the stream ended without a terminal event |
 

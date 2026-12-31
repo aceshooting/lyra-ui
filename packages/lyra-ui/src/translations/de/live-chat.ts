@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Die Netzwerkverbindung ist fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
   liveErrorConversationFull: 'Die Unterhaltung ist voll. Beginnen Sie eine neue Unterhaltung.',
   liveErrorSearchLimit: 'Das Suchlimit für diese Antwort ist erreicht.',
+  liveErrorTokenLimit: 'Diese Antwort erforderte zu viele Token. Versuchen Sie es mit einer konkreteren Frage.',
   liveErrorFailed: 'Ein Fehler ist aufgetreten. Versuchen Sie es erneut.',
   liveErrorContextTooLarge: 'Diese Seite hat mit der Frage zu viele Daten gesendet.',
   liveErrorConflict: 'Diese Unterhaltung kann hier nicht gespeichert werden.',

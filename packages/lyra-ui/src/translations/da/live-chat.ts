@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Netværksforbindelsen svigtede. Kontrollér din forbindelse, og prøv igen.',
   liveErrorConversationFull: 'Samtalen er fuld. Start en ny chat.',
   liveErrorSearchLimit: 'Grænsen for antal søgninger til dette svar er nået.',
+  liveErrorTokenLimit: 'Dette svar krævede for mange tokens. Prøv med et mere afgrænset spørgsmål.',
   liveErrorFailed: 'Noget gik galt. Prøv igen.',
   liveErrorContextTooLarge: 'Denne side sendte for mange data med spørgsmålet.',
   liveErrorConflict: 'Samtalen kan ikke gemmes her.',

@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Sambungan rangkaian gagal. Semak sambungan anda, kemudian cuba semula.',
   liveErrorConversationFull: 'Perbualan telah mencapai hadnya. Mulakan sembang baharu.',
   liveErrorSearchLimit: 'Had carian untuk jawapan ini telah dicapai.',
+  liveErrorTokenLimit: 'Jawapan ini memerlukan terlalu banyak token. Cuba ajukan soalan yang lebih khusus.',
   liveErrorFailed: 'Ralat berlaku. Cuba semula.',
   liveErrorContextTooLarge: 'Halaman ini menghantar terlalu banyak data bersama soalan.',
   liveErrorConflict: 'Perbualan ini tidak boleh disimpan di sini.',

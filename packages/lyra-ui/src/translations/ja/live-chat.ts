@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'ネットワークに接続できませんでした。接続を確認してもう一度お試しください。',
   liveErrorConversationFull: '会話が上限に達しました。新しいチャットを開始してください。',
   liveErrorSearchLimit: 'この回答で実行できる検索の上限に達しました。',
+  liveErrorTokenLimit: 'この回答に必要なトークン数が多すぎます。質問をもう少し絞り込んでください。',
   liveErrorFailed: 'エラーが発生しました。もう一度お試しください。',
   liveErrorContextTooLarge: 'このページから質問と一緒に送信されたデータが多すぎます。',
   liveErrorConflict: 'この会話はここに保存できません。',

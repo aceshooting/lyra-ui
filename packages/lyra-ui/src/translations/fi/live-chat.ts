@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Verkkoyhteys epäonnistui. Tarkista yhteys ja yritä uudelleen.',
   liveErrorConversationFull: 'Keskustelu on täynnä. Aloita uusi keskustelu.',
   liveErrorSearchLimit: 'Tämän vastauksen hakujen enimmäismäärä on saavutettu.',
+  liveErrorTokenLimit: 'Tämä vastaus vaati liian monta tokenia. Kokeile rajatumpaa kysymystä.',
   liveErrorFailed: 'Jokin meni vikaan. Yritä uudelleen.',
   liveErrorContextTooLarge: 'Tämä sivu lähetti kysymyksen mukana liikaa tietoja.',
   liveErrorConflict: 'Tätä keskustelua ei voi tallentaa tähän.',

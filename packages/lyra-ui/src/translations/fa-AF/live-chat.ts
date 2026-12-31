@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'اتصال به شبکه ناکام شد. اتصال خود را بررسی کنید و دوباره تلاش کنید.',
   liveErrorConversationFull: 'ظرفیت گفت‌وگو تکمیل شده است. گفت‌وگوی جدیدی را آغاز کنید.',
   liveErrorSearchLimit: 'شمار جست‌وجوها برای این پاسخ به حد مجاز رسیده است.',
+  liveErrorTokenLimit: 'این پاسخ به توکن‌های زیادی نیاز داشت. پرسش دقیق‌تری مطرح کنید.',
   liveErrorFailed: 'مشکلی پیش آمد. دوباره تلاش کنید.',
   liveErrorContextTooLarge: 'این صفحه معلومات بیش از حد را همراه با پرسش فرستاد.',
   liveErrorConflict: 'این گفت‌وگو را نمی‌توان اینجا ذخیره کرد.',

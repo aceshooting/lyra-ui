@@ -96,6 +96,7 @@ const strings: LyraLocaleStrings = {
   liveErrorNetwork: 'Haɗin hanyar sadarwa ya gaza. Duba haɗinka sannan ka sake gwadawa.',
   liveErrorConversationFull: 'Tattaunawar ta cika. Fara sabuwar tattaunawa.',
   liveErrorSearchLimit: 'An kai iyakar bincike don wannan amsar.',
+  liveErrorTokenLimit: 'Wannan amsar ta buƙaci token da yawa fiye da kima. Gwada tambaya mafi takamaimai.',
   liveErrorFailed: 'An sami matsala. Sake gwadawa.',
   liveErrorContextTooLarge: 'Wannan shafin ya aika da bayanai masu yawa tare da tambayar.',
   liveErrorConflict: 'Ba za a iya ajiye wannan tattaunawa a nan ba.',
