@@ -389,8 +389,8 @@ motion. Restyle it through the `activity*` parts, `--lr-live-chat-activity-row-s
 | `activity-reasoning-lines` | visible lines of the reasoning a provider offers for display, 0 to 10 (default 3); 0 hides it |
 | `activity-after` | what stays of steps and reasoning once the reply begins: `collapse` (default), `open` or `hide` |
 | `without-activity-time` | leave out the seconds and the time each tool took |
-| `toolLabel` | `(name) => string \| null \| undefined`: tool names in steps, the activity and table captions (a server `summary` is never shown); `null` keeps the tool out of the activity and the steps |
-| `toolResultView` | `(step) => view \| TemplateResult \| undefined`: render a finished tool step `{ name, input, result }` as a canvas view or a data-area template; undefined keeps the default table. `result` is there for `runTool()`, quick tools and, up to 64 KiB of JSON, tools the model called in browser mode; a server keeps the results of its turns to itself |
+| `toolLabel` | `(name) => string \| null \| undefined`: tool names in steps, the activity and table captions; `null` keeps the tool out of the activity and the steps |
+| `toolResultView` | `(step) => view \| TemplateResult \| undefined`: render a finished tool step `{ name, input, result, summary? }` as a canvas view or a data-area template; undefined keeps the default table. `result` is there for `runTool()`, quick tools, up to 64 KiB of JSON in browser mode, and up to 384 KiB when a server-side tool emits `result` via `toolOutput()` / `ToolOutput` |
 | `quickTools` | `{ name, input, label? }[]` shown as "Quick tools" chips that call `runTool()`; with a tools-only server (no providers) they replace the composer and the pickers, and no chat turn is ever sent |
 | `exportFormats` | export button formats: `csv` (default), `json` (the same tables) and `png` (the first chart) |
 | `fetch` | the fetch the built transports, the server history store and `runTool()` use |
@@ -400,8 +400,7 @@ motion. Restyle it through the `activity*` parts, `--lr-live-chat-activity-row-s
 
 Events (all bubbling and composed): `lr-live-turn` (usage, usage source, provider, model, `ms`,
 `components`, `costUsd`, `turnsLeft`; never prompt text), `lr-live-dashboard` (`title`, `view`,
-`provisional`; each dashboard shown by a turn, a `toolResultView`, a scripted step or an opened conversation), `lr-live-tool` (`{ name, input, result }` of each finished tool step; no `result`
-for a tool a server ran in a turn), `lr-live-export` (`format`; cancel it to export yourself),
+`provisional`; each dashboard shown by a turn, a `toolResultView`, a scripted step or an opened conversation), `lr-live-tool` (`{ name, input, result, summary? }` of each finished tool step, including `result` and `summary` emitted by server-side tools via `toolOutput()` / `ToolOutput`), `lr-live-export` (`format`; cancel it to export yourself),
 `lr-live-save` (`title`, `view`; cancel it to store the dashboard yourself, otherwise it downloads
 as lyra-gen's saved-dashboard JSON, a `lyra-dashboard` version 1 `DashboardDefinition`; the view is
 complete, with its bindings and actions. A component the canvas isolated is kept as it is: open such a
@@ -437,8 +436,9 @@ listener on the page, such as analytics or a shortcut handler. This is no protec
 your page. A capturing listener still sees those events and any script can read a field, so load only
 code you trust beside a key.
 
-When the server answers 401 or 403, the element fires `lr-live-unauthorized`, keeps the prompt and
-shows the `auth` slot in a modal "Sign in" dialog that blocks the chat. Run your login flow, then
+When the server answers 401 (or 403 without `{"error":"forbidden"}`), the element fires `lr-live-unauthorized`, keeps the prompt and
+shows the `auth` slot in a modal "Sign in" dialog that blocks the chat. A `403 {"error":"forbidden"}`
+response reports `forbidden` without opening the sign-in dialog. Run your login flow, then
 call `retry()`: it re-reads `/config`, closes the dialog and resends the pending prompt. Cancel (or
 Escape) switches to scripted mode when `modes` offers it; otherwise the dialog closes, the composer
 stays disabled and a Sign in button reopens it.

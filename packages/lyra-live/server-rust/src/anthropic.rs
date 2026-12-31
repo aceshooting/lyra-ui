@@ -14,8 +14,8 @@ use serde_json::{Map, json};
 use crate::call_ids::{NewCallIds, SentCallIds};
 use crate::connector::{
     BoxFuture, Connector, EventStream, HttpFailure, ModelInfo, ModelRequest, ProviderError,
-    RetryPolicy, RetryUsage, StopReason, StreamEvent, is_content_event, is_retryable_http_failure,
-    is_retryable_stream_error, parse_retry_after, retry_delay,
+    RetryPolicy, RetryUsage, StopReason, StreamEvent, is_retryable_http_failure,
+    is_retryable_stream_error, parse_retry_after, push_buffered_events, retry_delay,
 };
 use crate::settings::{ConfigError, MAX_TURN_TIMEOUT, is_plain_http_url};
 use crate::sse::{self, SseEvent};
@@ -112,6 +112,15 @@ impl fmt::Debug for AnthropicConnector {
     }
 }
 
+fn build_connector_client(base_url: &str) -> Result<reqwest::Client, ConfigError> {
+    crate::http_client::build_for_url(base_url, |builder| {
+        builder
+            .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
+    })
+    .map_err(|_| ConfigError::new("the HTTP client could not be built"))
+}
+
 fn normalize_base_url(base_url: &str) -> Result<String, ConfigError> {
     let trimmed = base_url.trim();
     if !is_plain_http_url(trimmed) {
@@ -153,13 +162,7 @@ impl AnthropicConnector {
         })?;
         headers.insert(ANTHROPIC_VERSION, version_value);
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-        let client = crate::http_client::build(|builder| {
-            builder
-                .connect_timeout(CONNECT_TIMEOUT)
-                .read_timeout(READ_TIMEOUT)
-                .redirect(reqwest::redirect::Policy::none())
-        })
-        .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
+        let client = build_connector_client(DEFAULT_BASE_URL)?;
         Ok(Self {
             version,
             base_url: DEFAULT_BASE_URL.to_owned(),
@@ -181,7 +184,9 @@ impl AnthropicConnector {
     /// [`ConfigError`] when `base_url` is not an `http` or `https` URL or carries credentials,
     /// query parameters or a fragment.
     pub fn base_url(mut self, base_url: &str) -> Result<Self, ConfigError> {
-        self.base_url = normalize_base_url(base_url)?;
+        let base_url = normalize_base_url(base_url)?;
+        self.client = build_connector_client(&base_url)?;
+        self.base_url = base_url;
         Ok(self)
     }
 
@@ -896,6 +901,7 @@ enum AnthropicPhase {
     Reading {
         attempt: u32,
         emitted_content: bool,
+        pending_thinking: Vec<StreamEvent>,
         events: SseEvents,
         reader: Box<Reader>,
     },
@@ -951,6 +957,7 @@ impl Connector for AnthropicConnector {
                                 state.phase = AnthropicPhase::Reading {
                                     attempt,
                                     emitted_content: false,
+                                    pending_thinking: Vec::new(),
                                     events,
                                     reader: Box::new(Reader::after(&state.request.messages)),
                                 };
@@ -974,27 +981,28 @@ impl Connector for AnthropicConnector {
                     AnthropicPhase::Reading {
                         attempt,
                         mut emitted_content,
+                        mut pending_thinking,
                         mut events,
                         mut reader,
                     } => match events.next().await {
                         Some(Ok(sse)) => match reader.event(&sse) {
                             Ok(out) => {
                                 let emit_reasoning = state.request.reasoning != Reasoning::Off;
-                                for event in out {
-                                    if !emit_reasoning
-                                        && matches!(event, StreamEvent::ReasoningDelta(_))
-                                    {
-                                        continue;
-                                    }
-                                    if is_content_event(&event) {
-                                        emitted_content = true;
-                                    }
-                                    state.ready.push_back(Ok(state.usage.map_event(event)));
-                                }
+                                push_buffered_events(
+                                    out.into_iter().filter(|event| {
+                                        emit_reasoning
+                                            || !matches!(event, StreamEvent::ReasoningDelta(_))
+                                    }),
+                                    &mut emitted_content,
+                                    &mut pending_thinking,
+                                    &mut state.usage,
+                                    &mut state.ready,
+                                );
                                 if !reader.finished {
                                     state.phase = AnthropicPhase::Reading {
                                         attempt,
                                         emitted_content,
+                                        pending_thinking,
                                         events,
                                         reader,
                                     };

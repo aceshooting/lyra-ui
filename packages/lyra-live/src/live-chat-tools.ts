@@ -10,13 +10,15 @@ import type { LiveTool, LiveToolResult } from './tools.js';
 import { LiveStoppedError, orAborted, withTimeLimit } from './time-limit.js';
 import type { JsonValue, LiveMessage, LiveToolApprovalHandler } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { canonicalLocale, readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
+import { canonicalLocale, readBoundedResponseText, readResponseErrorCode, utf8Bytes } from './utf8.js';
 
 /** A finished tool step: the `lr-live-tool` detail and the `toolResultView` argument. */
 export interface LiveToolStep {
   name: string;
   input: JsonValue | undefined;
   result: JsonValue | undefined;
+  /** Optional short success summary reported by the tool. */
+  summary?: string | undefined;
 }
 
 /** Renders a tool result: a view for the canvas, a template for the data area, or undefined for the default table. */
@@ -39,8 +41,6 @@ const MIN_SERVER_TOOL_TIMEOUT_MS = 65_000;
 const MAX_SERVER_TOOL_TIMEOUT_MS = 305_000;
 const SERVER_TOOL_TIMEOUT_SLACK_MS = 5000;
 const MAX_TOOL_RESPONSE_BYTES = 2_097_152 + 1024;
-const MAX_FORBIDDEN_ERROR_BYTES = 65_536;
-const ERROR_CODE = /^[a-z][a-z0-9-]{0,47}$/u;
 
 /** Whether a value is a Lit template result. */
 export const isTemplate = (value: unknown): value is TemplateResult => isRecord(value) && '_$litType$' in value;
@@ -115,37 +115,16 @@ async function postTool(endpoint: string, name: string, input: JsonValue, o: Too
     credentials: 'same-origin',
     signal,
   });
-  if (response.status === 401) {
-    void response.body?.cancel().catch(() => undefined);
-    return failed('unauthorized');
-  }
-  if (response.status === 403) {
-    const read = (response.headers.get('content-type') ?? '').includes('json')
-      ? await readBoundedResponseText(response, MAX_FORBIDDEN_ERROR_BYTES)
-      : undefined;
-    if (!read) void response.body?.cancel().catch(() => undefined);
-    if (read?.ok) {
-      try {
-        const parsed = JSON.parse(read.text) as unknown;
-        if (isRecord(parsed) && parsed['error'] === 'forbidden') return failed('forbidden');
-      } catch {
-        // Fall through to unauthorized for malformed 403 responses.
-      }
-    }
-    return failed('unauthorized');
-  }
+  if (!response.ok) return failed(await readResponseErrorCode(response));
   const read = await readBoundedResponseText(response, MAX_TOOL_RESPONSE_BYTES);
-  if (!read.ok) return failed(read.reason === 'too-large' ? 'too-large' : statusErrorCode(response.status));
+  if (!read.ok) return failed(read.reason === 'too-large' ? 'too-large' : 'failed');
   let body: unknown;
   try {
     body = JSON.parse(read.text) as unknown;
   } catch {
     body = undefined;
   }
-  if (!response.ok || !isRecord(body) || !Object.hasOwn(body, 'output')) {
-    const rawCode = isRecord(body) && typeof body['error'] === 'string' && ERROR_CODE.test(body['error']) ? body['error'] : undefined;
-    return failed(rawCode ?? statusErrorCode(response.status));
-  }
+  if (!isRecord(body) || !Object.hasOwn(body, 'output')) return failed('failed');
   // A tool that ran and failed reports its own short message; the element shows only a code.
   return body['isError'] === true ? failed('tool-failed') : { output: body['output'] as JsonValue, isError: false };
 }

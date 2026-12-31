@@ -23,7 +23,7 @@ import { BarFit, ICON_STEP, KeyboardInset, NARROW_LAYOUTS, renderDashboardCard, 
 import { listKeeper, readTurn } from './live-chat-stream.js';
 import { buttonTag, chatViewportTag, splitPanelTag } from './live-chat-tags.js';
 import { boundedContext, detached, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
-import { applyTurnEvent, LIVE_SHARED_STRINGS, isConversationId, isRecord, newConversationId, renderTranscript, spokenReply, type LiveDataTable, type LiveTranslate, type LiveTurnView, type TranscriptOptions } from './live-chat-turns.js';
+import { applyTurnEvent, LIVE_SHARED_STRINGS, isConversationId, isRecord, newConversationId, renderTranscript, spokenReply, stepSummary, type LiveDataTable, type LiveTranslate, type LiveTurnView, type TranscriptOptions } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
 import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './localization.js';
 import type { LivePresetId } from './providers.js';
@@ -125,11 +125,11 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @summary Chat that builds Lyra UI dashboards with a scripted, bring-your-own-key or hosted model.
  * @event {CustomEvent<LiveTurnDetail>} lr-live-turn - Turn finished with usage, model, duration, and dashboard size.
  * @event {CustomEvent<{ title: string; view: LyraGenView; provisional: boolean }>} lr-live-dashboard - Dashboard shown by a turn, a tool, a scripted step or an opened conversation; `provisional` while revising.
- * @event {CustomEvent<LiveToolStep>} lr-live-tool - Tool step finished (`{ name, input, result }`; no `result` for server-side tools).
+ * @event {CustomEvent<LiveToolStep>} lr-live-tool - Tool step finished (`{ name, input, result, summary? }`; server-side tools carry `result` and `summary` when emitted via `toolOutput()` / `ToolOutput`).
  * @event {CustomEvent<{ format: LiveExportFormat }>} lr-live-export - Export requested; cancel to handle directly.
  * @event {CustomEvent<{ title: string; view: LyraGenView }>} lr-live-save - Save requested, with the complete view to store; cancel to store directly instead of downloading JSON.
  * @event {CustomEvent<{ code: string }>} lr-live-error - Turn, config, or model list failed (`LiveErrorCode` or host code).
- * @event {CustomEvent<undefined>} lr-live-unauthorized - Server answered 401/403; sign in then call `retry()`.
+ * @event {CustomEvent<undefined>} lr-live-unauthorized - Server answered 401 (or 403 without `{"error":"forbidden"}`); sign in then call `retry()`.
  * @event {CustomEvent<{ mode: LiveChatMode }>} lr-live-mode-change - User selected another mode.
  * @event {CustomEvent<{ source: LivePromptSource }>} lr-live-prompt - Prompt submitted from composer, chip, or `ask` action.
  * @slot auth - Login content, shown in the sign-in dialog while the server requires sign-in.
@@ -270,7 +270,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ type: Boolean, attribute: 'without-activity-time', reflect: true }) withoutActivityTime = false;
   /** Display name of a tool in steps, status and captions; undefined keeps its name, null keeps the tool out of the activity and the steps. */
   @property({ attribute: false }) toolLabel?: (name: string) => string | null | undefined;
-  /** Renders a finished tool step on the canvas: a view, a template, or undefined for the default table. A tool a server ran in a turn has no `result`. */
+  /** Renders a finished tool step on the canvas: a view, a template, or undefined for the default table. Receives `{ name, input, result, summary? }`, including `result` and `summary` emitted by server-side tools via `toolOutput()` / `ToolOutput`. */
   @property({ attribute: false }) toolResultView?: LiveToolResultView;
   /** Tools offered as chips that call `runTool()`; with a tools-only server they replace the composer. */
   @property({ attribute: false }) quickTools: LiveQuickTool[] = [];
@@ -569,7 +569,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const code = typeof result.output === 'string' ? result.output : 'failed';
     if (!result.isError) {
       this.clearError('tool');
-      this.toolDone({ name, input: used, result: result.output });
+      const summary = stepSummary(result.summary);
+      this.toolDone({ name, input: used, result: result.output, ...(summary === undefined ? {} : { summary }) });
     } else if (code === 'unauthorized') this.unauthorized();
     else this.showError(code, 'tool');
     return result;
@@ -1202,7 +1203,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     }
     if (event.type === 'tool' && event.state === 'done') {
       const { view } = this;
-      this.toolDone({ name: event.name, input: event.input, result: event.result });
+      const summary = stepSummary(event.summary);
+      this.toolDone({ name: event.name, input: event.input, result: event.result, ...(summary === undefined ? {} : { summary }) });
       if (view !== this.view) this.boardTurn = id;
       if (generation !== this.generation || !this.isConnected) return undefined;
     }

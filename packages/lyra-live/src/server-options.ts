@@ -7,7 +7,7 @@ import type { LyraGenCatalog } from '@aceshooting/lyra-gen/types.js';
 import { LiveProviderError, type LiveConnector, type LiveModelInfo } from './connector.js';
 import { buildLiveSystemPrompt, readElementDocsTool, type DashboardRenderWith, type LiveDashboardChecker } from './dashboard-tools.js';
 import type { ConversationStore, LiveOwner, LiveOwnerScope } from './history.js';
-import { clampLimits, type LiveLimits, type LiveTurnEndings, type ResolvedLiveLimits } from './loop.js';
+import { clampLimits, clampOptionalMaxTokens, type LiveLimits, type LiveTurnEndings, type ResolvedLiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
 import type { LiveRequestExtensions, LiveRequestExtensionsInput } from './request-extensions.js';
 import { orAborted } from './time-limit.js';
@@ -38,6 +38,8 @@ export interface LiveServerProvider {
   defaultModel?: string;
   /** The effort preselected in `/config` (when efforts are advertised) and used server-side when `POST /chat` omits `effort`. May be set even when `efforts` is empty to hide the effort picker while still sending a server-side default effort. */
   defaultEffort?: LiveEffort;
+  /** Optional output-token cap per model call for this provider, overriding `limits.maxTokens` (1 to 64000; non-finite or `<= 0` falls back to `limits.maxTokens`). */
+  readonly maxTokens?: number;
 }
 
 /** One server-held conversation: the neutral history and the revision of its last accepted dashboard. */
@@ -264,6 +266,7 @@ export interface ResolvedProvider {
   models: LiveModelInfo[] | undefined;
   defaultModel?: string;
   defaultEffort?: LiveEffort;
+  maxTokens?: number;
   /** The running or last listing, and the last list that arrived; asked again once `expires` has passed. */
   cache?: { expires: number; models: Promise<LiveModelInfo[]>; last?: LiveModelInfo[] };
 }
@@ -360,10 +363,12 @@ function resolveProvider(id: string, entry: LiveServerProvider): ResolvedProvide
     const offered = models ? [...providerEfforts, ...models.flatMap(model => efforts(model.efforts))] : [];
     if (offered.length > 0 && !offered.includes(defaultEffort)) throw new TypeError(`Provider ${id} has a defaultEffort no model offers.`);
   }
+  const maxTokens = clampOptionalMaxTokens(entry.maxTokens);
   return {
     id, label, connector: entry.connector, dataLeavesHost: disclosure(entry), efforts: providerEfforts, models,
     ...(defaultModel === undefined ? {} : { defaultModel }),
     ...(defaultEffort === undefined ? {} : { defaultEffort }),
+    ...(maxTokens === undefined ? {} : { maxTokens }),
   };
 }
 

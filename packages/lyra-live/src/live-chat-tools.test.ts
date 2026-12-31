@@ -69,6 +69,8 @@ test('a server tool answer maps to one code or one output, whatever shape it has
     ...([[401, 'unauthorized'], [403, 'unauthorized'], [413, 'too-large'], [429, 'rate-limited'], [408, 'timeout'], [504, 'timeout'], [400, 'request'], [404, 'request'], [405, 'request'], [415, 'request'], [500, 'failed']] as const)
       .map(([status, code]): [() => Response, string, boolean] => [() => new Response('{', { status }), code, true]),
     [cut, 'rate-limited', true],
+    [() => new Response(null, { status: 200 }), 'failed', true],
+    [() => new Response('{', { status: 200, headers: { 'content-type': 'application/json' } }), 'failed', true],
     [() => Response.json({ other: 1 }), 'failed', true],
     [() => Response.json({ output: 'secret detail', isError: true }), 'tool-failed', true],
     [() => Response.json({ output: 'fine' }), 'fine', false],

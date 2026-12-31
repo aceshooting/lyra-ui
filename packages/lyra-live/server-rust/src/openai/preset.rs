@@ -189,12 +189,4 @@ impl OpenAiPreset {
     }
 }
 
-/// True only for an `http`/`https` URL whose host is `127.0.0.1`, `localhost` or `::1`.
-#[must_use]
-pub fn is_loopback_url(url: &str) -> bool {
-    let Ok(parsed) = reqwest::Url::parse(url) else {
-        return false;
-    };
-    matches!(parsed.scheme(), "http" | "https")
-        && matches!(parsed.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))
-}
+pub use crate::http_client::is_loopback_url;

@@ -48,8 +48,10 @@ The single entry point for provider I/O.
   `'titles'` is refused with status 400, the connector repeats it once without them and, if that works,
   leaves them out for that model. `retryPolicy` (`LiveRetryPolicy`, default 0 retries; hard caps 4 retries
   and 30 s per wait) retries transient HTTP overload (`429`, `500`, `502`, `503`, `504`, `529`, network)
-  and pre-output stream failures while respecting `Retry-After` and cancellation; once any visible text,
-  reasoning, tool call or provider block has been yielded, a stream never retries.
+  and pre-output stream failures while respecting `Retry-After` and cancellation; completed thinking
+  blocks (`thinking` / `redacted_thinking`) are buffered until the first visible event (or clean finish)
+  so pre-output retries still run when reasoning display is off, and once visible output starts a stream
+  never retries.
 - `createOpenAiResponsesConnector({ apiKey, baseUrl?, reasoningEffort?, fetch? })` streams
   `POST /responses` with `store: false`. It defaults to `https://api.openai.com/v1`. The
   `openai` preset selects this connector on `api.openai.com` and Chat Completions on other
@@ -81,18 +83,23 @@ The single entry point for provider I/O.
   `reasoning-delta` only when `reasoning` is requested, and captured as bounded `provider-block`
   entries replayed in ordered `content` arrays to the same provider). An empty key
   omits `Authorization`. The `extra_content` of a tool call (Gemini's thought signature) is kept and
-  returned to the same provider only. `strictCallIds` limits call ids to nine letters or digits and
-  guards empty assistant turns with `(done)`, which Mistral requires; it is on by default for the
-  provider `mistral` and for a `mistral.ai` address. The `mistral` preset enables `reasoning_effort`
+  returned to the same provider only. `strictCallIds` limits call ids to nine letters or digits,
+  sends `"name"` on `role: "tool"` messages when a tool name is present, and guards empty assistant
+  turns with `(done)`, which Mistral requires; it is on by default for the provider `mistral` and
+  for a `mistral.ai` address. The `mistral` preset enables `reasoning_effort`
   (mapping `low`/`medium` to `none` for Mistral Small 4, Medium 3.5 and their `-latest` aliases that
   only toggle reasoning on or off),
   `promptCacheKey` (populated from the conversation id during server turns), and bounded transient
   retries (`maxRetries: 2`, `downgradeEffortOnRetry: true`), while direct construction and other
-  presets default to `0` retries. Lowered-effort retries run only when the initial request sent
+  presets default to `0` retries. Completed thinking and `reasoning-content` provider blocks are
+  buffered until the first visible event or clean stream finish, so pre-output length cuts and stream
+  errors can still retry cleanly when reasoning display is off. Lowered-effort retries run only when the initial request sent
   `reasoning_effort`, and usage from dropped retry attempts is summed into subsequent and terminal
   `usage` events. In Rust, `OpenAiCompatibleConnector` exposes `.reasoning_effort(bool)`,
   `.default_reasoning_effort(Option<Effort>)`, `.prompt_cache_key(bool)` and `.retry_policy(RetryPolicy)`,
-  and `AnthropicConnector` exposes `.retry_policy(RetryPolicy)`.
+  `AnthropicConnector` exposes `.retry_policy(RetryPolicy)`, and connectors targeting a parsed loopback
+  host (`localhost`, `127.0.0.0/8` or `::1`) automatically bypass system HTTP proxies (`no_proxy`) while
+  refusing redirects.
 - `createGeminiConnector({ apiKey, baseUrl?, fetch? })`: the native `streamGenerateContent` API,
   key in the `x-goog-api-key` header only, with thought signatures replayed. A request with
   `reasoning: 'summary'` asks for thought summaries; `'titles'` is ignored.
@@ -292,7 +299,7 @@ ignored so runtime objects never fail requests or populate extensions. Required 
 
 | Option | Purpose |
 | --- | --- |
-| `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. `defaultEffort` preselects the effort picker when efforts are advertised and supplies the server-side effort whenever `POST /chat` omits `effort`. It may be set even when `efforts` is empty (omitting `defaultEffort` from `/config` to keep the picker hidden while still sending that default effort to the provider); when `efforts` or static model `efforts` are non-empty, `defaultEffort` must name an offered effort. May be `{}` when `tools` is set: a tools-only server |
+| `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, maxTokens?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. `defaultEffort` preselects the effort picker when efforts are advertised and supplies the server-side effort whenever `POST /chat` omits `effort`. It may be set even when `efforts` is empty (omitting `defaultEffort` from `/config` to keep the picker hidden while still sending that default effort to the provider); when `efforts` or static model `efforts` are non-empty, `defaultEffort` must name an offered effort. Optional `maxTokens` (1 to 64000; invalid or `<= 0` falls back) overrides `limits.maxTokens` for every call and retry of that provider. May be `{}` when `tools` is set: a tools-only server |
 | `defaultProvider` | provider used when a request names none; default the first one with a usable id that lists its models or has a model with a usable id |
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
@@ -374,6 +381,9 @@ Also exported: `LIVE_PROTOCOL` (`'lyra-live/1'`), `LiveRequestExtensions`,
 
 In the Rust server crate (`packages/lyra-live/server-rust/`):
 
+- `ProviderConfig::max_tokens` (and builder `.max_tokens(u32)`) sets an optional per-provider
+  output-token cap (1 to 64000; `0` falls back to `Limits::max_tokens`), applied to every model call
+  and retry for that provider.
 - `Host::authorize(&self, request: &RequestInfo) -> AuthVerdict` returns `AuthVerdict::Allow`,
   `AuthVerdict::AllowWith(RequestExtensions)` (or `AuthVerdict::allow_with(...)`),
   `AuthVerdict::Unauthorized` (401 `unauthorized`), or `AuthVerdict::Forbidden` (403 `forbidden`).
@@ -447,9 +457,11 @@ with the first turn that needs it.
   `history-failed` (`history-conflict` for a `LiveHistoryConflictError`). `reasoning` is the option of
   `createLiveChatHandler`.
 - `serverTransport({ url, fetch?, credentials?, catalog?, surfaceId?, maxLineBytes? })` talks to a
-  `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP 401 or 403 yields
-  `unauthorized`; `config()` then rejects with a `LiveTransportError`, as it does with `failed` for a
-  server whose `/config` names another protocol. The config keeps each
+  `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP `403 {"error":"forbidden"}`
+  yields `forbidden` (and `config()` rejects with `LiveTransportError('forbidden', 403)`); HTTP 401
+  and HTTP 403 without a readable `{"error":"forbidden"}` body yield `unauthorized` (`config()`
+  rejects with `LiveTransportError`, as it does with `failed` for a server whose `/config` names
+  another protocol). The config keeps each
   provider's `defaultModel` and `defaultEffort`, model `tags`, `limits.maxContextBytes` and
   `limits.directToolTimeoutMs`, and may
   list no provider (a tools-only server). A `context` over `maxContextBytes` (default 4096) fails the

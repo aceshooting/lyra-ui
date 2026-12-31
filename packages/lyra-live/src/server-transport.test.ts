@@ -782,3 +782,42 @@ test('a done line without what a turn report needs is skipped, so the turn is no
   const patches = [{ usageSource: undefined }, { usageSource: 'guess' }, { stopReason: undefined }, { stopReason: '' }, { usage: {} }, { usage: { input: '1', output: 1 } }, { usage: { input: 1, output: -1 } }, { usage: { input: 1, output: 1, cacheRead: 'x' } }];
   for (const patch of patches) assert.deepEqual(await turnOf(() => chunked(line({ ...done, ...patch }))), [{ type: 'error', code: 'network' }], JSON.stringify(patch));
 });
+
+test('HTTP 403 {"error":"forbidden"} reports forbidden on /config and /chat while unreadable 403 keeps unauthorized', async () => {
+  // /config returning 403 {"error":"forbidden"} rejects config() with forbidden and stops send() before /chat.
+  const configCalls: string[] = [];
+  const forbiddenConfig = serverTransport({
+    url: BASE,
+    fetch: (async (input: string | URL | Request) => {
+      configCalls.push(String(input));
+      return Response.json({ error: 'forbidden' }, { status: 403 });
+    }) as typeof fetch,
+  });
+  await assert.rejects(
+    forbiddenConfig.config!(signal()),
+    (error: unknown) => error instanceof LiveTransportError && error.code === 'forbidden' && error.status === 403,
+  );
+  assert.deepEqual(await collect(forbiddenConfig.send(request(), signal())), [{ type: 'error', code: 'forbidden' }]);
+  assert.equal(configCalls.some(url => url.endsWith('/chat')), false, 'must not call /chat after /config 403 forbidden');
+
+  // /chat returning 403 {"error":"forbidden"} yields forbidden.
+  assert.deepEqual(await turnOf(() => Response.json({ error: 'forbidden' }, { status: 403 })), [{ type: 'error', code: 'forbidden' }]);
+
+  // 403 without a readable {"error":"forbidden"} JSON body keeps unauthorized on both /config and /chat.
+  const nonForbidden403s: Array<() => Response> = [
+    () => new Response(null, { status: 403 }),
+    () => new Response('<html>Denied</html>', { status: 403, headers: { 'content-type': 'text/html' } }),
+    () => new Response('{not-json', { status: 403, headers: { 'content-type': 'application/json' } }),
+    () => Response.json({ error: 'unauthorized' }, { status: 403 }),
+    () => Response.json({ error: 'other' }, { status: 403 }),
+    () => new Response(`{"error":"forbidden","pad":"${'x'.repeat(70_000)}"}`, { status: 403, headers: { 'content-type': 'application/json' } }),
+  ];
+  for (const make of nonForbidden403s) {
+    assert.deepEqual(await turnOf(make), [{ type: 'error', code: 'unauthorized' }]);
+    const transport = serverTransport({ url: BASE, fetch: (async () => make()) as typeof fetch });
+    await assert.rejects(
+      transport.config!(signal()),
+      (error: unknown) => error instanceof LiveTransportError && error.code === 'unauthorized' && error.status === 403,
+    );
+  }
+});

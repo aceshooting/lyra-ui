@@ -2,6 +2,7 @@
 //! stream of neutral events out. The agent loop and the server depend on this trait alone, so
 //! every provider is interchangeable. Dropping the stream cancels the provider request.
 
+use std::collections::VecDeque;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
@@ -22,8 +23,9 @@ pub(crate) const MAX_RETRY_BASE_DELAY: Duration = Duration::from_secs(5);
 pub(crate) const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 
 /// Bounded retry settings for transient provider overload and pre-output stream failures.
-/// Retries happen only before any visible event (`TextDelta`, `ReasoningDelta`, `ToolCall` or
-/// `ProviderBlock`) has been yielded; once output starts, a stream never retries.
+/// Retries happen only before any visible event (`TextDelta`, shown `ReasoningDelta`, `ToolCall`
+/// or non-thinking `ProviderBlock`) has been yielded; completed thinking blocks are buffered until
+/// the first visible event or clean stream finish. Once output starts, a stream never retries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryPolicy {
     /// Additional attempts after the initial request (default `0`, `2` on
@@ -138,6 +140,56 @@ pub(crate) fn is_content_event(event: &StreamEvent) -> bool {
             | StreamEvent::ToolCall { .. }
             | StreamEvent::ProviderBlock(_)
     )
+}
+
+/// Whether `event` is a completed internal thinking/reasoning provider block (`thinking`,
+/// `redacted_thinking` or `reasoning-content`) that carries no visible output on its own and can
+/// be buffered until the first visible event or clean stream finish.
+pub(crate) fn is_thinking_provider_block(event: &StreamEvent) -> bool {
+    matches!(
+        event,
+        StreamEvent::ProviderBlock(block)
+            if matches!(
+                block.get("type").and_then(Json::as_str),
+                Some("thinking" | "redacted_thinking" | "reasoning-content")
+            )
+    )
+}
+
+/// Events that immediately commit visible output or non-thinking provider state, forbidding retry.
+pub(crate) fn is_visible_content_event(event: &StreamEvent) -> bool {
+    is_content_event(event) && !is_thinking_provider_block(event)
+}
+
+/// Enqueues streamed events while holding thinking `ProviderBlock`s in `pending_thinking` until
+/// the first visible event or clean `Stop`, preserving exact relative order.
+pub(crate) fn push_buffered_events(
+    events: impl IntoIterator<Item = StreamEvent>,
+    emitted_content: &mut bool,
+    pending_thinking: &mut Vec<StreamEvent>,
+    usage: &mut RetryUsage,
+    queue: &mut VecDeque<Result<StreamEvent, ProviderError>>,
+) {
+    for event in events {
+        if !*emitted_content && is_thinking_provider_block(&event) {
+            pending_thinking.push(event);
+            continue;
+        }
+        if matches!(event, StreamEvent::Stop { .. }) {
+            for pending in pending_thinking.drain(..) {
+                queue.push_back(Ok(pending));
+            }
+            queue.push_back(Ok(event));
+            continue;
+        }
+        if is_content_event(&event) {
+            *emitted_content = true;
+            for pending in pending_thinking.drain(..) {
+                queue.push_back(Ok(pending));
+            }
+        }
+        queue.push_back(Ok(usage.map_event(event)));
+    }
 }
 
 /// Parses a non-negative integer-seconds `Retry-After` header, clamped to `max_delay`.

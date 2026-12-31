@@ -8,7 +8,7 @@ import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
 import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { readBoundedResponseText, utf8Bytes } from './utf8.js';
+import { readBoundedResponseText, readResponseErrorCode, utf8Bytes } from './utf8.js';
 
 /** How a stored turn ended. */
 export type HistoryOutcome = 'ok' | 'error' | 'refusal';
@@ -257,8 +257,8 @@ export function createHistoryRecord(p: Omit<HistoryRecord, 'id' | 'createdAt'>):
 }
 
 class HttpStatusError extends Error {
-  constructor(readonly status: number) {
-    super(`history request failed (${status})`);
+  constructor(readonly status: number, readonly code: string) {
+    super(`history request failed (${code}, ${status})`);
   }
 }
 
@@ -309,8 +309,7 @@ export function httpConversationStore(baseUrl: string, opts: HttpConversationSto
   const call = async (path: string, init?: RequestInit): Promise<Response> => {
     const response = await (opts.fetch ?? fetch)(`${base}${path}`, { credentials, ...init });
     if (!response.ok) {
-      void response.body?.cancel().catch(() => undefined);
-      throw new HttpStatusError(response.status);
+      throw new HttpStatusError(response.status, await readResponseErrorCode(response));
     }
     return response;
   };

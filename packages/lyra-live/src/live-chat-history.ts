@@ -19,6 +19,9 @@ let confirmScopeSeq = 0;
 /** How many conversations the panel lists. */
 const MAX_ITEMS = 50;
 
+const historyErrorCode = (error: unknown): string =>
+  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'forbidden' ? 'forbidden' : 'failed';
+
 /** The history panel's mode filter; `''` lists every conversation. */
 type LiveHistoryFilter = '' | 'byok' | 'hosted';
 
@@ -194,15 +197,17 @@ export class LiveHistoryController implements ReactiveController {
     const request = ++this.lists;
     if (!quiet) this.set({ loading: true });
     let items: HistorySummary[] | undefined;
+    let failure: string | undefined;
     try {
       items = await store.list({ limit: MAX_ITEMS + 1, offset: 0, ...(this.filter ? { mode: this.filter } : {}) });
-    } catch {
+    } catch (error) {
       items = undefined;
+      failure = historyErrorCode(error);
     }
     if (request !== this.lists || this.o.store() !== store) return;
     this.more = (items?.length ?? 0) > MAX_ITEMS;
     this.items = items?.slice(0, MAX_ITEMS) ?? [];
-    if (!items) this.o.onError('failed');
+    if (!items) this.o.onError(failure ?? 'failed');
     this.set({ loading: false });
   }
 
@@ -224,8 +229,8 @@ export class LiveHistoryController implements ReactiveController {
       }
       this.o.onRestore(records, conversationId);
       this.set({ open: false });
-    } catch {
-      if (isCurrent()) this.o.onError('failed');
+    } catch (error) {
+      if (isCurrent()) this.o.onError(historyErrorCode(error));
     }
   }
 
@@ -288,8 +293,8 @@ export class LiveHistoryController implements ReactiveController {
     if (!confirmed || ended()) return;
     try {
       await store.delete(conversationId);
-    } catch {
-      if (!ended()) this.o.onError('failed');
+    } catch (error) {
+      if (!ended()) this.o.onError(historyErrorCode(error));
     }
     if (!ended()) await this.load(true);
   }

@@ -59,7 +59,7 @@ impl OpenAiResponsesConnector {
     ///
     /// Returns [ConfigError] for an invalid HTTP(S) URL, credentials, query or fragment.
     pub fn base_url(mut self, url: &str) -> Result<Self, ConfigError> {
-        self.inner.base_url = super::normalize_base_url(url)?;
+        self.inner.set_base_url(url)?;
         Ok(self)
     }
 

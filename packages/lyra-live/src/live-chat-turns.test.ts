@@ -105,3 +105,23 @@ test('the tools of a turn are listed in the language shown, in English when its 
   for (let index = 0; index < 40; index += 1) assert.equal(listed(`fr-x-page${index}`), 'maps et mail');
   assert.equal(listed('de'), 'maps und mail');
 });
+
+test('applyTurnEvent keeps bounded plain-text summary only on successful steps and leaves unsummarized steps unchanged', () => {
+  type Turn = Parameters<typeof applyTurnEvent>[0];
+  let turn: Turn = { id: 1, prompt: 'Q', reply: '', steps: [], status: 'running' };
+  turn = applyTurnEvent(turn, { type: 'tool', id: 's1', name: 'query', state: 'running' });
+  turn = applyTurnEvent(turn, { type: 'tool', id: 's1', name: 'query', state: 'done', ms: 12, summary: '  <b>2 rows</b>  ' });
+  assert.deepEqual(turn.steps[0], { id: 's1', name: 'query', state: 'done', ms: 12, summary: '<b>2 rows</b>' });
+
+  turn = applyTurnEvent(turn, { type: 'tool', id: 's2', name: 'plain', state: 'done', ms: 5 });
+  assert.equal('summary' in turn.steps[1]!, false);
+
+  turn = applyTurnEvent(turn, { type: 'tool', id: 's3', name: 'blank', state: 'done', ms: 5, summary: '   ' });
+  assert.equal('summary' in turn.steps[2]!, false);
+
+  turn = applyTurnEvent(turn, { type: 'tool', id: 's4', name: 'fail', state: 'error', ms: 5, summary: 'internal failure' });
+  assert.equal('summary' in turn.steps[3]!, false);
+
+  turn = applyTurnEvent(turn, { type: 'tool', id: 's5', name: 'long', state: 'done', ms: 5, summary: 'x'.repeat(250) });
+  assert.equal(turn.steps[4]!.summary?.length, 200);
+});

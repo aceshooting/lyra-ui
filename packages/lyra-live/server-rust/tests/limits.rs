@@ -623,3 +623,145 @@ async fn a_provider_that_fails_gives_only_a_code() {
         }
     }
 }
+
+#[tokio::test]
+async fn per_provider_max_tokens_overrides_limits_clamps_and_persists_across_retries() {
+    use axum::Router;
+    use axum::http::{HeaderMap, HeaderValue, StatusCode};
+    use axum::response::IntoResponse;
+    use axum::routing::post as axum_post;
+    use lyra_live_server::RetryPolicy;
+
+    let custom = scripted(vec![answer()]);
+    let default = scripted(vec![answer()]);
+    let zero_fallback = scripted(vec![answer()]);
+    let capped = scripted(vec![answer()]);
+    let mut direct_clamped =
+        ProviderConfig::new("direct", capped.clone()).models(vec![ModelInfo::new("model-a", "A")]);
+    direct_clamped.max_tokens = Some(100_000);
+
+    let zero_cfg = ProviderConfig::new("zero", zero_fallback.clone())
+        .models(vec![ModelInfo::new("model-a", "A")])
+        .max_tokens(0);
+    assert_eq!(zero_cfg.max_tokens, None);
+
+    let server = LiveServer::builder(LimitHost::default())
+        .base_path("/live")
+        .limits(Limits {
+            max_tokens: 16_000,
+            ..Limits::default()
+        })
+        .provider(
+            ProviderConfig::new("custom", custom.clone())
+                .models(vec![ModelInfo::new("model-a", "A")])
+                .max_tokens(9_000),
+        )
+        .provider(
+            ProviderConfig::new("default", default.clone())
+                .models(vec![ModelInfo::new("model-a", "A")]),
+        )
+        .provider(zero_cfg)
+        .provider(direct_clamped)
+        .build()
+        .unwrap();
+
+    for (provider, expected, conn) in [
+        ("custom", 9_000_u32, &custom),
+        ("default", 16_000_u32, &default),
+        ("zero", 16_000_u32, &zero_fallback),
+        ("direct", 64_000_u32, &capped),
+    ] {
+        let evs = events(
+            &server,
+            &json!({ "provider": provider, "model": "model-a", "prompt": "hi" }),
+        )
+        .await;
+        assert_eq!(evs.last().unwrap()["type"], "done", "{provider}");
+        assert_eq!(conn.requests()[0].max_tokens, expected, "{provider}");
+    }
+
+    // Mistral cut (finish_reason: "length") + low-effort retry keeps provider max_tokens on BOTH attempts.
+    let rambling_cut = concat!(
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":[{\"type\":\"thinking\",\"thinking\":[{\"type\":\"text\",\"text\":\"deep thought\"}],\"closed\":true}]},\"finish_reason\":null}]}\n\n",
+        "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":9000}}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let recovered = concat!(
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Recovered.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":4}}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let seen = Arc::new(Mutex::new(Vec::<Json>::new()));
+    let queue = Arc::new(Mutex::new(std::collections::VecDeque::from([
+        rambling_cut,
+        recovered,
+    ])));
+    let seen_clone = Arc::clone(&seen);
+    let app = Router::new().route(
+        "/v1/chat/completions",
+        axum_post(move |body: Bytes| {
+            let seen = Arc::clone(&seen_clone);
+            let queue = Arc::clone(&queue);
+            async move {
+                seen.lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(&body).unwrap_or(Json::Null));
+                let payload = queue.lock().unwrap().pop_front().unwrap_or("");
+                let mut headers = HeaderMap::new();
+                headers.insert(
+                    "content-type",
+                    HeaderValue::from_static("text/event-stream"),
+                );
+                (StatusCode::OK, headers, payload).into_response()
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let upstream_task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+
+    let mistral = OpenAiPreset::Mistral
+        .connector(Some("sk-test".into()), Some(&url))
+        .unwrap()
+        .retry_policy(RetryPolicy {
+            max_retries: 2,
+            base_delay: Duration::from_millis(10),
+            max_delay: Duration::from_millis(40),
+            downgrade_effort_on_retry: true,
+        });
+    let mut model = ModelInfo::new("mistral-large-4-0", "Mistral Large 4");
+    model.efforts = vec![Effort::High];
+    let server = LiveServer::builder(LimitHost::default())
+        .base_path("/live")
+        .limits(Limits {
+            max_tokens: 16_000,
+            ..Limits::default()
+        })
+        .provider(
+            ProviderConfig::new("mistral", Arc::new(mistral))
+                .models(vec![model])
+                .max_tokens(9_000),
+        )
+        .build()
+        .unwrap();
+
+    let evs = events(
+        &server,
+        &json!({
+            "provider": "mistral",
+            "model": "mistral-large-4-0",
+            "effort": "high",
+            "prompt": "hi"
+        }),
+    )
+    .await;
+    upstream_task.abort();
+    assert_eq!(evs.last().unwrap()["type"], "done");
+    let bodies = seen.lock().unwrap();
+    assert_eq!(bodies.len(), 2, "must retry after length cut");
+    assert_eq!(bodies[0]["max_tokens"], 9_000);
+    assert_eq!(bodies[0]["reasoning_effort"], "high");
+    assert_eq!(bodies[1]["max_tokens"], 9_000);
+    assert_eq!(bodies[1]["reasoning_effort"], "low");
+}

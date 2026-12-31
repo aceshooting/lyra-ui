@@ -667,3 +667,83 @@ test('a refused request frees its conversation, and another caller learns nothin
   for (const model of ['unknown', 'unknown']) assert.equal((await send('hi', { conversationId, model })).status, 400);
   assert.equal((await lines(await send('hi', { conversationId }))).at(-1)!['type'], 'done');
 });
+
+test('per-provider maxTokens overrides limits.maxTokens, clamps invalid/over-cap values and persists across Mistral low-effort retry', async () => {
+  const { createConnector } = await import('./providers.js');
+  const { sseResponse } = await import('./testing.js');
+
+  const custom = fakeConnector([textRound('ok')], 'custom');
+  const plain = fakeConnector([textRound('ok')], 'plain');
+  const zero = fakeConnector([textRound('ok')], 'zero');
+  const negative = fakeConnector([textRound('ok')], 'negative');
+  const nonFinite = fakeConnector([textRound('ok')], 'non-finite');
+  const fractional = fakeConnector([textRound('ok')], 'fractional');
+  const capped = fakeConnector([textRound('ok')], 'capped');
+
+  const handler = createLiveChatHandler({
+    basePath: '/api/live',
+    catalog: liveDashboardCatalog,
+    authorize: async () => true,
+    limits: { maxTokens: 16_000 },
+    providers: {
+      custom: { connector: custom, models: ['m'], maxTokens: 9_000 },
+      plain: { connector: plain, models: ['m'] },
+      zero: { connector: zero, models: ['m'], maxTokens: 0 },
+      negative: { connector: negative, models: ['m'], maxTokens: -50 },
+      'non-finite': { connector: nonFinite, models: ['m'], maxTokens: Number.POSITIVE_INFINITY },
+      fractional: { connector: fractional, models: ['m'], maxTokens: 0.5 },
+      capped: { connector: capped, models: ['m'], maxTokens: 120_000 },
+    },
+  });
+
+  for (const [id, expected, conn] of [
+    ['custom', 9_000, custom],
+    ['plain', 16_000, plain],
+    ['zero', 16_000, zero],
+    ['negative', 16_000, negative],
+    ['non-finite', 16_000, nonFinite],
+    ['fractional', 16_000, fractional],
+    ['capped', 64_000, capped],
+  ] as const) {
+    const evs = await lines(await handler(post('/chat', chat({ provider: id, model: 'm' }))));
+    assert.equal(evs.at(-1)!['type'], 'done', id);
+    assert.equal(conn.requests[0]!.maxTokens, expected, id);
+  }
+
+  // Mistral length cut + low-effort retry sends provider maxTokens (9000) on BOTH attempt 1 and retry attempt 2.
+  const cutStream = [
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"deep thought"}],"closed":true}]},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":9000}}\n\n',
+    'data: [DONE]\n\n',
+  ].join('');
+  const okStream = 'data: {"choices":[{"index":0,"delta":{"content":"Recovered."},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":4}}\n\ndata: [DONE]\n\n';
+  const bodies: Record<string, unknown>[] = [];
+  const mistral = createConnector('mistral', {
+    apiKey: 'sk-test',
+    chatCompletions: { retryPolicy: { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 40, downgradeEffortOnRetry: true } },
+    fetch: (async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return sseResponse(bodies.length === 1 ? cutStream : okStream);
+    }) as typeof fetch,
+  });
+  const mistralHandler = createLiveChatHandler({
+    basePath: '/api/live',
+    catalog: liveDashboardCatalog,
+    authorize: async () => true,
+    limits: { maxTokens: 16_000 },
+    providers: {
+      mistral: {
+        connector: mistral,
+        models: [{ id: 'mistral-large-4-0', label: 'Mistral Large 4', efforts: ['high'] }],
+        maxTokens: 9_000,
+      },
+    },
+  });
+  const evs = await lines(await mistralHandler(post('/chat', chat({ provider: 'mistral', model: 'mistral-large-4-0', effort: 'high' }))));
+  assert.equal(evs.at(-1)!['type'], 'done');
+  assert.equal(bodies.length, 2, 'must retry after length cut');
+  assert.equal(bodies[0]!['max_tokens'], 9_000);
+  assert.equal(bodies[0]!['reasoning_effort'], 'high');
+  assert.equal(bodies[1]!['max_tokens'], 9_000);
+  assert.equal(bodies[1]!['reasoning_effort'], 'low');
+});

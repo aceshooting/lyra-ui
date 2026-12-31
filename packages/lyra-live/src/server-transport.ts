@@ -13,7 +13,7 @@ import { orAborted } from './time-limit.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transport-types.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveToolApprovalHandler, LiveWireEvent } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { cutText, MAX_CONFIG_BYTES, readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
+import { cutText, MAX_CONFIG_BYTES, readBoundedResponseText, readResponseErrorCode, utf8Bytes } from './utf8.js';
 
 /** Options for `serverTransport`. */
 export interface ServerTransportOptions {
@@ -47,7 +47,6 @@ const TOOL_STATES: ReadonlySet<unknown> = new Set(['running', 'done', 'error']);
 const MAX_LIST = 16;
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
-const MAX_ERROR_BYTES = 65_536;
 
 type Validator = typeof import('@aceshooting/lyra-gen/dashboard-input.js');
 
@@ -190,11 +189,13 @@ function admitEvent(value: unknown): LiveWireEvent | undefined {
 
 /**
  * Create a server transport. `config()` rejects with a `LiveTransportError` (`unauthorized` on
- * HTTP 401/403). `send()` fetches the configuration once if `config()` was never called, then sends
+ * HTTP 401 or an unreadable 403; `forbidden` on `403 {"error":"forbidden"}`). `send()` fetches the
+ * configuration once if `config()` was never called, then sends
  * `{ provider, model, effort, prompt, history, conversationId, viewContext, locale, context }`;
- * a stateful server receives no `history`. HTTP 401/403 yields `unauthorized`, another failure
- * the server's `{ error }` code or one derived from the status, never the response text; a stream
- * that ends without `done` or `error` yields `network`.
+ * a stateful server receives no `history`. HTTP 401 (and 403 without a readable
+ * `{"error":"forbidden"}` body) yields `unauthorized`, `403 {"error":"forbidden"}` yields
+ * `forbidden`, and another failure yields the server's `{ error }` code or one derived from the
+ * status, never the response text; a stream that ends without `done` or `error` yields `network`.
  */
 export function serverTransport(o: ServerTransportOptions): LiveTransport {
   const base = withoutTrailingSlashes(o.url);
@@ -215,8 +216,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
   const loadConfig = async (signal: AbortSignal): Promise<LiveTransportConfig> => {
     const response = await send(`${base}/config`, { method: 'GET', headers: { accept: 'application/json' }, credentials, signal });
     if (!response.ok) {
-      void response.body?.cancel().catch(() => undefined);
-      throw new LiveTransportError(statusErrorCode(response.status), response.status);
+      throw new LiveTransportError((await readResponseErrorCode(response)) as LiveErrorCode, response.status);
     }
     const read = await readBoundedResponseText(response, MAX_CONFIG_BYTES);
     let body: unknown;
@@ -292,7 +292,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
       try {
         const config = cached ?? await loadConfig(signal).catch((error: unknown) => {
           // Without a status, the server answered but does not speak this protocol: ask it nothing else.
-          if (error instanceof LiveTransportError && (error.code === 'unauthorized' || error.status === undefined)) throw error;
+          if (error instanceof LiveTransportError && (error.code === 'unauthorized' || error.code === 'forbidden' || error.status === undefined)) throw error;
           return undefined;
         });
         // An oversized context would be refused by the server; fail visibly before sending anything.
@@ -322,20 +322,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
         return;
       }
       if (!response.ok || !response.body) {
-        let code: string = statusErrorCode(response.status);
-        if (code !== 'unauthorized' && (response.headers.get('content-type') ?? '').includes('json')) {
-          const read = await readBoundedResponseText(response, MAX_ERROR_BYTES);
-          let parsed: unknown;
-          if (read.ok) {
-            try {
-              parsed = JSON.parse(read.text) as unknown;
-            } catch {
-              parsed = undefined;
-            }
-          }
-          code = (isRecord(parsed) ? errorCode(parsed['error']) : undefined) ?? code;
-        } else void response.body?.cancel().catch(() => undefined);
-        yield { type: 'error', code };
+        yield { type: 'error', code: await readResponseErrorCode(response) };
         return;
       }
       let turnId = '';

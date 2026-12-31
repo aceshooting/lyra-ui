@@ -24,6 +24,8 @@ export interface LiveToolStep {
   state: LiveStepState;
   /** How long the finished call took. */
   ms?: number | undefined;
+  /** Short plain-text success summary reported on a completed step. */
+  summary?: string | undefined;
 }
 
 /** One exchange in the transcript: the prompt, the reply so far, its tool steps and its usage. */
@@ -86,6 +88,14 @@ const MAX_COMPLETE_CELLS = 5_000_000;
 const MAX_SPOKEN = 1000;
 const MAX_REASONING = 32_768;
 const MAX_HEADING = 120;
+const MAX_STEP_SUMMARY = 200;
+
+/** Trimmed, bounded plain-text step summary, or undefined when empty or absent. */
+export function stepSummary(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const text = raw.trim();
+  return text ? cutText(text, MAX_STEP_SUMMARY) : undefined;
+}
 
 /** True for a non-array object. */
 const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
@@ -170,9 +180,10 @@ export function applyTurnEvent(turn: LiveTurnView, event: LiveWireEvent): LiveTu
       const tool = event.state === 'running' ? event.name : undefined;
       // The end of a step that is no longer listed, and already counted.
       if (!listed && turn.omittedSteps && event.state !== 'running') return { ...turn, tool };
+      const summary = event.state === 'done' ? stepSummary(event.summary) : undefined;
       const steps = listed
-        ? turn.steps.map(step => (step.id === event.id ? { ...step, state: event.state, ms: event.ms } : step))
-        : [...turn.steps, { id: event.id, name: event.name, state: event.state, ms: event.ms }];
+        ? turn.steps.map(step => (step.id === event.id ? { ...step, state: event.state, ms: event.ms, ...(summary === undefined ? {} : { summary }) } : step))
+        : [...turn.steps, { id: event.id, name: event.name, state: event.state, ms: event.ms, ...(summary === undefined ? {} : { summary }) }];
       const omitted = Math.max(0, steps.length - MAX_STEPS);
       return { ...turn, steps: steps.slice(omitted), ...(omitted ? { omittedSteps: (turn.omittedSteps ?? 0) + omitted } : {}), tool };
     }
@@ -251,7 +262,7 @@ function renderSteps(turn: LiveTurnView, steps: readonly LiveToolStep[], o: Tran
   return staticHtml`<${detailsTag} part="steps" class="steps" appearance="filled" size="s" ?open=${o.activity.after === 'open'} summary=${toolsUsed(steps, o)} .strings=${o.strings}>
     <ul>
       ${turn.omittedSteps ? html`<li data-omitted>+${o.formatNumber(turn.omittedSteps)}</li>` : nothing}
-      ${steps.map(step => html`<li data-state=${step.state}><span class="step-name">${o.label(step.name)}</span> <span class="step-state">${o.t(STEP_KEYS[step.state])}</span></li>`)}
+      ${steps.map(step => html`<li data-state=${step.state}><span class="step-name">${o.label(step.name)}</span> <span class="step-state">${o.t(STEP_KEYS[step.state])}</span>${step.state === 'done' && step.summary ? html` <span class="step-summary" dir="auto">${step.summary}</span>` : nothing}</li>`)}
     </ul>
   </${detailsTag}>`;
 }

@@ -283,11 +283,18 @@ pub(super) fn to_openai_messages(
                 }
                 Part::ToolResult {
                     id,
+                    name,
                     output,
                     is_error,
-                    ..
                 } => {
-                    out.push(json!({ "role": "tool", "tool_call_id": ids.result(id), "content": tool_content(output, *is_error) }));
+                    let mut entry = Map::new();
+                    entry.insert("role".into(), json!("tool"));
+                    entry.insert("tool_call_id".into(), json!(ids.result(id)));
+                    if opts.strict_call_ids && !name.is_empty() {
+                        entry.insert("name".into(), json!(name));
+                    }
+                    entry.insert("content".into(), json!(tool_content(output, *is_error)));
+                    out.push(Json::Object(entry));
                 }
                 Part::Provider {
                     provider: by,

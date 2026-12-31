@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createAnthropicConnector, type AnthropicConnectorOptions } from './anthropic.js';
+import { createAnthropicConnector, toAnthropicMessages, type AnthropicConnectorOptions } from './anthropic.js';
 import { LiveProviderError, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
 import type { JsonValue } from './types.js';
 
@@ -559,4 +559,84 @@ test('retryPolicy retries transient HTTP and pre-content overload errors, respec
     extraBody: () => { throw new Error('host callback'); },
   }).stream(request(), alreadyAborted.signal)));
   assert.equal(buildAbortErr.code, 'aborted');
+});
+
+test('buffered Anthropic thinking blocks allow pre-text overload retry, preserve tool-use signatures and keep interleaved order', async () => {
+  const fast = { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 40 };
+
+  // 1. Closed thinking block with signature + redacted_thinking + overloaded_error with reasoning off retries and drops attempt 1 blocks.
+  const thinkingOverload = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":0}}}\n\n',
+    'data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}\n\n',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hidden"}}\n\n',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig-drop"}}\n\n',
+    'data: {"type":"content_block_stop","index":0}\n\n',
+    'data: {"type":"content_block_start","index":1,"content_block":{"type":"redacted_thinking","data":"opaque"}}\n\n',
+    'data: {"type":"content_block_stop","index":1}\n\n',
+    'data: {"type":"error","error":{"type":"overloaded_error"}}\n\n',
+  ].join('');
+  let calls = 0;
+  const retryCaptured: Captured[] = [];
+  const retried = await collect(connector(() => sseResponse(calls++ === 0 ? thinkingOverload : fixture('anthropic-text')), retryCaptured, { retryPolicy: fast }).stream(request(), new AbortController().signal));
+  assert.equal(retryCaptured.length, 2);
+  assert.equal(retried.some(e => e.type === 'provider-block'), false);
+  assert.deepEqual(retried.at(-1), { type: 'stop', reason: 'end' });
+
+  // 2. Closed thinking block with signature followed by tool_use emits thinking before tool-call and replays unchanged on turn 2.
+  const thinkingTool = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":0}}}\n\n',
+    'data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}\n\n',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"plan"}}\n\n',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig-keep"}}\n\n',
+    'data: {"type":"content_block_stop","index":0}\n\n',
+    'data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"lookup","input":{}}}\n\n',
+    'data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\\"q\\":\\"a\\"}"}}\n\n',
+    'data: {"type":"content_block_stop","index":1}\n\n',
+    'data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":12}}\n\n',
+    'data: {"type":"message_stop"}\n\n',
+  ].join('');
+  const toolEvents = await collect(connector(() => sseResponse(thinkingTool), [], { retryPolicy: fast }).stream(request(), new AbortController().signal));
+  const expectedThinking = { type: 'thinking', thinking: 'plan', signature: 'sig-keep' };
+  assert.deepEqual(
+    toolEvents.filter(e => e.type !== 'usage' && e.type !== 'stop'),
+    [
+      { type: 'provider-block', block: expectedThinking },
+      { type: 'tool-call', id: 'toolu_1', name: 'lookup', input: { q: 'a' } },
+    ],
+  );
+  const replayed = toAnthropicMessages([
+    { role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+    { role: 'assistant', parts: [{ type: 'provider', provider: 'anthropic', block: expectedThinking }, { type: 'tool-call', id: 'toolu_1', name: 'lookup', input: { q: 'a' } }] },
+    { role: 'tool', parts: [{ type: 'tool-result', id: 'toolu_1', name: 'lookup', output: 'done' }] },
+  ]);
+  assert.deepEqual((replayed[1]!['content'] as JsonValue[])[0], expectedThinking);
+
+  // 3. Interleaved [thinking1, text1, thinking2, text2] preserves exact relative order.
+  const interleaved = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":0}}}\n\n',
+    'data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}\n\n',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"t1"}}\n\n',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"s1"}}\n\n',
+    'data: {"type":"content_block_stop","index":0}\n\n',
+    'data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":"first"}}\n\n',
+    'data: {"type":"content_block_stop","index":1}\n\n',
+    'data: {"type":"content_block_start","index":2,"content_block":{"type":"thinking","thinking":""}}\n\n',
+    'data: {"type":"content_block_delta","index":2,"delta":{"type":"thinking_delta","thinking":"t2"}}\n\n',
+    'data: {"type":"content_block_delta","index":2,"delta":{"type":"signature_delta","signature":"s2"}}\n\n',
+    'data: {"type":"content_block_stop","index":2}\n\n',
+    'data: {"type":"content_block_start","index":3,"content_block":{"type":"text","text":"second"}}\n\n',
+    'data: {"type":"content_block_stop","index":3}\n\n',
+    'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":8}}\n\n',
+    'data: {"type":"message_stop"}\n\n',
+  ].join('');
+  const ordered = await collect(connector(() => sseResponse(interleaved)).stream(request(), new AbortController().signal));
+  assert.deepEqual(
+    ordered.filter(e => e.type !== 'usage' && e.type !== 'stop'),
+    [
+      { type: 'provider-block', block: { type: 'thinking', thinking: 't1', signature: 's1' } },
+      { type: 'text-delta', text: 'first' },
+      { type: 'provider-block', block: { type: 'thinking', thinking: 't2', signature: 's2' } },
+      { type: 'text-delta', text: 'second' },
+    ],
+  );
 });

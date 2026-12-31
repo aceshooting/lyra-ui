@@ -231,6 +231,13 @@ export function clampLimits(limits: LiveLimits = {}): ResolvedLiveLimits {
   return out;
 }
 
+/** Clamp an optional per-provider output-token cap against `LiveLimits.maxTokens` (1 to 64000); invalid or `<= 0` returns `undefined`. */
+export function clampOptionalMaxTokens(raw: unknown): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  const value = Math.floor(raw);
+  return value < LIMITS.maxTokens.min ? undefined : Math.min(value, LIMITS.maxTokens.cap);
+}
+
 function positiveInt(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 1 ? Math.floor(value) : 0;
 }

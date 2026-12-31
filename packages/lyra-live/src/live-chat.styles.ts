@@ -256,6 +256,13 @@ export const styles = css`
     line-height: inherit;
   }
   .steps ul { margin: 0; padding-inline-start: var(--lr-space-m); }
+  .steps li { overflow-wrap: anywhere; }
+  .steps .step-summary {
+    display: block;
+    margin-block-start: var(--lr-space-2xs);
+    color: color-mix(in oklab, var(--lr-color-text-quiet), var(--lr-color-text));
+    overflow-wrap: anywhere;
+  }
   .steps li[data-state='error'] .step-state { color: var(--lr-color-danger); }
   .settings {
     display: flex;

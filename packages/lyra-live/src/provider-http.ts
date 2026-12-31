@@ -86,6 +86,12 @@ function isContentEvent(event: LiveStreamEvent): boolean {
   return event.type === 'text-delta' || event.type === 'reasoning-delta' || event.type === 'tool-call' || event.type === 'provider-block';
 }
 
+function isThinkingProviderBlock(event: LiveStreamEvent): boolean {
+  if (event.type !== 'provider-block' || !isObject(event.block)) return false;
+  const type = event.block['type'];
+  return type === 'thinking' || type === 'redacted_thinking' || type === 'reasoning-content';
+}
+
 function parseRetryAfterMs(headers: Headers, maxDelayMs: number): number | undefined {
   const raw = headers.get('retry-after')?.trim();
   if (!raw || !/^\d+$/u.test(raw)) return undefined;
@@ -332,6 +338,7 @@ export function providerStream(
       }
       if (!fetched.response.body) throw streamFailure();
       let emittedContent = false;
+      const pendingThinking: LiveStreamEvent[] = [];
       const context: StreamReadContext = {
         canRetry: attempt < policy.maxRetries,
         canDowngrade: downgrade,
@@ -344,7 +351,19 @@ export function providerStream(
             yield { type: 'usage', usage: usage.onUsage(event.usage) };
             continue;
           }
-          if (isContentEvent(event)) emittedContent = true;
+          if (!emittedContent && isThinkingProviderBlock(event)) {
+            pendingThinking.push(event);
+            continue;
+          }
+          if (event.type === 'stop') {
+            while (pendingThinking.length) yield pendingThinking.shift()!;
+            yield event;
+            continue;
+          }
+          if (isContentEvent(event)) {
+            emittedContent = true;
+            while (pendingThinking.length) yield pendingThinking.shift()!;
+          }
           yield event;
         }
         break;

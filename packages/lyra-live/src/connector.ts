@@ -44,8 +44,9 @@ export interface LiveModelRequest {
 
 /**
  * Bounded retry settings for transient provider overload and pre-output stream failures.
- * Retries happen only before any visible event (`text-delta`, `reasoning-delta`, `tool-call`
- * or `provider-block`) has been yielded; once output starts, a stream never retries.
+ * Retries happen only before any visible event (`text-delta`, shown `reasoning-delta`, `tool-call`
+ * or non-thinking `provider-block`) has been yielded; completed thinking blocks are buffered until
+ * the first visible event or clean stream finish. Once output starts, a stream never retries.
  */
 export interface LiveRetryPolicy {
   /** Additional attempts after the initial request (default 0; 2 on the Mistral preset; hard cap 4). */

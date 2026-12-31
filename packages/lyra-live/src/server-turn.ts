@@ -325,6 +325,9 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
             ? (req: { callId: string }, signal: AbortSignal) => unasked.has(req.callId) ? Promise.resolve(false) : awaitClientApproval(settings, turnId, req.callId, owner, signal)
             : undefined;
         const turnEndings = effectiveTurnEndings(settings.options.turnEndings, chat.offeredEfforts, chat.provider.defaultEffort);
+        const turnLimits = chat.provider.maxTokens === undefined
+          ? settings.limits
+          : { ...settings.limits, maxTokens: chat.provider.maxTokens };
         const result = await runAgentTurn({
           connector: model.connector,
           model: chat.model,
@@ -332,7 +335,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           history: chat.history,
           prompt: chat.prompt,
           tools,
-          limits: settings.limits,
+          limits: turnLimits,
           ...(turnEndings ? { turnEndings } : {}),
           turnDeadlineMs: started + settings.limits.timeoutMs,
           acceptedDashboards: () => trace.dashboards.length,

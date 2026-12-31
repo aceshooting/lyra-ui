@@ -281,7 +281,8 @@ the same information and more.
 
 The element shows one collapsible step per call. `input` is the call's input; `summary` (at most 200
 UTF-16 code units) is a short error description on `state: "error"` or an optional short success
-summary on `state: "done"` (omitted when absent or empty); `ms` is the call's duration; `result` is
+summary on `state: "done"` (omitted when absent or empty; rendered as plain text in the element's
+step view and forwarded on `lr-live-tool` and `toolResultView`); `ms` is the call's duration; `result` is
 optional on `state: "done"` (up to 384 KiB serialized UTF-8, never emitted on error and never stored
 in `HistoryRecord.toolCalls`) and, when tabular (`{columns, rows}` or `exportViewData`-compatible),
 is shown in the element's live dashboard. If a closing `tool` event exceeds the 512 KiB NDJSON line
@@ -409,15 +410,16 @@ body is read; an authenticated caller lacking permission MAY receive 403 `{"erro
 before the body is read.
 
 The element sends `credentials: 'same-origin'`, so cookie sessions work without configuration; a
-host using tokens passes its own `fetch`. When `GET {base}/config` (or `/chat`) answers 401 or 403,
+host using tokens passes its own `fetch`. When `GET {base}/config`, `POST {base}/chat` or
+`POST {base}/tools` answers 401 (or 403 without a readable `{"error":"forbidden"}` JSON body),
 the element fires `lr-live-unauthorized`, keeps any pending prompt and shows its `auth` slot. After
 the host's own login flow it calls `retry()`, which fetches `/config` again and then re-sends the
-pending prompt.
+pending prompt. When any route answers `403 {"error":"forbidden"}`, the transport reports
+`forbidden` without opening the sign-in dialog, and the element shows the localized `forbidden`
+error.
 
-Servers SHOULD use 401 for missing or expired credentials and 403 for a valid caller lacking
-permission, a refused `Origin`, or a missing `x-lyra-live` header; on `/config` and `/chat` the
-element treats both as the login flow above, while `runTool()` distinguishes `403 {"error":"forbidden"}`
-from `401`.
+Servers SHOULD use 401 for missing or expired credentials and 403 `{"error":"forbidden"}` for a
+valid caller lacking permission, a refused `Origin`, or a missing `x-lyra-live` header.
 
 ## Headers
 

@@ -1,6 +1,7 @@
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { initialCatalog, liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
-import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
+import { defineTool, toolOutput } from '@aceshooting/lyra-live/tools.js';
+import type { LiveToolStep, LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
 import { composerOf, loadDeferredParts, sendAndWait, submit, waitFor } from './fake-transport.js';
 
@@ -300,5 +301,118 @@ describe('lr-live-chat with a server', () => {
     expect((await failed).detail.code).to.equal('token-limit');
     await elementUpdated(element);
     expect(element.shadowRoot?.textContent).to.include('This answer needed too many tokens. Try a narrower question.');
+  });
+
+  it('403 forbidden on /config, /chat and /history shows forbidden without opening sign-in, while unreadable 403 keeps sign-in', async () => {
+    // 1. /config 403 {"error":"forbidden"}
+    let unauthEvents = 0;
+    const configErrors: string[] = [];
+    const forbiddenConfigEl = await mount(
+      (async () => Response.json({ error: 'forbidden' }, { status: 403 })) as typeof fetch,
+    );
+    forbiddenConfigEl.addEventListener('lr-live-unauthorized', () => { unauthEvents += 1; });
+    forbiddenConfigEl.addEventListener('lr-live-error', event => { configErrors.push((event as CustomEvent<{ code: string }>).detail.code); });
+    await waitFor(forbiddenConfigEl, '[part~="error"][data-code="forbidden"]');
+    expect(unauthEvents).to.equal(0);
+    expect(forbiddenConfigEl.shadowRoot?.querySelector('[part~="auth-dialog"]')).to.equal(null);
+    expect(forbiddenConfigEl.shadowRoot?.querySelector('[part~="error"] p')?.textContent?.trim()).to.equal('You do not have access to this chat.');
+
+    // 2. /chat 403 {"error":"forbidden"}
+    let chatUnauth = 0;
+    const chatSpy = server({ providers: [provider] }, () => Response.json({ error: 'forbidden' }, { status: 403 }));
+    const forbiddenChatEl = await mount(chatSpy);
+    forbiddenChatEl.addEventListener('lr-live-unauthorized', () => { chatUnauth += 1; });
+    const chatErr = oneEvent(forbiddenChatEl, 'lr-live-error');
+    await submit(forbiddenChatEl, 'Restricted question');
+    expect((await chatErr).detail.code).to.equal('forbidden');
+    await elementUpdated(forbiddenChatEl);
+    expect(chatUnauth).to.equal(0);
+    expect(forbiddenChatEl.shadowRoot?.querySelector('[part~="auth-dialog"]')).to.equal(null);
+    expect(forbiddenChatEl.shadowRoot?.querySelector('[part~="error"][data-code="forbidden"] p')?.textContent?.trim()).to.equal('You do not have access to this chat.');
+
+    // 3. /history 403 {"error":"forbidden"}
+    const historyForbiddenFetch = (async (input: RequestInfo | URL): Promise<Response> => {
+      const path = new URL(String(input), location.href).pathname.slice(BASE.length);
+      if (path === '/config') return Response.json({ protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server', history: true, providers: [provider] });
+      if (path.startsWith('/history')) return Response.json({ error: 'forbidden' }, { status: 403 });
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+    const historyEl = await mount(historyForbiddenFetch);
+    await waitFor(historyEl, '[data-action="history"]');
+    const historyErr = oneEvent(historyEl, 'lr-live-error');
+    historyEl.shadowRoot?.querySelector<HTMLElement>('[data-action="history"]')?.click();
+    expect((await historyErr).detail.code).to.equal('forbidden');
+    expect(historyEl.shadowRoot?.querySelector('[part~="auth-dialog"]')).to.equal(null);
+
+    // 4. /config 403 with HTML body still opens the sign-in dialog.
+    const html403El = await mount(
+      (async () => new Response('<html>Sign in</html>', { status: 403, headers: { 'content-type': 'text/html' } })) as typeof fetch,
+    );
+    await waitFor(html403El, '[part~="auth-dialog"][data-open]');
+    expect(html403El.shadowRoot?.querySelector('[part~="auth-dialog"]')?.hasAttribute('data-open')).to.equal(true);
+  });
+
+  it('renders successful step summary as plain text, forwards it to lr-live-tool and toolResultView, and omits it when absent', async () => {
+    const seenToolEvents: LiveToolStep[] = [];
+    const seenViewSteps: LiveToolStep[] = [];
+    const spy = server({ providers: [provider] }, () => ndjson([
+      { type: 'start', conversationId: 'conv-sum-1', turnId: 'turn-sum-1' },
+      { type: 'tool', id: 'c1', name: 'run_query', state: 'running', input: { q: 'cities' } },
+      {
+        type: 'tool',
+        id: 'c1',
+        name: 'run_query',
+        state: 'done',
+        input: { q: 'cities' },
+        summary: '<b>2 rows</b> returned',
+        result: { columns: ['city'], rows: [['Paris'], ['Lyon']] },
+        ms: 15,
+      },
+      { type: 'tool', id: 'c2', name: 'plain_step', state: 'running', input: {} },
+      { type: 'tool', id: 'c2', name: 'plain_step', state: 'done', input: {}, ms: 5 },
+      { type: 'tool', id: 'c3', name: 'bad_step', state: 'running', input: {} },
+      { type: 'tool', id: 'c3', name: 'bad_step', state: 'error', input: {}, summary: 'secret error detail', ms: 5 },
+      { type: 'text', text: 'Done.' },
+      done,
+    ]));
+    const element = await mount(spy, { toolLabel: name => (name === 'run_query' ? 'SQL Query' : undefined) });
+    element.activityAfter = 'open';
+    element.toolResultView = step => {
+      seenViewSteps.push(step);
+      return undefined;
+    };
+    element.addEventListener('lr-live-tool', event => {
+      seenToolEvents.push((event as CustomEvent<LiveToolStep>).detail);
+    });
+    await sendAndWait(element, 'Show cities');
+    await waitFor(element, '[part~="steps"] li');
+
+    expect(seenToolEvents).to.deep.equal([
+      { name: 'run_query', input: { q: 'cities' }, result: { columns: ['city'], rows: [['Paris'], ['Lyon']] }, summary: '<b>2 rows</b> returned' },
+      { name: 'plain_step', input: {}, result: undefined },
+    ]);
+    expect(seenViewSteps).to.deep.equal(seenToolEvents);
+    expect('summary' in seenToolEvents[1]!).to.equal(false);
+
+    const items = [...(element.shadowRoot?.querySelectorAll<HTMLElement>('[part~="steps"] li') ?? [])];
+    expect(items.length).to.equal(3);
+    const firstSummary = items[0]!.querySelector<HTMLElement>('.step-summary');
+    expect(firstSummary?.textContent).to.equal('<b>2 rows</b> returned');
+    expect(firstSummary?.querySelector('b')).to.equal(null, 'summary must render as plain text, never HTML');
+    expect(items[1]!.querySelector('.step-summary')).to.equal(null);
+    expect(items[2]!.querySelector('.step-summary')).to.equal(null);
+
+    // Direct local runTool() with toolOutput({ output, summary }) also forwards summary.
+    const localTool = defineTool({
+      name: 'local_summary',
+      description: 'Local summary.',
+      inputSchema: { type: 'object', properties: {} },
+      run: async () => toolOutput({ output: 'ok', summary: 'local ok' }),
+    });
+    const localEl = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" .catalog=${initialCatalog} .tools=${[localTool]}></lr-live-chat>`);
+    await elementUpdated(localEl);
+    const localStep = oneEvent(localEl, 'lr-live-tool');
+    await localEl.runTool('local_summary', {});
+    expect((await localStep).detail).to.deep.equal({ name: 'local_summary', input: {}, result: 'ok', summary: 'local ok' });
   });
 });

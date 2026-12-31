@@ -90,25 +90,27 @@ interface ActivityRow {
   state: LiveToolStep['state'] | 'asking';
   count: number;
   ms?: number | undefined;
+  summary?: string | undefined;
 }
 
-/** Equal calls in a row share a line; a failed or an asking one keeps its own, so that no mark covers another result. */
+/** Equal calls in a row share a line; a failed, asking or summarized one keeps its own, so that no mark covers another result. */
 function activityRows(steps: readonly LiveToolStep[], asking: LiveTurnView['asking']): ActivityRow[] {
   const rows: ActivityRow[] = [];
   const own = (state: ActivityRow['state']): string => (state === 'error' || state === 'asking' ? state : '');
-  for (const { id, name, state: result, ms } of steps) {
+  for (const { id, name, state: result, ms, summary } of steps) {
     const state = asking?.some(call => call.callId === id) ? 'asking' : result;
+    const shownSummary = state === 'done' ? summary : undefined;
     const last = rows.at(-1);
-    if (last && last.name === name && own(last.state) === own(state)) {
+    if (last && last.name === name && own(last.state) === own(state) && last.summary === undefined && shownSummary === undefined) {
       last.count += 1;
       last.ms = undefined;
       if (state === 'running') last.state = state;
-    } else rows.push({ id, name, state, count: 1, ms });
+    } else rows.push({ id, name, state, count: 1, ms, ...(shownSummary === undefined ? {} : { summary: shownSummary }) });
   }
   return rows;
 }
 
-function renderRow({ name, state, count, ms }: ActivityRow, o: TranscriptOptions): TemplateResult {
+function renderRow({ name, state, count, ms, summary }: ActivityRow, o: TranscriptOptions): TemplateResult {
   const label = o.t(state === 'asking' ? 'liveApprovalTitle' : STEP_KEYS[state]);
   const failed = state === 'error';
   // A failure is a word that everyone reads, not a mark alone.
@@ -119,7 +121,7 @@ function renderRow({ name, state, count, ms }: ActivityRow, o: TranscriptOptions
       : state === 'asking'
         ? html`<span part="activity-mark activity-mark-asking" class="activity-mark" role="img" aria-label=${label}></span>`
         : html`<span part="activity-mark activity-mark-running" class="activity-mark" role="img" aria-label=${label}></span>`;
-  return html`<li part="activity-step" data-state=${state}>${mark}<span class="activity-name">${o.label(name)}</span>${count > 1 ? html`<span class="activity-count">×${o.formatNumber(count)}</span>` : nothing}${failed ? html`<span class="activity-failed">${label}</span>` : nothing}${o.activity.time && ms !== undefined && ms >= 1000
+  return html`<li part="activity-step" data-state=${state}>${mark}<span class="activity-name">${o.label(name)}</span>${state === 'done' && summary ? html` <span class="activity-summary" dir="auto">${summary}</span>` : nothing}${count > 1 ? html`<span class="activity-count">×${o.formatNumber(count)}</span>` : nothing}${failed ? html`<span class="activity-failed">${label}</span>` : nothing}${o.activity.time && ms !== undefined && ms >= 1000
     ? html`<span class="activity-ms">${formatTime(ms, o)}</span>`
     : nothing}</li>`;
 }

@@ -1738,3 +1738,77 @@ async fn deepseek_and_kimi_presets_send_expected_bodies_auth_and_list_models() {
     assert_eq!(bodies[2]["max_completion_tokens"], 1000);
     assert_eq!(bodies[2]["reasoning_effort"], "high");
 }
+
+#[test]
+fn mistral_includes_name_on_tool_messages_and_other_providers_omit_it() {
+    let messages = vec![
+        Message::text(Role::User, "Weather in Paris?"),
+        Message {
+            role: Role::Assistant,
+            parts: vec![
+                Part::ToolCall {
+                    id: "abc123456".into(),
+                    name: "get_weather".into(),
+                    input: json!({ "city": "Paris" }),
+                },
+                Part::ToolCall {
+                    id: "def789012".into(),
+                    name: String::new(),
+                    input: json!({}),
+                },
+            ],
+        },
+        Message {
+            role: Role::Tool,
+            parts: vec![
+                Part::ToolResult {
+                    id: "abc123456".into(),
+                    name: "get_weather".into(),
+                    output: json!({ "temp": 21 }),
+                    is_error: false,
+                },
+                Part::ToolResult {
+                    id: "def789012".into(),
+                    name: String::new(),
+                    output: json!("ok"),
+                    is_error: false,
+                },
+            ],
+        },
+    ];
+
+    // Mistral (strict_call_ids: true) includes "name" when non-empty and omits it when empty.
+    let mistral_msgs = wire::to_openai_messages(
+        "",
+        &messages,
+        OpenAiPreset::Mistral.id(),
+        OpenAiPreset::Mistral.body_options(),
+    );
+    let mistral_tools: Vec<&Json> = mistral_msgs
+        .iter()
+        .filter(|m| m["role"] == "tool")
+        .collect();
+    assert_eq!(
+        serde_json::to_string(mistral_tools[0]).unwrap(),
+        r#"{"role":"tool","tool_call_id":"abc123456","name":"get_weather","content":"{\"temp\":21}"}"#
+    );
+    assert_eq!(
+        serde_json::to_string(mistral_tools[1]).unwrap(),
+        r#"{"role":"tool","tool_call_id":"def789012","content":"ok"}"#
+    );
+
+    // Every other preset stays byte-identical with no "name" key on role: "tool" messages.
+    for preset in OpenAiPreset::ALL
+        .into_iter()
+        .filter(|p| *p != OpenAiPreset::Mistral)
+    {
+        let msgs = wire::to_openai_messages("", &messages, preset.id(), preset.body_options());
+        let tool_msg = msgs.iter().find(|m| m["role"] == "tool").unwrap();
+        assert_eq!(
+            serde_json::to_string(tool_msg).unwrap(),
+            r#"{"role":"tool","tool_call_id":"abc123456","content":"{\"temp\":21}"}"#,
+            "preset {}",
+            preset.id()
+        );
+    }
+}

@@ -107,6 +107,15 @@ pub struct ProviderConfig {
     pub(crate) data_leaves_host: bool,
     pub(crate) default_model: Option<String>,
     pub(crate) default_effort: Option<Effort>,
+    /// Optional output-token cap per model call for this provider, overriding [`Limits::max_tokens`]
+    /// when set (1 to 64000; `0` falls back to [`Limits::max_tokens`]).
+    pub max_tokens: Option<u32>,
+}
+
+const MAX_OUTPUT_TOKENS: u32 = 64_000;
+
+fn clamp_provider_max_tokens(value: Option<u32>) -> Option<u32> {
+    value.filter(|&n| n >= 1).map(|n| n.min(MAX_OUTPUT_TOKENS))
 }
 
 impl ProviderConfig {
@@ -124,6 +133,7 @@ impl ProviderConfig {
             data_leaves_host: true,
             default_model: None,
             default_effort: None,
+            max_tokens: None,
         }
     }
 
@@ -168,6 +178,14 @@ impl ProviderConfig {
     #[must_use]
     pub fn default_effort(mut self, effort: Effort) -> Self {
         self.default_effort = Some(effort);
+        self
+    }
+
+    /// Output tokens per model call for this provider, overriding [`Limits::max_tokens`].
+    /// Values above 64000 clamp to 64000; `0` falls back to [`Limits::max_tokens`].
+    #[must_use]
+    pub fn max_tokens(mut self, max_tokens: u32) -> Self {
+        self.max_tokens = clamp_provider_max_tokens(Some(max_tokens));
         self
     }
 }
@@ -344,7 +362,7 @@ impl Limits {
                 1024,
                 MAX_DIRECT_TOOL_OUTPUT_BYTES,
             ),
-            max_tokens: clamp(self.max_tokens, d.max_tokens, 1, 64_000),
+            max_tokens: clamp(self.max_tokens, d.max_tokens, 1, MAX_OUTPUT_TOKENS),
             max_prompt_chars: clamp(self.max_prompt_chars, d.max_prompt_chars, 1, 16_000),
             max_turns,
             max_server_tool_uses: self.max_server_tool_uses.min(50),
@@ -823,9 +841,12 @@ impl<H: Host> LiveServerBuilder<H> {
             providers: self
                 .providers
                 .into_iter()
-                .map(|config| Provider {
-                    config,
-                    cache: Mutex::new(None),
+                .map(|mut config| {
+                    config.max_tokens = clamp_provider_max_tokens(config.max_tokens);
+                    Provider {
+                        config,
+                        cache: Mutex::new(None),
+                    }
                 })
                 .collect(),
             default_provider,

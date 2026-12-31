@@ -510,6 +510,40 @@ describe('lr-live-chat activity', () => {
         const line = first!.getBoundingClientRect();
         expect(dir === 'ltr' ? line.right - time.right : time.left - line.left).to.be.closeTo(0, 1);
       });
+
+      it(`shows successful step summary as plain text without overflow in 320 pixels (${dir})`, async () => {
+        const longSummary = '<b>24 rows</b> from analytics_warehouse_production_2026_q4_unbreakable_segment_0123456789';
+        const { element, send } = await ask({ activityAfter: 'open', toolLabel: name => (name === 'query' ? 'SQL Query' : undefined) }, '320px', dir);
+        await send(
+          { type: 'tool', id: 'a', name: 'query', state: 'done', summary: longSummary, ms: 4000 },
+          { type: 'tool', id: 'b', name: 'query', state: 'done', summary: 'second summary', ms: 1000 },
+          { type: 'tool', id: 'c', name: 'plain', state: 'done', ms: 1000 },
+          { type: 'tool', id: 'd', name: 'broken', state: 'error', summary: 'hidden error', ms: 1000 },
+        );
+        const block = find(element, '[part~="activity"]')!;
+        expect(block.scrollWidth).to.be.at.most(block.clientWidth);
+        const activityItems = all(element, '[part~="activity-step"]');
+        expect(activityItems.length).to.equal(4);
+        const firstActivitySummary = activityItems[0]!.querySelector<HTMLElement>('.activity-summary');
+        expect(firstActivitySummary?.textContent).to.equal(longSummary);
+        expect(firstActivitySummary?.querySelector('b')).to.equal(null);
+        expect(activityItems[2]!.querySelector('.activity-summary')).to.equal(null);
+        expect(activityItems[3]!.querySelector('.activity-summary')).to.equal(null);
+        expect(activityItems[0]!.offsetHeight).to.equal(activityItems[2]!.offsetHeight);
+        await accessible(element);
+
+        await send({ type: 'text', text: 'Answer.' }, doneEvent('Q', 'Answer.'));
+        const details = find(element, '[part~="steps"]')!;
+        expect(details.scrollWidth).to.be.at.most(details.clientWidth + 1);
+        const stepItems = all(element, '[part~="steps"] li');
+        expect(stepItems.length).to.equal(4);
+        const settledSummary = stepItems[0]!.querySelector<HTMLElement>('.step-summary');
+        expect(settledSummary?.textContent).to.equal(longSummary);
+        expect(settledSummary?.querySelector('b')).to.equal(null);
+        expect(stepItems[2]!.querySelector('.step-summary')).to.equal(null);
+        expect(stepItems[3]!.querySelector('.step-summary')).to.equal(null);
+        await accessible(element);
+      });
     }
   });
 

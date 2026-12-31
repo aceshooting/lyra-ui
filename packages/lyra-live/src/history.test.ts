@@ -266,3 +266,24 @@ test('a conversation the server does not know reads as empty; other failures sti
   for (const status of [401, 500]) await assert.rejects(read(status));
   await assert.rejects(httpConversationStore('https://example.test', fakeFetch({ error: 'request' }, 404)).delete('conversation-1'));
 });
+
+test('httpConversationStore preserves 403 forbidden code across history routes and keeps unauthorized for unreadable 403', async () => {
+  const forbiddenStore = httpConversationStore('https://example.test', {
+    fetch: (async () => Response.json({ error: 'forbidden' }, { status: 403 })) as typeof fetch,
+  });
+  const isForbidden = (error: unknown): boolean =>
+    error instanceof Error && (error as { code?: unknown; status?: unknown }).code === 'forbidden' && (error as { status?: unknown }).status === 403;
+  await assert.rejects(() => forbiddenStore.list({ limit: 10, offset: 0 }), isForbidden);
+  await assert.rejects(() => forbiddenStore.read('conversation-1'), isForbidden);
+  await assert.rejects(() => forbiddenStore.export('conversation-1'), isForbidden);
+  await assert.rejects(() => forbiddenStore.delete('conversation-1'), isForbidden);
+  await assert.rejects(() => forbiddenStore.append(record()), isForbidden);
+
+  const html403Store = httpConversationStore('https://example.test', {
+    fetch: (async () => new Response('<html>Denied</html>', { status: 403, headers: { 'content-type': 'text/html' } })) as typeof fetch,
+  });
+  const isUnauthorized = (error: unknown): boolean =>
+    error instanceof Error && (error as { code?: unknown; status?: unknown }).code === 'unauthorized' && (error as { status?: unknown }).status === 403;
+  await assert.rejects(() => html403Store.list({ limit: 10, offset: 0 }), isUnauthorized);
+  await assert.rejects(() => html403Store.read('conversation-1'), isUnauthorized);
+});

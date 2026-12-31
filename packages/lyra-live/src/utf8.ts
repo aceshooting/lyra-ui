@@ -129,4 +129,42 @@ const STATUS_CODES: Readonly<Record<number, LiveErrorCode>> = {
 };
 
 /** What the HTTP status of a `lyra-live/1` answer means when its body carries no usable error code. */
-export const statusErrorCode = (status: number): LiveErrorCode => STATUS_CODES[status] ?? 'failed';
+const statusErrorCode = (status: number): LiveErrorCode => STATUS_CODES[status] ?? 'failed';
+
+/** Maximum bytes read from a non-OK JSON error response when extracting its protocol error code. */
+const MAX_ERROR_RESPONSE_BYTES = 65_536;
+
+const PROTOCOL_ERROR_CODE = /^[a-z][a-z0-9-]{0,47}$/u;
+
+/**
+ * Read the protocol error code from a non-OK `lyra-live/1` response within `maxBytes`, cancelling
+ * any unread body. HTTP 401 always resolves to `'unauthorized'`. HTTP 403 resolves to `'forbidden'`
+ * when the JSON body carries `{"error":"forbidden"}` and `'unauthorized'` otherwise. Any other
+ * status accepts a valid protocol `{ error }` code from a JSON body and falls back to
+ * {@link statusErrorCode}.
+ */
+export async function readResponseErrorCode(
+  response: Response,
+  maxBytes = MAX_ERROR_RESPONSE_BYTES,
+): Promise<string> {
+  const fallback = statusErrorCode(response.status);
+  if (response.status === 401 || !(response.headers.get('content-type') ?? '').includes('json')) {
+    void response.body?.cancel().catch(() => undefined);
+    return fallback;
+  }
+  const read = await readBoundedResponseText(response, maxBytes);
+  let parsed: unknown;
+  if (read.ok) {
+    try {
+      parsed = JSON.parse(read.text) as unknown;
+    } catch {
+      parsed = undefined;
+    }
+  }
+  const raw = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)['error']
+    : undefined;
+  const code = typeof raw === 'string' && PROTOCOL_ERROR_CODE.test(raw) ? raw : undefined;
+  if (response.status === 403) return code === 'forbidden' ? 'forbidden' : 'unauthorized';
+  return code ?? fallback;
+}

@@ -712,6 +712,13 @@ async fn run(
         &chat.offered_efforts,
         provider.config.default_effort,
     );
+    let turn_limits = match provider.config.max_tokens {
+        Some(max_tokens) => Limits {
+            max_tokens,
+            ..settings.limits
+        },
+        None => settings.limits,
+    };
     let turn = agent::run_turn_with(
         TurnInput {
             connector: provider.config.connector.as_ref(),
@@ -725,7 +732,7 @@ async fn run(
             locale: chat.body.locale.as_deref(),
             context: extras.context.as_deref(),
             tools: &tools,
-            limits: &settings.limits,
+            limits: &turn_limits,
             turn_endings: &turn_endings,
             turn_deadline: Some(turn_deadline),
             server_tools: extras.server_tools,

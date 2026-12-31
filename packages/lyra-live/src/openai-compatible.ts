@@ -184,7 +184,12 @@ export function toOpenAiMessages(system: string, messages: readonly LiveMessage[
         const extra = extras.get(part.id);
         calls.push({ id: ids.call(part.id), type: 'function', function: { name: part.name, arguments: args }, ...(extra ? { extra_content: extra } : {}) });
       } else if (part.type === 'tool-result') {
-        results.push({ role: 'tool', tool_call_id: ids.result(part.id), content: toolContent(part.output, part.isError) });
+        results.push({
+          role: 'tool',
+          tool_call_id: ids.result(part.id),
+          ...(options.strictCallIds && part.name ? { name: part.name } : {}),
+          content: toolContent(part.output, part.isError),
+        });
       } else if (part.type === 'provider' && message.role === 'assistant' && options.provider !== undefined && part.provider === options.provider) {
         const thinking = replayedThinking(part.block);
         if (thinking) {
@@ -354,7 +359,6 @@ async function* readEvents(
     if (!openThinking) return undefined;
     const block = openThinking;
     openThinking = undefined;
-    emittedContent = true;
     return { type: 'provider-block', block };
   };
 
@@ -365,7 +369,6 @@ async function* readEvents(
     if (openReasoning !== undefined) {
       const text = openReasoning;
       openReasoning = undefined;
-      emittedContent = true;
       out.push({ type: 'provider-block', block: { type: REASONING_CONTENT, text } });
     }
     return out;

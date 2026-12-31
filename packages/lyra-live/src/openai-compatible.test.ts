@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { collect, failure, fakeFetch, fixture, header, headerNames, jsonResponse, request, sentBody, sseResponse, type Captured } from '../test/provider-fetch.js';
 import type { LiveStreamEvent, LiveToolSpec } from './connector.js';
-import { createOpenAiCompatibleConnector, type OpenAiCompatibleOptions } from './openai-compatible.js';
+import { createOpenAiCompatibleConnector, toOpenAiMessages, type OpenAiCompatibleOptions } from './openai-compatible.js';
 import type { JsonValue, LiveMessage, LivePart } from './types.js';
 
 const KEY = 'sk-fixture-key-0002';
@@ -423,8 +423,8 @@ test('Mistral thinking chunks merge, stream reasoning-delta only when requested,
 
   const quiet = await collect(connector(() => sseResponse(sse), [], { provider: 'mistral' }).stream(request(), new AbortController().signal));
   assert.deepEqual(quiet, [
-    { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'Part 1. Part 2.' }], closed: true } },
     { type: 'usage', usage: { input: 10, output: 5 } },
+    { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'Part 1. Part 2.' }], closed: true } },
     { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'Block 2.' }] } },
     { type: 'text-delta', text: 'Answer.' },
     { type: 'stop', reason: 'end' },
@@ -759,4 +759,95 @@ test('retries transient overload with Retry-After, downgrades on pre-text length
     retryPolicy: { maxRetries: -1, baseDelayMs: 0, maxDelayMs: 0 },
   }).stream(request(), new AbortController().signal)));
   assert.equal(disabledErr.code, 'provider-unavailable');
+});
+
+test('Mistral includes name on role:tool messages only under strictCallIds and other providers stay byte-identical', () => {
+  const messages: LiveMessage[] = [
+    { role: 'user', parts: [{ type: 'text', text: 'Weather in Paris?' }] },
+    {
+      role: 'assistant',
+      parts: [
+        { type: 'tool-call', id: 'abc123456', name: 'get_weather', input: { city: 'Paris' } },
+        { type: 'tool-call', id: 'def789012', name: '', input: {} },
+      ],
+    },
+    {
+      role: 'tool',
+      parts: [
+        { type: 'tool-result', id: 'abc123456', name: 'get_weather', output: { temp: 21 } },
+        { type: 'tool-result', id: 'def789012', name: '', output: 'ok' },
+      ],
+    },
+  ];
+  const mistral = toOpenAiMessages('', messages, { provider: 'mistral', strictCallIds: true }).filter(m => m['role'] === 'tool');
+  assert.equal(JSON.stringify(mistral[0]), '{"role":"tool","tool_call_id":"abc123456","name":"get_weather","content":"{\\"temp\\":21}"}');
+  assert.equal(JSON.stringify(mistral[1]), '{"role":"tool","tool_call_id":"def789012","content":"ok"}');
+
+  for (const provider of ['openai', 'deepseek', 'kimi', 'ovh', 'gemini-openai', 'ollama', 'vllm', 'custom']) {
+    const toolMsg = toOpenAiMessages('', messages, { provider, strictCallIds: false }).find(m => m['role'] === 'tool');
+    assert.equal(JSON.stringify(toolMsg), '{"role":"tool","tool_call_id":"abc123456","content":"{\\"temp\\":21}"}', provider);
+  }
+});
+
+test('buffered Mistral thinking blocks allow pre-output length-cut retry, drop attempt 1 blocks, and preserve interleaved order', async () => {
+  const fast = { maxRetries: 2, baseDelayMs: 10, maxDelayMs: 40, downgradeEffortOnRetry: true };
+  const okBody = 'data: {"choices":[{"index":0,"delta":{"content":"Recovered."},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":4}}\n\ndata: [DONE]\n\n';
+  const closedThinkingCut = [
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"thought 1"}],"closed":true}]},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"thought 2"}],"closed":true}]},"finish_reason":null}]}\n\n',
+    'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":9000}}\n\n',
+    'data: [DONE]\n\n',
+  ].join('');
+
+  // Reasoning off: closed thinking blocks buffer, retry runs with light effort, attempt 1 blocks drop.
+  const retryCaptured: Captured[] = [];
+  const retried = await collect(connector(call => sseResponse(call === 0 ? closedThinkingCut : okBody), retryCaptured, {
+    provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: fast,
+  }).stream(request({ model: 'mistral-large-4-0', effort: 'high' }), new AbortController().signal));
+  assert.equal(retryCaptured.length, 2);
+  assert.equal(sentBody(retryCaptured, 0)['reasoning_effort'], 'high');
+  assert.equal(sentBody(retryCaptured, 1)['reasoning_effort'], 'low');
+  assert.equal(retried.some(e => e.type === 'provider-block'), false);
+  assert.deepEqual(retried.find(e => e.type === 'text-delta'), { type: 'text-delta', text: 'Recovered.' });
+
+  // Reasoning summary: reasoning-delta is visible -> NO retry!
+  const loudCaptured: Captured[] = [];
+  const loud = await collect(connector(call => sseResponse(call === 0 ? closedThinkingCut : okBody), loudCaptured, {
+    provider: 'mistral', effortParam: 'reasoning_effort', retryPolicy: fast,
+  }).stream(request({ model: 'mistral-large-4-0', effort: 'high', reasoning: 'summary' }), new AbortController().signal));
+  assert.equal(loudCaptured.length, 1);
+  assert.ok(loud.some(e => e.type === 'reasoning-delta' && e.text === 'thought 1'));
+  assert.deepEqual(loud.at(-1), { type: 'stop', reason: 'max-tokens' });
+
+  // Clean finish with only thinking blocks (no retries enabled) still flushes all buffered blocks before stop.
+  const noRetry = await collect(connector(() => sseResponse(closedThinkingCut), [], {
+    provider: 'mistral',
+  }).stream(request({ model: 'mistral-large-4-0' }), new AbortController().signal));
+  assert.deepEqual(
+    noRetry.filter(e => e.type === 'provider-block' || e.type === 'stop'),
+    [
+      { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'thought 1' }], closed: true } },
+      { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 'thought 2' }], closed: true } },
+      { type: 'stop', reason: 'max-tokens' },
+    ],
+  );
+
+  // Interleaved [thinking1, text1, thinking2, text2] preserves exact relative order.
+  const interleaved = [
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"t1"}],"closed":true}]}}]}\n\n',
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"text","text":"first"}]}}]}\n\n',
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"t2"}],"closed":true}]}}]}\n\n',
+    'data: {"choices":[{"index":0,"delta":{"content":[{"type":"text","text":"second"}]},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":8}}\n\n',
+    'data: [DONE]\n\n',
+  ].join('');
+  const ordered = await collect(connector(() => sseResponse(interleaved), [], { provider: 'mistral' }).stream(request(), new AbortController().signal));
+  assert.deepEqual(
+    ordered.filter(e => e.type !== 'usage' && e.type !== 'stop'),
+    [
+      { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 't1' }], closed: true } },
+      { type: 'text-delta', text: 'first' },
+      { type: 'provider-block', block: { type: 'thinking', thinking: [{ type: 'text', text: 't2' }], closed: true } },
+      { type: 'text-delta', text: 'second' },
+    ],
+  );
 });

@@ -22,8 +22,9 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 
 use crate::connector::{
     BoxFuture, Connector, EventStream, HttpFailure, ModelInfo, ModelRequest, ProviderError,
-    RetryPolicy, RetryUsage, StopReason, StreamEvent, is_content_event, is_retryable_http_failure,
-    is_retryable_stream_error, parse_retry_after, retry_delay,
+    RetryPolicy, RetryUsage, StopReason, StreamEvent, is_retryable_http_failure,
+    is_retryable_stream_error, is_visible_content_event, parse_retry_after, push_buffered_events,
+    retry_delay,
 };
 use crate::settings::{ConfigError, MAX_TURN_TIMEOUT, is_plain_http_url};
 use crate::sse::{self, SseError, SseEvent};
@@ -76,6 +77,14 @@ impl fmt::Debug for OpenAiCompatibleConnector {
     }
 }
 
+fn build_connector_client(base_url: &str) -> Result<reqwest::Client, ConfigError> {
+    crate::http_client::build_for_url(base_url, |builder| {
+        builder
+            .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
+    })
+    .map_err(|_| ConfigError::new("the HTTP client could not be built"))
+}
 /// A trimmed `http`/`https` base URL without trailing slashes.
 fn normalize_base_url(value: &str) -> Result<String, ConfigError> {
     let trimmed = value.trim();
@@ -120,13 +129,7 @@ impl OpenAiCompatibleConnector {
             value.set_sensitive(true);
             headers.insert(AUTHORIZATION, value);
         }
-        let client = crate::http_client::build(|builder| {
-            builder
-                .connect_timeout(CONNECT_TIMEOUT)
-                .read_timeout(READ_TIMEOUT)
-                .redirect(reqwest::redirect::Policy::none())
-        })
-        .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
+        let client = build_connector_client(&base_url)?;
         Ok(Self {
             responses: false,
             options: BodyOptions {
@@ -233,6 +236,13 @@ impl OpenAiCompatibleConnector {
     #[must_use]
     pub fn base_url(&self) -> &str {
         &self.base_url
+    }
+
+    pub(super) fn set_base_url(&mut self, url: &str) -> Result<(), ConfigError> {
+        let base_url = normalize_base_url(url)?;
+        self.client = build_connector_client(&base_url)?;
+        self.base_url = base_url;
+        Ok(())
     }
 }
 
@@ -359,6 +369,7 @@ enum StreamPhase<R> {
         attempt: u32,
         light_retry: bool,
         emitted_content: bool,
+        pending_thinking: Vec<StreamEvent>,
         sse: SseStream,
         reader: Box<R>,
     },
@@ -428,6 +439,7 @@ fn stream_with_retries<R: Reader>(
                                 attempt,
                                 light_retry,
                                 emitted_content: false,
+                                pending_thinking: Vec::new(),
                                 sse: Box::pin(sse::decode(
                                     Box::pin(response.bytes_stream()),
                                     R::LIMIT,
@@ -458,6 +470,7 @@ fn stream_with_retries<R: Reader>(
                     attempt,
                     light_retry,
                     mut emitted_content,
+                    mut pending_thinking,
                     mut sse,
                     mut reader,
                 } => {
@@ -470,23 +483,27 @@ fn stream_with_retries<R: Reader>(
                         Some(Err(_)) => Err(wire::stream_failure()),
                         None => Ok(Some(Flow::More)),
                     };
-                    let chunk_has_content = out.iter().any(is_content_event);
+                    let chunk_has_content = out.iter().any(is_visible_content_event);
                     match outcome {
                         Ok(None) => {
-                            emitted_content |= chunk_has_content;
-                            for event in out {
-                                state.queue.push_back(Ok(state.usage.map_event(event)));
-                            }
+                            push_buffered_events(
+                                out,
+                                &mut emitted_content,
+                                &mut pending_thinking,
+                                &mut state.usage,
+                                &mut state.queue,
+                            );
                             state.phase = StreamPhase::Reading {
                                 attempt,
                                 light_retry,
                                 emitted_content,
+                                pending_thinking,
                                 sse,
                                 reader,
                             };
                         }
                         Ok(Some(flow)) => {
-                            emitted_content |= chunk_has_content;
+                            let had_visible = emitted_content || chunk_has_content;
                             match reader.finish(flow) {
                                 Ok(final_events) => {
                                     let stop_reason =
@@ -500,7 +517,7 @@ fn stream_with_retries<R: Reader>(
                                     let has_text = final_events
                                         .iter()
                                         .any(|event| matches!(event, StreamEvent::TextDelta(_)));
-                                    if !emitted_content
+                                    if !had_visible
                                         && !has_text
                                         && attempt < state.retry.max_retries
                                         && stop_reason == Some(StopReason::MaxTokens)
@@ -514,7 +531,7 @@ fn stream_with_retries<R: Reader>(
                                             light_retry: true,
                                             delay: None,
                                         };
-                                    } else if !emitted_content
+                                    } else if !had_visible
                                         && !has_text
                                         && attempt < state.retry.max_retries
                                         && stop_reason == Some(StopReason::ToolUse)
@@ -533,13 +550,20 @@ fn stream_with_retries<R: Reader>(
                                             delay: Some(wait),
                                         };
                                     } else {
-                                        for event in out.into_iter().chain(final_events) {
-                                            state.queue.push_back(Ok(state.usage.map_event(event)));
+                                        push_buffered_events(
+                                            out.into_iter().chain(final_events),
+                                            &mut emitted_content,
+                                            &mut pending_thinking,
+                                            &mut state.usage,
+                                            &mut state.queue,
+                                        );
+                                        for event in pending_thinking.drain(..) {
+                                            state.queue.push_back(Ok(event));
                                         }
                                     }
                                 }
                                 Err(error) => {
-                                    if !emitted_content
+                                    if !had_visible
                                         && attempt < state.retry.max_retries
                                         && is_retryable_stream_error(error.code)
                                     {
@@ -555,8 +579,16 @@ fn stream_with_retries<R: Reader>(
                                             delay: Some(wait),
                                         };
                                     } else {
-                                        for event in out {
-                                            state.queue.push_back(Ok(state.usage.map_event(event)));
+                                        if had_visible {
+                                            push_buffered_events(
+                                                out,
+                                                &mut emitted_content,
+                                                &mut pending_thinking,
+                                                &mut state.usage,
+                                                &mut state.queue,
+                                            );
+                                        } else {
+                                            record_dropped_usage(&mut state.usage, &out);
                                         }
                                         if let Some(u) = state.usage.flush_before_error() {
                                             state.queue.push_back(Ok(u));
@@ -584,8 +616,16 @@ fn stream_with_retries<R: Reader>(
                                     delay: Some(wait),
                                 };
                             } else {
-                                for event in out {
-                                    state.queue.push_back(Ok(state.usage.map_event(event)));
+                                if emitted_content || chunk_has_content {
+                                    push_buffered_events(
+                                        out,
+                                        &mut emitted_content,
+                                        &mut pending_thinking,
+                                        &mut state.usage,
+                                        &mut state.queue,
+                                    );
+                                } else {
+                                    record_dropped_usage(&mut state.usage, &out);
                                 }
                                 if let Some(u) = state.usage.flush_before_error() {
                                     state.queue.push_back(Ok(u));

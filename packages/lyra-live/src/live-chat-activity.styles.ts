@@ -77,7 +77,15 @@ export const styles = css`
     overflow: clip;
     animation: var(--_lr-motion-animation, live-activity-rise var(--lr-transition-base));
   }
-  .activity-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+  .activity-name { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+  .activity-summary {
+    flex: 0 2 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--lr-color-text-quiet), var(--lr-color-text));
+  }
   .activity-mark { flex: none; box-sizing: border-box; inline-size: var(--lr-size-1em); block-size: var(--lr-size-1em); }
   .activity-steps [data-state='done'] .activity-mark { color: var(--lr-color-success); }
   .activity-steps [data-state='error'] .activity-mark {

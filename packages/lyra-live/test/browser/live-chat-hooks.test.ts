@@ -30,7 +30,7 @@ describe('lr-live-chat hooks', () => {
     });
     const tool = oneEvent(element, 'lr-live-tool');
     await sendAndWait(element, 'Weather?');
-    expect((await tool).detail).to.deep.equal({ name: 'get_weather', input: { city: 'Paris' }, result });
+    expect((await tool).detail).to.deep.equal({ name: 'get_weather', input: { city: 'Paris' }, result, summary: 'server summary' });
     expect(shadow(element, '[part~="data"] .weather')?.textContent).to.equal('9 °C');
   });
 
