@@ -337,6 +337,21 @@ function parseTestRetries(value) {
 
 const defaultStrictConsole = process.env.WTR_STRICT_CONSOLE === '1';
 
+// Headed browsers (such as Linux Firefox under xvfb-run for software WebGL2) open a real OS
+// file-picker modal when a trusted pointer or keyboard gesture activates <input type="file">.
+// That modal stays alive in the browser parent process across closed test contexts and stalls
+// later pointer commands with exponentially growing delays. Subscribing to `filechooser` turns on
+// Playwright's file-chooser interception so no native modal opens, while leaving the handle live
+// whenever a caller registers its own `filechooser` listener (such as `waitForEvent`).
+export async function createManagedPlaywrightPage({ context }) {
+  const page = await context.newPage();
+  page.on('filechooser', (chooser) => {
+    if (page.listenerCount('filechooser') > 1) return;
+    void chooser.element().dispose().catch(() => {});
+  });
+  return page;
+}
+
 // Persist violations until the launcher closes the session: Mocha can swallow an async
 // rejection or pass a retry after the one-shot throw has already disarmed itself.
 export function enforceStrictConsole(launcher, strict = defaultStrictConsole) {
@@ -575,7 +590,12 @@ export function createWebTestRunnerConfig(
     // sideEffects filter here: reparsing its globs on every resolution can stall the root import.
     // Export resolution stays enabled; packed-consumer gates verify tree-shaking metadata.
     nodeResolve: { ignoreSideEffectsForRoot: true, exportConditions: ['development'] },
-    browsers: [enforceStrictConsole(playwrightLauncher(launcherConfig), strictConsole)],
+    browsers: [
+      enforceStrictConsole(
+        playwrightLauncher({ ...launcherConfig, createPage: createManagedPlaywrightPage }),
+        strictConsole,
+      ),
+    ],
     // Ordinary concurrency respects process CPU availability; WebKit retains a bounded default.
     // Firefox uses one page per process because native pointer capture crosses browser contexts.
     // Aggregate overrides preserve the Firefox isolation ceiling; shards provide parallelism.

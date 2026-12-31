@@ -58,6 +58,12 @@ async function pointerStates(part: HTMLElement, read: () => string, hovered: str
     await sendMouse({ type: 'down' });
     await waitUntil(() => read() === pressed, `press: ${read()} instead of ${pressed}`);
   } finally {
+    // Move off non-draggable buttons before releasing so press-style probes do not click live
+    // controls (such as <lr-attachment-trigger>'s file picker or <lr-audio-player>'s play button)
+    // without initiating a native drag on anchors, images, or split dividers.
+    if (part.tagName === 'BUTTON' && !part.querySelector('img')) {
+      await sendMouse({ type: 'move', position: [0, 0] });
+    }
     await resetMouse();
   }
 }

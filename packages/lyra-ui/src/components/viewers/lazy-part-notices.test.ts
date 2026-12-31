@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../lr-document-compare.js';
 import '../lr-document-viewer.js';
 import '../lr-pdf-viewer.js';
@@ -27,6 +27,14 @@ function newAnnouncements(): () => number {
   const messages = (): Element[] => Array.from(sinkElement('assertive')?.children ?? []);
   const earlier = new Set(messages());
   return () => messages().filter((message) => !earlier.has(message)).length;
+}
+
+/** Waits for the announcements without a time limit of its own, then long enough for one too many to show up. */
+async function announced(count: () => number, expected: number, name: string): Promise<void> {
+  while (count() < expected) await nextFrame();
+  // wait-reason: a component announces 100 ms after the failure, so a message too many comes within that time.
+  await aTimeout(200);
+  expect(count(), name).to.equal(expected);
 }
 
 /** Gives both viewers a document; an empty one has nothing to search. */
@@ -80,16 +88,19 @@ describe('a part of a viewer that cannot be loaded', () => {
     setDocxTextRuntimeLoaderForTest(offline);
     setPdfLazyBridgeLoadersForTest({ search: offline });
     const wrapper = await fixture<HTMLElement>(html`<div><lr-docx-viewer></lr-docx-viewer><lr-pdf-viewer></lr-pdf-viewer></div>`);
+    const opened = newAnnouncements();
     const { docx, pdf } = await openDocuments(wrapper);
+    // Each viewer asks for its search code as it opens, and says so when that fails.
+    await announced(opened, 2, 'both viewers announce while they open');
     for (const host of [docx, pdf]) {
       const first = newAnnouncements();
       await host.search('needle');
       await host.updateComplete;
       expect(notice(host), host.localName).to.equal('This component could not be loaded.');
-      await waitUntil(() => first() === 1, `${host.localName} announces`);
+      await announced(first, 1, `${host.localName} announces`);
       const second = newAnnouncements();
       await host.search('needle');
-      await waitUntil(() => second() === 1, `${host.localName} announces a repeated failure`);
+      await announced(second, 1, `${host.localName} announces a repeated failure`);
     }
     setDocxTextRuntimeLoaderForTest();
     setPdfLazyBridgeLoadersForTest();

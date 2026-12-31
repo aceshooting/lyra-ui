@@ -1,7 +1,7 @@
 /** The server starter as scaffolded by `init`: its JSON-file store and its loopback-only `authorize`, run for real. */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -226,4 +226,41 @@ test('an export holds the records without indentation', () => scaffold(async bas
   const turn = { ...record('conversation-a'), toolCalls: [{ name: 'n', input: [0, 0, 0], isError: false }] };
   await store.append(turn);
   assert.equal(await store.export('conversation-a'), JSON.stringify([turn]));
+}));
+
+test('unrecognized and corrupt files are refused, skipped in list and eviction, and kept byte-identical', () => scaffold(async base => {
+  const folder = join(base, 'history');
+  await mkdir(folder, { recursive: true });
+  const cases = [
+    ['foreign-object1', Buffer.from('{"id":"foreign-object1","turns":[{"user":"keep me"}],"messages":[]}')],
+    ['foreign-empty01', Buffer.from('{}')],
+    ['foreign-extra01', Buffer.from('{"records":[],"turns":[]}')],
+    ['foreign-array01', Buffer.from('[{"id":"foreign-array01","turns":[]}]')],
+    ['corrupt-json001', Buffer.from('{not valid json')],
+  ];
+  const store = await openStore(base, { maxConversations: 2 });
+  for (const [id, bytes] of cases) {
+    const file = join(folder, `${id}.json`);
+    await writeFile(file, bytes);
+    await assert.rejects(store.read(id), /Unrecognized conversation file/u, `${id} read`);
+    await assert.rejects(store.export(id), /Unrecognized conversation file/u, `${id} export`);
+    await assert.rejects(store.append(record(id)), /Unrecognized conversation file/u, `${id} append`);
+    await assert.rejects(store.delete(id), /Unrecognized conversation file/u, `${id} unscoped delete`);
+    await assert.rejects(store.delete(id, { owner: null }), /Unrecognized conversation file/u, `${id} scoped delete`);
+    assert.deepEqual(await readFile(file), bytes, `${id} must stay byte-identical`);
+  }
+
+  // Place foreign files both older and newer than real conversations; eviction must drop only
+  // the oldest real conversations to hold maxConversations=2 while keeping every foreign file intact.
+  await utimes(join(folder, 'foreign-object1.json'), 1_000_000, 1_000_000);
+  await utimes(join(folder, 'corrupt-json001.json'), 4_000_000_000, 4_000_000_000);
+  await store.append(record('conversation-1'));
+  await store.append(record('conversation-2'));
+  await store.append(record('conversation-3'));
+
+  assert.deepEqual(ids(await store.list(all)), ['conversation-3', 'conversation-2']);
+  assert.deepEqual(await store.read('conversation-1'), [], 'oldest real conversation was evicted');
+  for (const [id, bytes] of cases) {
+    assert.deepEqual(await readFile(join(folder, `${id}.json`)), bytes, `${id} survived eviction byte-identical`);
+  }
 }));

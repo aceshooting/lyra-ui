@@ -44,7 +44,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-avatar-group"></a>`lr-avatar-group` | media | `import '@aceshooting/lyra-ui/components/lr-avatar-group.js';` | none | none | none | 42.7 KiB |
 | <a id="lr-background-runs"></a>`lr-background-runs` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-background-runs.js';` | none | none | none | 51.9 KiB |
 | <a id="lr-badge"></a>`lr-badge` | overlays | `import '@aceshooting/lyra-ui/components/lr-badge.js';` | none | none | none | 38.6 KiB |
-| <a id="lr-bar-chart"></a>`lr-bar-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-bar-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 143.9 KiB |
+| <a id="lr-bar-chart"></a>`lr-bar-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-bar-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.1 KiB |
 | <a id="lr-bar-list"></a>`lr-bar-list` | data | `import '@aceshooting/lyra-ui/components/lr-bar-list.js';` | none | none | none | 62.4 KiB |
 | <a id="lr-barcode"></a>`lr-barcode` | media | `import '@aceshooting/lyra-ui/components/lr-barcode.js';` | none | none | none | 48.1 KiB |
 | <a id="lr-barcode-scanner"></a>`lr-barcode-scanner` | media | `import '@aceshooting/lyra-ui/components/lr-barcode-scanner.js';` | none | none | none | 57.5 KiB |
@@ -54,7 +54,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-breadcrumb"></a>`lr-breadcrumb` | layout | `import '@aceshooting/lyra-ui/components/lr-breadcrumb.js';` | none | none | none | 39.2 KiB |
 | <a id="lr-breadcrumb-item"></a>`lr-breadcrumb-item` | layout | `import '@aceshooting/lyra-ui/components/lr-breadcrumb-item.js';` | none | none | none | 37.7 KiB |
 | <a id="lr-browser-frame"></a>`lr-browser-frame` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-browser-frame.js';` | none | none | none | 51.4 KiB |
-| <a id="lr-bubble-chart"></a>`lr-bubble-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-bubble-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.6 KiB |
+| <a id="lr-bubble-chart"></a>`lr-bubble-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-bubble-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.8 KiB |
 | <a id="lr-budget-meter"></a>`lr-budget-meter` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-budget-meter.js';` | none | none | none | 43.8 KiB |
 | <a id="lr-button"></a>`lr-button` | forms | `import '@aceshooting/lyra-ui/components/lr-button.js';` | none | none | none | 54.7 KiB |
 | <a id="lr-button-group"></a>`lr-button-group` | layout | `import '@aceshooting/lyra-ui/components/lr-button-group.js';` | none | none | none | 38 KiB |
@@ -66,7 +66,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-carousel-item"></a>`lr-carousel-item` | layout | `import '@aceshooting/lyra-ui/components/lr-carousel-item.js';` | none | none | none | 33.9 KiB |
 | <a id="lr-category-bar"></a>`lr-category-bar` | data | `import '@aceshooting/lyra-ui/components/lr-category-bar.js';` | none | none | none | 47.7 KiB |
 | <a id="lr-change-review"></a>`lr-change-review` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-change-review.js';` | `shiki` | `lr-diff-view` | `lr-virtual-list` | 106.6 KiB |
-| <a id="lr-chart"></a>`lr-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144 KiB |
+| <a id="lr-chart"></a>`lr-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.2 KiB |
 | <a id="lr-chart-3d"></a>`lr-chart-3d` | charts | `import '@aceshooting/lyra-ui/components/lr-chart-3d.js';` | `@aceshooting/lyra-3d` | none | none | 59.1 KiB |
 | <a id="lr-chat-composer"></a>`lr-chat-composer` | conversation | `import '@aceshooting/lyra-ui/components/lr-chat-composer.js';` | none | none | none | 92.5 KiB |
 | <a id="lr-chat-message"></a>`lr-chat-message` | conversation | `import '@aceshooting/lyra-ui/components/lr-chat-message.js';` | none | none | none | 46.3 KiB |
@@ -124,7 +124,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-document-preview"></a>`lr-document-preview` | viewers | `import '@aceshooting/lyra-ui/components/lr-document-preview.js';` | none | `lr-pan-zoom` | none | 71.8 KiB |
 | <a id="lr-document-viewer"></a>`lr-document-viewer` | viewers | `import '@aceshooting/lyra-ui/components/lr-document-viewer.js';` | none | `lr-dialog`, `lr-document-preview` | `lr-pan-zoom` | 122.2 KiB |
 | <a id="lr-docx-viewer"></a>`lr-docx-viewer` | viewers | `import '@aceshooting/lyra-ui/components/lr-docx-viewer.js';` | `dompurify`, `mammoth` | none | none | 119.3 KiB |
-| <a id="lr-doughnut-chart"></a>`lr-doughnut-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-doughnut-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.6 KiB |
+| <a id="lr-doughnut-chart"></a>`lr-doughnut-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-doughnut-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.8 KiB |
 | <a id="lr-drawer"></a>`lr-drawer` | overlays | `import '@aceshooting/lyra-ui/components/lr-drawer.js';` | none | none | none | 76.8 KiB |
 | <a id="lr-drilldown-panel"></a>`lr-drilldown-panel` | layout | `import '@aceshooting/lyra-ui/components/lr-drilldown-panel.js';` | none | `lr-breadcrumb`, `lr-breadcrumb-item`, `lr-button`, `lr-document-preview`, `lr-empty`, `lr-entity-card`, `lr-source-card`, `lr-tab`, `lr-tab-group`, `lr-tab-panel` | `lr-badge`, `lr-chip`, `lr-drawer`, `lr-pan-zoom`, `lr-result-field` | 195.5 KiB |
 | <a id="lr-drop-zone"></a>`lr-drop-zone` | media | `import '@aceshooting/lyra-ui/components/lr-drop-zone.js';` | none | none | none | 49.3 KiB |
@@ -174,7 +174,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-heatmap"></a>`lr-heatmap` | data | `import '@aceshooting/lyra-ui/components/lr-heatmap.js';` | none | none | none | 109.5 KiB |
 | <a id="lr-help"></a>`lr-help` | overlays | `import '@aceshooting/lyra-ui/components/lr-help.js';` | `dompurify` | `lr-icon-button`, `lr-popover` | `lr-icon` | 113.6 KiB |
 | <a id="lr-highlight-layer"></a>`lr-highlight-layer` | viewers | `import '@aceshooting/lyra-ui/components/lr-highlight-layer.js';` | none | none | none | 45.8 KiB |
-| <a id="lr-histogram"></a>`lr-histogram` | charts | `import '@aceshooting/lyra-ui/components/lr-histogram.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-lite-chart`, `lr-skeleton` | `lr-live-region` | 228.1 KiB |
+| <a id="lr-histogram"></a>`lr-histogram` | charts | `import '@aceshooting/lyra-ui/components/lr-histogram.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-lite-chart`, `lr-skeleton` | `lr-live-region` | 228.3 KiB |
 | <a id="lr-histogram-core"></a>`lr-histogram-core` | charts | `import '@aceshooting/lyra-ui/components/lr-histogram-core.js';` | none | `lr-lite-chart` | `lr-live-region` | 166.2 KiB |
 | <a id="lr-html-viewer"></a>`lr-html-viewer` | viewers | `import '@aceshooting/lyra-ui/components/lr-html-viewer.js';` | `dompurify` | none | none | 81.2 KiB |
 | <a id="lr-icon"></a>`lr-icon` | utility | `import '@aceshooting/lyra-ui/components/lr-icon.js';` | `dompurify` | none | none | 56.1 KiB |
@@ -197,7 +197,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-known-date"></a>`lr-known-date` | utility | `import '@aceshooting/lyra-ui/components/lr-known-date.js';` | none | none | none | 76.8 KiB |
 | <a id="lr-lightbox"></a>`lr-lightbox` | media | `import '@aceshooting/lyra-ui/components/lr-lightbox.js';` | none | `lr-lightbox-item`, `lr-pan-zoom` | none | 97.8 KiB |
 | <a id="lr-lightbox-item"></a>`lr-lightbox-item` | media | `import '@aceshooting/lyra-ui/components/lr-lightbox-item.js';` | none | none | none | 38.3 KiB |
-| <a id="lr-line-chart"></a>`lr-line-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-line-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.6 KiB |
+| <a id="lr-line-chart"></a>`lr-line-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-line-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.8 KiB |
 | <a id="lr-lite-chart"></a>`lr-lite-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-lite-chart.js';` | none | `lr-live-region` | none | 154.6 KiB |
 | <a id="lr-live-region"></a>`lr-live-region` | utility | `import '@aceshooting/lyra-ui/components/lr-live-region.js';` | none | none | none | 38.8 KiB |
 | <a id="lr-locale-picker"></a>`lr-locale-picker` | forms | `import '@aceshooting/lyra-ui/components/lr-locale-picker.js';` | none | `lr-flag` | none | 111 KiB |
@@ -249,9 +249,9 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-permission-grant"></a>`lr-permission-grant` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-permission-grant.js';` | none | `lr-button` | none | 58.4 KiB |
 | <a id="lr-permission-rules"></a>`lr-permission-rules` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-permission-rules.js';` | none | none | none | 50 KiB |
 | <a id="lr-phone-input"></a>`lr-phone-input` | forms | `import '@aceshooting/lyra-ui/components/lr-phone-input.js';` | none | `lr-flag` | none | 79.6 KiB |
-| <a id="lr-pie-chart"></a>`lr-pie-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-pie-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.6 KiB |
+| <a id="lr-pie-chart"></a>`lr-pie-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-pie-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.8 KiB |
 | <a id="lr-pivot-table"></a>`lr-pivot-table` | data | `import '@aceshooting/lyra-ui/components/lr-pivot-table.js';` | none | none | none | 70.5 KiB |
-| <a id="lr-polar-area-chart"></a>`lr-polar-area-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-polar-area-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.6 KiB |
+| <a id="lr-polar-area-chart"></a>`lr-polar-area-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-polar-area-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.8 KiB |
 | <a id="lr-policy-summary"></a>`lr-policy-summary` | agent-tools | `import '@aceshooting/lyra-ui/components/lr-policy-summary.js';` | none | `lr-badge`, `lr-details`, `lr-empty` | none | 78 KiB |
 | <a id="lr-poll-status"></a>`lr-poll-status` | utility | `import '@aceshooting/lyra-ui/components/lr-poll-status.js';` | none | `lr-live-region` | none | 43.5 KiB |
 | <a id="lr-popover"></a>`lr-popover` | overlays | `import '@aceshooting/lyra-ui/components/lr-popover.js';` | none | none | none | 83.3 KiB |
@@ -265,7 +265,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-provenance-panel"></a>`lr-provenance-panel` | retrieval | `import '@aceshooting/lyra-ui/components/lr-provenance-panel.js';` | none | `lr-chunk-inspector`, `lr-community-card`, `lr-empty`, `lr-entity-chip`, `lr-path-strip` | `lr-button`, `lr-chip`, `lr-scroller`, `lr-virtual-list` | 154.8 KiB |
 | <a id="lr-push-to-talk"></a>`lr-push-to-talk` | conversation | `import '@aceshooting/lyra-ui/components/lr-push-to-talk.js';` | none | `lr-live-region` | none | 50.2 KiB |
 | <a id="lr-qr-code"></a>`lr-qr-code` | media | `import '@aceshooting/lyra-ui/components/lr-qr-code.js';` | `qrcode` | none | none | 48.5 KiB |
-| <a id="lr-radar-chart"></a>`lr-radar-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-radar-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.6 KiB |
+| <a id="lr-radar-chart"></a>`lr-radar-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-radar-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 144.8 KiB |
 | <a id="lr-radial-bar"></a>`lr-radial-bar` | data | `import '@aceshooting/lyra-ui/components/lr-radial-bar.js';` | none | none | none | 44.4 KiB |
 | <a id="lr-radio"></a>`lr-radio` | forms | `import '@aceshooting/lyra-ui/components/lr-radio.js';` | none | none | none | 61.2 KiB |
 | <a id="lr-radio-button"></a>`lr-radio-button` | forms | `import '@aceshooting/lyra-ui/components/lr-radio-button.js';` | none | none | none | 61.3 KiB |
@@ -291,7 +291,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-rich-text-editor"></a>`lr-rich-text-editor` | forms | `import '@aceshooting/lyra-ui/components/lr-rich-text-editor.js';` | `dompurify`, `prosemirror-commands`, `prosemirror-history`, `prosemirror-inputrules`, `prosemirror-keymap`, `prosemirror-model`, `prosemirror-schema-list`, `prosemirror-state`, `prosemirror-view` | none | none | 109.6 KiB |
 | <a id="lr-rubric-form"></a>`lr-rubric-form` | forms | `import '@aceshooting/lyra-ui/components/lr-rubric-form.js';` | none | `lr-checkbox`, `lr-checkbox-group`, `lr-option`, `lr-segmented`, `lr-select`, `lr-slider`, `lr-textarea` | none | 177.3 KiB |
 | <a id="lr-sankey"></a>`lr-sankey` | data | `import '@aceshooting/lyra-ui/components/lr-sankey.js';` | none | none | none | 67 KiB |
-| <a id="lr-scatter-chart"></a>`lr-scatter-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-scatter-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 147.7 KiB |
+| <a id="lr-scatter-chart"></a>`lr-scatter-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-scatter-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-skeleton` | none | 147.9 KiB |
 | <a id="lr-scheduler"></a>`lr-scheduler` | data | `import '@aceshooting/lyra-ui/components/lr-scheduler.js';` | none | none | none | 73.6 KiB |
 | <a id="lr-scroller"></a>`lr-scroller` | layout | `import '@aceshooting/lyra-ui/components/lr-scroller.js';` | none | none | none | 44.2 KiB |
 | <a id="lr-search-query-input"></a>`lr-search-query-input` | forms | `import '@aceshooting/lyra-ui/components/lr-search-query-input.js';` | none | none | none | 113.4 KiB |

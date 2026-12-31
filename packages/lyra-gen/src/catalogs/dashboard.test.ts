@@ -296,3 +296,68 @@ test('data-grid takes an initial sort on a column field and bounded error text, 
   assert.deepEqual(role.hostProperties, ['sort']);
   assert.deepEqual(role.initialProperties, ['sort', 'pageSize']);
 });
+
+test('dashboardCatalog caches one deeply frozen default and leaves non-default or unexpected options uncached', () => {
+  const first = dashboardCatalog();
+  assert.equal(dashboardCatalog(), first, 'repeated default calls share one catalog');
+  assert.equal(dashboardCatalog(initialCatalog), first, 'explicit initialCatalog shares the default');
+  assert.equal(dashboardCatalog(initialCatalog, {}), first, 'empty plain options share the default');
+  assert.equal(dashboardCatalog(initialCatalog, Object.create(null)), first, 'null-prototype empty options share the default');
+  assert.equal(dashboardCatalog(initialCatalog, { extras: true }), first, 'explicit default extras: true shares the default');
+
+  // Deeply frozen all the way down so no caller can mutate the shared catalog for another caller.
+  assert.equal(Object.isFrozen(first), true);
+  assert.equal(Object.isFrozen(first.components), true);
+  assert.equal(Object.isFrozen(first.components['panel']), true);
+  assert.equal(Object.isFrozen(first.components['table']!.properties), true);
+  assert.equal(Object.isFrozen(first.components['table']!.properties['columns']), true);
+  assert.equal(Object.isFrozen(first.components['panel']!.examples), true);
+  assert.throws(() => { (first as { id: string }).id = 'mutated'; }, TypeError);
+  assert.throws(() => { (first.components as Record<string, unknown>)['extra'] = {}; }, TypeError);
+  assert.throws(() => { (first.components['panel'] as { tag: string }).tag = 'div'; }, TypeError);
+  assert.throws(() => { (first.components['table']!.properties as Record<string, unknown>)['bad'] = {}; }, TypeError);
+  assert.throws(() => { (first.components['table']!.properties['columns'] as { minItems: number }).minItems = 0; }, TypeError);
+  assert.throws(() => { (first.components['panel']!.examples as unknown[]).push({}); }, TypeError);
+
+  // Explicit undefined, unknown keys, symbols, getters, inherited options, and custom options bypass the cache.
+  const explicitPanelUndefined = dashboardCatalog(initialCatalog, { panel: undefined });
+  assert.notEqual(explicitPanelUndefined, first);
+  assert.deepEqual(Object.keys(explicitPanelUndefined.components), Object.keys(first.components));
+
+  const explicitExtrasUndefined = dashboardCatalog(initialCatalog, { extras: undefined });
+  assert.notEqual(explicitExtrasUndefined, first);
+
+  const twoKeys = dashboardCatalog(initialCatalog, { extras: true, panel: undefined });
+  assert.notEqual(twoKeys, first);
+
+  const unknownKey = dashboardCatalog(initialCatalog, { extraKey: 1 } as never);
+  assert.notEqual(unknownKey, first);
+
+  const symbolKey = dashboardCatalog(initialCatalog, { [Symbol('opt')]: 1 } as never);
+  assert.notEqual(symbolKey, first);
+
+  const extrasFalse = dashboardCatalog(initialCatalog, { extras: false });
+  assert.notEqual(extrasFalse, first);
+  assert.equal(Object.hasOwn(extrasFalse.components, 'period-picker'), false);
+
+  const customPanel = dashboardCatalog(initialCatalog, { panel: { expandable: false } });
+  assert.notEqual(customPanel, first);
+
+  let getterReads = 0;
+  const withGetter = dashboardCatalog(initialCatalog, {
+    get extras() {
+      getterReads++;
+      return true;
+    },
+  });
+  assert.notEqual(withGetter, first);
+  assert.equal(getterReads, 1, 'an option getter still executes as before');
+
+  const inherited = dashboardCatalog(initialCatalog, Object.create({ extras: false }));
+  assert.notEqual(inherited, first);
+  assert.equal(Object.hasOwn(inherited.components, 'period-picker'), false, 'inherited extras: false still takes effect');
+
+  const primitiveOption = dashboardCatalog(initialCatalog, 1 as never);
+  assert.notEqual(primitiveOption, first);
+  assert.throws(() => dashboardCatalog(initialCatalog, null as never), TypeError);
+});

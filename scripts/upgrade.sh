@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Upgrade dependency ranges in the root package and every pnpm workspace package, install the
-# resulting dependency graph, then build every workspace package. Peer dependencies are upgraded
+# resulting dependency graph, upgrade the Rust packages of every tracked Cargo.toml (cargo is required),
+# then build every workspace package. Peer dependencies are upgraded
 # separately because npm-check-updates does not include them by default. The curated
 # libphonenumber-js, MapLibre, PapaParse, postal-mime, Shiki and Vite peer ranges keep their compatibility bounds;
 # their dev dependencies are upgraded separately from peer floors. The MapLibre renderer source
@@ -96,6 +97,9 @@ if ! command -v pnpm >/dev/null 2>&1; then
   exit 1
 fi
 
+# Before anything changes: the Rust packages below need cargo.
+node scripts/upgrade-rust-packages.mjs --check-tools
+
 # Keep the reviewed consumer peer floors independent from the development ranges that this script
 # updates. The private snapshot is removed on every exit path and is checked after the peer pass.
 peer_manifest_before="$(mktemp "${TMPDIR:-/tmp}/lyra-ui-peer-manifest.XXXXXX")"
@@ -181,6 +185,10 @@ echo "==> Deduplicating refreshed workspace dependencies"
 # A transitive refresh can retain older compatible copies. Normalize the final graph before
 # metadata writers and VERIFY=0 return so check:lockfile sees the same deduplicated resolutions.
 pnpm dedupe
+
+echo
+echo "==> Upgrading the Rust packages"
+node scripts/upgrade-rust-packages.mjs
 
 echo
 echo "==> Synchronizing the DOCX engine toolchain pins"

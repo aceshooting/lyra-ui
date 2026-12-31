@@ -453,7 +453,8 @@ export const styles = css`
 
   [part~="row"][data-fixed-height] > [part~="cell"]:not([data-selection-cell]):not([data-pin]) {
     display: block;
-    align-content: center;
+    /* A row lower than its padding and text would otherwise start the text at the top padding. */
+    align-content: unsafe center;
     white-space: nowrap;
     text-overflow: ellipsis;
   }

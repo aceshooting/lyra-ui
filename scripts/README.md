@@ -18,7 +18,7 @@ package contract they enforce.
 
 - `check-*`: repository-wide documentation, consumer, workflow, secret and Storybook checks.
 - `docs-*`, `generate-sitemap.mjs`, and `storybook-*`: documentation and site contracts.
-- `release-*`, `upgrade.sh`, and metadata sync helpers: release maintenance.
+- `release-*`, `upgrade.sh`, `upgrade-rust-packages.mjs`, and metadata sync helpers: release maintenance.
 - `*-test.mjs`: focused contract tests for the adjacent repository-level module.
 
 ## Adding a script

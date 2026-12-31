@@ -28,7 +28,7 @@ const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
 
 /// One conversation's file: a plain array of records when nobody owns it and there is no
 /// transcript, or an envelope holding owner, records and optional transcript.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize)]
 #[serde(untagged)]
 enum Document {
     Unowned(Vec<HistoryRecord>),
@@ -40,6 +40,57 @@ enum Document {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         transcript: Option<Transcript>,
     },
+}
+
+/// Wire shape of [`Document::Envelope`] while reading: unknown members are refused and an empty
+/// `{}` with none of `owner`, `records` or `transcript` is rejected so unrelated JSON files in the
+/// directory are never mistaken for empty unowned conversations.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawEnvelope {
+    #[serde(default)]
+    owner: Option<String>,
+    #[serde(default)]
+    records: Option<Vec<HistoryRecord>>,
+    #[serde(default)]
+    transcript: Option<Transcript>,
+}
+
+impl<'de> Deserialize<'de> for Document {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct DocumentVisitor;
+
+        impl<'de> Visitor<'de> for DocumentVisitor {
+            type Value = Document;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a conversation document")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Document, A::Error> {
+                let records = Vec::<HistoryRecord>::deserialize(
+                    serde::de::value::SeqAccessDeserializer::new(seq),
+                )?;
+                Ok(Document::Unowned(records))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Document, A::Error> {
+                let raw = RawEnvelope::deserialize(MapAccessDeserializer::new(map))?;
+                if raw.owner.is_none() && raw.records.is_none() && raw.transcript.is_none() {
+                    return Err(serde::de::Error::custom(
+                        "conversation envelope must contain owner, records, or transcript",
+                    ));
+                }
+                Ok(Document::Envelope {
+                    owner: raw.owner,
+                    records: raw.records.unwrap_or_default(),
+                    transcript: raw.transcript,
+                })
+            }
+        }
+
+        deserializer.deserialize_any(DocumentVisitor)
+    }
 }
 
 impl Document {
@@ -129,9 +180,17 @@ impl<'de> Deserialize<'de> for Outline {
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Outline, A::Error> {
                 let envelope = EnvelopeOutline::deserialize(MapAccessDeserializer::new(map))?;
+                if envelope.owner.is_none()
+                    && envelope.records.is_none()
+                    && envelope.transcript.is_none()
+                {
+                    return Err(serde::de::Error::custom(
+                        "conversation envelope must contain owner, records, or transcript",
+                    ));
+                }
                 Ok(Outline {
                     owner: envelope.owner,
-                    has_records: envelope.records.0,
+                    has_records: envelope.records.is_some_and(|records| records.0),
                 })
             }
         }
@@ -147,9 +206,9 @@ struct EnvelopeOutline {
     #[serde(default)]
     owner: Option<String>,
     #[serde(default)]
-    records: SkippedRecords,
-    #[serde(default, rename = "transcript")]
-    _transcript: IgnoredAny,
+    records: Option<SkippedRecords>,
+    #[serde(default)]
+    transcript: Option<IgnoredAny>,
 }
 
 /// Whether a skipped record array held anything.
@@ -235,12 +294,28 @@ impl<R: Read> Read for Bounded<R> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EntryKind {
+    /// A valid store document that counts toward `max_conversations` and may be evicted.
+    Document,
+    /// A file that is not a valid store document; left untouched by reads, writes, deletes and eviction.
+    Foreign,
+}
+
 #[derive(Debug, Clone)]
 struct CachedSummary {
     modified: SystemTime,
     len: u64,
-    /// `None` caches an empty or unreadable/corrupt file until its metadata changes.
+    kind: EntryKind,
+    /// `None` caches an empty, oversized, or foreign file until its metadata changes.
     entry: Option<(Option<String>, HistorySummary)>,
+}
+
+struct DirEntry {
+    modified: SystemTime,
+    len: u64,
+    is_dir: bool,
+    id: String,
 }
 
 #[derive(Debug)]
@@ -257,6 +332,8 @@ pub struct FileStore {
     max_file_bytes: u64,
     /// Serializes every access; holds the last write time and an mtime-validated listing cache.
     state: Mutex<FileState>,
+    #[cfg(test)]
+    inspect_reads: std::sync::atomic::AtomicUsize,
 }
 
 impl FileStore {
@@ -292,6 +369,8 @@ impl FileStore {
                 last_stored: SystemTime::UNIX_EPOCH,
                 summaries: HashMap::new(),
             }),
+            #[cfg(test)]
+            inspect_reads: std::sync::atomic::AtomicUsize::new(0),
         })
     }
 
@@ -369,9 +448,9 @@ impl FileStore {
         })
     }
 
-    /// Every conversation id with its file metadata, the one stored to last first.
-    fn entries(&self) -> Result<Vec<(SystemTime, u64, String)>, StoreError> {
-        let mut found: Vec<(SystemTime, u64, String)> = fs::read_dir(&self.dir)
+    /// Every conversation-shaped entry with its metadata, the one stored to last first.
+    fn entries(&self) -> Result<Vec<DirEntry>, StoreError> {
+        let mut found: Vec<DirEntry> = fs::read_dir(&self.dir)
             .map_err(|_| StoreError::Failed)?
             .flatten()
             .filter_map(|entry| {
@@ -379,11 +458,71 @@ impl FileStore {
                 let id = name.to_str()?.strip_suffix(".json")?;
                 let meta = entry.metadata().ok()?;
                 let stored = meta.modified().ok()?;
-                is_id(id).then(|| (stored, meta.len(), id.to_owned()))
+                is_id(id).then(|| DirEntry {
+                    modified: stored,
+                    len: meta.len(),
+                    is_dir: meta.is_dir(),
+                    id: id.to_owned(),
+                })
             })
             .collect();
-        found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.2.cmp(&a.2)));
+        found.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| b.id.cmp(&a.id)));
         Ok(found)
+    }
+
+    /// Classifies a directory entry from what was written in it, caching the result by
+    /// `(modified, len)` so later writes and listings do not re-read unchanged files.
+    fn inspect_entry(&self, state: &mut FileState, entry: &DirEntry) -> EntryKind {
+        if entry.is_dir {
+            // Directories cannot be evicted like regular files; keep them in the eviction set so
+            // failed room-reclamation still refuses the write instead of silently growing.
+            return EntryKind::Document;
+        }
+        if let Some(cached) = state.summaries.get(&entry.id)
+            && cached.modified == entry.modified
+            && cached.len == entry.len
+        {
+            return cached.kind;
+        }
+        #[cfg(test)]
+        self.inspect_reads
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (kind, parsed) = if entry.len > self.max_file_bytes {
+            let valid = match self.open_file(&entry.id) {
+                Ok(Some((file, _))) => Outline::read(BufReader::new(file)).is_ok(),
+                _ => false,
+            };
+            (
+                if valid {
+                    EntryKind::Document
+                } else {
+                    EntryKind::Foreign
+                },
+                None,
+            )
+        } else {
+            match self.load_doc(&entry.id) {
+                Ok(Some(doc)) => {
+                    let (owner, records, _) = doc.into_parts();
+                    (
+                        EntryKind::Document,
+                        summary(&records, None).map(|s| (owner, s)),
+                    )
+                }
+                Ok(None) => return EntryKind::Foreign,
+                Err(_) => (EntryKind::Foreign, None),
+            }
+        };
+        state.summaries.insert(
+            entry.id.clone(),
+            CachedSummary {
+                modified: entry.modified,
+                len: entry.len,
+                kind,
+                entry: parsed,
+            },
+        );
+        kind
     }
 
     fn remove(&self, id: &str) -> Result<(), StoreError> {
@@ -396,6 +535,7 @@ impl FileStore {
     /// Writes a conversation and, for one that is `added`, then drops the oldest beyond the limit:
     /// a refused write costs no stored conversation. The limit holds whatever fails: an added one
     /// is refused when the stored ones cannot be listed, and not kept when no room can be made.
+    /// Foreign files in the directory are neither counted nor evicted.
     fn write_within_limit(
         &self,
         state: &mut FileState,
@@ -404,13 +544,27 @@ impl FileStore {
         stored: SystemTime,
         added: bool,
     ) -> Result<u64, StoreError> {
-        let mut others = if added { self.entries()? } else { Vec::new() };
-        // A dangling link under this name is listed too, and the write replaces it.
-        others.retain(|(_, _, other)| other != id);
+        let others = if added {
+            let all = self.entries()?;
+            let mut kept = Vec::new();
+            for entry in all {
+                // A dangling link under this name is listed too, and the write replaces it.
+                if entry.id == id {
+                    continue;
+                }
+                if self.inspect_entry(state, &entry) == EntryKind::Document {
+                    kept.push(entry);
+                }
+            }
+            kept
+        } else {
+            Vec::new()
+        };
         let len = self.write(id, document, stored)?;
         // Renamed first, oldest first, and deleted once every one of them could be.
         let mut aside: Vec<&str> = Vec::new();
-        for (_, _, stale) in others.iter().skip(self.max_conversations - 1).rev() {
+        for entry in others.iter().skip(self.max_conversations - 1).rev() {
+            let stale = entry.id.as_str();
             if let Err(error) = self.set_aside(stale) {
                 for other in aside {
                     let _ = fs::rename(self.aside_path(other), self.file_path(other));
@@ -530,6 +684,7 @@ impl ConversationStore for FileStore {
             CachedSummary {
                 modified: stored,
                 len,
+                kind: EntryKind::Document,
                 entry: cached_entry,
             },
         );
@@ -543,37 +698,20 @@ impl ConversationStore for FileStore {
     ) -> Result<Vec<HistorySummary>, StoreError> {
         let mut state = self.lock();
         let entries = self.entries()?;
-        let live: HashSet<&str> = entries.iter().map(|(_, _, id)| id.as_str()).collect();
+        let live: HashSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
         state.summaries.retain(|id, _| live.contains(id.as_str()));
 
         let mut out = Vec::new();
         let mut skipped = 0usize;
-        for (modified, len, id) in entries {
-            let needs_load = state
-                .summaries
-                .get(&id)
-                .is_none_or(|c| c.modified != modified || c.len != len);
-            if needs_load {
-                // One corrupt or unreadable file is skipped so other callers keep their history.
-                let parsed = match self.load_doc(&id) {
-                    Ok(Some(doc)) => {
-                        let (owner, records, _) = doc.into_parts();
-                        summary(&records, None).map(|s| (owner, s))
-                    }
-                    Ok(None) | Err(_) => None,
-                };
-                state.summaries.insert(
-                    id.clone(),
-                    CachedSummary {
-                        modified,
-                        len,
-                        entry: parsed,
-                    },
-                );
+        for entry in &entries {
+            // Foreign, unreadable, empty, or oversized files are skipped so other callers keep
+            // their history.
+            if self.inspect_entry(&mut state, entry) != EntryKind::Document {
+                continue;
             }
             let Some((owner, sum)) = state
                 .summaries
-                .get(&id)
+                .get(&entry.id)
                 .and_then(|cached| cached.entry.as_ref())
             else {
                 continue;
@@ -671,6 +809,7 @@ impl TranscriptStore for FileStore {
             CachedSummary {
                 modified: stored,
                 len,
+                kind: EntryKind::Document,
                 entry: cached_entry,
             },
         );
@@ -1030,6 +1169,9 @@ mod tests {
         for refused in [
             String::new(),
             "null".to_owned(),
+            "{}".to_owned(),
+            r#"{"owner":null}"#.to_owned(),
+            r#"{"id":"legacy-1","turns":[{"user":"keep"}]}"#.to_owned(),
             r#"{"owner":"ada","records":[{"#.to_owned(),
             r#"{"owner":"ada","records":[]} []"#.to_owned(),
             r#"{"owner":"ada","records":[],"owner":"bob"}"#.to_owned(),
@@ -1093,6 +1235,348 @@ mod tests {
             .delete("conv-state01", OwnerScope::Owned(Some("ada")))
             .unwrap();
         assert!(!reopened.exists("conv-state01").unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn refuses_and_preserves_unrecognized_files_byte_for_byte() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-foreign-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 4)
+            .unwrap()
+            .with_max_file_bytes(SMALL_LIMIT);
+
+        let oversized_foreign = format!(
+            r#"{{"id":"foreign-big","turns":[{{"user":"{}"}}]}}"#,
+            "z".repeat(usize::try_from(SMALL_LIMIT).unwrap())
+        );
+        let cases: [(&str, &[u8]); 6] = [
+            (
+                "legacy-obj1",
+                br#"{"id":"legacy-obj1","turns":[{"user":"keep me"}],"messages":[]}"#,
+            ),
+            ("legacy-empty", b"{}"),
+            ("legacy-null", br#"{"owner":null}"#),
+            ("legacy-arr1", br#"[{"id":"legacy-arr1","turns":[]}]"#),
+            ("legacy-bad1", b"not json at all"),
+            ("legacy-big1", oversized_foreign.as_bytes()),
+        ];
+
+        for (id, bytes) in cases {
+            let path = dir.join(format!("{id}.json"));
+            fs::write(&path, bytes).unwrap();
+            let record = sample_record("record-0001", id, Mode::Byok);
+
+            assert_eq!(
+                store.read(id, OwnerScope::Any),
+                Err(StoreError::Failed),
+                "{id} read any"
+            );
+            assert_eq!(
+                store.read(id, OwnerScope::Owned(None)),
+                Err(StoreError::Failed),
+                "{id} read unowned"
+            );
+            assert_eq!(
+                store.append(&record, None),
+                Err(StoreError::Failed),
+                "{id} append"
+            );
+            assert_eq!(
+                store.save(
+                    id,
+                    Transcript {
+                        history: vec![],
+                        revision: 1
+                    },
+                    None
+                ),
+                Err(StoreError::Failed),
+                "{id} save"
+            );
+            assert_eq!(store.load(id, None), Err(StoreError::Failed), "{id} load");
+            assert_eq!(store.exists(id), Err(StoreError::Failed), "{id} exists");
+            assert_eq!(
+                store.contains(id, OwnerScope::Owned(None)),
+                Err(StoreError::Failed),
+                "{id} contains"
+            );
+            for scope in [
+                OwnerScope::Any,
+                OwnerScope::Owned(None),
+                OwnerScope::Owned(Some("ada")),
+            ] {
+                assert_eq!(
+                    store.delete(id, scope),
+                    Err(StoreError::Failed),
+                    "{id} delete {scope:?}"
+                );
+            }
+            assert_eq!(
+                fs::read(&path).unwrap(),
+                bytes,
+                "{id} must stay byte-identical"
+            );
+        }
+
+        // Listing skips all foreign files without failing the list and still shows real ones.
+        let real = sample_record("record-real1", "conv-real01", Mode::Hosted);
+        store.append(&real, Some("ada")).unwrap();
+        let listed = store
+            .list(
+                ListQuery {
+                    limit: 20,
+                    offset: 0,
+                    mode: None,
+                },
+                OwnerScope::Any,
+            )
+            .unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].conversation_id, "conv-real01");
+        for (id, bytes) in cases {
+            assert_eq!(
+                fs::read(dir.join(format!("{id}.json"))).unwrap(),
+                bytes,
+                "{id} must stay byte-identical after list and append"
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn loads_every_historical_document_form() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-forms-{}", uuid::Uuid::new_v4()));
+        let store = FileStore::open(&dir, 16).unwrap();
+
+        let rec_arr = sample_record("r-arr", "conv-arr001", Mode::Byok);
+        let rec_owned = sample_record("r-own", "conv-own001", Mode::Hosted);
+        let rec_tr = sample_record("r-tr", "conv-tr0001", Mode::Hosted);
+        let rec_full = sample_record("r-full", "conv-full01", Mode::Hosted);
+        let transcript = Transcript {
+            history: vec![Message::text(Role::User, "hi")],
+            revision: 3,
+        };
+
+        // 1. Plain unowned JSON array (both non-empty and empty).
+        fs::write(
+            dir.join("conv-arr001.json"),
+            serde_json::to_vec(&vec![rec_arr.clone()]).unwrap(),
+        )
+        .unwrap();
+        fs::write(dir.join("conv-arr002.json"), b"[]").unwrap();
+
+        // 2. Owned envelope without transcript (with records, empty records, and owner-only).
+        fs::write(
+            dir.join("conv-own001.json"),
+            serde_json::to_vec(&serde_json::json!({ "owner": "ada", "records": [rec_owned] }))
+                .unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("conv-own002.json"),
+            br#"{"owner":"ada","records":[]}"#,
+        )
+        .unwrap();
+        fs::write(dir.join("conv-own003.json"), br#"{"owner":"ada"}"#).unwrap();
+
+        // 3. Unowned envelopes: empty records only, and transcript with empty or populated records.
+        fs::write(dir.join("conv-env001.json"), br#"{"records":[]}"#).unwrap();
+        fs::write(
+            dir.join("conv-tr0001.json"),
+            serde_json::to_vec(
+                &serde_json::json!({ "records": [rec_tr], "transcript": transcript }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("conv-tr0002.json"),
+            serde_json::to_vec(&serde_json::json!({ "records": [], "transcript": transcript }))
+                .unwrap(),
+        )
+        .unwrap();
+
+        // 4. Full envelope with owner, records, and transcript.
+        fs::write(
+            dir.join("conv-full01.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "owner": "ada",
+                "records": [rec_full],
+                "transcript": transcript,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            store.read("conv-arr001", OwnerScope::Owned(None)),
+            Ok(vec![rec_arr])
+        );
+        assert_eq!(
+            store.read("conv-arr002", OwnerScope::Owned(None)),
+            Ok(vec![])
+        );
+        assert_eq!(
+            store.read("conv-own001", OwnerScope::Owned(Some("ada"))),
+            Ok(vec![rec_owned])
+        );
+        assert_eq!(
+            store.read("conv-own001", OwnerScope::Owned(Some("bob"))),
+            Ok(vec![])
+        );
+        assert_eq!(
+            store.read("conv-own002", OwnerScope::Owned(Some("ada"))),
+            Ok(vec![])
+        );
+        assert_eq!(
+            store.read("conv-own003", OwnerScope::Owned(Some("ada"))),
+            Ok(vec![])
+        );
+        assert_eq!(
+            store.read("conv-env001", OwnerScope::Owned(None)),
+            Ok(vec![])
+        );
+        assert_eq!(
+            store.read("conv-tr0001", OwnerScope::Owned(None)),
+            Ok(vec![rec_tr])
+        );
+        assert_eq!(
+            store.load("conv-tr0001", None),
+            Ok(Some(transcript.clone()))
+        );
+        assert_eq!(
+            store.read("conv-tr0002", OwnerScope::Owned(None)),
+            Ok(vec![])
+        );
+        assert_eq!(
+            store.load("conv-tr0002", None),
+            Ok(Some(transcript.clone()))
+        );
+        assert_eq!(
+            store.read("conv-full01", OwnerScope::Owned(Some("ada"))),
+            Ok(vec![rec_full])
+        );
+        assert_eq!(store.load("conv-full01", Some("ada")), Ok(Some(transcript)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn eviction_skips_foreign_files_bounds_real_documents_and_caches_classification() {
+        let dir = std::env::temp_dir().join(format!("lyra-live-evict-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+
+        let now = SystemTime::now();
+        let set_mtime = |path: &Path, offset_secs: u64, subtract: bool| {
+            let file = fs::File::options().write(true).open(path).unwrap();
+            let t = if subtract {
+                now - Duration::from_secs(offset_secs)
+            } else {
+                now + Duration::from_secs(offset_secs)
+            };
+            file.set_modified(t).unwrap();
+        };
+
+        // Older foreign file, newer foreign file, empty foreign object, and oversized foreign file.
+        let foreign_old = br#"{"id":"foreign-old","turns":[{"user":"oldest"}]}"#;
+        let foreign_new = br#"{"id":"foreign-new","turns":[{"user":"newest"}]}"#;
+        let foreign_empty = b"{}";
+        let foreign_big = format!(
+            r#"{{"id":"foreign-big","turns":[{{"user":"{}"}}]}}"#,
+            "w".repeat(usize::try_from(SMALL_LIMIT).unwrap())
+        );
+        let foreigns: [(&str, &[u8], u64, bool); 4] = [
+            ("foreign-old1", foreign_old, 600, true),
+            ("foreign-new1", foreign_new, 600, false),
+            ("foreign-emp1", foreign_empty, 300, true),
+            ("foreign-big1", foreign_big.as_bytes(), 500, true),
+        ];
+        for (id, bytes, offset, sub) in foreigns {
+            let p = dir.join(format!("{id}.json"));
+            fs::write(&p, bytes).unwrap();
+            set_mtime(&p, offset, sub);
+        }
+
+        // One oversized valid store document (oldest real document) so we prove oversized real
+        // documents still count toward max_conversations and get evicted, decided by content.
+        let mut big_real = sample_record("r-big", "conv-bigreal", Mode::Hosted);
+        big_real.reply = "y".repeat(usize::try_from(SMALL_LIMIT).unwrap());
+        let big_real_path = dir.join("conv-bigreal.json");
+        fs::write(
+            &big_real_path,
+            serde_json::to_vec(&Document::new(Some("ada"), vec![big_real], None)).unwrap(),
+        )
+        .unwrap();
+        set_mtime(&big_real_path, 400, true);
+
+        let store = FileStore::open(&dir, 2)
+            .unwrap()
+            .with_max_file_bytes(SMALL_LIMIT);
+
+        // First write classifies the 5 pre-existing files once and keeps big_real + conv-real01 (2 real).
+        store
+            .append(
+                &sample_record("r-1", "conv-real01", Mode::Hosted),
+                Some("ada"),
+            )
+            .unwrap();
+        let reads_after_first = store
+            .inspect_reads
+            .load(std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(
+            reads_after_first, 5,
+            "cold write classifies each pre-existing file once"
+        );
+        assert!(
+            big_real_path.exists(),
+            "2 real docs fit within max_conversations=2"
+        );
+
+        // Second write must evict the oldest real doc (conv-bigreal) without re-reading any
+        // cached file (neither foreign files nor already-written real docs).
+        store
+            .append(
+                &sample_record("r-2", "conv-real02", Mode::Hosted),
+                Some("ada"),
+            )
+            .unwrap();
+        assert_eq!(
+            store
+                .inspect_reads
+                .load(std::sync::atomic::Ordering::Relaxed),
+            reads_after_first,
+            "subsequent write must not re-read cached large or foreign files"
+        );
+        assert!(
+            !big_real_path.exists(),
+            "oldest real document (even oversized) must be evicted to hold max_conversations"
+        );
+
+        // Third write evicts conv-real01 so only conv-real02 and conv-real03 remain (still <= 2).
+        store
+            .append(
+                &sample_record("r-3", "conv-real03", Mode::Hosted),
+                Some("ada"),
+            )
+            .unwrap();
+        assert_eq!(
+            store
+                .inspect_reads
+                .load(std::sync::atomic::Ordering::Relaxed),
+            reads_after_first,
+            "third write also performs zero re-reads of cached files"
+        );
+        assert!(!dir.join("conv-real01.json").exists());
+        assert!(dir.join("conv-real02.json").exists());
+        assert!(dir.join("conv-real03.json").exists());
+
+        // Every foreign file (older, newer, empty, oversized) stays present and byte-identical.
+        for (id, bytes, _, _) in foreigns {
+            assert_eq!(
+                fs::read(dir.join(format!("{id}.json"))).unwrap(),
+                bytes,
+                "{id} must survive eviction byte-identical"
+            );
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }

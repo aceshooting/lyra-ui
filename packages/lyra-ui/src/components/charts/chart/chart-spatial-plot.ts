@@ -260,8 +260,9 @@ export class ChartSpatialPlot {
             return callerFormatterText(host.formatter, { value: point.y, surface: 'tooltip', ...metadata }) ?? callerFormatterText(host.valueFormatter, point.y, 'tooltip') ?? this.#spatialPointText(point);
           } } },
         zoom: host.zoomable && this.layout.supportsZoom ? { pan: { enabled: false }, zoom: { wheel: { enabled: true }, drag: { enabled: true }, pinch: { enabled: true }, mode: model.zoomMode,
-          onZoomComplete: ({ chart }: { chart: { scales: Partial<Record<'x' | 'y', { min: number; max: number }>> } }) => {
+          onZoomComplete: ({ chart }: { chart: Partial<RuntimeChart> & { scales: Partial<Record<'x' | 'y', { min: number; max: number }>>; isZoomedOrPanned?(): boolean } }) => {
             if (!current() || !view || this.layout.suppressZoomComplete) return;
+            if (typeof chart.isZoomedOrPanned === 'function' && (chart !== host.chart || !chart.isZoomedOrPanned())) return;
             const next = { ...view };
             let range: { min: number; max: number } | undefined;
             for (const name of ['x', 'y'] as const) {

@@ -42,8 +42,18 @@ function mismatches(grid: Grid): string[] {
   const body = root.querySelector<HTMLElement>('[part="body"]')!;
   const area = body.getBoundingClientRect();
   const left = area.left + body.clientLeft;
-  const cellAt = (x: number, y: number): HTMLElement | null =>
-    root.elementFromPoint(x, y)?.closest<HTMLElement>('[role="columnheader"], [role="gridcell"], [role="rowheader"]') ?? null;
+  const cellAt = (x: number, y: number): HTMLElement | null => {
+    let hit = root.elementFromPoint(x, y);
+    // An overlay scrollbar reserves no client gutter (clientLeft and offsetWidth - clientWidth stay
+    // 0) yet intercepts hit-testing on the scroll container ahead of the cell painted beneath it.
+    // Only look past it when the body also appears behind that element, so a real gap still fails.
+    if (hit === body) {
+      const stack = root.elementsFromPoint(x, y);
+      const below = stack.findIndex((element) => element !== body);
+      if (below > 0 && stack.indexOf(body, below + 1) > below) hit = stack[below] ?? null;
+    }
+    return hit?.closest<HTMLElement>('[role="columnheader"], [role="gridcell"], [role="rowheader"]') ?? null;
+  };
   const headerY = root.querySelector('[part="header"]')!.getBoundingClientRect();
   const footer = root.querySelector('[part="footer-row"]')!.getBoundingClientRect();
   // Rows cut at the edge of the body could be hit on the header, the footer or a divider.

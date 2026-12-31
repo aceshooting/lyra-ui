@@ -104,6 +104,20 @@ export function answerBlocksCatalog(base: LyraGenCatalog = initialCatalog): Lyra
   return createCatalog({ ...base, id: `${base.id}+blocks`, version: base.version, components: { ...base.components, ...withRoleIndex(answerBlockComponents(base)) } });
 }
 
+let defaultDashboardCatalog: LyraGenCatalog | undefined;
+
+function isDefaultDashboardOptions(options: LyraGenDashboardOptions | undefined): boolean {
+  if (options === undefined) return true;
+  if (typeof options !== 'object' || options === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(options);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  const keys = Reflect.ownKeys(options);
+  if (keys.length === 0) return true;
+  if (keys.length !== 1 || keys[0] !== 'extras') return false;
+  const descriptor = Object.getOwnPropertyDescriptor(options, 'extras')!;
+  return 'value' in descriptor && descriptor.value === true;
+}
+
 /**
  * Opt-in overlay adding the reviewed live-dashboard roles: a titled `panel` card (`lr-widget`) whose
  * maximize toggle is on and collapse toggle off unless `options.panel` says otherwise, metrics (`gauge`, `sparkline`,
@@ -115,7 +129,15 @@ export function answerBlocksCatalog(base: LyraGenCatalog = initialCatalog): Lyra
  * `diagram-viewer`, `barcode`, `masonry`, `comment-thread`, `tree-select`, `search-query-input`,
  * `key-value-input` and `transfer-list`, a role the base defines stays as it is.
  */
-export function dashboardCatalog(base: LyraGenCatalog = initialCatalog, options: LyraGenDashboardOptions = {}): LyraGenCatalog {
+export function dashboardCatalog(base: LyraGenCatalog = initialCatalog, options?: LyraGenDashboardOptions): LyraGenCatalog {
+  if (base === initialCatalog && isDefaultDashboardOptions(options)) {
+    return (defaultDashboardCatalog ??= createCatalog({
+      ...base,
+      id: `${base.id}+dashboard`,
+      version: base.version,
+      components: { ...base.components, ...withRoleIndex(dashboardComponents(base)) },
+    }));
+  }
   return createCatalog({ ...base, id: `${base.id}+dashboard`, version: base.version, components: { ...base.components, ...withRoleIndex(dashboardComponents(base, options)) } });
 }
 

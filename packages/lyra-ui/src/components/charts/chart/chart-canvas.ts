@@ -20,7 +20,7 @@ import type { ChartHost, LyraChartLayoutPosition, LyraChartFormatterContext, Lyr
 import { type ChartModel, type RuntimeChartConfiguration, type EffectiveChartType, type EffectiveChartData, normalizedChartPoint, labelText, chartDatasetLabel, chartIndex, chartDatasetBoolean, chartDatasetAxis } from './chart-model.js';
 import type { ChartText } from './chart-text.js';
 import type { ChartPaint } from './chart-paint.js';
-import type { ChartLayout } from './chart-layout.js';
+import type { ChartLayout, ZoomRuntimeChart } from './chart-layout.js';
 import type { ChartInteraction } from './chart-interaction.js';
 
 interface ChartLegendItem {
@@ -378,6 +378,43 @@ export class ChartCanvas {
     return callerFormatterText(formatter, contexts);
   }
 
+  #completeZoom(context?: { chart: ZoomRuntimeChart }): void {
+    const { host, model } = this;
+    if (this.layout.suppressZoomComplete || (context && (context.chart !== host.chart || !host.isConnected))) return;
+    const chart = context?.chart;
+    const pluginZoomed = chart?.isZoomedOrPanned?.();
+    if (pluginZoomed === false && (!this.layout.zoomed || model.categoryWindow !== undefined)) return;
+    const rangeAxis = model.zoomRangeAxis;
+    const x = chart?.scales?.[rangeAxis];
+    if (!x || !Number.isFinite(x.min) || !Number.isFinite(x.max)) {
+      this.layout.zoomed = true;
+      this.layout.notify({ zoomed: true });
+      return;
+    }
+    const sample = model.dataTableSample();
+    const effectiveType = model.type();
+    const indexAxis = chart.options['indexAxis'] === 'y' ? 'y' : 'x';
+    if (
+      x.type === 'category' && !model.prepared && indexAxis === rangeAxis &&
+      (effectiveType === 'bar' || effectiveType === 'line') && sample.rowCount
+    ) {
+      const sources = model.visualRows;
+      const last = (sources?.length ?? sample.rowCount) - 1;
+      const at = (index: number) => {
+        const position = Math.max(0, Math.min(last, Math.round(index)));
+        return sources?.[position] ?? position;
+      };
+      const range = { startIndex: at(x.min), endIndex: at(x.max) };
+      const full = range.startIndex === 0 && range.endIndex === sample.rowCount - 1;
+      if (sources) this.layout.setCategoryWindow(full ? undefined : range);
+      this.layout.zoomed = !full || (model.zoomMode === 'xy' && this.layout.isScaleZoomed(chart, 'y'));
+      this.layout.notify({ zoomed: this.layout.zoomed, range });
+      return;
+    }
+    this.layout.zoomed = pluginZoomed !== false;
+    this.layout.notify({ zoomed: this.layout.zoomed, ...(x.type === 'category' ? {} : { range: { min: x.min, max: x.max } }) });
+  }
+
   buildConfig(): RuntimeChartConfiguration {
     const { host, model, paint, controls } = this;
     paint.forcedColorPatterns = new Map();
@@ -524,31 +561,7 @@ export class ChartCanvas {
                   drag: { enabled: true },
                   pinch: { enabled: true },
                   mode: model.zoomMode,
-                  onZoomComplete: (context?: { chart: RuntimeChart & { scales?: Partial<Record<'x' | 'y', { min: number; max: number; type: string }>> } }) => {
-                    if (this.layout.suppressZoomComplete || (context && (context.chart !== host.chart || !host.isConnected ||
-                        model.visualRows !== visualRows || model.dataTableSample() !== sample))) return;
-                    const rangeAxis = model.zoomRangeAxis;
-                    const x = context?.chart.scales?.[rangeAxis];
-                    this.layout.zoomed = true;
-                    if (!x || !Number.isFinite(x.min) || !Number.isFinite(x.max)) {
-                      this.layout.notify({ zoomed: true });
-                    } else if (x.type === 'category' && !prepared && tooltipIndexAxis === rangeAxis &&
-                        (effectiveType === 'bar' || effectiveType === 'line') && sample.rowCount) {
-                      const sources = visualRows;
-                      const last = (sources?.length ?? sample.rowCount) - 1;
-                      const at = (index: number) => {
-                        const position = Math.max(0, Math.min(last, Math.round(index)));
-                        return sources?.[position] ?? position;
-                      };
-                      const range = { startIndex: at(x.min), endIndex: at(x.max) };
-                      const full = range.startIndex === 0 && range.endIndex === sample.rowCount - 1;
-                      if (sources) this.layout.setCategoryWindow(full ? undefined : range);
-                      this.layout.zoomed = !full || (model.zoomMode === 'xy' && !!context?.chart.getZoomedScaleBounds?.()['y']);
-                      this.layout.notify({ zoomed: this.layout.zoomed, range });
-                    } else {
-                      this.layout.notify({ zoomed: true, ...(x.type === 'category' ? {} : { range: { min: x.min, max: x.max } }) });
-                    }
-                  },
+                  onZoomComplete: (context?: { chart: ZoomRuntimeChart }) => this.#completeZoom(context),
                 },
                 limits: Object.fromEntries((['x', 'y'] as const).filter(axis => model.zoomMode.includes(axis)).map(axis => [axis,
                   sample.window && axis === model.zoomRangeAxis ? { min: 0, max: sample.window.rows.length - 1 } : { min: 'original', max: 'original' }])),

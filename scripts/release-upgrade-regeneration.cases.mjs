@@ -371,6 +371,9 @@ test('upgrade dependency-only mode refreshes and deduplicates transitive depende
     const dedupeIndex = dependencyOnly.commands.indexOf('pnpm dedupe\n');
     assert.equal(exactShellCommandCount(dependencyOnly.commands, 'pnpm dedupe'), 1);
     assert.ok(dedupeIndex > refreshIndex, 'dedupe must follow the transitive update');
+    const rustCheckIndex = dependencyOnly.commands.indexOf('node scripts/upgrade-rust-packages.mjs --check-tools\n');
+    assert.ok(rustCheckIndex >= 0 && rustCheckIndex < dependencyOnly.commands.indexOf('npm-check-updates'), 'a missing cargo must stop the upgrade before it changes anything');
+    assert.equal(exactShellCommandCount(dependencyOnly.commands, 'node scripts/upgrade-rust-packages.mjs'), 1);
     const docxToolchainIndex = dependencyOnly.commands.indexOf('lock.toolchain.vite = docsRequire("vite/package.json").version;');
     assert.ok(docxToolchainIndex > dedupeIndex, 'resolve the engine Vite pin from the final installed graph');
     const docxIndex = dependencyOnly.commands.indexOf('node scripts/sync-docx-engine-peer.mjs');

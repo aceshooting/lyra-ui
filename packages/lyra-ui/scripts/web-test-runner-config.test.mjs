@@ -13,7 +13,7 @@ import { timingReporter } from './wtr-timing-reporter.mjs';
 import { failureReporter } from './wtr-failure-reporter.mjs';
 import { completeJunitReporter } from './wtr-junit-reporter.mjs';
 import { COVERAGE_SHARD_TOTAL } from './coverage-shard-runner.mjs';
-import { createWebTestRunnerConfig } from '../web-test-runner.config.js';
+import { createManagedPlaywrightPage, createWebTestRunnerConfig } from '../web-test-runner.config.js';
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const configUrl = pathToFileURL(resolve(packageDirectory, 'web-test-runner.config.js')).href;
@@ -1151,6 +1151,71 @@ fi
     });
   }
 }
+
+test('intercepts Playwright file chooser dialogs on every created page and disposes the handle', async () => {
+  for (const [browser, headed] of [
+    ['chromium', false],
+    ['firefox', false],
+    ['firefox', true],
+    ['webkit', false],
+  ]) {
+    const config = createWebTestRunnerConfig(buildTestEnv({ browser, headed }), { argv: [] });
+    assert.equal(config.browsers[0].createPageFn, createManagedPlaywrightPage, `${browser} headed=${headed}`);
+  }
+
+  const listeners = new Map();
+  const fakePage = {
+    on(event, listener) {
+      const list = listeners.get(event) ?? [];
+      list.push(listener);
+      listeners.set(event, list);
+      return fakePage;
+    },
+    listenerCount(event) {
+      return listeners.get(event)?.length ?? 0;
+    },
+  };
+  const page = await createManagedPlaywrightPage({
+    context: { async newPage() { return fakePage; } },
+  });
+  assert.equal(page, fakePage);
+  const fileChooserListeners = listeners.get('filechooser') ?? [];
+  assert.equal(fileChooserListeners.length, 1, 'each page subscribes to filechooser');
+  const onFileChooser = fileChooserListeners[0];
+
+  let disposed = 0;
+  onFileChooser({
+    element() {
+      return { async dispose() { disposed += 1; } };
+    },
+  });
+  assert.equal(disposed, 1, 'unhandled filechooser disposes its remote element handle');
+
+  let rejected = 0;
+  onFileChooser({
+    element() {
+      return {
+        async dispose() {
+          rejected += 1;
+          throw new Error('page already closed');
+        },
+      };
+    },
+  });
+  await new Promise((resolveTick) => setImmediate(resolveTick));
+  assert.equal(rejected, 1);
+
+  // When a caller attaches its own listener (such as page.waitForEvent('filechooser')),
+  // the default handler leaves the chooser handle undisposed for that caller to use.
+  fakePage.on('filechooser', () => {});
+  let callerDisposed = 0;
+  onFileChooser({
+    element() {
+      return { async dispose() { callerDisposed += 1; } };
+    },
+  });
+  assert.equal(callerDisposed, 0, 'caller-observed filechooser keeps its element handle live');
+});
 
 test('tells the page whether the run requires WebGL2', () => {
   const marker = (value) => {

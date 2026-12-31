@@ -237,6 +237,57 @@ describe('lr-gen-view editable mode', () => {
     expect(view.elementForNode('panel-b')!.getAttribute('data-sentinel')).to.equal('kept');
   });
 
+  it('skips getComputedStyle direction reads while non-editable, applies RTL when editable turns on, and tracks later dir changes', async () => {
+    const origGetComputedStyle = window.getComputedStyle;
+    let viewStyleReads = 0;
+    let targetView: Element | null = null;
+    window.getComputedStyle = function (element: Element, pseudoElt?: string | null): CSSStyleDeclaration {
+      if (targetView !== null && element === targetView) viewStyleReads++;
+      return origGetComputedStyle.call(window, element, pseudoElt);
+    };
+    try {
+      const host = await fixture<HTMLElement>(html`<div dir="rtl"></div>`);
+      const view = document.createElement('lr-gen-view') as LyraGenViewElement;
+      targetView = view;
+      view.catalog = liveDashboardCatalog;
+      view.document = dashboardView(1);
+      host.append(view);
+      await waitUntil(() => view.status === 'ready', 'non-editable rtl view ready', { timeout: 5000 });
+      view.document = dashboardView(2);
+      await view.updateComplete;
+      await waitUntil(() => view.status === 'ready' && view.acceptedView?.revision === 2, 'rev 2 ready', { timeout: 5000 });
+      expect(viewStyleReads, 'non-editable view should not read getComputedStyle(view) for direction').to.equal(0);
+
+      // Switching editable on later inside an RTL container immediately uses RTL arrow navigation.
+      view.editable = true;
+      await view.updateComplete;
+      await waitUntil(() => controlsFor(view, 'panel-b') !== null, 'edit bar attached', { timeout: 5000 });
+      const bBar = controlsFor(view, 'panel-b')!;
+      const earlier = () => bBar.querySelector<HTMLButtonElement>('[part~="edit-move-earlier"]')!;
+      await focusByKeyboard(earlier());
+      await sendKeys({ press: 'ArrowLeft' });
+      expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.include('edit-move-later');
+
+      // A later dir change rtl -> ltr is followed while editable.
+      host.setAttribute('dir', 'ltr');
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await view.updateComplete;
+      await focusByKeyboard(earlier());
+      await sendKeys({ press: 'ArrowRight' });
+      expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.include('edit-move-later');
+
+      // Switching back ltr -> rtl is followed cleanly too.
+      host.setAttribute('dir', 'rtl');
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await view.updateComplete;
+      await focusByKeyboard(earlier());
+      await sendKeys({ press: 'ArrowLeft' });
+      expect(view.shadowRoot!.activeElement?.getAttribute('part')).to.include('edit-move-later');
+    } finally {
+      window.getComputedStyle = origGetComputedStyle;
+    }
+  });
+
   it('passes axe accessibility checks and exposes forced-colors button borders and focus cues', async () => {
     const view = await fixture<LyraGenViewElement>(
       html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view>`,

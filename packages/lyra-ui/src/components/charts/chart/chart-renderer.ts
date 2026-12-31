@@ -374,7 +374,7 @@ export class ChartCanvasRenderer {
       nextPlugins.length === this.builtPlugins.length &&
       nextPlugins.every((plugin, index) => plugin === this.builtPlugins[index]);
     if (host.chart && this.builtType === effectiveType && samePlugins) {
-      const zoomedBounds = state.zoomed ? host.chart.getZoomedScaleBounds?.() : undefined;
+      const zoomedBounds = state.zoomed ? this.layout.captureZoomedBounds(host.chart) : undefined;
       host.chart.data = config.data;
       host.chart.options = config.options ?? {};
       model.builtPrepared = model.prepared;

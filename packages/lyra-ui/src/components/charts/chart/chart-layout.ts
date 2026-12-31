@@ -5,6 +5,12 @@ import { chartDatasetValue } from './chart-dataset-values.js';
 import type { ChartHost, LyraChartEventMap } from './chart-host.js';
 import type { ChartModel } from './chart-model.js';
 
+export type ZoomRuntimeChart = RuntimeChart & {
+  scales?: Partial<Record<string, { min: number; max: number; type: string }>>;
+  getInitialScaleBounds?(): Record<string, { min: number; max: number } | undefined>;
+  isZoomedOrPanned?(): boolean;
+};
+
 /** Track the live plot area and zoom window across canvas updates. */
 export class ChartLayout {
   constructor(
@@ -120,6 +126,27 @@ export class ChartLayout {
         if (this.host.isConnected) this.host.requestUpdate('canvasPresentation', null);
       });
     }
+  }
+
+  /** Whether one scale currently differs from the zoom plugin's stored initial bounds. */
+  isScaleZoomed(chart: ZoomRuntimeChart, axis: string): boolean {
+    const initial = chart.getInitialScaleBounds?.()[axis];
+    const scale = chart.scales?.[axis];
+    if (!initial || !scale) return !!chart.getZoomedScaleBounds?.()[axis];
+    return scale.min !== initial.min || scale.max !== initial.max;
+  }
+
+  /** Captures only scales that are still zoomed, ignoring stale limits left by prior option swaps. */
+  captureZoomedBounds(
+    chart: ZoomRuntimeChart,
+  ): Record<string, { min: number; max: number } | undefined> | undefined {
+    const bounds = chart.getZoomedScaleBounds?.();
+    if (!bounds) return undefined;
+    const active: Record<string, { min: number; max: number } | undefined> = {};
+    for (const [id, range] of Object.entries(bounds)) {
+      if (range && this.isScaleZoomed(chart, id)) active[id] = range;
+    }
+    return active;
   }
 
   /** Re-applies the range the user zoomed or panned to, which a swap of the options object drops. */

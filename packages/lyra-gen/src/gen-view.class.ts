@@ -658,9 +658,9 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   protected override render() {
-    // Subscribe to inherited lang and dir changes so formatting and RTL edit controls stay reactive.
+    // Subscribe to inherited lang and, while editing, dir changes so formatting and RTL edit controls stay reactive.
     void this.effectiveLocale;
-    void this.effectiveDirection;
+    if (this.editable) void this.effectiveDirection;
     return html`<div part="surface"></div>`;
   }
 
@@ -707,14 +707,18 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.isConnected && this.#unadmitted) void this.#requestMissedInputs();
-    const direction = this.effectiveDirection;
-    const directionChanged = this.#lastRenderedDirection !== undefined && this.#lastRenderedDirection !== direction;
-    this.#lastRenderedDirection = direction;
     if (changed.has('strings')) {
       for (const record of this.#nodes.values()) this.#forwardStrings(record);
     }
-    if ((changed.has('strings') || directionChanged) && this.editable && this.isConnected) {
-      this.#syncEditControls();
+    if (this.editable) {
+      const direction = this.effectiveDirection;
+      const directionChanged = this.#lastRenderedDirection !== undefined && this.#lastRenderedDirection !== direction;
+      this.#lastRenderedDirection = direction;
+      if ((changed.has('strings') || directionChanged) && this.isConnected) {
+        this.#syncEditControls();
+      }
+    } else {
+      this.#lastRenderedDirection = undefined;
     }
     if (this.isConnected && changed.has('viewStyles')) {
       this.#adoptedViewStyles = syncAdoptedViewStyles(this.shadowRoot, this.viewStyles, this.#adoptedViewStyles);

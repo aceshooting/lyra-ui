@@ -26,7 +26,8 @@ Releases run in four steps; nothing is tagged or published from a workstation.
 **Before every release**, run `./scripts/upgrade.sh` with the exact `.nvmrc` Node patch (an
 author-run upgrade for this release satisfies this: wait for it, then review its output rather than
 running a duplicate or concurrent one). Dependencies in the root and every workspace package go to
-their latest stable versions, including the latest tested optional peers. Review manifest, lockfile,
+their latest stable versions, including the latest tested optional peers, and so do the Rust packages of
+every `Cargo.toml` within its `rust-version` (the script needs `cargo`). Review manifest, lockfile,
 compatibility-profile and generated changes, fix compatibility failures and commit that update before
 preparing the version. Keep supported consumer peer ranges unless a reviewed, semver-appropriate
 change is needed (testing the latest peer does not justify dropping an older supported one); if a
