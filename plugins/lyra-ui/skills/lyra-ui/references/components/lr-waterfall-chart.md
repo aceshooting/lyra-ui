@@ -7,10 +7,10 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `selectedId` / `selected-id` since `unreleased`; use property `selected-key`; removal not before `41.0.0` — The value is a step key, and other collections name such a value a key.
-- **Deprecated property** `showConnectors` / `show-connectors` since `unreleased`; use property `without-connectors`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
-- **Deprecated property** `showTable` / `show-table` since `unreleased`; use property `with-data-table`; removal not before `41.0.0` — Charts share the name with-data-table for the visible data table.
-- **Deprecated property** `showValues` / `show-values` since `unreleased`; use property `without-values`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `selectedId` / `selected-id` since `39.0.0`; use property `selected-key`; removal not before `41.0.0` — The value is a step key, and other collections name such a value a key.
+- **Deprecated property** `showConnectors` / `show-connectors` since `39.0.0`; use property `without-connectors`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showTable` / `show-table` since `39.0.0`; use property `with-data-table`; removal not before `41.0.0` — Charts share the name with-data-table for the visible data table.
+- **Deprecated property** `showValues` / `show-values` since `39.0.0`; use property `without-values`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 21 parts, 6 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

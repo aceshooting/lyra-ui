@@ -27,7 +27,7 @@ export const COMPANION_MANIFESTS = Object.freeze([
       'lr-xlsx-editor': Object.freeze({
         importPath: '@aceshooting/lyra-docs/xlsx/editor',
         classImportPath: '@aceshooting/lyra-docs/xlsx/editor.class',
-        since: 'unreleased',
+        since: '0.12.0',
       }),
     }),
   }),

@@ -1,5 +1,639 @@
 # Changelog
 
+## 3.0.0
+
+### Major Changes
+
+- 8a4a430: Map validation now applies `propertyNames` length limits to declared keys as well as additional keys, matching the exported JSON Schema. Hosts that declare keys outside the range can adjust the bounds to include them. Exporting nested schemas also avoids repeatedly copying their annotations.
+
+  Exported schemas now require `children` when a role specifies a positive minimum child count, either overall or for a particular child role.
+- b90aea5: Clearer names, and an event of its own for warnings.
+
+  - **Breaking:** `lr-gen-error` reports failures only, with `{ diagnostics }`. Warnings about a view that renders are the new `lr-gen-warning`, with `{ diagnostics, isolated }`. `event.detail.rejected` is gone, so `event.detail.rejected ? fail() : note()` now treats every failure as a note. Before: `view.addEventListener('lr-gen-error', e => e.detail.rejected ? fail(e.detail.diagnostics) : note(e.detail.isolated))`. After: `view.addEventListener('lr-gen-error', e => fail(e.detail.diagnostics))` and `view.addEventListener('lr-gen-warning', e => note(e.detail.isolated))`.
+  - **Breaking:** with `recovery="isolate"`, a root that fails while it renders is an error with `status` `error`, because nothing of the view is left; it was reported as contained.
+  - **Breaking:** `observeGenView()` counts warnings in `lyra.gen.warning` instead of recording a failed `lyra.gen.error` span. Before: alert on `lyra.gen.error` with `errorCount > 0`. After: alert on `lyra.gen.error`.
+  - **Breaking:** `exportSnapshot()` of `<lr-gen-view>` and `ExportableViewElement` is `exportDisplayedView()`, because its result is what the reader sees and cannot be restored. Before: `view.exportSnapshot()`. After: `view.exportDisplayedView()`; to restore later, use `if (view.acceptedView) save(createSnapshot(view.acceptedView, view.surfaceState))`, because `acceptedView` is `undefined` while no view is accepted.
+  - **Breaking:** `assertComponentContentPolicy()`, `validateContentProperties()`, `isContentUrlProperty()`, `snapshotFieldPolicy()`, `validateFieldPurpose()` and `copyDashboardJson()` are no longer exported; each did only one part of a check. Before: `copyDashboardJson(input)`. After: `validateDashboardDefinition(input, catalog)`, and `createCatalog()` or `validateView()` for the others.
+  - `restoreGenSnapshotElement()` no longer gives up on a view that only has warnings.
+- 5f96e1f: Upgrade `@aceshooting/lyra-ui` alongside this package: the peer dependency is now `^39.0.0`.
+- c5bfcab: JSON and OpenAPI viewers accept ordinary documents, and live data, saved dashboards and AG-UI streams follow their options.
+
+  - `json-viewer` and `openapi-viewer` accept documents with keys such as `url` and `href`. One such key refused the whole view. A role of your own can allow this for a property that its element only shows, with the new `displayData`; every other property still refuses such keys.
+  - The description of `openapi-viewer` tells the model how deep a specification may be.
+  - **Breaking:** `LyraGenRepairWorkflowOptions` no longer has `recovery`, `maxIsolated` and `requireIntactSection`, which `repairView()` ignored. Migration: remove them from the call.
+  - `DashboardStore` and `validateDashboardDefinition()` take `legacy: true` to open dashboards stored in an older shape of a role.
+  - `createAgUiViewReducer()` applies `maxIsolated` and `requireIntactSection`. It ignored both.
+  - `LiveDataController` and `LyraGenScriptedConversation`: when a listener causes a newer state, the others no longer get the older one after it, and a listener that was removed meanwhile is not called.
+  - `buildRefinementPrompt()` tells the model that replacing a node discards host state that the prompt does not show.
+- 1bf2fa5: `<lr-gen-view>` no longer assumes a catalog or leaks the events of the elements it renders, and A2UI exports leave out what the host owns.
+
+  - **Breaking:** `<lr-gen-view>` has no default catalog and reports `view.catalog` without one. Migration: set `view.catalog = initialCatalog`, imported from `@aceshooting/lyra-gen/catalog.js`, or your own catalog.
+  - **Breaking:** common events of the rendered elements, such as `input`, `change`, `lr-change` and `lr-select`, no longer leave `<lr-gen-view>`. Migration: listen to its own `lr-gen-*` events, or declare an action or a binding in the catalog.
+  - **Breaking:** A2UI catalogs and prompts no longer offer properties that the host owns or that hold state, and refuse them in a message. Migration: set such properties in the host after the view is admitted, and regenerate stored A2UI catalogs.
+  - **Breaking:** `createCatalog()` refuses a role that maps a property it does not declare. Migration: a role of your own that copies `bar-list` or `chat-composer` and removes a property also removes it from `elementProperties`.
+  - `dashboardCatalog()` adds eleven roles: `waterfall-chart`, `flame-graph`, `log-viewer`, `diagram-viewer`, `barcode`, `masonry`, `comment-thread`, `tree-select`, `search-query-input`, `key-value-input` and `transfer-list`. A role of your own with one of these names stays as it is.
+  - **Breaking:** exporting a sorted `data-grid` needs `sort` in its mapping. Migration: add `sort` to the mapped properties.
+  - **Breaking:** the A2UI v1.0 `toView()` fails while a binding in an action context has no value. Migration: send the data before you show the view.
+  - **Breaking:** `createA2uiCatalog()` throws when a role that a parent accepts in a named slot declares a property named `slot`, because `slot` is now a member of the message. Migration: use the `slot` member and remove the property, or rename a property that means something else.
+  - **Breaking:** `createCatalog()` refuses a copy of the `data-grid` role that also declares `query`, because `searchTerm` now sets that property of the element. Migration: remove `query` and move stored values to `searchTerm`, or remove `searchTerm` from the copied `elementProperties`.
+  - Exports keep properties that count tokens, such as `maxTokens`. Names that hold a token, such as `githubToken`, are still left out.
+  - **Breaking:** the dashboard store refuses a storage page of more than 10,000 records. Migration: return smaller pages with a `cursor`.
+  - **Breaking:** the dashboard store refuses a storage page that is a class instance or has getters, and a `records` array with holes. Migration: `const records = [...page.records].filter((record) => record !== undefined); return page.cursor === undefined ? { records } : { records, cursor: page.cursor };`.
+  - `applyViewPatch()` takes an optional `nodeId` and then refuses, with `patch.scope`, a patch that changes anything outside that node. The refinement guide said this happened already; it needs the option.
+  - `exportLyraTemplate()` still accepts a mapping that lists `withoutFocusButton` for `entity-card`; the property is now `withoutFocus`.
+  - `lyra-gen init` writes nothing when one of its file names is taken by a broken link. It left some of its files behind.
+  - The dashboard example shows a detail from the current records when a refresh ends first, and returns to the overview when the record is gone. The saved dashboard example clears the revision history when another dashboard opens.
+  - The `gauge` and `sparkline` roles map `showThresholds` and `appearance` to `withThresholds` and `fillStyle`. Views keep their existing property names.
+  - `exportLyraTemplate()` refuses a URL with a backslash, a tab or a line break.
+  - `createModelContext()` fails for a context over the snapshot limits instead of returning no value.
+  - `<lr-gen-devtools>`: focus stays on its node when nodes are added or removed above it.
+  - `moveChatSurface()` and `restoreGenSnapshotElement()` work reliably near a `<form>` whose controls share names with DOM properties.
+  - Schema `pattern` validation runs in linear time, including with lookarounds, modifier groups and large counts. Nested repetition is still refused, and so is a counted group with thousands of copies.
+  - An isolated view that was prepared once can be validated, patched and rendered again: the isolation markers no longer count against the allowed children of a container, and validating it again reports no extra warning for them.
+  - `diffDashboardDefinitions()` compares a value under a key such as `toString` or `valueOf` correctly when only one of the two definitions has it.
+  - `whenSettled()` of `<lr-gen-view>` resolves with `superseded` when its document is replaced or removed before the first frame. It stayed pending when the replacement belonged to another surface.
+  - `exportDisplayedView()` keeps `slot` and `a11y`, leaves out empty `props`, and gives repeated nodes ids that `validateView()` accepts (`row:sa` instead of `row@sa` for the string key `a`).
+  - `exportLyraTemplate()` accepts a view whose component takes its accessible name from an ancestor, such as a heatmap in a panel.
+  - A2UI: deleting an array item no longer leaves an empty component, and a surface id that no view can have is refused with `a2ui-surface-id`. AG-UI: a patch that removes the whole state container clears the state.
+  - `DashboardApplication.refresh()` gives way to a navigation that `onChange` or a cleanup hook starts while it takes the old dashboard down. It mounted the old one again.
+  - A `tree-select` that becomes `multiple` in an update keeps every selected value.
+  - `DashboardStore` saves a draft as it was at the call, also when the host changes the object while the save runs.
+  - A line of exactly `maxLineLength` is accepted when its CRLF ending arrives in two pieces.
+  - A2UI: a component that takes its accessible name from an ancestor is accepted while that name is a data binding without a value yet.
+  - `<lr-gen-view>`: `whenSettled()` always agrees with `lr-gen-settled`. A replacement that never got its first update resolves `interrupted` when the element is removed, a skipped revision resolves `superseded` at once instead of waiting for the next one to load, a document that a newer `partial` covers before the first frame resolves `superseded` instead of staying pending, removing the element after an equal copy of a ready document was assigned keeps `ready`, a call during a repeated admission waits for its outcome, and after new content under a ready revision was refused it reports `error`, which now also fires the event.
+  - `<lr-gen-view>`: a document or other input that an `lr-gen-error` or `lr-gen-settled` listener assigns is shown. It was lost when the event came during an update.
+  - `exportDisplayedView()` leaves out a component that failed to load, since the reader sees its notice and not its content.
+  - With `recovery: 'isolate'`, a replaced component counts for its own role only: removing the last valid child of a required role is refused again.
+  - A2UI v0.9.1: `toView()` refuses a surface whose inputs write the same data path with `identity.binding`. It returned a view that no `<lr-gen-view>` accepts.
+
+### Minor Changes
+
+- f7043d6: Generated views, stored dashboards and the test helpers keep what was asked for.
+
+  - `LyraGenScriptedConversation`: a run that an abort listener starts is no longer overwritten by the older one, and a dispose during a run always ends as `disposed`.
+  - `createModelContext()` sets `truncated` when entries are left out or two shortened names collide, and returns the error of a snapshot that fails.
+  - `DashboardStore` returns exactly the record it wrote, and `rollback()` checks the definition before it publishes it.
+  - Provider tools with `output: 'root'` and `extraProperties` describe their whole input, not only `root`. `buildCatalogPrompt()` takes the names of such fields as `rootFields`.
+  - `buildRefinementPrompt()` no longer shows the model properties that it may not write.
+  - `<lr-gen-view>`: removing a property that belongs to a checked group sets the group again.
+  - Identical queries share one request also when the keys of their parameters come in another order.
+  - `parseReplayRecord()` refuses a source kind that is not a string.
+  - `renderGenSnapshot()` reads each option once.
+  - A `pattern` with a long quantifier is read whole, and patterns inside `properties` are checked under any property name.
+  - Test helpers of lyra-ui: `typeIntoSearch()` stops when the field is replaced during `beforeinput`, and `waitForLyraElement()` follows elements of a scoped registry.
+  - `lyraHydrationPlugin()` warns when Lit is external to the build.
+- bd68798: Catalog roles can drive an element property under another name.
+
+  - lyra-gen: a catalog role can map a schema property to the element's own name with `elementProperties`; built-in roles including `bar-list`, `chat-composer`, `data-grid`, `gauge`, `sparkline`, `waterfall-chart`, `diagram-viewer`, `key-value-input` and `transfer-list` use it, so saved views keep their existing property names such as `selected`, `readOnly`, `maxLength`, `searchTerm`, `showThresholds` and `appearance`.
+
+### Patch Changes
+
+- d5d6507: The edit bar of `lr-gen-view` and the rows of the developer tools show drawn icons that look the same with every font.
+- 0bc646b: `lr-tree`, `lr-task-list`, `lr-stepper`, `lr-neighbor-list`, `lr-knowledge-base-admin`, `lr-color-picker`, `lr-markdown-editor`, `lr-rich-text-editor` and the lyra-gen inspector keep keyboard focus when the focused row, step, button or panel goes away, also when several go at once. Focus moves to the next one left, else to the one before, else to the component. A closed tree branch hands it to its row. Focus you moved elsewhere stays there. In `lr-task-list`, the first row took over before; the tab stop a list starts with is unchanged.
+- 11a1c87: `moveChatSurface()` moves a surface into a form, or a surface that is a form, whatever the names of the form's fields. A field named `moveBefore` or `insertBefore` made the move fail.
+- df43277: The generated-view inspector now updates redacted and unreadable text in recorded events when its language or messages change. The event counter uses the log capacity to select the singular or plural form.
+- 8a4a430: Generated views reuse pending and completed queries when panels exchange parameters. Cancelled queries skip queued provider calls and ignore late results before validation.
+  A cancelled dashboard dry run can no longer approve a dashboard without queries.
+- 50cf1a5: `dashboardCatalog()` without arguments builds its catalog once and returns the same frozen object afterwards, so a page that calls it for every update does much less work. A call with another base or with options still returns a catalog of its own. `<lr-gen-view>` reads the text direction only while it is `editable`.
+- 454c7ce: Generated views now leave unchanged nodes in place during live data updates and patches instead of rewriting their attributes, and progressive chat previews avoid re-validating unchanged views.
+- c192324: - Toolbars keep keyboard navigation working when a slotted form contains fields named `getAttribute` or `hasAttribute`.
+  - The attachment trigger keeps keyboard focus when switching between one action and a menu.
+  - A linked card inside another card handles its own clicks. Disabling the inner card also keeps those clicks off the outer card.
+  - Looping carousels stop copying at a slide that cannot be copied, so the next slide never appears out of order.
+  - An accordion stops closing other items when a collapse listener switches it to multiple mode.
+  - Arrow keys, resizing and positioning follow the rendered text direction in app rails, split panes, carousels, navigation menus and dashboard grids.
+  - PDF search waits for the matching text to render on a distant page and respects newer navigation.
+  - Table viewers recalculate the visible columns after a reconnect or source error. Spreadsheet sheets starting beyond the read window report the existing size limits.
+  - Migration review now catches popover anchor assignments in inline handlers and shorthand bindings.
+  - Generated forms keep working when fields share names with browser methods. Changing a generated table's sort column restores the default direction when no direction was specified.
+- 454c7ce: - The context inspector no longer shows "Copied" for content that has changed since, and `diagnoseLyraHydration()` reports a detached element with server markup instead of waiting for it.
+  - Generated views send `lr-gen-warning` when a hidden repeat leaves out items.
+- 11a1c87: - `DashboardApplication`: a `navigate()` call from an `abort` listener of the previous dashboard keeps its own signal, which is aborted when that dashboard is left or the application is disposed.
+- 13b97b3: In editable `<lr-gen-view>` panels, holding an arrow key no longer moves focus repeatedly through the toolbar. Enter and Escape with a modifier key leave the title draft open.
+- d008332: `@aceshooting/lyra-ui/utils/safe-pattern.js` exports `compileSafePattern()`, the pattern matcher behind the form checks. Its cost stays proportional to the text, whatever the pattern. The schema checks of `@aceshooting/lyra-gen` now use it instead of a copy of their own.
+- 8a822a9: Reduce the package size and the JavaScript needed to validate, stream and render generated views. Some validation messages and hints are shorter. Diagnostic codes and paths stay the same.
+- 1bf2fa5: The `tree-select` role accepts an array as `value`, so a state binding on `value` keeps the whole selection of a control with `multiple`.
+- f7043d6: - Forced colors follow one rule: an enabled selected or pressed control is filled with the selection color and draws its focus, hover and press outlines in the text color of that fill, and a disabled one has gray text and no fill. This now holds in `lr-compare-panel`, `lr-prompt-studio`, `lr-agent-eval-dashboard`, `lr-agent-trace`, `lr-approval-queue`, `lr-subagent-panel`, `lr-eval-dataset`, `lr-widget`, `lr-flow-canvas`, the playback control of `lr-map` and the `lr-gen-devtools` inspector. The color keys of the `lr-map` layer list stay visible.
+  - `lr-drilldown-panel`: new `without-focus`, the name `lr-entity-card` and `lr-entity-dossier` use. `without-focus-button` still works and is deprecated.
+  - Documented custom properties count when they are set with `::part()` on the part that uses them: in `lr-activity-feed`, `lr-code-block`, `lr-code-editor`, `lr-combobox`, `lr-flame-graph`, `lr-markdown`, `lr-message-actions`, `lr-reorder-item`, `lr-tree-select` and `lr-live-chat`.
+  - `lr-code-block`: in a dark theme, a block without syntax colors keeps the colors set on its parts.
+  - `lr-code-editor`: the line-number gutter has the same fill as the editor in every `appearance`, and covers the scrolled code with `appearance="plain"`.
+  - `lr-color-picker`: only a swatch that is not available is dimmed; the swatches of a read-only picker keep their real color.
+  - `lr-flame-graph`: the hover and focus outlines of the canvas are no longer cut off.
+  - `lr-masonry`: a nested masonry with an empty or invalid `gap` uses its own default instead of the gap of the one around it.
+  - `lr-subagent-panel`: hovering an action paints exactly `--lr-subagent-panel-hover-bg`, and pressing it goes one step further.
+  - `lr-tab-group`: a served tab link shows its pressed fill.
+- f7043d6: Generated views, live data and exports stay correct when something changes at the wrong moment.
+
+  - `<lr-gen-view>`: `whenSettled()` no longer stays pending when `editable` changes while a component is still updating.
+  - `<lr-gen-view>` leaves hidden parts out of the announcements of a live group.
+  - Table exports keep the column with the effective currency when the exported currency column has a missing or invalid code.
+  - `editDashboardLayout()` places a new pinned panel after the existing ones instead of moving them.
+  - `SharedDashboardState`: when a listener updates the state, the others get the newest state once. They could end with an older one.
+  - `LiveDataController`: a refresh that an abort listener starts is kept, and `setContext()` never runs it with the old context.
+  - `DashboardDataQueue` releases items as soon as they are dropped or taken.
+  - `buildDashboardAgentPrompt()` suggests follow-up buttons only when the `ask` action accepts `{ question }`.
+  - The event log of `<lr-gen-devtools>` keeps at most 100,000 events.
+  - `evaluateModel()` counts characters split over two chunks correctly, and `evaluateLineup()` charges the full reservation for a call that broke off.
+  - `exportLyraTemplate()` refuses element names that HTML reserves, such as `font-face`.
+  - The prose part before an island ends where the fence starts, and `retry()` of a chat stream keeps that prose. A replayed island whose attributes come in another order is still the same island.
+  - `encodeLines()` fails with `lines.encode.limit` for a view that no Lines reader accepts.
+  - With `recovery: 'isolate'`, `maxIsolated` and `requireIntactSection` also count components that an earlier validation replaced, and the reason of a refusal fits within `maxDiagnostics`.
+  - `validateView()` admits `props: null` as no props, so every later step can read the view.
+  - Mock data has property names within their length limits and list keys that fit the properties showing them.
+- 21e14b3: - `<lr-gen-view>`: `whenSettled()` resolves when an equal document replaces one that is already ready. It stayed pending before. No event fires twice.
+  - `<lr-gen-view>`: a new surface shows its own values while its data query runs or after it fails, no longer the result of the previous surface. A repeated query of the same surface still keeps its last result.
+- f3b1b13: - `encodeLines()` also fails with `lines.encode.limit` when the catalog id and version make the first line too long for any reader.
+  - Mock data can fill maps that need more than 62 names of one character, and finds list keys that fit all properties showing them, for example integers from 0 to 500 and from 100 to 103. It also uses an `enum` beside `anyOf`, and the empty name where a map allows no other.
+  - `buildDashboardAgentPrompt()` no longer says that a click on a follow-up button only fills the message box. That is up to the host.
+- 5f96e1f: - `createJsonViewStream()`: with `progressive`, a `null` or other non-node entry in a node's `children` no longer makes `push()` throw. The preview leaves it out and `finish()` reports it.
+- 0bc646b: A generated list that repeats over more items than the limit allows now says how many it shows, in the new `limit` part, and `lr-gen-warning` reports it.
+- Updated dependencies [75896e6]
+- Updated dependencies [66bca30]
+- Updated dependencies [9c637b4]
+- Updated dependencies [8a4a430]
+- Updated dependencies [346b723]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [346b723]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [f7043d6]
+- Updated dependencies [6dce7f5]
+- Updated dependencies [8ab519a]
+- Updated dependencies [f8237af]
+- Updated dependencies [823771b]
+- Updated dependencies [823771b]
+- Updated dependencies [997fafc]
+- Updated dependencies [64c759b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [d5d6507]
+- Updated dependencies [8a4a430]
+- Updated dependencies [1a0239b]
+- Updated dependencies [7bbf153]
+- Updated dependencies [8a4a430]
+- Updated dependencies [c6f424c]
+- Updated dependencies [ef313f2]
+- Updated dependencies [5b4b574]
+- Updated dependencies [454c7ce]
+- Updated dependencies [50cf1a5]
+- Updated dependencies [8a4a430]
+- Updated dependencies [24049cd]
+- Updated dependencies [de95203]
+- Updated dependencies [7951e38]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [4d64575]
+- Updated dependencies [f7043d6]
+- Updated dependencies [dca4e9b]
+- Updated dependencies [266c35e]
+- Updated dependencies [ae10c7d]
+- Updated dependencies [64c759b]
+- Updated dependencies [4532d38]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [999bc6a]
+- Updated dependencies [75896e6]
+- Updated dependencies [c6764f0]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [f7043d6]
+- Updated dependencies [7561cc7]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [2011cc6]
+- Updated dependencies [f95d954]
+- Updated dependencies [0fc996a]
+- Updated dependencies [50cf1a5]
+- Updated dependencies [f95d954]
+- Updated dependencies [d5d6507]
+- Updated dependencies [f95d954]
+- Updated dependencies [f95d954]
+- Updated dependencies [454c7ce]
+- Updated dependencies [d008332]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [454c7ce]
+- Updated dependencies [1a0239b]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [9a2ace6]
+- Updated dependencies [d5d6507]
+- Updated dependencies [2d51e82]
+- Updated dependencies [1ba893e]
+- Updated dependencies [346b723]
+- Updated dependencies [c0f5bfc]
+- Updated dependencies [f7043d6]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [15bc3d0]
+- Updated dependencies [9b0818c]
+- Updated dependencies [9b0818c]
+- Updated dependencies [f3a5a63]
+- Updated dependencies [c3ffca4]
+- Updated dependencies [315a8ce]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [346b723]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [e02d188]
+- Updated dependencies [f7043d6]
+- Updated dependencies [fab2e13]
+- Updated dependencies [64c759b]
+- Updated dependencies [0bc646b]
+- Updated dependencies [f95d954]
+- Updated dependencies [2011cc6]
+- Updated dependencies [1aa8112]
+- Updated dependencies [454c7ce]
+- Updated dependencies [8a4a430]
+- Updated dependencies [25c8704]
+- Updated dependencies [f7043d6]
+- Updated dependencies [ef313f2]
+- Updated dependencies [11a1c87]
+- Updated dependencies [6e599a2]
+- Updated dependencies [f7043d6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [11c0413]
+- Updated dependencies [7bbf153]
+- Updated dependencies [e02d188]
+- Updated dependencies [346b723]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [454c7ce]
+- Updated dependencies [2011cc6]
+- Updated dependencies [31dbe96]
+- Updated dependencies [2011cc6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [31dbe96]
+- Updated dependencies [2011cc6]
+- Updated dependencies [29035f1]
+- Updated dependencies [64c759b]
+- Updated dependencies [1de24c9]
+- Updated dependencies [8a4a430]
+- Updated dependencies [705432a]
+- Updated dependencies [8a4a430]
+- Updated dependencies [346b723]
+- Updated dependencies [454c7ce]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [e463c93]
+- Updated dependencies [231ad09]
+- Updated dependencies [c192324]
+- Updated dependencies [454c7ce]
+- Updated dependencies [7bbf153]
+- Updated dependencies [94ef073]
+- Updated dependencies [94ef073]
+- Updated dependencies [a33dedb]
+- Updated dependencies [94e7718]
+- Updated dependencies [94e7718]
+- Updated dependencies [6cf99bc]
+- Updated dependencies [11c0413]
+- Updated dependencies [f3a5a63]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [bd68798]
+- Updated dependencies [454c7ce]
+- Updated dependencies [7bbf153]
+- Updated dependencies [1ba893e]
+- Updated dependencies [c6764f0]
+- Updated dependencies [454c7ce]
+- Updated dependencies [05b7cae]
+- Updated dependencies [346b723]
+- Updated dependencies [a7aacc8]
+- Updated dependencies [31dbe96]
+- Updated dependencies [454c7ce]
+- Updated dependencies [94ef073]
+- Updated dependencies [929fc1e]
+- Updated dependencies [8a4a430]
+- Updated dependencies [0fc996a]
+- Updated dependencies [d5d6507]
+- Updated dependencies [454c7ce]
+- Updated dependencies [f5d16a5]
+- Updated dependencies [7bbf153]
+- Updated dependencies [7bbf153]
+- Updated dependencies [0b03ecc]
+- Updated dependencies [f7043d6]
+- Updated dependencies [8a4a430]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [f1bbd93]
+- Updated dependencies [454c7ce]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [6c9c504]
+- Updated dependencies [64c759b]
+- Updated dependencies [de4175a]
+- Updated dependencies [64c759b]
+- Updated dependencies [7105276]
+- Updated dependencies [1b9bbae]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [230d611]
+- Updated dependencies [346b723]
+- Updated dependencies [0bc646b]
+- Updated dependencies [d5d6507]
+- Updated dependencies [64c759b]
+- Updated dependencies [a8886d8]
+- Updated dependencies [64c759b]
+- Updated dependencies [e02d188]
+- Updated dependencies [8a4a430]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [7561cc7]
+- Updated dependencies [c6764f0]
+- Updated dependencies [454c7ce]
+- Updated dependencies [ac6f367]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [f95d954]
+- Updated dependencies [c6364cf]
+- Updated dependencies [64c759b]
+- Updated dependencies [346b723]
+- Updated dependencies [9a2ace6]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [454c7ce]
+- Updated dependencies [1691ef4]
+- Updated dependencies [58f34fa]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [94ef073]
+- Updated dependencies [e964835]
+- Updated dependencies [997fafc]
+- Updated dependencies [346b723]
+- Updated dependencies [75b1301]
+- Updated dependencies [f7043d6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [c6764f0]
+- Updated dependencies [2011cc6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [823771b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [48932f2]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [5b4b574]
+- Updated dependencies [0bc646b]
+- Updated dependencies [1b7263c]
+- Updated dependencies [d5d6507]
+- Updated dependencies [7bbf153]
+- Updated dependencies [6d5f133]
+- Updated dependencies [f61d576]
+- Updated dependencies [1603a65]
+- Updated dependencies [f95d954]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [9b0818c]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [d008332]
+- Updated dependencies [f7043d6]
+- Updated dependencies [64c759b]
+- Updated dependencies [f95d954]
+- Updated dependencies [e287060]
+- Updated dependencies [64c759b]
+- Updated dependencies [6f9b054]
+- Updated dependencies [40d6e0b]
+- Updated dependencies [f7043d6]
+- Updated dependencies [7561cc7]
+- Updated dependencies [2722086]
+- Updated dependencies [4f4e54a]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [71d9e1c]
+- Updated dependencies [d5cc3d9]
+- Updated dependencies [7bbf153]
+- Updated dependencies [9b0818c]
+- Updated dependencies [f95d954]
+- Updated dependencies [31dbe96]
+- Updated dependencies [31dbe96]
+- Updated dependencies [64c759b]
+- Updated dependencies [346b723]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [454c7ce]
+- Updated dependencies [a49339a]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [d5d6507]
+- Updated dependencies [7bbf153]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [454c7ce]
+- Updated dependencies [f95d954]
+- Updated dependencies [9c637b4]
+- Updated dependencies [64c759b]
+- Updated dependencies [31dbe96]
+- Updated dependencies [7bbf153]
+- Updated dependencies [64c759b]
+- Updated dependencies [3b335b6]
+- Updated dependencies [7efd865]
+- Updated dependencies [64c759b]
+- Updated dependencies [75896e6]
+- Updated dependencies [64c759b]
+- Updated dependencies [7bbf153]
+- Updated dependencies [0e35229]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [346b723]
+- Updated dependencies [d7e794b]
+- Updated dependencies [14111d5]
+- Updated dependencies [14111d5]
+- Updated dependencies [fb10ca8]
+- Updated dependencies [0fc996a]
+- Updated dependencies [0fc996a]
+- Updated dependencies [5b4b574]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [c6764f0]
+- Updated dependencies [8a4a430]
+- Updated dependencies [1b94cd6]
+- Updated dependencies [d5d6507]
+- Updated dependencies [a1b1d2b]
+- Updated dependencies [1603a65]
+- Updated dependencies [f7043d6]
+- Updated dependencies [9a2ace6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [db0d9a4]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [bd68798]
+- Updated dependencies [f7043d6]
+- Updated dependencies [8c6011c]
+- Updated dependencies [823771b]
+- Updated dependencies [f7043d6]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [7951e38]
+- Updated dependencies [f7043d6]
+- Updated dependencies [2011cc6]
+- Updated dependencies [1ba831c]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [e261695]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [2011cc6]
+- Updated dependencies [c0c3bf7]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [064d522]
+- Updated dependencies [d4b5df1]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [e261695]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [e261695]
+- Updated dependencies [e261695]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1ba831c]
+- Updated dependencies [e75f9ad]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [588e312]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [604bcbd]
+- Updated dependencies [026530a]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1067af1]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [346b723]
+- Updated dependencies [346b723]
+- Updated dependencies [a244f7d]
+- Updated dependencies [c412d23]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [2011cc6]
+- Updated dependencies [823771b]
+- Updated dependencies [c0c3bf7]
+- Updated dependencies [2519655]
+- Updated dependencies [7951e38]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [bd68798]
+- Updated dependencies [fef5e98]
+- Updated dependencies [66bca30]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [d5e114c]
+- Updated dependencies [10f3ed0]
+- Updated dependencies [f7043d6]
+- Updated dependencies [346b723]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [05b7cae]
+- Updated dependencies [3e0d31e]
+- Updated dependencies [4f64f95]
+- Updated dependencies [9b0818c]
+- Updated dependencies [1067af1]
+- Updated dependencies [1067af1]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [a87fd43]
+- Updated dependencies [39c579c]
+- Updated dependencies [bd68798]
+- Updated dependencies [0222de2]
+- Updated dependencies [63d2248]
+- Updated dependencies [3a810c6]
+- Updated dependencies [7b138e1]
+- Updated dependencies [1ba831c]
+- Updated dependencies [3912c20]
+- Updated dependencies [b56e605]
+- Updated dependencies [6e1c5ac]
+- Updated dependencies [7557714]
+- Updated dependencies [13cdcc6]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [bd68798]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [83d8f0e]
+- Updated dependencies [d957d12]
+- Updated dependencies [c9b52ac]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [db0d9a4]
+- Updated dependencies [f3b1b13]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [50cf1a5]
+- Updated dependencies [df51b43]
+- Updated dependencies [a244f7d]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1ba831c]
+- Updated dependencies [346b723]
+- Updated dependencies [7ec072d]
+- Updated dependencies [f7043d6]
+- Updated dependencies [a09523f]
+- Updated dependencies [9b0818c]
+- Updated dependencies [1834ede]
+- Updated dependencies [346b723]
+- Updated dependencies [f7043d6]
+- Updated dependencies [e2ba14c]
+- Updated dependencies [05b7cae]
+- Updated dependencies [27a74fb]
+- Updated dependencies [df51b43]
+- Updated dependencies [25dc805]
+- Updated dependencies [441b9a7]
+- Updated dependencies [2011cc6]
+- Updated dependencies [2011cc6]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [1ba831c]
+- Updated dependencies [0bc646b]
+- Updated dependencies [33b85d0]
+- Updated dependencies [346b723]
+- Updated dependencies [a33dedb]
+- Updated dependencies [454c7ce]
+- Updated dependencies [d5d6507]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [823771b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [823771b]
+- Updated dependencies [7bbf153]
+- Updated dependencies [823771b]
+- Updated dependencies [8a4a430]
+  - @aceshooting/lyra-ui@39.0.0
+
 ## 2.5.0
 
 ### Minor Changes

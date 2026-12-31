@@ -63,7 +63,7 @@
       "kind": "property",
       "name": "selected",
       "attribute": "selected",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "selectedKey",
@@ -77,7 +77,7 @@
       "kind": "property",
       "name": "showWeekNumbers",
       "attribute": "show-week-numbers",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withWeekNumbers",
@@ -91,7 +91,7 @@
       "kind": "property",
       "name": "appearance",
       "attribute": "appearance",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "frame",
@@ -104,7 +104,7 @@
       "tag": "lr-data-grid",
       "kind": "property",
       "name": "autoCorrect",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "autocorrect",
@@ -117,7 +117,7 @@
       "tag": "lr-data-grid",
       "kind": "property",
       "name": "searchTerm",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "query",
@@ -131,7 +131,7 @@
       "kind": "property",
       "name": "searchTerm",
       "attribute": "search-term",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "query",
@@ -145,7 +145,7 @@
       "kind": "property",
       "name": "withoutCopyButton",
       "attribute": "without-copy-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutCopy",
@@ -159,7 +159,7 @@
       "kind": "property",
       "name": "search",
       "attribute": "search",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "query",
@@ -173,7 +173,7 @@
       "kind": "property",
       "name": "showTable",
       "attribute": "show-table",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withDataTable",
@@ -187,7 +187,7 @@
       "kind": "property",
       "name": "selectedId",
       "attribute": "selected-id",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "selectedKey",
@@ -201,7 +201,7 @@
       "kind": "property",
       "name": "showThresholds",
       "attribute": "show-thresholds",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withThresholds",
@@ -215,7 +215,7 @@
       "kind": "property",
       "name": "search",
       "attribute": "search",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "query",
@@ -229,7 +229,7 @@
       "kind": "property",
       "name": "showSources",
       "attribute": "show-sources",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutSources",
@@ -243,7 +243,7 @@
       "kind": "property",
       "name": "showTimestamps",
       "attribute": "show-timestamps",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutTimestamps",
@@ -257,7 +257,7 @@
       "kind": "property",
       "name": "appearance",
       "attribute": "appearance",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "fillStyle",
@@ -270,7 +270,7 @@
       "tag": "lr-table",
       "kind": "property",
       "name": "autoCorrect",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "autocorrect",
@@ -284,7 +284,7 @@
       "kind": "property",
       "name": "filterText",
       "attribute": "filter-text",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "query",
@@ -298,7 +298,7 @@
       "kind": "property",
       "name": "groupHeaders",
       "attribute": "group-headers",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutGroupHeaders",
@@ -312,7 +312,7 @@
       "kind": "property",
       "name": "selectedId",
       "attribute": "selected-id",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "selectedKey",
@@ -326,7 +326,7 @@
       "kind": "property",
       "name": "showConnectors",
       "attribute": "show-connectors",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutConnectors",
@@ -340,7 +340,7 @@
       "kind": "property",
       "name": "showTable",
       "attribute": "show-table",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withDataTable",
@@ -354,7 +354,7 @@
       "kind": "property",
       "name": "showValues",
       "attribute": "show-values",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutValues",

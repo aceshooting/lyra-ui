@@ -7,9 +7,9 @@
 - **Family** `components/overlays/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `dismissible` / `dismissible` since `unreleased`; use property `without-dismiss`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
-- **Deprecated property** `modal` / `modal` since `unreleased`; use property `non-modal`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
-- **Deprecated property** `showHandle` / `show-handle` since `unreleased`; use property `without-handle`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `dismissible` / `dismissible` since `39.0.0`; use property `without-dismiss`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `modal` / `modal` since `39.0.0`; use property `non-modal`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showHandle` / `show-handle` since `39.0.0`; use property `without-handle`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 11 parts, 22 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

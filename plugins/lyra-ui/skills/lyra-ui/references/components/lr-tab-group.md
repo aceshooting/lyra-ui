@@ -8,7 +8,7 @@
 - **Family** `components/layout/` [siblings](../index.md)
 - **Status** `stable` since `8.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `noPanels` / `no-panels` since `unreleased`; use property `without-panels`; removal not before `41.0.0` — Hiding an optional chrome section uses the shared without- prefix.
+- **Deprecated property** `noPanels` / `no-panels` since `39.0.0`; use property `without-panels`; removal not before `41.0.0` — Hiding an optional chrome section uses the shared without- prefix.
 - **Optional peers** none
 - **Themeable via** 23 parts, 44 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `nav`: `--lr-tab-group-nav-justify`; `panel`: `--lr-tab-group-panel-hover-outline-color`, `--lr-tab-group-panel-hover-outline-offset`, `--lr-tab-group-panel-hover-outline-style`, `--lr-tab-group-panel-hover-outline-width`; `tab`: `--lr-tab-group-tab-flex`, `--lr-tab-group-tab-justify`, `--lr-tab-group-tab-white-space`; `tablist`: `--lr-tab-group-tablist-wrap`

@@ -1,5 +1,26 @@
 # @aceshooting/lyra-cdn
 
+## 39.0.0
+
+### Major Changes
+
+- 6a5bb83: `start()` of `lyra-ui.loader.js` loads the catalog of the page language and follows later changes of `lang`, as the automatic start does. A page that calls `start()` itself and sets another `lang` now shows translated texts; set `lang="en"` to keep English.
+
+### Minor Changes
+
+- d5d6507: TypeScript now recognizes imports of the published CSS files without extra declarations from a bundler. The stylesheet paths and contents stay the same.
+- 1bf2fa5: - `<lr-xlsx-editor>` loads when it first appears, and `lyra-docs-xlsx.js` exports the XLSX functions of `@aceshooting/lyra-docs`.
+  - New stylesheets, the same files as in `@aceshooting/lyra-ui`: `preferences.css`, `tokens-root.css`, `reservations.css`, `palette.css`, `looks/shadcn.css`, `looks/material.css`, `looks/data.css`, `looks/terminal.css`, `looks/high-contrast.css` and `surfaces/glass.css`.
+  - `start()` and `discover()` also accept a document that is not HTML, such as an XHTML or SVG page.
+  - The `data-lyra-*` options of the loader's script tag also apply in an XHTML or SVG page.
+
+  `start()` and `discover()` work for the document of a same-origin frame in every browser, for core components and companion elements: the loader runs a copy of itself in the frame. Before, the elements stayed empty in Chromium. A frame whose `Content-Security-Policy` or `sandbox` refuses the script is reported with a clear message. A frame that is removed during a scan gives an empty list, and `stop()` in the page leaves a watch that the frame runs itself alone; each of the two watches uses its own options, also for elements that are added later. Frames with XHTML or SVG content work in WebKit too, unless the loader's tag has `integrity`: that call fails with a message. There the loader adds an inline script, so a frame whose policy refuses inline scripts must accept the `nonce` of the loader's tag. A frame of another origin, whose `contentDocument` is `null`, gives an empty list and leaves the page and its watch alone.
+
+### Patch Changes
+
+- 8a4a430: Calling `stop()` now settles a pending `start()` on a same-origin frame with an empty list even while its component or locale chunks are still loading.
+- da27ed7: Locale slices take less space by grouping message keys with common prefixes. Each npm slice still loads independently. The CDN shares identical key lists across locales and inlines small helpers to reduce requests.
+
 ## 38.4.0
 
 No changes in this release.

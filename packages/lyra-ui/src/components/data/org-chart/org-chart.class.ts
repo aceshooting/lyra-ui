@@ -180,7 +180,7 @@ const DEFAULT_VIEWPORT_HEIGHT = 480;
  * @cssprop --lr-icon-button-active-color - Pressed foreground color of the toolbar and search-clear icon buttons.
  * @cssprop [--lr-icon-button-radius=var(--lr-radius)] - Corner radius of the toolbar and search-clear icon buttons.
  * @status experimental
- * @since unreleased
+ * @since 39.0.0
  */
 export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

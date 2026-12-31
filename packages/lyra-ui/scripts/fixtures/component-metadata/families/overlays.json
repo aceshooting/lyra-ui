@@ -42,7 +42,7 @@
       "kind": "property",
       "name": "escapeClears",
       "attribute": "escape-clears",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutEscapeClears",
@@ -56,7 +56,7 @@
       "kind": "property",
       "name": "withoutCloseButton",
       "attribute": "without-close-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutClose",
@@ -70,7 +70,7 @@
       "kind": "property",
       "name": "withoutCloseButton",
       "attribute": "without-close-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutClose",
@@ -84,7 +84,7 @@
       "kind": "property",
       "name": "dismissible",
       "attribute": "dismissible",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutDismiss",
@@ -98,7 +98,7 @@
       "kind": "property",
       "name": "modal",
       "attribute": "modal",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "nonModal",
@@ -112,7 +112,7 @@
       "kind": "property",
       "name": "showHandle",
       "attribute": "show-handle",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutHandle",

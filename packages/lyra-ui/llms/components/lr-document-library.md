@@ -7,7 +7,7 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `stable` since `4.1.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `searchTerm` / `search-term` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
+- **Deprecated property** `searchTerm` / `search-term` since `39.0.0`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
 - **Optional peers** none
 - **Themeable via** 30 parts, 0 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

@@ -64,7 +64,7 @@
       "kind": "property",
       "name": "flags",
       "attribute": "flags",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutFlags",
@@ -78,7 +78,7 @@
       "kind": "property",
       "name": "selectOnFocus",
       "attribute": "select-on-focus",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutSelectOnFocus",
@@ -92,7 +92,7 @@
       "kind": "property",
       "name": "showControls",
       "attribute": "show-controls",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withControls",
@@ -106,7 +106,7 @@
       "kind": "property",
       "name": "allowReorder",
       "attribute": "allow-reorder",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "reorderable",
@@ -119,7 +119,7 @@
       "tag": "lr-key-value-input",
       "kind": "slot",
       "name": "error-text",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "slot",
         "name": "error",
@@ -133,7 +133,7 @@
       "kind": "property",
       "name": "withoutSpinButtons",
       "attribute": "without-spin-buttons",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withNativeSpinButtons",
@@ -147,7 +147,7 @@
       "kind": "property",
       "name": "inputRules",
       "attribute": "input-rules",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutInputRules",
@@ -160,7 +160,7 @@
       "tag": "lr-search-query-input",
       "kind": "slot",
       "name": "error-text",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "slot",
         "name": "error",
@@ -174,7 +174,7 @@
       "kind": "property",
       "name": "allowReorder",
       "attribute": "allow-reorder",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "reorderable",
@@ -188,7 +188,7 @@
       "kind": "property",
       "name": "showCounts",
       "attribute": "show-counts",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutCounts",
@@ -201,7 +201,7 @@
       "tag": "lr-transfer-list",
       "kind": "slot",
       "name": "error-text",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "slot",
         "name": "error",
@@ -214,7 +214,7 @@
       "tag": "lr-tree-select",
       "kind": "slot",
       "name": "error-text",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "slot",
         "name": "error",

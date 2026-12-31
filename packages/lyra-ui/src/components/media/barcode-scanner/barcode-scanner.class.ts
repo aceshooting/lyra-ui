@@ -173,7 +173,7 @@ function uploadImageGlyph(): SVGTemplateResult {
  * @cssprop --lr-icon-button-active-color - Pressed foreground color of the pause, switch-camera, and torch icon buttons.
  * @cssprop [--lr-icon-button-radius=var(--lr-radius)] - Corner radius of the pause, switch-camera, and torch icon buttons.
  * @status experimental
- * @since unreleased
+ * @since 39.0.0
  */
 export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

@@ -1,5 +1,86 @@
 # @aceshooting/lyra-3d
 
+## 3.0.0
+
+### Major Changes
+
+- a1b1d2b: 3D wheel zooming now zooms toward the pointer on the target plane by default instead of the viewport center.
+
+  - `@aceshooting/lyra-3d/core`: added `zoomAt(camera, factor, point, viewport, constrain?)` and `Lyra3dZoomAnchor` (`'pointer' | 'center'`). `createLyra3dViewport` now defaults opt-in wheel zoom to `zoomAnchor: 'pointer'`, compensating for CSS transforms on ancestors and respecting built-in and `constrain` distance limits without sideways drift. Pass `zoomAnchor: 'center'` in `Lyra3dViewportOptions` to restore center-anchored wheel zoom.
+  - `@aceshooting/lyra-3d/graph-gl2`: `createGraphGl2Engine` / `createEngine` now defaults opt-in wheel zoom to `zoomAnchor: 'pointer'`. Pass `zoomAnchor: 'center'` in `GraphGl2EngineOptions` to restore center-anchored wheel zoom.
+  - `@aceshooting/lyra-ui` (`lr-graph`): focused wheel zoom in 3D views now zooms toward the pointer identically in both the built-in Canvas and WebGL renderers while respecting `minZoom`/`maxZoom` limits without sideways drift. Keyboard `+`/`-`, toolbar zoom buttons, programmatic camera methods, and wheel focus-ownership rules remain unchanged.
+- b90aea5: - **Breaking:** `@aceshooting/lyra-3d/graph-gl2` exports only `createEngine()`, `createGraphGl2Engine()` and the `GraphGl2*` types. The shader, buffer, camera and label helpers behind them were never meant to be called directly. Before: importing such a helper. After: `createGraphGl2Engine()`.
+- 3c7c593: Moved `three` (`>=0.188.0 <1`) from `dependencies` to an optional peer dependency (`peerDependencies` and `peerDependenciesMeta.three.optional: true`).
+
+  - Applications using only the zero-Three entries (`@aceshooting/lyra-3d/graph-gl2`, `@aceshooting/lyra-3d/graph-layout`, `@aceshooting/lyra-3d/xr`) no longer install `three`.
+  - Applications opting into Three.js-backed entries (`@aceshooting/lyra-3d/core`, `@aceshooting/lyra-3d/graph`, `@aceshooting/lyra-3d/points`, `@aceshooting/lyra-3d/panorama`, `@aceshooting/lyra-3d/model`, `@aceshooting/lyra-3d/map`) must install `three` (`>=0.188.0 <1`) alongside `@aceshooting/lyra-3d`.
+  - If you use `<lr-graph>` or `<lr-knowledge-graph-explorer>` with this package but without `three`, mark `three` as external in your bundler, for example `external: ['three']` in esbuild. Custom node meshes and glow then fall back to the built-in drawing.
+
+  Also changed in `@aceshooting/lyra-3d/graph-gl2`:
+
+  - **Breaking:** the wheel no longer zooms the graph by default. Pass `wheelZoom` to `createEngine()` or `createGraphGl2Engine()` (the new type `GraphGl2EngineOptions`); it receives the wheel event and returns true to zoom and keep the page from scrolling.
+  - **Breaking:** `GraphGl2Data` has no `pinned` field, and of the layout options only `seed`. Pin nodes with `setPins()`.
+  - **Breaking:** `GraphGl2Data` and `GraphGl2Appearance` have no `edgeLabels`, `withEdgeLabels`, `edgeLabelMinZoom`, `particlesPerEdge` and `particleSpeed` fields. This engine never drew edge labels or particles, so delete them; `@aceshooting/lyra-3d/graph` has the engine that does.
+  - **Breaking:** `labels` needs one string per node, `''` for a node without a label. A list of another length, or more than 4,194,304 UTF-16 code units in total, throws a `RangeError`, and only the first 256 code units of a label are shown.
+  - **Breaking:** `spatialAppearance` has the new type `GraphGl2SpatialAppearance` without `nodeMeshes`, and a list with a mesh in it throws. This engine never drew custom meshes: remove the field, or use `@aceshooting/lyra-3d/graph`.
+  - Curved edges have the bow that `edgeCurvatures` describes, the same as in `/graph`. It was four times too flat and could point another way. `fit()` keeps curves in view.
+  - Self-loops are drawn and can be hit.
+  - The edge named by `state.focus` has the focus color and is two pixels wider.
+  - Selected and hovered edges are two pixels wider than their own width, as in `/graph`, also in graphs with thousands of edges. A selected edge was at least 3 pixels wide and a hovered one no wider than before.
+  - Dangling stubs have the shape they have in `/graph`: twice as long, toward the other vertical side, with dashes of 4 and gaps of 4.
+  - `edgeDashes` draws whole patterns, fractions and lengths above 255, not only the first two lengths.
+  - Translucent nodes and edges have their own opacity. Before, the page showed through an opaque background.
+  - `setCamera()`, `fit()` and `focus()` are no longer reported to the host when they follow a drag or a wheel turn within one frame.
+  - The item under a pointer that comes to rest is always reported, also while earlier lookups are still running.
+  - Repeated `webglcontextrestored` events no longer leak GPU objects.
+  - White nodes and edges are white. White, and other colors with full green and blue and at least half red, was drawn black or dark.
+  - An edge that passes behind the camera is drawn up to the camera, also when its other end is very far behind it. Before, it vanished or flipped.
+  - Hits follow a new `pointSize` or `lineWidth` from `setStyle()` at once.
+  - A pointer at rest is looked up again after new data, pins, size or style, so the reported hover is the item now under it.
+  - Arrows, dashes and line widths no longer depend on perspective or on other, curved edges, and arrows of curved edges end at their node.
+
+  Changed in all engines that orbit:
+
+  - Dragging the view or a node up and down follows the pointer when the camera is tilted. It stood still at 45 degrees and ran backwards beyond.
+  - A resize never asks for a larger canvas than the documented limits, not even for a moment.
+
+  Changed in `@aceshooting/lyra-3d/panorama`:
+
+  - **Breaking:** a camera must be a plain object. A field that is a getter or is inherited, as in many camera classes, counts as its default (yaw 0, pitch 0, field of view 75); pass `{ yaw: view.yaw, pitch: view.pitch, fieldOfView: view.fieldOfView }`.
+
+  Changed in `@aceshooting/lyra-3d/model`:
+
+  - PLY files whose coordinates, normals or texture coordinates mix number types keep their values. Before, every field was stored in the type of the first one, so a `uchar` x cut a `float` y.
+
+  Changed in `@aceshooting/lyra-3d/points`:
+
+  - A prepared XR presentation whose canvas moved to another document or window ends with `aborted` and no longer requests a session from the former window.
+
+### Patch Changes
+
+- 31dbe96: - Graphs and other 3D views: a click or tap right after a resize, a data change or while the glow effect loads acts on the item you see at that place, and does nothing if the picture is no longer current. In the `graph-gl2` engine this also holds for `pick()`.
+  - `lr-graph`: when the data changes while the graph is out of view or in a background tab, the former graph is released from memory at once. The new graph is drawn when it is visible again.
+  - `lr-graph`: an SVG graph that you move in the page while its code still loads is drawn. Before, it could stay a placeholder.
+- 454c7ce: Moving one node in a fully pinned graph updates that node and its adjacent edges. Changing only the background of a point scene keeps existing point colors and sizes.
+- 705432a: In happy-dom, `FormErrorSummaryController` can connect to a form and read its labels. The DOCX editor keeps its mount when siblings change. You can import `@aceshooting/lyra-docs/docx` and `@aceshooting/lyra-3d/graph-layout` when `AbortSignal` inherits its `aborted` getter.
+- 8a4a430: Releasing a pointer more than five pixels from its starting point no longer selects an item in a 3D view when the browser skips the last move event.
+- 8d60961: - A 360 degree video keeps playing in the panorama when its size changes, as adaptive streams do at every quality step. It stopped with an error.
+  - When data changes under a pointer that does not move, the 3D views report the item under it again. The highlight and tooltip stayed away until the pointer left the item. The point cloud and the three.js graph also look again after a new size.
+  - `Lyra3dViewport.invalidate(true)` asks for this lookup in views of your own.
+- 2011cc6: A click acts on what the canvas shows. New data reaches the canvas a frame later, or once it scrolls into view, and until then a click used to select an item that was not visible yet.
+
+  - `lr-graph` in canvas and 3D views, and the graph, points, model and panorama engines of `lyra-3d`: a click, double click or new node drag counts for the item that is shown at that place, if the new data still has it there. Clicks also arrive when the data changes on every frame, or between press and release. A graph out of view lets go of data that was replaced. Nothing can be clicked in the `lyra-3d` engines before their first picture.
+  - `lr-heatmap`: pointer hover, clicks and drag selection are ignored while the picture shows the cells from before a change, for example of the data, `max-cells` or `matrixSource`. A `fit-to-width` calendar finds the right date in the frame after its width changes.
+- f3b1b13: The WebGL2 graph engine draws edge curvatures of 0.0001 and less as curves, like the other graph engine. They were straight, which showed on very long edges.
+- 7951e38: Work that finishes late no longer acts on something that has ended or changed:
+
+  - `lr-push-to-talk` sends no more audio after a recording was cancelled or the control was disabled or removed. A normal stop still delivers the last part.
+  - `lr-qr-code` and `lr-image-viewer` report no failure for a value or source that was replaced meanwhile.
+  - `lr-alert`: `show()` and `hide()` called before the first render give way to a later call, and their promises also settle when the alert is removed.
+  - `lr-selection-toolbar` reports no copy after it closed, and a late failure no longer marks a newer selection. `lr-json-viewer` and `lr-log-viewer` report no copy after copying was switched off or the copied content is gone. In a live log, a copied line that is still in a new `entries` array is confirmed on its new row.
+  - `lr-live-chat` starts no tool, opens no stored conversation and downloads no picture for a conversation that was closed or replaced.
+  - The WebGL2 graph cancels its frames in the window it is shown in.
+
 ## 2.1.0
 
 ### Minor Changes

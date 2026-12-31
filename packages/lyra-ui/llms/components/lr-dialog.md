@@ -7,7 +7,7 @@
 - **Family** `components/overlays/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `withoutCloseButton` / `without-close-button` since `unreleased`; use property `without-close`; removal not before `41.0.0` — Components with a close action share the name without-close.
+- **Deprecated property** `withoutCloseButton` / `without-close-button` since `39.0.0`; use property `without-close`; removal not before `41.0.0` — Components with a close action share the name without-close.
 - **Optional peers** none
 - **Themeable via** 16 parts, 53 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `body`: `--lr-dialog-height`; `footer`: `--lr-dialog-height`; `header`: `--lr-dialog-height`

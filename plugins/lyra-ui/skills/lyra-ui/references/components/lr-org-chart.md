@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-org-chart.js';` (stable alias, registers tag)
 - **Class** `LyraOrgChart`, unregistered from `@aceshooting/lyra-ui/components/data/org-chart/org-chart.class.js`
 - **Family** `components/data/` [siblings](../index.md)
-- **Status** `experimental` since `unreleased` — [maturity and deprecation policy](../shared/imports-and-registration.md)
+- **Status** `experimental` since `39.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

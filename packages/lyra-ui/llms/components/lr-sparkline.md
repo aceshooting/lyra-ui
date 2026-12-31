@@ -7,7 +7,7 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `appearance` / `appearance` since `unreleased`; use property `fill-style`; removal not before `41.0.0` — appearance is reserved for the shared surface vocabulary; sparkline area treatment uses fill-style.
+- **Deprecated property** `appearance` / `appearance` since `39.0.0`; use property `fill-style`; removal not before `41.0.0` — appearance is reserved for the shared surface vocabulary; sparkline area treatment uses fill-style.
 - **Optional peers** none
 - **Themeable via** 5 parts, 6 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

@@ -7,7 +7,7 @@
 - **Family** `components/layout/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `withoutCloseButton` / `without-close-button` since `unreleased`; use property `without-close`; removal not before `41.0.0` — Components with a close action share the name without-close.
+- **Deprecated property** `withoutCloseButton` / `without-close-button` since `39.0.0`; use property `without-close`; removal not before `41.0.0` — Components with a close action share the name without-close.
 - **Optional peers** none
 - **Themeable via** 14 parts, 63 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `backdrop`: `--lr-app-rail-panel-inset-block-start`; `base`: `--lr-app-rail-bg`, `--lr-app-rail-shadow`; `footer`: `--lr-app-rail-footer-max-block-size`, `--lr-app-rail-footer-overflow`, `--lr-app-rail-footer-padding`; `header`: `--lr-app-rail-header-min-block-size`, `--lr-app-rail-header-padding`; `nav`: `--lr-app-rail-nav-gap`, `--lr-app-rail-nav-padding`; `panel`: `--lr-app-rail-panel-bg`, `--lr-app-rail-panel-inset-block-start`, `--lr-app-rail-panel-overflow-block`, `--lr-app-rail-panel-overflow-inline`, `--lr-app-rail-panel-radius`, `--lr-app-rail-panel-radius-end-end`, `--lr-app-rail-panel-radius-end-start`, `--lr-app-rail-panel-radius-start-end`, `--lr-app-rail-panel-radius-start-start`, `--lr-app-rail-panel-shadow`; `resizer`: `--lr-app-rail-resizer-z-index`; `toggle`: `--lr-app-rail-collapse-toggle-active-bg`

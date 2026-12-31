@@ -1,9 +1,0 @@
----
-"@aceshooting/lyra-live": minor
----
-
-Add DeepSeek and Kimi (Moonshot AI) provider presets, Chat Completions `reasoning_content` streaming and multi-turn replay, and context-cache usage extraction in both TypeScript and Rust:
-
-- **DeepSeek and Kimi presets (`deepseek`, `kimi`):** `providerPresets.deepseek` / `OpenAiPreset::DeepSeek` (`https://api.deepseek.com`, `max_tokens`, `stream_options.include_usage`, `reasoning_effort`) and `providerPresets.kimi` / `OpenAiPreset::Kimi` (`https://api.moonshot.ai/v1`, `max_completion_tokens`, `stream_options.include_usage`, `reasoning_effort`; override `baseUrl` to `https://api.moonshot.cn/v1` for the mainland China endpoint). Both are server/proxy presets excluded from browser-mode defaults because neither API sends browser CORS headers, and both are wired into `lyra-live-server` (`LYRA_LIVE_DEEPSEEK_API_KEY`, `LYRA_LIVE_KIMI_API_KEY`) and the server starter template.
-- **Chat Completions `reasoning_content` streaming and replay:** `delta.reasoning_content` streams as `reasoning-delta` only when `reasoning` display is enabled, accumulates within the thinking character and block ceilings as a `reasoning-content` provider block, and replays onto assistant messages as `reasoning_content` for the same provider through a strict allowlist (required by DeepSeek and Kimi thinking models on multi-turn tool calls, while dropping smuggled fields and cross-provider blocks).
-- **Context-cache token extraction:** Chat Completions usage parsing reads DeepSeek's `prompt_cache_hit_tokens` (and legacy top-level `cached_tokens`) as fallbacks for `cacheRead` when `prompt_tokens_details.cached_tokens` is absent, and extracts Kimi's `prompt_tokens_details.cache_write_tokens` into `cacheWrite`, subtracting both cache reads and cache writes from uncached `input`.

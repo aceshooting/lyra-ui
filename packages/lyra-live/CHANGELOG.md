@@ -1,5 +1,732 @@
 # Changelog
 
+## 0.4.0
+
+### Minor Changes
+
+- 1627a82: - A delayed DOCX paste respects edits and selection changes made while it waits for the editor.
+  - Tool approval callbacks and event listeners receive separate copies of the arguments so their edits cannot change what runs.
+- 0fc996a: - `lr-live-chat` shows what happens before the first words of a reply. A headline names the running tool or says that the model thinks, with the seconds since the question. Below it the tool steps appear with their result and time, a failed one in words too, in a window of four lines that scrolls. When the reply begins, the block folds into the closed list of tools.
+  - New settings: `activity` (`steps`, `line`, `dots` for the earlier look, `none`), `activity-rows`, `activity-reasoning-lines`, `activity-after` (`collapse`, `open`, `hide`) and `without-activity-time`. `toolLabel` may return `null` to keep a tool out of the transcript.
+  - New setting `reasoning` (`off` by default, `titles`, `summary`): in browser mode the element asks the provider for the model's reasoning. A server and a `transport` you pass keep their own option.
+  - `@aceshooting/lyra-ui/utilities/follow-tail.js` exports `FollowTailController`, which keeps a scroller at its newest entry until the reader scrolls up.
+- 0fc996a: - `lr-live-chat` keeps the composer at the bottom on narrow screens. Below 45rem the conversation or the dashboard fills the area above it, and an empty dashboard takes no room. A switch in the top bar changes between the two and marks a dashboard the reader has not seen; the answer that drew it has a card that opens it.
+  - New setting `narrow-layout`: `switch` (default) or `stacked`, the earlier layout with the dashboard below the composer.
+  - On phones the composer stays above the safe area and the on-screen keyboard, scrolling does not move the page behind the chat, and the chat no longer moves the focus into the composer by itself.
+- 5476fc2: The OpenAI preset now uses the Responses API on `api.openai.com` in TypeScript and Rust.
+  Current reasoning models can call dashboard tools and continue from existing conversations.
+  Custom hosts keep Chat Completions by default. Choose either protocol with `openai.api` or
+  `LYRA_LIVE_OPENAI_API` on the Rust server.
+
+  The testing entry adds `openAiResponsesTextStream` and `openAiResponsesToolStream` for the
+  new default. The existing `openAiTextStream` and `openAiToolStream` still produce Chat Completions fixtures.
+- d22f843: The Node server skips unusable providers when choosing a default and uses the provider id for an empty label. Both servers list each effort once, in the configured order. The starter history store keeps browser and hosted turns in separate conversations. A conversation that already holds both stays readable but takes no further turn. When you go on with a conversation from the other mode, `<lr-live-chat>` starts a new one with the earlier turns as context unless the server keeps the conversations itself, so your turns are saved.
+- 0fc996a: A live chat can receive the model's reasoning while it works. The new option `reasoning` of `createLiveChatHandler()`, `browserTransport()` and `runAgentTurn()` is `'off'` by default. `'titles'` streams short titles while a Claude model thinks, `'summary'` streams the summary of a Claude or native Gemini model, and OpenAI Responses models stream their reasoning summary for either setting; other providers ignore the setting. The text arrives as a new `reasoning` event of the `lyra-live/1` protocol, which older pages skip. The Rust server has the same setting as `LYRA_LIVE_REASONING`, for Claude and OpenAI Responses models. In your own Rust code, a `ModelRequest` literal now needs the field `reasoning`, for example `reasoning: Reasoning::Off`, and a `match` over `StreamEvent` needs an arm for `ReasoningDelta`.
+- d5d6507: `lyra-live init --mode scripted` scaffolds a runnable choice-tree app with no model, API key or backend (with the full sales-and-costs dashboard example built with `board`, `metric-row`, `stat`, `panel`, `chart` and `table`), and `--smoke` adds an offline Playwright smoke test for it. The README adds the short scripted quickstart alongside a link to the full starter example.
+- b90aea5: Safe defaults for stored conversations, and clearer names.
+
+  - **Breaking:** `createLiveChatHandler()` with `store` or `transcripts` now requires `identify` or `sharedHistory: true` at startup. Keep your existing `providers`, `catalog` and `authorize` in `options`. Replace `createLiveChatHandler({ ...options, store })` with `createLiveChatHandler({ ...options, store, identify })` for separate histories or `createLiveChatHandler({ ...options, store, sharedHistory: true })` for one shared history.
+  - **Breaking:** `historyAppend` defaults to `'authorized'`. The old `createLiveChatHandler({ ...options, store, rateLimit })` let callers append without `authorize`. To keep that behavior, use `createLiveChatHandler({ ...options, store, identify, rateLimit, historyAppend: 'public' })`.
+  - **Breaking (Rust server):** `LiveServerBuilder::build()` refuses stored conversations unless the host's `identifies_callers()` is true or `shared_history(true)` is set, and the binary refuses `LYRA_LIVE_HISTORY` and `LYRA_LIVE_STATEFUL` without `LYRA_LIVE_SHARED_HISTORY=1`. Before: `LYRA_LIVE_HISTORY=memory`. After: `LYRA_LIVE_HISTORY=memory LYRA_LIVE_SHARED_HISTORY=1`.
+  - **Breaking:** `<lr-live-chat>` names its display options like the other elements. Before: `hide-history`/`hideHistory`, `hide-usage`/`hideUsage`, `show-metrics`/`showMetrics`. After: `without-history`/`withoutHistory`, `without-usage`/`withoutUsage`, `with-metrics`/`withMetrics`.
+  - **Breaking:** `lr-live-save` and the downloaded file now carry the complete view, including bindings, actions and components the canvas isolated. Previously `store(event.detail.view)` saved the displayed view when available and the complete view otherwise. Use `element.liveView?.exportDisplayedView()` for the displayed view. A file with an isolated component opens with `recovery="isolate"` and is refused by `validateDashboardDefinition()`.
+- 1bf2fa5: Tools that need approval, provider addresses and the Rust server are stricter by default.
+
+  - **Breaking:** `POST /tools` now checks `requiresApproval`. It waits for `approveTool` to decide or for the caller to disconnect. Missing or denied approval returns HTTP 403 (`forbidden`). To allow these calls, including `runTool()` with a server, pass `approveTool` to `createLiveChatHandler()`.
+  - **Breaking:** a connector `baseUrl` with credentials, a query or a fragment throws a `TypeError`. Migration: pass the key as `apiKey` and keep only the origin and path in `baseUrl`.
+  - **Breaking:** provider requests refuse redirects and send no cookies. Migration: set `baseUrl` to the final address.
+  - **Breaking (Rust server):** `AnthropicConnector::base_url()` returns a `Result`. Migration: add `?` after the call.
+  - **Breaking (Rust server):** with a password set, `POST /history` needs a signed-in session. Migration: sign in first, or set `LYRA_LIVE_PUBLIC_HISTORY_APPEND=1`.
+  - **Breaking (Rust server):** `POST /logout` answers 403 without a JSON content type or the header `x-lyra-live: 1`. Migration: send one of them.
+  - **Breaking (Rust server):** `LYRA_LIVE_ALLOWED_ORIGINS` also applies to sign-in and sign-out, and wins over `LYRA_LIVE_LOGIN_ORIGIN`. Migration: add the sign-in page's origin to `LYRA_LIVE_ALLOWED_ORIGINS`.
+  - The Rust file store refuses a turn that would make a conversation's file larger than 32 MiB, and keeps the earlier turns readable.
+  - An owner can delete a conversation whose file an earlier Rust server let grow past 32 MiB. A `ConversationStore` of your own may implement the new `contains()`; by default it reads the conversation.
+  - **Breaking (Rust server):** `TranscriptStore` has a new required method `exists()`. Migration: a store of your own answers whether the conversation is stored under any owner.
+  - `POST /chat` never sends a line over 512 KiB, which clients skip: long text is split, a tool step with a very large input goes without it, and a call that needs browser approval is denied if the request does not fit.
+  - Token counts from Anthropic stay when a later event repeats them as `null`; before, the input count became 0 and the cache counts were lost (also in the Rust server).
+  - Reading a chat stream that arrives in small pieces no longer slows down with the length of a line.
+  - An event of a provider stream without data is skipped instead of ending the turn (also in the Rust server).
+  - `listModels()` of the Gemini connector reports an invalid key as `provider-auth`.
+  - An approval request without `turnId` is answered for the turn that `start` named.
+  - **Breaking (Rust server):** `OpenAiCompatibleConnector::new()` and `OpenAiPreset::connector()` refuse a base URL with credentials, a query or a fragment. Migration: pass the key as the API key and keep only the origin and path in the base URL.
+  - A new conversation of the Rust server gets another id when its first save fails, so a late save cannot replace the finished conversation.
+  - The JSON file store of the server starter writes files that only its own user can read.
+  - `<lr-live-chat>` saves the repairs the canvas makes to a replayed or `legacy` dashboard.
+  - `<lr-live-chat>`: a refreshed history list keeps the focus on its conversation. After a delete, focus goes to the conversation that takes its place.
+  - `<lr-live-chat>`: when a tool result has more than 200 rows or 32 columns, a note under the table says how much is shown, a cut cell ends in "…", and the CSV and JSON exports hold the complete result (up to 5 million cells). A turn with more than 32 tool steps shows how many earlier ones are not listed.
+  - No `pattern` in the schema of an MCP tool can freeze `mcpTools()`: it is checked in linear time, or left to the MCP server when it has nested repetition.
+  - A tool that needs approval runs with exactly the arguments the person approved, defaults included. Before, the input was read and checked again afterwards, so a change made while the question was open took effect.
+  - For local tools, the `input` of `lr-live-tool` after `runTool()` is the validated value the tool received.
+  - `<lr-live-chat>`: `requestContext = false` sends no context. Before, `runTool()` with a server and every turn failed with `context-too-large`.
+  - `<lr-live-chat>`: `runTool()` keeps its documented result when an `lr-live-error` listener calls `reset()`; before, the promise was rejected.
+  - The scripted quickstart of the README works as written: a choice tree needs at least three steps and at least two choices per continuing step.
+  - `<lr-live-chat>`: a control that cannot be loaded is reported with `lr-live-error` (`failed`) and a message, until it loads.
+  - Token counts from OpenAI-compatible and Anthropic providers count as soon as they arrive, so a reply that is stopped or breaks off still reports them (also in the Rust server).
+  - `done.turnsLeft` of a server that keeps no transcripts is 0 when the returned history no longer fits in a request of `maxBodyBytes`, so the reader learns that the next question needs a new conversation (also in the Rust server).
+  - `serverTransport()` reads the stream on while it checks a dashboard: a slow check no longer holds back the reply, and a dashboard whose verdict the server refused or no longer waits for is not shown.
+  - Parallel calls of one tool keep their own `result` when `validate` rewrites their input.
+  - `<lr-live-chat>`: another `history` store replaces the list at once, and late answers of the earlier store are ignored.
+  - `<lr-live-chat>`: choosing an empty scripted step empties the canvas and focuses the first choice. A prompt picks the scripted choice with that label before one with that id.
+  - A public `POST /history` for a hosted conversation whose first turn is not stored yet answers 409 `conflict`.
+  - `protocolStreamErrors()` reports a tool that ends with `done` after its call was denied.
+  - The Rust file store deletes the oldest conversation only after the new one is written, so a refused one costs no stored conversation.
+  - Dashboards that the browser validates get their own revision each when a model renders several in one reply: the server sends the next one after the verdict on the one before.
+  - `protocol/approval-decision.schema.json` describes the body of `POST /approval-decision`; `PROTOCOL_SCHEMA_KINDS` lists it.
+  - `GET /config` marks a provider with more than the 200 models it lists with `modelsTruncated: true` (`LiveProviderConfig.modelsTruncated`), on both servers.
+  - A stored turn that lost a part of its prompt, reply, dashboards, tool calls or their input carries `truncated: true` (`HistoryRecord.truncated`), on both servers. Older records stay valid. A Rust host that builds a `HistoryRecord` sets the new field `truncated`.
+  - `<lr-live-chat>`: a history entry still on screen while the host changes `history` no longer opens or deletes the conversation with the same id in the new store, and a deletion that waits for its confirmation ends with the store it belongs to.
+  - `<lr-live-chat>` in scripted mode: a pressed choice reaches the transport as `LiveSendRequest.choiceId`, and typed text prefers the label with the same case, so `MW` and `mW` stay apart.
+  - `<lr-live-chat>`: a scripted step without a view takes the data table, its export and the metrics of the step before away, and its first choice gets the focus, also after a press on the second one. A reader who moved the focus elsewhere keeps it there, also at a last step without choices. Back to such a step takes the metrics away and returns the focus to the undone choice.
+  - `turnsLeft` counts the members the caller really sends (such as `locale`), on both servers, so a turn it promises is not refused with 413.
+  - Shortened texts (stored prompts and replies, labels, summaries, table cells, file names) never end in half a character.
+  - A server answers a model it is configured with but leaves out of a `/config` list with `modelsTruncated: true`; the protocol now says so.
+  - The Rust file store and the starter's JSON store keep their limit when stored conversations cannot be listed or removed: the new conversation is refused and not kept, and that costs no stored one. A further turn of a stored conversation needs no room. Dropped conversations that a crash leaves behind are deleted at the next start.
+  - `<lr-live-chat>`: the question whether to delete a conversation no longer stays open when the element leaves the page or gets another history while that dialog loads.
+  - `<lr-live-chat with-metrics>`: a dashboard that is ready while the canvas is emptied, or while another dashboard replaces it, no longer shows its render time or announces itself.
+  - `GET /history/:id/export` answers 404 for an unknown conversation also without `identify`, as `GET /history/:id` does. Before, it answered 200 with an empty list.
+  - The protocol and the Rust server allow 200 providers instead of 32. `GET /config` of the TypeScript server lists at most 200 and keeps the default one.
+  - `GET /config` leaves out a provider or model whose id is empty or longer than 200 characters. Before, it was offered, and every chat request that named it was refused.
+- e16442a: `lr-live-chat` renders `<lr-chat-message without-announcements>` in place of the deprecated `announce-status="false"` attribute and updates its peer dependencies to `@aceshooting/lyra-ui@^39.0.0` and `@aceshooting/lyra-gen@^3.0.0`.
+- 722acdc: Add DeepSeek and Kimi (Moonshot AI) provider presets, Chat Completions `reasoning_content` streaming and multi-turn replay, and context-cache usage extraction in both TypeScript and Rust:
+
+  - **DeepSeek and Kimi presets (`deepseek`, `kimi`):** `providerPresets.deepseek` / `OpenAiPreset::DeepSeek` (`https://api.deepseek.com`, `max_tokens`, `stream_options.include_usage`, `reasoning_effort`) and `providerPresets.kimi` / `OpenAiPreset::Kimi` (`https://api.moonshot.ai/v1`, `max_completion_tokens`, `stream_options.include_usage`, `reasoning_effort`; override `baseUrl` to `https://api.moonshot.cn/v1` for the mainland China endpoint). Both are server/proxy presets excluded from browser-mode defaults because neither API sends browser CORS headers, and both are wired into `lyra-live-server` (`LYRA_LIVE_DEEPSEEK_API_KEY`, `LYRA_LIVE_KIMI_API_KEY`) and the server starter template.
+  - **Chat Completions `reasoning_content` streaming and replay:** `delta.reasoning_content` streams as `reasoning-delta` only when `reasoning` display is enabled, accumulates within the thinking character and block ceilings as a `reasoning-content` provider block, and replays onto assistant messages as `reasoning_content` for the same provider through a strict allowlist (required by DeepSeek and Kimi thinking models on multi-turn tool calls, while dropping smuggled fields and cross-provider blocks).
+  - **Context-cache token extraction:** Chat Completions usage parsing reads DeepSeek's `prompt_cache_hit_tokens` (and legacy top-level `cached_tokens`) as fallbacks for `cacheRead` when `prompt_tokens_details.cached_tokens` is absent, and extracts Kimi's `prompt_tokens_details.cache_write_tokens` into `cacheWrite`, subtracting both cache reads and cache writes from uncached `input`.
+- f7043d6: Overlapping turns lose nothing, and several provider and open-data answers are read correctly. The Node and the Rust server behave alike.
+
+  - **Breaking:** a server with `transcripts` runs one turn of a conversation at a time. Before, two turns sent at once both answered and the later one erased the other from the stored conversation. Now the second one, and a `DELETE` of the conversation, waits up to 2 seconds and then answers 429 `rate-limited` with `retry-after: 2`. Send it again when the running turn has ended. `<lr-live-chat>` shows its "wait a moment" message.
+  - **Breaking:** the weather tools answer `No place found` when no place fits the country or region asked for. Before, "London, Canada" could give the weather of London in the United Kingdom.
+  - The weather tools report an unknown condition as `null`. A null weather code was reported as clear.
+  - An Anthropic reply that ends inside a tool call, or that announces a tool and sends none, ends with `provider-stream` instead of an empty answer.
+  - Anthropic usage keeps the one-hour cache and server tool counts when a later update repeats only some of them.
+  - The open-data tools try again once when a transfer breaks off, and no longer call that a timeout.
+  - Rust server: reading a conversation from `MemoryStore` no longer moves it to the top of the history list, and a number in a tool's `enum` matches however it is written (`1` and `1.0`).
+- e02d188: Approvals show what a tool really gets, and several limits and failures are handled.
+
+  - **Breaking:** `requiresApproval` and `approveTool` now receive the validated `JsonValue`, as the `approval-request` event already did. Previously, those callbacks received `{}` for a string, a list or `null`. Check the shape before reading a field. For example, with your own `isRecord` check, replace `requiresApproval: args => args['amount'] > 100` with `requiresApproval: args => !isRecord(args) || !(Number(args['amount']) <= 100)`. The page shows the actual value too.
+  - **Breaking:** the `code` of an `error` event is typed `LiveErrorCode | (string & {})`, because a backend can send its own codes. Before: `LIVE_ERROR_KEYS[event.code]`. After: `Object.hasOwn(LIVE_ERROR_KEYS, event.code) ? LIVE_ERROR_KEYS[event.code as LiveErrorCode] : 'liveErrorFailed'`.
+  - **Breaking:** `parseSse()` accepts at most 16 MiB per event, also when `maxEventBytes` is larger, and counts comments, blank lines and events without data between two events against the same limit. Send a larger payload as several events.
+  - **Breaking:** every request of `httpConversationStore()` is aborted after 30 seconds, `read` and `export` included. For long conversations over slow connections use `httpConversationStore(url, { timeoutMs: 120_000 })`.
+  - `lr-live-chat`: opening a conversation that was deleted meanwhile keeps the one on screen, reports `failed` and reads the list again. `httpConversationStore().read()` resolves with `[]` for a conversation the server does not know.
+  - `/config` always fits the 1 MiB that the page reads, in the Node and the Rust server: long model lists are shortened further, then the providers, and the defaults stay. A page with very many long model names could not start before.
+  - `serverTransport()` skips a `done` line without a stop reason, a usage source or valid token counts, so the turn ends with `network` instead of counting as a success.
+  - `POST /tools` checks the input once. A `validate` that throws is reported to `onToolError` and answered as a failed tool.
+  - `runAgentTurn()` sends exactly one last event and returns its result when `onEvent` throws or rejects.
+  - OpenAI-compatible streams that name a tool call first by index and then by id, or the reverse, give one call, in the Rust server too. The turn failed before.
+  - A request that cannot be built, for example because `extraBody` throws, fails with a `LiveProviderError`.
+  - MCP tools accept an object that equals a `const` or `enum` value with its fields in another order.
+  - Exported tool results have a column for every field, also one that only a later record has. A result over 5 million cells is not exported, and the chat says that it failed.
+  - A rate-limit slot is released when the caller leaves in the moment it is granted.
+  - `protocolStreamErrors()` reports a `dashboard` outside every tool call.
+  - `lyra-live check-server --model` accepts a model that a shortened list leaves out.
+  - `lyra-live init`: the Vite proxy and `npm run check` follow `LYRA_LIVE_PORT` and `LYRA_LIVE_HOST` in `.env`, exported conversations are written without indentation so that they fit the export limit, and paths of local packages may hold any character.
+- 05b7cae: - **Breaking (Rust server):** HTTPS requests to providers now trust the certificate authorities of the operating system instead of a built-in list. Migration: install the CA certificates in minimal container images (`ca-certificates` on Debian and Alpine). Without them the server starts with a warning, models over plain `http` work, and every HTTPS request fails with the provider error `network`. The crate needs Rust 1.89 and a C compiler to build.
+- be8118f: `lyra-live` now passes validated request `context`, canonical `locale`, a `direct` flag, and trusted server-side request extensions to host tools on both `POST {base}/chat` and `POST {base}/tools`, and lets `authorize` return `403 forbidden` alongside `401 unauthorized`:
+
+  - **Protocol & `<lr-live-chat>`:** `POST {base}/tools` accepts an optional BCP 47 `locale` (`protocol/tool-request.schema.json`), validates both `locale` and `context` (nesting depth ≤ 64 and `maxContextBytes`) with the same rules as `POST {base}/chat`, and `<lr-live-chat>.runTool()` forwards the element's effective locale when valid.
+  - **TypeScript (`@aceshooting/lyra-live`, `@aceshooting/lyra-live/server.js`):**
+    - `LiveToolContext` exposes validated `requestContext` (deep-cloned per tool invocation), canonical `locale`, opaque `extensions`, and `direct` (`true` on direct tool calls, `false` during chat turns). `AgentTurnOptions` accepts `requestContext` and `extensions`.
+    - `LiveRequestExtensions`, `createRequestExtensions()`, `isRequestExtensions()`, and `liveRequestExtensions(request)` provide an immutable, non-JSON-serializable extension bag (`toJSON()` returns `undefined`; `toString()` / `util.inspect()` stay opaque).
+    - `createLiveChatHandler()` accepts optional middleware `{ extensions: createRequestExtensions(...) }` (ignoring any other runtime 2nd argument from Deno, Bun, Workers or routers), `toNodeListener(handler, { extensions })` adapts Node middleware extensions, and `authorize` accepts `boolean | { ok: true; extensions? } | { ok: false; status?: 401 | 403 }` (failing closed as 401 on any unexpected value).
+  - **Rust server crate (`packages/lyra-live/server-rust/`):**
+    - **Breaking for crate callers:** `Host::authorize(&self, request: &RequestInfo) -> AuthVerdict` now returns `AuthVerdict` (`Allow`, `AllowWith(RequestExtensions)` / `AuthVerdict::allow_with(...)`, `Unauthorized` → 401, `Forbidden` → 403) instead of `bool`.
+    - Added `RequestExtensions` (`Arc`-backed, opaque `Debug`, `.get::<T>()`, `.contains::<T>()`, `.merge()`) and `RequestExtensionsBuilder` populated from Axum `parts.extensions` on `LiveServer::handle()` and layered with `AuthVerdict::AllowWith` (auth wins over middleware without mutating shared `Arc`s).
+    - `RequestInfo` and `ToolContext` expose `extensions` and `.extension::<T>()`, and `ToolContext` adds `request_context: Option<Arc<Json>>`, `locale: Option<String>`, `direct: bool`, and `Default`.
+- cd8c575: `lyra-live` now supports structured tool outputs (`output`, browser `result`, `summary`, candidate `dashboard`, `drawable`), tool-emitted candidate dashboards, and host-side `checkDashboard` / `Host::check_dashboard` validation hooks across both TypeScript and Rust servers:
+
+  - **Structured tool output (`tool.result` & `tool.summary`):**
+    - TypeScript exports symbol-branded `toolOutput()` and `isToolOutput()` (`LiveToolOutput`, `LiveToolOutputInit`, `LiveToolDashboard`) from `@aceshooting/lyra-live`, `@aceshooting/lyra-live/tools.js`, and `@aceshooting/lyra-live/server.js`, widening `LiveTool.run` to `Promise<JsonValue | string | LiveToolOutput>` without colliding with plain JSON objects.
+    - Closing `tool` events (`state: "done"`) emit explicit `result` up to 384 KiB (never on errors, never in `HistoryRecord.toolCalls`) and optional `summary` truncated to 200 UTF-16 code units. Oversized closing `tool` lines (> 512 KiB) drop `result` first and then `input` so closing events are never silently dropped. Direct `POST {base}/tools` always returns `{ output }`. In `browserTransport`, explicit `toolOutput({ result })` overrides the 64 KiB implicit plain-tool fallback.
+  - **Tool-emitted candidate dashboards:**
+    - Host tools may attach `ToolDashboard` / `LiveToolDashboard` (`title`, `board`, `modelNote?`, `verdictTimeoutMs?`) during `/chat` (and `browserTransport`). Candidates run through envelope parsing, `checkDashboard`, and the turn's shared monotonic revision gate with `render_dashboard`, emitting `dashboard` / `dashboard-candidate` strictly before the host tool's closing `tool` event under its own `callId`. Acceptance appends a model note when the noted output fits within `maxToolOutputBytes` (omitting the note without failing the tool otherwise); envelope, check rejection, client rejection, or verdict timeout soft-fail without failing the data tool.
+    - `serverTransport` only auto-settles an open `dashboard-candidate` from a `tool { state: "done" }` event when `name === "render_dashboard"`, letting `POST /dashboard-result` (`204` vs `404`) settle soft-failable host-tool candidates accurately.
+  - **Host dashboard validator hook (`checkDashboard` / `Host::check_dashboard`):**
+    - TypeScript adds optional `checkDashboard` (`LiveDashboardChecker`, `LiveDashboardCheckContext`, `LiveDashboardCheckResult`, `LiveDashboardSource`) to `LiveHandlerOptions`, `DashboardToolOptions`, and `BrowserTransportOptions`, working identically in server validation, client validation, and `browserTransport`, and failing closed as terminal `'failed'` on throws, timeouts, or malformed results. Rejecting a `render_dashboard` candidate returns the repair text to the model; rejecting a host-tool automatic board is silent for the model (soft-fails the board and reports to `onToolError` without failing the data tool).
+  - **Rust server crate (`packages/lyra-live/server-rust/`):**
+    - **Breaking for crate callers:** `Tool::run` now returns `BoxFuture<'a, Result<ToolOutput, ToolError>>` directly (instead of `Result<Json, ToolError>`). Added `ToolOutput` (`new`, `text`, `From<Json|String|&str>`, `.with_result`, `.with_summary`, `.with_dashboard`, `.with_drawable`) and `ToolDashboard` (`new`, `.with_model_note`, `.with_verdict_timeout`).
+    - Added `DashboardSource`, `DashboardCheckContext`, `DashboardCheck` (`Accept`, `Reject(String)`, `Abort(ErrorCode)`), and defaulted `Host::check_dashboard`.
+- 2171373: `lyra-live` adds configurable turn and direct-tool bounds (with immutable hard ceilings), server-side `defaultEffort` / `default_effort` resolution, the `token-limit` error code, direct `/tools` client timeout/size alignment, and opt-in `turnEndings` / `TurnEndings` across both TypeScript and Rust servers:
+
+  - **Configurable bounds & direct `/tools` separation (defaults unchanged):**
+    - Raised hard upper ceilings for `maxRounds` / `max_rounds` (12 → 24, clamping auto-computed `maxMessages` / `max_messages` to 1200 in both Rust and TypeScript) and `toolTimeoutMs` / `tool_timeout` (60 s → 300 s).
+    - Added optional `directToolTimeoutMs` / `direct_tool_timeout` (1 ms to 300 s, HTTP `504 timeout`), `dashboardVerdictTimeoutMs` / `dashboard_verdict_timeout` (50 ms to 60 s; `render_dashboard` runs under at least `dashboardVerdictTimeoutMs + 100 ms` so a shorter `toolTimeoutMs` never preempts a longer verdict wait), `maxToolCallsPerTurn` / `max_tool_calls_per_turn` (1 to 256, blocking further non-`render_dashboard` calls with `ms: 0` and `summary: "tool-call limit reached"` while keeping `render_dashboard` exempt), `maxTurnInputTokens` / `max_turn_input_tokens` (1 to 10,000,000 over `input + cacheRead + cacheWrite`), `maxTurnOutputTokens` / `max_turn_output_tokens` (1 to 500,000), and `maxDirectToolOutputBytes` / `max_direct_tool_output_bytes` (1 KiB to 2 MiB for `POST {base}/tools` only; chat model outputs stay bounded by `maxToolOutputBytes`).
+    - Added `limits.directToolTimeoutMs` to `protocol/config.schema.json` and `GET {base}/config` (emitted only when configured separately or when `toolTimeoutMs > 60 s`). `<lr-live-chat>.runTool()` aligns its direct-tool wait to `min(305000, max(65000, (directToolTimeoutMs ?? 60000) + 5000))` and accepts direct-tool responses carrying outputs up to 2 MiB (plus 1 KiB JSON-envelope headroom).
+    - Added `token-limit` (`ErrorCode::TokenLimit` / `'token-limit'`) with localized `liveErrorTokenLimit` strings across `LYRA_LIVE_STRINGS` and the `live-chat` translation catalogs.
+  - **Single server-side `defaultEffort` / `default_effort`:**
+    - When `POST {base}/chat` omits `effort`, both servers now resolve the turn's effort to the provider's `defaultEffort` / `default_effort` (when the model offers it, or directly when no picker efforts are configured).
+    - Providers may now set `defaultEffort` / `default_effort` even with empty `efforts` to keep the effort picker hidden in `GET {base}/config` while still sending a server-side default effort to the provider; `GET {base}/config` emits `defaultEffort` only when picker efforts are advertised. When picker `efforts` are configured, invalid `defaultEffort` values are still rejected.
+  - **Opt-in `turnEndings` / `TurnEndings` (all disabled by default):**
+    - `wrapUp` / `wrap_up` appends a remaining-budget note (with optional `{rounds_left}` custom template) to the last `tool-result` of a step (never emitted on `tool` wire events) and lowers effort to `lightEffort` / `light_effort` (on the server, only when the chosen model offers it or when no efforts are advertised and the provider configures `defaultEffort`) when steps, calls, or wall time run low.
+    - `drawReminder` / `draw_reminder` fires at most once when a step finishes without tool calls after a tool marked the turn drawable (`drawable: true` and not cleared by `drawable: false`), tightening the deadline, muting follow-up `text` events and stored reply text, closing cleanly on dashboard acceptance while stripping the hidden reminder prompt from stored and returned history, and rolling back to the written reply on any failure other than an outer caller abort.
+    - `preserveAcceptedDashboard` / `preserve_accepted_dashboard` recovers to the last clean completed boundary (never past a `pause` stop, preserving valid role alternation, accumulated usage, transcript saves, and history records) when a later step fails with a recoverable error (`provider-unavailable`, `provider-rate-limit`, `provider-stream`, `network`, `too-long`, `too-many-rounds`, `token-limit`) after a dashboard was already accepted; `aborted`, `timeout`, `refusal`, `provider-auth`, `provider-rejected`, `context-full`, and other non-recoverable errors always emit `error` and roll back.
+  - **Rust parallel candidate deadline fix:**
+    - `TurnDashboards::submit_candidate` now bounds both gate acquisition and verdict wait under a single deadline so queued parallel host-tool boards never stack `N × verdict_timeout`.
+- f5ad2aa: Mistral Chat Completions and transient overload retries in the provider connectors (TypeScript and Rust):
+
+  - **Mistral prompt caching and reasoning:** the `mistral` preset enables `prompt_cache_key` (populated from the conversation id during server turns) and `reasoning_effort`, mapping `low`/`medium` to `none` on Mistral Small 4, Medium 3.5 and their `-latest` aliases that only toggle reasoning on or off. Connectors also accept an optional default reasoning effort (`defaultReasoningEffort` / `.default_reasoning_effort(...)`) and single-boolean toggles (`.reasoning_effort(bool)`, `.prompt_cache_key(bool)`).
+  - **Mistral thinking capture and replay:** structured `thinking` content chunks stream as `reasoning-delta` only when reasoning display is enabled, accumulate within fixed block and character limits as `provider-block` parts, and replay as ordered `content` arrays to the same provider through a strict allowlist. Empty assistant turns without tool calls replay with `(done)` under Mistral's strict dialect.
+  - **Bounded transient retries:** both `OpenAiCompatibleConnector` and `AnthropicConnector` accept a bounded `RetryPolicy` / `retryPolicy` (`maxRetries` capped at 4, delays clamped to 30 s, `Retry-After` respected, immediate cancellation on abort or stream drop). Retries occur strictly before any visible text, reasoning, tool call or provider block has been yielded, lower `reasoning_effort` only when the first attempt sent it, and accumulate usage from dropped attempts into subsequent and terminal `usage` events; the `mistral` preset defaults to 2 retries with effort downgrade on pre-output length cuts or final stream-error retries, while direct construction and all other presets default to 0 retries.
+- b464dce: Provider output limits, Mistral tool-message naming, loopback proxy bypass, buffered thinking-block retries, consistent `403 forbidden` handling, and tool step summaries in `@aceshooting/lyra-live` and its Rust server crate:
+
+  - **Per-provider `maxTokens` / `max_tokens`:** `LiveServerProvider.maxTokens` (TypeScript) and `ProviderConfig.max_tokens` / `.max_tokens(u32)` (Rust) allow overriding the server's `limits.maxTokens` / `Limits::max_tokens` per provider (clamped 1 to 64,000; invalid or `<= 0` falls back), preserved across all rounds and low-effort retries.
+  - **Mistral `role: "tool"` naming:** when `strictCallIds` / `strict_call_ids` is enabled and a tool result carries a non-empty name, serialized `role: "tool"` messages include `"name"`. All other providers stay byte-identical.
+  - **Rust loopback `.no_proxy()`:** connectors targeting a parsed loopback host (`localhost`, `127.0.0.0/8` or `::1`, never substring lookalikes) bypass system HTTP proxies via `.no_proxy()` while `http_client::build()` unconditionally refuses redirects (`Policy::none()`).
+  - **Buffered thinking `ProviderBlock`s:** completed thinking blocks (`thinking`, `redacted_thinking`, `reasoning-content`) are held in a pending buffer until the first visible event (`TextDelta`, shown `ReasoningDelta`, `ToolCall`, or non-thinking `ProviderBlock`) or clean stream finish, preserving exact relative order while allowing pre-output retries (such as Mistral `max-tokens` cuts and Anthropic pre-text overload errors) when reasoning display is off.
+  - **Consistent `403 {"error":"forbidden"}` handling:** `serverTransport`, `httpConversationStore`, and direct `/tools` calls share one bounded response error-code reader so `403 {"error":"forbidden"}` reports `forbidden` without opening the sign-in dialog in `<lr-live-chat>`, while `401` and unreadable `403` responses keep reporting `unauthorized`.
+  - **Tool step summaries in `<lr-live-chat>`:** successful tool steps (`state: "done"`) render their optional `summary` as plain text in both the waiting activity list and the collapsible step list (safe at narrow widths and RTL; unchanged when absent) and forward `summary` on `lr-live-tool` and `toolResultView`.
+  - **Updated element JSDoc, manifest, and docs:** `live-chat.class.ts`, `custom-elements.json`, `README.md`, and `docs/{api,protocol}.md` document server-side `tool.result`, `tool.summary`, and `403 forbidden` behavior accurately.
+
+### Patch Changes
+
+- 4d64575: - Setting a checkbox group's value after removing its last option clears the former selection from form submission immediately. A color picker ignores presses on an outdated set of enabled swatches.
+  - The migration tool flags direct writes such as `popover['anchor'] = point` for review. It now reuses the line index when reporting many collection or theme warnings in a file.
+  - The weather history tool describes its daily limit consistently in Node and Rust. Start and end dates can be up to 92 days apart, which gives up to 93 daily rows including both dates.
+- d5d6507: In development, `lr-live-chat` now warns once per page for each retired option. Replace `hide-history` with `without-history`, `hide-usage` with `without-usage` and `show-metrics` with `with-metrics`. The old names have no effect.
+- 0288960: The weather tools recognize common place qualifiers, such as "New York, NY", "Washington, D.C.", "Amsterdam, Netherlands" or "Istanbul, Turkey", and reject results in the wrong country. When nothing fits, the error names the places that were found, so the model can ask again. The Rust server accepts place names in every script that the Node server accepts. `mcpTools()` reads all pages of a long MCP tool list instead of only the first. The help text of `lyra-live check-server` names exit code 3, and the protocol describes the answer to a direct tool call that needs approval and the order of the conversation list.
+- 8a4a430: When a turn listener throws, the agent loop closes the provider stream and cancels pending tools and approvals. Parallel calls no longer publish results after the final error. Stopping a turn also prevents queued tools from starting.
+- 9a2ace6: - Live chat, both servers: the weather tools tell countries with similar names apart. "Republic of the Congo" no longer finds Kinshasa, and "Democratic Republic of the Congo" and "Republic of Korea" find their own places. "Republic of Georgia" and "Republic of Sudan" never mean the US states Georgia and South Dakota (SD).
+  - `lyra-ui init-agents` also works when one skill directory is a link to another that does not exist yet.
+- 905061d: Reduce the published package size and load the chat history panel only when you open it.
+- f95d954: A refused request changes nothing any more, and more changes by the user send their event:
+
+  - `lr-lightbox` returns to the item before when `lr-show` is refused after a click on a slotted item. An accepted click that opens the viewer at another item sends `lr-index-change` and `lr-item-change`.
+  - `lr-data-grid` keeps a column width that the application set while it refused the end of a resize drag.
+  - `lr-export-button` keeps the focus in the menu when `lr-hide` is refused after a choice, and a refused opening no longer decides which entry the next opening focuses.
+  - `lr-gantt` sends `lr-task-toggle` for each row that `*` expands.
+  - `lr-xlsx-editor`: after a refused cut the cells paste as copied ones, so their formulas follow, and a refused paste no longer enlarges the grid. Showing another sheet always sends `lr-selection-change`.
+  - `lr-live-chat` sends `lr-live-dashboard` also for a dashboard from `toolResultView`, a scripted step or an opened conversation.
+- 4015da5: Live chat loads controls used together in the same request and formats numeric cells with the shared locale cache. Model providers share the code for reading responses and handling interrupted streams.
+- f7043d6: - Forced colors follow one rule: an enabled selected or pressed control is filled with the selection color and draws its focus, hover and press outlines in the text color of that fill, and a disabled one has gray text and no fill. This now holds in `lr-compare-panel`, `lr-prompt-studio`, `lr-agent-eval-dashboard`, `lr-agent-trace`, `lr-approval-queue`, `lr-subagent-panel`, `lr-eval-dataset`, `lr-widget`, `lr-flow-canvas`, the playback control of `lr-map` and the `lr-gen-devtools` inspector. The color keys of the `lr-map` layer list stay visible.
+  - `lr-drilldown-panel`: new `without-focus`, the name `lr-entity-card` and `lr-entity-dossier` use. `without-focus-button` still works and is deprecated.
+  - Documented custom properties count when they are set with `::part()` on the part that uses them: in `lr-activity-feed`, `lr-code-block`, `lr-code-editor`, `lr-combobox`, `lr-flame-graph`, `lr-markdown`, `lr-message-actions`, `lr-reorder-item`, `lr-tree-select` and `lr-live-chat`.
+  - `lr-code-block`: in a dark theme, a block without syntax colors keeps the colors set on its parts.
+  - `lr-code-editor`: the line-number gutter has the same fill as the editor in every `appearance`, and covers the scrolled code with `appearance="plain"`.
+  - `lr-color-picker`: only a swatch that is not available is dimmed; the swatches of a read-only picker keep their real color.
+  - `lr-flame-graph`: the hover and focus outlines of the canvas are no longer cut off.
+  - `lr-masonry`: a nested masonry with an empty or invalid `gap` uses its own default instead of the gap of the one around it.
+  - `lr-subagent-panel`: hovering an action paints exactly `--lr-subagent-panel-hover-bg`, and pressing it goes one step further.
+  - `lr-tab-group`: a served tab link shows its pressed fill.
+- 7951e38: Work that finishes late no longer acts on something that has ended or changed:
+
+  - `lr-push-to-talk` sends no more audio after a recording was cancelled or the control was disabled or removed. A normal stop still delivers the last part.
+  - `lr-qr-code` and `lr-image-viewer` report no failure for a value or source that was replaced meanwhile.
+  - `lr-alert`: `show()` and `hide()` called before the first render give way to a later call, and their promises also settle when the alert is removed.
+  - `lr-selection-toolbar` reports no copy after it closed, and a late failure no longer marks a newer selection. `lr-json-viewer` and `lr-log-viewer` report no copy after copying was switched off or the copied content is gone. In a live log, a copied line that is still in a new `entries` array is confirmed on its new row.
+  - `lr-live-chat` starts no tool, opens no stored conversation and downloads no picture for a conversation that was closed or replaced.
+  - The WebGL2 graph cancels its frames in the window it is shown in.
+- 5f96e1f: - `lr-live-chat`: a double click on Approve or Deny answers only the tool request on screen. The second click could answer the next request before it was read.
+  - The agriculture tool names a country by its code when the source leaves the name empty.
+  - Provider streams that arrive in very small pieces are parsed in linear time.
+- 0bc646b: The live chat shows an error when a requested export cannot be written, until an export works or the canvas changes, and no longer writes a file without the dashboard tables when the dashboard is too large. The history says when it lists only the 50 latest conversations, and when it kept only a part of a turn.
+- 50cf1a5: `FileStore` in the Rust server and `jsonFileConversationStore` in the starter server template now refuse unrecognized or corrupt JSON files instead of treating them as empty unowned conversations, leaving foreign or legacy files in the directory byte-identical across reads, writes, deletes, listings and eviction.
+- Updated dependencies [75896e6]
+- Updated dependencies [66bca30]
+- Updated dependencies [9c637b4]
+- Updated dependencies [8a4a430]
+- Updated dependencies [346b723]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [346b723]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [f7043d6]
+- Updated dependencies [6dce7f5]
+- Updated dependencies [8ab519a]
+- Updated dependencies [f8237af]
+- Updated dependencies [823771b]
+- Updated dependencies [823771b]
+- Updated dependencies [997fafc]
+- Updated dependencies [64c759b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [d5d6507]
+- Updated dependencies [8a4a430]
+- Updated dependencies [1a0239b]
+- Updated dependencies [7bbf153]
+- Updated dependencies [8a4a430]
+- Updated dependencies [c6f424c]
+- Updated dependencies [ef313f2]
+- Updated dependencies [5b4b574]
+- Updated dependencies [454c7ce]
+- Updated dependencies [50cf1a5]
+- Updated dependencies [8a4a430]
+- Updated dependencies [24049cd]
+- Updated dependencies [de95203]
+- Updated dependencies [7951e38]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [4d64575]
+- Updated dependencies [f7043d6]
+- Updated dependencies [dca4e9b]
+- Updated dependencies [266c35e]
+- Updated dependencies [ae10c7d]
+- Updated dependencies [64c759b]
+- Updated dependencies [4532d38]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [999bc6a]
+- Updated dependencies [75896e6]
+- Updated dependencies [c6764f0]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [f7043d6]
+- Updated dependencies [7561cc7]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [2011cc6]
+- Updated dependencies [f95d954]
+- Updated dependencies [0fc996a]
+- Updated dependencies [50cf1a5]
+- Updated dependencies [f95d954]
+- Updated dependencies [d5d6507]
+- Updated dependencies [f95d954]
+- Updated dependencies [f95d954]
+- Updated dependencies [454c7ce]
+- Updated dependencies [d008332]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [454c7ce]
+- Updated dependencies [1a0239b]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [9a2ace6]
+- Updated dependencies [d5d6507]
+- Updated dependencies [d5d6507]
+- Updated dependencies [2d51e82]
+- Updated dependencies [1ba893e]
+- Updated dependencies [346b723]
+- Updated dependencies [c0f5bfc]
+- Updated dependencies [f7043d6]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [15bc3d0]
+- Updated dependencies [9b0818c]
+- Updated dependencies [9b0818c]
+- Updated dependencies [f3a5a63]
+- Updated dependencies [c3ffca4]
+- Updated dependencies [315a8ce]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [346b723]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [e02d188]
+- Updated dependencies [f7043d6]
+- Updated dependencies [fab2e13]
+- Updated dependencies [64c759b]
+- Updated dependencies [0bc646b]
+- Updated dependencies [f95d954]
+- Updated dependencies [2011cc6]
+- Updated dependencies [1aa8112]
+- Updated dependencies [454c7ce]
+- Updated dependencies [8a4a430]
+- Updated dependencies [25c8704]
+- Updated dependencies [f7043d6]
+- Updated dependencies [ef313f2]
+- Updated dependencies [11a1c87]
+- Updated dependencies [6e599a2]
+- Updated dependencies [f7043d6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [11c0413]
+- Updated dependencies [7bbf153]
+- Updated dependencies [e02d188]
+- Updated dependencies [11a1c87]
+- Updated dependencies [df43277]
+- Updated dependencies [8a4a430]
+- Updated dependencies [50cf1a5]
+- Updated dependencies [454c7ce]
+- Updated dependencies [346b723]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [454c7ce]
+- Updated dependencies [2011cc6]
+- Updated dependencies [31dbe96]
+- Updated dependencies [2011cc6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [31dbe96]
+- Updated dependencies [2011cc6]
+- Updated dependencies [29035f1]
+- Updated dependencies [64c759b]
+- Updated dependencies [1de24c9]
+- Updated dependencies [8a4a430]
+- Updated dependencies [705432a]
+- Updated dependencies [8a4a430]
+- Updated dependencies [346b723]
+- Updated dependencies [454c7ce]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [e463c93]
+- Updated dependencies [231ad09]
+- Updated dependencies [c192324]
+- Updated dependencies [454c7ce]
+- Updated dependencies [7bbf153]
+- Updated dependencies [94ef073]
+- Updated dependencies [94ef073]
+- Updated dependencies [a33dedb]
+- Updated dependencies [94e7718]
+- Updated dependencies [94e7718]
+- Updated dependencies [6cf99bc]
+- Updated dependencies [11c0413]
+- Updated dependencies [f3a5a63]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [bd68798]
+- Updated dependencies [454c7ce]
+- Updated dependencies [7bbf153]
+- Updated dependencies [1ba893e]
+- Updated dependencies [c6764f0]
+- Updated dependencies [454c7ce]
+- Updated dependencies [05b7cae]
+- Updated dependencies [346b723]
+- Updated dependencies [a7aacc8]
+- Updated dependencies [31dbe96]
+- Updated dependencies [454c7ce]
+- Updated dependencies [94ef073]
+- Updated dependencies [929fc1e]
+- Updated dependencies [8a4a430]
+- Updated dependencies [0fc996a]
+- Updated dependencies [d5d6507]
+- Updated dependencies [454c7ce]
+- Updated dependencies [f5d16a5]
+- Updated dependencies [7bbf153]
+- Updated dependencies [7bbf153]
+- Updated dependencies [0b03ecc]
+- Updated dependencies [f7043d6]
+- Updated dependencies [8a4a430]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [f1bbd93]
+- Updated dependencies [454c7ce]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [6c9c504]
+- Updated dependencies [64c759b]
+- Updated dependencies [de4175a]
+- Updated dependencies [64c759b]
+- Updated dependencies [7105276]
+- Updated dependencies [1b9bbae]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [230d611]
+- Updated dependencies [346b723]
+- Updated dependencies [0bc646b]
+- Updated dependencies [d5d6507]
+- Updated dependencies [64c759b]
+- Updated dependencies [a8886d8]
+- Updated dependencies [64c759b]
+- Updated dependencies [e02d188]
+- Updated dependencies [8a4a430]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [7561cc7]
+- Updated dependencies [c6764f0]
+- Updated dependencies [11a1c87]
+- Updated dependencies [454c7ce]
+- Updated dependencies [ac6f367]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [f95d954]
+- Updated dependencies [c6364cf]
+- Updated dependencies [64c759b]
+- Updated dependencies [346b723]
+- Updated dependencies [9a2ace6]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [13b97b3]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [454c7ce]
+- Updated dependencies [1691ef4]
+- Updated dependencies [58f34fa]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [94ef073]
+- Updated dependencies [e964835]
+- Updated dependencies [997fafc]
+- Updated dependencies [346b723]
+- Updated dependencies [75b1301]
+- Updated dependencies [f7043d6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [c6764f0]
+- Updated dependencies [2011cc6]
+- Updated dependencies [454c7ce]
+- Updated dependencies [823771b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [48932f2]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [5b4b574]
+- Updated dependencies [0bc646b]
+- Updated dependencies [1b7263c]
+- Updated dependencies [d5d6507]
+- Updated dependencies [7bbf153]
+- Updated dependencies [6d5f133]
+- Updated dependencies [f61d576]
+- Updated dependencies [1603a65]
+- Updated dependencies [f95d954]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [9b0818c]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [d008332]
+- Updated dependencies [f7043d6]
+- Updated dependencies [64c759b]
+- Updated dependencies [f95d954]
+- Updated dependencies [e287060]
+- Updated dependencies [64c759b]
+- Updated dependencies [6f9b054]
+- Updated dependencies [40d6e0b]
+- Updated dependencies [f7043d6]
+- Updated dependencies [7561cc7]
+- Updated dependencies [2722086]
+- Updated dependencies [4f4e54a]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [71d9e1c]
+- Updated dependencies [d5cc3d9]
+- Updated dependencies [7bbf153]
+- Updated dependencies [9b0818c]
+- Updated dependencies [f95d954]
+- Updated dependencies [31dbe96]
+- Updated dependencies [31dbe96]
+- Updated dependencies [64c759b]
+- Updated dependencies [346b723]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [8a4a430]
+- Updated dependencies [64c759b]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [8a4a430]
+- Updated dependencies [454c7ce]
+- Updated dependencies [a49339a]
+- Updated dependencies [dc2bb22]
+- Updated dependencies [d5d6507]
+- Updated dependencies [7bbf153]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [454c7ce]
+- Updated dependencies [f95d954]
+- Updated dependencies [9c637b4]
+- Updated dependencies [64c759b]
+- Updated dependencies [31dbe96]
+- Updated dependencies [7bbf153]
+- Updated dependencies [64c759b]
+- Updated dependencies [3b335b6]
+- Updated dependencies [7efd865]
+- Updated dependencies [64c759b]
+- Updated dependencies [75896e6]
+- Updated dependencies [64c759b]
+- Updated dependencies [7bbf153]
+- Updated dependencies [0e35229]
+- Updated dependencies [64c759b]
+- Updated dependencies [8a4a430]
+- Updated dependencies [346b723]
+- Updated dependencies [d7e794b]
+- Updated dependencies [14111d5]
+- Updated dependencies [14111d5]
+- Updated dependencies [fb10ca8]
+- Updated dependencies [0fc996a]
+- Updated dependencies [0fc996a]
+- Updated dependencies [5b4b574]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [c6764f0]
+- Updated dependencies [8a822a9]
+- Updated dependencies [8a4a430]
+- Updated dependencies [1b94cd6]
+- Updated dependencies [d5d6507]
+- Updated dependencies [a1b1d2b]
+- Updated dependencies [1603a65]
+- Updated dependencies [f7043d6]
+- Updated dependencies [9a2ace6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [b90aea5]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [db0d9a4]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [bd68798]
+- Updated dependencies [f7043d6]
+- Updated dependencies [8c6011c]
+- Updated dependencies [823771b]
+- Updated dependencies [f7043d6]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [7951e38]
+- Updated dependencies [f7043d6]
+- Updated dependencies [2011cc6]
+- Updated dependencies [1ba831c]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [e261695]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [2011cc6]
+- Updated dependencies [c0c3bf7]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [064d522]
+- Updated dependencies [d4b5df1]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [e261695]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [e261695]
+- Updated dependencies [e261695]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1ba831c]
+- Updated dependencies [e75f9ad]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [588e312]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [c5bfcab]
+- Updated dependencies [21e14b3]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [604bcbd]
+- Updated dependencies [026530a]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1bf2fa5]
+- Updated dependencies [1067af1]
+- Updated dependencies [f7043d6]
+- Updated dependencies [bd68798]
+- Updated dependencies [f3b1b13]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [0bc646b]
+- Updated dependencies [f7043d6]
+- Updated dependencies [346b723]
+- Updated dependencies [346b723]
+- Updated dependencies [a244f7d]
+- Updated dependencies [c412d23]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [2011cc6]
+- Updated dependencies [823771b]
+- Updated dependencies [c0c3bf7]
+- Updated dependencies [2519655]
+- Updated dependencies [7951e38]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [bd68798]
+- Updated dependencies [fef5e98]
+- Updated dependencies [66bca30]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [d5e114c]
+- Updated dependencies [10f3ed0]
+- Updated dependencies [f7043d6]
+- Updated dependencies [346b723]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [05b7cae]
+- Updated dependencies [3e0d31e]
+- Updated dependencies [4f64f95]
+- Updated dependencies [9b0818c]
+- Updated dependencies [1067af1]
+- Updated dependencies [1067af1]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [a87fd43]
+- Updated dependencies [39c579c]
+- Updated dependencies [bd68798]
+- Updated dependencies [0222de2]
+- Updated dependencies [63d2248]
+- Updated dependencies [3a810c6]
+- Updated dependencies [7b138e1]
+- Updated dependencies [1ba831c]
+- Updated dependencies [3912c20]
+- Updated dependencies [b56e605]
+- Updated dependencies [6e1c5ac]
+- Updated dependencies [7557714]
+- Updated dependencies [13cdcc6]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [bd68798]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [83d8f0e]
+- Updated dependencies [d957d12]
+- Updated dependencies [c9b52ac]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [db0d9a4]
+- Updated dependencies [f3b1b13]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [71d8b9e]
+- Updated dependencies [50cf1a5]
+- Updated dependencies [df51b43]
+- Updated dependencies [a244f7d]
+- Updated dependencies [f7043d6]
+- Updated dependencies [1ba831c]
+- Updated dependencies [346b723]
+- Updated dependencies [7ec072d]
+- Updated dependencies [f7043d6]
+- Updated dependencies [a09523f]
+- Updated dependencies [9b0818c]
+- Updated dependencies [1834ede]
+- Updated dependencies [346b723]
+- Updated dependencies [f7043d6]
+- Updated dependencies [e2ba14c]
+- Updated dependencies [05b7cae]
+- Updated dependencies [27a74fb]
+- Updated dependencies [df51b43]
+- Updated dependencies [25dc805]
+- Updated dependencies [441b9a7]
+- Updated dependencies [2011cc6]
+- Updated dependencies [2011cc6]
+- Updated dependencies [9f3dd05]
+- Updated dependencies [1ba831c]
+- Updated dependencies [0bc646b]
+- Updated dependencies [33b85d0]
+- Updated dependencies [346b723]
+- Updated dependencies [a33dedb]
+- Updated dependencies [454c7ce]
+- Updated dependencies [d5d6507]
+- Updated dependencies [5f96e1f]
+- Updated dependencies [f7043d6]
+- Updated dependencies [f7043d6]
+- Updated dependencies [823771b]
+- Updated dependencies [c6764f0]
+- Updated dependencies [823771b]
+- Updated dependencies [7bbf153]
+- Updated dependencies [823771b]
+- Updated dependencies [8a4a430]
+  - @aceshooting/lyra-ui@39.0.0
+  - @aceshooting/lyra-gen@3.0.0
+
 ## 0.3.0
 
 ### Minor Changes

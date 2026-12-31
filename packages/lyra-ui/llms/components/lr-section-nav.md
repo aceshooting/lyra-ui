@@ -7,7 +7,7 @@
 - **Family** `components/layout/` [siblings](../index.md)
 - **Status** `experimental` since `35.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `openDetails` / `open-details` since `unreleased`; use property `without-open-details`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `openDetails` / `open-details` since `39.0.0`; use property `without-open-details`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 2 parts, 1 custom property — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

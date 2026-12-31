@@ -7,7 +7,7 @@
 - **Family** `components/layout/` [siblings](../index.md)
 - **Status** `stable` since `4.1.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `withoutFocusButton` / `without-focus-button` since `unreleased`; use property `without-focus`; removal not before `41.0.0` — Action-hiding booleans omit the redundant -button suffix.
+- **Deprecated property** `withoutFocusButton` / `without-focus-button` since `39.0.0`; use property `without-focus`; removal not before `41.0.0` — Action-hiding booleans omit the redundant -button suffix.
 - **Optional peers** none
 - **Themeable via** 17 parts, 3 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

@@ -7,9 +7,9 @@
 - **Family** `components/conversation/` [siblings](../index.md)
 - **Status** `stable` since `4.2.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `composerMaxLength` since `unreleased`; use property `composerMaxlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `composerMinLength` since `unreleased`; use property `composerMinlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
-- **Deprecated property** `composerReadOnly` since `unreleased`; use property `composerReadonly`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `composerMaxLength` since `39.0.0`; use property `composerMaxlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `composerMinLength` since `39.0.0`; use property `composerMinlength`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
+- **Deprecated property** `composerReadOnly` since `39.0.0`; use property `composerReadonly`; removal not before `41.0.0` — Form controls spell this property in lower case, as their attribute does.
 - **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 18 parts, 4 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

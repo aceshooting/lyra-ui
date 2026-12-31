@@ -57,7 +57,7 @@
       "kind": "property",
       "name": "hideRestore",
       "attribute": "hide-restore",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutRestore",
@@ -71,7 +71,7 @@
       "kind": "property",
       "name": "withoutCopyButton",
       "attribute": "without-copy-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutCopy",
@@ -84,7 +84,7 @@
       "tag": "lr-eval-dataset",
       "kind": "property",
       "name": "autoCorrect",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "autocorrect",
@@ -97,7 +97,7 @@
       "tag": "lr-prompt-studio",
       "kind": "property",
       "name": "autoCorrect",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "autocorrect",
@@ -111,7 +111,7 @@
       "kind": "property",
       "name": "withoutCopyButton",
       "attribute": "without-copy-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutCopy",
@@ -125,7 +125,7 @@
       "kind": "property",
       "name": "withoutCopyButton",
       "attribute": "without-copy-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutCopy",
@@ -138,7 +138,7 @@
       "tag": "lr-tool-approval-dialog",
       "kind": "property",
       "name": "autoCorrect",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "autocorrect"
@@ -150,7 +150,7 @@
       "tag": "lr-tool-select-dialog",
       "kind": "property",
       "name": "autoCorrect",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "autocorrect"

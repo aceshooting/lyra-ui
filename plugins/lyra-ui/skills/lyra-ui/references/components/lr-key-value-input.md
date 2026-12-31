@@ -7,8 +7,8 @@
 - **Family** `components/forms/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `allowReorder` / `allow-reorder` since `unreleased`; use property `reorderable`; removal not before `41.0.0` — Components that support item reordering share the reorderable boolean property.
-- **Deprecated slot** `error-text` since `unreleased`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
+- **Deprecated property** `allowReorder` / `allow-reorder` since `39.0.0`; use property `reorderable`; removal not before `41.0.0` — Components that support item reordering share the reorderable boolean property.
+- **Deprecated slot** `error-text` since `39.0.0`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
 - **Optional peers** none
 - **Themeable via** 20 parts, 42 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-key-value-input-fill`, `--lr-key-value-input-border-color`, `--lr-key-value-input-radius`, `--lr-key-value-input-padding`, `--lr-key-value-input-invalid-border-color`; `footer`: `--lr-key-value-input-gap`; `form-control-label`: `--lr-form-control-required-content`; `rows`: `--lr-key-value-input-gap`

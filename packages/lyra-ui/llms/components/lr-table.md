@@ -7,9 +7,9 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean.
-- **Deprecated property** `filterText` / `filter-text` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
-- **Deprecated property** `groupHeaders` / `group-headers` since `unreleased`; use property `without-group-headers`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `autoCorrect` since `39.0.0`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean.
+- **Deprecated property** `filterText` / `filter-text` since `39.0.0`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
+- **Deprecated property** `groupHeaders` / `group-headers` since `39.0.0`; use property `without-group-headers`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 67 parts, 99 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-table-max-height`, `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `filter-label`: `--lr-table-filter-gap`

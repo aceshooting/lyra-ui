@@ -46,7 +46,7 @@
       "kind": "property",
       "name": "displayValue",
       "attribute": "display-value",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutValueText",
@@ -60,7 +60,7 @@
       "kind": "property",
       "name": "density",
       "attribute": "density",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "size",
@@ -74,7 +74,7 @@
       "kind": "property",
       "name": "autoplayInterval",
       "attribute": "autoplay-interval",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "intervalMs",

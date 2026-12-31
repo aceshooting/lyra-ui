@@ -7,7 +7,7 @@
 - **Family** `components/forms/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated slot** `error-text` since `unreleased`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
+- **Deprecated slot** `error-text` since `39.0.0`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
 - **Optional peers** none
 - **Themeable via** 20 parts, 52 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

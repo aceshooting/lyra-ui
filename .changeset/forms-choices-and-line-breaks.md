@@ -1,5 +1,0 @@
----
-"@aceshooting/lyra-ui": patch
----
-
-Form controls keep what the user chose. A checkbox group submits exactly the options that are there after several changes in one step, and an option checked by the application wins over an older value or a restored one that still waited for its options. The color picker marks the swatch that was picked when several have the same color, and ignores a press that ends after the swatch under the pointer got another color. The key-value input keeps the line breaks of a value when its field is edited, and tells how many entries of a value or a paste did not fit. The search query input keeps unfinished text when new facets arrive with the value handed back. The phone input keeps the caret beside the same digit in every script. The tree select loads a branch again when it returns with its parent. A chip that leaves a chip group, loses its value, or is no longer managed because `selection` is `none` gets its own `toggleable` and `selected` state back. Code pasted into the rich text editor has no extra empty lines, and the suggestion popup stays at the caret in an enlarged panel.

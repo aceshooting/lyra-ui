@@ -45,7 +45,7 @@
       "kind": "property",
       "name": "withoutFocusButton",
       "attribute": "without-focus-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutFocus",
@@ -59,7 +59,7 @@
       "kind": "property",
       "name": "withoutFocusButton",
       "attribute": "without-focus-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutFocus",

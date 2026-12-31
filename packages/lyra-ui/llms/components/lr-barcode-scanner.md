@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-barcode-scanner.js';` (stable alias, registers tag)
 - **Class** `LyraBarcodeScanner`, unregistered from `@aceshooting/lyra-ui/components/media/barcode-scanner/barcode-scanner.class.js`
 - **Family** `components/media/` [siblings](../index.md)
-- **Status** `experimental` since `unreleased` — [maturity and deprecation policy](../shared/imports-and-registration.md)
+- **Status** `experimental` since `39.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

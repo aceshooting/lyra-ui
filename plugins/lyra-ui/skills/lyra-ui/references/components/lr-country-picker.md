@@ -7,7 +7,7 @@
 - **Family** `components/forms/` [siblings](../index.md)
 - **Status** `stable` since `25.5.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `flags` / `flags` since `unreleased`; use property `without-flags`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
+- **Deprecated property** `flags` / `flags` since `39.0.0`; use property `without-flags`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** none
 - **Themeable via** 16 parts, 11 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

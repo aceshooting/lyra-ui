@@ -7,8 +7,8 @@
 - **Family** `components/viewers/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showSource` / `show-source` since `unreleased`; use property `with-source`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
-- **Deprecated property** `showToolbar` / `show-toolbar` since `unreleased`; use property `without-toolbar`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
+- **Deprecated property** `showSource` / `show-source` since `39.0.0`; use property `with-source`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
+- **Deprecated property** `showToolbar` / `show-toolbar` since `39.0.0`; use property `without-toolbar`; removal not before `41.0.0` — Booleans default to false, so an option that is on by default is turned off with a without-* attribute.
 - **Optional peers** `dompurify` — see `llms/peers.md`
 - **Themeable via** 13 parts, 14 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `source-toggle`: `--lr-diagram-viewer-toggle-active-bg`; `viewport`: `--lr-diagram-viewer-max-height`, `--lr-diagram-viewer-min-height`

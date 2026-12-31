@@ -7,7 +7,7 @@
 - **Family** `components/viewers/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showNotes` / `show-notes` since `unreleased`; use property `with-notes`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
+- **Deprecated property** `showNotes` / `show-notes` since `39.0.0`; use property `with-notes`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
 - **Optional peers** `@aiden0z/pptx-renderer`, `dompurify` — see `llms/peers.md`
 - **Themeable via** 19 parts, 3 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `notes`: `--lr-pptx-viewer-notes-max-height`

@@ -105,7 +105,7 @@ const PREVIEW_LEAVE_MS = 200;
  * @cssprop [--lr-transcript-minimap-hover-inline-size=100%] - Length of a mark under the pointer or
  *   with keyboard focus.
  * @status experimental
- * @since unreleased
+ * @since 39.0.0
  */
 export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

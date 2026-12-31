@@ -7,7 +7,7 @@
 - **Family** `components/conversation/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `announceStatus` / `announce-status` since `unreleased`; use property `without-announcements`; removal not before `41.0.0` — Parts that are on by default are turned off with a without- member.
+- **Deprecated property** `announceStatus` / `announce-status` since `39.0.0`; use property `without-announcements`; removal not before `41.0.0` — Parts that are on by default are turned off with a without- member.
 - **Optional peers** none
 - **Themeable via** 14 parts, 43 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `collapse-button`: `--lr-chat-message-bubble-radius`; `retry-button`: `--lr-chat-message-bubble-radius`

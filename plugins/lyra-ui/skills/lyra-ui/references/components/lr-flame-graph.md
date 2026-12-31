@@ -7,8 +7,8 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `search` / `search` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
-- **Deprecated property** `showTable` / `show-table` since `unreleased`; use property `with-data-table`; removal not before `41.0.0` — Charts share the name with-data-table for the visible data table.
+- **Deprecated property** `search` / `search` since `39.0.0`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
+- **Deprecated property** `showTable` / `show-table` since `39.0.0`; use property `with-data-table`; removal not before `41.0.0` — Charts share the name with-data-table for the visible data table.
 - **Optional peers** none
 - **Themeable via** 20 parts, 11 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-flame-graph-padding`

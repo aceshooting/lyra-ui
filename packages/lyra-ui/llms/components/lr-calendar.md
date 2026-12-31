@@ -7,7 +7,7 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `showWeekNumbers` / `show-week-numbers` since `unreleased`; use property `with-week-numbers`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
+- **Deprecated property** `showWeekNumbers` / `show-week-numbers` since `39.0.0`; use property `with-week-numbers`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
 - **Optional peers** none
 - **Themeable via** 29 parts, 20 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

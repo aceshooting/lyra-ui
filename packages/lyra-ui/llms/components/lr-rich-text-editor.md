@@ -7,7 +7,7 @@
 - **Family** `components/forms/` [siblings](../index.md)
 - **Status** `experimental` since `37.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `inputRules` / `input-rules` since `unreleased`; use property `without-input-rules`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `inputRules` / `input-rules` since `39.0.0`; use property `without-input-rules`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** `dompurify`, `prosemirror-commands`, `prosemirror-history`, `prosemirror-inputrules`, `prosemirror-keymap`, `prosemirror-model`, `prosemirror-schema-list`, `prosemirror-state`, `prosemirror-view` — see `llms/peers.md`
 - **Themeable via** 19 parts, 46 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

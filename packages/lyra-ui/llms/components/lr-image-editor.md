@@ -7,7 +7,7 @@
 - **Family** `components/media/` [siblings](../index.md)
 - **Status** `experimental` since `33.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `density` / `density` since `unreleased`; use property `size="s" or size="m"`; removal not before `41.0.0` — Component footprint uses the shared size ladder instead of a component-local density attribute.
+- **Deprecated property** `density` / `density` since `39.0.0`; use property `size="s" or size="m"`; removal not before `41.0.0` — Component footprint uses the shared size ladder instead of a component-local density attribute.
 - **Optional peers** none
 - **Themeable via** 5 parts, 2 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

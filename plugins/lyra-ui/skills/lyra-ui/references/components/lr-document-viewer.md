@@ -7,7 +7,7 @@
 - **Family** `components/viewers/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `suppressDownload` / `suppress-download` since `unreleased`; use property `without-download`; removal not before `41.0.0` — Hiding an optional action uses the shared without- prefix.
+- **Deprecated property** `suppressDownload` / `suppress-download` since `39.0.0`; use property `without-download`; removal not before `41.0.0` — Hiding an optional action uses the shared without- prefix.
 - **Optional peers** none
 - **Themeable via** 4 parts, 5 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

@@ -1,5 +1,46 @@
 # @aceshooting/lyra-map
 
+## 2.4.0
+
+### Minor Changes
+
+- d5d6507: TypeScript now recognizes imports of the published CSS files without extra declarations from a bundler. The stylesheet paths and contents stay the same.
+- da27ab3: - The renderer is generated from MapLibre GL JS 6.23.1 instead of 6.22.0. Each style change and each removed map now frees all of its textures, framebuffers and buffers, and ground fog also shows on the globe with terrain.
+- 1bf2fa5: - A map scene and custom 3D layers recover after the browser drops and restores the WebGL context, and a failed frame leaves the map's own WebGL state as it was. For this, `createSceneBridge()` and `createSceneLayer()` also listen for `webglcontextlost` and `webglcontextrestored` on the map that you pass. A MapLibre map accepts both. They are optional for a wrapper of your own: if its `on()` throws on these names, the scene follows the events of the canvas, as before.
+  - Replacing the style or removing the map stops pending scene work, workers and their blob URLs.
+  - A scene repaints when terrain data arrives, and fractional pixel ratios no longer count as a size mismatch.
+  - `@aceshooting/lyra-map/pmtiles` checks the archive header and limits TileJSON to 64 levels and 50,000 nodes. A tile address can omit the extension. If present, it must be mvt, pbf, mlt, png, jpg, jpeg, webp or avif. The byte limit `maxTileJsonBytes` applies before the tile addresses are checked.
+  - The Vite plugin leaves server and SSR builds alone and keeps separate state per environment.
+  - After a worker script fails to load, the next map starts new workers instead of waiting for the dead ones. An uncaught error in a worker that already works is reported and no longer stops it.
+  - TileJSON is checked when a source loads: malformed fields, bounds far outside the world and tile addresses with one of these schemes make the source fail: `javascript:`, `vbscript:`, `file:`, `data:`, `blob:`, `about:`, `mailto:`, `tel:`, `sms:`, `ws:`, `wss:` and `ftp:`. Only a raster source with its `tiles` in the style may use base64 `data:` images (PNG, JPEG, WebP or AVIF). Any other scheme that is followed by `://` is kept for `transformRequest` or `addProtocol()`.
+  - A style is limited to 100,000 values and 256 levels. The inline `data` of its sources does not count toward the 100,000 values; all of it together may hold 5,000,000.
+  - The code that reports completed frames loads only when a scene uses it.
+  - When several `setStyle()` calls overlap, only the last one is applied, also when the style URLs load out of order. A canceled style URL reports no error.
+  - A `setStyle()` call made inside `transformStyle`, or by a listener of a style error, is the one that is applied.
+  - TileJSON tile addresses treat only plain placeholders such as `{z}` as template tokens.
+  - A style that a `setStyle()` call inside its own `transformStyle` replaces no longer reports a validation error, also with `diff: false` and for the first style.
+  - When a `setStyle()` call made from the `style.load` event of another style fails, the map keeps the address of the style that it shows.
+  - When a style change is stopped halfway, the map keeps the address of the style that it shows.
+  - A `setStyle()` call with `transformStyle` that waits for the first style no longer replaces the style of a newer call, and the map keeps the address of the first style in the meantime.
+  - Removing a map with a default `transformStyle` cancels a style URL that is still loading.
+  - A style object can be changed right after it is passed to the map, also when the map has no loaded style yet; the map shows it as it was.
+  - `prepareFeatures()` releases its abort listener also when the options object gets another signal in the meantime.
+  - PMTiles: tile addresses of an archive URL that ends in a slash keep that slash, and TileJSON offers no zoom above the `maxZoom` option. An archive without a zoom level up to `maxZoom` fails with `invalid-response`.
+  - When the code that reports completed frames cannot be loaded, the scene reports `engine` once and its completion port does nothing. Before it has loaded, the port has the same limits as after, and a scene that ends while it loads leaves no listener.
+  - After a scene layer is removed, `pick()`, `items()` and `setInteraction()` no longer reach it when another layer takes its id.
+
+### Patch Changes
+
+- f1bbd93: Large GeoJSON sources reach the map worker in less time and with less work on the page's thread.
+- 8a4a430: Map workers now report message encoding and decoding failures to the caller and release pending requests. Preparing a style resolves layer references once across all workers.
+- 1b9bbae: `lr-av-player` reports cue failures during playback and drops notices for sources that have already changed.
+
+  Maps apply zoom limits to archives with an unspecified maximum and handle style changes while the previous style is still loading.
+
+  Context menus keep the latest opening request while their dropdown loads and track form anchors even when fields share names with browser methods. Sheets and graphs keep keyboard focus on the intended control. Form summaries omit fields with no matching form.
+- 1ba893e: - PMTiles: TileJSON from your own `getTileJson()` offers no zoom above 30 when `maxZoom` is 30 or not set. Higher tiles were refused.
+- 454c7ce: Terrain sampling now takes the next batch from the waiting points without scanning every point already processed.
+
 ## 2.3.2
 
 ### Patch Changes

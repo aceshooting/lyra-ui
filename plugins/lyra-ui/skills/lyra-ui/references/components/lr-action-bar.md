@@ -7,7 +7,7 @@
 - **Family** `components/overlays/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `escapeClears` / `escape-clears` since `unreleased`; use property `without-escape-clears`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `escapeClears` / `escape-clears` since `39.0.0`; use property `without-escape-clears`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
 - **Optional peers** none
 - **Themeable via** 6 parts, 21 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `clear-button`: `--lr-action-bar-clear-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-active-border`, `--lr-icon-button-active-color`, `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-bg`, `--lr-icon-button-hover-border`, `--lr-icon-button-hover-color`, `--lr-icon-button-radius`; `toolbar`: `--lr-action-bar-padding`

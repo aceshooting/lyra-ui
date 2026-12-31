@@ -7,9 +7,9 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `appearance` / `appearance` since `unreleased`; use property `frame="card" or frame="plain"`; removal not before `41.0.0` — Container treatments across components use the shared frame vocabulary ('card' | 'plain').
-- **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean.
-- **Deprecated property** `searchTerm` since `unreleased`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
+- **Deprecated property** `appearance` / `appearance` since `39.0.0`; use property `frame="card" or frame="plain"`; removal not before `41.0.0` — Container treatments across components use the shared frame vocabulary ('card' | 'plain').
+- **Deprecated property** `autoCorrect` since `39.0.0`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean.
+- **Deprecated property** `searchTerm` since `39.0.0`; use property `query`; removal not before `41.0.0` — Searchable data components share the query property for the active filter string.
 - **Optional peers** none
 - **Themeable via** 69 parts, 31 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

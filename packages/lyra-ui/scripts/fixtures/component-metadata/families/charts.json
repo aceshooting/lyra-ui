@@ -29,7 +29,7 @@
       "kind": "property",
       "name": "selectedId",
       "attribute": "selected-id",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "selectedKey",
@@ -43,7 +43,7 @@
       "kind": "property",
       "name": "scale",
       "attribute": "scale",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "scaleType",

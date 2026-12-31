@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-transcript-minimap.js';` (stable alias, registers tag)
 - **Class** `LyraTranscriptMinimap`, unregistered from `@aceshooting/lyra-ui/components/conversation/transcript-minimap/transcript-minimap.class.js`
 - **Family** `components/conversation/` [siblings](../index.md)
-- **Status** `experimental` since `unreleased` — [maturity and deprecation policy](../shared/imports-and-registration.md)
+- **Status** `experimental` since `39.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

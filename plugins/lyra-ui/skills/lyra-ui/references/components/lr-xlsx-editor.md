@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-docs/xlsx/editor';` (registers the tag; ships in `@aceshooting/lyra-docs`)
 - **Class** `LyraXlsxEditor`, unregistered from `@aceshooting/lyra-docs/xlsx/editor.class`
 - **Family** `components/viewers/` [siblings](../index.md)
-- **Status** `experimental` since `unreleased` — [maturity and deprecation policy](../shared/imports-and-registration.md)
+- **Status** `experimental` since `0.12.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** `@aceshooting/lyra-docs` [CHANGELOG.md](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

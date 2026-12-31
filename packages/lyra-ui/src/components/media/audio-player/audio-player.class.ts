@@ -234,7 +234,7 @@ function volumeMutedGlyph(): SVGTemplateResult {
  * @cssprop --lr-icon-button-active-color - Pressed foreground color of icon buttons.
  * @cssprop [--lr-icon-button-radius=var(--lr-radius)] - Corner radius of icon buttons (play button defaults to pill).
  * @status experimental
- * @since unreleased
+ * @since 39.0.0
  */
 export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

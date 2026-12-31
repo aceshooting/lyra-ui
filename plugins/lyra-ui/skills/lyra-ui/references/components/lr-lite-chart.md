@@ -7,7 +7,7 @@
 - **Family** `components/charts/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
-- **Deprecated property** `scale` / `scale` since `unreleased`; use property `scale-type`; removal not before `41.0.0` — scaleType is the spelling lr-chart and lr-histogram use for the value axis scale.
+- **Deprecated property** `scale` / `scale` since `39.0.0`; use property `scale-type`; removal not before `41.0.0` — scaleType is the spelling lr-chart and lr-histogram use for the value axis scale.
 - **Optional peers** none
 - **Themeable via** 48 parts, 63 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

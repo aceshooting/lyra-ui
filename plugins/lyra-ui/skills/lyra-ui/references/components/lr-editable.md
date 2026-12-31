@@ -7,8 +7,8 @@
 - **Family** `components/forms/` [siblings](../index.md)
 - **Status** `experimental` since `38.3.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `selectOnFocus` / `select-on-focus` since `unreleased`; use property `without-select-on-focus`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
-- **Deprecated property** `showControls` / `show-controls` since `unreleased`; use property `with-controls`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
+- **Deprecated property** `selectOnFocus` / `select-on-focus` since `39.0.0`; use property `without-select-on-focus`; removal not before `41.0.0` — A boolean that defaults to true cannot be switched off by leaving its attribute out.
+- **Deprecated property** `showControls` / `show-controls` since `39.0.0`; use property `with-controls`; removal not before `41.0.0` — Optional parts that are off by default use the with- prefix.
 - **Optional peers** none
 - **Themeable via** 14 parts, 37 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

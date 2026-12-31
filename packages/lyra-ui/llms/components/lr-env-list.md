@@ -7,7 +7,7 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `stable` since `4.0.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `unreleased`; use property `without-copy`; removal not before `41.0.0` — Components with a copy action share the name without-copy.
+- **Deprecated property** `withoutCopyButton` / `without-copy-button` since `39.0.0`; use property `without-copy`; removal not before `41.0.0` — Components with a copy action share the name without-copy.
 - **Optional peers** none
 - **Themeable via** 8 parts, 4 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

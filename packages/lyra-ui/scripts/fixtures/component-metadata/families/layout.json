@@ -60,7 +60,7 @@
       "kind": "property",
       "name": "withoutCloseButton",
       "attribute": "without-close-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutClose",
@@ -74,7 +74,7 @@
       "kind": "property",
       "name": "withoutFocusButton",
       "attribute": "without-focus-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutFocus",
@@ -88,7 +88,7 @@
       "kind": "property",
       "name": "openDetails",
       "attribute": "open-details",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutOpenDetails",
@@ -102,7 +102,7 @@
       "kind": "property",
       "name": "noPanels",
       "attribute": "no-panels",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutPanels",

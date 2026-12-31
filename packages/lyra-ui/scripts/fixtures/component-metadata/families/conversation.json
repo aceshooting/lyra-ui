@@ -52,7 +52,7 @@
       "tag": "lr-agent-workspace",
       "kind": "property",
       "name": "composerMaxLength",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "composerMaxlength",
@@ -65,7 +65,7 @@
       "tag": "lr-agent-workspace",
       "kind": "property",
       "name": "composerMinLength",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "composerMinlength",
@@ -78,7 +78,7 @@
       "tag": "lr-agent-workspace",
       "kind": "property",
       "name": "composerReadOnly",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "composerReadonly",
@@ -91,7 +91,7 @@
       "tag": "lr-chat-composer",
       "kind": "property",
       "name": "maxLength",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "maxlength",
@@ -104,7 +104,7 @@
       "tag": "lr-chat-composer",
       "kind": "property",
       "name": "minLength",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "minlength",
@@ -117,7 +117,7 @@
       "tag": "lr-chat-composer",
       "kind": "property",
       "name": "readOnly",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "readonly",
@@ -131,7 +131,7 @@
       "kind": "property",
       "name": "announceStatus",
       "attribute": "announce-status",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutAnnouncements",
@@ -145,7 +145,7 @@
       "kind": "property",
       "name": "withoutCopyButton",
       "attribute": "without-copy-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutCopy",
@@ -159,7 +159,7 @@
       "kind": "property",
       "name": "withoutCopyButton",
       "attribute": "without-copy-button",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutCopy",
@@ -173,7 +173,7 @@
       "kind": "property",
       "name": "allowReply",
       "attribute": "allow-reply",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutReply",
@@ -186,7 +186,7 @@
       "tag": "lr-prompt-input",
       "kind": "property",
       "name": "maxLength",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "maxlength",
@@ -199,7 +199,7 @@
       "tag": "lr-prompt-input",
       "kind": "property",
       "name": "minLength",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "minlength",
@@ -212,7 +212,7 @@
       "tag": "lr-prompt-input",
       "kind": "property",
       "name": "readOnly",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "readonly",

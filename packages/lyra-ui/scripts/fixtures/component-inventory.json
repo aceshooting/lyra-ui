@@ -2,7 +2,7 @@
   "$comment": "Authoritative component, public-surface, and upstream mapping inventory. Refresh with generate-component-inventory.mjs using the pinned published manifests and artifact-bound black-box evidence; do not infer upstream behavior from implementation source.",
   "schemaVersion": 1,
   "pins": {
-    "lyraVersion": "38.4.0",
+    "lyraVersion": "39.0.0",
     "webawesome": {
       "version": "3.16.0",
       "commit": "3702c1d678887e8b7a40fd693714dd251f21fa7b"
@@ -2665,7 +2665,7 @@
             "kind": "property",
             "name": "escapeClears",
             "attribute": "escape-clears",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutEscapeClears",
@@ -2724,7 +2724,7 @@
               "kind": "property",
               "name": "escapeClears",
               "attribute": "escape-clears",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutEscapeClears",
@@ -2828,7 +2828,7 @@
               "kind": "property",
               "name": "escapeClears",
               "attribute": "escape-clears",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutEscapeClears",
@@ -5193,7 +5193,7 @@
             "tag": "lr-agent-workspace",
             "kind": "property",
             "name": "composerMaxLength",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "composerMaxlength",
@@ -5206,7 +5206,7 @@
             "tag": "lr-agent-workspace",
             "kind": "property",
             "name": "composerMinLength",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "composerMinlength",
@@ -5219,7 +5219,7 @@
             "tag": "lr-agent-workspace",
             "kind": "property",
             "name": "composerReadOnly",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "composerReadonly",
@@ -5741,7 +5741,7 @@
               "tag": "lr-agent-workspace",
               "kind": "property",
               "name": "composerMaxLength",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "composerMaxlength",
@@ -5781,7 +5781,7 @@
               "tag": "lr-agent-workspace",
               "kind": "property",
               "name": "composerMinLength",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "composerMinlength",
@@ -5831,7 +5831,7 @@
               "tag": "lr-agent-workspace",
               "kind": "property",
               "name": "composerReadOnly",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "composerReadonly",
@@ -7781,7 +7781,7 @@
             "kind": "property",
             "name": "withoutCloseButton",
             "attribute": "without-close-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutClose",
@@ -8096,7 +8096,7 @@
               "kind": "property",
               "name": "withoutCloseButton",
               "attribute": "without-close-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutClose",
@@ -8452,7 +8452,7 @@
               "kind": "property",
               "name": "withoutCloseButton",
               "attribute": "without-close-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutClose",
@@ -10814,7 +10814,7 @@
             "kind": "property",
             "name": "hideRestore",
             "attribute": "hide-restore",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutRestore",
@@ -10905,7 +10905,7 @@
               "kind": "property",
               "name": "hideRestore",
               "attribute": "hide-restore",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutRestore",
@@ -11039,7 +11039,7 @@
               "kind": "property",
               "name": "hideRestore",
               "attribute": "hide-restore",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutRestore",
@@ -12342,7 +12342,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "39.0.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -17953,7 +17953,7 @@
             "kind": "property",
             "name": "selected",
             "attribute": "selected",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "selectedKey",
@@ -18051,7 +18051,7 @@
               "kind": "property",
               "name": "selected",
               "attribute": "selected",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -18165,7 +18165,7 @@
               "kind": "property",
               "name": "selected",
               "attribute": "selected",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -18364,7 +18364,7 @@
             "kind": "property",
             "name": "displayValue",
             "attribute": "display-value",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutValueText",
@@ -18443,7 +18443,7 @@
               "kind": "property",
               "name": "displayValue",
               "attribute": "display-value",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutValueText",
@@ -18598,7 +18598,7 @@
               "kind": "property",
               "name": "displayValue",
               "attribute": "display-value",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutValueText",
@@ -18862,7 +18862,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "39.0.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -24814,7 +24814,7 @@
             "kind": "property",
             "name": "showWeekNumbers",
             "attribute": "show-week-numbers",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withWeekNumbers",
@@ -24902,7 +24902,7 @@
               "kind": "property",
               "name": "showWeekNumbers",
               "attribute": "show-week-numbers",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withWeekNumbers",
@@ -25102,7 +25102,7 @@
               "kind": "property",
               "name": "showWeekNumbers",
               "attribute": "show-week-numbers",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withWeekNumbers",
@@ -29880,7 +29880,7 @@
             "kind": "property",
             "name": "selectedId",
             "attribute": "selected-id",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "selectedKey",
@@ -29948,7 +29948,7 @@
               "kind": "property",
               "name": "selectedId",
               "attribute": "selected-id",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -30050,7 +30050,7 @@
               "kind": "property",
               "name": "selectedId",
               "attribute": "selected-id",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -30307,7 +30307,7 @@
             "tag": "lr-chat-composer",
             "kind": "property",
             "name": "maxLength",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "maxlength",
@@ -30320,7 +30320,7 @@
             "tag": "lr-chat-composer",
             "kind": "property",
             "name": "minLength",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "minlength",
@@ -30333,7 +30333,7 @@
             "tag": "lr-chat-composer",
             "kind": "property",
             "name": "readOnly",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "readonly",
@@ -30857,7 +30857,7 @@
               "tag": "lr-chat-composer",
               "kind": "property",
               "name": "maxLength",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "maxlength",
@@ -30897,7 +30897,7 @@
               "tag": "lr-chat-composer",
               "kind": "property",
               "name": "minLength",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "minlength",
@@ -30958,7 +30958,7 @@
               "tag": "lr-chat-composer",
               "kind": "property",
               "name": "readOnly",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "readonly",
@@ -31743,7 +31743,7 @@
             "kind": "property",
             "name": "announceStatus",
             "attribute": "announce-status",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutAnnouncements",
@@ -31792,7 +31792,7 @@
               "kind": "property",
               "name": "announceStatus",
               "attribute": "announce-status",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutAnnouncements",
@@ -31916,7 +31916,7 @@
               "kind": "property",
               "name": "announceStatus",
               "attribute": "announce-status",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutAnnouncements",
@@ -37378,7 +37378,7 @@
             "kind": "property",
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutCopy",
@@ -38254,7 +38254,7 @@
             "kind": "property",
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutCopy",
@@ -45135,7 +45135,7 @@
             "kind": "property",
             "name": "allowReply",
             "attribute": "allow-reply",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutReply",
@@ -45174,7 +45174,7 @@
               "kind": "property",
               "name": "allowReply",
               "attribute": "allow-reply",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutReply",
@@ -45287,7 +45287,7 @@
               "kind": "property",
               "name": "allowReply",
               "attribute": "allow-reply",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutReply",
@@ -45807,7 +45807,7 @@
             "kind": "property",
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutCopy",
@@ -45926,7 +45926,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -46050,7 +46050,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -51379,7 +51379,7 @@
             "kind": "property",
             "name": "flags",
             "attribute": "flags",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutFlags",
@@ -51514,7 +51514,7 @@
               "kind": "property",
               "name": "flags",
               "attribute": "flags",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFlags",
@@ -51835,7 +51835,7 @@
               "kind": "property",
               "name": "flags",
               "attribute": "flags",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFlags",
@@ -54480,7 +54480,7 @@
             "kind": "property",
             "name": "appearance",
             "attribute": "appearance",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "frame",
@@ -54493,7 +54493,7 @@
             "tag": "lr-data-grid",
             "kind": "property",
             "name": "autoCorrect",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "autocorrect",
@@ -54506,7 +54506,7 @@
             "tag": "lr-data-grid",
             "kind": "property",
             "name": "searchTerm",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "query",
@@ -54562,7 +54562,7 @@
               "kind": "property",
               "name": "appearance",
               "attribute": "appearance",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "frame",
@@ -55006,7 +55006,7 @@
               "kind": "property",
               "name": "appearance",
               "attribute": "appearance",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "frame",
@@ -55048,7 +55048,7 @@
               "tag": "lr-data-grid",
               "kind": "property",
               "name": "autoCorrect",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "autocorrect",
@@ -55499,7 +55499,7 @@
               "tag": "lr-data-grid",
               "kind": "property",
               "name": "searchTerm",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -63741,7 +63741,7 @@
             "kind": "property",
             "name": "showSource",
             "attribute": "show-source",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withSource",
@@ -63755,7 +63755,7 @@
             "kind": "property",
             "name": "showToolbar",
             "attribute": "show-toolbar",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutToolbar",
@@ -63833,7 +63833,7 @@
               "kind": "property",
               "name": "showSource",
               "attribute": "show-source",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withSource",
@@ -63856,7 +63856,7 @@
               "kind": "property",
               "name": "showToolbar",
               "attribute": "show-toolbar",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutToolbar",
@@ -63950,7 +63950,7 @@
               "kind": "property",
               "name": "showSource",
               "attribute": "show-source",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withSource",
@@ -63973,7 +63973,7 @@
               "kind": "property",
               "name": "showToolbar",
               "attribute": "show-toolbar",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutToolbar",
@@ -64276,7 +64276,7 @@
             "kind": "property",
             "name": "withoutCloseButton",
             "attribute": "without-close-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutClose",
@@ -64467,7 +64467,7 @@
               "kind": "property",
               "name": "withoutCloseButton",
               "attribute": "without-close-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutClose",
@@ -64651,7 +64651,7 @@
               "kind": "property",
               "name": "withoutCloseButton",
               "attribute": "without-close-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutClose",
@@ -66858,7 +66858,7 @@
             "kind": "property",
             "name": "searchTerm",
             "attribute": "search-term",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "query",
@@ -66990,7 +66990,7 @@
               "kind": "property",
               "name": "searchTerm",
               "attribute": "search-term",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -67196,7 +67196,7 @@
               "kind": "property",
               "name": "searchTerm",
               "attribute": "search-term",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -68044,7 +68044,7 @@
             "kind": "property",
             "name": "suppressDownload",
             "attribute": "suppress-download",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutDownload",
@@ -68195,7 +68195,7 @@
               "kind": "property",
               "name": "suppressDownload",
               "attribute": "suppress-download",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutDownload",
@@ -68403,7 +68403,7 @@
               "kind": "property",
               "name": "suppressDownload",
               "attribute": "suppress-download",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutDownload",
@@ -70438,7 +70438,7 @@
             "kind": "property",
             "name": "withoutCloseButton",
             "attribute": "without-close-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutClose",
@@ -70659,7 +70659,7 @@
               "kind": "property",
               "name": "withoutCloseButton",
               "attribute": "without-close-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutClose",
@@ -70863,7 +70863,7 @@
               "kind": "property",
               "name": "withoutCloseButton",
               "attribute": "without-close-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutClose",
@@ -71469,7 +71469,7 @@
             "kind": "property",
             "name": "withoutFocusButton",
             "attribute": "without-focus-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutFocus",
@@ -71575,7 +71575,7 @@
               "kind": "property",
               "name": "withoutFocusButton",
               "attribute": "without-focus-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFocus",
@@ -71668,7 +71668,7 @@
               "kind": "property",
               "name": "withoutFocusButton",
               "attribute": "without-focus-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFocus",
@@ -75638,7 +75638,7 @@
             "kind": "property",
             "name": "selectOnFocus",
             "attribute": "select-on-focus",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutSelectOnFocus",
@@ -75652,7 +75652,7 @@
             "kind": "property",
             "name": "showControls",
             "attribute": "show-controls",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withControls",
@@ -75891,7 +75891,7 @@
               "kind": "property",
               "name": "selectOnFocus",
               "attribute": "select-on-focus",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutSelectOnFocus",
@@ -75914,7 +75914,7 @@
               "kind": "property",
               "name": "showControls",
               "attribute": "show-controls",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withControls",
@@ -76227,7 +76227,7 @@
               "kind": "property",
               "name": "selectOnFocus",
               "attribute": "select-on-focus",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutSelectOnFocus",
@@ -76250,7 +76250,7 @@
               "kind": "property",
               "name": "showControls",
               "attribute": "show-controls",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withControls",
@@ -79424,7 +79424,7 @@
             "kind": "property",
             "name": "withoutFocusButton",
             "attribute": "without-focus-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutFocus",
@@ -79537,7 +79537,7 @@
               "kind": "property",
               "name": "withoutFocusButton",
               "attribute": "without-focus-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFocus",
@@ -79641,7 +79641,7 @@
               "kind": "property",
               "name": "withoutFocusButton",
               "attribute": "without-focus-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFocus",
@@ -80062,7 +80062,7 @@
             "kind": "property",
             "name": "withoutFocusButton",
             "attribute": "without-focus-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutFocus",
@@ -80203,7 +80203,7 @@
               "kind": "property",
               "name": "withoutFocusButton",
               "attribute": "without-focus-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFocus",
@@ -80377,7 +80377,7 @@
               "kind": "property",
               "name": "withoutFocusButton",
               "attribute": "without-focus-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutFocus",
@@ -80530,7 +80530,7 @@
             "kind": "property",
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutCopy",
@@ -80600,7 +80600,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -80673,7 +80673,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -80812,7 +80812,7 @@
             "tag": "lr-eval-dataset",
             "kind": "property",
             "name": "autoCorrect",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "autocorrect",
@@ -81034,7 +81034,7 @@
               "tag": "lr-eval-dataset",
               "kind": "property",
               "name": "autoCorrect",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "autocorrect",
@@ -85492,7 +85492,7 @@
             "kind": "property",
             "name": "search",
             "attribute": "search",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "query",
@@ -85506,7 +85506,7 @@
             "kind": "property",
             "name": "showTable",
             "attribute": "show-table",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withDataTable",
@@ -85604,7 +85604,7 @@
               "kind": "property",
               "name": "search",
               "attribute": "search",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -85627,7 +85627,7 @@
               "kind": "property",
               "name": "showTable",
               "attribute": "show-table",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withDataTable",
@@ -85749,7 +85749,7 @@
               "kind": "property",
               "name": "search",
               "attribute": "search",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -85772,7 +85772,7 @@
               "kind": "property",
               "name": "showTable",
               "attribute": "show-table",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withDataTable",
@@ -89804,7 +89804,7 @@
             "kind": "property",
             "name": "selectedId",
             "attribute": "selected-id",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "selectedKey",
@@ -89913,7 +89913,7 @@
               "kind": "property",
               "name": "selectedId",
               "attribute": "selected-id",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -90128,7 +90128,7 @@
               "kind": "property",
               "name": "selectedId",
               "attribute": "selected-id",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -90672,7 +90672,7 @@
             "kind": "property",
             "name": "showThresholds",
             "attribute": "show-thresholds",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withThresholds",
@@ -90761,7 +90761,7 @@
               "kind": "property",
               "name": "showThresholds",
               "attribute": "show-thresholds",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withThresholds",
@@ -90923,7 +90923,7 @@
               "kind": "property",
               "name": "showThresholds",
               "attribute": "show-thresholds",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withThresholds",
@@ -101054,7 +101054,7 @@
             "kind": "property",
             "name": "density",
             "attribute": "density",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "size",
@@ -101124,7 +101124,7 @@
               "kind": "property",
               "name": "density",
               "attribute": "density",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "size",
@@ -101276,7 +101276,7 @@
               "kind": "property",
               "name": "density",
               "attribute": "density",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "size",
@@ -106705,7 +106705,7 @@
             "kind": "property",
             "name": "allowReorder",
             "attribute": "allow-reorder",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "reorderable",
@@ -106718,7 +106718,7 @@
             "tag": "lr-key-value-input",
             "kind": "slot",
             "name": "error-text",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "slot",
               "name": "error",
@@ -106777,7 +106777,7 @@
               "kind": "property",
               "name": "allowReorder",
               "attribute": "allow-reorder",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "reorderable",
@@ -107109,7 +107109,7 @@
               "kind": "property",
               "name": "allowReorder",
               "attribute": "allow-reorder",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "reorderable",
@@ -107463,7 +107463,7 @@
               "tag": "lr-key-value-input",
               "kind": "slot",
               "name": "error-text",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "slot",
                 "name": "error",
@@ -113471,7 +113471,7 @@
             "kind": "property",
             "name": "scale",
             "attribute": "scale",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "scaleType",
@@ -113776,7 +113776,7 @@
               "kind": "property",
               "name": "scale",
               "attribute": "scale",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "scaleType",
@@ -114384,7 +114384,7 @@
               "kind": "property",
               "name": "scale",
               "attribute": "scale",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "scaleType",
@@ -116861,7 +116861,7 @@
             "kind": "property",
             "name": "search",
             "attribute": "search",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "query",
@@ -116875,7 +116875,7 @@
             "kind": "property",
             "name": "showSources",
             "attribute": "show-sources",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutSources",
@@ -116889,7 +116889,7 @@
             "kind": "property",
             "name": "showTimestamps",
             "attribute": "show-timestamps",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutTimestamps",
@@ -117026,7 +117026,7 @@
               "kind": "property",
               "name": "search",
               "attribute": "search",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -117049,7 +117049,7 @@
               "kind": "property",
               "name": "showSources",
               "attribute": "show-sources",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutSources",
@@ -117072,7 +117072,7 @@
               "kind": "property",
               "name": "showTimestamps",
               "attribute": "show-timestamps",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutTimestamps",
@@ -117284,7 +117284,7 @@
               "kind": "property",
               "name": "search",
               "attribute": "search",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -117307,7 +117307,7 @@
               "kind": "property",
               "name": "showSources",
               "attribute": "show-sources",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutSources",
@@ -117330,7 +117330,7 @@
               "kind": "property",
               "name": "showTimestamps",
               "attribute": "show-timestamps",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutTimestamps",
@@ -139082,7 +139082,7 @@
             "kind": "property",
             "name": "withoutSpinButtons",
             "attribute": "without-spin-buttons",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withNativeSpinButtons",
@@ -139621,7 +139621,7 @@
               "kind": "property",
               "name": "withoutSpinButtons",
               "attribute": "without-spin-buttons",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withNativeSpinButtons",
@@ -140239,7 +140239,7 @@
               "kind": "property",
               "name": "withoutSpinButtons",
               "attribute": "without-spin-buttons",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withNativeSpinButtons",
@@ -142352,7 +142352,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "39.0.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -156271,7 +156271,7 @@
             "kind": "property",
             "name": "showNotes",
             "attribute": "show-notes",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withNotes",
@@ -156409,7 +156409,7 @@
               "kind": "property",
               "name": "showNotes",
               "attribute": "show-notes",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withNotes",
@@ -156612,7 +156612,7 @@
               "kind": "property",
               "name": "showNotes",
               "attribute": "show-notes",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withNotes",
@@ -157725,7 +157725,7 @@
             "tag": "lr-prompt-input",
             "kind": "property",
             "name": "maxLength",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "maxlength",
@@ -157738,7 +157738,7 @@
             "tag": "lr-prompt-input",
             "kind": "property",
             "name": "minLength",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "minlength",
@@ -157751,7 +157751,7 @@
             "tag": "lr-prompt-input",
             "kind": "property",
             "name": "readOnly",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "readonly",
@@ -158255,7 +158255,7 @@
               "tag": "lr-prompt-input",
               "kind": "property",
               "name": "maxLength",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "maxlength",
@@ -158305,7 +158305,7 @@
               "tag": "lr-prompt-input",
               "kind": "property",
               "name": "minLength",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "minlength",
@@ -158385,7 +158385,7 @@
               "tag": "lr-prompt-input",
               "kind": "property",
               "name": "readOnly",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "readonly",
@@ -159326,7 +159326,7 @@
             "tag": "lr-prompt-studio",
             "kind": "property",
             "name": "autoCorrect",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "autocorrect",
@@ -159504,7 +159504,7 @@
               "tag": "lr-prompt-studio",
               "kind": "property",
               "name": "autoCorrect",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "autocorrect",
@@ -173069,7 +173069,7 @@
             "kind": "property",
             "name": "inputRules",
             "attribute": "input-rules",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutInputRules",
@@ -173228,7 +173228,7 @@
               "kind": "property",
               "name": "inputRules",
               "attribute": "input-rules",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutInputRules",
@@ -173619,7 +173619,7 @@
               "kind": "property",
               "name": "inputRules",
               "attribute": "input-rules",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutInputRules",
@@ -178516,7 +178516,7 @@
             "tag": "lr-search-query-input",
             "kind": "slot",
             "name": "error-text",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "slot",
               "name": "error",
@@ -179221,7 +179221,7 @@
               "tag": "lr-search-query-input",
               "kind": "slot",
               "name": "error-text",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "slot",
                 "name": "error",
@@ -180090,7 +180090,7 @@
             "kind": "property",
             "name": "openDetails",
             "attribute": "open-details",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutOpenDetails",
@@ -180169,7 +180169,7 @@
               "kind": "property",
               "name": "openDetails",
               "attribute": "open-details",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutOpenDetails",
@@ -180254,7 +180254,7 @@
               "kind": "property",
               "name": "openDetails",
               "attribute": "open-details",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutOpenDetails",
@@ -183105,7 +183105,7 @@
             "kind": "property",
             "name": "autoplayInterval",
             "attribute": "autoplay-interval",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "intervalMs",
@@ -183144,7 +183144,7 @@
               "kind": "property",
               "name": "autoplayInterval",
               "attribute": "autoplay-interval",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "intervalMs",
@@ -183319,7 +183319,7 @@
               "kind": "property",
               "name": "autoplayInterval",
               "attribute": "autoplay-interval",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "intervalMs",
@@ -184167,7 +184167,7 @@
             "kind": "property",
             "name": "dismissible",
             "attribute": "dismissible",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutDismiss",
@@ -184181,7 +184181,7 @@
             "kind": "property",
             "name": "modal",
             "attribute": "modal",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "nonModal",
@@ -184195,7 +184195,7 @@
             "kind": "property",
             "name": "showHandle",
             "attribute": "show-handle",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutHandle",
@@ -184254,7 +184254,7 @@
               "kind": "property",
               "name": "dismissible",
               "attribute": "dismissible",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutDismiss",
@@ -184297,7 +184297,7 @@
               "kind": "property",
               "name": "modal",
               "attribute": "modal",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "nonModal",
@@ -184350,7 +184350,7 @@
               "kind": "property",
               "name": "showHandle",
               "attribute": "show-handle",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutHandle",
@@ -184425,7 +184425,7 @@
               "kind": "property",
               "name": "dismissible",
               "attribute": "dismissible",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutDismiss",
@@ -184468,7 +184468,7 @@
               "kind": "property",
               "name": "modal",
               "attribute": "modal",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "nonModal",
@@ -184521,7 +184521,7 @@
               "kind": "property",
               "name": "showHandle",
               "attribute": "show-handle",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutHandle",
@@ -188907,7 +188907,7 @@
             "kind": "property",
             "name": "appearance",
             "attribute": "appearance",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "fillStyle",
@@ -188953,7 +188953,7 @@
               "kind": "property",
               "name": "appearance",
               "attribute": "appearance",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "fillStyle",
@@ -189085,7 +189085,7 @@
               "kind": "property",
               "name": "appearance",
               "attribute": "appearance",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "fillStyle",
@@ -190551,7 +190551,7 @@
             "kind": "property",
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutCopy",
@@ -190660,7 +190660,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -190764,7 +190764,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -197764,7 +197764,7 @@
             "kind": "property",
             "name": "noPanels",
             "attribute": "no-panels",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutPanels",
@@ -197897,7 +197897,7 @@
               "kind": "property",
               "name": "noPanels",
               "attribute": "no-panels",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutPanels",
@@ -198070,7 +198070,7 @@
               "kind": "property",
               "name": "noPanels",
               "attribute": "no-panels",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutPanels",
@@ -198798,7 +198798,7 @@
             "tag": "lr-table",
             "kind": "property",
             "name": "autoCorrect",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "autocorrect",
@@ -198812,7 +198812,7 @@
             "kind": "property",
             "name": "filterText",
             "attribute": "filter-text",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "query",
@@ -198826,7 +198826,7 @@
             "kind": "property",
             "name": "groupHeaders",
             "attribute": "group-headers",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutGroupHeaders",
@@ -199054,7 +199054,7 @@
               "kind": "property",
               "name": "filterText",
               "attribute": "filter-text",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -199087,7 +199087,7 @@
               "kind": "property",
               "name": "groupHeaders",
               "attribute": "group-headers",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutGroupHeaders",
@@ -199535,7 +199535,7 @@
               "tag": "lr-table",
               "kind": "property",
               "name": "autoCorrect",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "autocorrect",
@@ -199756,7 +199756,7 @@
               "kind": "property",
               "name": "filterText",
               "attribute": "filter-text",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "query",
@@ -199806,7 +199806,7 @@
               "kind": "property",
               "name": "groupHeaders",
               "attribute": "group-headers",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutGroupHeaders",
@@ -202636,7 +202636,7 @@
             "kind": "property",
             "name": "withoutCopyButton",
             "attribute": "without-copy-button",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutCopy",
@@ -202787,7 +202787,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -202962,7 +202962,7 @@
               "kind": "property",
               "name": "withoutCopyButton",
               "attribute": "without-copy-button",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCopy",
@@ -215214,7 +215214,7 @@
             "tag": "lr-tool-approval-dialog",
             "kind": "property",
             "name": "autoCorrect",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "autocorrect"
@@ -215478,7 +215478,7 @@
               "tag": "lr-tool-approval-dialog",
               "kind": "property",
               "name": "autoCorrect",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "autocorrect"
@@ -218103,7 +218103,7 @@
             "tag": "lr-tool-select-dialog",
             "kind": "property",
             "name": "autoCorrect",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "autocorrect"
@@ -218323,7 +218323,7 @@
               "tag": "lr-tool-select-dialog",
               "kind": "property",
               "name": "autoCorrect",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "autocorrect"
@@ -221386,7 +221386,7 @@
       "optionalPeers": [],
       "maturity": {
         "status": "experimental",
-        "since": "unreleased",
+        "since": "39.0.0",
         "deprecated": null,
         "profile": "new-component-experimental",
         "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
@@ -221685,7 +221685,7 @@
             "kind": "property",
             "name": "allowReorder",
             "attribute": "allow-reorder",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "reorderable",
@@ -221699,7 +221699,7 @@
             "kind": "property",
             "name": "showCounts",
             "attribute": "show-counts",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutCounts",
@@ -221712,7 +221712,7 @@
             "tag": "lr-transfer-list",
             "kind": "slot",
             "name": "error-text",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "slot",
               "name": "error",
@@ -221751,7 +221751,7 @@
               "kind": "property",
               "name": "allowReorder",
               "attribute": "allow-reorder",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "reorderable",
@@ -221944,7 +221944,7 @@
               "kind": "property",
               "name": "showCounts",
               "attribute": "show-counts",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCounts",
@@ -221999,7 +221999,7 @@
               "kind": "property",
               "name": "allowReorder",
               "attribute": "allow-reorder",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "reorderable",
@@ -222219,7 +222219,7 @@
               "kind": "property",
               "name": "showCounts",
               "attribute": "show-counts",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutCounts",
@@ -222289,7 +222289,7 @@
               "tag": "lr-transfer-list",
               "kind": "slot",
               "name": "error-text",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "slot",
                 "name": "error",
@@ -224643,7 +224643,7 @@
             "tag": "lr-tree-select",
             "kind": "slot",
             "name": "error-text",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "slot",
               "name": "error",
@@ -225299,7 +225299,7 @@
               "tag": "lr-tree-select",
               "kind": "slot",
               "name": "error-text",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "slot",
                 "name": "error",
@@ -231487,7 +231487,7 @@
             "kind": "property",
             "name": "selectedId",
             "attribute": "selected-id",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "selectedKey",
@@ -231501,7 +231501,7 @@
             "kind": "property",
             "name": "showConnectors",
             "attribute": "show-connectors",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutConnectors",
@@ -231515,7 +231515,7 @@
             "kind": "property",
             "name": "showTable",
             "attribute": "show-table",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withDataTable",
@@ -231529,7 +231529,7 @@
             "kind": "property",
             "name": "showValues",
             "attribute": "show-values",
-            "since": "unreleased",
+            "since": "39.0.0",
             "replacement": {
               "kind": "property",
               "name": "withoutValues",
@@ -231606,7 +231606,7 @@
               "kind": "property",
               "name": "selectedId",
               "attribute": "selected-id",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -231638,7 +231638,7 @@
               "kind": "property",
               "name": "showConnectors",
               "attribute": "show-connectors",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutConnectors",
@@ -231661,7 +231661,7 @@
               "kind": "property",
               "name": "showTable",
               "attribute": "show-table",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withDataTable",
@@ -231684,7 +231684,7 @@
               "kind": "property",
               "name": "showValues",
               "attribute": "show-values",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutValues",
@@ -231796,7 +231796,7 @@
               "kind": "property",
               "name": "selectedId",
               "attribute": "selected-id",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "selectedKey",
@@ -231828,7 +231828,7 @@
               "kind": "property",
               "name": "showConnectors",
               "attribute": "show-connectors",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutConnectors",
@@ -231851,7 +231851,7 @@
               "kind": "property",
               "name": "showTable",
               "attribute": "show-table",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withDataTable",
@@ -231874,7 +231874,7 @@
               "kind": "property",
               "name": "showValues",
               "attribute": "show-values",
-              "since": "unreleased",
+              "since": "39.0.0",
               "replacement": {
                 "kind": "property",
                 "name": "withoutValues",

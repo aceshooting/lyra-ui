@@ -7,7 +7,7 @@
 - **Family** `components/data/` [siblings](../index.md)
 - **Status** `experimental` since `33.2.0` — [maturity and deprecation policy](../shared/imports-and-registration.md)
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
-- **Deprecated property** `selected` / `selected` since `unreleased`; use property `selected-key`; removal not before `41.0.0` — The value is a row key, and other collections name such a value a key.
+- **Deprecated property** `selected` / `selected` since `39.0.0`; use property `selected-key`; removal not before `41.0.0` — The value is a row key, and other collections name such a value a key.
 - **Optional peers** none
 - **Themeable via** 14 parts, 6 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)

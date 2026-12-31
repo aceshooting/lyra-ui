@@ -41,7 +41,7 @@
       "kind": "property",
       "name": "showSource",
       "attribute": "show-source",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withSource",
@@ -55,7 +55,7 @@
       "kind": "property",
       "name": "showToolbar",
       "attribute": "show-toolbar",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutToolbar",
@@ -69,7 +69,7 @@
       "kind": "property",
       "name": "suppressDownload",
       "attribute": "suppress-download",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withoutDownload",
@@ -83,7 +83,7 @@
       "kind": "property",
       "name": "showNotes",
       "attribute": "show-notes",
-      "since": "unreleased",
+      "since": "39.0.0",
       "replacement": {
         "kind": "property",
         "name": "withNotes",
