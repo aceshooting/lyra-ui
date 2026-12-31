@@ -76,9 +76,11 @@ export const attribute = 'data-lr-current';
  * The deprecation checks below need `history.taggedCurrent`, which the checked-in fixture carries
  * for every commit between a release tag and the next version bump. A release-preparation run
  * nulls it transiently, so pin a synthetic snapshot instead of depending on that timing.
+ * Tagging the current version publishes its new components.
  */
 function withTaggedCurrent(metadata) {
-  metadata.history.taggedCurrent ??= {
+  if (metadata.history.taggedCurrent) return metadata;
+  metadata.history.taggedCurrent = {
     tag: `lyra-ui@${metadata.history.current.version}`,
     version: metadata.history.current.version,
     sourceCommit: '5'.repeat(40),
@@ -87,6 +89,12 @@ function withTaggedCurrent(metadata) {
     manifestSha256: '7'.repeat(64),
     tags: [...metadata.history.current.tags],
   };
+  const { assignments } = metadata;
+  assignments['published-experimental'] = [
+    ...assignments['published-experimental'],
+    ...assignments['new-component-experimental'],
+  ].sort();
+  assignments['new-component-experimental'] = [];
   return metadata;
 }
 
