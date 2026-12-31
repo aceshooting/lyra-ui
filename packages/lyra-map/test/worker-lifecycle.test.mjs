@@ -230,6 +230,50 @@ test('Actor rejects and drains pending requests on worker error and remove() whi
   await assert.rejects(pending3, { name: 'AbortError' });
 });
 
+test('Actor removal reports nothing as unhandled, and callers still learn about it', async (t) => {
+  const { Actor } = await loadTransformed('util/actor.ts', ['Actor'], {
+    ensureError: error => error,
+    isWorker: () => false,
+    subscribe: (target, type, listener, options) => {
+      target.addEventListener(type, listener, options);
+      return { unsubscribe: () => target.removeEventListener(type, listener, options) };
+    },
+    ErrorEvent: class {},
+    AbortError: class extends Error { name = 'AbortError'; },
+    serialize: value => value,
+    deserialize: value => value,
+    ThrottledInvoker: class { trigger() {} remove() {} },
+    location: { origin: 'https://app.example.com' },
+    self: {},
+    window: {}
+  });
+  const unhandled = [];
+  // The test runner fails a test on any unhandled rejection; this one counts them itself.
+  const runnerListeners = process.listeners('unhandledRejection');
+  process.removeAllListeners('unhandledRejection');
+  process.on('unhandledRejection', reason => unhandled.push(reason.message));
+  t.after(() => {
+    process.removeAllListeners('unhandledRejection');
+    for (const listener of runnerListeners) process.on('unhandledRejection', listener);
+  });
+  const actor = new Actor(Object.assign(new EventTarget(), { postMessage() {} }), 'map');
+  const failing = new Actor(Object.assign(new EventTarget(), { postMessage() {} }), 'map');
+
+  const pending = actor.sendAsync({ type: 'RS', data: {} });
+  actor.remove();
+  const late = actor.sendAsync({ type: 'RS', data: {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(unhandled, []);
+  await assert.rejects(pending, { name: 'AbortError', message: 'Actor removed' });
+  await assert.rejects(late, { name: 'AbortError', message: 'Actor removed' });
+
+  // A real failure that nobody handles is still reported.
+  failing.sendAsync({ type: 'RS', data: {} });
+  failing._fail(new Error('Worker failed to load'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(unhandled, ['Worker failed to load']);
+});
+
 test('WorkerPool drops a set whose script never loaded and keeps one that already answered', async () => {
   const respondedWorkers = new WeakSet();
   const created = [];

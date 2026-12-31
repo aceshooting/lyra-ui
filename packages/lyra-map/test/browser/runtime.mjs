@@ -163,6 +163,7 @@ async function positive(name) {
     }
     await target.waitForFunction(() => window.ready, null, { timeout: 15000 });
     result = await target.evaluate((name) => window.fixture.run(name), name);
+    if (name === 'remove-busy-map') await target.evaluate(() => window.fixture.removeAtOnce());
     await target.evaluate(() => window.fixture.finish());
     if (name === 'built-in-mixed-direction-label' && externalScripts.length) {
       throw Error('Mixed-direction label requested an external text plugin: ' + JSON.stringify(externalScripts));
@@ -207,6 +208,7 @@ const cases = process.env.MAP_TEST_CASES?.split(',') ?? [
   'context-restore',
   'worker-restart',
   'reconnect',
+  'remove-busy-map',
   ...preparedAdversarialCases,
   ...adversarialCases
 ];

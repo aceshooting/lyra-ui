@@ -302,9 +302,24 @@ export const completePlugin = {
             return Promise.reject(this._failedError);
         }
         if (this._removed) {
-            return Promise.reject(new AbortError('Actor removed'));
+            const removed = Promise.reject(new AbortError('Actor removed'));
+            removed.catch(() => {});
+            return removed;
         }
-        return new Promise((resolve, reject) => {`
+        const request = new Promise<RequestResponseMessageMap[T][1]>((resolve, reject) => {`
+      );
+      // Removal is no failure: a request it ends counts as handled from the start, also when its caller attaches
+      // a handler later or never. A caller that waits for the request still gets the AbortError.
+      code = replace(code, '    reject: (reason?: Error) => void;\n', '    reject: (reason?: Error) => void;\n    settleQuietly: () => void;\n');
+      code = replace(
+        code,
+        '            this.resolveRejects[id] = {\n',
+        '            this.resolveRejects[id] = {\n                settleQuietly: () => { request.catch(() => {}); },\n'
+      );
+      code = replace(
+        code,
+        '        });\n    }\n\n    receive(',
+        '        });\n        return request;\n    }\n\n    receive('
       );
       // Request encoding and delivery share the same pending entry and abort subscription.
       code = replace(code, 'const messageToPost: MessageData = {', 'try {\n            const messageToPost: MessageData = {');
@@ -393,6 +408,7 @@ export const completePlugin = {
 
     remove(): void {
         this._removed = true;
+        for (const entry of Object.values(this.resolveRejects)) entry.settleQuietly();
         this._rejectPending(new AbortError('Actor removed'));
         this.invoker.remove();
         this.subscription.unsubscribe();

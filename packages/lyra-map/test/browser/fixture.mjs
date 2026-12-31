@@ -150,6 +150,13 @@ function remove(map) {
     c.remove();
   }
 }
+/**
+ * Removes the maps from a microtask, as a component does when it leaves the page, and settles in the same turn.
+ * The Firefox driver then reports a rejection whose handler is attached only one microtask later.
+ */
+async function removeAtOnce() {
+  queueMicrotask(() => { for (const map of [...maps]) remove(map); });
+}
 async function finish() {
   for (const map of [...maps]) remove(map);
   await sleep(100);
@@ -175,6 +182,7 @@ window.fixture = {
   make,
   change,
   finish,
+  removeAtOnce,
   until,
   sleep,
   async run(name) {
@@ -588,6 +596,28 @@ window.fixture = {
       m = await make(vectorStyle());
       assert(m.queryRenderedFeatures().length > 0, 'fresh map after removal');
       remove(m);
+    } else if (name === 'remove-busy-map') {
+      const unhandled = [];
+      const record = (event) => unhandled.push(String(event.reason));
+      window.addEventListener('unhandledrejection', record);
+      const busy = async () => {
+        const m = await make({ ...geoStyle(), sources: {
+          sample: { type: 'geojson', data, cluster: true },
+          other: { type: 'geojson', data }
+        } });
+        for (const id of ['sample', 'other']) m.getSource(id).setData(data);
+        return m;
+      };
+      const m = await busy();
+      const answer = m.getSource('sample').getClusterExpansionZoom(1).then(() => 'answered', (error) => error.name);
+      // Two ticks: the request has been sent and its worker cannot have answered yet.
+      await undefined; await undefined;
+      remove(m);
+      assert((await answer) === 'AbortError', 'a caller learns that the map was removed');
+      await sleep(100);
+      window.removeEventListener('unhandledrejection', record);
+      assert(!unhandled.length, 'unhandled rejections: ' + unhandled.join());
+      await busy(); // removeAtOnce() removes this one
     } else throw Error('Unknown case ' + name);
     assert(errors.length === startErrors, JSON.stringify(errors.slice(startErrors)));
     return { name, passed: true, initialReadiness: initialReadiness.slice(startReadiness) };
