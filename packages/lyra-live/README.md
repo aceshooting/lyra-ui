@@ -6,8 +6,8 @@ Live chat dashboards for Lyra UI. A user asks a question; a model answers in a c
 validated `lr-gen-view` dashboard beside it. The package supplies:
 
 - **Provider connectors** over plain `fetch` and Server-Sent Events: Anthropic, OpenAI, Mistral,
-  OVHcloud AI Endpoints, Google Gemini (native or OpenAI-compatible), and local models (Ollama,
-  vLLM, any OpenAI-compatible endpoint). No provider SDK is used.
+  DeepSeek, Kimi (Moonshot AI), OVHcloud AI Endpoints, Google Gemini (native or OpenAI-compatible),
+  and local models (Ollama, vLLM, any OpenAI-compatible endpoint). No provider SDK is used.
 - **A stateless agent loop** that streams a model call, runs tools, validates dashboards, sends
   repair diagnostics back and stops within bounded rounds.
 - **`<lr-live-chat>`**, one element with three modes: `scripted` (a choice tree, no model, no key),
@@ -267,8 +267,10 @@ export const handler = createLiveChatHandler({
 | `'titles'` | Short titles while the model thinks: the choice for a lively wait. A beta feature of Anthropic, switched on by a request header that is sent only with this value | Anthropic |
 | `'summary'` | The provider's summary of the reasoning. The newest Claude models send it only after they have finished thinking, so it does not shorten the wait. Gemini sends thought summaries when it has some | Anthropic, OpenAI Responses, `gemini` |
 
-- OpenAI Responses requests a summary for either display option. Chat Completions endpoints
-  ignore both settings. Gemini ignores `'titles'`.
+- OpenAI Responses requests a summary for either display option. Chat Completions endpoints send
+  the same request for every setting and forward streamed reasoning (`reasoning_content` from
+  DeepSeek, Kimi and similar models, or Mistral structured `thinking` chunks) whenever `reasoning`
+  is `'titles'` or `'summary'`. Gemini ignores `'titles'`.
 - The display costs nothing extra: the provider bills the model's thinking whether it is shown or not. But
   Claude also gets `thinking: { type: 'adaptive' }` in requests without an effort, and a model that would
   have answered such a request without thinking then thinks, and bills it.
@@ -504,7 +506,7 @@ whether the certificates are missing. The build needs a C compiler.
 
 | Variable | Effect |
 | --- | --- |
-| `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |
+| `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `DEEPSEEK`, `KIMI`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |
 | `LYRA_LIVE_<PROVIDER>_BASE_URL` | Self-hosted `OLLAMA`, `VLLM`, `CUSTOM`, or another endpoint for a hosted one |
 | `LYRA_LIVE_OPENAI_API` | `responses` or `chat-completions`. By default the OpenAI preset uses Responses on `api.openai.com` and Chat Completions on other hosts |
 | `LYRA_LIVE_PASSWORD`, `LYRA_LIVE_SESSION_SECRET` | Shared-password sign-in (`POST {base}/login`, `/logout`) with a signed `HttpOnly` cookie; `/logout` needs a JSON content type or the header `x-lyra-live: 1`; a password names nobody, so stored history is shared (`LYRA_LIVE_SHARED_HISTORY`). Otherwise every caller is admitted, so keep the default loopback bind |

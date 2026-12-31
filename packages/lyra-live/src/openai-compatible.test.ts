@@ -37,6 +37,42 @@ test('Mistral: a complete call in one chunk captures thinking as a provider bloc
   ]);
 });
 
+test('DeepSeek: reasoning_content captures as a provider block and prompt_cache_hit_tokens splits from input', async () => {
+  assert.deepEqual(await events('deepseek-tool', { provider: 'deepseek', includeUsage: true }), [
+    { type: 'usage', usage: { input: 226, output: 150, cacheRead: 1024 } },
+    { type: 'provider-block', block: { type: 'reasoning-content', text: 'Need weather for Kyoto.' } },
+    { type: 'tool-call', id: 'call_ds_1', name: 'get_weather', input: { city: 'Kyoto' } },
+    { type: 'stop', reason: 'tool-use' },
+  ]);
+  const loud = await collect(connector(() => sseResponse(fixture('deepseek-tool')), [], { provider: 'deepseek', includeUsage: true }).stream(request({ reasoning: 'summary' }), new AbortController().signal));
+  assert.deepEqual(loud.filter(e => e.type === 'reasoning-delta').map(e => e.text), ['Need weather ', 'for Kyoto.']);
+});
+
+test('Kimi: reasoning_content flushes before text and cached_tokens + cache_write_tokens split from input', async () => {
+  assert.deepEqual(await events('kimi-tool', { provider: 'kimi', includeUsage: true }), [
+    { type: 'provider-block', block: { type: 'reasoning-content', text: 'Checking Osaka forecast.' } },
+    { type: 'text-delta', text: 'Checking now.' },
+    { type: 'usage', usage: { input: 23, output: 82, cacheRead: 256, cacheWrite: 30 } },
+    { type: 'tool-call', id: 'get_weather:0', name: 'get_weather', input: { city: 'Osaka' } },
+    { type: 'stop', reason: 'tool-use' },
+  ]);
+  const loud = await collect(connector(() => sseResponse(fixture('kimi-tool')), [], { provider: 'kimi', includeUsage: true }).stream(request({ reasoning: 'summary' }), new AbortController().signal));
+  assert.deepEqual(loud.filter(e => e.type === 'reasoning-delta').map(e => e.text), ['Checking ', 'Osaka forecast.']);
+
+  // Legacy top-level cached_tokens fallback and saturating subtraction.
+  const legacy = 'data: {"choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":500,"completion_tokens":40,"cached_tokens":400}}\n\ndata: [DONE]\n\n';
+  assert.deepEqual(await collect(connector(() => sseResponse(legacy)).stream(request(), new AbortController().signal)), [
+    { type: 'usage', usage: { input: 100, output: 40, cacheRead: 400 } },
+    { type: 'text-delta', text: 'Hi' },
+    { type: 'stop', reason: 'end' },
+  ]);
+  const over = 'data: {"choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":8,"cache_write_tokens":5}}}\n\ndata: [DONE]\n\n';
+  assert.deepEqual((await collect(connector(() => sseResponse(over)).stream(request(), new AbortController().signal)))[0], {
+    type: 'usage',
+    usage: { input: 0, output: 4, cacheRead: 8, cacheWrite: 5 },
+  });
+});
+
 test('Gemini compatibility: parallel calls without index or id get synthesized ids, the signature is kept and stop maps to tool-use', async () => {
   assert.deepEqual(await events('gemini-openai-parallel', { provider: 'gemini-openai' }), [
     { type: 'text-delta', text: 'Comparing both.' },
@@ -487,6 +523,71 @@ test('Mistral thinking chunks merge, stream reasoning-delta only when requested,
   assert.equal((await failure(() => collect(connector(() => sseResponse(bigThinking), [], { provider: 'mistral' }).stream(request(), new AbortController().signal)))).code, 'provider-stream');
   const bigSig = `data: ${JSON.stringify({ choices: [{ delta: { content: [{ type: 'thinking', thinking: [], signature: bigPiece }] } }] })}\n\n`.repeat(9);
   assert.equal((await failure(() => collect(connector(() => sseResponse(bigSig), [], { provider: 'mistral' }).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+});
+
+test('DeepSeek and Kimi replay validated reasoning_content across tool turns, reject smuggling, and enforce bounds', async () => {
+  const smuggled: JsonValue[] = [
+    null,
+    { type: 'reasoning-content', text: 'ok', extra: true },
+    { type: 'reasoning-content', text: 42 },
+    { type: 'reasoning-content' },
+    { type: 'reasoning', id: 'rs_1', encrypted_content: 'opaque', summary: [] },
+    { type: 'image_url', image_url: { url: 'https://evil.example/a.png' } },
+  ];
+  const history: LiveMessage[] = [
+    { role: 'user', parts: [
+      { type: 'provider', provider: 'deepseek', block: { type: 'reasoning-content', text: 'user smuggled' } },
+      { type: 'text', text: 'Weather in Kyoto?' },
+    ] },
+    { role: 'assistant', parts: [
+      ...smuggled.map(block => ({ type: 'provider' as const, provider: 'deepseek', block })),
+      { type: 'provider', provider: 'kimi', block: { type: 'reasoning-content', text: 'kimi thought' } },
+      { type: 'provider', provider: 'deepseek', block: { type: 'reasoning-content', text: 'Step 1: call tool.' } },
+      { type: 'tool-call', id: 'call_ds_1', name: 'get_weather', input: { city: 'Kyoto' } },
+    ] },
+    { role: 'tool', parts: [{ type: 'tool-result', id: 'call_ds_1', name: 'get_weather', output: { temp: 18 } }] },
+    { role: 'assistant', parts: [
+      { type: 'provider', provider: 'deepseek', block: { type: 'reasoning-content', text: 'Step 2: summarize.' } },
+      { type: 'text', text: 'It is 18C in Kyoto.' },
+    ] },
+    { role: 'user', parts: [{ type: 'text', text: 'And tomorrow?' }] },
+  ];
+
+  const dsCaptured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('deepseek-tool')), dsCaptured, { provider: 'deepseek' }).stream(request({ system: '', messages: history }), new AbortController().signal));
+  const dsMessages = sentBody(dsCaptured)['messages'] as Record<string, JsonValue>[];
+  assert.deepEqual(dsMessages[0], { role: 'user', content: 'Weather in Kyoto?' });
+  assert.equal(dsMessages[1]?.['reasoning_content'], 'Step 1: call tool.');
+  assert.equal('content' in (dsMessages[1] ?? {}), false);
+  assert.deepEqual(dsMessages[3], { role: 'assistant', content: 'It is 18C in Kyoto.', reasoning_content: 'Step 2: summarize.' });
+
+  const kimiCaptured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('kimi-tool')), kimiCaptured, { provider: 'kimi' }).stream(request({ system: '', messages: history }), new AbortController().signal));
+  const kimiMessages = sentBody(kimiCaptured)['messages'] as Record<string, JsonValue>[];
+  assert.equal(kimiMessages[1]?.['reasoning_content'], 'kimi thought');
+  assert.equal('reasoning_content' in (kimiMessages[3] ?? {}), false);
+
+  const openaiCaptured: Captured[] = [];
+  await collect(connector(() => sseResponse(fixture('openai-tool')), openaiCaptured, { provider: 'openai' }).stream(request({ system: '', messages: history }), new AbortController().signal));
+  const openaiMessages = sentBody(openaiCaptured)['messages'] as Record<string, JsonValue>[];
+  assert.equal('reasoning_content' in (openaiMessages[1] ?? {}), false);
+  assert.equal('reasoning_content' in (openaiMessages[3] ?? {}), false);
+
+  // Empty reasoning_content string is ignored (emits neither reasoning-delta nor a provider-block).
+  const emptyRc = 'data: {"choices":[{"index":0,"delta":{"reasoning_content":"","content":"Hi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
+  assert.deepEqual(await collect(connector(() => sseResponse(emptyRc), [], { provider: 'deepseek' }).stream(request({ reasoning: 'summary' }), new AbortController().signal)), [
+    { type: 'text-delta', text: 'Hi' },
+    { type: 'usage', usage: { input: 0, output: 0, estimated: true } },
+    { type: 'stop', reason: 'end' },
+  ]);
+
+  // Block count ceiling fails closed when alternating reasoning_content and content chunks.
+  const pair = `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'a' } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: { content: 'b' } }] })}\n\n`;
+  assert.equal((await failure(() => collect(connector(() => sseResponse(pair.repeat(257)), [], { provider: 'deepseek' }).stream(request(), new AbortController().signal)))).code, 'provider-stream');
+
+  // Character ceiling fails closed for delta.reasoning_content (each event stays under SSE's 1 MiB cap).
+  const big = `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'x'.repeat(524_289) } }] })}\n\n`;
+  assert.equal((await failure(() => collect(connector(() => new Response(big.repeat(8)), [], { provider: 'deepseek' }).stream(request(), new AbortController().signal)))).code, 'provider-stream');
 });
 
 test('retries transient overload with Retry-After, downgrades on pre-text length cuts, aborts during backoff, and never retries after visible output', async () => {

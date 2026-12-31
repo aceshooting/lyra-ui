@@ -545,8 +545,8 @@ jobs:
       # so this surfaces as a Firefox-only failure. /root is root-owned, and staying constant for
       # the whole job keeps the pnpm store on one path.
       HOME: /root
-    # Covers two bounded installs, setup, the measured fourteen-minute shard and artifact upload.
-    timeout-minutes: 20
+    # Covers two bounded installs, setup, the measured thirteen- to eighteen-minute shard and artifact upload.
+    timeout-minutes: 40
     steps:
       - name: Match the runner's default font resolution
         run: |

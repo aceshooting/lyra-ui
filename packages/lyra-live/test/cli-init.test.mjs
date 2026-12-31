@@ -62,6 +62,7 @@ test('init --mode browser writes a static BYOK page offering hosted and local pr
   }
   assert.match(files['index.html'], /<lr-live-chat[^>]*mode="browser"/u);
   for (const preset of ['anthropic', 'openai', 'mistral', 'gemini', 'ollama', 'vllm', 'custom']) assert.match(files['main.js'], new RegExp(`'${preset}'`, 'u'));
+  for (const serverOnly of ['deepseek', 'kimi']) assert.doesNotMatch(files['main.js'], new RegExp(`'${serverOnly}'`, 'u'), `browser starter excludes no-CORS preset ${serverOnly}`);
   assert.match(files['README.md'], /OLLAMA_ORIGINS/u);
   assert.match(files['README.md'], /--allowed-origins/u);
   assert.match(files['README.md'], /sessionStorage/u);
@@ -139,7 +140,7 @@ test('the server starter imports only public lyra-live and lyra-gen subpaths, no
   const server = await readFile(join(base, 'server.mjs'), 'utf8');
   assert.match(server, /from '@aceshooting\/lyra-live\/server\.js'/u);
   assert.match(server, /from '@aceshooting\/lyra-live\/open-data\.js'/u);
-  for (const id of ['anthropic', 'openai', 'mistral', 'gemini', 'ovh', 'ollama', 'vllm']) assert.ok(server.includes(`'${id}'`), `server.mjs configures ${id}`);
+  for (const id of ['anthropic', 'openai', 'mistral', 'deepseek', 'kimi', 'gemini', 'ovh', 'ollama', 'vllm']) assert.ok(server.includes(`'${id}'`), `server.mjs configures ${id}`);
   for (const name of ['LYRA_LIVE_OLLAMA_URL', 'LYRA_LIVE_VLLM_URL', 'LYRA_LIVE_DEFAULT_PROVIDER', 'LYRA_LIVE_ANTHROPIC_VERSION']) assert.ok(server.includes(name), name);
   for (const name of ['server.mjs', 'address.mjs', 'check.mjs', 'history-store.mjs', 'sample-tool.mjs', 'main.js', 'vite.config.js']) {
     const check = spawnSync(process.execPath, ['--check', join(base, name)], { encoding: 'utf8' });
@@ -152,7 +153,7 @@ test('.env.example documents every variable with empty or obviously fake values'
   const env = await readFile(join(base, '.env.example'), 'utf8');
   const entries = env.split('\n').filter(line => /^[A-Z_]+=/u.test(line)).map(line => line.split('='));
   const names = entries.map(([name]) => name);
-  for (const provider of ['ANTHROPIC', 'OPENAI', 'MISTRAL', 'GEMINI', 'OVH']) assert.ok(names.includes(`LYRA_LIVE_${provider}_API_KEY`), provider);
+  for (const provider of ['ANTHROPIC', 'OPENAI', 'MISTRAL', 'DEEPSEEK', 'KIMI', 'GEMINI', 'OVH']) assert.ok(names.includes(`LYRA_LIVE_${provider}_API_KEY`), provider);
   for (const name of ['LYRA_LIVE_OLLAMA_URL', 'LYRA_LIVE_VLLM_URL', 'LYRA_LIVE_DEFAULT_PROVIDER', 'LYRA_LIVE_ANTHROPIC_VERSION']) assert.ok(env.includes(name), name);
   for (const [name, value = ''] of entries) {
     if (name.endsWith('_API_KEY')) assert.equal(value, '', `${name} ships empty`);
@@ -294,6 +295,7 @@ test('the browser page ships a policy that covers the offered providers without 
   const origins = directives['connect-src'];
   assert.equal(origins[0], "'self'");
   for (const origin of ['http://localhost:11434', 'http://localhost:8000', 'https://api.anthropic.com', 'https://api.openai.com', 'https://api.mistral.ai', 'https://generativelanguage.googleapis.com', 'https://oai.endpoints.kepler.ai.cloud.ovh.net']) assert.ok(origins.includes(origin), origin);
+  for (const excluded of ['https://api.deepseek.com', 'https://api.moonshot.ai']) assert.equal(origins.includes(excluded), false, `browser CSP excludes no-CORS origin ${excluded}`);
   assert.doesNotMatch(html, /<style|\sstyle=|unsafe-inline|<script(?![^>]*\ssrc=)/u);
   assert.match(await readFile(join(base, 'vite.config.js'), 'utf8'), /apply: 'serve'/u, 'the dev server drops the tag');
 }));

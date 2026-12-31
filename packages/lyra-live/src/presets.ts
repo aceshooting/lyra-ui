@@ -7,7 +7,18 @@ import type { LiveRetryPolicy } from './connector.js';
 import { normalizeBaseUrl } from './provider-http.js';
 
 /** Built-in preset ids. */
-export type LivePresetId = 'anthropic' | 'openai' | 'mistral' | 'ovh' | 'gemini' | 'gemini-openai' | 'ollama' | 'vllm' | 'custom';
+export type LivePresetId =
+  | 'anthropic'
+  | 'openai'
+  | 'mistral'
+  | 'deepseek'
+  | 'kimi'
+  | 'ovh'
+  | 'gemini'
+  | 'gemini-openai'
+  | 'ollama'
+  | 'vllm'
+  | 'custom';
 
 /** Provider family. The OpenAI preset also supports the native Responses API. */
 export type LiveProviderKind = 'anthropic' | 'openai-compatible' | 'gemini';
@@ -80,6 +91,17 @@ export const providerPresets: Readonly<Record<LivePresetId, LiveProviderPreset>>
     promptCacheKey: true,
     retryPolicy: Object.freeze({ maxRetries: 2, downgradeEffortOnRetry: true }),
     keyUrl: 'https://console.mistral.ai/api-keys',
+  }),
+  deepseek: preset('deepseek', 'DeepSeek', 'https://api.deepseek.com', 'openai-compatible', {
+    includeUsage: true,
+    effortParam: 'reasoning_effort',
+    keyUrl: 'https://platform.deepseek.com/api_keys',
+  }),
+  kimi: preset('kimi', 'Kimi', 'https://api.moonshot.ai/v1', 'openai-compatible', {
+    includeUsage: true,
+    effortParam: 'reasoning_effort',
+    maxTokensParam: 'max_completion_tokens',
+    keyUrl: 'https://platform.kimi.ai/console/api-keys',
   }),
   ovh: preset('ovh', 'OVHcloud AI Endpoints', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', 'openai-compatible', { keyUrl: 'https://endpoints.ai.cloud.ovh.net/' }),
   gemini: preset('gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta', 'gemini', { keyUrl: 'https://aistudio.google.com/apikey' }),

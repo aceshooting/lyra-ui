@@ -1,7 +1,7 @@
 //! OpenAI Responses and compatible Chat Completions connectors over HTTPS and SSE. Shared transport serves
-//! OpenAI, Mistral, OVHcloud AI Endpoints, Gemini's compatibility endpoint and self-hosted servers
-//! (Ollama, vLLM, llama.cpp and similar): the differences are request options, and the stream
-//! reader tolerates the dialects.
+//! OpenAI, Mistral, DeepSeek, Kimi (Moonshot AI), OVHcloud AI Endpoints, Gemini's compatibility
+//! endpoint and self-hosted servers (Ollama, vLLM, llama.cpp and similar): the differences are
+//! request options, and the stream reader tolerates the dialects.
 //!
 //! Self-hosted servers: vLLM needs `--enable-auto-tool-choice --tool-call-parser <parser>` for
 //! tool calls. A server that rejects a tools request fails with `provider-rejected`.

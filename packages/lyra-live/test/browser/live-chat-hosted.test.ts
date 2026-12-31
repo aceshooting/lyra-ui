@@ -15,6 +15,8 @@ const HOSTED: readonly { id: LivePresetId; origin: string; label: string; stream
   { id: 'anthropic', origin: 'https://api.anthropic.com', label: 'Anthropic', stream: anthropicTextStream },
   { id: 'openai', origin: 'https://api.openai.com', label: 'OpenAI', stream: textStream },
   { id: 'mistral', origin: 'https://api.mistral.ai', label: 'Mistral AI', stream: openAiTextStream },
+  { id: 'deepseek', origin: 'https://api.deepseek.com', label: 'DeepSeek', stream: openAiTextStream },
+  { id: 'kimi', origin: 'https://api.moonshot.ai', label: 'Kimi', stream: openAiTextStream },
   { id: 'gemini', origin: 'https://generativelanguage.googleapis.com', label: 'Google Gemini', stream: geminiTextStream },
 ];
 

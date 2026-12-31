@@ -34,6 +34,7 @@ decides whether it is allowed. The connectors send the smallest header set each 
 | --- | --- | --- |
 | `anthropic` | `x-api-key`, `anthropic-version`, `content-type`, `anthropic-dangerous-direct-browser-access: true` (browser only), `anthropic-beta` (only when `betas` is set) | `anthropic-version` is a required option; set it with the element's `anthropic-version` attribute. |
 | `openai`, `mistral`, `ovh`, `gemini-openai` | `Authorization`, `Content-Type` | Mistral accepts only a fixed header list and Gemini's compatibility endpoint refuses unknown headers, so nothing else is sent. |
+| `deepseek`, `kimi` | `Authorization`, `Content-Type` | Server mode or a backend proxy only: neither `api.deepseek.com` nor `api.moonshot.ai` sends browser CORS headers, so direct browser requests are blocked. Point `kimi` at `https://api.moonshot.cn/v1` via `baseUrl` for the mainland China endpoint. |
 | `gemini` (native) | `x-goog-api-key`, `Content-Type` | The key never goes in a `?key=` query parameter, so it stays out of URLs, logs and referrers. |
 | `ollama`, `vllm`, `custom` | `Content-Type`, plus `Authorization` only when a key is given | Self-hosted servers: the key is optional. |
 
@@ -136,12 +137,14 @@ The prompt, `history`, `viewContext` (the dashboard on screen), `requestContext`
 a `history` are accepted only in assistant messages. The Anthropic connector replays only the block
 types the API itself streams. OpenAI Responses reconstructs only encrypted reasoning items and
 recognized assistant phases from those blocks. The Chat Completions connector replays only validated
-`thinking` blocks (text sub-items plus optional `closed` or `signature` fields) and tool-call
-`extra_content` belonging to the same provider, dropping any smuggled media, document, audio or tool
-blocks. When `prompt_cache_key` is enabled, server turns pass only the validated conversation id,
-never user content or credentials. A stateless server cannot tell whether a user edited the history
-it receives; a server that needs a trusted transcript should be stateful (`transcripts`). Never use
-`requestContext` for authorization or tenancy; validate domain values before using them in tools.
+`thinking` blocks (text sub-items plus optional `closed` or `signature` fields), validated
+`reasoning-content` blocks (string `text` only, replayed as assistant `reasoning_content`), and
+tool-call `extra_content` belonging to the same provider, dropping any smuggled media, document,
+audio or tool blocks. When `prompt_cache_key` is enabled, server turns pass only the validated
+conversation id, never user content or credentials. A stateless server cannot tell whether a user
+edited the history it receives; a server that needs a trusted transcript should be stateful
+(`transcripts`). Never use `requestContext` for authorization or tenancy; validate domain values
+before using them in tools.
 
 ## Errors
 

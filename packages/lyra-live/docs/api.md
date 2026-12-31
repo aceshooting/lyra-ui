@@ -24,10 +24,14 @@ The single entry point for provider I/O.
   Anthropic connector and `chatCompletions: { defaultReasoningEffort?, promptCacheKey?, retryPolicy? }`
   configures Chat Completions presets. Throws a `TypeError` for a missing key (hosted presets), a missing
   `anthropicVersion`, a missing or non-http base URL, or an unknown preset.
-- `providerPresets`: `anthropic`, `openai`, `mistral`, `ovh`, `gemini` (native), `gemini-openai`,
+- `providerPresets`: `anthropic`, `openai`, `mistral`, `deepseek`, `kimi`, `ovh`, `gemini` (native), `gemini-openai`,
   `ollama` (`http://localhost:11434/v1`), `vllm` (`http://localhost:8000/v1`) and `custom` (any
   OpenAI-compatible base URL). Each preset gives its label, base URL, connector kind, key URL,
-  whether it is self-hosted (key optional) and `dataLeavesHost`.
+  whether it is self-hosted (key optional) and `dataLeavesHost`. `deepseek`
+  (`https://api.deepseek.com`, `max_tokens`) and `kimi` (`https://api.moonshot.ai/v1`,
+  `max_completion_tokens`; pass `baseUrl: 'https://api.moonshot.cn/v1'` for the mainland China
+  endpoint) both enable `includeUsage` and `reasoning_effort`, and are server/proxy presets
+  because neither endpoint sends browser CORS headers.
 - `resolvePreset(preset, baseUrl?)` points a preset at another base URL and recomputes
   `dataLeavesHost`; `isLoopbackUrl(url)` is the loopback test it uses.
 - `createAnthropicConnector({ apiKey, version, baseUrl?, browser?, serverTools?, betas?, extraBody?, retryPolicy?, fetch? })`:
@@ -65,11 +69,17 @@ The single entry point for provider I/O.
     items and assistant message phases for reuse with Responses. Existing Chat Completions
     history works without conversion. See [Conversations and history](security.md#conversations-and-history).
 - `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, defaultReasoningEffort?, maxTokensParam?, promptCacheKey?, strictCallIds?, retryPolicy?, fetch? })`:
-  Chat Completions streaming for OpenAI, Mistral, OVHcloud, Gemini's compatibility endpoint and
-  self-hosted servers. The stream reader tolerates missing tool-call `index`/`id`, whole calls in one
-  chunk, missing usage (reported as estimated), and Mistral structured `thinking` content chunks
-  (streamed as `reasoning-delta` only when `reasoning` is requested, and captured as bounded
-  `provider-block` entries replayed in ordered `content` arrays to the same provider). An empty key
+  Chat Completions streaming for OpenAI, Mistral, DeepSeek, Kimi (Moonshot AI), OVHcloud,
+  Gemini's compatibility endpoint and self-hosted servers. The stream reader tolerates missing
+  tool-call `index`/`id`, whole calls in one chunk, missing usage (reported as estimated),
+  context-cache usage fields (`prompt_tokens_details.cached_tokens`, DeepSeek's
+  `prompt_cache_hit_tokens`, legacy top-level `cached_tokens`, and Kimi's
+  `prompt_tokens_details.cache_write_tokens`), `delta.reasoning_content` (streamed as
+  `reasoning-delta` only when `reasoning` is requested, captured as bounded `reasoning-content`
+  provider blocks and replayed as assistant `reasoning_content` to the same provider through a
+  strict allowlist), and Mistral structured `thinking` content chunks (streamed as
+  `reasoning-delta` only when `reasoning` is requested, and captured as bounded `provider-block`
+  entries replayed in ordered `content` arrays to the same provider). An empty key
   omits `Authorization`. The `extra_content` of a tool call (Gemini's thought signature) is kept and
   returned to the same provider only. `strictCallIds` limits call ids to nine letters or digits and
   guards empty assistant turns with `(done)`, which Mistral requires; it is on by default for the
@@ -341,7 +351,9 @@ with the first turn that needs it.
   `view: null` for an empty step (choices over an empty canvas); choosing it, Back and Start over then empty
   the canvas and focus the first choice, and the next step must return a full view, not a patch.
 - `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, openai?, tools?, system?, history?, limits?, reasoning?, price?, onToolError?, surfaceId?, fetch? })`
-  runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
+  runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini` (`deepseek`
+  and `kimi` are excluded because their APIs do not send browser CORS headers; use them in server mode
+  or behind a proxy). A hosted
   provider without a stored key fails with `provider-auth`. A provider that refuses to list its
   models, or takes longer than 10 seconds, gets that code as `modelsError` in the config. A `context`
   over 2 KiB fails the turn with `context-too-large` before anything is sent. The finished event of a

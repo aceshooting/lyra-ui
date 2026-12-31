@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { collect, failure, fakeFetch, fixture, headerNames, request, sentBody, sseResponse, type Captured } from '../test/provider-fetch.js';
+import { collect, failure, fakeFetch, fixture, headerNames, jsonResponse, request, sentBody, sseResponse, type Captured } from '../test/provider-fetch.js';
 import { createConnector, isLoopbackUrl, providerPresets, resolvePreset, type LivePresetId, type LiveProviderPreset } from './providers.js';
 
 const KEY = 'sk-fixture-key-0004';
 
 test('presets carry the documented endpoints, kinds and request options', () => {
-  const ids: LivePresetId[] = ['anthropic', 'openai', 'mistral', 'ovh', 'gemini', 'gemini-openai', 'ollama', 'vllm', 'custom'];
+  const ids: LivePresetId[] = ['anthropic', 'openai', 'mistral', 'deepseek', 'kimi', 'ovh', 'gemini', 'gemini-openai', 'ollama', 'vllm', 'custom'];
   assert.deepEqual(Object.keys(providerPresets).sort(), [...ids].sort());
   for (const id of ids) assert.equal(providerPresets[id].id, id);
   const pick = (id: LivePresetId) => {
@@ -15,6 +15,16 @@ test('presets carry the documented endpoints, kinds and request options', () => 
   };
   assert.deepEqual(pick('openai'), { baseUrl: 'https://api.openai.com/v1', kind: 'openai-compatible', includeUsage: true, effortParam: 'reasoning_effort', maxTokensParam: 'max_completion_tokens', selfHosted: false, dataLeavesHost: true });
   assert.deepEqual(pick('mistral'), { baseUrl: 'https://api.mistral.ai/v1', kind: 'openai-compatible', includeUsage: false, effortParam: 'reasoning_effort', maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.deepEqual(pick('deepseek'), { baseUrl: 'https://api.deepseek.com', kind: 'openai-compatible', includeUsage: true, effortParam: 'reasoning_effort', maxTokensParam: 'max_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.deepEqual(pick('kimi'), { baseUrl: 'https://api.moonshot.ai/v1', kind: 'openai-compatible', includeUsage: true, effortParam: 'reasoning_effort', maxTokensParam: 'max_completion_tokens', selfHosted: false, dataLeavesHost: true });
+  assert.equal(providerPresets.deepseek.label, 'DeepSeek');
+  assert.equal(providerPresets.deepseek.keyUrl, 'https://platform.deepseek.com/api_keys');
+  assert.equal(providerPresets.deepseek.promptCacheKey, false);
+  assert.equal(providerPresets.deepseek.retryPolicy, undefined);
+  assert.equal(providerPresets.kimi.label, 'Kimi');
+  assert.equal(providerPresets.kimi.keyUrl, 'https://platform.kimi.ai/console/api-keys');
+  assert.equal(providerPresets.kimi.promptCacheKey, false);
+  assert.equal(providerPresets.kimi.retryPolicy, undefined);
   assert.equal(providerPresets.mistral.promptCacheKey, true);
   assert.deepEqual(providerPresets.mistral.retryPolicy, { maxRetries: 2, downgradeEffortOnRetry: true });
   assert.equal(providerPresets.openai.promptCacheKey, false);
@@ -48,6 +58,9 @@ test('resolvePreset recomputes dataLeavesHost from the base URL for self-hosted 
   assert.equal(resolvePreset('custom', 'http://127.0.0.1:8080/v1').dataLeavesHost, false);
   assert.equal(resolvePreset('custom', 'https://llm.example/v1').dataLeavesHost, true);
   assert.equal(resolvePreset('openai', 'http://localhost:9999/v1').dataLeavesHost, true);
+  assert.equal(resolvePreset('deepseek', 'http://localhost:9999/v1').dataLeavesHost, true);
+  assert.equal(resolvePreset('kimi', 'https://api.moonshot.cn/v1/').baseUrl, 'https://api.moonshot.cn/v1');
+  assert.equal(resolvePreset('kimi', 'http://localhost:9999/v1').dataLeavesHost, true);
   assert.equal(providerPresets.ollama.baseUrl, 'http://localhost:11434/v1');
 });
 
@@ -67,6 +80,45 @@ test('createConnector builds each kind against the preset endpoint with the pres
   await collect(gc.stream(request(), new AbortController().signal));
   assert.equal(compat[0]?.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
   assert.deepEqual(headerNames(compat), ['authorization', 'content-type']);
+
+  const deepseek: Captured[] = [];
+  const ds = createConnector('deepseek', {
+    apiKey: KEY,
+    fetch: fakeFetch(call => (call === 0 ? jsonResponse({ data: [{ id: 'deepseek-flash' }] }) : sseResponse(fixture('deepseek-tool'))), deepseek),
+  });
+  assert.equal(ds.provider, 'deepseek');
+  assert.deepEqual(await ds.listModels?.(new AbortController().signal), [{ id: 'deepseek-flash', label: 'deepseek-flash' }]);
+  await collect(ds.stream(request({ model: 'deepseek-flash', effort: 'max' }), new AbortController().signal));
+  assert.equal(deepseek[0]?.url, 'https://api.deepseek.com/models');
+  assert.equal(deepseek[1]?.url, 'https://api.deepseek.com/chat/completions');
+  assert.deepEqual(headerNames(deepseek, 1), ['authorization', 'content-type']);
+  assert.deepEqual(sentBody(deepseek, 1)['stream_options'], { include_usage: true });
+  assert.equal(sentBody(deepseek, 1)['max_tokens'], 1000);
+  assert.equal('max_completion_tokens' in sentBody(deepseek, 1), false);
+  assert.equal(sentBody(deepseek, 1)['reasoning_effort'], 'high');
+
+  const kimi: Captured[] = [];
+  const km = createConnector('kimi', {
+    apiKey: KEY,
+    fetch: fakeFetch(call => (call === 0 ? jsonResponse({ data: [{ id: 'kimi-k3' }] }) : sseResponse(fixture('kimi-tool'))), kimi),
+  });
+  assert.equal(km.provider, 'kimi');
+  assert.deepEqual(await km.listModels?.(new AbortController().signal), [{ id: 'kimi-k3', label: 'kimi-k3' }]);
+  await collect(km.stream(request({ model: 'kimi-k3' }), new AbortController().signal));
+  await collect(km.stream(request({ model: 'kimi-k3', effort: 'high' }), new AbortController().signal));
+  assert.equal(kimi[0]?.url, 'https://api.moonshot.ai/v1/models');
+  assert.equal(kimi[1]?.url, 'https://api.moonshot.ai/v1/chat/completions');
+  assert.deepEqual(headerNames(kimi, 1), ['authorization', 'content-type']);
+  assert.deepEqual(sentBody(kimi, 1)['stream_options'], { include_usage: true });
+  assert.equal(sentBody(kimi, 1)['max_completion_tokens'], 1000);
+  assert.equal('max_tokens' in sentBody(kimi, 1), false);
+  assert.equal('reasoning_effort' in sentBody(kimi, 1), false);
+  assert.equal(sentBody(kimi, 2)['reasoning_effort'], 'high');
+
+  const kimiCn: Captured[] = [];
+  const kmCn = createConnector('kimi', { apiKey: KEY, baseUrl: 'https://api.moonshot.cn/v1', fetch: fakeFetch(() => sseResponse(fixture('kimi-tool')), kimiCn) });
+  await collect(kmCn.stream(request({ model: 'kimi-k3' }), new AbortController().signal));
+  assert.equal(kimiCn[0]?.url, 'https://api.moonshot.cn/v1/chat/completions');
 
   const native: Captured[] = [];
   const gn = createConnector('gemini', { apiKey: KEY, fetch: fakeFetch(() => sseResponse(fixture('gemini-native-text')), native) });
@@ -102,7 +154,7 @@ test('self-hosted presets take an optional key and an overridable base URL; clou
   assert.equal('stream_options' in sentBody(custom), false);
 
   assert.throws(() => createConnector('custom', { apiKey: KEY }), TypeError);
-  for (const id of ['openai', 'mistral', 'ovh', 'gemini', 'gemini-openai'] as const) assert.throws(() => createConnector(id, {}), TypeError, id);
+  for (const id of ['openai', 'mistral', 'deepseek', 'kimi', 'ovh', 'gemini', 'gemini-openai'] as const) assert.throws(() => createConnector(id, {}), TypeError, id);
 });
 
 test('a local server without tool calling enabled answers 400, which is provider-rejected with no body leak', async () => {

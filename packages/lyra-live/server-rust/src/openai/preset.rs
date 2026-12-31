@@ -15,6 +15,10 @@ pub enum OpenAiPreset {
     OpenAi,
     /// Mistral AI (`mistral`).
     Mistral,
+    /// DeepSeek (`deepseek`); server-side / proxy only (no browser CORS).
+    DeepSeek,
+    /// Kimi / Moonshot AI (`kimi`); server-side / proxy only (no browser CORS).
+    Kimi,
     /// OVHcloud AI Endpoints (`ovh`).
     Ovh,
     /// Google Gemini through its OpenAI-compatible endpoint (`gemini-openai`).
@@ -29,9 +33,11 @@ pub enum OpenAiPreset {
 
 impl OpenAiPreset {
     /// Every preset, in the order the TypeScript package lists them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::OpenAi,
         Self::Mistral,
+        Self::DeepSeek,
+        Self::Kimi,
         Self::Ovh,
         Self::GeminiOpenAi,
         Self::Ollama,
@@ -45,6 +51,8 @@ impl OpenAiPreset {
         match self {
             Self::OpenAi => "openai",
             Self::Mistral => "mistral",
+            Self::DeepSeek => "deepseek",
+            Self::Kimi => "kimi",
             Self::Ovh => "ovh",
             Self::GeminiOpenAi => "gemini-openai",
             Self::Ollama => "ollama",
@@ -65,6 +73,8 @@ impl OpenAiPreset {
         match self {
             Self::OpenAi => "OpenAI",
             Self::Mistral => "Mistral AI",
+            Self::DeepSeek => "DeepSeek",
+            Self::Kimi => "Kimi",
             Self::Ovh => "OVHcloud AI Endpoints",
             Self::GeminiOpenAi => "Google Gemini (OpenAI-compatible)",
             Self::Ollama => "Ollama (local)",
@@ -79,6 +89,8 @@ impl OpenAiPreset {
         match self {
             Self::OpenAi => "https://api.openai.com/v1",
             Self::Mistral => "https://api.mistral.ai/v1",
+            Self::DeepSeek => "https://api.deepseek.com",
+            Self::Kimi => "https://api.moonshot.ai/v1",
             Self::Ovh => "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
             Self::GeminiOpenAi => "https://generativelanguage.googleapis.com/v1beta/openai",
             Self::Ollama => "http://localhost:11434/v1",
@@ -93,6 +105,8 @@ impl OpenAiPreset {
         match self {
             Self::OpenAi => "https://platform.openai.com/api-keys",
             Self::Mistral => "https://console.mistral.ai/api-keys",
+            Self::DeepSeek => "https://platform.deepseek.com/api_keys",
+            Self::Kimi => "https://platform.kimi.ai/console/api-keys",
             Self::Ovh => "https://endpoints.ai.cloud.ovh.net/",
             Self::GeminiOpenAi => "https://aistudio.google.com/apikey",
             Self::Ollama | Self::Vllm | Self::Custom => "",
@@ -117,12 +131,20 @@ impl OpenAiPreset {
         BodyOptions {
             include_usage: matches!(
                 self,
-                Self::OpenAi | Self::GeminiOpenAi | Self::Ollama | Self::Vllm
+                Self::OpenAi
+                    | Self::DeepSeek
+                    | Self::Kimi
+                    | Self::GeminiOpenAi
+                    | Self::Ollama
+                    | Self::Vllm
             ),
-            reasoning_effort: matches!(self, Self::OpenAi | Self::Mistral | Self::GeminiOpenAi),
+            reasoning_effort: matches!(
+                self,
+                Self::OpenAi | Self::Mistral | Self::DeepSeek | Self::Kimi | Self::GeminiOpenAi
+            ),
             default_reasoning_effort: None,
             prompt_cache_key: self == Self::Mistral,
-            max_tokens_param: if self == Self::OpenAi {
+            max_tokens_param: if matches!(self, Self::OpenAi | Self::Kimi) {
                 MaxTokensParam::MaxCompletionTokens
             } else {
                 MaxTokensParam::MaxTokens

@@ -23,7 +23,7 @@ function models(id) {
 }
 
 const providers = {};
-for (const id of ['anthropic', 'openai', 'mistral', 'gemini', 'ovh']) {
+for (const id of ['anthropic', 'openai', 'mistral', 'deepseek', 'kimi', 'gemini', 'ovh']) {
   const apiKey = env(`LYRA_LIVE_${id.toUpperCase()}_API_KEY`);
   if (!apiKey) continue;
   // The Anthropic API requires an explicit anthropic-version header value.

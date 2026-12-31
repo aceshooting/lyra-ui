@@ -19,9 +19,9 @@ server, the Vite proxy and the check.
 
 ## Providers
 
-Each `LYRA_LIVE_<PROVIDER>_API_KEY` in `.env` (Anthropic, OpenAI, Mistral, Gemini, OVHcloud) adds a
-provider to the picker; `LYRA_LIVE_OLLAMA_URL`, `LYRA_LIVE_VLLM_URL` and `LYRA_LIVE_CUSTOM_URL` add
-local or self-hosted OpenAI-compatible model servers, which need no key. The model picker lists what
+Each `LYRA_LIVE_<PROVIDER>_API_KEY` in `.env` (Anthropic, OpenAI, Mistral, DeepSeek, Kimi, Gemini,
+OVHcloud) adds a provider to the picker; `LYRA_LIVE_OLLAMA_URL`, `LYRA_LIVE_VLLM_URL` and
+`LYRA_LIVE_CUSTOM_URL` add local or self-hosted OpenAI-compatible model servers, which need no key. The model picker lists what
 the provider reports, or only the ids in `LYRA_LIVE_<PROVIDER>_MODELS`. `LYRA_LIVE_DEFAULT_PROVIDER`
 picks the one selected first.
 

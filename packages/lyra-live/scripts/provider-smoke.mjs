@@ -5,10 +5,12 @@
  *
  *   LYRA_LIVE_SMOKE_ANTHROPIC_KEY=... node scripts/provider-smoke.mjs
  *   LYRA_LIVE_SMOKE_MISTRAL_KEY=... node scripts/provider-smoke.mjs
+ *   LYRA_LIVE_SMOKE_DEEPSEEK_KEY=... node scripts/provider-smoke.mjs
+ *   LYRA_LIVE_SMOKE_KIMI_KEY=... node scripts/provider-smoke.mjs
  *   LYRA_LIVE_SMOKE_OPENAI_KEY=... node scripts/provider-smoke.mjs
  *
- * Optional: LYRA_LIVE_SMOKE_ANTHROPIC_MODEL, LYRA_LIVE_SMOKE_MISTRAL_MODEL, LYRA_LIVE_SMOKE_OPENAI_MODEL
- * (otherwise the first listed model whose id contains 'haiku', 'small' or 'mini' is picked) and
+ * Optional: LYRA_LIVE_SMOKE_<PROVIDER>_MODEL
+ * (otherwise the first listed model matching the provider's hint is picked) and
  * LYRA_LIVE_SMOKE_ANTHROPIC_VERSION (default '2023-06-01').
  *
  * For each provider with a key it runs three turns through `runAgentTurn`: a short text reply, a
@@ -25,6 +27,8 @@ import { defineTool } from '../dist/tools.js';
 const PROVIDERS = [
   { id: 'anthropic', keyVar: 'LYRA_LIVE_SMOKE_ANTHROPIC_KEY', modelVar: 'LYRA_LIVE_SMOKE_ANTHROPIC_MODEL', hint: 'haiku' },
   { id: 'mistral', keyVar: 'LYRA_LIVE_SMOKE_MISTRAL_KEY', modelVar: 'LYRA_LIVE_SMOKE_MISTRAL_MODEL', hint: 'small' },
+  { id: 'deepseek', keyVar: 'LYRA_LIVE_SMOKE_DEEPSEEK_KEY', modelVar: 'LYRA_LIVE_SMOKE_DEEPSEEK_MODEL', hint: 'flash' },
+  { id: 'kimi', keyVar: 'LYRA_LIVE_SMOKE_KIMI_KEY', modelVar: 'LYRA_LIVE_SMOKE_KIMI_MODEL', hint: 'flash' },
   { id: 'openai', keyVar: 'LYRA_LIVE_SMOKE_OPENAI_KEY', modelVar: 'LYRA_LIVE_SMOKE_OPENAI_MODEL', hint: 'mini' },
 ];
 const TURN_TIMEOUT_MS = 120_000;

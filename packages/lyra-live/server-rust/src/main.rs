@@ -1,8 +1,9 @@
 //! `lyra-live-server`: a `lyra-live/1` server configured from the environment.
 //!
-//! Providers come from `LYRA_LIVE_<PROVIDER>_API_KEY` (`ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`,
-//! `GEMINI_OPENAI`; self-hosted `OLLAMA`, `VLLM` and `CUSTOM` from `LYRA_LIVE_<PROVIDER>_BASE_URL`),
-//! with optional `_MODELS` (comma list; otherwise the provider's listing) and `_BASE_URL`.
+//! Providers come from `LYRA_LIVE_<PROVIDER>_API_KEY` (`ANTHROPIC`, `OPENAI`, `MISTRAL`,
+//! `DEEPSEEK`, `KIMI`, `OVH`, `GEMINI_OPENAI`; self-hosted `OLLAMA`, `VLLM` and `CUSTOM` from
+//! `LYRA_LIVE_<PROVIDER>_BASE_URL`), with optional `_MODELS` (comma list; otherwise the
+//! provider's listing) and `_BASE_URL`.
 //! `LYRA_LIVE_OPENAI_API` overrides the host-based choice of `responses` or `chat-completions`.
 //! `LYRA_LIVE_FAKE_REPLY` adds a `fake` provider that answers that text, for tests. See the
 //! package README for the rest (`LYRA_LIVE_PASSWORD`, history, rate limits).

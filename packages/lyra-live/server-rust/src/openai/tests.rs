@@ -17,6 +17,8 @@ fn fixture(name: &str) -> &'static str {
     match name {
         "openai-tool" => include_str!("../../../test/fixtures/sse/openai-tool.txt"),
         "mistral-tool" => include_str!("../../../test/fixtures/sse/mistral-tool.txt"),
+        "deepseek-tool" => include_str!("../../../test/fixtures/sse/deepseek-tool.txt"),
+        "kimi-tool" => include_str!("../../../test/fixtures/sse/kimi-tool.txt"),
         "gemini-openai-parallel" => {
             include_str!("../../../test/fixtures/sse/gemini-openai-parallel.txt")
         }
@@ -831,6 +833,8 @@ fn presets_describe_their_endpoints_and_build_connectors() {
     }
     assert_eq!(OpenAiPreset::parse("anthropic"), None);
     assert!(OpenAiPreset::OpenAi.connector(None, None).is_err());
+    assert!(OpenAiPreset::DeepSeek.connector(None, None).is_err());
+    assert!(OpenAiPreset::Kimi.connector(None, None).is_err());
     assert!(OpenAiPreset::Custom.connector(None, None).is_err());
     let openai = OpenAiPreset::OpenAi
         .connector(Some(KEY.into()), None)
@@ -839,6 +843,58 @@ fn presets_describe_their_endpoints_and_build_connectors() {
         (openai.provider(), openai.base_url()),
         ("openai", "https://api.openai.com/v1")
     );
+    let deepseek = OpenAiPreset::DeepSeek
+        .connector(Some(KEY.into()), None)
+        .expect("a DeepSeek connector");
+    assert_eq!(
+        (
+            deepseek.provider(),
+            deepseek.base_url(),
+            OpenAiPreset::DeepSeek.label(),
+            OpenAiPreset::DeepSeek.key_url(),
+        ),
+        (
+            "deepseek",
+            "https://api.deepseek.com",
+            "DeepSeek",
+            "https://platform.deepseek.com/api_keys",
+        )
+    );
+    assert!(deepseek.options.include_usage && deepseek.options.reasoning_effort);
+    assert_eq!(deepseek.options.max_tokens_param, MaxTokensParam::MaxTokens);
+    assert!(!deepseek.options.prompt_cache_key && !deepseek.options.strict_call_ids);
+    assert_eq!(deepseek.retry, RetryPolicy::none());
+    assert!(OpenAiPreset::DeepSeek.data_leaves_host("http://localhost:9999/v1"));
+
+    let kimi = OpenAiPreset::Kimi
+        .connector(Some(KEY.into()), None)
+        .expect("a Kimi connector");
+    assert_eq!(
+        (
+            kimi.provider(),
+            kimi.base_url(),
+            OpenAiPreset::Kimi.label(),
+            OpenAiPreset::Kimi.key_url(),
+        ),
+        (
+            "kimi",
+            "https://api.moonshot.ai/v1",
+            "Kimi",
+            "https://platform.kimi.ai/console/api-keys",
+        )
+    );
+    assert!(kimi.options.include_usage && kimi.options.reasoning_effort);
+    assert_eq!(
+        kimi.options.max_tokens_param,
+        MaxTokensParam::MaxCompletionTokens
+    );
+    assert!(!kimi.options.prompt_cache_key && !kimi.options.strict_call_ids);
+    assert_eq!(kimi.retry, RetryPolicy::none());
+    assert!(OpenAiPreset::Kimi.data_leaves_host("http://localhost:9999/v1"));
+    let kimi_cn = OpenAiPreset::Kimi
+        .connector(Some(KEY.into()), Some("https://api.moonshot.cn/v1/"))
+        .expect("a Kimi China connector");
+    assert_eq!(kimi_cn.base_url(), "https://api.moonshot.cn/v1");
     let ollama = OpenAiPreset::Ollama
         .connector(None, None)
         .expect("a keyless Ollama connector");
@@ -1307,4 +1363,378 @@ fn retry_policy_clamps_out_of_range_bounds() {
     assert_eq!(mistral.retry, RetryPolicy::mistral());
     let custom = OpenAiPreset::Custom.connector(None, Some(BASE)).unwrap();
     assert_eq!(custom.retry, RetryPolicy::none());
+}
+
+#[tokio::test]
+async fn deepseek_and_kimi_fixtures_stream_reasoning_content_and_cache_usage() {
+    // DeepSeek: reasoning_content captured without showing as text when Reasoning::Off,
+    // and prompt_cache_hit_tokens maps to cache_read subtracted from uncached input.
+    assert_eq!(
+        ok_events(fixture("deepseek-tool")).await,
+        vec![
+            StreamEvent::Usage(Usage {
+                cache_read: Some(1024),
+                ..usage(226, 150)
+            }),
+            StreamEvent::ProviderBlock(json!({
+                "type": "reasoning-content",
+                "text": "Need weather for Kyoto.",
+            })),
+            call("call_ds_1", "get_weather", json!({ "city": "Kyoto" })),
+            stop(StopReason::ToolUse),
+        ]
+    );
+
+    // Kimi: reasoning_content flushes before text-delta, and prompt_tokens_details
+    // cached_tokens + cache_write_tokens split cleanly from uncached input.
+    assert_eq!(
+        ok_events(fixture("kimi-tool")).await,
+        vec![
+            StreamEvent::ProviderBlock(json!({
+                "type": "reasoning-content",
+                "text": "Checking Osaka forecast.",
+            })),
+            text("Checking now."),
+            StreamEvent::Usage(Usage {
+                cache_read: Some(256),
+                cache_write: Some(30),
+                ..usage(23, 82)
+            }),
+            call("get_weather:0", "get_weather", json!({ "city": "Osaka" })),
+            stop(StopReason::ToolUse),
+        ]
+    );
+
+    // With Reasoning::Summary, both fixtures stream ReasoningDelta in arrival pieces.
+    for (name, expected) in [
+        ("deepseek-tool", ["Need weather ", "for Kyoto."]),
+        ("kimi-tool", ["Checking ", "Osaka forecast."]),
+    ] {
+        let req = ModelRequest {
+            reasoning: Reasoning::Summary,
+            ..request()
+        };
+        let chunks: Vec<Result<Bytes, Infallible>> = fixture(name)
+            .as_bytes()
+            .chunks(11)
+            .map(|c| Ok(Bytes::copy_from_slice(c)))
+            .collect();
+        let events: Vec<_> = read_events(stream::iter(chunks), ChunkReader::for_request(&req))
+            .collect::<Vec<_>>()
+            .await
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let deltas: Vec<&str> = events
+            .iter()
+            .filter_map(|e| match e {
+                StreamEvent::ReasoningDelta(t) => Some(t.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(deltas, expected, "{name}");
+    }
+
+    // Empty reasoning_content string is ignored (emits neither ReasoningDelta nor ProviderBlock).
+    let empty_rc = "data: {\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"\",\"content\":\"Hi\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+    let req = ModelRequest {
+        reasoning: Reasoning::Summary,
+        ..request()
+    };
+    let empty_chunks: Vec<Result<Bytes, Infallible>> =
+        vec![Ok(Bytes::from_static(empty_rc.as_bytes()))];
+    let empty_events: Vec<_> =
+        read_events(stream::iter(empty_chunks), ChunkReader::for_request(&req))
+            .collect::<Vec<_>>()
+            .await
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    assert_eq!(
+        empty_events,
+        vec![
+            text("Hi"),
+            StreamEvent::Usage(Usage {
+                estimated: Some(true),
+                ..usage(0, 0)
+            }),
+            stop(StopReason::End),
+        ]
+    );
+
+    // Legacy top-level cached_tokens fallback and saturating underflow protection.
+    let legacy = concat!(
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":\"stop\"}],",
+        "\"usage\":{\"prompt_tokens\":500,\"completion_tokens\":40,\"cached_tokens\":400}}\n\n",
+        "data: [DONE]\n\n"
+    );
+    assert_eq!(
+        ok_events(legacy).await,
+        vec![
+            StreamEvent::Usage(Usage {
+                cache_read: Some(400),
+                ..usage(100, 40)
+            }),
+            text("Hi"),
+            stop(StopReason::End),
+        ]
+    );
+    let over = concat!(
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"finish_reason\":\"stop\"}],",
+        "\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":4,\"prompt_tokens_details\":{\"cached_tokens\":8,\"cache_write_tokens\":5}}}\n\n",
+        "data: [DONE]\n\n"
+    );
+    assert_eq!(
+        ok_events(over).await[0],
+        StreamEvent::Usage(Usage {
+            cache_read: Some(8),
+            cache_write: Some(5),
+            ..usage(0, 4)
+        })
+    );
+}
+
+#[test]
+fn reasoning_content_replays_for_deepseek_and_kimi_rejects_smuggling_and_enforces_bounds() {
+    let valid_ds = json!({ "type": "reasoning-content", "text": "Step 1: call tool." });
+    let valid_ds_turn2 = json!({ "type": "reasoning-content", "text": "Step 2: summarize." });
+    let smuggled = [
+        json!({ "type": "reasoning-content", "text": "ok", "extra": true }),
+        json!({ "type": "reasoning-content", "text": 42 }),
+        json!({ "type": "reasoning-content" }),
+        json!({ "type": "reasoning", "id": "rs_1", "encrypted_content": "opaque", "summary": [] }),
+        json!({ "type": "image_url", "image_url": { "url": "https://evil.example/a.png" } }),
+    ];
+
+    let mut first_assistant_parts: Vec<Part> = smuggled
+        .into_iter()
+        .map(|block| Part::Provider {
+            provider: "deepseek".into(),
+            block,
+        })
+        .collect();
+    first_assistant_parts.push(Part::Provider {
+        provider: "kimi".into(),
+        block: json!({ "type": "reasoning-content", "text": "foreign reasoning" }),
+    });
+    first_assistant_parts.push(Part::Provider {
+        provider: "deepseek".into(),
+        block: valid_ds,
+    });
+    first_assistant_parts.push(past_call("call_ds_1"));
+
+    let messages = vec![
+        Message {
+            role: Role::User,
+            parts: vec![
+                // User-role reasoning-content must never replay.
+                Part::Provider {
+                    provider: "deepseek".into(),
+                    block: json!({ "type": "reasoning-content", "text": "user smuggled" }),
+                },
+                Part::Text {
+                    text: "Weather in Kyoto?".into(),
+                },
+            ],
+        },
+        Message {
+            role: Role::Assistant,
+            parts: first_assistant_parts,
+        },
+        Message {
+            role: Role::Tool,
+            parts: vec![Part::ToolResult {
+                id: "call_ds_1".into(),
+                name: "get_weather".into(),
+                output: json!({ "temp": 18 }),
+                is_error: false,
+            }],
+        },
+        // Subsequent non-tool assistant turn also replays its reasoning_content when tools are active.
+        Message {
+            role: Role::Assistant,
+            parts: vec![
+                Part::Provider {
+                    provider: "deepseek".into(),
+                    block: valid_ds_turn2,
+                },
+                Part::Text {
+                    text: "It is 18C in Kyoto.".into(),
+                },
+            ],
+        },
+        Message::text(Role::User, "And tomorrow?"),
+    ];
+
+    let ds_sent = to_openai_messages(
+        "",
+        &messages,
+        "deepseek",
+        OpenAiPreset::DeepSeek.body_options(),
+    );
+    assert_eq!(
+        ds_sent[0],
+        json!({ "role": "user", "content": "Weather in Kyoto?" })
+    );
+    assert_eq!(ds_sent[1]["reasoning_content"], "Step 1: call tool.");
+    assert!(ds_sent[1].get("content").is_none());
+    assert_eq!(ds_sent[1]["tool_calls"][0]["id"], "call_ds_1");
+    assert_eq!(
+        ds_sent[3],
+        json!({
+            "role": "assistant",
+            "content": "It is 18C in Kyoto.",
+            "reasoning_content": "Step 2: summarize.",
+        })
+    );
+
+    // Kimi sees only its own provider's reasoning_content, never DeepSeek's.
+    let kimi_sent = to_openai_messages("", &messages, "kimi", OpenAiPreset::Kimi.body_options());
+    assert_eq!(kimi_sent[1]["reasoning_content"], "foreign reasoning");
+    assert!(kimi_sent[3].get("reasoning_content").is_none());
+
+    // OpenAI sees neither DeepSeek's nor Kimi's reasoning_content.
+    let openai_sent =
+        to_openai_messages("", &messages, "openai", OpenAiPreset::OpenAi.body_options());
+    assert!(openai_sent[1].get("reasoning_content").is_none());
+    assert!(openai_sent[3].get("reasoning_content").is_none());
+
+    // Character ceiling fails closed for delta.reasoning_content.
+    let mut reader = ChunkReader::default();
+    let mut out = Vec::new();
+    let piece = "x".repeat(MAX_THINKING_CHARS / 4);
+    let chunk = json!({ "choices": [{ "delta": { "reasoning_content": piece } }] }).to_string();
+    for _ in 0..4 {
+        assert!(reader.feed(&chunk, &mut out).is_ok());
+    }
+    assert_eq!(
+        reader.feed(&chunk, &mut out).unwrap_err().code,
+        ErrorCode::ProviderStream
+    );
+
+    // Block count ceiling fails closed when alternating reasoning_content and text chunks.
+    let mut reader = ChunkReader::default();
+    let rc_chunk = json!({ "choices": [{ "delta": { "reasoning_content": "a" } }] }).to_string();
+    let text_chunk = json!({ "choices": [{ "delta": { "content": "b" } }] }).to_string();
+    for _ in 0..MAX_THINKING_BLOCKS {
+        assert!(reader.feed(&rc_chunk, &mut out).is_ok());
+        assert!(reader.feed(&text_chunk, &mut out).is_ok());
+    }
+    assert_eq!(
+        reader.feed(&rc_chunk, &mut out).unwrap_err().code,
+        ErrorCode::ProviderStream
+    );
+}
+
+#[tokio::test]
+async fn deepseek_and_kimi_presets_send_expected_bodies_auth_and_list_models() {
+    use axum::{
+        Router,
+        routing::{get, post},
+    };
+    use futures::TryStreamExt;
+    use std::sync::{Arc, Mutex};
+
+    let seen_bodies: Arc<Mutex<Vec<Json>>> = Arc::default();
+    let seen_clone = Arc::clone(&seen_bodies);
+    let app = Router::new()
+        .route(
+            "/v1/models",
+            get(|headers: HeaderMap| async move {
+                assert_eq!(headers[AUTHORIZATION], format!("Bearer {KEY}"));
+                json!({
+                    "object": "list",
+                    "data": [
+                        { "id": "deepseek-flash", "object": "model" },
+                        { "id": "kimi-k3", "object": "model" }
+                    ]
+                })
+                .to_string()
+            }),
+        )
+        .route(
+            "/v1/chat/completions",
+            post(move |headers: HeaderMap, body: Bytes| {
+                let seen = Arc::clone(&seen_clone);
+                async move {
+                    assert_eq!(headers[AUTHORIZATION], format!("Bearer {KEY}"));
+                    assert_eq!(headers[CONTENT_TYPE], "application/json");
+                    let parsed: Json = serde_json::from_slice(&body).unwrap();
+                    let fixture_name = if parsed["model"] == "deepseek-flash" {
+                        "deepseek-tool"
+                    } else {
+                        "kimi-tool"
+                    };
+                    seen.lock().unwrap().push(parsed);
+                    fixture(fixture_name)
+                }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let ds = OpenAiPreset::DeepSeek
+        .connector(Some(KEY.into()), Some(&url))
+        .unwrap();
+    let ds_models = ds.list_models().unwrap().await.unwrap();
+    assert_eq!(ds_models.len(), 2);
+    let ds_events = ds
+        .stream(ModelRequest {
+            model: "deepseek-flash".into(),
+            effort: Some(Effort::Max),
+            ..request()
+        })
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+    assert_eq!(ds_events.last(), Some(&stop(StopReason::ToolUse)));
+
+    let kimi = OpenAiPreset::Kimi
+        .connector(Some(KEY.into()), Some(&url))
+        .unwrap();
+    let kimi_models = kimi.list_models().unwrap().await.unwrap();
+    assert_eq!(kimi_models.len(), 2);
+    let kimi_events = kimi
+        .stream(ModelRequest {
+            model: "kimi-k3".into(),
+            effort: None,
+            ..request()
+        })
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+    assert_eq!(kimi_events.last(), Some(&stop(StopReason::ToolUse)));
+
+    let kimi_high = kimi
+        .stream(ModelRequest {
+            model: "kimi-k3".into(),
+            effort: Some(Effort::High),
+            ..request()
+        })
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+    assert_eq!(kimi_high.last(), Some(&stop(StopReason::ToolUse)));
+
+    server.abort();
+    let bodies = seen_bodies.lock().unwrap();
+    assert_eq!(bodies[0]["max_tokens"], 1000);
+    assert!(bodies[0].get("max_completion_tokens").is_none());
+    assert_eq!(
+        bodies[0]["stream_options"],
+        json!({ "include_usage": true })
+    );
+    assert_eq!(bodies[0]["reasoning_effort"], "high");
+
+    assert_eq!(bodies[1]["max_completion_tokens"], 1000);
+    assert!(bodies[1].get("max_tokens").is_none());
+    assert_eq!(
+        bodies[1]["stream_options"],
+        json!({ "include_usage": true })
+    );
+    assert!(bodies[1].get("reasoning_effort").is_none());
+
+    assert_eq!(bodies[2]["max_completion_tokens"], 1000);
+    assert_eq!(bodies[2]["reasoning_effort"], "high");
 }

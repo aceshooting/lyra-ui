@@ -94,7 +94,7 @@ test('gateways keep Chat Completions unless explicitly opted in, independently o
     assert.equal(calls[0]?.url, baseUrl.replace(/\/$/u, '') + '/' + path);
     if (path === 'responses') assert.equal(JSON.stringify(sentBody(calls)).includes('prompt_cache_breakpoint'), baseUrl.includes('OpenAI.com'));
   }
-  for (const preset of ['custom', 'ollama', 'gemini-openai', 'mistral', 'ovh', 'vllm'] as const) {
+  for (const preset of ['custom', 'ollama', 'gemini-openai', 'mistral', 'deepseek', 'kimi', 'ovh', 'vllm'] as const) {
     const calls: Captured[] = [];
     const transport = createConnector(preset, { apiKey: key, baseUrl: 'https://proxy.example/v1', openai: { api: 'responses' }, fetch: fakeFetch(() => sseResponse(chat), calls) });
     await collect(transport.stream(request(), signal));

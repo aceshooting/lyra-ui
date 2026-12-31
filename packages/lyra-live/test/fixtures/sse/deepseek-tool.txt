@@ -1,0 +1,13 @@
+data: {"id":"chatcmpl-ds-1","object":"chat.completion.chunk","created":1,"model":"deepseek-flash","choices":[{"index":0,"delta":{"role":"assistant","content":null,"reasoning_content":"Need weather "},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-ds-1","object":"chat.completion.chunk","created":1,"model":"deepseek-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":"for Kyoto."},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-ds-1","object":"chat.completion.chunk","created":1,"model":"deepseek-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":null,"tool_calls":[{"index":0,"id":"call_ds_1","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-ds-1","object":"chat.completion.chunk","created":1,"model":"deepseek-flash","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"city\": \"Kyoto\"}"}}]},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-ds-1","object":"chat.completion.chunk","created":1,"model":"deepseek-flash","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":null}
+
+data: {"id":"chatcmpl-ds-1","object":"chat.completion.chunk","created":1,"model":"deepseek-flash","choices":[],"usage":{"prompt_tokens":1250,"completion_tokens":150,"total_tokens":1400,"prompt_cache_hit_tokens":1024,"prompt_cache_miss_tokens":226}}
+
+data: [DONE]

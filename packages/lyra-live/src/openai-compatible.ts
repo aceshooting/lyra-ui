@@ -1,9 +1,10 @@
 /**
  * OpenAI-compatible Chat Completions connector over plain `fetch` and SSE. One implementation
- * serves OpenAI, Mistral, OVHcloud AI Endpoints, Gemini's compatibility endpoint and self-hosted
- * servers (Ollama, vLLM, llama.cpp and similar): the differences are request options, and the
- * stream reader tolerates the dialects (missing `index`/`id`, whole calls in one chunk, usage in
- * any chunk or none, no `[DONE]` after a finish reason).
+ * serves OpenAI, Mistral, DeepSeek, Kimi (Moonshot AI), OVHcloud AI Endpoints, Gemini's
+ * compatibility endpoint and self-hosted servers (Ollama, vLLM, llama.cpp and similar): the
+ * differences are request options, and the stream reader tolerates the dialects (missing
+ * `index`/`id`, whole calls in one chunk, usage in any chunk or none, no `[DONE]` after a finish
+ * reason, `delta.reasoning_content` and Mistral structured `thinking` chunks).
  */
 import { SentCallIds } from './call-ids.js';
 import type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveRetryPolicy, LiveStreamEvent } from './connector.js';
@@ -106,6 +107,9 @@ const STRICT_CALL_IDS = /^[A-Za-z0-9]{9}$/u;
 /** Provider block for what an endpoint attaches to a call and wants back with it, such as Gemini's thought signature. */
 const CALL_EXTRA = 'tool-call-extra';
 
+/** Provider block for streamed Chat Completions `reasoning_content` (DeepSeek, Kimi and other thinking models). */
+const REASONING_CONTENT = 'reasoning-content';
+
 /** What `provider` attached to the calls of one reply, by call id. */
 function callExtras(message: LiveMessage, provider: string | undefined): Map<string, JsonObject> {
   const extras = new Map<string, JsonObject>();
@@ -141,12 +145,23 @@ function replayedThinking(block: JsonValue): JsonObject | undefined {
 }
 
 /**
+ * Validate a stored `reasoning-content` provider block before replaying it as the top-level
+ * `reasoning_content` string on an assistant message (required by DeepSeek and Kimi thinking
+ * models on multi-turn tool calls). Only `{ type: 'reasoning-content', text: string }` is accepted.
+ */
+function replayedReasoningContent(block: JsonValue): string | undefined {
+  if (!isObject(block) || Object.keys(block).length !== 2) return undefined;
+  if (block['type'] !== REASONING_CONTENT || typeof block['text'] !== 'string') return undefined;
+  return block['text'];
+}
+
+/**
  * Neutral history to Chat Completions messages: text parts join into one `content` string (or an
  * ordered content array when the assistant message carries validated `thinking` blocks from this
  * provider), tool calls become `assistant.tool_calls` (unparseable input sent as `{}`), each tool
  * result its own `role: 'tool'` message, and opaque `provider` parts are dropped except what the
- * endpoint named `provider` attached to its own calls or streamed as `thinking`. Ids it would
- * refuse are renamed.
+ * endpoint named `provider` attached to its own calls or streamed as `thinking` or
+ * `reasoning_content`. Ids it would refuse are renamed.
  */
 export function toOpenAiMessages(system: string, messages: readonly LiveMessage[], options: { provider?: string; strictCallIds?: boolean } = {}): JsonObject[] {
   const out: JsonObject[] = system ? [{ role: 'system', content: system }] : [];
@@ -159,6 +174,7 @@ export function toOpenAiMessages(system: string, messages: readonly LiveMessage[
     let text = '';
     let pendingText = '';
     let hasThinking = false;
+    let reasoningContent = '';
     for (const part of message.parts) {
       if (part.type === 'text') {
         text += part.text;
@@ -178,22 +194,33 @@ export function toOpenAiMessages(system: string, messages: readonly LiveMessage[
           }
           hasThinking = true;
           contentBlocks.push(thinking);
+        } else {
+          const reasoning = replayedReasoningContent(part.block);
+          if (reasoning !== undefined) reasoningContent += reasoning;
         }
       }
     }
     out.push(...results);
     if (message.role === 'assistant') {
+      let content: string | JsonObject[] | undefined;
       if (hasThinking) {
         if (pendingText) contentBlocks.push({ type: 'text', text: pendingText });
-        const finalBlocks = options.strictCallIds && !calls.length && !text.trim()
+        content = options.strictCallIds && !calls.length && !text.trim()
           ? [...contentBlocks.filter(item => item['type'] !== 'text'), { type: 'text', text: DONE_PLACEHOLDER }]
           : contentBlocks;
-        out.push({ role: 'assistant', content: finalBlocks, ...(calls.length ? { tool_calls: calls } : {}) });
-      } else if (text || calls.length) {
-        const content = options.strictCallIds && !calls.length && !text.trim() ? DONE_PLACEHOLDER : text;
-        out.push({ role: 'assistant', ...(content ? { content } : {}), ...(calls.length ? { tool_calls: calls } : {}) });
+      } else if (text || calls.length || reasoningContent) {
+        const resolved = options.strictCallIds && !calls.length && !text.trim() ? DONE_PLACEHOLDER : text;
+        if (resolved) content = resolved;
       } else if (options.strictCallIds) {
-        out.push({ role: 'assistant', content: DONE_PLACEHOLDER });
+        content = DONE_PLACEHOLDER;
+      }
+      if (content !== undefined || calls.length || reasoningContent) {
+        out.push({
+          role: 'assistant',
+          ...(content !== undefined ? { content } : {}),
+          ...(reasoningContent ? { reasoning_content: reasoningContent } : {}),
+          ...(calls.length ? { tool_calls: calls } : {}),
+        });
       }
     } else if (message.role === 'user' && text) {
       out.push({ role: 'user', content: text });
@@ -225,11 +252,16 @@ function toUsage(raw: JsonObject | undefined): Partial<LiveUsage> {
   if (!raw) return { input: 0, output: 0, estimated: true };
   const prompt = count(raw['prompt_tokens']);
   const output = count(raw['completion_tokens']);
-  const details = raw['prompt_tokens_details'];
-  const cached = isObject(details) ? count(details['cached_tokens']) : undefined;
-  // `prompt_tokens` includes cached tokens; the neutral `input` counts only uncached ones.
-  const usage: Partial<LiveUsage> = { input: Math.max(0, (prompt ?? 0) - (cached ?? 0)), output: output ?? 0 };
+  const details = isObject(raw['prompt_tokens_details']) ? raw['prompt_tokens_details'] : undefined;
+  const cached = count(details?.['cached_tokens']) ?? count(raw['prompt_cache_hit_tokens']) ?? count(raw['cached_tokens']);
+  const cacheWrite = count(details?.['cache_write_tokens']);
+  // `prompt_tokens` includes cached reads and writes; the neutral `input` counts only uncached ones.
+  const usage: Partial<LiveUsage> = {
+    input: Math.max(0, (prompt ?? 0) - (cached ?? 0) - (cacheWrite ?? 0)),
+    output: output ?? 0,
+  };
   if (cached) usage.cacheRead = cached;
+  if (cacheWrite) usage.cacheWrite = cacheWrite;
   if (prompt === undefined || output === undefined) usage.estimated = true;
   return usage;
 }
@@ -313,6 +345,7 @@ async function* readEvents(
   let finish: string | undefined;
   let done = false;
   let openThinking: JsonObject | undefined;
+  let openReasoning: string | undefined;
   let thinkingBlocks = 0;
   let thinkingChars = 0;
   let emittedContent = false;
@@ -323,6 +356,35 @@ async function* readEvents(
     openThinking = undefined;
     emittedContent = true;
     return { type: 'provider-block', block };
+  };
+
+  const flushPending = (): LiveStreamEvent[] => {
+    const out: LiveStreamEvent[] = [];
+    const thinking = flushThinking();
+    if (thinking) out.push(thinking);
+    if (openReasoning !== undefined) {
+      const text = openReasoning;
+      openReasoning = undefined;
+      emittedContent = true;
+      out.push({ type: 'provider-block', block: { type: REASONING_CONTENT, text } });
+    }
+    return out;
+  };
+
+  const pushReasoningContent = (value: JsonValue | undefined): LiveStreamEvent[] => {
+    if (typeof value !== 'string' || !value) return [];
+    thinkingChars += value.length;
+    if (thinkingChars > MAX_ARGUMENT_CHARS) throw streamFailure();
+    if (openReasoning === undefined) {
+      if (++thinkingBlocks > MAX_THINKING_BLOCKS) throw streamFailure();
+      openReasoning = '';
+    }
+    openReasoning += value;
+    if (context.emitReasoning) {
+      emittedContent = true;
+      return [{ type: 'reasoning-delta', text: value }];
+    }
+    return [];
   };
 
   const pushThinking = (item: JsonObject): LiveStreamEvent[] => {
@@ -372,11 +434,11 @@ async function* readEvents(
     const choice = Array.isArray(data['choices']) ? data['choices'][0] : undefined;
     if (!isObject(choice)) continue;
     const delta = isObject(choice['delta']) ? choice['delta'] : {};
+    yield* pushReasoningContent(delta['reasoning_content']);
     const content = delta['content'];
     if (typeof content === 'string') {
       if (content) {
-        const flushed = flushThinking();
-        if (flushed) yield flushed;
+        yield* flushPending();
         emittedContent = true;
         yield { type: 'text-delta', text: content };
       }
@@ -384,8 +446,7 @@ async function* readEvents(
       for (const item of content) {
         if (!isObject(item)) continue;
         if (item['type'] === 'text' && typeof item['text'] === 'string' && item['text']) {
-          const flushed = flushThinking();
-          if (flushed) yield flushed;
+          yield* flushPending();
           emittedContent = true;
           yield { type: 'text-delta', text: item['text'] };
         } else if (item['type'] === 'thinking') {
@@ -410,8 +471,7 @@ async function* readEvents(
     if (reason === 'max-tokens' && context.canDowngrade) throw new RetryStreamSignal(true, true);
     if (reason === 'tool-use' && !hasCalls) throw new RetryStreamSignal(false, false);
   }
-  const trailingThinking = flushThinking();
-  if (trailingThinking) yield trailingThinking;
+  yield* flushPending();
   yield* callEvents;
   if (!counted) yield* changed(toUsage(undefined));
   yield { type: 'stop', reason };

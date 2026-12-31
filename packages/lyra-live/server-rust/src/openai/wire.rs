@@ -26,6 +26,10 @@ pub(super) const MAX_TOOL_CALLS: usize = 64;
 /// thought signature.
 const CALL_EXTRA: &str = "tool-call-extra";
 
+/// Provider block for streamed Chat Completions `reasoning_content` (DeepSeek, Kimi and other
+/// thinking models) that must be replayed verbatim on subsequent assistant turns.
+const REASONING_CONTENT: &str = "reasoning-content";
+
 /// Placeholder text inserted when replaying an empty assistant message without tool calls to
 /// endpoints (such as Mistral) that reject empty assistant turns.
 const DONE_PLACEHOLDER: &str = "(done)";
@@ -218,12 +222,24 @@ fn replayed_thinking(block: &Json) -> Option<Json> {
     Some(Json::Object(clean))
 }
 
+/// Validates a stored `reasoning-content` provider block before replaying it as the top-level
+/// `reasoning_content` string on an assistant message (required by DeepSeek and Kimi thinking
+/// models on multi-turn tool calls). Only an object carrying `type: "reasoning-content"` and a
+/// string `text` is accepted.
+fn replayed_reasoning_content(block: &Json) -> Option<&str> {
+    let obj = block.as_object()?;
+    if obj.len() != 2 || obj.get("type").and_then(Json::as_str) != Some(REASONING_CONTENT) {
+        return None;
+    }
+    obj.get("text").and_then(Json::as_str)
+}
+
 /// Neutral history to Chat Completions messages: text parts join into one `content` string (or an
 /// ordered content array when the assistant message carries validated `thinking` blocks from this
 /// provider), tool calls become `assistant.tool_calls` (non-object input sent as `{}`), each tool
 /// result its own `role: "tool"` message, and opaque `provider` parts are dropped except what the
-/// endpoint named `provider` attached to its own calls or streamed as `thinking`. Ids it would
-/// refuse are renamed.
+/// endpoint named `provider` attached to its own calls or streamed as `thinking` or
+/// `reasoning_content`. Ids it would refuse are renamed.
 pub(super) fn to_openai_messages(
     system: &str,
     messages: &[Message],
@@ -244,6 +260,7 @@ pub(super) fn to_openai_messages(
         let mut pending_text = String::new();
         let mut content_blocks = Vec::new();
         let mut has_thinking = false;
+        let mut reasoning_content = String::new();
         let mut calls = Vec::new();
         let extras = call_extras(message, provider);
         for part in &message.parts {
@@ -284,6 +301,8 @@ pub(super) fn to_openai_messages(
                         }
                         has_thinking = true;
                         content_blocks.push(thinking);
+                    } else if let Some(reasoning) = replayed_reasoning_content(block) {
+                        reasoning_content.push_str(reasoning);
                     }
                 }
                 Part::Provider { .. } => {}
@@ -303,11 +322,14 @@ pub(super) fn to_openai_messages(
                     let mut entry = Map::new();
                     entry.insert("role".into(), json!("assistant"));
                     entry.insert("content".into(), Json::Array(content_blocks));
+                    if !reasoning_content.is_empty() {
+                        entry.insert("reasoning_content".into(), Json::String(reasoning_content));
+                    }
                     if !calls.is_empty() {
                         entry.insert("tool_calls".into(), Json::Array(calls));
                     }
                     out.push(Json::Object(entry));
-                } else if !text.is_empty() || !calls.is_empty() {
+                } else if !text.is_empty() || !calls.is_empty() || !reasoning_content.is_empty() {
                     let mut entry = Map::new();
                     entry.insert("role".into(), json!("assistant"));
                     if !text.is_empty() {
@@ -318,6 +340,11 @@ pub(super) fn to_openai_messages(
                                 text
                             };
                         entry.insert("content".into(), Json::String(content));
+                    } else if opts.strict_call_ids && calls.is_empty() {
+                        entry.insert("content".into(), Json::String(DONE_PLACEHOLDER.to_owned()));
+                    }
+                    if !reasoning_content.is_empty() {
+                        entry.insert("reasoning_content".into(), Json::String(reasoning_content));
                     }
                     if !calls.is_empty() {
                         entry.insert("tool_calls".into(), Json::Array(calls));
@@ -422,15 +449,20 @@ fn to_usage(raw: Option<&Map<String, Json>>) -> Usage {
     };
     let prompt = count(raw.get("prompt_tokens"));
     let output = count(raw.get("completion_tokens"));
-    let cached = count(
-        raw.get("prompt_tokens_details")
-            .and_then(|d| d.get("cached_tokens")),
-    );
+    let details = raw.get("prompt_tokens_details").and_then(Json::as_object);
+    let cached = count(details.and_then(|d| d.get("cached_tokens")))
+        .or_else(|| count(raw.get("prompt_cache_hit_tokens")))
+        .or_else(|| count(raw.get("cached_tokens")));
+    let cache_write = count(details.and_then(|d| d.get("cache_write_tokens")));
     Usage {
-        // `prompt_tokens` includes cached tokens; the neutral `input` counts only uncached ones.
-        input: prompt.unwrap_or(0).saturating_sub(cached.unwrap_or(0)),
+        // `prompt_tokens` includes cached reads and writes; the neutral `input` counts only uncached ones.
+        input: prompt
+            .unwrap_or(0)
+            .saturating_sub(cached.unwrap_or(0))
+            .saturating_sub(cache_write.unwrap_or(0)),
         output: output.unwrap_or(0),
         cache_read: cached.filter(|n| *n > 0),
+        cache_write: cache_write.filter(|n| *n > 0),
         estimated: (prompt.is_none() || output.is_none()).then_some(true),
         ..Usage::default()
     }
@@ -602,14 +634,16 @@ pub(super) enum Flow {
 }
 
 /// Streamed chunk reader. It tolerates the dialects: missing `index`/`id`, whole calls in one
-/// chunk, usage in any chunk or none, no `[DONE]` after a finish reason, and Mistral's structured
-/// `thinking` content chunks.
+/// chunk, usage in any chunk or none, no `[DONE]` after a finish reason, `delta.reasoning_content`
+/// (DeepSeek, Kimi and similar) and Mistral's structured `thinking` content chunks.
 #[derive(Debug, Default)]
 pub(super) struct ChunkReader {
     ids: NewCallIds,
     calls: CallAccumulator,
     /// Currently open Mistral `thinking` chunk merged across consecutive deltas.
     open_thinking: Option<Map<String, Json>>,
+    /// Currently open `delta.reasoning_content` text merged across consecutive deltas.
+    open_reasoning: Option<String>,
     thinking_blocks: usize,
     thinking_chars: usize,
     /// Whether streamed thinking text is forwarded as [`StreamEvent::ReasoningDelta`].
@@ -642,6 +676,47 @@ impl ChunkReader {
         if let Some(block) = self.open_thinking.take() {
             out.push(StreamEvent::ProviderBlock(Json::Object(block)));
         }
+    }
+
+    fn flush_reasoning(&mut self, out: &mut Vec<StreamEvent>) {
+        if let Some(text) = self.open_reasoning.take() {
+            out.push(StreamEvent::ProviderBlock(
+                json!({ "type": REASONING_CONTENT, "text": text }),
+            ));
+        }
+    }
+
+    fn push_reasoning_content(
+        &mut self,
+        value: Option<&Json>,
+        out: &mut Vec<StreamEvent>,
+    ) -> Result<(), ProviderError> {
+        let Some(Json::String(text)) = value else {
+            return Ok(());
+        };
+        if text.is_empty() {
+            return Ok(());
+        }
+        self.thinking_chars = self
+            .thinking_chars
+            .saturating_add(text.encode_utf16().count());
+        if self.thinking_chars > MAX_THINKING_CHARS {
+            return Err(stream_failure());
+        }
+        if self.open_reasoning.is_none() {
+            self.thinking_blocks += 1;
+            if self.thinking_blocks > MAX_THINKING_BLOCKS {
+                return Err(stream_failure());
+            }
+            self.open_reasoning = Some(String::new());
+        }
+        if let Some(buf) = self.open_reasoning.as_mut() {
+            buf.push_str(text);
+        }
+        if self.emit_reasoning {
+            out.push(StreamEvent::ReasoningDelta(text.clone()));
+        }
+        Ok(())
     }
 
     fn push_thinking(
@@ -731,6 +806,7 @@ impl ChunkReader {
         match content {
             Some(Json::String(text)) if !text.is_empty() => {
                 self.flush_thinking(out);
+                self.flush_reasoning(out);
                 out.push(StreamEvent::TextDelta(text.clone()));
             }
             Some(Json::Array(items)) => {
@@ -746,6 +822,7 @@ impl ChunkReader {
                                 .filter(|t| !t.is_empty())
                             {
                                 self.flush_thinking(out);
+                                self.flush_reasoning(out);
                                 out.push(StreamEvent::TextDelta(text.to_owned()));
                             }
                         }
@@ -787,6 +864,7 @@ impl super::Reader for ChunkReader {
             return Ok(Flow::More);
         };
         let delta = choice.get("delta").filter(|d| d.is_object());
+        self.push_reasoning_content(delta.and_then(|d| d.get("reasoning_content")), out)?;
         self.push_content(delta.and_then(|d| d.get("content")), out)?;
         if let Some(Json::Array(fragments)) = delta.and_then(|d| d.get("tool_calls")) {
             for fragment in fragments {
@@ -814,6 +892,7 @@ impl super::Reader for ChunkReader {
         }
         let mut events = Vec::new();
         self.flush_thinking(&mut events);
+        self.flush_reasoning(&mut events);
         let call_events = self.calls.into_events(self.ids)?;
         let has_calls = call_events
             .iter()
