@@ -279,4 +279,43 @@ describe('hidden rows, headers and cells in lr-table', () => {
       ]);
     });
   }
+
+  it('shares availability reads during the initial stop check without redundant getComputedStyle calls', async () => {
+    const { table, all } = await mountTable('');
+    const counts = new Map<Element, number>();
+    const original = window.getComputedStyle;
+    window.getComputedStyle = ((element: Element, pseudo?: string | null) => {
+      if (element === table || table.shadowRoot!.contains(element)) {
+        counts.set(element, (counts.get(element) ?? 0) + 1);
+      }
+      return original.call(window, element, pseudo);
+    }) as typeof window.getComputedStyle;
+    try {
+      await frames();
+    } finally {
+      window.getComputedStyle = original;
+    }
+    const duplicates = [...counts.entries()].filter(([, count]) => count > 1).map(([el, count]) => `${el.localName}:${count}`);
+    expect(duplicates, 'table ancestors are read at most once across header and row checks').to.deep.equal([]);
+    const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+    expect(total, 'at least header and row stops were checked').to.be.at.least(2);
+    if (!CSS.supports('-webkit-backdrop-filter', 'none')) {
+      expect(total, 'visible header and row skip ancestor getComputedStyle walks').to.equal(2);
+    }
+    expect(stops(all)).to.equal('a,a');
+  });
+
+  it('keeps stops intact when an ancestor outside the table hides or makes it inert, while skipping hidden stops inside', async () => {
+    const { table, all } = await mountTable('thead th:first-of-type, tbody tr:first-of-type { display: none }');
+    table.parentElement!.style.display = 'none';
+    await frames();
+    expect(stops(all)).to.equal('b,b');
+    table.parentElement!.style.display = '';
+    table.parentElement!.inert = true;
+    table.rows = ['c', 'd'].map((id) => ({ id }));
+    await table.updateComplete;
+    await frames();
+    expect(all('tbody tr[tabindex="0"]').length).to.equal(1);
+    table.parentElement!.inert = false;
+  });
 });

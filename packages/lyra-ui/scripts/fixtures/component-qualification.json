@@ -65280,8 +65280,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/split-panel/split-panel.test.ts",
-              "test": "keeps long unbroken start/end content and the divider usable in a 320px ${direction} allocation",
+              "file": "src/components/layout/split-panel/split-panel-measurement.test.ts",
+              "test": "avoids repeated shadow queries and isolates constraint probes while keeping ::part() tokens working",
               "kind": "320px allocation test signal"
             }
           ]
@@ -65355,7 +65355,7 @@
           "evidence": [
             {
               "file": "src/components/layout/split-panel/split-panel.class.ts",
-              "line": 651,
+              "line": 676,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68463,7 +68463,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 291,
+              "line": 321,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68759,7 +68759,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 291,
+              "line": 321,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68978,7 +68978,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 291,
+              "line": 321,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

@@ -37,6 +37,34 @@ describe('heading-semantics', () => {
       host.remove();
     }
   });
+
+  it('skips querying shadowRoot slots when no direct child targets that slot', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<p>Default message</p>';
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<slot name="heading"></slot><slot></slot>';
+    document.body.append(host);
+    let slotQueries = 0;
+    const originalQuery = root.querySelector.bind(root);
+    root.querySelector = ((selector: string) => {
+      if (selector.includes('slot[name="heading"]')) slotQueries += 1;
+      return originalQuery(selector);
+    }) as typeof root.querySelector;
+    try {
+      expect(slottedElements(host, 'heading').length).to.equal(0);
+      expect(slotHoldsHeading(host, 'heading')).to.equal(false);
+      expect(slotQueries, 'empty heading slot should not query shadowRoot').to.equal(0);
+
+      const added = document.createElement('h2');
+      added.slot = 'heading';
+      added.textContent = 'Added later';
+      host.append(added);
+      expect(slotHoldsHeading(host, 'heading')).to.equal(true);
+      expect(slotQueries).to.equal(1);
+    } finally {
+      host.remove();
+    }
+  });
 });
 
 for (const [name, slot] of [['lr-empty', 'heading'], ['lr-app-rail-group', 'heading'], ['lr-widget', 'label']] as const) {

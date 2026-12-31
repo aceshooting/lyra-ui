@@ -30,6 +30,18 @@ function acceptsSkippedContent(): boolean {
   return (skippedContentAccepted ??= typeof CSS !== 'undefined' && CSS.supports?.('-webkit-backdrop-filter', 'none') === true);
 }
 
+function checkElementVisibility(element: Element): boolean | undefined {
+  const target = element as Element & {
+    checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean;
+  };
+  if (typeof target.checkVisibility !== 'function') return undefined;
+  try {
+    return target.checkVisibility({ contentVisibilityAuto: true });
+  } catch {
+    return false;
+  }
+}
+
 /** Whether `element` renders a box, so that no composed ancestor is `display: none` or
  *  `content-visibility: hidden`. False also means unknown (`display: contents`, older engines). */
 export function ancestorsAreRendered(element: Element): boolean {
@@ -114,9 +126,17 @@ export function isRovingItemExposed(
     return state;
   };
   const excluded = (element: Element): boolean => {
+    let rendered = false;
     for (let current: Element | null = element; current; current = composedParentElement(current)) {
-      if (read(current).subtreeExcluded) return true;
+      if (rendered) {
+        if (hasAuthoredExclusion(current) || (ariaDisabled && isAriaTrue(attributeOf(current, 'aria-disabled')))) {
+          return true;
+        }
+      } else if (read(current).subtreeExcluded) {
+        return true;
+      }
       if (current === owner) break;
+      if (current === element && !authoredOnly) rendered = ancestorsAreRendered(element);
     }
     return false;
   };
@@ -181,26 +201,38 @@ export function isAccessibilityVisible(
     workUnits += 1;
     return true;
   };
-  let current: Element | null = element;
-  let composedChild: Element | null = null;
-  let depth = 0;
-  let targetState: AccessibilityElementState | undefined;
-  let renderedSource: Element = element;
+  if (!consume()) return false;
+  const rootImageMapImage = imageMapImageFor(element, { consume });
+  let targetState: AccessibilityElementState = accessibilityElementState(element, rootImageMapImage);
+  const renderedSource: Element = rootImageMapImage ?? element;
+  if (!options.ignorePresentation?.(element)) {
+    if (targetState.subtreeExcluded || targetState.visibilityHidden) return false;
+  }
+
+  let visibilityChecked = false;
+  let ancestorsRendered = false;
+  if (renderedSource === element && targetState.display !== 'contents') {
+    const checked = checkElementVisibility(element);
+    if (checked === false) return false;
+    if (checked === true) {
+      visibilityChecked = true;
+      ancestorsRendered = !acceptsSkippedContent();
+    }
+  }
+
+  let current: Element | null = composedParentElement(element);
+  let composedChild: Element | null = element;
+  let depth = 1;
   while (current) {
     if (depth > maxDepth || !consume()) return false;
-    const imageMapImage = imageMapImageFor(current, { consume });
-    const state = accessibilityElementState(
-      current,
-      imageMapImage,
-    );
-    if (current === element) {
-      targetState = state;
-      renderedSource = imageMapImage ?? element;
-    }
     if (!options.ignorePresentation?.(current)) {
-      if (state.subtreeExcluded) return false;
+      if (ancestorsRendered) {
+        if (hasAuthoredExclusion(current)) return false;
+      } else {
+        const state = accessibilityElementState(current, imageMapImageFor(current, { consume }));
+        if (state.subtreeExcluded) return false;
+      }
       if (isClosedDetailsBranchBounded(current, composedChild, consume)) return false;
-      if (current === element && state.visibilityHidden) return false;
     }
     composedChild = current;
     current = composedParentElement(current);
@@ -231,24 +263,13 @@ export function isAccessibilityVisible(
     }
   }
 
-  const targetDisplay = targetState?.display;
   // Browsers report every `display: contents` element as false from `checkVisibility()` because it
   // owns no CSS box, even when its semantic role is present in the accessibility tree. The
   // authored/CSS ancestor walk above (including closed-details branches) is the strongest
   // portable distinction available for that case. In particular, a skipped
   // `content-visibility:auto` subtree is only observable through `checkVisibility()` when the
   // queried source generates a box.
-  if (targetDisplay === 'contents') return true;
-
-  const visibilityTarget = renderedSource as Element & {
-    checkVisibility?: (options?: { contentVisibilityAuto?: boolean }) => boolean;
-  };
+  if (targetState.display === 'contents') return true;
   if (!consume()) return false;
-  try {
-    return typeof visibilityTarget.checkVisibility === 'function'
-      ? visibilityTarget.checkVisibility({ contentVisibilityAuto: true })
-      : true;
-  } catch {
-    return false;
-  }
+  return visibilityChecked || checkElementVisibility(renderedSource) !== false;
 }

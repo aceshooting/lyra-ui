@@ -1,7 +1,7 @@
 import { readPersistedState, writePersistedState } from '../../../internal/persisted-state.js';
 import { html, type ComplexAttributeConverter, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
-import { property, query } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { writeDefault } from '../../../internal/early-property-writes.js';
 import { isRtl } from '../../../internal/rtl.js';
@@ -367,11 +367,36 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   private normalizedSnapSource?: string;
   private cachedNormalizedSnapTokens: readonly NormalizedSnapToken[] = Object.freeze([]);
 
-  @query('[part~="base"]') private baseElement?: HTMLElement;
-  @query('[part~="divider"]') private dividerElement?: HTMLElement;
-  @query('slot[name="divider"]') private dividerSlot?: HTMLSlotElement;
-  @query('.constraint-min') private minProbe?: HTMLElement;
-  @query('.constraint-max') private maxProbe?: HTMLElement;
+  private readonly cachedElements = new Map<string, Element>();
+
+  private queryElement<T extends Element>(selector: string): T | undefined {
+    const cached = this.cachedElements.get(selector);
+    // A server-rendered root that cannot be hydrated is rendered again with new elements.
+    if (cached && this.renderRoot.contains(cached)) return cached as T;
+    const found = this.renderRoot?.querySelector<T>(selector) ?? undefined;
+    if (found) this.cachedElements.set(selector, found);
+    return found;
+  }
+
+  private get baseElement(): HTMLElement | undefined {
+    return this.queryElement('[part~="base"]');
+  }
+
+  private get dividerElement(): HTMLElement | undefined {
+    return this.queryElement('[part~="divider"]');
+  }
+
+  private get dividerSlot(): HTMLSlotElement | undefined {
+    return this.queryElement('slot[name="divider"]');
+  }
+
+  private get minProbe(): HTMLElement | undefined {
+    return this.queryElement('.constraint-min');
+  }
+
+  private get maxProbe(): HTMLElement | undefined {
+    return this.queryElement('.constraint-max');
+  }
 
   /** Divider position as a percentage from the primary panel's edge.
    * @default 50 */
@@ -966,27 +991,29 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   private synchronizeMeasuredDom(): void {
     const startPosition = finiteRange(this._startPosition, DEFAULT_POSITION, 0, 100);
     const startPositionCss = `${startPosition}%`;
-    if (this.baseElement && this.baseElement.style.getPropertyValue('--_lr-split-panel-start-position') !== startPositionCss) {
-      this.baseElement.style.setProperty('--_lr-split-panel-start-position', startPositionCss);
+    const base = this.baseElement;
+    if (base && base.style.getPropertyValue('--_lr-split-panel-start-position') !== startPositionCss) {
+      base.style.setProperty('--_lr-split-panel-start-position', startPositionCss);
     }
-    if (this.dividerElement) {
+    const divider = this.dividerElement;
+    if (divider) {
       const bounds = this.ariaBounds;
       const position = Math.round(this.position);
       const valueNow = String(position);
       const valueText = this.resizeValueText(position);
       const valueMin = String(Math.round(bounds.min));
       const valueMax = String(Math.round(bounds.max));
-      if (this.dividerElement.getAttribute('aria-valuenow') !== valueNow) {
-        this.dividerElement.setAttribute('aria-valuenow', valueNow);
+      if (divider.getAttribute('aria-valuenow') !== valueNow) {
+        divider.setAttribute('aria-valuenow', valueNow);
       }
-      if (this.dividerElement.getAttribute('aria-valuetext') !== valueText) {
-        this.dividerElement.setAttribute('aria-valuetext', valueText);
+      if (divider.getAttribute('aria-valuetext') !== valueText) {
+        divider.setAttribute('aria-valuetext', valueText);
       }
-      if (this.dividerElement.getAttribute('aria-valuemin') !== valueMin) {
-        this.dividerElement.setAttribute('aria-valuemin', valueMin);
+      if (divider.getAttribute('aria-valuemin') !== valueMin) {
+        divider.setAttribute('aria-valuemin', valueMin);
       }
-      if (this.dividerElement.getAttribute('aria-valuemax') !== valueMax) {
-        this.dividerElement.setAttribute('aria-valuemax', valueMax);
+      if (divider.getAttribute('aria-valuemax') !== valueMax) {
+        divider.setAttribute('aria-valuemax', valueMax);
       }
     }
     const reflectedPosition = String(this.position);

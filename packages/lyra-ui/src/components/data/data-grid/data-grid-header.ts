@@ -45,7 +45,7 @@ export class DataGridHeader<Row> {
     private readonly announce: (text: string) => void,
     private readonly loadPanels = (): Promise<HeaderPanelsModule> => import('./data-grid-header-panels.js'),
   ) {
-    this.#toolbarSheet = new DataGridLazySheet(host, GRID_CONTROL_SHEETS.toolbar, () => this.#needsToolbar, () => services.requestRender());
+    this.#toolbarSheet = new DataGridLazySheet(host, GRID_CONTROL_SHEETS.toolbar, () => this.#needsToolbar, () => services.requestChromeRender());
   }
 
   #panels?: HeaderPanelsModule;
@@ -85,7 +85,7 @@ export class DataGridHeader<Row> {
   }
 
   get #needsPanels(): boolean {
-    return this.host.withColumnsMenu || this.host.withColumnMenu || this.#panelOpen || this.#hasFilterableColumns;
+    return this.host.withColumnsMenu || this.host.withColumnMenu || this.#panelOpen;
   }
 
   get #panelOpen(): boolean {

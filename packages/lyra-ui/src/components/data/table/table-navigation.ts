@@ -6,6 +6,7 @@ import { ownRegistry } from '../../../internal/definition-registry.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import type { RovingItemStates } from '../../../internal/accessibility-exposure.js';
 import { isRovingTargetAvailable, isRovingTargetEnabled, isRovingTargetFocusable } from '../../../internal/list-navigation.js';
 import { FirstStopCheck } from '../../../internal/first-stop-check.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -358,17 +359,18 @@ export class TableNavigation<T> {
       }
     }
 
+    const states: RovingItemStates = new Map();
     for (const entry of addedEntries) {
       const row = this.rowElementForToken(entry.token);
-      if (row && isRovingTargetAvailable(row) && tryFocusElement(row)) return;
+      if (row && isRovingTargetAvailable(row, this.host, states) && tryFocusElement(row)) return;
     }
 
     const availableRows = this.#availableRows();
-    const lastRow = this.#reachable(availableRows, availableRows.length - 1, -1);
+    const lastRow = this.#reachable(availableRows, availableRows.length - 1, -1, states);
     if (lastRow && tryFocusElement(lastRow)) return;
 
     if (focusScrollRegion()) return;
-    this.#focusHeader(this.#reachable(this.visibleHeaders(), 0, 1));
+    this.#focusHeader(this.#reachable(this.visibleHeaders(), 0, 1, states));
   }
 
   /** Rows emptied under focus remove the whole grid (the no-rows state has no header to take it):
@@ -405,16 +407,17 @@ export class TableNavigation<T> {
   focusRowNear(token: string | null, index: number): void {
     const rows = this.#bodyRows();
     const start = Math.min(index, rows.length - 1);
+    const states: RovingItemStates = new Map();
     const row = [
       rows.find((candidate) => candidate.dataset['rowKey'] === token),
       ...rows.slice(start),
       ...rows.slice(0, start).reverse(),
-    ].find((candidate) => candidate !== undefined && isRovingTargetAvailable(candidate));
+    ].find((candidate) => candidate !== undefined && isRovingTargetAvailable(candidate, this.host, states));
     if (row) {
       this.#focusRow(row);
       return;
     }
-    const header = this.#reachable(this.visibleHeaders(), 0, 1);
+    const header = this.#reachable(this.visibleHeaders(), 0, 1, states);
     if (header) {
       this.#focusHeader(header);
       return;
@@ -455,14 +458,14 @@ export class TableNavigation<T> {
 
   /** The nearest member from `index` on, in direction `step`, that can hold focus. The lists only
    *  filter by attributes; computed styles are read for the member focus is about to land on. */
-  #reachable(items: readonly HTMLElement[], index: number, step: 1 | -1): HTMLElement | null {
+  #reachable(items: readonly HTMLElement[], index: number, step: 1 | -1, states: RovingItemStates = new Map()): HTMLElement | null {
     let at = index;
-    while (items[at] && !isRovingTargetAvailable(items[at]!)) at += step;
+    while (items[at] && !isRovingTargetAvailable(items[at]!, this.host, states)) at += step;
     return items[at] ?? null;
   }
 
-  #nearest(items: readonly HTMLElement[], index: number): HTMLElement | null {
-    return this.#reachable(items, index, 1) ?? this.#reachable(items, index, -1);
+  #nearest(items: readonly HTMLElement[], index: number, states: RovingItemStates = new Map()): HTMLElement | null {
+    return this.#reachable(items, index, 1, states) ?? this.#reachable(items, index, -1, states);
   }
 
   /** The row that holds the tab stop for the preferred row `instead` of which it was chosen. */
@@ -493,16 +496,17 @@ export class TableNavigation<T> {
   #leaveHiddenStops(): boolean {
     const { host } = this;
     if (!host.isConnected) return false;
+    const states: RovingItemStates = new Map();
     const header = this.#stop<HTMLTableCellElement>(HEADER_CELL_SELECTOR);
-    if (header && !isRovingTargetAvailable(header)) {
+    if (header && !isRovingTargetAvailable(header, host, states)) {
       const headers = [...host.renderRoot.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR)];
-      const next = this.#nearest(headers, headers.indexOf(header));
+      const next = this.#nearest(headers, headers.indexOf(header), states);
       if (next) this.activeColKey = next.dataset['colKey']!;
     }
     const row = this.#stop<HTMLTableRowElement>('tbody tr[data-row-key]');
-    if (row && !isRovingTargetAvailable(row)) {
+    if (row && !isRovingTargetAvailable(row, host, states)) {
       const rows = [...host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
-      const key = this.#nearest(rows, rows.indexOf(row))?.dataset['rowKey'];
+      const key = this.#nearest(rows, rows.indexOf(row), states)?.dataset['rowKey'];
       if (key !== undefined) {
         if (this.activeRowKey === null) this.#shownRow = { instead: row.dataset['rowKey']!, key };
         else this.#rowKey = key;
@@ -520,6 +524,10 @@ export class TableNavigation<T> {
   #checkStops(): void {
     const header = this.#stop<HTMLTableCellElement>(HEADER_CELL_SELECTOR);
     const row = this.#stop<HTMLTableRowElement>('tbody tr[data-row-key]');
+    if (!header && !row) {
+      this.#checkedStops = '';
+      return;
+    }
     const stops = JSON.stringify([header?.dataset['colKey'], header?.cellIndex, row?.dataset['rowKey'], row?.sectionRowIndex]);
     this.#firstStops.request(this.host.ownerDocument, stops !== this.#checkedStops);
     this.#checkedStops = stops;

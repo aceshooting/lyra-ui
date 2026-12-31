@@ -1,7 +1,8 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import { captureKeyedWarnings } from '../../test/expected-dev-warnings.js';
-import { warnRetiredListener } from './dev-retired-members.js';
-import type { LyraElement } from './lyra-element.js';
+import { warnRetiredListener, watchRetiredProperties } from './dev-retired-members.js';
+import { LyraElement } from './lyra-element.js';
+import { tag } from './prefix.js';
 import '../components/lr-chip.js';
 import '../components/lr-chip-group.js';
 import '../components/lr-eval-dataset.js';
@@ -101,4 +102,65 @@ it('lets one lr-change leave a chip group: its own for managed chips, the chip e
     await chip.updateComplete;
     expect(seen, selection).to.deep.equal([expected]);
   }
+});
+
+it('memoizes retired-member lookup per custom element prototype without repeating localName reads', () => {
+  class RetiredMemoProbe extends LyraElement {}
+  const probeTag = tag('retired-memo-probe');
+  if (!customElements.get(probeTag)) customElements.define(probeTag, RetiredMemoProbe);
+
+  class NonLyraMemoProbe extends LyraElement {}
+  const foreignTag = 'x-retired-foreign-probe';
+  if (!customElements.get(foreignTag)) customElements.define(foreignTag, NonLyraMemoProbe);
+
+  // Undefined localName (SSR shim) does not poison the prototype cache.
+  const ssrLike = Object.create(RetiredMemoProbe.prototype) as Element;
+  Object.defineProperty(ssrLike, 'localName', { configurable: true, value: undefined });
+  watchRetiredProperties(ssrLike);
+
+  // Prime cache with a real instance.
+  const first = document.createElement(probeTag);
+  watchRetiredProperties(first);
+
+  // Subsequent checks on another instance of the same class must hit the WeakMap without reading localName.
+  const second = document.createElement(probeTag);
+  let reads = 0;
+  Object.defineProperty(second, 'localName', {
+    configurable: true,
+    get() {
+      reads += 1;
+      return probeTag;
+    },
+  });
+  watchRetiredProperties(second);
+  warnRetiredListener(second, 'click');
+  expect(reads, 'memoized class prototype skips repeated localName/prefix/Map lookups').to.equal(0);
+
+  // Non-lr- custom element caches cleanly as no retired members.
+  const foreign = document.createElement(foreignTag);
+  watchRetiredProperties(foreign);
+  let foreignReads = 0;
+  Object.defineProperty(foreign, 'localName', {
+    configurable: true,
+    get() {
+      foreignReads += 1;
+      return foreignTag;
+    },
+  });
+  watchRetiredProperties(foreign);
+  expect(foreignReads).to.equal(0);
+});
+
+it('does not cache un-upgraded HTMLElement or null-prototype mocks across distinct tag names', async () => {
+  const unupgraded = document.createElement('lr-live-chat') as HTMLElement & { hideHistory?: boolean };
+  unupgraded.hideHistory = true;
+  const warnings = await retired(() => {
+    watchRetiredProperties(unupgraded);
+    const nullProto = Object.assign(Object.create(null) as Record<string, unknown>, { localName: 'lr-chip' }) as unknown as Element;
+    warnRetiredListener(nullProto, 'lr-chip-toggle-request');
+  });
+  expect(warnings.map(({ key }) => key)).to.deep.equal([
+    'lyra-retired:lr-live-chat:property:hideHistory',
+    'lyra-retired:lr-chip:event:lr-chip-toggle-request',
+  ]);
 });

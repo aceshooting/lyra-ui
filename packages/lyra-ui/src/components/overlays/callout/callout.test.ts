@@ -544,6 +544,47 @@ describe('slotted heading semantics', () => {
     await waitUntil(() => wrapper.getAttribute('role') === 'heading', 'role restored');
     expect(wrapper.getAttribute('aria-level')).to.equal('3');
   });
+
+  it('skips heading-slot queries when no heading is slotted and attaches role observation when added later', async () => {
+    const originalQuery = ShadowRoot.prototype.querySelector;
+    let headingSlotQueries = 0;
+    ShadowRoot.prototype.querySelector = function (selector: string) {
+      if (selector === 'slot[name="heading"]') headingSlotQueries += 1;
+      return originalQuery.call(this, selector);
+    };
+    let el!: LyraCallout;
+    try {
+      el = await fixture<LyraCallout>(html`<lr-callout><p>Plain message</p></lr-callout>`);
+      await el.updateComplete;
+      expect(headingSlotQueries, 'callout without a slotted heading avoids slot[name="heading"] queries').to.equal(0);
+    } finally {
+      ShadowRoot.prototype.querySelector = originalQuery;
+    }
+
+    const wrapper = wrapperOf(el);
+    const added = document.createElement('span');
+    added.slot = 'heading';
+    added.textContent = 'Title';
+    el.append(added);
+    await waitUntil(() => !wrapper.hidden, 'dynamically added heading reveals the heading wrapper');
+    expect(wrapper.getAttribute('role')).to.equal('heading');
+    expect(wrapper.getAttribute('aria-level')).to.equal('3');
+
+    added.setAttribute('role', 'heading');
+    added.setAttribute('aria-level', '2');
+    await waitUntil(() => !wrapper.hasAttribute('role'), 'dynamically added heading role drops wrapper semantics');
+
+    added.removeAttribute('role');
+    await waitUntil(() => wrapper.getAttribute('role') === 'heading', 'removing heading role restores wrapper semantics');
+
+    added.remove();
+    await waitUntil(() => wrapper.hidden, 'removing heading hides wrapper again');
+    const nativeHeading = document.createElement('h2');
+    nativeHeading.slot = 'heading';
+    nativeHeading.textContent = 'Native title';
+    el.append(nativeHeading);
+    await waitUntil(() => !wrapper.hidden && !wrapper.hasAttribute('role'), 'dynamically added native heading drops wrapper role');
+  });
 });
 
 for (const dir of ['ltr', 'rtl'] as const) {

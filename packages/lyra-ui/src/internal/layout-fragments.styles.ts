@@ -1,32 +1,56 @@
-import { css, type CSSResultArray, type CSSResultGroup } from 'lit';
+import { css, unsafeCSS, type CSSResult, type CSSResultGroup, type CSSResultOrNative } from 'lit';
 
 /**
- * A `CSSResultArray` that also exposes a lazy `cssText` getter flattening every contained sheet.
- * Lets a component stylesheet adopt shared Constructable Stylesheet singletons as an array while
- * staying compatible with callers that inspect `styles.cssText`.
+ * A flattened `CSSResult` produced by {@link composeStyleGroup}. Exposes `cssText` directly for
+ * SSR and stylesheet-text inspection and lazily creates one `CSSStyleSheet` on first browser
+ * adoption.
  */
-export type StyleGroupWithText = CSSResultArray & { readonly cssText: string };
+export type StyleGroupWithText = CSSResult;
 
-function collectCssText(group: CSSResultGroup, parts: string[]): void {
+function collectSheets(group: CSSResultGroup, out: CSSResultOrNative[]): void {
   if (Array.isArray(group)) {
-    for (const item of group) collectCssText(item, parts);
-  } else if (group && 'cssText' in group && typeof group.cssText === 'string') {
-    parts.push(group.cssText);
+    for (const item of group) collectSheets(item, out);
+  } else if (group) {
+    out.push(group);
   }
 }
 
-/** Composes shared Constructable Stylesheet singletons into one array with a lazy `cssText` view. */
+function sheetCssText(sheet: CSSResultOrNative): string {
+  if ('cssText' in sheet && typeof sheet.cssText === 'string') return sheet.cssText;
+  if ('cssRules' in sheet) {
+    let text = '';
+    for (let i = 0; i < sheet.cssRules.length; i += 1) {
+      if (i > 0) text += '\n';
+      text += sheet.cssRules[i]!.cssText;
+    }
+    return text;
+  }
+  return '';
+}
+
+/**
+ * Composes shared chrome sheets and component rules into one flattened `CSSResult`, preserving
+ * exact cascade order (last-occurrence-wins deduplication matching Lit's `finalizeStyles`) and
+ * creating a single lazily cached `CSSStyleSheet` per group at runtime.
+ */
 export function composeStyleGroup(...sheets: CSSResultGroup[]): StyleGroupWithText {
-  Object.defineProperty(sheets, 'cssText', {
-    configurable: true,
-    enumerable: false,
-    get(): string {
-      const parts: string[] = [];
-      collectCssText(sheets, parts);
-      return parts.join('\n');
-    },
-  });
-  return sheets as StyleGroupWithText;
+  const flat: CSSResultOrNative[] = [];
+  collectSheets(sheets, flat);
+  const unique: CSSResultOrNative[] = [];
+  const seen = new Set<CSSResultOrNative>();
+  for (let i = flat.length - 1; i >= 0; i -= 1) {
+    const item = flat[i]!;
+    if (seen.has(item)) continue;
+    seen.add(item);
+    unique.push(item);
+  }
+  unique.reverse();
+  const parts: string[] = [];
+  for (const item of unique) {
+    const text = sheetCssText(item);
+    if (text) parts.push(text);
+  }
+  return unsafeCSS(parts.join('\n'));
 }
 
 /** Shared disclosure header button declarations. */

@@ -11,6 +11,8 @@ import {
   disconnectHostPreferenceTokens,
   attachPreferredRoot,
   ensureHostPreferenceTokens,
+  finishHostPreferenceRoot,
+  hasActiveHostPreferences,
   isHostPreferenceSheet,
 } from './host-preference-tokens.js';
 import { ensureLyraTokens, lyraTokenLayerPending, primeLyraTokens } from './document-tokens.js';
@@ -78,7 +80,7 @@ import type { InstanceListener, LyraEmitArgs, LyraEmitOptions, LyraEmittedEvent,
 
 type DeprecatedAliasSyncHook = (
   host: LyraElement<any>,
-  name: PropertyKey | undefined,
+  name: string,
   oldValue: unknown,
   constructed: boolean,
 ) => void;
@@ -181,6 +183,7 @@ const FLAG_IN_UPDATE = 512;
 const FLAG_CONSTRUCTED = 1024;
 const FLAG_UPGRADING_ATTRS = 2048;
 const FLAG_SERVER_RENDER_DROPPED = 4096;
+const FLAG_PREF_HANDLED = 8192;
 
 interface ReflectedConverter {
   readonly normalize?: (v: unknown) => unknown;
@@ -832,11 +835,13 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     }
     // From here on the component can write into the server's native controls.
     if (this.shadowRoot && !this.hasUpdated) this.heldServerControls = serverControlsGate?.(this.shadowRoot);
+    // The first connect settles the host preference below, so `connectedCallback()` need not.
+    if (this.isConnected) this._lf |= FLAG_PREF_HANDLED;
     try {
       const preferred = attachPreferredRoot(this);
       if (preferred) return preferred;
       const renderRoot = super.createRenderRoot();
-      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
+      finishHostPreferenceRoot(this.shadowRoot, this.ownerDocument, this.isConnected);
       return renderRoot;
     } catch (error) {
       if (typeof error !== 'object' || error === null || (error as { name?: unknown }).name !== 'NotAllowedError') {
@@ -851,7 +856,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         adoptProvisionalStyles(this, renderRoot);
         void loadCrossDocStyles();
       }
-      ensureHostPreferenceTokens(renderRoot, this.ownerDocument);
+      finishHostPreferenceRoot(renderRoot, this.ownerDocument, this.isConnected);
       return renderRoot;
     }
   }
@@ -861,7 +866,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     if (DEV_DIAGNOSTICS) {
       if ((this._lf & FLAG_CONSTRUCTED) === 0) {
         this._lf |= FLAG_CONSTRUCTED;
-        deprecatedAliasConstructHook?.(this);
+        if (deprecatedAliasConstructHook && (this.constructor as { deprecatedAliases?: unknown }).deprecatedAliases) {
+          deprecatedAliasConstructHook(this);
+        }
       }
       claimDocumentRuntime(this.ownerDocument);
     }
@@ -878,7 +885,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // re-checks, which restores a layer an application removed by replacing adoptedStyleSheets.
     ensureLyraTokens(this);
     super.connectedCallback();
-    ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
+    if ((this._lf & FLAG_PREF_HANDLED) === 0 || hasActiveHostPreferences(this.ownerDocument)) {
+      ensureHostPreferenceTokens(this.shadowRoot, this.ownerDocument);
+    }
+    this._lf &= ~FLAG_PREF_HANDLED;
     if (DEV_DIAGNOSTICS) {
       warnUnknownAttributes(this);
       watchRetiredProperties(this);
@@ -1153,12 +1163,18 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // Forward every argument: standard (TC39) decorators pass `useNewValue`/`newValue` because a
     // private `accessor` cannot be read back through `this[name]`.
     super.requestUpdate(...args);
-    deprecatedAliasSyncHook?.(
-      this,
-      args[0],
-      args[1],
-      DEV_DIAGNOSTICS ? (this._lf & FLAG_CONSTRUCTED) !== 0 : true,
-    );
+    if (
+      deprecatedAliasSyncHook &&
+      (this.constructor as { deprecatedAliases?: unknown }).deprecatedAliases &&
+      typeof args[0] === 'string'
+    ) {
+      deprecatedAliasSyncHook(
+        this,
+        args[0],
+        args[1],
+        DEV_DIAGNOSTICS ? (this._lf & FLAG_CONSTRUCTED) !== 0 : true,
+      );
+    }
     // Property writes pass the old value; a bare `requestUpdate(name)` is not an assignment.
     if (this._preWin !== undefined && args.length >= 2) guardPreUpdateWrite(this, args[0]);
     if (
@@ -1191,7 +1207,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     }
     if (DEV_DIAGNOSTICS && (this._lf & FLAG_CONSTRUCTED) === 0) {
       this._lf |= FLAG_CONSTRUCTED;
-      deprecatedAliasConstructHook?.(this);
+      if (deprecatedAliasConstructHook && (this.constructor as { deprecatedAliases?: unknown }).deprecatedAliases) {
+        deprecatedAliasConstructHook(this);
+      }
     }
     if (this._preWin === 'tracking' && this.isUpdatePending) {
       const writes = this._preWrites;
@@ -1295,11 +1313,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       }
     }
     if (DEV_DIAGNOSTICS) {
+      const hasAliases = (this.constructor as { deprecatedAliases?: unknown }).deprecatedAliases !== undefined;
       if ((this._lf & FLAG_CONSTRUCTED) === 0) {
         this._lf |= FLAG_CONSTRUCTED;
-        deprecatedAliasConstructHook?.(this);
+        if (hasAliases) deprecatedAliasConstructHook?.(this);
       }
-      if (changed) {
+      if (changed && hasAliases) {
         deprecatedAliasAttributeHook?.(this, name, value, (this._lf & FLAG_IN_UPDATE) !== 0);
       }
     }

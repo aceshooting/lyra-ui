@@ -132,7 +132,7 @@ export class DataGridBody<Row> {
     private readonly selection: DataGridSelectionAccess<Row>,
     private readonly cells: DataGridCells<Row>,
   ) {
-    this.#pagerSheet = new DataGridLazySheet(host, GRID_CONTROL_SHEETS.pager, () => host.paginate, () => services.requestRender());
+    this.#pagerSheet = new DataGridLazySheet(host, GRID_CONTROL_SHEETS.pager, () => host.paginate, () => services.requestChromeRender());
   }
 
   #poolSize = 0;

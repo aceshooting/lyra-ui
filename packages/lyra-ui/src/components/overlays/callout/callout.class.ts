@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { attributeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, nextSiblingOf, nodeTypeOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import {
   AnnouncementSinkController,
@@ -391,29 +391,26 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
     return this.normalizedText(hostLabel);
   }
 
-  /** Baseline text for a silent mount (`announce === false`): avoids plain-text
-   *  `getComputedStyle()` walks while still entering complex/custom nodes to discover shadow roots
-   *  and pending element upgrades. A hidden callout starts from an empty baseline, so revealing it
-   *  is announced. */
-  private seedAnnouncementText(controller: SlottedAnnouncementController): string {
+  private formatAnnouncementText(
+    controller: SlottedAnnouncementController,
+    collect: (nodes: Node[]) => string,
+  ): string {
     controller.resetRoots();
     if (!isAccessibilityVisible(this)) return '';
-    // Any element can be hidden by a rule of the page, which only the full walk sees.
-    const collectSeed = (nodes: Node[]): string =>
-      (nodes.some((node) => node.nodeType === 1) ? undefined : fastPlainAnnouncementText(nodes)) ?? controller.collect(nodes);
     const context = this.normalizedText(this.hostAriaLabel);
-    const heading = [
-      this.heading,
-      ...Array.from(this.childNodes)
-        .filter(
-          (node) =>
-            node.nodeType === 1 &&
-            attributeOf(node, 'slot') === 'heading'
-        )
-        .map((node) => collectSeed([node])),
-    ];
-    const message = collectSeed(Array.from(this.childNodes).filter(isDefaultLabelNode));
-    const content = this.normalizedText([...heading, message].join(' '));
+    const headingParts: string[] = this.heading ? [this.heading] : [];
+    const messageNodes: Node[] = [];
+    for (let node = this.firstChild; node; node = nextSiblingOf(node)) {
+      if (nodeTypeOf(node) === 1 && attributeOf(node, 'slot') === 'heading') {
+        headingParts.push(collect([node]));
+      } else if (isDefaultLabelNode(node)) {
+        messageNodes.push(node);
+      }
+    }
+    const message = messageNodes.length ? collect(messageNodes) : '';
+    const content = this.normalizedText(
+      headingParts.length ? `${headingParts.join(' ')} ${message}` : message,
+    );
     if (!context || context === content) return content;
     return content
       ? this.localize('calloutAnnouncementWithContext', undefined, {
@@ -423,30 +420,22 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
       : context;
   }
 
+  /** Baseline text for a silent mount (`announce === false`): avoids plain-text
+   *  `getComputedStyle()` walks while still entering complex/custom nodes to discover shadow roots
+   *  and pending element upgrades. A hidden callout starts from an empty baseline, so revealing it
+   *  is announced. */
+  private seedAnnouncementText(controller: SlottedAnnouncementController): string {
+    // Any element can be hidden by a rule of the page, which only the full walk sees.
+    return this.formatAnnouncementText(
+      controller,
+      (nodes) =>
+        (nodes.some((node) => nodeTypeOf(node) === 1) ? undefined : fastPlainAnnouncementText(nodes)) ??
+        controller.collect(nodes),
+    );
+  }
+
   private announcementText(controller: SlottedAnnouncementController): string {
-    controller.resetRoots();
-    if (!isAccessibilityVisible(this)) return '';
-    const hostLabel = this.hostAriaLabel;
-    const context = this.normalizedText(hostLabel);
-    const heading = [
-      this.heading,
-      ...Array.from(this.childNodes)
-        .filter(
-          (node) =>
-            node.nodeType === 1 &&
-            attributeOf(node, 'slot') === 'heading'
-        )
-        .map((node) => controller.collect(node)),
-    ];
-    const message = controller.collect(Array.from(this.childNodes).filter(isDefaultLabelNode));
-    const content = this.normalizedText([...heading, message].join(' '));
-    if (!context || context === content) return content;
-    return content
-      ? this.localize('calloutAnnouncementWithContext', undefined, {
-          context,
-          content,
-        })
-      : context;
+    return this.formatAnnouncementText(controller, (nodes) => controller.collect(nodes));
   }
 
   /** Resolve the same contextual tone that the inherited CSS vocabulary paints. An explicit local

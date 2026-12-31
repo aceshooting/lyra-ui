@@ -4,6 +4,7 @@ import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import '../../lr-chart.js';
 import { LyraChart } from './chart.class.js';
 import { loadChartCanvasRuntime, loadChartPreparedRuntime } from './chart-model.js';
+import { announcementTexts } from '../../../../test/chart-fixtures.js';
 
 interface MutableLoader<T> {
   importer: () => Promise<T>;
@@ -435,6 +436,111 @@ describe('lr-chart cold runtime, spatial plot recovery, and lifecycle boundaries
       expect(detached.isConnected).to.equal(false);
     } finally {
       frame.remove();
+    }
+  });
+
+  it('stays silent on cold initial mount with truncated data, and announces truncation that appears later or after a data reload', async () => {
+    const canvasLoader = loadChartCanvasRuntime as unknown as MutableLoader<typeof import('./chart-canvas-runtime.js')>;
+    const sampledLabels = Array.from({ length: 1_001 }, (_, index) => `C${index}`);
+    const sampledValues = Array.from({ length: 1_001 }, (_, index) => index);
+
+    // 1. Cold initial mount with truncated data must render the static notice without firing a live announcement.
+    canvasLoader.pending = undefined;
+    canvasLoader.loaded = undefined;
+    const beforeColdTruncated = announcementTexts().length;
+    const coldTruncated = document.createElement('lr-chart') as LyraChart;
+    coldTruncated.type = 'bar';
+    coldTruncated.withoutAnimation = true;
+    coldTruncated.withoutLegend = true;
+    coldTruncated.strings = { chartDataSampled: 'Sampled records.' };
+    coldTruncated.labels = sampledLabels;
+    coldTruncated.datasets = [{ label: 'Series', data: sampledValues }];
+    document.body.append(coldTruncated);
+    try {
+      await waitUntil(() => coldTruncated.chart !== undefined, 'cold truncated chart ready', { timeout: 5000 });
+      await coldTruncated.updateComplete;
+      expect(coldTruncated.shadowRoot!.querySelector('[part="data-truncation"]')?.textContent).to.equal('Sampled records.');
+      expect(announcementTexts().slice(beforeColdTruncated)).to.deep.equal([]);
+
+      // Reloading to non-truncated data clears the notice silently; reloading back to truncated data announces.
+      coldTruncated.labels = ['A', 'B'];
+      coldTruncated.datasets = [{ label: 'Series', data: [1, 2] }];
+      await coldTruncated.updateComplete;
+      expect(coldTruncated.shadowRoot!.querySelector('[part="data-truncation"]') === null).to.equal(true);
+      expect(announcementTexts().slice(beforeColdTruncated)).to.deep.equal([]);
+
+      coldTruncated.labels = sampledLabels;
+      coldTruncated.datasets = [{ label: 'Series', data: sampledValues }];
+      await coldTruncated.updateComplete;
+      expect(announcementTexts().slice(beforeColdTruncated)).to.deep.equal(['Sampled records.']);
+    } finally {
+      coldTruncated.remove();
+    }
+
+    // 2. Cold initial mount with small data stays silent, then announces when truncation appears later and after reload.
+    canvasLoader.pending = undefined;
+    canvasLoader.loaded = undefined;
+    const beforeLate = announcementTexts().length;
+    const lateTruncated = document.createElement('lr-chart') as LyraChart;
+    lateTruncated.type = 'bar';
+    lateTruncated.withoutAnimation = true;
+    lateTruncated.withoutLegend = true;
+    lateTruncated.strings = { chartDataSampled: 'Sampled later.' };
+    lateTruncated.labels = ['A', 'B'];
+    lateTruncated.datasets = [{ label: 'Series', data: [1, 2] }];
+    document.body.append(lateTruncated);
+    try {
+      await waitUntil(() => lateTruncated.chart !== undefined, 'cold small chart ready', { timeout: 5000 });
+      await lateTruncated.updateComplete;
+      expect(announcementTexts().slice(beforeLate)).to.deep.equal([]);
+
+      lateTruncated.labels = sampledLabels;
+      lateTruncated.datasets = [{ label: 'Series', data: sampledValues }];
+      await lateTruncated.updateComplete;
+      expect(announcementTexts().slice(beforeLate)).to.deep.equal(['Sampled later.']);
+
+      lateTruncated.labels = ['C', 'D'];
+      lateTruncated.datasets = [{ label: 'Series', data: [3, 4] }];
+      await lateTruncated.updateComplete;
+      expect(announcementTexts().slice(beforeLate)).to.deep.equal(['Sampled later.']);
+
+      lateTruncated.labels = sampledLabels;
+      lateTruncated.datasets = [{ label: 'Series', data: sampledValues }];
+      await lateTruncated.updateComplete;
+      expect(announcementTexts().slice(beforeLate)).to.deep.equal(['Sampled later.', 'Sampled later.']);
+    } finally {
+      lateTruncated.remove();
+    }
+
+    // 3. Renderer reload (loading true -> false after first display) still announces newly appearing truncation.
+    const beforeReload = announcementTexts().length;
+    const reloaded = document.createElement(TOGGLE_TAG) as LyraChart & { builtin: boolean };
+    reloaded.builtin = false;
+    reloaded.type = 'bar';
+    reloaded.withoutAnimation = true;
+    reloaded.withoutLegend = true;
+    reloaded.strings = { chartDataSampled: 'Sampled after reload.' };
+    reloaded.labels = ['A', 'B'];
+    reloaded.datasets = [{ label: 'Series', data: [1, 2] }];
+    document.body.append(reloaded);
+    try {
+      await waitUntil(() => reloaded.chart !== undefined, 'toggle chart ready', { timeout: 5000 });
+      await reloaded.updateComplete;
+      expect(announcementTexts().slice(beforeReload)).to.deep.equal([]);
+
+      reloaded.builtin = true;
+      reloaded.requestUpdate();
+      await reloaded.updateComplete;
+
+      reloaded.labels = sampledLabels;
+      reloaded.datasets = [{ label: 'Series', data: sampledValues }];
+      reloaded.builtin = false;
+      reloaded.requestUpdate();
+      await waitUntil(() => reloaded.chart !== undefined, 'reloaded chart ready', { timeout: 5000 });
+      await reloaded.updateComplete;
+      expect(announcementTexts().slice(beforeReload)).to.deep.equal(['Sampled after reload.']);
+    } finally {
+      reloaded.remove();
     }
   });
 });

@@ -3,37 +3,19 @@ import { activeFill, focusRing, interactiveTransition } from '../../../internal/
 import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
+const dividerWidth = css`var(--lr-split-panel-divider-width, var(--divider-width, var(--lr-size-4px)))`;
+const dividerHitArea = css`var(--lr-split-panel-divider-hit-area, var(--divider-hit-area, var(--lr-space-m)))`;
+const dividerFloor = css`var(--lr-split-panel-divider-min-hit-area, var(--lr-icon-button-size))`;
+const dividerHitSlop = css`calc((${dividerWidth} - max(${dividerFloor}, ${dividerHitArea})) / 2)`;
+const effectiveMin = css`var(--lr-split-panel-min, var(--min, 0%))`;
+const effectiveMax = css`var(--lr-split-panel-max, var(--max, 100%))`;
+
 export const styles = css`
   :host {
     ${blockHost}
     inline-size: 100%;
     block-size: 100%;
     min-block-size: 0;
-  }
-  /* On the parts too, so a token set through ::part() counts there. */
-  :host,
-  [part~='base'],
-  [part~='divider'] {
-    --_lr-split-panel-effective-divider-width: var(
-      --lr-split-panel-divider-width,
-      var(--divider-width, var(--lr-size-4px))
-    );
-    --_lr-split-panel-effective-divider-hit-area: var(
-      --lr-split-panel-divider-hit-area,
-      var(--divider-hit-area, var(--lr-space-m))
-    );
-    --_lr-split-panel-divider-floor: var(
-      --lr-split-panel-divider-min-hit-area,
-      var(--lr-icon-button-size)
-    );
-    --_lr-split-panel-effective-min: var(--lr-split-panel-min, var(--min, 0%));
-    --_lr-split-panel-effective-max: var(--lr-split-panel-max, var(--max, 100%));
-    --_lr-split-panel-divider-hit-slop: calc(
-      (
-          var(--_lr-split-panel-effective-divider-width) -
-            max(var(--_lr-split-panel-divider-floor), var(--_lr-split-panel-effective-divider-hit-area))
-        ) / 2
-    );
   }
 
   [part~='base'] {
@@ -118,11 +100,11 @@ export const styles = css`
     z-index: var(--lr-layer-content);
     display: grid;
     place-items: center;
-    inline-size: var(--_lr-split-panel-effective-divider-width);
-    min-inline-size: var(--_lr-split-panel-effective-divider-width);
+    inline-size: ${dividerWidth};
+    min-inline-size: ${dividerWidth};
     block-size: 100%;
-    min-block-size: var(--_lr-split-panel-divider-floor);
-    margin-inline-start: calc(var(--_lr-split-panel-effective-divider-width) / -2);
+    min-block-size: ${dividerFloor};
+    margin-inline-start: calc(${dividerWidth} / -2);
     background: var(--lr-split-panel-divider-color, var(--lr-color-border));
     color: var(--lr-color-text);
     cursor: col-resize;
@@ -137,7 +119,7 @@ export const styles = css`
     content: '';
     position: absolute;
     inset-block: 0;
-    inset-inline: var(--_lr-split-panel-divider-hit-slop);
+    inset-inline: ${dividerHitSlop};
   }
 
   [part~='base'][data-orientation='vertical'] [part~='divider'] {
@@ -145,16 +127,16 @@ export const styles = css`
     inset-block-end: auto;
     inset-inline: 0;
     inline-size: 100%;
-    min-inline-size: var(--_lr-split-panel-divider-floor);
-    block-size: var(--_lr-split-panel-effective-divider-width);
-    min-block-size: var(--_lr-split-panel-effective-divider-width);
-    margin-block-start: calc(var(--_lr-split-panel-effective-divider-width) / -2);
+    min-inline-size: ${dividerFloor};
+    block-size: ${dividerWidth};
+    min-block-size: ${dividerWidth};
+    margin-block-start: calc(${dividerWidth} / -2);
     margin-inline-start: 0;
     cursor: row-resize;
   }
 
   [part~='base'][data-orientation='vertical'] [part~='divider']::before {
-    inset-block: var(--_lr-split-panel-divider-hit-slop);
+    inset-block: ${dividerHitSlop};
     inset-inline: 0;
   }
 
@@ -186,6 +168,7 @@ export const styles = css`
   }
 
   .constraint-box {
+    --_lr-split-panel-start-position: initial;
     position: absolute;
     inset: 0;
     z-index: var(--lr-layer-base);
@@ -202,11 +185,11 @@ export const styles = css`
   }
 
   .constraint-min {
-    inline-size: var(--_lr-split-panel-effective-min);
+    inline-size: ${effectiveMin};
   }
 
   .constraint-max {
-    inline-size: var(--_lr-split-panel-effective-max);
+    inline-size: ${effectiveMax};
   }
 
   [part~='base'][data-orientation='vertical'] .constraint-min,
@@ -215,11 +198,11 @@ export const styles = css`
   }
 
   [part~='base'][data-orientation='vertical'] .constraint-min {
-    block-size: var(--_lr-split-panel-effective-min);
+    block-size: ${effectiveMin};
   }
 
   [part~='base'][data-orientation='vertical'] .constraint-max {
-    block-size: var(--_lr-split-panel-effective-max);
+    block-size: ${effectiveMax};
   }
   ${forcedColorsDivider("[part~='divider']", "[part~='divider']:is(:hover, :focus-visible, :active, [data-dragging]):not([aria-disabled='true'])")}
 

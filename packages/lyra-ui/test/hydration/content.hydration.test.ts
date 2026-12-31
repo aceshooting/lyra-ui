@@ -71,4 +71,41 @@ describe('hydrated utility, media and retrieval content', () => {
     const event = (await activated) as CustomEvent<{ index: number }>;
     expect(event.detail.index).to.equal(3);
   });
+
+  it('lr-divider with-label keeps its server label without replacing nodes and collapses when empty', async () => {
+    const labeled = await ssrFixture<HTMLElement & { withLabel: boolean; updateComplete: Promise<boolean> }>(
+      html`<lr-divider with-label>Or</lr-divider>`,
+    );
+    expect(labeled.withLabel).to.equal(true);
+    expect(labeled.hasAttribute('with-label')).to.equal(true);
+    expect(labeled.shadowRoot!.querySelector('[part~="base"]')?.localName).to.equal('div');
+    expect(labeled.shadowRoot!.querySelector('[part~="base"]')?.getAttribute('aria-label')).to.equal('Or');
+    expect(labeled.shadowRoot!.querySelector('[part~="label"]') !== null).to.equal(true);
+
+    // Clearing the slotted content after hydration collapses the labeled layout.
+    labeled.textContent = '';
+    await labeled.updateComplete;
+    await labeled.updateComplete;
+    expect(labeled.withLabel).to.equal(false);
+    expect(labeled.shadowRoot!.querySelector('[part~="base"]')?.localName).to.equal('hr');
+    expect(labeled.shadowRoot!.querySelector('[part~="label"]') === null).to.equal(true);
+
+    // A server-declared with-label whose default slot is actually empty collapses after hydration settles.
+    const empty = await ssrFixture<HTMLElement & { withLabel: boolean }>(
+      html`<lr-divider with-label></lr-divider>`,
+      {
+        allowReplacedServerNodes:
+          'an empty default slot collapses the server with-label div to an unlabeled hr on the post-hydration update',
+      },
+    );
+    expect(empty.withLabel).to.equal(false);
+    expect(empty.hasAttribute('with-label')).to.equal(false);
+    expect(empty.shadowRoot!.querySelector('[part~="base"]')?.localName).to.equal('hr');
+    expect(empty.shadowRoot!.querySelector('[part~="label"]') === null).to.equal(true);
+
+    // An unlabeled server-rendered divider hydrates directly as <hr> without replacing nodes.
+    const plain = await ssrFixture<HTMLElement & { withLabel: boolean }>(html`<lr-divider></lr-divider>`);
+    expect(plain.withLabel).to.equal(false);
+    expect(plain.shadowRoot!.querySelector('[part~="base"]')?.localName).to.equal('hr');
+  });
 });

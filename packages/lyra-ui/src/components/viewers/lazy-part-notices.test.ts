@@ -11,7 +11,7 @@ import { setDocxTextRuntimeLoaderForTest } from './docx-viewer/docx-lazy-bridge.
 import { setOpenapiLazyBridgeLoadersForTest } from './openapi-viewer/openapi-lazy-bridges.js';
 import { setPdfLazyBridgeLoadersForTest } from './pdf-viewer/pdf-lazy-bridges.js';
 import { defineLazyChildren } from '../../internal/lazy-children.js';
-import { sinkTexts } from '../../../test/announcements.js';
+import { sinkElement, sinkTexts } from '../../../test/announcements.js';
 import { captureConsoleWarnings } from '../../../test/expected-dev-warnings.js';
 import { BUFFER, useLibrary } from '../../../test/docx-viewer-fixtures.js';
 import { twoFrames } from '../../../test/frames.js';
@@ -21,6 +21,13 @@ type Host = HTMLElement & { requestUpdate(): void; updateComplete: Promise<boole
 const offline = (): Promise<never> => Promise.reject(new Error('chunk unavailable'));
 const notice = (host: HTMLElement, part = 'error'): string | undefined =>
   host.shadowRoot!.querySelector(`[part="${part}"]`)?.textContent ?? undefined;
+
+/** The announcements made since this call. Older ones leave the page after some seconds, so a count is no proof. */
+function newAnnouncements(): () => number {
+  const messages = (): Element[] => Array.from(sinkElement('assertive')?.children ?? []);
+  const earlier = new Set(messages());
+  return () => messages().filter((message) => !earlier.has(message)).length;
+}
 
 /** Gives both viewers a document; an empty one has nothing to search. */
 async function openDocuments(wrapper: HTMLElement): Promise<{ docx: LyraDocxViewer; pdf: LyraPdfViewer }> {
@@ -75,13 +82,14 @@ describe('a part of a viewer that cannot be loaded', () => {
     const wrapper = await fixture<HTMLElement>(html`<div><lr-docx-viewer></lr-docx-viewer><lr-pdf-viewer></lr-pdf-viewer></div>`);
     const { docx, pdf } = await openDocuments(wrapper);
     for (const host of [docx, pdf]) {
-      const before = sinkTexts('assertive').length;
+      const first = newAnnouncements();
       await host.search('needle');
       await host.updateComplete;
       expect(notice(host), host.localName).to.equal('This component could not be loaded.');
-      await waitUntil(() => sinkTexts('assertive').length === before + 1, `${host.localName} announces`);
+      await waitUntil(() => first() === 1, `${host.localName} announces`);
+      const second = newAnnouncements();
       await host.search('needle');
-      await waitUntil(() => sinkTexts('assertive').length === before + 2, `${host.localName} announces a repeated failure`);
+      await waitUntil(() => second() === 1, `${host.localName} announces a repeated failure`);
     }
     setDocxTextRuntimeLoaderForTest();
     setPdfLazyBridgeLoadersForTest();
@@ -98,14 +106,14 @@ describe('a part of a viewer that cannot be loaded', () => {
     setDocxTextRuntimeLoaderForTest(() => { docxLoads++; return offline(); });
     setPdfLazyBridgeLoadersForTest({ search: () => { pdfLoads++; return offline(); } });
     const wrapper = await fixture<HTMLElement>(html`<div><lr-docx-viewer></lr-docx-viewer><lr-pdf-viewer></lr-pdf-viewer></div>`);
-    const before = sinkTexts('assertive').length;
+    const announced = newAnnouncements();
     for (const host of [wrapper.querySelector<LyraDocxViewer>('lr-docx-viewer')!, wrapper.querySelector<LyraPdfViewer>('lr-pdf-viewer')!]) {
       for (let call = 0; call < 2; call++) expect(await host.search('needle'), host.localName).to.equal(0);
       await twoFrames();
       expect(notice(host), host.localName).to.equal(undefined);
     }
     expect([docxLoads, pdfLoads]).to.deep.equal([2, 2]);
-    expect(sinkTexts('assertive').length).to.equal(before);
+    expect(announced()).to.equal(0);
   });
 
   it('pdf-viewer names the form tools that could not be loaded', async () => {

@@ -7,34 +7,80 @@
  * also read nodes from another window. They are looked up on first use, so importing this module
  * needs no DOM (server rendering).
  */
+function resolveGetter(proto: () => object | undefined, name: string): (() => unknown) | undefined {
+  const target = proto();
+  return target ? Object.getOwnPropertyDescriptor(target, name)?.get : undefined;
+}
+
+function resolveMethod<F extends Function>(proto: () => object | undefined, name: string): F | undefined {
+  const target = proto();
+  const value: unknown = target ? Object.getOwnPropertyDescriptor(target, name)?.value : undefined;
+  return typeof value === 'function' ? (value as F) : undefined;
+}
+
 const getter = <T>(proto: () => object | undefined, name: string, absent?: T): ((node: Node) => T) => {
   let get: (() => unknown) | undefined;
   return (node) => {
-    if (!get) {
-      const target = proto();
-      const desc = target ? Object.getOwnPropertyDescriptor(target, name) : undefined;
-      if (!desc?.get) return ((node as unknown as Record<string, unknown>)[name] ?? absent) as T;
-      get = desc.get;
+    if (get === undefined) {
+      const resolved = resolveGetter(proto, name);
+      if (resolved === undefined) return ((node as unknown as Record<string, unknown>)[name] ?? absent) as T;
+      get = resolved;
     }
     return get.call(node) as T;
   };
 };
-const method = <A extends unknown[], R>(
+
+const method0 = <R>(proto: () => object | undefined, name: string): ((node: Node) => R) => {
+  let fn: (() => R) | undefined;
+  return (node) => {
+    if (fn === undefined) {
+      const resolved = resolveMethod<() => R>(proto, name);
+      if (resolved === undefined) {
+        const direct = (node as unknown as Record<string, unknown>)[name];
+        return (typeof direct === 'function' ? (direct as () => R).call(node) : undefined) as R;
+      }
+      fn = resolved;
+    }
+    return fn.call(node);
+  };
+};
+
+const method1 = <A, R>(
   proto: () => object | undefined,
   name: string,
-): ((node: Node, ...args: A) => R) => {
-  let fn: ((...args: A) => R) | undefined;
-  return (node, ...args) => {
-    if (!fn) {
-      const target = proto();
-      const desc = target ? Object.getOwnPropertyDescriptor(target, name) : undefined;
-      if (typeof desc?.value !== 'function') {
+): (undefined extends A ? (node: Node, a?: A) => R : (node: Node, a: A) => R) => {
+  let fn: ((a: A) => R) | undefined;
+  return ((node: Node, a: A) => {
+    if (fn === undefined) {
+      const resolved = resolveMethod<(a: A) => R>(proto, name);
+      if (resolved === undefined) {
         const direct = (node as unknown as Record<string, unknown>)[name];
-        return (typeof direct === 'function' ? direct.apply(node, args) : undefined) as R;
+        return (typeof direct === 'function' ? (direct as (a: A) => R).call(node, a) : undefined) as R;
       }
-      fn = desc.value as (...args: A) => R;
+      fn = resolved;
     }
-    return fn.apply(node, args);
+    return fn.call(node, a);
+  }) as undefined extends A ? (node: Node, a?: A) => R : (node: Node, a: A) => R;
+};
+
+const method2 = <A, B, R>(proto: () => object | undefined, name: string): ((node: Node, a: A, b?: B) => R) => {
+  let fn: ((a: A, b?: B) => R) | undefined;
+  return (node, a, b) => {
+    if (fn === undefined) {
+      const resolved = resolveMethod<(a: A, b?: B) => R>(proto, name);
+      if (resolved === undefined) {
+        const direct = (node as unknown as Record<string, unknown>)[name];
+        return (
+          typeof direct === 'function'
+            ? b === undefined
+              ? (direct as (a: A) => R).call(node, a)
+              : (direct as (a: A, b: B) => R).call(node, a, b)
+            : undefined
+        ) as R;
+      }
+      fn = resolved;
+    }
+    return b === undefined ? (fn as (a: A) => R).call(node, a) : fn.call(node, a, b);
   };
 };
 
@@ -69,23 +115,23 @@ export const textDataOf = /* @__PURE__ */ getter<string>(
 );
 /** The text of an element or a text node. */
 export const textContentOf = (node: Node): string | null => nodeTypeOf(node) === 3 ? textDataOf(node) : nodeTextOf(node);
-export const getRootNodeOf = /* @__PURE__ */ method<[GetRootNodeOptions?], Node>(nodeProto, 'getRootNode');
-export const containsOf = /* @__PURE__ */ method<[Node | null], boolean>(nodeProto, 'contains');
+export const getRootNodeOf = /* @__PURE__ */ method1<GetRootNodeOptions | undefined, Node>(nodeProto, 'getRootNode');
+export const containsOf = /* @__PURE__ */ method1<Node | null, boolean>(nodeProto, 'contains');
 export const childrenOf = /* @__PURE__ */ getter(elementProto, 'children', NONE as HTMLCollection);
 export const firstElementChildOf = /* @__PURE__ */ getter<Element | null>(elementProto, 'firstElementChild');
 export const localNameOf = /* @__PURE__ */ getter<string>(elementProto, 'localName');
 export const namespaceOf = /* @__PURE__ */ getter<string | null>(elementProto, 'namespaceURI');
 export const shadowRootOf = /* @__PURE__ */ getter<ShadowRoot | null>(elementProto, 'shadowRoot');
 export const idOf = /* @__PURE__ */ getter<string>(elementProto, 'id');
-export const attributeOf = /* @__PURE__ */ method<[string], string | null>(elementProto, 'getAttribute');
-export const hasAttributeOf = /* @__PURE__ */ method<[string], boolean>(elementProto, 'hasAttribute');
-export const closestOf = /* @__PURE__ */ method<[string], Element | null>(elementProto, 'closest');
-export const matchesOf = /* @__PURE__ */ method<[string], boolean>(elementProto, 'matches');
-export const querySelectorOf = /* @__PURE__ */ method<[string], Element | null>(elementProto, 'querySelector');
-export const querySelectorAllOf = /* @__PURE__ */ method<[string], NodeListOf<Element>>(elementProto, 'querySelectorAll');
-export const elementsByTagNameOf = /* @__PURE__ */ method<[string], HTMLCollectionOf<Element>>(elementProto, 'getElementsByTagName');
-export const toggleAttributeOf = /* @__PURE__ */ method<[string, boolean?], boolean>(elementProto, 'toggleAttribute');
-export const appendOf = /* @__PURE__ */ method<Array<Node | string>, void>(elementProto, 'append');
+export const attributeOf = /* @__PURE__ */ method1<string, string | null>(elementProto, 'getAttribute');
+export const hasAttributeOf = /* @__PURE__ */ method1<string, boolean>(elementProto, 'hasAttribute');
+export const closestOf = /* @__PURE__ */ method1<string, Element | null>(elementProto, 'closest');
+export const matchesOf = /* @__PURE__ */ method1<string, boolean>(elementProto, 'matches');
+export const querySelectorOf = /* @__PURE__ */ method1<string, Element | null>(elementProto, 'querySelector');
+export const querySelectorAllOf = /* @__PURE__ */ method1<string, NodeListOf<Element>>(elementProto, 'querySelectorAll');
+export const elementsByTagNameOf = /* @__PURE__ */ method1<string, HTMLCollectionOf<Element>>(elementProto, 'getElementsByTagName');
+export const toggleAttributeOf = /* @__PURE__ */ method2<string, boolean, boolean>(elementProto, 'toggleAttribute');
+export const appendOf = /* @__PURE__ */ method1<Node | string, void>(elementProto, 'append');
 export const scrollLeftOf = /* @__PURE__ */ getter<number>(elementProto, 'scrollLeft');
 export const scrollTopOf = /* @__PURE__ */ getter<number>(elementProto, 'scrollTop');
 export const clientLeftOf = /* @__PURE__ */ getter<number>(elementProto, 'clientLeft');
@@ -95,16 +141,16 @@ export const clientHeightOf = /* @__PURE__ */ getter<number>(elementProto, 'clie
 /** The border box of an HTML element; an SVG or MathML element has none and the read throws. */
 export const offsetWidthOf = /* @__PURE__ */ getter<number>(htmlProto, 'offsetWidth');
 export const offsetHeightOf = /* @__PURE__ */ getter<number>(htmlProto, 'offsetHeight');
-export const scrollElementTo = /* @__PURE__ */ method<[ScrollToOptions], void>(elementProto, 'scrollTo');
+export const scrollElementTo = /* @__PURE__ */ method1<ScrollToOptions, void>(elementProto, 'scrollTo');
 const elementAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(elementProto, 'assignedSlot');
 const textAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(textProto, 'assignedSlot');
 const rawShadowRootHostOf = /* @__PURE__ */ getter<Element>(shadowRootProto, 'host');
-const assignedNodesOf = /* @__PURE__ */ method<[AssignedNodesOptions], Node[]>(slotProto, 'assignedNodes');
+const assignedNodesOf = /* @__PURE__ */ method1<AssignedNodesOptions, Node[]>(slotProto, 'assignedNodes');
 /** The inline style of an HTML element. */
 export const htmlStyleOf = /* @__PURE__ */ getter<CSSStyleDeclaration | undefined>(htmlProto, 'style');
 export const formElementsOf = /* @__PURE__ */ getter<HTMLFormControlsCollection>(formProto, 'elements');
-const nativeRequestSubmit = /* @__PURE__ */ method<[HTMLElement?], void>(formProto, 'requestSubmit');
-export const resetForm = /* @__PURE__ */ method<[], void>(formProto, 'reset');
+const nativeRequestSubmit = /* @__PURE__ */ method1<HTMLElement | undefined, void>(formProto, 'requestSubmit');
+export const resetForm = /* @__PURE__ */ method0<void>(formProto, 'reset');
 
 /** `Node.prototype.nodeType` for a real DOM node, or `undefined` for non-nodes. */
 export const safeNodeType = (value: unknown): number | undefined => {

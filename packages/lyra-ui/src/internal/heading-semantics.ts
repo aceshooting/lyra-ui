@@ -1,7 +1,9 @@
 import { isServer, type ReactiveController, type ReactiveControllerHost } from 'lit';
 import { sameNodes } from './composed-tree.js';
 import { OwnedMutationObserver } from './owned-observer.js';
-import { attributeOf, localNameOf } from './safe-dom-read.js';
+import { attributeOf, firstElementChildOf, localNameOf, nextElementSiblingOf } from './safe-dom-read.js';
+
+const EMPTY_ELEMENTS: readonly Element[] = [];
 
 /**
  * Whether an element carries its own heading semantics: a native `h1`-`h6`, or an explicit
@@ -12,16 +14,25 @@ export function hasHeadingSemantics(element: Element): boolean {
   return (attributeOf(element, 'role') ?? '').trim().split(/\s+/)[0]?.toLowerCase() === 'heading';
 }
 
+function readSlottedElements(host: HTMLElement, slotName: string): readonly Element[] {
+  if (isServer) return EMPTY_ELEMENTS;
+  let direct: Element[] | undefined;
+  for (let child = firstElementChildOf(host); child; child = nextElementSiblingOf(child)) {
+    if (attributeOf(child, 'slot') === slotName) (direct ??= []).push(child);
+  }
+  if (!direct) return EMPTY_ELEMENTS;
+  const slot = host.shadowRoot?.querySelector<HTMLSlotElement>(`slot[name="${slotName}"]`);
+  return slot ? slot.assignedElements({ flatten: true }) : direct;
+}
+
 /**
  * The elements assigned to the host's named slot, flattened through forwarding slots. Before the
  * first render the slot does not exist yet, so the host's own direct children carrying that `slot`
  * attribute stand in; a server render has no light DOM to read and reports none.
  */
 export function slottedElements(host: HTMLElement, slotName: string): Element[] {
-  if (isServer) return [];
-  const slot = host.shadowRoot?.querySelector<HTMLSlotElement>(`slot[name="${slotName}"]`);
-  if (slot) return slot.assignedElements({ flatten: true });
-  return Array.from(host.children).filter((child) => attributeOf(child, 'slot') === slotName);
+  const elements = readSlottedElements(host, slotName);
+  return elements === EMPTY_ELEMENTS ? [] : [...elements];
 }
 
 /**
@@ -30,7 +41,7 @@ export function slottedElements(host: HTMLElement, slotName: string): Element[] 
  * true, so a slotted heading is never nested inside a second heading.
  */
 export function slotHoldsHeading(host: HTMLElement, slotName: string): boolean {
-  return slottedElements(host, slotName).some(hasHeadingSemantics);
+  return readSlottedElements(host, slotName).some(hasHeadingSemantics);
 }
 
 /**
@@ -52,7 +63,7 @@ export class SlottedRoleObserver implements ReactiveController {
 
   sync(): void {
     if (!this.host.isConnected) return;
-    const elements = this.host.firstElementChild ? slottedElements(this.host, this.slotName) : [];
+    const elements = readSlottedElements(this.host, this.slotName);
     if (sameNodes(elements, this.observed)) return;
     this.observed = elements;
     this.observer.clear();

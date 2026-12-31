@@ -971,7 +971,14 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       get sortLimit() { return finiteCount(host.maxMultiSort); },
       get effectiveDirection() { return host.effectiveDirection; },
       get effectiveLocale() { return host.effectiveLocale; },
-      requestRender: () => super.requestUpdate(),
+      requestRender: () => {
+        this.chromeOnlyPending = false;
+        super.requestUpdate();
+      },
+      requestChromeRender: () => {
+        if (!this.isUpdatePending && this.hasUpdated) this.chromeOnlyPending = true;
+        super.requestUpdate();
+      },
       localize: this.localize.bind(this),
       emit: this.emit.bind(this),
     };
@@ -1026,7 +1033,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     setInlineOffset: (value) => { this.bodyScrollInlineOffset = value; },
     getHeight: () => this.viewportHeight,
     setHeight: (value) => { this.viewportHeight = value; },
-    notify: (name, previous) => { super.requestUpdate(name, previous); },
+    notify: (name, previous) => {
+      this.chromeOnlyPending = false;
+      super.requestUpdate(name, previous);
+    },
   });
   private readonly cursor = this.#createFocus();
   private readonly model = new DataGridProjection(this, this.#services, this.#settings);
@@ -1083,6 +1093,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   #isMounting = true;
   /** A public keyless refresh also counts when coalesced with an unrelated view-state change. */
   private contentRefreshPending = false;
+  /** True only when a lazy control sheet triggered an update on an already-idle grid. */
+  private chromeOnlyPending = false;
+  private chromeOnlyRender = false;
   /** JAWS with Firefox ignores shadow-root announcements. Use the shared light-DOM sink and keep the
    * shadow mirror aria-hidden. */
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
@@ -1126,13 +1139,22 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       this.contentRefreshPending = false;
       return pending;
     },
+    consumeChromeOnlyUpdate: () => {
+      const pending = this.chromeOnlyPending;
+      this.chromeOnlyPending = false;
+      return pending;
+    },
+    setChromeOnlyRender: (value: boolean) => { this.chromeOnlyRender = value; },
     isMounting: () => this.#isMounting,
     markMounted: () => { this.#isMounting = false; },
   };
 
   override connectedCallback(): void {
     super.connectedCallback();
-    connectDataGrid(this, this.#shellDeps, () => super.requestUpdate());
+    connectDataGrid(this, this.#shellDeps, () => {
+      this.chromeOnlyPending = false;
+      super.requestUpdate();
+    });
   }
 
   override disconnectedCallback(): void {
@@ -1146,7 +1168,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    // These two fields use TypeScript private because Lit calls this before super() returns.
+    // These fields use TypeScript private because Lit calls this before super() returns.
+    this.chromeOnlyPending = false;
     if (args[0] === undefined) {
       this.contentRefreshPending = true;
       this.editing?.invalidateCutModel();
@@ -1306,7 +1329,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         patchCellText: (pos, id, text, title, align) => this.bodyView.patchCellText(pos, id, text, title, align),
         materialize: () => this.#materializeRowPatches(),
         setData: (rows) => { this.data = rows; },
-        requestRender: () => super.requestUpdate(),
+        requestRender: () => {
+          this.chromeOnlyPending = false;
+          super.requestUpdate();
+        },
       },
       patches,
     );
@@ -1479,7 +1505,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   protected override render(): TemplateResult {
-    return renderDataGridShell(this, this.#shellDeps);
+    return renderDataGridShell(this, this.#shellDeps, this.chromeOnlyRender);
   }
 }
 

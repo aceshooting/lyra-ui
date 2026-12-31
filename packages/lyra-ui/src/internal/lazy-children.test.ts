@@ -354,6 +354,38 @@ it('drops the failure of an inner root that was replaced, and keeps the one of a
   });
 });
 
+it('ignores a failure for an inner root that was replaced while the code loaded', async () => {
+  await captureConsoleWarnings(async () => {
+    const id = Math.random().toString(36).slice(2);
+    let fail!: () => void;
+    const loaders: LazyChildLoaders = {
+      [`notice-replaced-${id}`]: () => new Promise((_resolve, reject) => {
+        fail = () => { reject(new Error('offline')); };
+      }),
+    };
+    const makeInner = (): HTMLElement & { root: ShadowRoot } => {
+      const element = document.createElement('div');
+      const root = element.attachShadow({ mode: 'open' });
+      root.append(document.createElement(`lr-notice-replaced-${id}`));
+      return Object.assign(element, { root });
+    };
+    const dropped = await fixture<NoticeHost>(html`<test-notice-host></test-notice-host>`);
+    const kept = await fixture<NoticeHost>(html`<test-notice-host></test-notice-host>`);
+    const first = makeInner();
+    const second = makeInner();
+    dropped.shadowRoot!.append(first);
+    kept.shadowRoot!.append(second);
+    ensureLazyChildren(dropped, loaders, true, first.root);
+    ensureLazyChildren(kept, loaders, true, second.root);
+    await waitUntil(() => fail !== undefined, 'the child is requested');
+    first.remove();
+    fail();
+    await waitUntil(() => hasMissingLazyChildren(kept), 'the kept inner root reports the failure');
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(hasMissingLazyChildren(dropped), 'the replaced inner root stays clear').to.equal(false);
+  });
+});
+
 it('asks again after the update that shows a failure, also when two waits recorded that failure', async () => {
   const requests: unknown[] = [];
   const host = Object.assign(document.createElement('div'), { requestUpdate: (name: unknown) => { requests.push(name); } });

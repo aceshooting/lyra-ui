@@ -478,7 +478,7 @@ export class DataGridViewport<Row> {
       return;
     }
     if (
-      this.#isFixedVirtualized &&
+      (this.#isFixedVirtualized || this.#isUnvirtualizedPlain) &&
       !(
         changed.has('columns') ||
         changed.has('columnWidths') ||
@@ -562,7 +562,8 @@ export class DataGridViewport<Row> {
       if (!this.host.isConnected || this.host.ownerDocument.defaultView !== owner) return;
       const body = this.scroll.body;
       if (body) this.syncMeasuredBodyWidth();
-      this.measureRenderedItems();
+      this.#resetGeometryCycle();
+      if (!this.#isUnvirtualizedPlain) this.measureRenderedItems();
     });
     this.frame = frame;
   }
@@ -637,6 +638,14 @@ export class DataGridViewport<Row> {
           }
         }
         if (allRowsUnchanged) return;
+        let bodyResized = false;
+        for (const entry of entries) {
+          if (entry.target === body) {
+            bodyResized = true;
+            break;
+          }
+        }
+        if (bodyResized) this.#resetGeometryCycle();
         this.#syncBodyScrollState(body);
         for (const entry of entries) {
           if (entry.target !== body) continue;
@@ -659,6 +668,14 @@ export class DataGridViewport<Row> {
     if (!observer) return;
     const itemCount = this.model.displayCount;
     if (itemCount === 0 && this.#observedRows.size === 0) return;
+    if (this.#isUnvirtualizedPlain) {
+      for (const element of this.#observedRows.keys()) {
+        observer.unobserve(element);
+        this.#observedRows.delete(element);
+        this.#observedSizes.delete(element);
+      }
+      return;
+    }
     // Fixed-height virtualized rows have explicit CSS block-size and strict containment; observe
     // only the body plus one sentinel row so CSS/token edits are detected without per-row churn.
     if (this.#isFixedVirtualized) {
@@ -1155,6 +1172,22 @@ export class DataGridViewport<Row> {
     });
   }
 
+  #hasUniformColumnCells(): boolean {
+    return this.model.memoize('isFixedRowHeight', [this.model.visibleColumns], () =>
+      !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined)
+    );
+  }
+
+  /** Whether virtualization is disabled (`--max-height: none`) with plain rows that need no
+   *  height cache, row observers, or viewport-height re-renders. */
+  get #isUnvirtualizedPlain(): boolean {
+    return (
+      this.#resolvedMaxHeight() === 'none' &&
+      !this.host.rowDetail &&
+      this.#hasUniformColumnCells()
+    );
+  }
+
   /** Whether every non-editing row shares the uniform fixed row height with no detail panels or cell formatters. */
   get isFixedRowHeight(): boolean {
     const measured = this.measuredItemHeights;
@@ -1165,9 +1198,7 @@ export class DataGridViewport<Row> {
     ) {
       return false;
     }
-    return this.model.memoize('isFixedRowHeight', [this.model.visibleColumns], () =>
-      !this.model.visibleColumns.some(({ column }) => column.formatter !== undefined)
-    );
+    return this.#hasUniformColumnCells();
   }
 
   /** Virtual row index bounds without slicing a new array or eagerly allocating display items. */
@@ -1284,7 +1315,11 @@ export class DataGridViewport<Row> {
     }
 
     this.scroll.top = nextTop;
-    this.scroll.height = nextHeight;
+    if (this.#isUnvirtualizedPlain) {
+      this.scroll.setSilent('viewportHeight', nextHeight);
+    } else {
+      this.scroll.height = nextHeight;
+    }
     this.scroll.inlineOffset = nextInline;
   }
 
@@ -1316,7 +1351,7 @@ export class DataGridViewport<Row> {
     this.#syncBodyScrollState();
     this.syncRowMeasurementObserver();
     this.correctMeasurementAnchor();
-    if (this.model.displayCount > 0 || this.measuredItemHeights.size > 0) {
+    if ((this.model.displayCount > 0 || this.measuredItemHeights.size > 0) && !this.#isUnvirtualizedPlain) {
       this.measureRenderedItems();
     }
   }
@@ -1346,10 +1381,13 @@ export class DataGridViewport<Row> {
       this.pendingMeasurementAnchor !== undefined ||
       (hasItems && this.scroll.height === 0);
     if (needsSync) this.#queueScrollSync();
+    const skipMeasure = fixedVirtualized || this.#isUnvirtualizedPlain;
     this.syncRowMeasurementObserver();
     // Discarded heights are measured again first: from estimates the anchor would move the body, and
     // rows that kept their size report no change that could correct it later.
-    if (this.#heightsInvalidated && this.pendingMeasurementAnchor && hasItems) this.measureRenderedItems(true);
+    const measuredBeforeAnchor =
+      !skipMeasure && this.#heightsInvalidated && this.pendingMeasurementAnchor !== undefined && hasItems;
+    if (measuredBeforeAnchor) this.measureRenderedItems(true);
     const adjustedAnchor = this.correctMeasurementAnchor();
     const hadFontRendered = this.#fontRendered;
     if (!hadFontRendered && hasItems) {
@@ -1359,7 +1397,7 @@ export class DataGridViewport<Row> {
     }
     const invalidated = this.#heightsInvalidated;
     this.#heightsInvalidated = false;
-    if (!adjustedAnchor && (hasItems || this.measuredItemHeights.size > 0)) {
+    if (!skipMeasure && !measuredBeforeAnchor && !adjustedAnchor && (hasItems || this.measuredItemHeights.size > 0)) {
       const pureUniformScroll =
         !this.#lastMetricsChanged &&
         !invalidated &&
@@ -1369,7 +1407,7 @@ export class DataGridViewport<Row> {
         this.pendingVirtualScroll === undefined &&
         this.pendingMeasurementAnchor === undefined &&
         this.observer !== undefined;
-      if (!pureUniformScroll && !fixedVirtualized) {
+      if (!pureUniformScroll) {
         this.measureRenderedItems(true);
       }
     }

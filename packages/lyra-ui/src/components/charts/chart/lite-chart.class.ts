@@ -6,7 +6,7 @@ import type { LyraChartCategoryRange } from './chart-category-zoom.js';
 import type { LyraLiteChartCategoryBand } from './lite-chart-category-bands.js';
 import { tag } from '../../../internal/prefix.js';
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
-import { syncChartHeight } from './chart-surface-shared.js';
+import { skipsLiteChartExportPreload, syncChartHeight } from './chart-surface-shared.js';
 import type { LyraChartPreparedData } from './chart-prepared-data.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
@@ -1079,7 +1079,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const dataChanged = syncKeys.some(name => changed.has(name));
     this.chartSync.update(this.syncGroup, !this.loading && !this.prepared.invalid && this.model.prepared?.kind !== 'series', dataChanged);
     this.canvasCtrl.syncPaint(changed.size === 1 && changed.has('pendingZoom'));
-    if (this.isConnected && this.svgEl) this.#ensureExportRuntimes();
+    if (this.isConnected && this.svgEl && !skipsLiteChartExportPreload(this)) this.#ensureExportRuntimes();
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {

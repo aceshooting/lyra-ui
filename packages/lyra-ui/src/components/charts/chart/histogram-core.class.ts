@@ -32,7 +32,7 @@ import {
   type HiddenDatasetsSnapshot,
 } from './chart-keyed-visibility.js';
 import type { LyraChartLegendKey, LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
-import { syncChartHeight } from './chart-surface-shared.js';
+import { disableLiteChartExportPreload, syncChartHeight } from './chart-surface-shared.js';
 import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import { histogramCoreStyles } from './histogram.styles.js';
 import { normalizeHistogramBinCount, type LyraHistogramBinClosure } from './histogram-bin.js';
@@ -160,6 +160,11 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['values', 'samples']);
 
   static override styles = [LyraElement.styles, chartTokens, histogramCoreStyles, srOnly];
+
+  constructor() {
+    super();
+    disableLiteChartExportPreload(this);
+  }
 
   /** Number of equal-width buckets, floored and clamped to 0-1,000 (default 10); a non-numeric value reads as 0. */
   @property({ converter: { fromAttribute: (value) => (value?.trim() ? normalizeHistogramBinCount(value) : 10) } })

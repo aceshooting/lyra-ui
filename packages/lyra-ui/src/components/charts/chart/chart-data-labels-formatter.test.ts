@@ -5,6 +5,7 @@ import '../../lr-doughnut-chart.js';
 import { LyraChart } from '../../lr-chart.js';
 import { loadChartJsWithDataLabelsResult, loadChartJsWithZoomResult } from './chart-feature-loader.js';
 import { loadChartJs } from './chart-core-loader.js';
+import { SR_ONLY_SAMPLED_ROW_CAP } from './chart-table-sampling.js';
 import { type AnnouncementSinkController } from '../../../internal/announcer.js';
 import { registerChartTestLocaleFallbacks } from './fixtures/chart-test-setup.js';
 import { mediaQueryList } from '../../../../test/chart-fixtures.js';
@@ -490,7 +491,7 @@ describe('coverage: chartDatums/datumDisplayValue/keyboard-navigation fallbacks'
     ]);
   });
 
-  it('bounds generated point descriptions and keyboard datums to the shared 1,000-record sample', () => {
+  it('bounds keyboard datums to the shared 1,000-record sample and caps generated point descriptions to the hidden table cap', () => {
     const el = document.createElement('lr-chart') as LyraChart;
     const points = Array.from({ length: 1_001 }, (_, index) => ({ x: index, y: index }));
     el.type = 'scatter';
@@ -501,7 +502,7 @@ describe('coverage: chartDatums/datumDisplayValue/keyboard-navigation fallbacks'
     expect(datums).to.have.length(1_000);
     expect(datums[0].index).to.equal(0);
     expect(datums.at(-1).index).to.equal(1_000);
-    expect((description.match(/x /g) ?? [])).to.have.length(1_000);
+    expect((description.match(/x /g) ?? [])).to.have.length(SR_ONLY_SAMPLED_ROW_CAP);
     expect(description).to.contain((el as any).text.datumDisplayValue(points[0]));
     expect(description).to.contain((el as any).text.datumDisplayValue(points.at(-1)));
   });

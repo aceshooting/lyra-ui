@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { isAccessibilityVisible } from './accessibility-exposure.js';
 import { accessibleTextRecordsMatter, bindAccessibleTextObserver, composedAccessibilityText } from './accessibility-visibility.js';
 
 /** Counts `getComputedStyle()` calls per element while `run` executes. */
@@ -77,14 +78,47 @@ describe('composed ancestors of accessible text', () => {
     }
   });
 
-  it('reads the style of the nearest ancestor only while the text renders', async function () {
+  it('reads only the element style for an element root and the parent style for a text root while rendered', async function () {
     if (readsEveryAncestor) this.skip();
     const root = await fixture<HTMLElement>(html`<div><div><div><div><span>Label</span></div></div></div></div>`);
     const span = root.querySelector('span')!;
-    const counts = styleReads(() => expect(composedAccessibilityText(span)).to.equal('Label'));
-    expect(total(counts), 'the span and its parent').to.equal(2);
+    const elementCounts = styleReads(() => expect(composedAccessibilityText(span)).to.equal('Label'));
+    expect(total(elementCounts), 'the span alone').to.equal(1);
+    const textCounts = styleReads(() => expect(composedAccessibilityText(span.firstChild!)).to.equal('Label'));
+    expect(total(textCounts), 'the parent of the text node').to.equal(1);
     root.style.display = 'none';
     expect(composedAccessibilityText(span)).to.equal('');
+  });
+
+  it('isAccessibilityVisible skips ancestor getComputedStyle when rendered while honoring exclusions and budgets', async function () {
+    if (readsEveryAncestor) this.skip();
+    const root = await fixture<HTMLElement>(html`<div><div><div><div id="target">Visible</div></div></div></div>`);
+    const target = root.querySelector<HTMLElement>('#target')!;
+    const counts = styleReads(() => expect(isAccessibilityVisible(target)).to.equal(true));
+    expect(total(counts), 'only the target itself reads computed style').to.equal(1);
+
+    expect(isAccessibilityVisible(target, { maxNodes: 0 })).to.equal(false);
+    expect(isAccessibilityVisible(target, { maxDepth: 0 })).to.equal(false);
+    expect(isAccessibilityVisible(target, { maxNodes: 2 })).to.equal(false);
+
+    root.setAttribute('aria-hidden', 'true');
+    expect(isAccessibilityVisible(target)).to.equal(false);
+    expect(isAccessibilityVisible(target, { ignorePresentation: (el) => el === root })).to.equal(true);
+    root.removeAttribute('aria-hidden');
+
+    root.style.display = 'none';
+    expect(isAccessibilityVisible(target)).to.equal(false);
+    root.style.display = '';
+
+    target.style.display = 'contents';
+    expect(isAccessibilityVisible(target)).to.equal(true);
+    root.style.display = 'none';
+    expect(isAccessibilityVisible(target)).to.equal(false);
+    root.style.display = '';
+    target.style.display = '';
+
+    const details = await fixture<HTMLElement>(html`<details><p>Closed body</p></details>`);
+    expect(isAccessibilityVisible(details.querySelector('p')!)).to.equal(false);
   });
 });
 

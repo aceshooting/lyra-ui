@@ -92,7 +92,9 @@ export class ChartSurface {
       });
     }
     const sample = this.model.dataTableSample(effective);
-    const includePointDetails = !this.hasCustomDataTable();
+    const detailRows = this.hasCustomDataTable()
+      ? undefined
+      : subsampleRowIndexes(sample.semanticRows, SR_ONLY_SAMPLED_ROW_CAP);
     const summaries = sample.semanticSeries.map((index) => {
       const dataset = effective.datasets[index]!;
       const seriesLabel = this.model.datasetLabel(dataset, index);
@@ -129,22 +131,24 @@ export class ChartSurface {
         }),
         trend,
       });
-      const pointDetails = includePointDetails
-        ? sample.semanticRows.flatMap((rowIndex) => {
-            const point = rawValues[rowIndex];
-            return normalizedChartPoint(point)
-              ? [
-                  text.datumDisplayValue(point, {
-                    surface: 'spoken',
-                    datasetIndex: index,
-                    index: rowIndex,
-                    label: datumLabelAt(rowIndex),
-                    seriesLabel,
-                  }),
-                ]
-              : [];
-          })
-        : [];
+      const pointDetails: string[] = [];
+      if (detailRows) {
+        for (let i = 0; i < detailRows.length; i += 1) {
+          const rowIndex = detailRows[i]!;
+          const point = rawValues[rowIndex];
+          if (normalizedChartPoint(point)) {
+            pointDetails.push(
+              text.datumDisplayValue(point, {
+                surface: 'spoken',
+                datasetIndex: index,
+                index: rowIndex,
+                label: datumLabelAt(rowIndex),
+                seriesLabel,
+              }),
+            );
+          }
+        }
+      }
       return pointDetails.length
         ? [summary, ...pointDetails].join(this.model.view.localize('chartSummarySeparator'))
         : summary;

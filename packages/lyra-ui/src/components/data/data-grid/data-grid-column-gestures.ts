@@ -1,7 +1,6 @@
 import type { PropertyValues } from 'lit';
 import {
   ColumnResizePointerSession,
-  columnResizeAriaValues,
   columnResizeKeyboardWidth,
   columnResizePointerWidth,
 } from '../../../internal/column-resize.js';
@@ -30,8 +29,6 @@ export interface ColumnGestureUtils {
   readonly shouldIgnoreNavigationKey: (event: KeyboardEvent) => boolean;
   readonly dragType: string;
 }
-
-export { columnResizeAriaValues };
 
 /**
  * Lazily loaded column resize and drag-reorder gesture controller.

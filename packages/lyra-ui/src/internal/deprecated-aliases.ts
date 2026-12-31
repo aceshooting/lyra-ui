@@ -15,8 +15,7 @@ const syncing = /* @__PURE__ */ new WeakSet<object>();
 /** Install alias synchronization only in bundles containing a class with a deprecated alias table. */
 export function installDeprecatedAliases(): void {
   registerDeprecatedAliasSupport(
-    (host, name, oldValue, constructed) =>
-      syncDeprecatedAlias(host as unknown as AliasHost, name, oldValue, constructed),
+    syncDeprecatedAlias as unknown as Parameters<typeof registerDeprecatedAliasSupport>[0],
     warnAliasAttribute,
     flushAliasWarnings,
   );
@@ -54,15 +53,12 @@ function keepAliasAttribute(host: AliasHost, alias: string): void {
  */
 function syncDeprecatedAlias(
   host: AliasHost,
-  name: PropertyKey | undefined,
+  name: string,
   oldValue: unknown,
   constructed: boolean,
 ): void {
-  if (typeof name !== 'string') return;
-  const ctor = host.constructor as AliasConstructor;
-  // Nearly every class declares no aliases: test that before touching the shared WeakSet.
-  if (!ctor.deprecatedAliases || syncing.has(host)) return;
-  const links = linksFor(ctor);
+  if (syncing.has(host)) return;
+  const links = linksFor(host.constructor as AliasConstructor);
   const own = links.get(name);
   if (!own) return;
   const value = host[name];

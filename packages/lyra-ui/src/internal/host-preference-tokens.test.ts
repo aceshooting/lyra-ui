@@ -9,6 +9,7 @@ import { tag } from './prefix.js';
 import {
   disconnectHostPreferenceTokens,
   ensureHostPreferenceTokens,
+  finishHostPreferenceRoot,
   isHostPreferenceSheet,
 } from './host-preference-tokens.js';
 import {
@@ -29,6 +30,41 @@ customElements.define(tag('host-pref-probe'), HostPrefProbe);
 const read = (el: Element, prop: string) => getComputedStyle(el).getPropertyValue(prop).trim();
 
 describe('conditional host preference-arm adoption', () => {
+  it('checks matchMedia once per element on initial inactive mount and skips redundant tracking', async () => {
+    await setReducedMotion('no-preference');
+    await setForcedColors('none').catch(() => undefined);
+    await setContrast('no-preference').catch(() => undefined);
+
+    const matchesDesc = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
+    expect(typeof matchesDesc?.get).to.equal('function');
+    let matchesReads = 0;
+    Object.defineProperty(MediaQueryList.prototype, 'matches', {
+      configurable: true,
+      get(this: MediaQueryList) {
+        matchesReads += 1;
+        return matchesDesc!.get!.call(this) as boolean;
+      },
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    try {
+      const count = 10;
+      const frag = document.createDocumentFragment();
+      const probes: HostPrefProbe[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const probe = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+        probes.push(probe);
+        frag.append(probe);
+      }
+      host.append(frag);
+      await probes[count - 1]!.updateComplete;
+      expect(matchesReads, 'first mount checks mql.matches once per element, not 3x').to.equal(count);
+    } finally {
+      Object.defineProperty(MediaQueryList.prototype, 'matches', matchesDesc!);
+      host.remove();
+    }
+  });
+
   it('adopts nothing in normal mode and honors explicit data-lr-motion and data-lr-contrast scopes', async () => {
     await setReducedMotion('no-preference');
     await setForcedColors('none').catch(() => undefined);
@@ -378,6 +414,223 @@ describe('conditional host preference-arm adoption', () => {
       expect(read(probe, '--lr-duration-fast')).to.equal('0.001ms');
     } finally {
       probe.remove();
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('applies preference tokens after disconnect and reconnect, including when preferences change while disconnected', async () => {
+    await setReducedMotion('no-preference');
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const frameDoc = frame.contentDocument!;
+      const frameWin = frame.contentWindow!;
+
+      // 1. Disconnect while inactive, reconnect while still inactive, then toggle active dynamically.
+      const reconnected = frameDoc.adoptNode(document.createElement(tag('host-pref-probe'))) as HostPrefProbe;
+      frameDoc.body.append(reconnected);
+      await reconnected.updateComplete;
+      expect(reconnected.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(false);
+      reconnected.remove();
+      frameDoc.body.append(reconnected);
+      await reconnected.updateComplete;
+
+      // 2. Disconnect another probe, toggle preference while disconnected, then reconnect.
+      const whileDetached = frameDoc.adoptNode(document.createElement(tag('host-pref-probe'))) as HostPrefProbe;
+      frameDoc.body.append(whileDetached);
+      await whileDetached.updateComplete;
+      whileDetached.remove();
+
+      await setReducedMotion('reduce');
+      await waitUntil(() => reconnected.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet));
+      expect(frameWin.getComputedStyle(reconnected).getPropertyValue('--lr-duration-fast').trim()).to.equal('0.001ms');
+      expect(whileDetached.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(false);
+
+      frameDoc.body.append(whileDetached);
+      await whileDetached.updateComplete;
+      expect(whileDetached.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(true);
+      expect(frameWin.getComputedStyle(whileDetached).getPropertyValue('--lr-duration-fast').trim()).to.equal('0.001ms');
+    } finally {
+      frame.remove();
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('moves preference tracking cleanly to another document and stops updating from the former document', async () => {
+    await setReducedMotion('no-preference');
+    const frameA = document.createElement('iframe');
+    const frameB = document.createElement('iframe');
+    document.body.append(frameA, frameB);
+    try {
+      const docA = frameA.contentDocument!;
+      const docB = frameB.contentDocument!;
+      const winB = frameB.contentWindow! as Window & typeof globalThis;
+
+      const probe = docA.adoptNode(document.createElement(tag('host-pref-probe'))) as HostPrefProbe;
+      docA.body.append(probe);
+      await probe.updateComplete;
+      expect(probe.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(false);
+
+      docB.body.append(docB.adoptNode(probe));
+      await probe.updateComplete;
+      expect(probe.ownerDocument === docB).to.equal(true);
+
+      await setReducedMotion('reduce');
+      await waitUntil(() => probe.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet));
+      const sheets = probe.shadowRoot!.adoptedStyleSheets.filter(isHostPreferenceSheet);
+      expect(sheets.length).to.equal(1);
+      expect(sheets[0] instanceof winB.CSSStyleSheet).to.equal(true);
+      expect(winB.getComputedStyle(probe).getPropertyValue('--lr-duration-fast').trim()).to.equal('0.001ms');
+    } finally {
+      frameA.remove();
+      frameB.remove();
+      await setReducedMotion('no-preference');
+    }
+
+    // Verify with mock documents that a change event on the old document never adopts onto a moved root,
+    // and that clearing defaultView on the cached lastDoc does not return stale state.
+    let onChangeA: ((event: MediaQueryListEvent) => void) | undefined;
+    let onChangeB: ((event: MediaQueryListEvent) => void) | undefined;
+    const mqlA = {
+      matches: false,
+      addEventListener: (_t: string, fn: (event: MediaQueryListEvent) => void) => { onChangeA = fn; },
+      removeEventListener() {},
+    };
+    const mqlB = {
+      matches: false,
+      addEventListener: (_t: string, fn: (event: MediaQueryListEvent) => void) => { onChangeB = fn; },
+      removeEventListener() {},
+    };
+    const mockDocA = { defaultView: { CSSStyleSheet, matchMedia: () => mqlA } } as unknown as Document;
+    const mockDocB = { defaultView: { CSSStyleSheet, matchMedia: () => mqlB } } as unknown as Document;
+    const root = document.createElement('div').attachShadow({ mode: 'open' });
+    ensureHostPreferenceTokens(root, mockDocA);
+    ensureHostPreferenceTokens(root, mockDocA); // repeat on same doc while inactive
+    ensureHostPreferenceTokens(root, mockDocB);
+    onChangeA!({ matches: true } as MediaQueryListEvent);
+    expect(root.adoptedStyleSheets.some(isHostPreferenceSheet), 'old document change ignores moved root').to.equal(false);
+    onChangeB!({ matches: true } as MediaQueryListEvent);
+    expect(root.adoptedStyleSheets.some(isHostPreferenceSheet), 'target document change adopts onto moved root').to.equal(true);
+    disconnectHostPreferenceTokens(root);
+    (mockDocB as unknown as { defaultView: Window | null }).defaultView = null;
+    const root2 = document.createElement('div').attachShadow({ mode: 'open' });
+    ensureHostPreferenceTokens(root2, mockDocB);
+    expect(root2.adoptedStyleSheets.length).to.equal(0);
+    finishHostPreferenceRoot(null, document, true);
+  });
+
+  it('caches only the default document strongly and routes foreign iframe documents through the WeakMap', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const mainRoot1 = document.createElement('div').attachShadow({ mode: 'open' });
+    const mainRoot2 = document.createElement('div').attachShadow({ mode: 'open' });
+    const frameDoc = frame.contentDocument!;
+    const frameRoot1 = frameDoc.createElement('div').attachShadow({ mode: 'open' });
+    const frameRoot2 = frameDoc.createElement('div').attachShadow({ mode: 'open' });
+    const nativeWeakMapGet = WeakMap.prototype.get;
+    try {
+      // Prime both the default document and the iframe document.
+      ensureHostPreferenceTokens(mainRoot1, document);
+      ensureHostPreferenceTokens(frameRoot1, frameDoc);
+
+      let frameDocWeakMapGets = 0;
+      let mainDocWeakMapGets = 0;
+      WeakMap.prototype.get = function (this: WeakMap<WeakKey, unknown>, key: WeakKey) {
+        if (key === frameDoc) frameDocWeakMapGets += 1;
+        if (key === document) mainDocWeakMapGets += 1;
+        return nativeWeakMapGet.call(this, key);
+      };
+      ensureHostPreferenceTokens(frameRoot2, frameDoc);
+      ensureHostPreferenceTokens(mainRoot2, document);
+
+      expect(frameDocWeakMapGets, 'foreign iframe document must always resolve via WeakMap, never a strong cache').to.be.greaterThan(0);
+      expect(mainDocWeakMapGets, 'default document resolves from its dedicated cache without WeakMap lookup').to.equal(0);
+    } finally {
+      WeakMap.prototype.get = nativeWeakMapGet;
+      disconnectHostPreferenceTokens(mainRoot1);
+      disconnectHostPreferenceTokens(mainRoot2);
+      disconnectHostPreferenceTokens(frameRoot1);
+      disconnectHostPreferenceTokens(frameRoot2);
+      frame.remove();
+    }
+  });
+
+  it('gives nested, declarative, and custom-created second shadow roots their preference tokens', async () => {
+    class NestedPrefHost extends LyraElement {
+      static override styles = [LyraElement.styles, css`:host { display: block; }`];
+      override render() {
+        return html`<lr-host-pref-probe id="inner"></lr-host-pref-probe>`;
+      }
+    }
+    const nestedTag = tag('nested-pref-host');
+    if (!customElements.get(nestedTag)) customElements.define(nestedTag, NestedPrefHost);
+
+    class CustomRootPrefHost extends LyraElement {
+      static override styles = [LyraElement.styles, css`:host { display: block; }`];
+      protected override createRenderRoot(): ShadowRoot {
+        // Deliberately bypasses super.createRenderRoot() to simulate a subclass attaching its own root.
+        const root = this.attachShadow({ mode: 'open' });
+        root.adoptedStyleSheets = (this.constructor as typeof CustomRootPrefHost).elementStyles.map(
+          (style) => (style as CSSResult).styleSheet ?? (style as CSSStyleSheet),
+        );
+        return root;
+      }
+      override render() {
+        return html`<span>Custom root</span>`;
+      }
+    }
+    const customRootTag = tag('custom-root-pref-host');
+    if (!customElements.get(customRootTag)) customElements.define(customRootTag, CustomRootPrefHost);
+
+    await setReducedMotion('no-preference');
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const frameDoc = frame.contentDocument!;
+      const frameWin = frame.contentWindow!;
+
+      // Nested shadow root (two LyraElement shadow roots in one hierarchy).
+      const outer = frameDoc.adoptNode(document.createElement(nestedTag)) as NestedPrefHost;
+      frameDoc.body.append(outer);
+      await outer.updateComplete;
+      const inner = outer.shadowRoot!.querySelector<HostPrefProbe>('#inner')!;
+      await inner.updateComplete;
+
+      // Pre-existing / declarative-style shadow root already attached before connect.
+      const preAttached = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+      preAttached.attachShadow({ mode: 'open' });
+      const adoptedPre = frameDoc.adoptNode(preAttached) as HostPrefProbe;
+      frameDoc.body.append(adoptedPre);
+      await adoptedPre.updateComplete;
+
+      // Subclass whose createRenderRoot() bypassed super.createRenderRoot().
+      const customRoot = document.createElement(customRootTag) as CustomRootPrefHost;
+      document.body.append(customRoot);
+      await customRoot.updateComplete;
+
+      await setReducedMotion('reduce');
+      await waitUntil(() =>
+        outer.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet) &&
+        inner.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet) &&
+        adoptedPre.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet) &&
+        customRoot.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet),
+      );
+      expect(frameWin.getComputedStyle(outer).getPropertyValue('--lr-duration-fast').trim()).to.equal('0.001ms');
+      expect(frameWin.getComputedStyle(inner).getPropertyValue('--lr-duration-fast').trim()).to.equal('0.001ms');
+      expect(frameWin.getComputedStyle(adoptedPre).getPropertyValue('--lr-duration-fast').trim()).to.equal('0.001ms');
+      expect(read(customRoot, '--lr-duration-fast')).to.equal('0.001ms');
+
+      // Also verify pre-existing / declarative shadow root mounted directly while preferences are already active.
+      const activePre = document.createElement(tag('host-pref-probe')) as HostPrefProbe;
+      activePre.attachShadow({ mode: 'open' });
+      document.body.append(activePre);
+      await activePre.updateComplete;
+      expect(activePre.shadowRoot!.adoptedStyleSheets.some(isHostPreferenceSheet)).to.equal(true);
+      expect(read(activePre, '--lr-duration-fast')).to.equal('0.001ms');
+      activePre.remove();
+      customRoot.remove();
+    } finally {
+      frame.remove();
       await setReducedMotion('no-preference');
     }
   });

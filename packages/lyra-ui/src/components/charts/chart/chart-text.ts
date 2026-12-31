@@ -269,8 +269,9 @@ export class ChartText {
     let maxIndex = 0;
     // A band's range reaches down to its lower bounds; its trend follows the upper edge.
     const lower = chartBandLowerValues.get(dataset);
-    for (const [index, datum] of chartDatasetValues(dataset).entries()) {
-      const value = chartDatumNumericValue(datum);
+    const values = chartDatasetValues(dataset);
+    for (let index = 0; index < values.length; index += 1) {
+      const value = chartDatumNumericValue(values[index]);
       if (value === undefined) continue;
       const floor = lower?.[index] ?? value;
       if (count === 0) {

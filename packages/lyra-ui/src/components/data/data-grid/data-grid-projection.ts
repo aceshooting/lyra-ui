@@ -224,6 +224,7 @@ export interface GridServices<Row> {
   readonly effectiveDirection: 'ltr' | 'rtl';
   readonly effectiveLocale: string;
   requestRender(): void;
+  requestChromeRender(): void;
   readonly localize: GridHost<Row>['localize'];
   readonly emit: GridHost<Row>['emit'];
 }

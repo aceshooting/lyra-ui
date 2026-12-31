@@ -21,6 +21,12 @@ const rootDocs = /* @__PURE__ */ new WeakMap<ShadowRoot, Document>();
 /** Per component class, the sheets of a root created while a preference matches. */
 const preferredSheets = /* @__PURE__ */ new WeakMap<object, CSSStyleSheet[]>();
 const ownedSheets = /* @__PURE__ */ new WeakSet<CSSStyleSheet>();
+/** Fast-path cache for the page's own document only; foreign documents stay WeakMap-only. */
+let defaultDocState: DocumentPreferenceState | undefined;
+
+function cachedDocState(doc: Document): DocumentPreferenceState | undefined {
+  return doc === globalThis.document ? defaultDocState : docStates.get(doc);
+}
 
 function queryPreferences(view: Window): MediaQueryList | undefined {
   try {
@@ -60,25 +66,29 @@ function adoptPreferenceSheet(root: ShadowRoot, doc: Document, state: DocumentPr
 }
 
 function getDocState(doc: Document): DocumentPreferenceState | undefined {
+  const isDefault = doc === globalThis.document;
+  if (isDefault && defaultDocState) return defaultDocState;
   const view = doc.defaultView;
   if (!view || typeof view.CSSStyleSheet !== 'function') return undefined;
   let state = docStates.get(doc);
-  if (state) return state;
-  const mql = queryPreferences(view);
-  state = { roots: new Set(), mql, active: false };
-  docStates.set(doc, state);
-  if (mql && typeof mql.addEventListener === 'function') {
-    const onChange = (event: MediaQueryListEvent): void => {
-      if (!doc.defaultView) {
-        mql.removeEventListener('change', onChange);
-        return;
-      }
-      if (!event.matches && !mql.matches) return;
-      state!.active = true;
-      for (const root of state!.roots) adoptPreferenceSheet(root, doc, state!);
-    };
-    mql.addEventListener('change', onChange);
+  if (!state) {
+    const mql = queryPreferences(view);
+    state = { roots: new Set(), mql, active: false };
+    docStates.set(doc, state);
+    if (mql && typeof mql.addEventListener === 'function') {
+      const onChange = (event: MediaQueryListEvent): void => {
+        if (!doc.defaultView) {
+          mql.removeEventListener('change', onChange);
+          return;
+        }
+        if (!event.matches && !mql.matches) return;
+        state!.active = true;
+        for (const root of state!.roots) adoptPreferenceSheet(root, doc, state!);
+      };
+      mql.addEventListener('change', onChange);
+    }
   }
+  if (isDefault) defaultDocState = state;
   return state;
 }
 
@@ -90,6 +100,16 @@ function getDocState(doc: Document): DocumentPreferenceState | undefined {
  */
 export function isHostPreferenceSheet(sheet: CSSStyleSheet): boolean {
   return ownedSheets.has(sheet);
+}
+
+/**
+ * Reports whether `doc` already has an active host-preference state without re-querying
+ * `matchMedia`.
+ *
+ * @internal
+ */
+export function hasActiveHostPreferences(doc: Document): boolean {
+  return cachedDocState(doc)?.active === true;
 }
 
 /**
@@ -106,7 +126,7 @@ export function ensureHostPreferenceTokens(
   if (!root || !doc) return;
   const previousDoc = rootDocs.get(root);
   if (previousDoc && previousDoc !== doc) {
-    docStates.get(previousDoc)?.roots.delete(root);
+    cachedDocState(previousDoc)?.roots.delete(root);
     rootDocs.delete(root);
   }
   const state = getDocState(doc);
@@ -114,8 +134,8 @@ export function ensureHostPreferenceTokens(
   // The document's one live query list: this runs for every root.
   state.active ||= state.mql?.matches === true;
   if (state.active) adoptPreferenceSheet(root, doc, state);
-  // Only a root still without the sheet waits for a preference to change.
-  else if (track) {
+  // Only a root not already tracked for this document waits for a preference to change.
+  else if (track && previousDoc !== doc) {
     rootDocs.set(root, doc);
     state.roots.add(root);
   }
@@ -124,18 +144,20 @@ export function ensureHostPreferenceTokens(
 /**
  * Creates a component's shadow root with the preference arms among its first sheets while one of
  * them matches, because every further assignment makes the browser work out the root's styles again.
+ * Always resolves and primes the owner document's preference state so `finishHostPreferenceRoot()`
+ * can register or adopt the created root without a second `getDocState()` or `mql.matches` check.
  * Returns `undefined` when the usual creation applies.
  *
  * @internal
  */
 export function attachPreferredRoot(host: ReactiveElement): ShadowRoot | undefined {
-  const { elementStyles, shadowRootOptions } = host.constructor as typeof ReactiveElement;
   const doc = host.ownerDocument;
-  // Another document's root cannot take the component's sheets.
-  if (!supportsAdoptingStyleSheets || !doc || doc !== globalThis.document || host.shadowRoot ||
-      shadowRootOptions.mode !== 'open') return undefined;
-  const state = getDocState(doc);
+  const state = doc ? getDocState(doc) : undefined;
   if (!state || !(state.active ||= state.mql?.matches === true)) return undefined;
+  const { elementStyles, shadowRootOptions } = host.constructor as typeof ReactiveElement;
+  // Another document's root cannot take the component's sheets.
+  if (!supportsAdoptingStyleSheets || doc !== globalThis.document || host.shadowRoot ||
+      shadowRootOptions.mode !== 'open') return undefined;
   const root = host.attachShadow(shadowRootOptions);
   let sheets = preferredSheets.get(elementStyles);
   if (!sheets) {
@@ -149,6 +171,27 @@ export function attachPreferredRoot(host: ReactiveElement): ShadowRoot | undefin
 }
 
 /**
+ * Completes host-preference registration or adoption for a newly created shadow root after
+ * `attachPreferredRoot()` already resolved `doc`'s state and `matchMedia` status.
+ *
+ * @internal
+ */
+export function finishHostPreferenceRoot(
+  root: ShadowRoot | null | undefined,
+  doc: Document,
+  track: boolean,
+): void {
+  if (!root) return;
+  const state = cachedDocState(doc);
+  if (!state) return;
+  if (state.active) adoptPreferenceSheet(root, doc, state);
+  else if (track) {
+    rootDocs.set(root, doc);
+    state.roots.add(root);
+  }
+}
+
+/**
  * Stops tracking a disconnected shadow root so detached elements are not retained.
  *
  * @internal
@@ -157,7 +200,7 @@ export function disconnectHostPreferenceTokens(root: ShadowRoot | null | undefin
   if (!root) return;
   const doc = rootDocs.get(root);
   if (doc) {
-    docStates.get(doc)?.roots.delete(root);
+    cachedDocState(doc)?.roots.delete(root);
     rootDocs.delete(root);
   }
 }

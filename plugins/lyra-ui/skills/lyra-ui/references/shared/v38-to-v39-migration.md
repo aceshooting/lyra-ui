@@ -326,7 +326,7 @@ With the autoloader, `optionalPeers` now also decides about inner elements. If y
 | `lr-agent-run` | `empty`, `generation-metrics`, `task-list`, `usage-badge` |
 | `lr-condition-builder` | `icon` |
 | `lr-context-inspector` | `citation-badge`, `empty` |
-| `lr-document-library` | `checkbox`, `chip`, `chip-group`, `empty`, `file-icon`, `spinner` |
+| `lr-document-library` | `empty`, `spinner` |
 | `lr-document-preview` | `pan-zoom` |
 | `lr-drilldown-panel` | `breadcrumb`, `breadcrumb-item`, `button`, `empty`, `tab`, `tab-group`, `tab-panel` |
 | `lr-entity-card` | `badge`, `button`, `chip`, `empty`, `result-field` |
@@ -344,7 +344,7 @@ With the autoloader, `optionalPeers` now also decides about inner elements. If y
 | `lr-pdf-viewer` | `highlight-layer`, `virtual-list` |
 | `lr-prompt-input` | `attachment-chip` |
 | `lr-retrieval-results` | `checkbox`, `spinner` |
-| `lr-retrieval-search` | `chip`, `chip-group`, `empty`, `segmented`, `spinner` |
+| `lr-retrieval-search` | `chip`, `chip-group`, `empty`, `spinner` |
 | `lr-spreadsheet-viewer` | `tab`, `tab-group`, `tab-panel`, `virtual-list` |
 | `lr-streaming-text` | `markdown` |
 | `lr-streaming-text-core` | `markdown-core` |

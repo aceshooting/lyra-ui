@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, noChange, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { renderMissingNotice } from '../../../internal/missing-notice.js';
@@ -85,6 +85,8 @@ export interface DataGridShellDeps<Row> {
   readonly materializeRowPatches: () => void;
   readonly flushInitialSelectedRows: () => void;
   readonly consumeContentRefresh: () => boolean;
+  readonly consumeChromeOnlyUpdate: () => boolean;
+  readonly setChromeOnlyRender: (value: boolean) => void;
   readonly isMounting: () => boolean;
   readonly markMounted: () => void;
 }
@@ -139,6 +141,9 @@ export function reconcileDataGridWillUpdate<Row>(
   deps: DataGridShellDeps<Row>,
 ): void {
   const contentRefresh = deps.consumeContentRefresh();
+  const chromeOnly =
+    deps.consumeChromeOnlyUpdate() && host.hasUpdated && changed.size === 0 && !contentRefresh;
+  deps.setChromeOnlyRender(chromeOnly);
   if (deps.hasPendingRowPatches() && (contentRefresh || PATCH_FLUSH_PROPERTIES.some((key) => changed.has(key)))) {
     deps.materializeRowPatches();
   }
@@ -387,6 +392,7 @@ export async function awaitDataGridUpdateComplete<Row>(
 export function renderDataGridShell<Row>(
   host: DataGridShellHost<Row>,
   deps: DataGridShellDeps<Row>,
+  chromeOnly: boolean,
 ): TemplateResult {
   const accessibleName = hostAriaLabel(host) ?? (host.label || undefined);
   const displayCount = deps.model.displayCount;
@@ -427,7 +433,7 @@ export function renderDataGridShell<Row>(
         aria-colcount=${columnCount}
         data-tree-truncated=${treeProjection.truncated && host.childRows ? 'true' : nothing}
       >
-        ${deps.headerView.renderHeader()}
+        ${chromeOnly ? noChange : deps.headerView.renderHeader()}
         <div
           part="body"
           class=${deps.model.visibleColumns.length > 50 && displayCount > 0 && (!host.error || host.loading)
@@ -442,9 +448,9 @@ export function renderDataGridShell<Row>(
           @contextmenu=${deps.cells.onBodyCellEvent}
           @keydown=${deps.cells.onBodyCellEvent}
         >
-          ${deps.bodyView.renderBodyContent()}
+          ${chromeOnly ? noChange : deps.bodyView.renderBodyContent()}
         </div>
-        ${deps.bodyView.renderFooter(rowCount)}
+        ${chromeOnly ? noChange : deps.bodyView.renderFooter(rowCount)}
       </div>
       ${treeProjection.truncated && host.childRows
         ? html`<div part="tree-limit">

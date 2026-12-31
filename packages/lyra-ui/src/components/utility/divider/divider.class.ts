@@ -90,6 +90,10 @@ export class LyraDivider extends LyraElement {
   protected override willUpdate(changedProperties: PropertyValues): void {
     super.willUpdate(changedProperties);
     if (isServer) return;
+    if (this.hydratingRender) {
+      if (this.withLabel) this.seedFirstRenderState(() => this.requestUpdate());
+      return;
+    }
     this.withLabel = this.slotPresence.hasResolved();
     if (this.withLabel) {
       this.ensureLabelRuntime();
@@ -135,7 +139,7 @@ export class LyraDivider extends LyraElement {
   /** The visible text of the default-slot content: hidden, `aria-hidden` and other-slot content
    *  never names the separator. */
   private slottedLabel(): string | undefined {
-    if (isServer) return undefined;
+    if (isServer || this.hydratingRender) return undefined;
     if (this.labelRuntime) return this.labelRuntime.slottedLabel();
     let text = '';
     for (let node = this.firstChild; node; node = node.nextSibling) {

@@ -767,17 +767,19 @@ function composedAncestorState(
   let branch: Element | null = nodeTypeOf(node) === 1 ? node as Element : ancestor;
   let depth = 0;
   let inheritedTextVisible = true;
-  let firstAncestor = true;
-  let rendered = nodeTypeOf(node) === 1 && provesAncestorsRendered(context, node as Element);
+  // Elements resolve their own computed visibility (which inherits CSS `visibility`), so only
+  // non-element roots need the nearest ancestor's computed style for `inheritedTextVisible`.
+  let needsInheritedVisibility = nodeTypeOf(node) !== 1;
+  let rendered = !needsInheritedVisibility && provesAncestorsRendered(context, node as Element);
   while (ancestor) {
     if (!consumeNodeWork(context)) return { available: false, inheritedTextVisible };
     let excluded: boolean;
-    if (rendered && !firstAncestor) excluded = hasAuthoredExclusion(ancestor);
+    if (rendered && !needsInheritedVisibility) excluded = hasAuthoredExclusion(ancestor);
     else {
-      if (firstAncestor) inheritedTextVisible = !cachedElementState(context, ancestor).visibilityHidden;
+      if (needsInheritedVisibility) inheritedTextVisible = !cachedElementState(context, ancestor).visibilityHidden;
       excluded = cachedSubtreeExcluded(context, ancestor);
       rendered ||= !excluded && provesAncestorsRendered(context, ancestor);
-      firstAncestor = false;
+      needsInheritedVisibility = false;
     }
     if (excluded || isClosedDetailsBranchBounded(ancestor, branch, () => consumeNodeWork(context))) {
       return { available: false, inheritedTextVisible };

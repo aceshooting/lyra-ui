@@ -10,7 +10,6 @@ import type { DataGridColumn, DataGridSortingState } from './data-grid-types.js'
 import type {
   ColumnGestureUtils,
   DataGridColumnGestures,
-  columnResizeAriaValues as columnResizeAriaValuesFn,
 } from './data-grid-column-gestures.js';
 import {
   DATA_GRID_DRAG_TYPE,
@@ -85,21 +84,22 @@ export class DataGridColumns<Row> {
 
   #gestures?: DataGridColumnGestures<Row>;
   private readonly loadGestures = (): Promise<typeof import('./data-grid-column-gestures.js')> => import('./data-grid-column-gestures.js');
-  #resizeAriaValues?: typeof columnResizeAriaValuesFn;
   /** The code of column resizing and dragging, needed only while one of them is on. */
   readonly #gesturesPart = new DataGridLazyPart({
     load: () => this.loadGestures(),
     connected: () => this.host.isConnected,
     features: () => [this.hasResizableColumns, this.hasMovableColumns],
-    arrived: ({ DataGridColumnGestures, columnResizeAriaValues }) => {
-      this.#resizeAriaValues = columnResizeAriaValues;
+    arrived: ({ DataGridColumnGestures }) => {
       const gestures = (this.#gestures ??= new DataGridColumnGestures<Row>(
         this.host, this.services, this.settings, this.model, this, GESTURE_UTILS,
       ));
       this.#earlyResize?.(this.host.isConnected);
       // One at a time: a listener of the first resize can take the grid out, which drops the rest.
       while (this.#earlyKeys.length > 0) this.#earlyKeys.shift()!(gestures);
-      if (this.host.isConnected) this.services.requestRender();
+      if (this.host.isConnected) {
+        if (this.hasMovableColumns) this.services.requestRender();
+        else this.syncResizeHandleValues();
+      }
     },
     missing: () => {
       this.#earlyResize?.(false);
@@ -154,10 +154,11 @@ export class DataGridColumns<Row> {
   }
 
   resizeAriaValues(now: number, min: number, max: number): { readonly min: number; readonly max: number; readonly now: number } {
-    if (this.#resizeAriaValues) return this.#resizeAriaValues(now, min, max);
-    const safeMin = Math.round(min);
-    const safeMax = Number.isFinite(max) && max < Number.MAX_SAFE_INTEGER ? Math.round(max) : Math.max(safeMin, Math.round(now));
-    return { min: safeMin, max: safeMax, now: Math.round(now) };
+    return {
+      min: Math.round(min),
+      now: Math.round(now),
+      max: Math.round(max),
+    };
   }
 
   renderedColumnElements(

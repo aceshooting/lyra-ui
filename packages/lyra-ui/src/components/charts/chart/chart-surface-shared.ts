@@ -37,6 +37,20 @@ export function syncChartHeight(host: HTMLElement, value: string): void {
   else host.style.removeProperty('--_lr-chart-height');
 }
 
+const noExportPreloadHosts = new WeakSet<Element>();
+
+/** @internal Opts a host's internal `<lr-lite-chart>` out of eager PNG/SVG export preloading. */
+export function disableLiteChartExportPreload(host: Element): void {
+  noExportPreloadHosts.add(host);
+}
+
+/** @internal Whether `plot`'s shadow host opted out of eager PNG/SVG export preloading. */
+export function skipsLiteChartExportPreload(plot: Element): boolean {
+  const root = plot.getRootNode();
+  const host = root.nodeType === 11 ? (root as Partial<ShadowRoot>).host : undefined;
+  return host !== undefined && noExportPreloadHosts.has(host);
+}
+
 export function createCanvasChart(
   Chart: {
     new (canvas: HTMLCanvasElement, config: unknown): object;

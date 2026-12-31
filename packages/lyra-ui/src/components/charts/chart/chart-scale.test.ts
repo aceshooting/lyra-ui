@@ -16,6 +16,7 @@ import type { LyraBoxPlot } from './box-plot.class.js';
 import { binnedBuckets } from './histogram-buckets.js';
 import { binValues } from './histogram-bin.js';
 import { preloadCharts } from './chart-preload.js';
+import { SR_ONLY_SAMPLED_ROW_CAP, subsampleRowIndexes } from './chart-table-sampling.js';
 import { countCalls, recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
 type ChartProbe = { surface: { chartDescription(): string; renderDataTableRows(): unknown; }; text: { summarizeSeries(value: unknown): unknown; }; model: { effectiveData(): unknown }; };
@@ -310,3 +311,114 @@ for (const type of ['pie', 'doughnut'] as const) {
     }
   });
 }
+
+it('summarizes sparse series arrays identically without allocating iterator tuples', () => {
+  const el = document.createElement('lr-chart') as LyraChart;
+  const probe = el as unknown as ChartProbe;
+
+  const middleHole: number[] = new Array(3);
+  middleHole[0] = 1;
+  middleHole[2] = 3;
+
+  const multiHole: number[] = new Array(8);
+  multiHole[2] = 10;
+  multiHole[4] = 2;
+  multiHole[6] = 20;
+
+  const allHoles: number[] = new Array(5);
+
+  const bandUpper: number[] = new Array(4);
+  bandUpper[1] = 12;
+  bandUpper[3] = 18;
+  const bandLower: number[] = new Array(4);
+  bandLower[1] = 4;
+  bandLower[3] = 9;
+
+  el.datasets = [
+    { label: 'Middle', data: middleHole },
+    { label: 'Multi', data: multiHole },
+    { label: 'Empty', data: allHoles },
+    { label: 'Band', type: 'band', upper: bandUpper, lower: bandLower },
+  ];
+  const effective = probe.model.effectiveData() as { datasets: unknown[] };
+
+  const spy = countCalls(Array.prototype, 'entries');
+  try {
+    expect(probe.text.summarizeSeries(effective.datasets[0])).to.deep.equal({
+      count: 2, first: 1, last: 3, min: 1, minIndex: 0, max: 3, maxIndex: 2,
+    });
+    expect(probe.text.summarizeSeries(effective.datasets[1])).to.deep.equal({
+      count: 3, first: 10, last: 20, min: 2, minIndex: 4, max: 20, maxIndex: 6,
+    });
+    expect(probe.text.summarizeSeries(effective.datasets[2])).to.equal(undefined);
+    expect(probe.text.summarizeSeries(effective.datasets[3])).to.deep.equal({
+      count: 2, first: 12, last: 18, min: 4, minIndex: 1, max: 18, maxIndex: 3,
+    });
+    expect(probe.text.summarizeSeries({ data: middleHole })).to.deep.equal({
+      count: 2, first: 1, last: 3, min: 1, minIndex: 0, max: 3, maxIndex: 2,
+    });
+    expect(probe.text.summarizeSeries({ data: allHoles })).to.equal(undefined);
+    expect(spy.calls, 'summarizeSeriesValues should use an indexed loop instead of .entries()').to.equal(0);
+  } finally {
+    spy.restore();
+  }
+});
+
+it('keeps small scatter descriptions verbatim and caps large scatter descriptions to the hidden table rows', async () => {
+  const { fixture, fixtureCleanup, html, waitUntil } = await import('@open-wc/testing');
+  const makePoints = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ x: index * 10 + 1, y: index * 100 + 2 }));
+
+  for (const count of [5, SR_ONLY_SAMPLED_ROW_CAP, 200, 1_000]) {
+    fixtureCleanup();
+    const points = makePoints(count);
+    const el = await fixture<LyraChart>(html`<lr-scatter-chart
+      locale="en-US"
+      without-animation
+      without-legend
+      .strings=${{
+        chartSummaryWithData: '{type}: {summaries}',
+        chartSummarySeparator: ' | ',
+        chartPointCoordinates: '({x}, {y})',
+      }}
+      .datasets=${[{ label: 'Points', points }]}
+    ></lr-scatter-chart>`);
+    await waitUntil(() => el.chart !== undefined, `scatter chart (${count}) ready`, { timeout: 5_000 });
+    await el.updateComplete;
+
+    const description = el.shadowRoot!.querySelector('[part="description"]')?.textContent ?? '';
+    const detailSegments = description.split(' | ').slice(1);
+    const tableTexts = [...el.shadowRoot!.querySelectorAll('[part="data-table"] tbody tr button')]
+      .map((button) => button.textContent?.trim() ?? '');
+    const semanticRows = (
+      el as unknown as { model: { dataTableSample(): { semanticRows: readonly number[] } } }
+    ).model.dataTableSample().semanticRows;
+    const expectedIndexes = subsampleRowIndexes(semanticRows, SR_ONLY_SAMPLED_ROW_CAP);
+    const expectedPoints = expectedIndexes.map((index) => {
+      const point = points[index]!;
+      return `(${point.x.toLocaleString('en-US')}, ${point.y.toLocaleString('en-US')})`;
+    });
+
+    expect(tableTexts.length, `hidden table rows (${count})`).to.equal(expectedIndexes.length);
+    expect(detailSegments.length, `description point count (${count})`).to.equal(expectedIndexes.length);
+    expect(detailSegments, `description matches hidden table rows (${count})`).to.deep.equal(tableTexts);
+    expect(detailSegments, `description uses exact sampled rows (${count})`).to.deep.equal(expectedPoints);
+    if (count > SR_ONLY_SAMPLED_ROW_CAP) {
+      expect(detailSegments.length).to.equal(SR_ONLY_SAMPLED_ROW_CAP);
+      expect(detailSegments.includes('(11, 102)'), 'unsampled interior point omitted').to.equal(false);
+    }
+  }
+
+  // Slotted custom data table still omits point details from the generated description.
+  fixtureCleanup();
+  const customTable = await fixture<LyraChart>(html`<lr-scatter-chart
+    without-animation
+    without-legend
+    .strings=${{ chartSummarySeparator: ' | ', chartPointCoordinates: '({x}, {y})' }}
+    .datasets=${[{ label: 'Points', points: makePoints(200) }]}
+  ><table slot="data-table"><tbody><tr><td>Custom</td></tr></tbody></table></lr-scatter-chart>`);
+  await waitUntil(() => customTable.chart !== undefined, 'custom-table scatter ready', { timeout: 5_000 });
+  await customTable.updateComplete;
+  const customDescription = customTable.shadowRoot!.querySelector('[part="description"]')?.textContent ?? '';
+  expect(customDescription.split(' | ').length).to.equal(1);
+});

@@ -20,12 +20,12 @@
     ]
   },
   "$routeGzipKb": {
-    "dist/autoloader-cdn.js": 17.5625,
-    "dist/autoloader.js": 17.4375,
+    "dist/autoloader-cdn.js": 17.6875,
+    "dist/autoloader.js": 17.5625,
     "dist/locale-loader.js": 1.3125,
-    "dist/utilities/lyra-element.js": 21.125,
-    "dist/utilities/scoped-registry-loader.js": 15.125,
-    "kit/button": 38.6875,
+    "dist/utilities/lyra-element.js": 21.3125,
+    "dist/utilities/scoped-registry-loader.js": 15.25,
+    "kit/button": 38.9375,
     "kit/small-form": 108.25
   },
   "$marginalGzipKb": {

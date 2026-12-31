@@ -2,6 +2,7 @@ import { resolveIdReferencesIn } from '../../../internal/aria-reflection.js';
 import { asciiWhitespaceTokens } from '../../../internal/ascii-whitespace.js';
 import {
   composedAccessibilityTextResult,
+  continuesTextRun,
   isHostLayoutRendered,
   labelReferenceRecordsMatter,
 } from '../../../internal/accessibility-visibility.js';
@@ -15,7 +16,7 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
-import { attributeOf, localNameOf, nodeTypeOf, parentElementOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, localNameOf, nodeTypeOf, parentElementOf, textDataOf } from '../../../internal/safe-dom-read.js';
 import type { LyraTab } from './tab.class.js';
 
 /** Fallback panel-name stem for a labeled `<lr-tab>` with no `panel` attribute. Allocation is keyed
@@ -74,6 +75,35 @@ export function isInertChild(child: Element): boolean {
 /** A property write takes effect before reflection. Unregistered descriptors only have attributes. */
 export function isDisabledTab(child: Element & { disabled?: unknown }): boolean {
   return typeof child.disabled === 'boolean' ? child.disabled : child.hasAttribute('disabled');
+}
+
+/** Matches the default character ceiling of `composedAccessibilityTextResult()`. */
+const PLAIN_TAB_LABEL_MAX_CHARACTERS = 4_096;
+
+/** Fast-paths pure text-node tab labels without `getComputedStyle()` or `checkVisibility()`.
+ *  Returns `undefined` whenever element nodes, non-hidden style/class rules, or long text
+ *  require the full composed accessibility-text walk. */
+function plainTabLabelText(tab: LyraTab, labelNodes: readonly Node[]): string | undefined {
+  if (
+    tab.hasAttribute('inert') ||
+    attributeOf(tab, 'aria-hidden')?.trim().toLowerCase() === 'true'
+  ) {
+    return '';
+  }
+  if (!tab.hasAttribute('hidden') && (tab.hasAttribute('style') || tab.hasAttribute('class'))) {
+    return undefined;
+  }
+  let text = '';
+  let previous: Node | undefined;
+  for (const node of labelNodes) {
+    const type = nodeTypeOf(node);
+    if (type !== 3 && type !== 8) return undefined;
+    if (previous && !continuesTextRun(previous, node)) text += ' ';
+    if (type === 3) text += textDataOf(node);
+    if (text.length > PLAIN_TAB_LABEL_MAX_CHARACTERS) return undefined;
+    previous = node;
+  }
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 /** The subtree-pruning portion of accessible visibility, excluding `inert` so a group-owned
@@ -507,6 +537,8 @@ export class TabGroupProjectionController {
     while (prefixed(stagingName)) stagingName += '-sources';
     this.deps.setStagingSlotName(stagingName);
     this.authoredNames = authoredNames;
+    let hostLayoutRendered: boolean | undefined;
+    const isGroupRendered = (): boolean => (hostLayoutRendered ??= isHostLayoutRendered(this.host));
     let index = 0;
     for (const child of children) {
       if (child.localName !== tag('tab')) continue;
@@ -533,7 +565,7 @@ export class TabGroupProjectionController {
         this.projectSlot(child, stagingName, projectedSlots);
         if (!assignedHere) this._projectionPending = true;
         // An omitted tab still follows the label it refers to, which can name it later.
-        else this.readElementLabel(child as LyraTab);
+        else this.readElementLabel(child as LyraTab, isGroupRendered);
         continue;
       }
       if (this.waitForDescriptorUpdate(child as LyraTab)) {
@@ -542,7 +574,11 @@ export class TabGroupProjectionController {
         if (assignedSlot.name !== 'nav') this.projectSlot(child, stagingName, projectedSlots);
         continue;
       }
-      const visibleLabel = this.readElementLabel(child as LyraTab);
+      const visibleLabel = this.readElementLabel(
+        child as LyraTab,
+        isGroupRendered,
+        authoredPanel !== undefined,
+      );
       const hidden = child.hasAttribute('hidden');
       if (!authoredPanel && (hidden || !visibleLabel)) {
         this.excludedUnnamedDescriptors.add(child);
@@ -604,7 +640,11 @@ export class TabGroupProjectionController {
     return text;
   }
 
-  private readElementLabel(tab: LyraTab): string {
+  private readElementLabel(
+    tab: LyraTab,
+    isGroupRendered: () => boolean,
+    allowPlainFastPath = false,
+  ): string {
     const labelledBy = tab.getAttribute('aria-labelledby');
     if (labelledBy) for (const id of asciiWhitespaceTokens(labelledBy)) this.labelIds.add(id);
     const references = resolveIdReferencesIn(tab.getRootNode(), labelledBy);
@@ -615,10 +655,14 @@ export class TabGroupProjectionController {
     if (explicit) return explicit;
     const labelNodes = Array.from(tab.childNodes).filter(
       (node) =>
-        node.nodeType !== Node.ELEMENT_NODE ||
+        nodeTypeOf(node) !== 1 ||
         attributeOf(node, 'slot') === null ||
         attributeOf(node, 'slot') === '',
     );
+    if (allowPlainFastPath) {
+      const plain = plainTabLabelText(tab, labelNodes);
+      if (plain !== undefined) return plain;
+    }
     return this.readLabelText(labelNodes, {
       ancestorBoundary: tab,
       isSubtreeExcluded: (element) => {
@@ -638,7 +682,7 @@ export class TabGroupProjectionController {
       // (`hidden`, `aria-hidden`, `inert`, own `display: none`/`content-visibility: hidden`) is
       // pruned by the subtree predicate either way.
       requireRendered:
-        !this.deps.drawerMode() && !tab.hasAttribute('hidden') && isHostLayoutRendered(this.host),
+        !this.deps.drawerMode() && !tab.hasAttribute('hidden') && isGroupRendered(),
     })
       .replace(/\s+/g, ' ')
       .trim();

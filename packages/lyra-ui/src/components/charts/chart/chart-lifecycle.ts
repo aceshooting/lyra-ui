@@ -192,7 +192,7 @@ export class ChartLifecycleController {
   #resizeObserverArmed = false;
 
   readonly #detached: DeferredTeardown;
-  #lastDataTruncationAnnouncement = '';
+  #lastDataTruncationAnnouncement?: string;
   #isMounting = true;
   #announcedFeatureWarnings = new Set<string>();
   #lastDrawnDirection?: 'ltr' | 'rtl';
@@ -544,7 +544,7 @@ export class ChartLifecycleController {
       this.#canvasRuntime.surface.cancelDeferredTable = undefined;
       this.#canvasRuntime.surface.deferredTableRows = undefined;
     }
-    this.#lastDataTruncationAnnouncement = '';
+    this.#lastDataTruncationAnnouncement = undefined;
     this.#isMounting = true;
     this.preparedLoadFailed = false;
     this.#announcedFeatureWarnings.clear();
@@ -682,19 +682,20 @@ export class ChartLifecycleController {
     if (changed.has('loadFailed') && changed.get('loadFailed') !== undefined && state.loadFailed) {
       this.#announcements.announceAssertive(state.localize(runtime ? 'chartMissingLibrary' : 'chartRenderUnavailable'));
     }
-    const inputLimit = state.inputLimitMessage();
-    const sampling = runtime?.surface.dataTruncationMessage() ?? '';
-    const dataTruncation = inputLimit && sampling
-      ? [inputLimit, sampling].join(state.localize('chartSummarySeparator'))
-      : inputLimit || sampling;
-    if (wasMounting) this.#lastDataTruncationAnnouncement = dataTruncation;
     if (!state.loading && !state.loadFailed && runtime) {
       const featureWarnings = runtime.features.featureWarningMessages();
       for (const warning of featureWarnings) {
         if (!this.#announcedFeatureWarnings.has(warning)) this.#announcements.announceAssertive(warning);
       }
       this.#announcedFeatureWarnings = new Set(featureWarnings);
-      if (!wasMounting && dataTruncation !== this.#lastDataTruncationAnnouncement) {
+      const inputLimit = state.inputLimitMessage();
+      const sampling = runtime.surface.dataTruncationMessage();
+      const dataTruncation = inputLimit && sampling
+        ? [inputLimit, sampling].join(state.localize('chartSummarySeparator'))
+        : inputLimit || sampling;
+      if (this.#lastDataTruncationAnnouncement === undefined) {
+        this.#lastDataTruncationAnnouncement = dataTruncation;
+      } else if (dataTruncation !== this.#lastDataTruncationAnnouncement) {
         this.#lastDataTruncationAnnouncement = dataTruncation;
         if (dataTruncation) this.#announcements.announcePolite(dataTruncation);
       }

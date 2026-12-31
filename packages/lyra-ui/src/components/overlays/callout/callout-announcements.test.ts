@@ -912,3 +912,109 @@ describe('changes arriving after a batched callout announcement is queued', () =
     expect(sinkTexts('assertive')).to.deep.equal([]);
   });
 });
+
+describe('callout baseline seeding style reads and visibility contracts', () => {
+  const readsEveryAncestor = CSS.supports('-webkit-backdrop-filter', 'none');
+
+  it('bounds getComputedStyle and checkVisibility during silent baseline seeding without reading ancestors', async function () {
+    if (readsEveryAncestor) this.skip();
+    const wrapper = await fixture<HTMLElement>(html`<div><div><div><div></div></div></div></div>`);
+    const mountPoint = wrapper.querySelector('div > div > div')!;
+    const origStyle = window.getComputedStyle;
+    const origCheck = Element.prototype.checkVisibility;
+    let styleReads = 0;
+    let visibilityChecks = 0;
+    window.getComputedStyle = ((...args: Parameters<typeof window.getComputedStyle>) => {
+      styleReads += 1;
+      return origStyle.apply(window, args);
+    }) as typeof window.getComputedStyle;
+    if (typeof origCheck === 'function') {
+      Element.prototype.checkVisibility = function (...args: Parameters<Element['checkVisibility']>) {
+        visibilityChecks += 1;
+        return origCheck.apply(this, args);
+      };
+    }
+    try {
+      const rich = document.createElement('lr-callout') as LyraCallout;
+      rich.innerHTML = '<p>Initial status</p>';
+      mountPoint.append(rich);
+      await settleLiveRegion(rich);
+      expect(styleReads, 'rich callout reads style only for callout and slotted paragraph').to.be.at.most(2);
+
+      styleReads = 0;
+      visibilityChecks = 0;
+      const plain = document.createElement('lr-callout') as LyraCallout;
+      plain.textContent = 'Plain status';
+      mountPoint.append(plain);
+      await settleLiveRegion(plain);
+      expect(styleReads, 'plain callout reads style only for the callout itself').to.equal(1);
+      if (typeof origCheck === 'function') {
+        expect(visibilityChecks, 'plain callout checks visibility once').to.equal(1);
+      }
+    } finally {
+      window.getComputedStyle = origStyle;
+      if (origCheck) Element.prototype.checkVisibility = origCheck;
+    }
+  });
+
+  it('excludes text hidden by page CSS display:none and visibility:hidden rules from the initial baseline', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <style>
+        .css-hide-display p { display: none; }
+        .css-hide-visibility p { visibility: hidden; }
+      </style>
+      <lr-callout class="css-hide-display"><p>Display hidden</p></lr-callout>
+      <lr-callout class="css-hide-visibility"><p>Visibility hidden</p></lr-callout>
+    </div>`);
+    const [displayCallout, visibilityCallout] = [...wrapper.querySelectorAll<LyraCallout>('lr-callout')] as [LyraCallout, LyraCallout];
+    await settleLiveRegion(displayCallout);
+    await settleLiveRegion(visibilityCallout);
+    expect(sinkTexts('polite')).to.deep.equal([]);
+
+    displayCallout.querySelector('p')!.style.display = 'block';
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['Display hidden']);
+
+    visibilityCallout.querySelector('p')!.style.visibility = 'visible';
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['Display hidden', 'Visibility hidden']);
+  });
+
+  it('seeds an empty baseline for a hidden callout so revealing it later announces properly', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-callout id="attr-hidden" hidden><p>Deferred notice</p></lr-callout>
+      <div id="css-wrap" style="display: none"><lr-callout id="css-hidden"><p>Wrapped notice</p></lr-callout></div>
+    </div>`);
+    const attrHidden = wrapper.querySelector<LyraCallout>('#attr-hidden')!;
+    const cssWrap = wrapper.querySelector<HTMLElement>('#css-wrap')!;
+    const cssHidden = wrapper.querySelector<LyraCallout>('#css-hidden')!;
+    await settleLiveRegion(attrHidden);
+    await settleLiveRegion(cssHidden);
+    expect(sinkTexts('polite')).to.deep.equal([]);
+
+    attrHidden.hidden = false;
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['Deferred notice']);
+
+    cssWrap.style.display = '';
+    cssHidden.querySelector('p')!.textContent = 'Wrapped notice';
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['Deferred notice', 'Wrapped notice']);
+  });
+
+  it('announces the first content change immediately after mount while deduping an unchanged baseline', async () => {
+    const el = await fixture<LyraCallout>(html`<lr-callout><p>Initial notice</p></lr-callout>`);
+    await settleLiveRegion(el);
+    const polite = document.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
+    expect(polite !== null, 'eager polite sink is mounted ahead of first update').to.equal(true);
+    expect(sinkTexts('polite')).to.deep.equal([]);
+
+    el.querySelector('p')!.textContent = '  Initial   notice  ';
+    await flushMutations();
+    expect(sinkTexts('polite'), 'equivalent normalized text stays silent').to.deep.equal([]);
+
+    el.querySelector('p')!.textContent = 'Updated notice';
+    await flushMutations();
+    expect(sinkTexts('polite')).to.deep.equal(['Updated notice']);
+  });
+});

@@ -282,3 +282,55 @@ for (const [primary, position] of [['start', undefined], ['end', undefined], ['s
     expect(split.position).to.be.closeTo(position ?? 30, 0.01);
   });
 }
+
+it('avoids repeated shadow queries and isolates constraint probes while keeping ::part() tokens working', async () => {
+  const sheet = document.createElement('style');
+  sheet.textContent = `
+    lr-split-panel.p13-part-probe::part(base) { --lr-split-panel-min: 80px; --lr-split-panel-max: 320px; }
+    lr-split-panel.p13-part-probe::part(divider) { --lr-split-panel-divider-width: 12px; }
+  `;
+  document.head.append(sheet);
+  try {
+    const el = await fixture<LyraSplitPanel>(html`
+      <lr-split-panel class="p13-part-probe" style="display: block; inline-size: 400px; block-size: 100px" position="50">
+        <div slot="start">Start</div>
+        <div slot="end">End</div>
+      </lr-split-panel>
+    `);
+    await elementUpdated(el);
+
+    const constraintBox = el.shadowRoot!.querySelector<HTMLElement>('.constraint-box')!;
+    expect(
+      getComputedStyle(constraintBox).getPropertyValue('--_lr-split-panel-start-position').trim(),
+      'constraint probes do not inherit divider position updates',
+    ).to.equal('');
+    expect(getComputedStyle(divider(el)).width, '::part(divider) width token still applies').to.equal('12px');
+
+    const root = el.shadowRoot!;
+    const origQuery = root.querySelector.bind(root);
+    let queryCount = 0;
+    root.querySelector = ((selector: string) => {
+      queryCount += 1;
+      return origQuery(selector);
+    }) as typeof root.querySelector;
+    try {
+      for (const next of [10, 35, 65, 95, 50]) {
+        el.position = next;
+        await elementUpdated(el);
+      }
+      expect(queryCount, 'cached shadow references avoid repeated querySelector calls on position updates').to.equal(0);
+    } finally {
+      root.querySelector = origQuery;
+    }
+
+    // ::part(base) min/max tokens still clamp position.
+    el.position = 5;
+    await elementUpdated(el);
+    expect(el.position).to.be.closeTo(20, 0.5);
+    el.position = 95;
+    await elementUpdated(el);
+    expect(el.position).to.be.closeTo(80, 0.5);
+  } finally {
+    sheet.remove();
+  }
+});

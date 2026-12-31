@@ -89,8 +89,8 @@ export function warnAliasAttribute(
   value: string | null,
   reflecting: boolean,
 ): void {
+  if (reflecting || value === null) return;
   const ctor = host.constructor as AliasConstructor;
-  if (reflecting || value === null || !ctor.deprecatedAliases) return;
   for (const [property, links] of linksFor(ctor)) {
     const link = links.find((candidate) => candidate.deprecated);
     if (!link || attributeName(ctor, property) !== attribute) continue;

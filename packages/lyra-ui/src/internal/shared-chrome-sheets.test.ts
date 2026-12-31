@@ -1,6 +1,12 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { css, LitElement, type CSSResultGroup } from 'lit';
 import { setReducedMotion } from '../../test/wtr-media.js';
+import { LyraElement } from './lyra-element.js';
+import '../components/lr-lite-chart.js';
+import '../components/lr-chart.js';
+import '../components/lr-box-plot.js';
+import '../components/lr-button.js';
+import { chartTokens } from './specialist-host-tokens.styles.js';
 import {
   chartDataTableBaseStyles,
   chartDataTableToggleStyles,
@@ -123,11 +129,144 @@ customElements.define('lr-test-shared-sheet-a', TestSharedSheetHostA);
 customElements.define('lr-test-shared-sheet-b', TestSharedSheetHostB);
 
 describe('shared Constructable Stylesheet chrome singletons', () => {
-  it('composeStyleGroup returns a real array with a non-enumerable flattened cssText view', () => {
-    expect(Array.isArray(composedGroup)).to.equal(true);
+  it('composeStyleGroup returns one flattened CSSResult with exact cascade order and deduplication', () => {
     expect(composedGroup.cssText).to.include('.probe-box');
     expect(composedGroup.cssText).to.include('.probe-accent');
-    expect(Object.keys(composedGroup)).to.not.include('cssText');
+    expect(composedGroup.styleSheet).to.be.instanceOf(CSSStyleSheet);
+    // Order preservation + last-occurrence-wins deduplication + nested array + native CSSStyleSheet support.
+    const nativeSheet = new CSSStyleSheet();
+    nativeSheet.replaceSync('.native-a { color: red; } .native-b { color: blue; }');
+    const first = css`.order { color: rgb(1, 2, 3); }`;
+    const second = css`.order { color: rgb(4, 5, 6); }`;
+    const merged = composeStyleGroup([first, second], first, nativeSheet);
+    expect(merged.cssText.indexOf('rgb(4, 5, 6)')).to.be.lessThan(merged.cssText.indexOf('rgb(1, 2, 3)'));
+    expect(merged.cssText).to.include('.native-a');
+    expect(merged.cssText).to.include('.native-b');
+    expect(composeStyleGroup(css``, {} as unknown as CSSResultGroup).cssText).to.equal('');
+  });
+
+  it('flattens composeStyleGroup into one sheet for composed callers while keeping shared sheets shared', async () => {
+    const root = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-lite-chart></lr-lite-chart>
+        <lr-chart></lr-chart>
+        <lr-box-plot></lr-box-plot>
+        <lr-button>Save</lr-button>
+      </div>
+    `);
+    const liteChart = root.querySelector('lr-lite-chart') as LyraElement;
+    const chart = root.querySelector('lr-chart') as LyraElement;
+    const boxPlot = root.querySelector('lr-box-plot') as LyraElement;
+    const button = root.querySelector('lr-button') as LyraElement;
+    await Promise.all([
+      liteChart.updateComplete,
+      chart.updateComplete,
+      boxPlot.updateComplete,
+      button.updateComplete,
+    ]);
+
+    const liteSheets = liteChart.shadowRoot!.adoptedStyleSheets;
+    const chartSheets = chart.shadowRoot!.adoptedStyleSheets;
+    const boxPlotSheets = boxPlot.shadowRoot!.adoptedStyleSheets;
+    const buttonSheets = button.shadowRoot!.adoptedStyleSheets;
+
+    // lr-lite-chart drops from 13 adoptedStyleSheets to 6; lr-box-plot drops from 12 to 6.
+    expect(liteSheets.length).to.be.at.most(6);
+    expect(boxPlotSheets.length).to.equal(6);
+    // Shared sheets (hostTokens, chartTokens) stay identical references across components.
+    expect(liteSheets[0] === hostTokens.styleSheet).to.equal(true);
+    expect(buttonSheets[0] === hostTokens.styleSheet).to.equal(true);
+    expect(liteSheets[1] === chartTokens.styleSheet).to.equal(true);
+    expect(chartSheets[1] === chartTokens.styleSheet).to.equal(true);
+    expect(boxPlotSheets[1] === chartTokens.styleSheet).to.equal(true);
+    // chartSurfaceStyles (a composeStyleGroup) is one single shared sheet across lr-chart and lr-box-plot.
+    expect(chartSheets[2] === boxPlotSheets[2]).to.equal(true);
+  });
+
+  it('preserves subclass style overrides over a composeStyleGroup base', async () => {
+    const baseGroup = composeStyleGroup(
+      css`.swatch { color: rgb(10, 20, 30); background-color: rgb(1, 2, 3); }`,
+      css`.swatch { color: rgb(40, 50, 60); }`,
+    );
+    class BaseComposed extends LyraElement {
+      static override styles: CSSResultGroup = [LyraElement.styles, baseGroup];
+      override render() {
+        return html`<span class="swatch">Base</span>`;
+      }
+    }
+    class SubComposed extends BaseComposed {
+      static override styles: CSSResultGroup = [
+        BaseComposed.styles,
+        css`.swatch { color: rgb(70, 80, 90); }`,
+      ];
+    }
+    customElements.define('lr-test-composed-base', BaseComposed);
+    customElements.define('lr-test-composed-sub', SubComposed);
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-test-composed-base></lr-test-composed-base>
+        <lr-test-composed-sub></lr-test-composed-sub>
+      </div>
+    `);
+    const baseEl = wrap.querySelector('lr-test-composed-base') as BaseComposed;
+    const subEl = wrap.querySelector('lr-test-composed-sub') as SubComposed;
+    await Promise.all([baseEl.updateComplete, subEl.updateComplete]);
+    expect(baseEl.shadowRoot!.adoptedStyleSheets.length).to.equal(2);
+    expect(subEl.shadowRoot!.adoptedStyleSheets.length).to.equal(3);
+    expect(getComputedStyle(baseEl.shadowRoot!.querySelector('.swatch')!).color).to.equal('rgb(40, 50, 60)');
+    expect(getComputedStyle(subEl.shadowRoot!.querySelector('.swatch')!).color).to.equal('rgb(70, 80, 90)');
+    expect(getComputedStyle(subEl.shadowRoot!.querySelector('.swatch')!).backgroundColor).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('keeps exact cascade position when a sheet appears both inside a composeStyleGroup and beside it', async () => {
+    const shared = css`.probe { color: rgb(11, 22, 33); background-color: rgb(1, 1, 1); }`;
+    const inside = css`.probe { color: rgb(44, 55, 66); }`;
+    const middle = css`.probe { color: rgb(77, 88, 99); background-color: rgb(2, 2, 2); }`;
+    const groupSB = composeStyleGroup(shared, inside);
+    const groupBS = composeStyleGroup(inside, shared);
+
+    // Case 1: [group(S, B), S] -> S beside the group after it overrides B.
+    class AfterGroupHost extends LyraElement {
+      static override styles: CSSResultGroup = [LyraElement.styles, groupSB, shared];
+      override render() { return html`<span class="probe">A</span>`; }
+    }
+    // Case 2: [S, C, group(S, B)] -> S inside the group overrides C's background, and B overrides S's color.
+    class BeforeGroupHost extends LyraElement {
+      static override styles: CSSResultGroup = [LyraElement.styles, shared, middle, groupSB];
+      override render() { return html`<span class="probe">B</span>`; }
+    }
+    // Case 3: [group(B, S), C, S] -> S after C overrides both C and B.
+    class SplitGroupHost extends LyraElement {
+      static override styles: CSSResultGroup = [LyraElement.styles, groupBS, middle, shared];
+      override render() { return html`<span class="probe">C</span>`; }
+    }
+    customElements.define('lr-test-cascade-after-group', AfterGroupHost);
+    customElements.define('lr-test-cascade-before-group', BeforeGroupHost);
+    customElements.define('lr-test-cascade-split-group', SplitGroupHost);
+
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-test-cascade-after-group></lr-test-cascade-after-group>
+        <lr-test-cascade-before-group></lr-test-cascade-before-group>
+        <lr-test-cascade-split-group></lr-test-cascade-split-group>
+      </div>
+    `);
+    const afterEl = wrap.querySelector('lr-test-cascade-after-group') as AfterGroupHost;
+    const beforeEl = wrap.querySelector('lr-test-cascade-before-group') as BeforeGroupHost;
+    const splitEl = wrap.querySelector('lr-test-cascade-split-group') as SplitGroupHost;
+    await Promise.all([afterEl.updateComplete, beforeEl.updateComplete, splitEl.updateComplete]);
+
+    const afterStyle = getComputedStyle(afterEl.shadowRoot!.querySelector('.probe')!);
+    expect(afterStyle.color).to.equal('rgb(11, 22, 33)');
+    expect(afterStyle.backgroundColor).to.equal('rgb(1, 1, 1)');
+
+    const beforeStyle = getComputedStyle(beforeEl.shadowRoot!.querySelector('.probe')!);
+    expect(beforeStyle.color).to.equal('rgb(44, 55, 66)');
+    expect(beforeStyle.backgroundColor).to.equal('rgb(1, 1, 1)');
+
+    const splitStyle = getComputedStyle(splitEl.shadowRoot!.querySelector('.probe')!);
+    expect(splitStyle.color).to.equal('rgb(11, 22, 33)');
+    expect(splitStyle.backgroundColor).to.equal('rgb(1, 1, 1)');
   });
 
   it('shares Constructable Stylesheet instances across distinct component shadow roots', async () => {
@@ -144,10 +283,10 @@ describe('shared Constructable Stylesheet chrome singletons', () => {
     const sheetsA = hostA.shadowRoot!.adoptedStyleSheets;
     const sheetsB = hostB.shadowRoot!.adoptedStyleSheets;
     expect(sheetsA.length).to.be.greaterThan(1);
-    expect(sheetsA).to.include(sharedProbeSheet.styleSheet!);
-    expect(sheetsB).to.include(sharedProbeSheet.styleSheet!);
-    expect(sheetsA).to.include(chartDataTableToggleStyles.styleSheet!);
-    expect(sheetsB).to.include(chartDataTableToggleStyles.styleSheet!);
+    expect(sheetsA.includes(composedGroup.styleSheet!)).to.equal(true);
+    expect(sheetsB.includes(composedGroup.styleSheet!)).to.equal(true);
+    expect(sheetsA.includes(chartDataTableToggleStyles.styleSheet!)).to.equal(true);
+    expect(sheetsB.includes(chartDataTableToggleStyles.styleSheet!)).to.equal(true);
   });
 
   it('collapses transitions under both prefers-reduced-motion: reduce and host data-lr-motion="reduce"', async () => {

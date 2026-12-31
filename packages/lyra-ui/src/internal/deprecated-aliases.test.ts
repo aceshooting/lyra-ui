@@ -1,6 +1,6 @@
 import { expect, fixture } from '@open-wc/testing';
 import { property } from 'lit/decorators.js';
-import { LyraElement } from './lyra-element.js';
+import { LyraElement, registerDeprecatedAliasSupport } from './lyra-element.js';
 import { trueDefaultBooleanConverter } from './converters.js';
 import {
   installDeprecatedAliases,
@@ -410,5 +410,46 @@ describe('deprecated alias sync', () => {
       expect([el.withNativeSpin, el.withoutSpin, el.hasAttribute('with-native-spin')]).to.deep.equal([true, false, true]);
     });
     expect(legacyWarnings.map((w) => w.key)).to.deep.equal([`lyra-deprecated:${inheritedDefaultTag}:property:withoutSpin`]);
+  });
+
+  it('skips deprecated-alias hooks completely for classes without deprecatedAliases and for bare requestUpdate()', async () => {
+    const syncNames: Array<PropertyKey | undefined> = [];
+    let attrCalls = 0;
+    let constructCalls = 0;
+    registerDeprecatedAliasSupport(
+      (_host, name) => { syncNames.push(name); },
+      () => { attrCalls += 1; },
+      () => { constructCalls += 1; },
+    );
+    try {
+      const free = document.createElement(freeTag) as AliasFree;
+      document.body.append(free);
+      free.label = 'updated';
+      free.setAttribute('label', 'attr-updated');
+      free.requestUpdate();
+      await free.updateComplete;
+      free.remove();
+
+      expect(syncNames.length, 'no sync hook calls for a class without deprecatedAliases').to.equal(0);
+      expect(attrCalls, 'no attribute hook calls for a class without deprecatedAliases').to.equal(0);
+      expect(constructCalls, 'no construct hook calls for a class without deprecatedAliases').to.equal(0);
+
+      // A class WITH deprecatedAliases still receives string property syncs, attribute hooks, and construct hooks,
+      // while bare requestUpdate() (undefined property name) skips the sync hook.
+      const aliased = document.createElement(aliasTag) as AliasDemo;
+      document.body.append(aliased);
+      aliased.requestUpdate();
+      aliased.withLegend = true;
+      aliased.setAttribute('legend', '');
+      await aliased.updateComplete;
+      aliased.remove();
+
+      expect(syncNames.every((name) => typeof name === 'string')).to.equal(true);
+      expect(syncNames).to.include('withLegend');
+      expect(attrCalls).to.be.greaterThan(0);
+      expect(constructCalls).to.be.greaterThan(0);
+    } finally {
+      installDeprecatedAliases();
+    }
   });
 });

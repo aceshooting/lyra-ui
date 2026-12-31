@@ -69,6 +69,7 @@ describe('data-grid-projection coverage boundaries', () => {
       effectiveDirection: 'ltr',
       effectiveLocale: 'en',
       requestRender: () => undefined,
+      requestChromeRender: () => undefined,
       localize: (() => '') as GridServices<Item>['localize'],
       emit: (() => new CustomEvent('')) as unknown as GridServices<Item>['emit'],
     };
