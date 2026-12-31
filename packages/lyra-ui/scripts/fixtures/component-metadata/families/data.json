@@ -1,9 +1,7 @@
 {
   "family": "data",
   "assignments": {
-    "new-component-experimental": [
-      "lr-org-chart"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-calendar",
       "lr-context-meter",
@@ -40,6 +38,7 @@
       "lr-gantt",
       "lr-kanban",
       "lr-log-viewer",
+      "lr-org-chart",
       "lr-pivot-table",
       "lr-radial-bar",
       "lr-sankey",

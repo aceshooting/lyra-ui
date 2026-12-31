@@ -12344,9 +12344,9 @@
         "status": "experimental",
         "since": "39.0.0",
         "deprecated": null,
-        "profile": "new-component-experimental",
-        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
-        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "profile": "published-experimental",
+        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
+        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
         "deprecations": []
       },
       "qualification": {
@@ -18864,9 +18864,9 @@
         "status": "experimental",
         "since": "39.0.0",
         "deprecated": null,
-        "profile": "new-component-experimental",
-        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
-        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "profile": "published-experimental",
+        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
+        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
         "deprecations": []
       },
       "qualification": {
@@ -142354,9 +142354,9 @@
         "status": "experimental",
         "since": "39.0.0",
         "deprecated": null,
-        "profile": "new-component-experimental",
-        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
-        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "profile": "published-experimental",
+        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
+        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
         "deprecations": []
       },
       "qualification": {
@@ -221388,9 +221388,9 @@
         "status": "experimental",
         "since": "39.0.0",
         "deprecated": null,
-        "profile": "new-component-experimental",
-        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
-        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "profile": "published-experimental",
+        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
+        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
         "deprecations": []
       },
       "qualification": {

@@ -32,7 +32,10 @@ import {
 test('checked-in metadata covers the current manifest and inventory', () => {
   const state = fixture();
   assert.deepEqual(validateComponentMetadata(state.metadata, state), []);
-  assert.deepEqual(state.metadata.assignments['new-component-experimental'], ['lr-audio-player', 'lr-barcode-scanner', 'lr-org-chart', 'lr-transcript-minimap']);
+  assert.deepEqual(state.metadata.assignments['new-component-experimental'], []);
+  for (const tag of ['lr-audio-player', 'lr-barcode-scanner', 'lr-org-chart', 'lr-transcript-minimap']) {
+    assert.ok(state.metadata.assignments['published-experimental'].includes(tag), tag);
+  }
   for (const tag of ['lr-action-bar', 'lr-barcode', 'lr-bottom-nav', 'lr-diagram-viewer', 'lr-editable', 'lr-flame-graph', 'lr-key-value-input', 'lr-masonry', 'lr-sheet', 'lr-transfer-list', 'lr-waterfall-chart']) {
     assert.ok(state.metadata.assignments['published-experimental'].includes(tag), tag);
   }
@@ -56,7 +59,7 @@ test('checked-in metadata covers the current manifest and inventory', () => {
   assert.ok(state.metadata.assignments['published-experimental'].includes('lr-video'));
   assert.ok(state.metadata.assignments['published-experimental'].includes('lr-video-playlist'));
   assert.equal(state.metadata.assignments['published-stable'].length, 290);
-  assert.equal(state.metadata.assignments['published-experimental'].length, 53);
+  assert.equal(state.metadata.assignments['published-experimental'].length, 57);
   assert.equal(state.metadata.assignments['compatibility-stable'].length, 1);
   assert.equal(state.metadata.assignments['introduced-stable'].length, 19);
   // Everything deprecated up to 38 was removed in 39.0.0; what is left was deprecated by it.

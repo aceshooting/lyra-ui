@@ -20,12 +20,12 @@ if (typeof buttonGranularBudgetKilobytes !== 'number' || !Number.isSafeInteger(b
   );
 }
 
-// The 162 files emitted for all.js measured 10,596,177 bytes. Round up to the next
+// The 162 files emitted for all.js measured 10,596,323 bytes. Round up to the next
 // 64-byte boundary. Only the opt-in Oniguruma graph gets a separate WASM allowance.
 const coreRawBudget = {
-  reviewedCoreMeasurementBytes: 10_596_177,
+  reviewedCoreMeasurementBytes: 10_596_323,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 47,
+  selectedRegressionHeadroomBytes: 29,
 };
 
 export const bundleEntries = {
@@ -138,8 +138,8 @@ export const bundleEntries = {
   },
   map: {
     fixture: 'optional',
-    // The full MapLibre v6 graph measured 2,884,421 bytes across 71 files.
-    maxRawBytes: 2_884_480,
+    // The full MapLibre v6 graph measured 2,884,577 bytes across 71 files.
+    maxRawBytes: 2_884_608,
   },
   graph: {
     fixture: 'optional',

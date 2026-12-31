@@ -20,7 +20,7 @@
     "chartjs-plugin-annotation": "3.1.0",
     "chartjs-plugin-datalabels": "2.2.0",
     "chartjs-plugin-zoom": "3.1.0",
-    "dompurify": "3.5.2",
+    "dompurify": "3.5.3",
     "katex": "0.19.6",
     "mammoth": "1.13.1",
     "marked": "18.4.5",

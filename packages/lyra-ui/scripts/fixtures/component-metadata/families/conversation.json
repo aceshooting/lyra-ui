@@ -1,9 +1,7 @@
 {
   "family": "conversation",
   "assignments": {
-    "new-component-experimental": [
-      "lr-transcript-minimap"
-    ],
+    "new-component-experimental": [],
     "published-stable": [
       "lr-agent-workspace",
       "lr-audio-visualizer",
@@ -40,7 +38,8 @@
       "lr-widget-renderer"
     ],
     "published-experimental": [
-      "lr-comment-thread"
+      "lr-comment-thread",
+      "lr-transcript-minimap"
     ],
     "compatibility-stable": [],
     "introduced-stable": [
