@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+### Patch Changes
+
+- 5d385ef: The history dialog of `<lr-live-chat>` always shows the whole label of its delete buttons. A long first question squeezed it.
+
 ## 0.4.0
 
 ### Minor Changes

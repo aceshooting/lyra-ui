@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1
+
+### Patch Changes
+
+- 5d385ef: A narrow table in a generated view keeps whole words and scrolls sideways. Short words such as a plan name were broken in the middle.
+
 ## 3.0.0
 
 ### Major Changes
