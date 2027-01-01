@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
 import '../../lr-lite-chart.js';
@@ -170,6 +170,10 @@ it('skips zoom loader on idle resetZoom, awaits pending polar part during DSD hy
     el.datasets = [{ label: 'S', data: [1, 2] }];
     container.append(el);
     await waitUntil(() => el.shadowRoot?.querySelector('canvas[part="plot-canvas"]') !== null, 'canvas mounted while part pending');
+    // The mark layer can only paint once the resize observer has measured the plot. `updateComplete`
+    // would wait for the part that this test holds back.
+    await nextFrame();
+    await nextFrame();
     const svg = el.shadowRoot!.querySelector('svg')!;
     svg.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 50, bubbles: true }));
     svg.dispatchEvent(new MouseEvent('click', { clientX: 50, clientY: 50, bubbles: true }));
@@ -180,8 +184,9 @@ it('skips zoom loader on idle resetZoom, awaits pending polar part during DSD hy
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     const canvas = el.shadowRoot!.querySelector('canvas')!;
     expect(canvas.width).to.be.greaterThan(0);
-    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
-    expect(pixels.some((value) => value !== 0)).to.equal(true);
+    const painted = (): boolean =>
+      canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value !== 0);
+    await waitUntil(painted, 'the loaded part paints before the chart attaches it');
   } finally {
     releaseCanvas?.();
     Object.assign(canvasLoader, savedCanvas);
