@@ -77,8 +77,9 @@ function datumValue(geom: LiteChartCanvasGeometry, model: LiteChartModel, datase
   return geom.kind === 'bar' && value === 0 && model.skipsZeroBars ? undefined : value;
 }
 
-/** The first visible series with a mark at `index`, or -1. */
-function firstDatumDataset(geom: LiteChartCanvasGeometry, model: LiteChartModel, index: number): number {
+/** Keep the active series if it still has a visible mark, otherwise pick the first one that does. */
+function datumDataset(geom: LiteChartCanvasGeometry, model: LiteChartModel, index: number, series?: number): number {
+  if (series !== undefined && !model.seriesVisibility().hidden.has(series) && datumValue(geom, model, series, index) !== undefined) return series;
   for (const datasetIndex of model.seriesVisibility().indexes) {
     if (datumValue(geom, model, datasetIndex, index) !== undefined) return datasetIndex;
   }
@@ -1455,6 +1456,27 @@ export class LiteChartCanvasFast {
     return { datasetIndex: bestDataset, index, x: hitX };
   }
 
+  #cursorX(geom: LiteChartCanvasGeometry, model: LiteChartModel, index: number, datasetIndex: number): number {
+    const scatterPt = geom.kind === 'scatter' ? model.scatterPointAt(datasetIndex, index) : undefined;
+    return geom.kind === 'scatter' && geom.xDomain && scatterPt
+      ? geom.plotX + (geom.reversed ? 1 - scatterFraction(scatterPt.x, geom.xDomain) : scatterFraction(scatterPt.x, geom.xDomain)) * geom.plotW
+      : categoryCenterX(index, geom.startIndex, geom.endIndex, geom.plotX, geom.plotW, geom.reversed, geom.bandCentered);
+  }
+
+  /** Follow the same mark that Enter would activate without announcing another navigation. */
+  refreshCrosshair(
+    geom: LiteChartCanvasGeometry, model: LiteChartModel, crosshair: HTMLElement, cursor: number, series?: number,
+  ): void {
+    const index = Math.max(geom.startIndex, Math.min(geom.endIndex, cursor));
+    const first = model.seriesVisibility().indexes[0];
+    if (geom.endIndex < geom.startIndex || first === undefined) {
+      this.hideCrosshair(crosshair);
+      return;
+    }
+    const found = geom.kind === 'scatter' ? datumDataset(geom, model, index, series) : first;
+    this.positionCrosshair(this.#cursorX(geom, model, index, found < 0 ? first : found), geom, crosshair);
+  }
+
   /** Handles keyboard crosshair navigation and activation on the Canvas 2D mark layer. */
   handleKeyDown(
     event: KeyboardEvent,
@@ -1490,15 +1512,10 @@ export class LiteChartCanvasFast {
     // A mark under the pointer is where the crosshair is, so keys continue from it.
     const current = Math.max(geom.startIndex, Math.min(geom.endIndex, state.lastHit?.index ?? state.cursorIndex));
     const series = state.lastHit?.datasetIndex ?? state.cursorDataset;
-    // The series may have been hidden or emptied since; only a mark on the plot can be reached.
-    const datasetAt = (index: number): number =>
-      series !== undefined && !model.seriesVisibility().hidden.has(series) && datumValue(geom, model, series, index) !== undefined
-        ? series
-        : firstDatumDataset(geom, model, index);
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (isRepeatedActivationKey(event)) return undefined;
-      const datasetIndex = datasetAt(current);
+      const datasetIndex = datumDataset(geom, model, current, series);
       if (datasetIndex >= 0) state.emitPoint(datasetIndex, current);
       return undefined;
     }
@@ -1517,14 +1534,11 @@ export class LiteChartCanvasFast {
     else if (event.key === 'End') next = geom.endIndex;
     else return undefined;
     event.preventDefault();
-    found ??= datasetAt(next);
+    found ??= datumDataset(geom, model, next, series);
     // A gap is announced without a value and cannot be activated.
     const datasetIndex = found < 0 ? model.seriesVisibility().indexes[0] : found;
     if (datasetIndex === undefined) return undefined;
-    const scatterPt = geom.kind === 'scatter' ? model.scatterPointAt(datasetIndex, next) : undefined;
-    const x = geom.kind === 'scatter' && geom.xDomain && scatterPt
-      ? geom.plotX + (geom.reversed ? 1 - scatterFraction(scatterPt.x, geom.xDomain) : scatterFraction(scatterPt.x, geom.xDomain)) * geom.plotW
-      : categoryCenterX(next, geom.startIndex, geom.endIndex, geom.plotX, geom.plotW, geom.reversed, geom.bandCentered);
+    const x = this.#cursorX(geom, model, next, datasetIndex);
     const lastHit: CanvasHitResult | undefined = found < 0 ? undefined : { datasetIndex, index: next, x };
     this.positionCrosshair(x, geom, crosshairEl);
     const label = model.datumLabel(datasetIndex, next);

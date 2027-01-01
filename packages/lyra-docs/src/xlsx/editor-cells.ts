@@ -590,6 +590,13 @@ export class EditorCells {
     if (!this.ownsClipboard(event) || !event.clipboardData) return;
     const { view } = this, { session } = this.host, revision = session?.snapshot().revision;
     if (!view || !session || !revision) return;
+    // Keyboard navigation can focus a heading without selecting a range. The last active
+    // sheet cell is then unrelated, and a multi-cell paste must not spill past the row number.
+    const focused = this.grid?.shadowRoot?.activeElement;
+    if (!this.range && focused && (focused.getAttribute('role') === 'columnheader' || view.positionFrom([focused])?.column === -1)) {
+      if (event.type === 'paste') event.preventDefault();
+      return;
+    }
     if (event.type === 'paste') {
       event.preventDefault();
       if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }

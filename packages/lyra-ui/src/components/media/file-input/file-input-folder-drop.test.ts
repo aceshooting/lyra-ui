@@ -403,10 +403,7 @@ it("discards a dropped-folder resolution that arrives after the host became disa
   expect(el.files).to.deep.equal([]);
 });
 
-it("discards a folder file that resolves after the host becomes disabled", async () => {
-  const el = (await fixture(
-    html`<lr-file-input multiple></lr-file-input>`
-  )) as LyraFileInput;
+async function pendingFolderFile(el: LyraFileInput) {
   const dropzone = el.shadowRoot!.querySelector(
     '[part~="dropzone"]'
   ) as HTMLElement;
@@ -443,8 +440,6 @@ it("discards a folder file that resolves after the host becomes disabled", async
   };
   const event = new DragEvent("drop", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "dataTransfer", { value: transfer });
-  let emissions = 0;
-  el.addEventListener("lr-files", () => emissions++);
   dropzone.dispatchEvent(event);
   await waitUntil(
     () => resolveFile !== undefined,
@@ -452,13 +447,56 @@ it("discards a folder file that resolves after the host becomes disabled", async
     { timeout: 2000 }
   );
 
-  el.disabled = true;
-  resolveFile!(nested);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-
   expect(event.defaultPrevented).to.be.true;
+  return async () => {
+    resolveFile!(nested);
+    // wait-reason: let the reader and its selection callback finish before checking for late events.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+}
+
+it('discards a folder file that resolves after the host becomes disabled', async () => {
+  const el = await fixture<LyraFileInput>(html`<lr-file-input multiple></lr-file-input>`);
+  let emissions = 0;
+  el.addEventListener('lr-files', () => emissions++);
+  const finish = await pendingFolderFile(el);
+  el.disabled = true;
+  await finish();
+
   expect(emissions).to.equal(0);
   expect(el.files.length).to.equal(0);
+});
+
+it('finishes a folder drop when directory still permits multiple files', async () => {
+  const el = await fixture<LyraFileInput>(html`<lr-file-input multiple directory></lr-file-input>`);
+  const finish = await pendingFolderFile(el);
+  el.multiple = false;
+  await el.updateComplete;
+  await finish();
+
+  expect(el.files.map(file => file.name)).to.deep.equal(['late.csv']);
+});
+
+it('keeps the single file picked after leaving folder mode when an older folder read finishes', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-file-input multiple name="upload"></lr-file-input></form>`);
+  const el = form.querySelector('lr-file-input')!;
+  const finish = await pendingFolderFile(el);
+  el.multiple = false;
+  await el.updateComplete;
+
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const selection = new DataTransfer();
+  selection.items.add(makeFile('picked.csv', 'text/csv'));
+  const events: string[] = [];
+  el.addEventListener('lr-files', event => events.push(event.detail.files[0]!.name));
+  input.files = selection.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(el.files[0]?.name).to.equal('picked.csv');
+  await finish();
+
+  expect((new FormData(form).get('upload') as File).name).to.equal('picked.csv');
+  expect(el.files.map(file => file.name)).to.deep.equal(['picked.csv']);
+  expect(events).to.deep.equal(['picked.csv']);
 });
 
 it("falls back to globalThis.File for a folder-rejection placeholder when its owner realm has no File constructor", async () => {

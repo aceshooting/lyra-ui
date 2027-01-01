@@ -208,7 +208,9 @@ export class DateInputTypedEntry {
     // Submission reads ElementInternals synchronously. Commit before the native change that
     // follows this key handler so the form gets the typed date.
     const input = this.hooks.getInputElement();
-    if (input && input.value !== this.hooks.getDisplayText()) {
+    // A correction can match the display restored after a rejected edit. Like blur, Enter
+    // must still commit that pending input to clear badInput before the form is checked.
+    if (input && (this.inputRelayedSinceCommit || input.value !== this.hooks.getDisplayText())) {
       const raw = input.value;
       this.commitEdit(raw);
       // Set after the commit, since `applyTypedText()` clears the token itself.

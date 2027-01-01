@@ -894,11 +894,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.onItemFocus(item);
   };
 
-  /** Remembers which item last held real focus -- see `resolveActiveFromDom()`'s focus repair --
-   *  and makes it the roving target, so focus moved by script (`revealPath()`, a host's own
-   *  `.focus()`) and the tab stop and arrow-key origin never disagree. */
-  private onItemFocus = (element: HTMLElement): void => {
+  /** Keep the roving target and focus repair in sync with scripted focus and explicit blur. */
+  private onItemFocus = (element: HTMLElement, focused = true): void => {
     const item = element as LyraTreeItem;
+    if (!focused) {
+      if (item === this.activeNode) this.lastFocusedNodeId = null;
+      return;
+    }
     if (!this.isNavigable(item)) return;
     this.lastFocusedNodeId = item.nodeId;
     this.setActiveNode(item);
@@ -1362,13 +1364,19 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.setActiveNode(node);
   }
 
-  /** A row still shown that lost its focus gave it away, so a later change must not take it back. */
+  /** Check after removal or collapse so a voluntary blur cancels focus repair. */
   private onTreeFocusOut = (event: FocusEvent): void => {
     const node = this.eventNode(event);
-    // A removal or a closing branch is only complete after this event.
     if (node) queueMicrotask(() => {
-      if (this.lastFocusedNodeId === node.nodeId && this.isConnected && node.isConnected && this.isNavigable(node) &&
-        rendersAsFocusTarget(node, undefined, false) && !this.focusIsWithin(node)) this.lastFocusedNodeId = null;
+      if (this.lastFocusedNodeId !== node.nodeId || !this.isConnected || !node.isConnected ||
+        !this.isNavigable(node) || !rendersAsFocusTarget(node, undefined, false) || this.focusIsWithin(node)) return;
+      // A same-turn move can fire focusout before the observer reports removal.
+      if (this.hasAuthoredItems && node === this.activeNode && isFocusLost(activeFocusFromHost(this), this.ownerDocument)) {
+        const records = this.childObserver.takeRecords();
+        if (records.length) this.onChildMutations(records);
+        if (this.vacated) return;
+      }
+      this.lastFocusedNodeId = null;
     });
   };
 

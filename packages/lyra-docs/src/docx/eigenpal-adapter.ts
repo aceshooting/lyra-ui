@@ -370,8 +370,16 @@ export async function openEigenpalDocument(
   // The selection stays when the engine leaves the key alone: claimed, part of a composition, or on pages held read-only.
   listen('keydown', event => {
     const key = event as KeyboardEvent, pages = (key.target as Element | null)?.closest<HTMLElement>('.docx-pages');
-    if (isNoteShortcut(key) && !key.defaultPrevented && !composing && !key.isComposing && key.keyCode !== 229 &&
-        !operation.readOnly && pages && pages.contentEditable !== 'false') insertions.keepSelected();
+    if (key.defaultPrevented || composing || key.isComposing || key.keyCode === 229 ||
+        operation.readOnly || !pages || pages.contentEditable === 'false') return;
+    if (isNoteShortcut(key)) insertions.keepSelected();
+    // A rich paste can still be waiting outside the engine's own input queue.
+    if (key.target !== pages || !(key.ctrlKey || key.metaKey) || key.altKey) return;
+    const letter = key.key.toLowerCase();
+    if ((letter === 'z' || letter === 'y' && !key.shiftKey) && insertions.queueHistory(letter === 'y' || key.shiftKey)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
   }, true);
   listen('beforeinput', event => {
     if (destroyed) return;

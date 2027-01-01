@@ -1,5 +1,6 @@
 /** The life of a turn: one per question from the moment it is sent, how it is cancelled, retried and finished. */
 import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import type { LiveErrorCode, LiveWireEvent } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
@@ -89,6 +90,30 @@ describe('lr-live-chat turns', () => {
     expect(transport.requests.length).to.equal(1);
   });
 
+  it('keeps a stopped question editable when the chat is immediately reattached', async () => {
+    const waiting = gate();
+    const transport = fakeTransport({
+      config: serverConfig(MODELS), turns: [answer],
+      before: request => request.prompt === 'Follow up' ? waiting.opened : undefined,
+    });
+    const element = await mount(transport);
+    await sendAndWait(element, 'Q');
+    await submit(element, 'Follow up');
+    await waitUntil(() => transport.requests.length === 2, 'the second request is in flight');
+    const parent = element.parentNode!;
+    element.stop();
+    element.remove();
+    parent.appendChild(element);
+    waiting.open();
+    await elementUpdated(element);
+    await settle();
+    expect(transcript(element)).to.deep.equal(['Q', 'Answer']);
+    expect(composerOf(element).value).to.equal('Follow up');
+    await sendAndWait(element, 'Edited follow up');
+    expect(transport.requests.map(request => request.prompt)).to.deep.equal(['Q', 'Follow up', 'Edited follow up']);
+    expect(transport.requests[2]?.history).to.deep.equal(transport.requests[1]?.history);
+  });
+
   it('finishes the turn on done while the answer is still being stored', async () => {
     const stored = gate();
     const transport = fakeTransport({ config: serverConfig(MODELS), turns: [] });
@@ -176,6 +201,29 @@ describe('lr-live-chat turns', () => {
     expect(composerOf(element).value).to.equal('');
   });
 
+  it('Try again dismisses a cleared question and focuses the composer for a new one', async () => {
+    const transport = fakeTransport({ config: serverConfig(MODELS), turns: [[{ type: 'error', code: 'network' }], answer] });
+    const element = await mount(transport);
+    await submit(element, 'Original question');
+    await waitFor(element, '[data-action="retry"]');
+    expect(composerOf(element).value).to.equal('Original question');
+    composerOf(element).value = '';
+    shadow(element, '[data-action="retry"]')?.click();
+    await settle();
+    expect(transport.requests.map(request => request.prompt)).to.deep.equal(['Original question']);
+    expect(transcript(element)).to.deep.equal([]);
+    expect(shadow(element, '[part~="error"]') === null).to.equal(true);
+    expect(element.shadowRoot?.activeElement === composerOf(element)).to.equal(true);
+    await sendKeys({ type: 'New question' });
+    element.retry();
+    await settle();
+    expect(transport.requests.length).to.equal(1);
+    const turn = oneEvent(element, 'lr-live-turn');
+    await sendKeys({ press: 'Enter' });
+    await turn;
+    expect(transport.requests.map(request => request.prompt)).to.deep.equal(['Original question', 'New question']);
+  });
+
   it('an example question leaves a half-typed one alone, also when it fails and is sent again', async () => {
     const transport = fakeTransport({ config: serverConfig(MODELS), turns: [[{ type: 'error', code: 'provider-unavailable' }], answer] });
     const element = await mount(transport, ['Weather in Paris?']);
@@ -184,10 +232,11 @@ describe('lr-live-chat turns', () => {
     await clickExample(element);
     await waitFor(element, '[data-action="retry"]');
     expect(composerOf(element).value).to.equal('Half a ques');
+    composerOf(element).value = 'Edited draft';
     const turn = oneEvent(element, 'lr-live-turn');
     shadow(element, '[data-action="retry"]')?.click();
     await turn;
     expect(transport.requests.map(request => request.prompt)).to.deep.equal(['Weather in Paris?', 'Weather in Paris?']);
-    expect(composerOf(element).value).to.equal('Half a ques');
+    expect(composerOf(element).value).to.equal('Edited draft');
   });
 });

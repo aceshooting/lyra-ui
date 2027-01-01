@@ -13,7 +13,7 @@ function model(...lines: string[]) {
   let elements: { id: string; kind: string; text: string; children: never[] }[] = [];
   let anchor: Position = { paragraphId: 'p0', offset: lines[0]!.length }, head = anchor, revision = 0, next = lines.length;
   let scope: Scope = { kind: 'body' }, cells: object | null = null;
-  const state = { quiet: true, alive: true, readable: true, silent: 0, pasted: [] as (string | null)[], cellSelections: [] as object[],
+  const state = { undos: 0, quiet: true, alive: true, readable: true, silent: 0, pasted: [] as (string | null)[], cellSelections: [] as object[],
     prepare: async () => {}, before: (_html: string | null) => true as boolean };
   const changed = () => { revision++; insertions.documentChanged(); };
   const replace = (value: string) => {
@@ -37,6 +37,7 @@ function model(...lines: string[]) {
       return { root: { id: 'body', kind: 'body', children: elements } };
     } },
     flushPendingInput() {},
+    undo() { state.undos++; },
     activeScope: () => scope,
     setActiveScope(value: Scope) { scope = value; return true; },
     state: () => ({ selection: { anchor, head }, cellSelection: cells }),
@@ -307,6 +308,29 @@ test('a refused piece goes in as text, and one that a listener overtakes is trie
   m.insertions.add('x', Promise.resolve(null));
   await m.settled();
   assert.equal(m.insertions.takeLost(), true);
+});
+
+test('a refused paste never spends undo, and newer typing keeps its own history keys', async () => {
+  const m = model('Earlier');
+  assert.equal(m.insertions.queueHistory(false), false);
+  m.state.before = () => false;
+  m.insertions.add('text', Promise.resolve(null));
+  assert.equal(m.insertions.queueHistory(true), false);
+  assert.equal(m.insertions.queueHistory(false), true);
+  await m.settled();
+  assert.deepEqual([m.text(), m.state.undos], ['Earlier', 0]);
+
+  m.insertions.add('', Promise.reject(new Error('unavailable')));
+  assert.equal(m.insertions.queueHistory(false), true);
+  await m.settled();
+  assert.deepEqual([m.text(), m.state.undos, m.insertions.takeLost()], ['Earlier', 0, true]);
+
+  m.state.before = () => true;
+  m.insertions.add('paste', Promise.resolve(null));
+  m.replace('typed');
+  assert.equal(m.insertions.queueHistory(false), false);
+  await m.settled();
+  assert.deepEqual([m.text(), m.state.undos], ['Earlierpastetyped', 0]);
 });
 
 test('a lost document takes nothing more', async () => {

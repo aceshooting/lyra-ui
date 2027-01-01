@@ -410,6 +410,64 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
     }
   });
 
+  await check('undo and redo after a rich paste follow the order of the edits, even while the paste waits', async () => {
+    const id = 'contracts-paste-undo';
+    const html = await fragmentHtml(page, 'contracts-paste-undo-source');
+    const results = [];
+    for (const keys of ['z', 'zy', 'zz']) {
+      await createEditor(page, id);
+      await type(id, 'Earlier');
+      await page.waitForFunction(id => document.getElementById(id).snapshot()?.commands.undo.enabled, id);
+      results.push(await host(id).evaluate(async (element, { html, keys }) => {
+        const pages = element.querySelector('.docx-pages');
+        const text = () => element.readFragment().value.blocks.map(block => block.text).join('');
+        window.__pasteFragment(element, html);
+        for (const key of keys) {
+          pages.dispatchEvent(new KeyboardEvent('keydown', {
+            key, code: 'Key' + key.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true, composed: true,
+          }));
+        }
+        const saved = await element.save();
+        if (!saved.ok) return saved.code;
+        const redone = (await element.execute('redo')).ok ? text() : null;
+        await element.open(saved.value.bytes);
+        return [keys, text(), redone];
+      }, { html, keys }));
+      await remove(id);
+    }
+    assert.deepEqual(results, [
+      ['z', 'Earlier', 'EarlierRichSample'],
+      ['zy', 'EarlierRichSample', null],
+      ['zz', '', 'Earlier'],
+    ]);
+  });
+
+  await check('a pending paste leaves composing keys alone and a read-only document accepts no paste', async () => {
+    const id = 'contracts-paste-composition';
+    const html = await fragmentHtml(page, 'contracts-paste-composition-source');
+    await createEditor(page, id);
+    await type(id, 'Earlier');
+    const result = await host(id).evaluate(async (element, html) => {
+      const pages = element.querySelector('.docx-pages'), init = { bubbles: true, cancelable: true, composed: true };
+      pages.dispatchEvent(new CompositionEvent('compositionstart', init));
+      window.__pasteFragment(element, html);
+      pages.dispatchEvent(new KeyboardEvent('keydown', { ...init, key: 'z', code: 'KeyZ', ctrlKey: true, isComposing: true }));
+      pages.dispatchEvent(new CompositionEvent('compositionend', init));
+      await Promise.resolve();
+      const saved = await element.save();
+      if (!saved.ok) return saved.code;
+      element.readonly = true;
+      if (!(await element.open(saved.value.bytes)).ok || !element.snapshot()?.readOnly) return 'not read-only';
+      window.__pasteFragment(element, html);
+      const exported = await element.exportBytes();
+      if (!exported.ok) return exported.code;
+      await element.open(exported.value);
+      return element.readFragment().value.blocks.map(block => block.text).join('');
+    }, html);
+    assert.equal(result, 'EarlierRichSample');
+    await remove(id);
+  });
+
   await check('every accepted paste and drop reaches the saved document, whatever follows it at once', async () => {
     const html = await fragmentHtml(page, 'contracts-order-source');
     for (const [name, expected] of [

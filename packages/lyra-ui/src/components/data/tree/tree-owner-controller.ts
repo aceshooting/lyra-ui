@@ -39,8 +39,8 @@ export interface TreeItemOwnerContext {
   readonly rowHost?: TreeRowHost;
   /** Reports a change to the owner. Toggling a slot leaves its authored children in place. */
   readonly syncOwner?: (closedBy?: HTMLElement, slotOnly?: boolean) => void;
-  /** Reports local item focus when shadow retargeting prevents the tree from receiving focusin. */
-  readonly focusOwner?: (item: HTMLElement) => void;
+  /** Reports local item focus, or an explicit blur before a possible move. */
+  readonly focusOwner?: (item: HTMLElement, focused?: boolean) => void;
 }
 
 /** The windowed tree as the stand-in for its unmounted rows. @internal */

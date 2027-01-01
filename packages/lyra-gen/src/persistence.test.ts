@@ -105,6 +105,36 @@ test('durable reopen, draft isolation, publication pin/follow, and revision conf
   } finally { host.cleanup(); }
 });
 
+test('pending operations keep the publication selected when they started', async () => {
+  const host = fixture();
+  try {
+    const store = host.session(owner);
+    const { metadata: { id } } = await store.create(owner, definition('January'));
+    await store.publish(owner, id, 1);
+    await store.update(owner, id, 2, { ...definition('February'), dataSources: [{ id: 'sales', source: 'forecast' }] });
+    await store.publish(owner, id, 3);
+
+    const selection = { mode: 'pin' as const, revision: 2 };
+    const pending = Promise.all([
+      store.resolve(owner, id, selection),
+      store.export(owner, id, selection),
+      store.fork(owner, id, selection),
+      store.data(owner, id, 'sales', async reference => reference.source, selection),
+    ]);
+    selection.revision = 4;
+    const [opened, exported, fork, source] = await pending;
+    const saved = await host.session(owner).read(owner, fork.metadata.id);
+    assert.deepEqual([opened.selectedRevision, exported.title, saved.definition.title, source], [2, 'January', 'January', 'sales']);
+    assert.equal((await store.resolve(owner, id, selection)).definition.title, 'February');
+
+    await store.update(owner, id, 4, definition('Unpublished draft'));
+    selection.revision = 5;
+    await assert.rejects(store.resolve(owner, id, selection), { code: 'unpublished' });
+    assert.equal((await store.resolve(owner, id, { mode: 'follow' })).selectedRevision, 4);
+    assert.equal((await store.read(owner, id)).definition.title, 'Unpublished draft');
+  } finally { host.cleanup(); }
+});
+
 test('sessions enforce tenants, roles, revocation, source authorization and fork independence', async () => {
   const host = fixture();
   try {

@@ -176,9 +176,17 @@ export class LiteChartCanvasController {
     this.#checkPaint(this.#canvasFast.paint(canvas, geom, this.model, this.host, this.paintOptions(), reuse));
   }
 
-  /** Draws the marks as SVG once painting has failed. */
+  /** Keep a visible cursor on the repainted plot. Fall back to SVG if painting failed. */
   #checkPaint(painted: boolean): void {
-    if (painted || this.#unavailable) return;
+    if (painted) {
+      const hair = this.hooks.crosshairEl();
+      if (hair && !hair.hidden && this.#geometry) {
+        this.#canvasFast?.refreshCrosshair(this.#geometry, this.model, hair,
+          this.#lastHit?.index ?? this.#cursorIndex, this.#lastHit?.datasetIndex ?? this.#cursorDataset);
+      }
+      return;
+    }
+    if (this.#unavailable) return;
     this.#unavailable = true;
     // A request during the update that painted would run a second update right after it.
     queueMicrotask(() => { if (this.host.isConnected) this.hooks.requestStreamUpdate(); });

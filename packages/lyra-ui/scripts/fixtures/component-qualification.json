@@ -72759,7 +72759,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 598,
+              "line": 601,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72957,7 +72957,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 598,
+              "line": 601,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

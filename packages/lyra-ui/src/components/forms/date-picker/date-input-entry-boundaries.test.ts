@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { settleEnterSubmission } from '../../../../test/contracts/enter-submit.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-date-input.js';
 import type { LyraDateInput } from '../../lr-date-input.js';
@@ -40,4 +41,25 @@ describe('lr-date-input entry boundaries', () => {
     await el.updateComplete;
     expect(el.shadowRoot?.activeElement === el.input).to.equal(true);
   });
+});
+
+it('submits the corrected date on Enter when it matches the last valid display', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-date-input name="day" date-format="DD/MM/YYYY" value="2028-02-29"></lr-date-input>
+  </form>`);
+  const el = form.querySelector<LyraDateInput>('lr-date-input')!;
+  const submits: FormDataEntryValue[] = [];
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    submits.push(...new FormData(form).getAll('day'));
+  });
+  await type(el, '30/02/2028');
+  await settleEnterSubmission();
+  expect(el.validity.badInput).to.equal(true);
+  expect(submits).to.deep.equal([]);
+  await type(el, '29/02/2028');
+  await settleEnterSubmission();
+  expect(el.validity.badInput, 'a valid correction must clear the old error').to.equal(false);
+  expect(submits, 'the corrected date should submit on the first Enter').to.deep.equal(['2028-02-29']);
+  expect(el.validity.valid).to.equal(true);
 });

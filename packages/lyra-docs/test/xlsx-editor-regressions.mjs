@@ -117,6 +117,46 @@ async function runSuite(page, check) {
     assert.equal(result.frozen, 1000);
   });
 
+  for (const action of ['paste', 'cut']) {
+    await check(`${action} on a row number never edits the previous cell`, async () => {
+      await mount(page);
+      await select(page, 'A2');
+      await page.keyboard.press('Home');
+      await page.keyboard.press('ArrowDown');
+      const heading = page.locator('#sheet [role="row"][aria-rowindex="4"] [role="gridcell"][aria-colindex="1"]');
+      await focusedCell(page, heading, 'row number 3');
+      await clipboard(page, action, 'New\tData');
+      assert.equal(await value(page, 'A2'), 'Pears');
+      assert.equal(await value(page, 'A3'), 'Plums');
+      assert.equal(await editor(page).evaluate(element => element.can('undo').enabled), false);
+    });
+  }
+
+  await check('paste on a column heading leaves the last active cell alone', async () => {
+    await mount(page);
+    await select(page, 'A1');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowRight');
+    await focusedCell(page, page.locator('#sheet [role="columnheader"][aria-colindex="3"]'), 'column B heading');
+    await clipboard(page, 'paste', 'Changed');
+    assert.equal(await value(page, 'A1'), 'Item');
+    assert.equal(await editor(page).evaluate(element => element.can('undo').enabled), false);
+  });
+
+  await check('paste after selecting a whole row edits that row in one undo step', async () => {
+    await mount(page);
+    await select(page, 'A2');
+    await page.locator('#sheet [role="row"][aria-rowindex="4"] [role="gridcell"][aria-colindex="1"]').click();
+    await until(page, () => cell(page, 'B3').getAttribute('aria-selected'), 'row 3 selected', 'true');
+    await clipboard(page, 'paste', 'New\t42');
+    assert.equal(await value(page, 'A2'), 'Pears');
+    assert.equal(await value(page, 'A3'), 'New');
+    assert.equal(await value(page, 'B3'), 42);
+    await page.keyboard.press('ControlOrMeta+Z');
+    assert.equal(await value(page, 'A3'), 'Plums');
+    assert.equal(await value(page, 'B3'), 1.005);
+  });
+
   await check('copy/paste preserves escaped text, formatted numbers, negative numbers and quotes', async () => {
     await mount(page);
     await select(page, 'D5');

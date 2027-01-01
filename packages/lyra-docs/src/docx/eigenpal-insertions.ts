@@ -18,7 +18,11 @@ interface Place {
   /** The selected paragraphs, and the selected cells, in the order of the document; empty within one paragraph. */
   readonly content: readonly Element[];
 }
-interface Insertion { place: Place | null }
+interface Insertion {
+  place: Place | null;
+  readonly revision: number;
+  undos: number;
+}
 
 interface InsertionHost {
   /** The surface that takes content, or null once the document is lost. */
@@ -34,6 +38,8 @@ interface InsertionHost {
 export interface DocxInsertions {
   /** Insert content at the selection that the document has now, after the content that was accepted before it. */
   add(plain: string, html: Promise<string | null>): void;
+  /** Queue history keys that belong to the latest pending insertion. */
+  queueHistory(redo: boolean): boolean;
   /** Put the caret after the selected text of the body, so that what is inserted next does not replace it. */
   keepSelected(): void;
   /** The document changed: move the places that still wait. */
@@ -181,6 +187,18 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
         }
         const stopped = read(surface);
         if (!landed && (surface.session.packageRevision() !== revision || !samePlace(stopped, place))) continue;
+        // Never undo the previous edit for refused content. An intervening change also
+        // protects earlier history from any further undo keys that arrived with this one.
+        if (landed && item.undos && surface.session.packageRevision() === revision + 1 && host.quiet()) {
+          const steps = revision === item.revision ? item.undos : 1;
+          for (let step = 0; step < steps; step++) {
+            const before = surface.session.packageRevision();
+            surface.undo();
+            if (host.surface() !== surface || !host.quiet() || surface.session.packageRevision() !== before + 1) break;
+          }
+          if (steps === 1 && elsewhere && host.surface() === surface && host.quiet()) select(surface, here);
+          return;
+        }
         if (landed) shift(surface, item, place, caretAtStart(surface, stopped));
         if (elsewhere) select(surface, landed ? after(surface, here, place, stopped) : here);
       } finally {
@@ -218,7 +236,7 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
       const surface = host.surface();
       if (!surface) return;
       surface.flushPendingInput();
-      const item: Insertion = { place: read(surface) };
+      const item: Insertion = { place: read(surface), revision: surface.session.packageRevision(), undos: 0 };
       waiting.push(item);
       const previous = last;
       const run = async (): Promise<void> => {
@@ -231,6 +249,15 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
       };
       const own: Promise<void> = run().finally(() => { if (last === own) last = null; });
       last = own;
+    },
+    queueHistory(redo: boolean) {
+      const item = waiting.at(-1), surface = host.surface();
+      if (!item || !surface || (redo && item.undos === 0)) return false;
+      // Typing after the paste has its own undo, even while the paste waits.
+      surface.flushPendingInput();
+      if (host.surface() !== surface || waiting.at(-1) !== item || surface.session.packageRevision() !== item.revision) return false;
+      item.undos += redo ? -1 : 1;
+      return true;
     },
     keepSelected() {
       const surface = host.surface();

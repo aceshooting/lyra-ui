@@ -306,6 +306,11 @@ function submit(input: unknown): () => JsonValue {
   }
 }
 
+/** A revision picker can change while the store is reading. Follow still uses the stored publication. */
+function capturePolicy(policy: DashboardUpdatePolicy): DashboardUpdatePolicy {
+  return policy.mode === 'pin' ? { mode: 'pin', revision: policy.revision } : { mode: 'follow' };
+}
+
 /** Portable orchestration. Server-side adapter authorization remains the security boundary. */
 export class DashboardStore {
   readonly #options: DashboardStoreOptions;
@@ -441,8 +446,9 @@ export class DashboardStore {
     return this.#save(context, next, id, expectedRevision, 'publish', current.metadata);
   }
   async resolve(context: DashboardContext, id: string, policy: DashboardUpdatePolicy = { mode: 'follow' }): Promise<DashboardResolved> {
+    const selected = capturePolicy(policy);
     const record = await this.#read(context, id, 'read');
-    const revision = policy.mode === 'pin' ? policy.revision : record.metadata.publishedRevision;
+    const revision = selected.mode === 'pin' ? selected.revision : record.metadata.publishedRevision;
     const publication = record.publications.find(item => item.revision === revision);
     if (!publication) throw new DashboardError('unpublished', 'The requested publication is unavailable.');
     return { metadata: record.metadata, definition: this.#definition(publication.definition, context), selectedRevision: publication.revision };
@@ -482,16 +488,18 @@ export class DashboardStore {
     return this.#save(context, next, id, expectedRevision, 'publish', current.metadata);
   }
   async fork(context: DashboardContext, id: string, policy: DashboardUpdatePolicy = { mode: 'follow' }): Promise<DashboardDocument> {
+    const selected = capturePolicy(policy);
     await this.#read(context, id, 'fork');
-    const original = await this.resolve(context, id, policy);
+    const original = await this.resolve(context, id, selected);
     const surfaceId = identifier(this.#options.createId());
     await this.#check(context, 'fork', id, original.metadata);
     return this.create(context, { ...original.definition, view: { ...original.definition.view, surfaceId, revision: 0 } });
   }
   /** Export requires read and export permissions; no host metadata or instance state is included. */
   async export(context: DashboardContext, id: string, policy: DashboardUpdatePolicy = { mode: 'follow' }): Promise<DashboardDefinition> {
+    const selected = capturePolicy(policy);
     await this.#read(context, id, 'export');
-    const resolved = await this.resolve(context, id, policy);
+    const resolved = await this.resolve(context, id, selected);
     await this.#check(context, 'export', id, resolved.metadata);
     return resolved.definition;
   }

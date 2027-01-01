@@ -517,7 +517,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   /**
    * Re-read the configuration after a failure or sign-in, or to list missing models, then send the
-   * question that did not go through, as the reader edited it in the composer.
+   * question that did not go through, as the reader edited it in the composer. If the reader
+   * cleared the restored question, forget it, dismiss the error and focus the composer without sending.
    */
   retry(): void {
     const attempt = ++this.retryGeneration;
@@ -526,8 +527,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       if (attempt !== this.retryGeneration || !this.isConnected) return;
       const pending = this.pending;
       if (this.phase !== 'idle' || this.provider?.modelsError || !pending) return;
-      const edited = pending.restored ? this.composer?.value.trim() : undefined;
-      if (edited && edited !== pending.prompt.trim()) await this.runTurn(edited, 'composer');
+      const composer = pending.restored ? this.composer : null;
+      const edited = composer?.value.trim();
+      if (composer && !edited) {
+        this.pending = undefined;
+        this.error = undefined;
+        composer.focus();
+      } else if (edited && edited !== pending.prompt.trim()) await this.runTurn(edited, 'composer');
       else await this.runTurn(pending.prompt, pending.source, pending.choiceId);
     })();
   }
@@ -641,9 +647,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.configController?.abort();
     this.turnController?.abort();
     this.releaseTurn();
-    if (this.turns.some(turn => turn.status === 'running')) {
-      this.turns = this.turns.filter(turn => turn.status !== 'running');
-    }
+    const running = this.turns.at(-1);
+    if (running?.status === 'running') this.dropTurn(running.id, running.prompt);
     if (this.phase === 'loading') this.phase = 'idle';
     this.endToolRuns();
     if (this.catalogLoad) {
@@ -1188,8 +1193,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.provisional = false;
   }
 
-  private dropTurn(id: number): void {
+  /** Restore a stopped or failed question only when there is no newer draft. */
+  private dropTurn(id: number, prompt?: string): boolean {
     this.turns = this.turns.filter(turn => turn.id !== id);
+    const composer = this.composer;
+    if (!prompt || !composer || composer.value) return false;
+    composer.value = prompt;
+    return true;
   }
 
   /** Apply one in-turn event; returns the node count when it delivered a dashboard. */
@@ -1246,10 +1256,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   /** Drop the failed exchange, put the prompt back unless a draft is there, and remember it for `retry()`. */
   private failTurn(id: number, question: Omit<PendingPrompt, 'restored'>, code: string, failed?: 'reply'): void {
-    this.dropTurn(id);
-    const composer = this.composer;
-    const restored = composer !== null && !composer.value;
-    if (restored) composer.value = question.prompt;
+    const restored = this.dropTurn(id, question.prompt);
     this.pending = { ...question, restored };
     if (code === 'unauthorized') this.unauthorized();
     else this.showError(code, failed);

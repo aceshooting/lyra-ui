@@ -26,6 +26,7 @@ import type {
   LyraAccordionIconPlacement,
 } from './accordion-types.js';
 import {
+  accordionItemOwnerContext,
   applyAccordionItemOwnerState,
   bindAccordionItemOwner,
   releaseAccordionItemOwner,
@@ -163,6 +164,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   private readonly panels = new Set<LyraAccordionItem>();
   #rovingItem?: LyraAccordionItem;
   #lastFocusedItem?: LyraAccordionItem;
+  #detachedHeading?: LyraAccordionItem;
   /** Set once the user moves focus out of the group while the last focused item was available. */
   #focusLeftGroup = false;
   readonly #availabilityObserver = new OwnedMutationObserver(this, (records) =>
@@ -242,6 +244,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.panels.clear();
     this.#rovingItem = undefined;
     this.#lastFocusedItem = undefined;
+    this.#detachedHeading = undefined;
     super.disconnectedCallback();
   }
 
@@ -327,16 +330,18 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     const previousOrder = [...this.panels];
     this.panels.clear();
     for (const panel of next) this.panels.add(panel);
-    // The focused item left the group and took focus with it: hand focus to its nearest surviving
-    // neighbour instead of leaving it on the document body.
+    // Moving the focused heading drops focus even when it comes back to the same group.
+    // Keep that heading if it survives, otherwise prefer its nearest enabled neighbour.
     const lastFocused = this.#lastFocusedItem;
     const stranded =
       lastFocused !== undefined &&
-      !this.panels.has(lastFocused) &&
+      (lastFocused === this.#detachedHeading || !this.panels.has(lastFocused)) &&
       !this.#focusLeftGroup &&
       this.#focusLost();
+    this.#detachedHeading = undefined;
     for (const panel of previousOrder) {
-      if (this.panels.has(panel)) continue;
+      // A new group may have already assigned this heading its tab index.
+      if (this.panels.has(panel) || accordionItemOwnerContext(panel)?.owner !== this) continue;
       releaseAccordionItemOwner(panel, this);
       // A released item is no longer part of this group's roving model.
       panel.isTabbable = true;
@@ -346,7 +351,11 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.#syncPresentation();
     if (!collapsing || !this.#panelsInitialized) this.#reconcileExpandedPanels(!this.#panelsInitialized);
     this.#panelsInitialized = true;
-    const successor = stranded ? this.#survivingNeighbour(previousOrder, lastFocused) : undefined;
+    const successor = stranded
+      ? this.panels.has(lastFocused) && this.#isNavigableItem(lastFocused)
+        ? lastFocused
+        : this.#survivingNeighbour(previousOrder, lastFocused)
+      : undefined;
     const active = this.#syncRovingTabIndex(successor);
     this.#armAvailabilityObserver();
     if (stranded && active && this.#focusLost()) active.focus();
@@ -376,6 +385,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
         requestTransition: this.#handleOwnedItemTransition,
         transitionSettled: this.#handleOwnedItemTransitionSettled,
         stateChanged: this.#handleOwnedItemStateChange,
+        itemDisconnected: this.#itemDisconnected,
+        itemWillBlur: this.#itemWillBlur,
       });
     }
   }
@@ -598,6 +609,14 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     });
   };
 
+  #itemDisconnected = (item: LyraAccordionItem): void => {
+    if (item === this.#lastFocusedItem) this.#detachedHeading = item;
+  };
+
+  #itemWillBlur = (item: LyraAccordionItem): void => {
+    if (item === this.#lastFocusedItem) this.#focusLeftGroup = true;
+  };
+
   private handleFocusIn = (event: FocusEvent): void => {
     const item = this.#itemFor(event);
     if (!item || (event.composedPath()[0] !== item && !this.#itemTriggerOwnsEvent(item, event))) return;
@@ -629,7 +648,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     // dispatch this while the item is still attached), so wait for the removal to settle: a removed
     // item hands focus to its neighbour instead of counting as the user leaving.
     queueMicrotask(() => {
-      if (item === this.#lastFocusedItem && item.isConnected) this.#focusLeftGroup = true;
+      if (item === this.#lastFocusedItem && item !== this.#detachedHeading && item.isConnected && this.#focusLost()) {
+        this.#focusLeftGroup = true;
+      }
     });
   };
 

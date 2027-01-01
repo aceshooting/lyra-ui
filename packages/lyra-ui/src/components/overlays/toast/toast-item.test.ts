@@ -650,6 +650,18 @@ it('uses the current sink urgency when `variant` changes after creation', async 
   expect(announcementTexts('assertive').slice(assertiveBefore.length)).to.deep.equal(['progress']);
 });
 
+it('adds only the new message to the assertive sink when urgency and text change together', async () => {
+  const item = await fixture<LyraToastItem>(html`<lr-toast-item duration="0">Saving</lr-toast-item>`);
+  await waitUntil(() => announcementTexts('polite').includes('Saving'));
+  const before = announcementTexts('assertive').length;
+
+  item.variant = 'danger';
+  item.textContent = 'Save failed';
+  await waitUntil(() => announcementTexts('assertive').includes('Save failed'));
+
+  expect(announcementTexts('assertive').slice(before)).to.deep.equal(['Save failed']);
+});
+
 it('announces a meaningful message update when a visible toast changes within the same urgency', async () => {
   const assertiveBefore = announcementTexts('assertive');
   const el = (await fixture(

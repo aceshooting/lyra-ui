@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { forcedColorsMatchMedia } from '../../../../test/chart-forced-colors-media.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
@@ -150,6 +152,59 @@ describe('lr-lite-chart canvas marks', () => {
       bubbles: true, clientX: box.left + (x / width) * box.width, clientY: box.top + (y / height) * box.height,
     }));
     expect(press('Enter')).to.equal('1:0');
+  });
+
+  for (const change of ['resize', 'fewer categories', 'new scatter coordinates']) {
+    it(`keeps the crosshair over the mark Enter activates after ${change}`, async () => {
+      const scatter = change === 'new scatter coordinates';
+      const series = (x: number) => [{ label: 'One', data: [], points: [{ x: 0, y: 1 }, { x, y: 2 }, { x: 10, y: 3 }] }];
+      const el = await mount({
+        type: scatter ? 'scatter' : 'line', renderer: 'canvas',
+        labels: scatter ? [] : ['A', 'B', 'C'],
+        datasets: scatter ? series(2) : [{ label: 'One', data: [1, 2, 3] }],
+      }, 'inline-size: 480px');
+      const svg = svgOf(el);
+      const hair = el.shadowRoot!.querySelector<HTMLElement>('[part="canvas-crosshair"]')!;
+      const position = () => hair.getBoundingClientRect().left - svg.getBoundingClientRect().left;
+      const activated: number[] = [];
+      el.addEventListener('lr-datum-activate', event => activated.push(event.detail.index));
+      await focusByKeyboard(svg);
+      await sendKeys({ press: 'Home' });
+      await sendKeys({ press: 'ArrowRight' });
+      expect(hair.hidden).to.equal(false);
+      const original = position();
+      if (change === 'resize') {
+        el.style.inlineSize = '320px';
+        await waitUntil(() => svg.viewBox.baseVal.width === 320);
+      } else if (scatter) {
+        el.datasets = series(8);
+      } else {
+        el.labels = ['A', 'B'];
+        el.datasets = [{ label: 'One', data: [1, 2] }];
+      }
+      await el.updateComplete;
+      await sendKeys({ press: 'Enter' });
+      expect(activated).to.deep.equal([1]);
+      const updated = position();
+      await sendKeys({ press: 'Home' });
+      await sendKeys({ press: 'ArrowRight' });
+      expect(Math.abs(position() - original)).to.be.greaterThan(30);
+      expect(updated).to.be.closeTo(position(), 1);
+    });
+  }
+
+  it('clears the canvas crosshair when the data is emptied', async () => {
+    const el = await mount({
+      type: 'line', renderer: 'canvas', labels: ['A', 'B'], datasets: [{ label: 'One', data: [1, 2] }],
+    });
+    const hair = () => el.shadowRoot!.querySelector<HTMLElement>('[part="canvas-crosshair"]');
+    await focusByKeyboard(svgOf(el));
+    await sendKeys({ press: 'End' });
+    expect(hair()?.hidden).to.equal(false);
+    el.labels = [];
+    el.datasets = [];
+    await el.updateComplete;
+    expect(hair()?.hidden ?? true).to.equal(true);
   });
 
   it('shares the active category with the charts of its sync group', async () => {

@@ -414,6 +414,10 @@ buttons), `provisional` (the "being revised" hint over a provisional dashboard),
 headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
 false` (or a browser-mode store failure) as a "not saved" notice.
 
+If the reader clears a restored question, Try again or `retry()` forgets that question,
+dismisses the error and focuses the composer without sending anything. When an example fails
+while a separate draft is in the composer, Try again resends the example and keeps the draft.
+
 The pickers preselect a provider's `defaultModel` and `defaultEffort` and show the model tags they
 know (`recommended`, `fast`, `vision`), localized; other tags are hidden. In browser mode the key
 field is stored with Enter or the "Save key" button. Tests and host scripts may rely on these

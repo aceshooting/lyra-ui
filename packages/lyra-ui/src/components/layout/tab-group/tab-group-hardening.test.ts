@@ -42,6 +42,53 @@ async function openMenu(el: LyraTabGroup): Promise<void> {
 }
 
 describe('lr-tab-group selection repair', () => {
+  for (const activation of ['auto', 'manual']) {
+    it(`keeps keyboard focus on a tab moved to the start in ${activation} mode`, async () => {
+      const el = await fixture<LyraTabGroup>(html`<lr-tab-group activation=${activation}>
+        <lr-tab panel="a">A</lr-tab><lr-tab panel="b">B</lr-tab><lr-tab panel="c">C</lr-tab>
+        <lr-tab-panel name="a">Panel A</lr-tab-panel><lr-tab-panel name="b">Panel B</lr-tab-panel><lr-tab-panel name="c">Panel C</lr-tab-panel>
+      </lr-tab-group>`);
+      await el.updateComplete;
+      await focusByKeyboard(tabButton(el, 'a'));
+      await sendKeys({ press: 'End' });
+      expect(focusedPart(el)).to.equal('tab:c');
+      const events: string[] = [];
+      el.addEventListener('lr-tab-show', event => events.push(event.detail.name));
+      el.prepend(el.querySelector('lr-tab[panel="c"]')!);
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="tab"]') === tabButton(el, 'c'));
+      await el.updateComplete;
+      await twoFrames();
+      expect(el.active).to.equal(activation === 'manual' ? 'a' : 'c');
+      expect(events).to.deep.equal([]);
+      expect(focusedPart(el)).to.equal('tab:c');
+      await sendKeys({ press: 'ArrowRight' });
+      expect(focusedPart(el)).to.equal('tab:a');
+    });
+  }
+
+  it('leaves focus with an outside control when a link tab moves', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-tab-group activation="manual">
+        <lr-tab panel="a">A</lr-tab><lr-tab panel="b" href="#b">B</lr-tab>
+        <lr-tab-panel name="a">Panel A</lr-tab-panel><lr-tab-panel name="b">Panel B</lr-tab-panel>
+      </lr-tab-group>
+      <button>Outside</button>
+    </div>`);
+    const el = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+    const outside = wrapper.querySelector('button')!;
+    await el.updateComplete;
+    await focusByKeyboard(tabButton(el, 'a'));
+    await sendKeys({ press: 'End' });
+    expect(focusedPart(el)).to.equal('tab:b');
+    await focusByKeyboard(outside);
+    el.prepend(el.querySelector('lr-tab[panel="b"]')!);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="tab"]') === tabButton(el, 'b'));
+    await el.updateComplete;
+    await twoFrames();
+    expect(document.activeElement === outside).to.equal(true);
+    expect(el.active).to.equal('a');
+  });
+
   it('selects a new tab when every tab is replaced in one update', async () => {
     const el = await fixture<LyraTabGroup>(html`<lr-tab-group>
       <lr-tab panel="a">A</lr-tab><lr-tab panel="b">B</lr-tab>

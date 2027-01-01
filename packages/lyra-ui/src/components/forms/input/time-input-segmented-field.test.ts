@@ -1,6 +1,8 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { sendKeys } from '@web/test-runner-commands';
+import { roundedCenterOf } from '../../../../test/geometry.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-time-input.js';
 import type { LyraTimeInput } from './time-input.class.js';
@@ -46,6 +48,40 @@ expectLocaleFallback('de-DE', ['fieldRequired', 'timeInputHour', 'timeInputLabel
 expectLocaleFallback('ja-JP', ['fieldRequired', 'timeInputEmptySegment', 'timeInputHour', 'timeInputInvalid', 'timeInputLabel', 'timeInputMinute', 'timeInputOpen', 'timeInputPopup']);
 
 describe('lr-time-input segmented field', () => {
+  it('starts a new hour after clicking into minutes and back', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" value="09:30"></lr-time-input>`);
+    const hour = segment(el, 'hour');
+    await focusByKeyboard(hour);
+    await sendKeys({ press: '1' });
+    expect(el.value).to.equal('01:30');
+    try {
+      for (const target of [segment(el, 'minute'), hour]) {
+        await hoverUntilMatched(target, 'pointer reaches the next segment');
+        await sendMouse({ type: 'click', position: roundedCenterOf(target) });
+        await waitUntil(() => el.shadowRoot!.activeElement === target, 'click focuses the segment');
+      }
+      await sendKeys({ press: '7' });
+      expect(el.value, 'the earlier hour digit belongs to the previous edit').to.equal('07:30');
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('restores the displayed hour after an unfinished 12-hour prefix on every blur', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="12" value="09:30"></lr-time-input>`);
+    const hour = segment(el, 'hour');
+    for (let visit = 0; visit < 2; visit++) {
+      await focusByKeyboard(hour);
+      await sendKeys({ press: '0' });
+      await el.updateComplete;
+      expect(hour.textContent).to.equal('0');
+      el.blur();
+      await el.updateComplete;
+      expect(el.value).to.equal('09:30');
+      expect(hour.textContent, 'the field must display the submitted hour').to.equal('9');
+    }
+  });
+
   it('keeps the keyboard focus fill when a focused segment is hovered', async () => {
     const el = await fixture<LyraTimeInput>(html`
       <lr-time-input

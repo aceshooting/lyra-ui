@@ -670,6 +670,10 @@ export class LyraFileInput extends FormAssociated<
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    // A folder already being read must not replace a later single-file selection.
+    if (!this.effectiveMultiple && (changed.get('multiple') || changed.get('directory'))) {
+      this.dropSession.reset();
+    }
     if (changed.has('multiple') || changed.has('directory') || changed.has('files')) {
       if (!this.effectiveMultiple && this._files.length > 1) {
         // Programmatic option and `files` writes stay silent while keeping held selection and form

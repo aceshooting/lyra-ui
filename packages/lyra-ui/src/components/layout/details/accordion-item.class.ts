@@ -228,6 +228,7 @@ export class LyraAccordionItem extends LyraElement {
   @property({ attribute: false }) isTabbable = true;
 
   override disconnectedCallback(): void {
+    accordionItemOwnerContext(this)?.itemDisconnected(this);
     this.disclosureMotion.cancelIfDetached();
     this.settledClosed = !this._expanded;
     super.disconnectedCallback();
@@ -356,7 +357,9 @@ export class LyraAccordionItem extends LyraElement {
 
   /** Remove focus from the internal trigger. */
   override blur(): void {
-    this.button?.blur();
+    const button = this.button;
+    if (button && this.shadowRoot?.activeElement === button) accordionItemOwnerContext(this)?.itemWillBlur(this);
+    button?.blur();
   }
 
   /** Activate the internal trigger. */

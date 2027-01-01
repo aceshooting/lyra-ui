@@ -1019,13 +1019,18 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       this.typedDigits.reset();
       return;
     }
+    // A pointer move to another segment ends digit entry just like a horizontal arrow.
+    // Repaint even when the field was already touched and no other state changes.
+    if (this.typedDigits.pending) {
+      this.typedDigits.reset();
+      this.requestUpdate();
+    }
     const related = event.relatedTarget;
     if (containsElement(this.renderRoot.querySelector('[part="input"]'), related)) return;
     // Disabling a focused segment (its tabindex drops to -1) makes the
     // browser force a blur here that is not a real user interaction; don't mark the field touched
     // for it.
     if (!isLiveDisabled(this)) this.touched = true;
-    this.typedDigits.reset();
     relayNativeEvent(this, event);
   };
 

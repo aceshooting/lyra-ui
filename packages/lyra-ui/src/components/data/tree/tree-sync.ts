@@ -233,7 +233,8 @@ export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
   const current = host.window
     ? host.window.getNavigable(host.activeId)
     : visible.find((node) => node.nodeId === host.activeId);
-  const displaced = current ? null : host.activeId;
+  // An authored row taken out and reinserted can survive without its DOM focus.
+  const displaced = !current || (host.hasAuthoredItems && host.vacated) ? host.activeId : null;
   const closed = current ? undefined : closedOver(host, visible);
   host.setActive(current ?? closed ?? nodeBeside(visible, host.vacated) ?? visible[0]);
   host.vacated = undefined;
@@ -243,7 +244,6 @@ export function resolveTreeActiveFromDom(host: TreeSyncHost): void {
       if (node !== host.activeNode && node.tabIndex === 0) node.tabIndex = -1;
     }
   }
-  if (current) return;
   if (!exclusionMutation && !closed) return;
   if (displaced == null || displaced !== host.lastFocusedNodeId) return;
   const ownerDocument = host.element.ownerDocument;

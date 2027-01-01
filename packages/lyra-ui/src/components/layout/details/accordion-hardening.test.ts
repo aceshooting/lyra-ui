@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
@@ -31,6 +32,47 @@ describe('lr-accordion focus and membership', () => {
     items[1]!.remove();
     await waitUntil(() => deepActiveElementIn(document) === buttonFor(items[2]!), 'focus lands on the next item');
     expect(buttonFor(items[2]!).tabIndex).to.equal(0);
+  });
+
+  it('keeps focus on a heading reordered in the same accordion and follows the new order', async () => {
+    const { accordion, items } = await threeItems();
+    await focusByKeyboard(buttonFor(items[1]!));
+    accordion.append(items[1]!);
+    await aTimeout(0);
+    expect(document.activeElement?.id).to.equal('two');
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => document.activeElement?.id === 'one', 'Down wraps after the move');
+  });
+
+  it('respects an explicit blur before a heading moves', async () => {
+    const { accordion, items } = await threeItems();
+    await focusByKeyboard(buttonFor(items[1]!));
+    items[1]!.blur();
+    accordion.append(items[1]!);
+    await aTimeout(0);
+    expect(document.activeElement === document.body).to.equal(true);
+  });
+
+  it('hands focus to the next heading when the focused item moves to another accordion', async () => {
+    const { items } = await threeItems();
+    const destination = await fixture<LyraAccordion>(html`<lr-accordion></lr-accordion>`);
+    await focusByKeyboard(buttonFor(items[1]!));
+    destination.append(items[1]!);
+    await aTimeout(0);
+    expect(document.activeElement?.id).to.equal('three');
+  });
+
+  it('leaves one tab stop in an accordion that receives items while reordering its own', async () => {
+    const { items } = await threeItems();
+    const destination = await fixture<LyraAccordion>(html`<lr-accordion>
+      <lr-accordion-item label="A">A</lr-accordion-item>
+      <lr-accordion-item label="B">B</lr-accordion-item>
+    </lr-accordion>`);
+    destination.prepend(destination.lastElementChild!);
+    destination.append(items[1]!);
+    await aTimeout(0);
+    const stops = [...destination.querySelectorAll<LyraAccordionItem>('lr-accordion-item')].map(item => buttonFor(item).tabIndex);
+    expect(stops).to.deep.equal([-1, 0, -1]);
   });
 
   it('skips an item whose aria-disabled is true in any letter case', async () => {

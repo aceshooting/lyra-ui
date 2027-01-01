@@ -24,6 +24,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import {
   applyComposedFocusRepair,
+  captureActiveFocusRepair,
   captureComposedFocusRepair,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
@@ -426,6 +427,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private nextOpaqueId = 0;
   private readonly idsBySlot = new Map<string, { tab: string; panel: string }>();
   private rehomeTabFocus = false;
+  /** Moving a keyed tab button in the strip can drop focus even when the button survives. */
+  private movedTabFocus: ComposedFocusRepairSnapshot | null = null;
   /** Whether the first complete read of the children took over from the server's links. */
   @state() private started = false;
   /** The descriptor whose served link holds the focus until its real tab takes it over. */
@@ -618,6 +621,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const focusedSlot =
       focused?.getAttribute('part') === 'tab' ? focused.getAttribute('data-slot') : null;
     const focusedTab = this.tabs.find((tab) => tab.slotName === focusedSlot);
+    if (focused && focusedTab && changed.has('tabs') && this.projection.isNavigable(focusedTab)) {
+      this.movedTabFocus = captureActiveFocusRepair(focused);
+    }
     if (
       focusedTab &&
       this.projection.isNavigable(focusedTab) &&
@@ -725,6 +731,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     }
     this.overflowController.onUpdated(changed);
     this.followTabKeys();
+    const moved = this.movedTabFocus;
+    this.movedTabFocus = null;
+    if (moved && !shadowFocusTarget(this)) applyComposedFocusRepair(moved);
     const panelFocus = this.panelFocusRepair;
     this.panelFocusRepair = null;
     if (panelFocus && (!panelFocus.owner.isConnected || panelFocus.owner.hasAttribute('hidden'))) {

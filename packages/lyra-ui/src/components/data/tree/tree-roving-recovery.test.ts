@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-tree.js';
 import type { LyraTree, LyraTreeNodeData } from '../../lr-tree.js';
@@ -22,6 +24,69 @@ async function treeFocusedOnChild(): Promise<LyraTree> {
 }
 
 describe('lr-tree roving recovery', () => {
+  it('keeps focus and keyboard navigation on an authored row moved to the start', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Outline">
+      <lr-tree-item label="A"></lr-tree-item><lr-tree-item label="B"></lr-tree-item><lr-tree-item label="C"></lr-tree-item>
+    </lr-tree>`);
+    await tree.updateComplete;
+    const [first, , moved] = roots(tree);
+    await focusByKeyboard(first!);
+    await sendKeys({ press: 'End' });
+    expect(document.activeElement === moved).to.equal(true);
+    tree.prepend(moved!);
+    await waitUntil(() => moved!.getAttribute('aria-posinset') === '1');
+    await tree.updateComplete;
+    await twoFrames();
+    expect(tabStops(tree)).to.deep.equal([moved!.nodeId]);
+    expect(document.activeElement === moved).to.equal(true);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(document.activeElement === first).to.equal(true);
+  });
+
+  it('keeps focus on a nested row when the branch moves, without undoing a later focus change', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-tree label="Outline">
+        <lr-tree-item label="A"></lr-tree-item>
+        <lr-tree-item label="B" expanded><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>
+      </lr-tree>
+      <button>Outside</button>
+    </div>`);
+    const tree = wrapper.querySelector<LyraTree>('lr-tree')!;
+    const outside = wrapper.querySelector('button')!;
+    await tree.updateComplete;
+    const branch = roots(tree)[1]!;
+    const child = branch.childItems()[0]!;
+    await focusByKeyboard(child);
+    tree.prepend(branch);
+    await waitUntil(() => branch.getAttribute('aria-posinset') === '1');
+    await tree.updateComplete;
+    await twoFrames();
+    expect(document.activeElement === child).to.equal(true);
+    await focusByKeyboard(outside);
+    tree.append(branch);
+    await waitUntil(() => branch.getAttribute('aria-posinset') === '2');
+    await tree.updateComplete;
+    await twoFrames();
+    expect(document.activeElement === outside).to.equal(true);
+    expect(tabStops(tree)).to.deep.equal([child.nodeId]);
+  });
+
+  it('respects an explicit blur just before moving the focused row', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Outline">
+      <lr-tree-item label="A"></lr-tree-item><lr-tree-item label="B"></lr-tree-item>
+    </lr-tree>`);
+    await tree.updateComplete;
+    const moved = roots(tree)[1]!;
+    await focusByKeyboard(moved);
+    moved.blur();
+    tree.prepend(moved);
+    await waitUntil(() => moved.getAttribute('aria-posinset') === '1');
+    await tree.updateComplete;
+    await twoFrames();
+    expect(document.activeElement === moved).to.equal(false);
+    expect(tabStops(tree)).to.deep.equal([moved.nodeId]);
+  });
+
   it('moves the tab stop to a branch closed by a direct expanded write', async () => {
     const tree = await treeFocusedOnChild();
     roots(tree)[0]!.expanded = false;

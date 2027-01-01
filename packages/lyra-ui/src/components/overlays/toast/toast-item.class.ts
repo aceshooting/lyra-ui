@@ -1,5 +1,5 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { attributeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, closestOf } from '../../../internal/safe-dom-read.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { html, svg, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
@@ -325,6 +325,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // A variant change can schedule this render before the message observer sees a text
+    // change in the same turn. Read the current message before announcing at the new urgency.
+    if (changed.has('variant') && this.hasAttribute('data-visible')) this.recomputeMessageText();
     const effectiveSize = this.effectiveSize;
     if (this.getAttribute('data-effective-size') !== effectiveSize)
       this.setAttribute('data-effective-size', effectiveSize);
@@ -824,7 +827,12 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
       !composedContains(this, previous) &&
       previous.isConnected
     ) {
-      this.focusReturnTarget = previous;
+      // A neighbouring toast can hand off focus just before it removes itself. Carry the
+      // original page control through the stack so the last dismissal can still return to it.
+      const source = closestOf(previous, tag('toast-item'));
+      this.focusReturnTarget = source instanceof LyraToastItem && source.parentNode === this.parentNode
+        ? source.focusReturnTarget
+        : previous;
     }
     this.pendingFocusRepair = captureActiveFocusRepair(this);
     this.focused = true;

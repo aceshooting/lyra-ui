@@ -1227,6 +1227,12 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     else this.focus();
   }
 
+  /** @internal Distinguish an explicit native blur from focus lost while moving a row. */
+  override blur(): void {
+    if (activeFocusFromHost(this) === this) this.ownerContext.focusOwner?.(this, false);
+    super.blur();
+  }
+
   /** Activates the same row-selection path as a pointer click, with disabled gating. */
   override click(): void {
     if (this.isDisabled) return;

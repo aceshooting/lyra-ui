@@ -95,6 +95,27 @@ describe('lr-toast-item focus return', () => {
     expect(deepActive() === lastClose, 'focus lands on the next toast that can take it').to.equal(true);
   });
 
+  it('returns to the original control after dismissing consecutive toasts by keyboard', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div><button>Origin</button><lr-toast></lr-toast></div>
+    `);
+    const region = wrapper.querySelector<LyraToast>('lr-toast')!;
+    const origin = wrapper.querySelector('button')!;
+    const first = await region.create('Saved', { duration: 0 });
+    const second = await region.create('Sent', { duration: 0 });
+    await waitUntil(() => [first, second].every((item) => item.hasAttribute('data-visible')), 'toasts visible');
+
+    await focusByKeyboard(origin);
+    await sendKeys({ press: 'Tab' });
+    for (const item of [first, second]) {
+      expect(deepActive() === item.shadowRoot!.querySelector('[part="close-button"]')).to.equal(true);
+      const hidden = oneEvent(item, 'lr-after-hide');
+      await sendKeys({ press: 'Enter' });
+      await hidden;
+    }
+    expect(document.activeElement === origin, 'focus returns after the last dismissal').to.equal(true);
+  });
+
   it('returns focus to the control focus arrived from when the only toast is dismissed', async () => {
     const wrapper = await fixture<HTMLElement>(html`
       <div>

@@ -30,6 +30,8 @@ export interface AccordionItemOwnerContext<
     /** Whether a listener has asked for the opposite state since the request started. */
     superseded?: () => boolean
   ) => boolean;
+  readonly itemDisconnected: (item: TItem) => void;
+  readonly itemWillBlur: (item: TItem) => void;
   readonly transitionSettled: (item: TItem, expanded: boolean) => void;
   /** `upgraded` is true when the item element has just upgraded after the owner bound it. */
   readonly stateChanged: (item: TItem, upgraded?: boolean) => void;
