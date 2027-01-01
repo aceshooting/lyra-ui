@@ -1,6 +1,6 @@
 import { elementUpdated, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { nextFrame, twoFrames } from '../../../../test/frames.js';
+import { holdFrames, nextFrame, twoFrames } from '../../../../test/frames.js';
 import type { LyraLogEntry, LyraLogViewer } from './log-viewer.class.js';
 import '../../lr-log-viewer.js';
 
@@ -129,7 +129,20 @@ describe('<lr-log-viewer> scroll resilience', () => {
 
     const entryNumber = (): number => numberOf(firstShown(el));
     for (const [key, minTop] of [['Home', 200], ['PageUp', 600]] as const) {
-      const viewport = await startSmoothMidFlight(el, minTop, `before ${key}`);
+      const viewport = await pauseAtTop(el);
+      // Limit the jump speed so an outstanding compositor frame cannot dwarf PageUp.
+      viewport.scrollTop = viewport.scrollHeight - viewport.clientHeight - 14_000;
+      await settled(el);
+      const start = viewport.scrollTop;
+      // The compositor can take several frames to start. Keep the idle fallback from
+      // finishing the jump during setup, then restore normal frames before the key.
+      const release = holdFrames();
+      try {
+        el.shadowRoot!.querySelector<HTMLElement>('[part="jump-to-latest"]')!.click();
+        await waitUntil(() => viewport.scrollTop > start + minTop && tailDistance(el) > 5_000, `smooth jump before ${key}`);
+      } finally {
+        release();
+      }
       // A busy page handles the key later, when the jump has come further.
       let entryAtKey = -1;
       viewport.addEventListener('keydown', () => {

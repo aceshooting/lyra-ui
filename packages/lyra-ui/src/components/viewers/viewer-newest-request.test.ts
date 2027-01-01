@@ -86,7 +86,14 @@ function cells(create: () => Promise<{ el: LyraCsvViewer | LyraDatasetViewer | L
   return {
     async mount() {
       const { el, more } = await create();
-      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[data-row-index]'), 'rows');
+      // Until the list measures its rows, estimated offsets leave gaps that change
+      // which rows appear on screen even when the scroll position stays put.
+      await waitUntil(() => {
+        const rows = el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelectorAll('[data-row-index]');
+        const first = rows?.[0]?.getBoundingClientRect();
+        const second = rows?.[1]?.getBoundingClientRect();
+        return first && second && first.height > 0 && Math.abs(first.bottom - second.top) < 1;
+      }, 'measured table rows');
       return { el, place: () => shownRow(el, '[data-row-index]'), arrive: async () => { more(); await el.updateComplete; } };
     },
     anchors: { jump: at(280), other: at(200), late: at(350) },
