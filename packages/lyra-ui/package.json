@@ -3010,7 +3010,7 @@
     "@web/test-runner-commands": "^1.1.1",
     "@web/test-runner-junit-reporter": "^1.0.2",
     "@web/test-runner-playwright": "^1.0.2",
-    "chart.js": "^4.6.4",
+    "chart.js": "^4.6.5",
     "chartjs-plugin-annotation": "^3.1.0",
     "chartjs-plugin-datalabels": "^2.2.0",
     "chartjs-plugin-zoom": "^3.1.0",
