@@ -1329,7 +1329,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     return assigned.length !== this.items.length || assigned.some((item, index) => item !== this.items[index]);
   }
 
+  private onListClick = (): void => this.submenuHover.cancelOpen();
+
   private onListKeyDown = (e: KeyboardEvent): void => {
+    this.submenuHover.cancelOpen();
     // Everything below is scoped to this menu's own level: a keydown from inside a nested submenu
     // is that submenu's to handle, and driving both menus from one keypress would move two roving
     // highlights (or close two menus) at once.
@@ -1565,6 +1568,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         id=${this.listId}
         role=${this.drilldown.covered ? nothing : 'menu'}
         aria-label=${this.drilldown.covered ? nothing : this.effectiveLabel}
+        @click=${this.onListClick}
         @keydown=${this.onListKeyDown}
         @focusin=${this.onListFocusIn}
         @pointerover=${bindPointerOver ? this.onPopupPointerOver : nothing}

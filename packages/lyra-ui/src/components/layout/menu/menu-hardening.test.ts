@@ -63,6 +63,45 @@ describe('lr-menu submenu hover-intent close', () => {
     await aTimeout(700);
     expect(b.submenuOpen).to.equal(false);
   });
+
+  const withSubmenu = async (): Promise<[LyraDropdown, LyraDropdownItem]> => {
+    const el = await fixture<LyraDropdown>(html`
+      <lr-dropdown>
+        <button slot="trigger">Actions</button>
+        <lr-dropdown-item>Rename</lr-dropdown-item>
+        <lr-dropdown-item id="share">Share
+          <lr-dropdown-item slot="submenu" value="email">Email</lr-dropdown-item>
+        </lr-dropdown-item>
+      </lr-dropdown>
+    `);
+    const row = el.querySelector<LyraDropdownItem>('#share')!;
+    el.querySelector<HTMLButtonElement>('button')!.click();
+    await waitUntil(() => el.open && row.hasSubmenu && el.contains(document.activeElement));
+    return [el, row];
+  };
+
+  it('keeps a submenu closed that Escape closed right after a click opened it', async () => {
+    const [el, row] = await withSubmenu();
+    hover(row);
+    row.click();
+    await waitUntil(() => row.submenuOpen, 'the click opens the submenu');
+    key(document.activeElement as HTMLElement, 'Escape');
+    expect(row.submenuOpen).to.equal(false);
+    // wait-reason: negative assertion, the hover that began before the click must not open it again
+    await aTimeout(300);
+    expect(row.submenuOpen).to.equal(false);
+    key(document.activeElement as HTMLElement, 'Escape');
+    await waitUntil(() => !el.open, 'the next Escape closes the menu');
+  });
+
+  it('opens nothing for a resting pointer once the keyboard moves through the menu', async () => {
+    const [el, row] = await withSubmenu();
+    hover(row);
+    key(el.querySelector<LyraDropdownItem>('lr-dropdown-item')!, 'Home');
+    // wait-reason: negative assertion, longer than the hover delay
+    await aTimeout(300);
+    expect(row.submenuOpen).to.equal(false);
+  });
 });
 
 describe('lr-menu stay-open nested selection', () => {

@@ -66,6 +66,12 @@ export class SubmenuHover {
     if (opened) this.scheduleClose(opened);
   }
 
+  /** A click or a key press decides what is open. A hover still waiting to open would undo it: it
+   *  brings a submenu back that Escape closed a moment earlier. */
+  cancelOpen(): void {
+    this.openTimer.cancel();
+  }
+
   /** Every submenu but the one of `keep` closes now. A pending close for one of the others is stale;
    *  leaving it armed would make the next row's close request look already scheduled. */
   closedExcept(keep?: LyraMenuItem): void {
