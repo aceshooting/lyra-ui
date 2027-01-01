@@ -452,5 +452,22 @@
       {"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"},
       {"role":"assistant","content":"Ready.","phase":"final_answer"}
     ]
+  },
+  {
+    "name": "Late reasoning between unphased messages precedes their joined text",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"First."},
+      {"type":"response.output_item.done","output_index":1,"item":{"type":"reasoning","id":"rs_a","summary":[]}},
+      {"type":"response.output_item.done","output_index":2,"item":{"type":"reasoning","id":"rs_b","summary":[]}},
+      {"type":"response.output_text.delta","output_index":3,"delta":"Second."},
+      {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"First."}]},{"type":"reasoning","id":"rs_a","summary":[],"encrypted_content":"opaque"},{"type":"reasoning","id":"rs_b","summary":[],"encrypted_content":"opaque"},{"type":"message","content":[{"type":"output_text","text":"Second."}]}]}}
+    ],
+    "stop": "end",
+    "text": "First.Second.",
+    "replay": [
+      {"type":"reasoning","id":"rs_a","summary":[],"encrypted_content":"opaque"},
+      {"type":"reasoning","id":"rs_b","summary":[],"encrypted_content":"opaque"},
+      {"role":"assistant","content":"First.Second."}
+    ]
   }
 ]

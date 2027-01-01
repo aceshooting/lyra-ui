@@ -319,6 +319,7 @@ fn input_items(messages: &[Message], provider: &str) -> Vec<Json> {
         let role = if assistant { "assistant" } else { "user" };
         let mut pending_phase = None;
         let mut content = String::new();
+        let mut late = Vec::new();
         let flush = |input: &mut Vec<Json>, text: &mut String, phase: Option<&str>| {
             if !text.is_empty() {
                 let mut item = json!({"role":role,"content":text.as_str()});
@@ -347,6 +348,9 @@ fn input_items(messages: &[Message], provider: &str) -> Vec<Json> {
                             pending_phase = Some(value);
                         }
                     } else if let Some(item) = encrypted(block) {
+                        if !block["output_index"].is_null() {
+                            late.push(item["id"].clone());
+                        }
                         // Late reasoning carries a position among replayable items only.
                         // Keep unflushed text available for a phase arriving after it.
                         if let Some(at) = block["output_index"]
@@ -392,9 +396,17 @@ fn input_items(messages: &[Message], provider: &str) -> Vec<Json> {
             }
         }
         flush(&mut input, &mut content, pending_phase);
-        // An interrupted reasoning item has no following assistant message or call to replay.
-        while input.last().is_some_and(|item| item["type"] == "reasoning") {
-            input.pop();
+        // An interrupted reasoning item has no following assistant message or call to replay. Late
+        // reasoning always had one: its text was joined with the text before it, so it goes before both.
+        let mut kept = Vec::new();
+        while let Some(item) = input.pop_if(|item| item["type"] == "reasoning") {
+            if late.contains(&item["id"]) {
+                kept.insert(0, item);
+            }
+        }
+        if input.len() > start && input.last().is_some_and(|item| item["role"] == "assistant") {
+            let at = input.len() - 1;
+            input.splice(at..at, kept);
         }
     }
     input

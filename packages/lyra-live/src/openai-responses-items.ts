@@ -35,6 +35,7 @@ export function toOpenAiResponsesInput(system: string, messages: readonly LiveMe
     const start = input.length;
     let text = '';
     let phase: ReturnType<typeof messagePhase>;
+    const late = new Set<JsonObject>();
     const flush = () => {
       if (text) input.push({ role, content: text, ...(phase ? { phase } : {}) });
       text = '';
@@ -61,6 +62,7 @@ export function toOpenAiResponsesInput(system: string, messages: readonly LiveMe
             // A late envelope carries its position among replayable items. Insert it
             // before pending text without consuming a phase that may still follow.
             const at = block['output_index'];
+            if (at !== undefined) late.add(item);
             if (typeof at === 'number' && Number.isSafeInteger(at) && at >= 0 && at <= input.length - start) {
               input.splice(start + at, 0, item);
             } else {
@@ -81,8 +83,14 @@ export function toOpenAiResponsesInput(system: string, messages: readonly LiveMe
       }
     }
     flush();
-    // An interrupted turn may have no assistant message or call following its reasoning.
-    while (input.at(-1)?.['type'] === 'reasoning') input.pop();
+    // An interrupted turn may have no assistant message or call following its reasoning. A late
+    // envelope always had one: its text was joined with the text before it, so it goes before both.
+    const kept: JsonObject[] = [];
+    while (input.at(-1)?.['type'] === 'reasoning') {
+      const item = input.pop()!;
+      if (late.has(item)) kept.unshift(item);
+    }
+    if (input.length > start && input.at(-1)?.['role'] === 'assistant') input.splice(-1, 0, ...kept);
   }
   return input;
 }
