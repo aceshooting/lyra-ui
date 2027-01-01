@@ -35,19 +35,19 @@ const REGION_VARIANTS = [
 describe('intl-number-fast exact Intl.NumberFormat parity', () => {
   it('matches Intl.NumberFormat identically for every listed Latin-digit language and 0..999', () => {
     const allLocales = [...FAST_LATIN_DIGIT_LANGUAGES, ...REGION_VARIANTS];
+    const integers = Array.from({ length: 1000 }, (_, n) => n);
+    const digits = integers.map(String);
     for (const locale of allLocales) {
       const safeLocale = resolveIntlLocale(locale);
       const plain = new Intl.NumberFormat(safeLocale);
       const max6 = new Intl.NumberFormat(safeLocale, { maximumFractionDigits: 6 });
       const max20 = new Intl.NumberFormat(safeLocale, { maximumFractionDigits: 20 });
       const message = new Intl.NumberFormat(safeLocale, { maximumFractionDigits: 20, useGrouping: false });
-      for (let n = 0; n < 1000; n += 1) {
-        const fast = formatFastPlainInteger(locale, n);
-        expect(fast, `${locale} (${n}) must take fast path`).to.equal(String(n));
-        expect(fast, `${locale} plain (${n})`).to.equal(plain.format(n));
-        expect(fast, `${locale} max6 (${n})`).to.equal(max6.format(n));
-        expect(fast, `${locale} max20 (${n})`).to.equal(max20.format(n));
-        expect(fast, `${locale} message (${n})`).to.equal(message.format(n));
+      // One assertion per locale and format keeps the exhaustive comparison fast.
+      const fast = integers.map(n => formatFastPlainInteger(locale, n));
+      expect(fast, `${locale} must take fast path`).to.deep.equal(digits);
+      for (const [name, formatter] of Object.entries({ plain, max6, max20, message })) {
+        expect(fast, `${locale} ${name}`).to.deep.equal(integers.map(n => formatter.format(n)));
       }
     }
     expect(formatFastPlainInteger(undefined, 42)).to.equal(new Intl.NumberFormat('en').format(42));
