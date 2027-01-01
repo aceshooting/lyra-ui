@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+
+### Patch Changes
+
+- c52fbff: OpenAI Responses: encrypted reasoning that arrives only with the end of a response, between two messages without a phase, is sent back on the next turn instead of being left out. The Rust server does the same.
+
 ## 0.4.2
 
 ### Patch Changes

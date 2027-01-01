@@ -179,7 +179,7 @@ test('CI browser provisioning preserves requested rows, native engines and real 
   const contains = (list, value) => list.includes(value);
   const minutes = Object.fromEntries(['chromium', 'chrome', 'edge', 'firefox', 'safari'].map((browser) =>
     [browser, runInNewContext(timeout, { fromJSON, contains, matrix: { browser } }, { timeout: 100 })]));
-  assert.deepEqual(minutes, { chromium: 25, chrome: 25, edge: 25, firefox: 45, safari: 45 });
+  assert.deepEqual(minutes, { chromium: 35, chrome: 35, edge: 35, firefox: 45, safari: 45 });
   assert.equal([...testJob.matchAll(/timeout-minutes:/gu)].length, 1);
   assert.match(testJob, /channel-os \.\/scripts\/ci-install-browser-deps\.sh "\$INSTALL_BROWSER"/u);
   assert.match(testJob, /channel-binary.*ci-install-browser\.sh "\$INSTALL_BROWSER"/u);

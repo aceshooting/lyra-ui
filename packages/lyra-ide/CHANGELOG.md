@@ -1,5 +1,9 @@
 # @aceshooting/lyra-ide
 
+## 39.0.3
+
+No changes in this release.
+
 ## 39.0.2
 
 No changes in this release.

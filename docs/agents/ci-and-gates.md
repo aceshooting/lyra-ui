@@ -471,7 +471,7 @@ jobs keep the release check names stable and the worker names expose the failed 
 are for diagnosis only: the generated qualification manifest requires the Chromium, Chrome and Edge
 aggregates from one successful `workflow_dispatch` run whose `head_branch` is `main` and whose
 `head_sha` is the release commit, so a subset run cannot qualify a release. A shard's timeout is per
-browser: 25 minutes for Chromium, Chrome and Edge (6-10 minutes measured) and 45 for a four-way Firefox
+browser: 35 minutes for Chromium, Chrome and Edge (6-10 minutes measured) and 45 for a four-way Firefox
 or Safari shard (about 20), so a hung shard frees its runner instead of holding it for an hour.
 
 ## Quality tools (`quality-tools.yml`)

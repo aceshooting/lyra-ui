@@ -2993,7 +2993,7 @@ copy of the Program in return for a fee.
                      END OF TERMS AND CONDITIONS
 ```
 
-## katex 0.19.6
+## katex 0.19.8
 
 License: MIT
 
