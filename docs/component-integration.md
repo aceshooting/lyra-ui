@@ -303,7 +303,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-sequence-strip"></a>`lr-sequence-strip` | data | `import '@aceshooting/lyra-ui/components/lr-sequence-strip.js';` | none | none | none | 61.9 KiB |
 | <a id="lr-sheet"></a>`lr-sheet` | overlays | `import '@aceshooting/lyra-ui/components/lr-sheet.js';` | none | none | none | 72.6 KiB |
 | <a id="lr-signature-pad"></a>`lr-signature-pad` | forms | `import '@aceshooting/lyra-ui/components/lr-signature-pad.js';` | none | none | none | 66.9 KiB |
-| <a id="lr-skeleton"></a>`lr-skeleton` | overlays | `import '@aceshooting/lyra-ui/components/lr-skeleton.js';` | none | none | none | 41.2 KiB |
+| <a id="lr-skeleton"></a>`lr-skeleton` | overlays | `import '@aceshooting/lyra-ui/components/lr-skeleton.js';` | none | none | none | 41.3 KiB |
 | <a id="lr-slider"></a>`lr-slider` | forms | `import '@aceshooting/lyra-ui/components/lr-slider.js';` | none | none | none | 70.8 KiB |
 | <a id="lr-source-card"></a>`lr-source-card` | retrieval | `import '@aceshooting/lyra-ui/components/lr-source-card.js';` | none | none | none | 38.6 KiB |
 | <a id="lr-source-list"></a>`lr-source-list` | retrieval | `import '@aceshooting/lyra-ui/components/lr-source-list.js';` | none | none | none | 39.7 KiB |

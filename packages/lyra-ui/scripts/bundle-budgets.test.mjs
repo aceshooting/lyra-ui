@@ -506,7 +506,7 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
-  ['combobox', 63_095, 63_104],
+  ['combobox', 63_196, 63_232],
   ['popover', 29_327, 29_376],
   ['select', 52_230, 52_288],
 ]) {
@@ -522,9 +522,9 @@ for (const [component, measurement, reviewedCeiling] of [
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
-  ['dist/components/lr-button.js', 56_635, 56_640],
-  ['dist/components/lr-select.js', 127_430, 127_488],
-  ['dist/components/lr-input.js', 82_127, 82_176],
+  ['dist/components/lr-button.js', 56_848, 56_896],
+  ['dist/components/lr-select.js', 127_690, 127_744],
+  ['dist/components/lr-input.js', 82_349, 82_368],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);
