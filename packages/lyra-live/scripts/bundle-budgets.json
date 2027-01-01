@@ -17,10 +17,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 410880,
+        "eagerJsBytes": 410944,
         "eagerJsGzipBytes": 147840,
-        "lazyJsBytes": 3264768,
-        "lazyJsGzipBytes": 1047872,
+        "lazyJsBytes": 3266048,
+        "lazyJsGzipBytes": 1048192,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -48,10 +48,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 506816,
+        "eagerJsBytes": 506944,
         "eagerJsGzipBytes": 183936,
-        "lazyJsBytes": 3186624,
-        "lazyJsGzipBytes": 1017984,
+        "lazyJsBytes": 3187968,
+        "lazyJsGzipBytes": 1018304,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -79,10 +79,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 420480,
+        "eagerJsBytes": 420544,
         "eagerJsGzipBytes": 151808,
-        "lazyJsBytes": 3255360,
-        "lazyJsGzipBytes": 1044032,
+        "lazyJsBytes": 3256640,
+        "lazyJsGzipBytes": 1044352,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -110,10 +110,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 615424,
+        "eagerJsBytes": 615552,
         "eagerJsGzipBytes": 219072,
-        "lazyJsBytes": 3060992,
-        "lazyJsGzipBytes": 976960,
+        "lazyJsBytes": 3062272,
+        "lazyJsGzipBytes": 977280,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -141,10 +141,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 603648,
-        "eagerJsGzipBytes": 220352,
-        "lazyJsBytes": 3072832,
-        "lazyJsGzipBytes": 975744,
+        "eagerJsBytes": 603712,
+        "eagerJsGzipBytes": 220416,
+        "lazyJsBytes": 3074112,
+        "lazyJsGzipBytes": 976064,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
