@@ -27,6 +27,10 @@ export class KnowledgeGraphOptionalChildren implements ReactiveController {
   pathFailed = false;
   detailsFailed = false;
 
+  get pending(): Promise<void> | undefined {
+    return this.#pending;
+  }
+
   constructor(
     private readonly host: KnowledgeGraphOptionalHost,
     private readonly hooks: KnowledgeGraphOptionalHooks,

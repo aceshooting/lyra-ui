@@ -47,6 +47,7 @@ import type { SwatchPickerItem } from '../../forms/swatch-picker/swatch-picker.c
 import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
 import type { LyraLocaleChangeDetail } from '../../forms/locale-picker/locale-picker.class.js';
 import { styles } from './style-panel.styles.js';
+import { StylePanelLauncherController, type LauncherPopoverKind } from './style-panel-launcher-controller.js';
 import {
   setOwnerDocumentStyle,
   isForeignStyleDocument,
@@ -512,6 +513,19 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   /** Select axes whose full `<lr-option>` list has been hydrated on first interaction. */
   @state() private hydratedSelects: ReadonlySet<LyraStylePanelAxis> = new Set();
   private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
+  private readonly launcherPopovers = new StylePanelLauncherController(this, {
+    ownChildren: STYLE_PANEL_CHILDREN,
+    axes: () => parseAxes(this.axes),
+    isBuilt: (kind: LauncherPopoverKind) =>
+      kind === 'design' ? this.designBuilt : kind === 'mode' ? this.modeBuilt : this.accentBuilt,
+    markBuilt: (kind: LauncherPopoverKind) => {
+      if (kind === 'design') this.designBuilt = true;
+      else if (kind === 'mode') this.modeBuilt = true;
+      else this.accentBuilt = true;
+    },
+    hideTooltip: (triggerId: string) => this.hideLauncherTooltip(triggerId),
+    renderComplete: () => super.getUpdateComplete(),
+  });
   /** The popover that `openAccentPicker(anchor)` opened at an element outside this panel. */
   private anchoredPopover?: LyraPopover | undefined;
   private readonly accentAnchor = new OverlayAnchorIdentity();
@@ -574,6 +588,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.launcherPopovers.cancel();
     this.lightDomObserver?.disconnect();
     this.lightDomObserver = undefined;
     this.lightDomObserverSubtree = false;
@@ -586,6 +601,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.launcherPopovers.cancel();
     // A pick that is loading or failed belongs to the document it was made in.
     this.discardFailed();
     if (this.isConnected) {
@@ -628,6 +644,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.disabled || this.layout !== 'launcher' || !this.launcherPopovers.isPendingConnected()) {
+      this.launcherPopovers.cancel();
+    }
     if (this.anchoredPopover && !this.anchoredPopover.isConnected) this.releaseAnchoredPopover();
     this.loadOptionalControls();
     this.ensureGemstoneGlowStyles();
@@ -715,6 +734,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private loadOptionalControls(): void {
     if (!this.isConnected) return;
+    if (this.launcherPopovers.isPreparing) return;
     if (
       this.layout !== 'launcher' ||
       this.designBuilt ||
@@ -956,6 +976,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   };
 
   private readonly onModeToggleClick = (): void => {
+    this.launcherPopovers.cancel();
     const { resolvedMode } = this.current;
     const dark = resolvedMode === 'dark' || (resolvedMode === null && this.systemPrefersDark());
     this.set({ mode: dark ? 'light' : 'dark' });
@@ -1282,12 +1303,13 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       labeledButton = false,
     ) => {
       if (!labeledButton) tooltips.push({ id, label });
+      const loading = this.launcherPopovers.loadingTriggerId === id;
       return html`<lr-popover
-        class=${kind} data-trigger-id=${id} .strings=${this.strings} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
-        @lr-show=${this.onLauncherPopoverShow} @lr-after-hide=${this.onLauncherPopoverHidden}
+        class=${kind} data-trigger-id=${id} .strings=${this.strings} trigger="manual" top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
+        @lr-show=${this.launcherPopovers.onPopoverShow} @lr-after-hide=${this.onLauncherPopoverHidden}
       >${labeledButton
-        ? html`<lr-button .strings=${this.strings} id=${id} part="compact-trigger" slot="trigger" appearance="plain" .disabled=${this.disabled}><span class="trigger-icon" slot="start" aria-hidden="true">${icon}</span>${label}</lr-button>`
-        : html`<lr-icon-button .strings=${this.strings} id=${id} slot="trigger" label=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>`}<div class="controls">${content}</div></lr-popover>`;
+        ? html`<lr-button .strings=${this.strings} id=${id} part="compact-trigger" slot="trigger" appearance="plain" .disabled=${this.disabled} aria-busy=${loading ? 'true' : 'false'} ?data-loading=${loading} @click=${this.launcherPopovers.onTriggerClick} @keydown=${this.launcherPopovers.onTriggerKeyDown} @pointerenter=${this.launcherPopovers.onTriggerIntent} @focusin=${this.launcherPopovers.onTriggerIntent}><span class="trigger-icon" slot="start" aria-hidden="true">${icon}</span>${label}</lr-button>`
+        : html`<lr-icon-button .strings=${this.strings} id=${id} slot="trigger" label=${label} .disabled=${this.disabled} aria-busy=${loading ? 'true' : 'false'} ?data-loading=${loading} @click=${this.launcherPopovers.onTriggerClick} @keydown=${this.launcherPopovers.onTriggerKeyDown} @pointerenter=${this.launcherPopovers.onTriggerIntent} @focusin=${this.launcherPopovers.onTriggerIntent}>${icon}</lr-icon-button>`}<div class="controls">${content}</div></lr-popover>`;
     };
     const modeIcon = mode === 'system' || mode === 'unset'
       ? monitorIcon()
@@ -1355,17 +1377,6 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       html`<lr-tooltip class="launcher-tooltip" for=${id} content=${label} label-mode="none" top-layer .disabled=${this.disabled} .strings=${this.strings}></lr-tooltip>`)}`;
   }
 
-  /** Builds a launcher popover's controls as it opens; the popover repositions once they render. */
-  private readonly onLauncherPopoverShow = (event: Event): void => {
-    const popover = event.currentTarget as HTMLElement | null;
-    if (!popover || event.target !== popover) return;
-    const triggerId = popover.dataset['triggerId'];
-    if (triggerId) this.hideLauncherTooltip(triggerId);
-    if (popover.classList.contains('design-popover')) this.designBuilt = true;
-    else if (popover.classList.contains('mode-popover')) this.modeBuilt = true;
-    else if (popover.classList.contains('accent-popover')) this.accentBuilt = true;
-  };
-
   private readonly onLauncherPopoverHidden = (event: Event): void => {
     if (event.target === this.anchoredPopover) this.releaseAnchoredPopover();
   };
@@ -1400,6 +1411,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     // An element without a box would put the popover in the corner of the window.
     if (!target?.isConnected || !target.getClientRects().length ||
         getComputedStyle(target).visibility !== 'visible') return false;
+    const prepared = await this.launcherPopovers.prepareForOpen(popover, anchor == null);
+    if (!prepared || this.disabled || !this.isConnected || !this.renderRoot.contains(popover) ||
+        !parseAxes(this.axes).includes('accent') || !target.isConnected || !target.getClientRects().length ||
+        getComputedStyle(target).visibility !== 'visible') return false;
     if (anchor) {
       if (this.anchoredPopover !== popover) this.releaseAnchoredPopover();
       this.anchoredPopover = popover;
@@ -1418,7 +1433,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         else if (visibility !== 'visible') this.setAttribute('data-accent-only', 'invisible');
       }
     } else this.releaseAnchoredPopover();
-    await popover.show({ returnFocusTo: target });
+    await this.launcherPopovers.showPrepared(popover, () => popover.show({ returnFocusTo: target }));
     if (!popover.open) {
       if (this.anchoredPopover === popover) this.releaseAnchoredPopover();
       return false;

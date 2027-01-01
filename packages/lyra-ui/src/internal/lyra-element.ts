@@ -941,7 +941,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
    * the update runs synchronously.
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
-    const tokenPending = this.hasUpdated ? undefined : lyraTokenLayerPending();
+    const tokenPending = this.hasUpdated ? undefined : lyraTokenLayerPending(this);
     const needsHydration =
       !this.hasUpdated &&
       (this.hydratingServerShadow === true ||

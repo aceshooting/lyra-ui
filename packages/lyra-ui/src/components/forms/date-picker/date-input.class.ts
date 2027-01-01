@@ -679,6 +679,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
    * measures the popup.
    */
   @state() private popupHidden = true;
+  @state() private calendarReady = true;
   /**
    * Start the transition after placement, one render after unhiding, so opacity and transform
    * have a painted starting state.
@@ -695,8 +696,11 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     setOpen: (next) => { this._open = next; },
     setPopupHidden: (hidden) => { this.popupHidden = hidden; },
     setPopupPositioned: (positioned) => { this.popupPositioned = positioned; },
+    setCalendarReady: (ready) => { this.calendarReady = ready; },
+    getCalendarReady: () => this.calendarReady,
     hide: () => this.hide(),
     emitShowHide: (name, cancelable) => this.emit(name, null, { cancelable }),
+    awaitHostUpdate: () => super.getUpdateComplete(),
   });
   private readonly typedEntry = new DateInputTypedEntry(this, {
     isDisabled: () => isLiveDisabled(this),
@@ -1300,8 +1304,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.open) ensureLazyChildren(this, 'date-input', true);
-    this.daySlots.syncNestedPicker(this.renderRoot, this.open);
+    if (this.open && this.calendarReady) ensureLazyChildren(this, 'date-input', true);
+    this.daySlots.syncNestedPicker(this.renderRoot, this.open && this.calendarReady);
     this.observers.syncExternalDescription();
     if (
       changed.has('dateFormat') ||
@@ -1422,6 +1426,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       dialogLabelAuthored: this.dialogLabelAuthored,
       hasSidePresets: this.#hasSidePresets,
       popupHidden: this.popupHidden,
+      calendarReady: this.calendarReady,
       popupPositioned: this.popupPositioned,
       renderMessageLocale: this.renderMessageLocale,
       localize: (key: DateInputLocalizeKey) => this.localize(key),

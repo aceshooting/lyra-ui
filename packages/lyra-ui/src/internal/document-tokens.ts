@@ -105,15 +105,85 @@ function schedulePending(withCss: boolean, task?: (rt: DocumentTokenRuntime) => 
   pendingLayerPromise = combined;
 }
 
+/** Slot hops followed when checking enclosing application roots (matches the fallback runtime). */
+const MAX_SLOT_HOPS = 8;
+
+function sheetUnfilled(sheet: CSSStyleSheet | undefined): boolean {
+  if (!sheet) return false;
+  try {
+    return sheet.cssRules.length === 0;
+  } catch {
+    return false;
+  }
+}
+
+function docNeedsPending(doc: Document, state: DocumentLayerState | undefined): boolean {
+  return (
+    !!state?.sheet &&
+    !state.provider &&
+    !state.unreadableProvider &&
+    doc.adoptedStyleSheets.includes(state.sheet) &&
+    (store.layerCss === undefined || !runtime)
+  );
+}
+
+function rootReady(root: ShadowRoot, state: DocumentLayerState | undefined): boolean {
+  if (rootStates.get(root)?.provider) return true;
+  if (state?.rootSheet && root.adoptedStyleSheets.includes(state.rootSheet) && !sheetUnfilled(state.rootSheet)) {
+    return true;
+  }
+  return !!fastFindProvider(root);
+}
+
+function rootNeedsPending(root: ShadowRoot, state: DocumentLayerState | undefined, scoped: boolean): boolean {
+  if (state?.rootSheet && root.adoptedStyleSheets.includes(state.rootSheet) && sheetUnfilled(state.rootSheet)) {
+    return true;
+  }
+  return scoped && !rootReady(root, state);
+}
+
+/** Whether `start`, or an enclosing application shadow root or assigned slot around it, needs the fallback layer. */
+function appTreeNeedsPending(start: Element, state: DocumentLayerState | undefined, hops = 0): boolean {
+  for (let node: Element = start; ;) {
+    const root = node.getRootNode();
+    const shadow = isShadowRootNode(root);
+    const isLibrary = shadow && isRegisteredLyraElement(root.host);
+    if (!isLibrary) {
+      const parent = node.parentElement;
+      const slotRoot = parent && shadowRootOf(parent);
+      if (slotRoot && hops < MAX_SLOT_HOPS && !isRegisteredLyraElement(slotRoot.host)) {
+        const slot = node.assignedSlot;
+        if (slot && appTreeNeedsPending(slot, state, hops + 1)) return true;
+      }
+    }
+    if (!shadow) return false;
+    if (!isLibrary && rootNeedsPending(root, state, !!node.closest(DOCUMENT_TOKEN_SCOPE_SELECTOR))) return true;
+    node = root.host;
+  }
+}
+
 /**
- * Settles once the layer text has loaded (or failed to), while one of this copy's adopted sheets
- * waits for it; `undefined` otherwise, which is always the case beside a static provider.
+ * Settles once the layer text has loaded (or failed to), while a sheet needed by `target` (or any
+ * copy when `target` is omitted) waits for it; `undefined` otherwise, including whenever `target`'s
+ * own document and enclosing roots are already satisfied by a static provider.
  *
  * @internal Awaited by `LyraElement` before its first update.
  */
-export function lyraTokenLayerPending(): Promise<void> | undefined {
-  if (pendingLayerPromise) return pendingLayerPromise;
-  return store.layerCss === undefined ? store.layerCssLoad : undefined;
+export function lyraTokenLayerPending(target?: Element | Document | ShadowRoot): Promise<void> | undefined {
+  const pending = pendingLayerPromise ?? (store.layerCss === undefined ? store.layerCssLoad : undefined);
+  if (!pending || !target) return pending;
+  const isDoc = target.nodeType === 9;
+  const doc = isDoc ? (target as Document) : target.ownerDocument;
+  const state = doc ? documentStates.get(doc) : undefined;
+  if (!doc || !state) return undefined;
+  if (isDoc) return docNeedsPending(doc, state) ? pending : undefined;
+  if (isShadowRootNode(target)) {
+    if (!isRegisteredLyraElement(target.host) && rootNeedsPending(target, state, true)) return pending;
+    if (appTreeNeedsPending(target.host, state)) return pending;
+    return docNeedsPending(doc, state) ? pending : undefined;
+  }
+  if (appTreeNeedsPending(target as Element, state)) return pending;
+  return docNeedsPending(doc, state) ? pending : undefined;
 }
 
 function documentOf(root: Document | ShadowRoot): Document {
@@ -164,20 +234,20 @@ function sheetApplies(scope: Document | ShadowRoot, sheet: CSSStyleSheet, matche
   return mediaApplies(sheetMedia(sheet), (owner?.ownerDocument ?? documentOf(scope)).defaultView, matches);
 }
 
-function fastProvides(doc: Document, sheet: CSSStyleSheet): boolean {
+function fastProvides(scope: Document | ShadowRoot, sheet: CSSStyleSheet): boolean {
   try {
-    return sheetApplies(doc, sheet) && tailDeclaresSentinel(sheet.cssRules);
+    return sheetApplies(scope, sheet) && tailDeclaresSentinel(sheet.cssRules);
   } catch {
     // The rules of a cross-origin sheet cannot be read.
     return false;
   }
 }
 
-function fastFindProvider(doc: Document): CSSStyleSheet | undefined {
-  for (const sheets of [doc.styleSheets, doc.adoptedStyleSheets]) {
+function fastFindProvider(scope: Document | ShadowRoot): CSSStyleSheet | undefined {
+  for (const sheets of [scope.styleSheets, scope.adoptedStyleSheets]) {
     for (let index = sheets.length - 1; index >= 0; index--) {
       const sheet = sheets[index] as CSSStyleSheet;
-      if (fastProvides(doc, sheet)) return sheet;
+      if (fastProvides(scope, sheet)) return sheet;
     }
   }
   return undefined;
@@ -394,17 +464,6 @@ function shareAdopter(): void {
   }
 }
 
-/** Whether a scope in the application root holding `element`, or in one around it, needs the layer.
- *  A scope in the document is served by the document's own layer. */
-function isBelowAppScope(element: Element): boolean {
-  for (let node = element; ;) {
-    const root = node.getRootNode();
-    if (!isShadowRootNode(root) || isRegisteredLyraElement(root.host)) return false;
-    if (node.closest(DOCUMENT_TOKEN_SCOPE_SELECTOR)) return true;
-    node = root.host;
-  }
-}
-
 /**
  * Adopts the layer where `element` needs it: its document always, and each enclosing application
  * shadow root in which `element`, or the host it belongs to, is a theme scope or sits below one.
@@ -426,9 +485,7 @@ export function ensureLyraTokens(element: Element): void {
   const slotRoot = parent && shadowRootOf(parent);
   const inAppSlot = !!slotRoot && !isRegisteredLyraElement(slotRoot.host);
   if (!inAppShadow && !inAppSlot) return;
-  const assignedSlot = inAppSlot ? element.assignedSlot : null;
-  const needsCss = isBelowAppScope(element) || (!!assignedSlot && isBelowAppScope(assignedSlot));
-  schedulePending(needsCss, (rt) => rt.ensureAlongTrees(element, doc, state));
+  schedulePending(appTreeNeedsPending(element, state), (rt) => rt.ensureAlongTrees(element, doc, state));
 }
 
 /**
@@ -454,7 +511,7 @@ export function hasLyraTokens(root: Document | ShadowRoot): boolean {
     if (state.unreadableProvider) return true;
     return !!state.sheet && doc.adoptedStyleSheets.includes(state.sheet);
   }
-  return !!state.rootSheet && root.adoptedStyleSheets.includes(state.rootSheet);
+  return !!fastFindProvider(root) || (!!state.rootSheet && root.adoptedStyleSheets.includes(state.rootSheet));
 }
 
 /**
@@ -477,6 +534,10 @@ export function adoptLyraTokens(root: Document | ShadowRoot): void {
     return;
   }
   if (!isShadowRootNode(root)) return;
+  if (fastFindProvider(root)) {
+    schedulePending(false, (rt) => rt.adoptLyraTokens(root));
+    return;
+  }
   const sheet = (state.rootSheet ??= new doc.defaultView!.CSSStyleSheet());
   adopt(root, sheet);
   schedulePending(true, (rt) => rt.adoptLyraTokens(root));

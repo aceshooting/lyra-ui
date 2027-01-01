@@ -85,7 +85,7 @@
       "maximum": {
         "packedBytes": 18443296,
         "unpackedBytes": 67995520,
-        "fileCount": 3023
+        "fileCount": 3025
       }
     },
     "@aceshooting/lyra-gen": {

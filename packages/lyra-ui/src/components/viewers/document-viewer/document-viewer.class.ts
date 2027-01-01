@@ -6,6 +6,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPreloadGate, preloadLazyChildren } from '../../../internal/preload-lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { documentRendererRegistrySource } from '../../../internal/document-renderer-registry-ownership.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -364,6 +365,8 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     | { kind: 'loading' }
     | { kind: 'rendered'; template: unknown }
     | { kind: 'error' } = { kind: 'fallback' };
+  @state() private previewPreloading = false;
+  private readonly previewPreload = new LazyPreloadGate(this);
 
   private generation = 0;
   private activatingLink = false;
@@ -403,10 +406,16 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     if (this.hasUpdated && this.showingDocument && !(moved && this.renderState.kind !== 'loading')) this.startResolve();
   }
 
+  private cancelPreviewPreload(): void {
+    this.previewPreload.cancel();
+    this.previewPreloading = false;
+  }
+
   override disconnectedCallback(): void {
     this.searchGeneration++;
     this.anchorGeneration++;
     this.generation++;
+    this.cancelPreviewPreload();
     this.announcements.disconnect();
     super.disconnectedCallback();
     this.detached.schedule();
@@ -433,6 +442,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.dialogOpener = null;
+    this.cancelPreviewPreload();
     this.detached.flush();
     this.announcements.adopted();
   }
@@ -449,12 +459,14 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     }
     if (!this.showingDocument || !(this.payload ? this.payload.file.data : this.localData)) this.objectUrl.clear();
     if (!this.showingDocument) {
+      this.cancelPreviewPreload();
       if (changed.has('open') || changed.has('inline')) {
         this.generation++;
         this.renderState = { kind: 'fallback' };
       }
       return;
     }
+    if (this.inline) this.cancelPreviewPreload();
     const legacyFileChanged = this.payload === undefined && (
       changed.has('name') ||
       changed.has('mimeType') ||
@@ -638,10 +650,26 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
     if (!def) {
       this.resolvedLazy = undefined;
+      if (!this.inline && this.previewPreload.run(
+        preloadLazyChildren(this, 'document-viewer', ['document-preview']),
+        async () => {
+          if (generation !== this.generation || !this.isConnected || !this.showingDocument) return;
+          this.previewPreloading = false;
+          this.renderState = { kind: 'fallback' };
+          this.finishAnchorResult(undefined, file, generation, true);
+          await super.getUpdateComplete();
+        },
+      )) {
+        this.previewPreloading = true;
+        await this.previewPreload.pending;
+        return;
+      }
+      this.cancelPreviewPreload();
       this.renderState = { kind: 'fallback' };
       this.finishAnchorResult(undefined, file, generation, true);
       return;
     }
+    this.cancelPreviewPreload();
 
     if (this.resolvedLazy?.def === def) {
       this.finishRender(def, this.renderWith(this.resolvedLazy.resolved, file), file, generation);
@@ -1015,7 +1043,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
         @click=${this.bodyLinkCaptureListener}
         @auxclick=${this.bodyLinkCaptureListener}
         @keydown=${this.bodyLinkCaptureListener}
-        >${this.showingDocument ? this.renderBody(file) : nothing}</div
+        >${this.showingDocument && !this.previewPreloading ? this.renderBody(file) : nothing}</div
       >
       ${downloadHref
         ? html`
@@ -1036,7 +1064,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     }
     return html`
       <lr-dialog
-        ?open=${live(this.open)}
+        ?open=${live(this.open && !this.previewPreloading)}
         .returnFocusTo=${this.dialogOpener}
         label=${normalizeLabel(file.name) ?? this.localize('documentViewerLabel')}
         .strings=${this.strings}

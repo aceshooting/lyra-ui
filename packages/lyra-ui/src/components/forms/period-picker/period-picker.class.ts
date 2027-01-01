@@ -25,6 +25,7 @@ import {
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { outsidePressHandler } from '../../../internal/popup-controller.js';
 import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPreloadGate, preloadLazyChildren } from '../../../internal/preload-lazy-children.js';
 import { renderLoadNotice } from '../../../internal/load-notice.js';
 import { loadNoticeStyles } from '../../../internal/load-notice.styles.js';
 import { tag } from '../../../internal/prefix.js';
@@ -299,6 +300,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   @state() private open = false;
   private openingFocus?: () => boolean;
+  private readonly openPreload = new LazyPreloadGate(this);
+  private readonly granularityPreload = new LazyPreloadGate(this);
   @state() private draftGranularity: LyraPeriodGranularity = 'month';
   @state() private customDraft = '';
 
@@ -529,21 +532,45 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     return this.renderRoot.querySelector<HTMLElement>('[part~="popup"]');
   }
 
+  private cancelPendingLoads(): void {
+    this.openPreload.cancel();
+    this.granularityPreload.cancel();
+  }
+
+  private onTriggerKeyDown = (event: KeyboardEvent): void => {
+    if (!this.openPreload.active || (event.key !== 'Escape' && event.key !== 'Tab')) return;
+    if (event.key === 'Escape') event.preventDefault();
+    this.cancelPendingLoads();
+  };
+
   private toggle(): void {
-    if (this.open) {
+    if (this.open || this.openPreload.active) {
+      this.cancelPendingLoads();
       this.close(true);
       return;
     }
     if (this.disabled) return;
-    const current = this.parse(this.value);
-    this.draftGranularity = this.resolveDraftGranularity(current?.granularity);
+    const draft = this.resolveDraftGranularity(this.parse(this.value)?.granularity);
+    const openingFocus = captureOpeningFocus(this);
+    const needed = draft === 'all' ? [] : draft === 'custom' ? ['date-picker', 'known-date'] : ['date-picker'];
+    if (this.openPreload.run(preloadLazyChildren(this, 'period-picker', needed), async () => {
+      if (this.disabled || !this.isConnected || this.open) return;
+      this.draftGranularity = this.resolveDraftGranularity(this.parse(this.value)?.granularity);
+      const bounds = this.reportedBounds;
+      this.customDraft = bounds ? `${bounds.start}/${bounds.end}` : '';
+      this.openingFocus = openingFocus;
+      this.open = true;
+      await super.getUpdateComplete();
+    })) return;
+    this.draftGranularity = draft;
     const bounds = this.reportedBounds;
     this.customDraft = bounds ? `${bounds.start}/${bounds.end}` : '';
-    this.openingFocus = captureOpeningFocus(this);
+    this.openingFocus = openingFocus;
     this.open = true;
   }
 
   private close(restoreFocus: boolean): void {
+    this.cancelPendingLoads();
     if (!this.open) return;
     this.restoreFocusOnClose ||= restoreFocus;
     this.open = false;
@@ -565,6 +592,15 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   }
 
   private choose(granularity: LyraPeriodGranularity): void {
+    this.granularityPreload.cancel();
+    if (granularity === 'custom' && this.draftGranularity !== 'custom' && this.granularityPreload.run(
+      preloadLazyChildren(this, 'period-picker', ['known-date']),
+      async () => {
+        if (!this.open || this.disabled || !this.isConnected || !this.offered.includes('custom')) return;
+        this.draftGranularity = 'custom';
+        await super.getUpdateComplete();
+      },
+    )) return;
     if (granularity !== 'all') {
       this.draftGranularity = granularity;
       return;
@@ -639,7 +675,10 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.disabled && this.open) this.open = false;
+    if (this.disabled) {
+      this.cancelPendingLoads();
+      if (this.open) this.open = false;
+    }
     if (this.open && changed.has('granularities')) {
       this.draftGranularity = this.resolveDraftGranularity(this.draftGranularity);
     }
@@ -697,6 +736,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.cancelPendingLoads();
     this.pointer.unbind();
     this.placement?.();
     this.placement = undefined;
@@ -710,6 +750,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   }
 
   override adoptedCallback(): void {
+    this.cancelPendingLoads();
     super.adoptedCallback();
     this.announcer.adopted();
     this.pointer.unbind();
@@ -744,6 +785,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         aria-controls=${this.open ? this.popupId : nothing}
         ?disabled=${this.disabled}
         @click=${this.toggle}
+        @keydown=${this.onTriggerKeyDown}
       ><span part="label">${label}</span><span part="caret" aria-hidden="true">${chevronIcon()}</span></button>
       ${this.withoutSteps ? nothing : html`<button
         part="next"

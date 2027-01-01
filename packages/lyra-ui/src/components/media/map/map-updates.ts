@@ -311,7 +311,7 @@ export class MapUpdates {
     if (changed.has('imageProvider')) view.imageBudgetIssue = false;
     // A disabled coordinate menu closes in this update, never by scheduling another one.
     if (!this.host.coordinateMenu) {
-      if (view.coordinateTarget) session.pointer.dismissCoordinateMenu();
+      session.pointer.dismissCoordinateMenu();
       view.lazyParts.forget('coordinate-menu');
     }
     // Placement reads direction after the DOM commit. Consume it during this update too so the

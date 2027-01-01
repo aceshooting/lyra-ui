@@ -5,6 +5,7 @@ export type {} from '../../forms/input/input.class.js';
 export type {} from '../../forms/button/button.class.js';
 import { AfterRender } from '../../../internal/after-render.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPreloadGate, preloadLazyChildren } from '../../../internal/preload-lazy-children.js';
 import { renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
@@ -28,7 +29,7 @@ import { property, state, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { missingInScope, registerForRoot } from '../../../internal/definition-registry.js';
+import { isDefinedForRoot, missingInScope, registerForRoot } from '../../../internal/definition-registry.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -320,6 +321,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       // The early load can have failed already, and only an update asks again whether that matters.
       return early.work.then((loaded) => { this.requestUpdate('lazyPartFailures', null); return loaded; });
     },
+    ensureDetailChildren: () => this.preloadDetailChildren(),
     startAttempt: (id) => { this.startAttempt(id); },
     isVisibleNode: (id) => this.index.isVisibleNode(id, this.hiddenTypes),
     canActivateNode: (id) => this.index.canActivateNode(id, this.hasUpdated, this.#indexInputs()),
@@ -630,6 +632,29 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
       () => Promise.all([import('../../lr-entity-card.js'), import('../../lr-neighbor-list.js')]));
   }
 
+  private readonly detailButtonPreload = new LazyPreloadGate(this);
+
+  /** Preloads built-in detail popover children before revealing the popover. */
+  private preloadDetailChildren(): Promise<unknown> | undefined {
+    const detailsSlot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="details"]');
+    if ((detailsSlot?.assignedNodes().length ?? 0) > 0) return undefined;
+    const waits: Promise<unknown>[] = [];
+    const loadButton = preloadLazyChildren(this, 'knowledge-graph-explorer', ['button']);
+    if (loadButton) {
+      this.detailButtonPreload.run(loadButton);
+      waits.push(loadButton);
+    }
+    if (
+      !this.optionalChildren.detailsReady
+      && !this.optionalChildren.detailsFailed
+      && (!isDefinedForRoot(this.renderRoot, tag('entity-card')) || !isDefinedForRoot(this.renderRoot, tag('neighbor-list')))
+    ) {
+      this.ensureOptionalChildren();
+      if (this.optionalChildren.pending) waits.push(this.optionalChildren.pending);
+    }
+    return waits.length > 0 ? Promise.all(waits) : undefined;
+  }
+
   private ensureOptionalChildren(): void {
     const path = this.pathElements.length > 0;
     const details = this.graphSource !== undefined
@@ -800,6 +825,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   }
 
   override disconnectedCallback(): void {
+    this.detailButtonPreload.cancel();
     this.sourceController.disconnect();
     this.optionalChildren.reset();
     this.detailController.disconnect();

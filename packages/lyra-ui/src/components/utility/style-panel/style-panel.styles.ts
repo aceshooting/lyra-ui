@@ -75,6 +75,26 @@ export const styles = css`
     block-size: var(--lr-icon-size, var(--lr-size-1em));
   }
 
+  [part='base'].launchers [slot='trigger'][data-loading] {
+    cursor: progress;
+  }
+
+  [part='base'].launchers [slot='trigger'][data-loading] svg {
+    animation: var(--_lr-motion-animation, lr-style-panel-loading var(--lr-duration-ambient) var(--lr-easing-emphasized) infinite);
+  }
+
+  @keyframes lr-style-panel-loading {
+    0%, 100% { opacity: 1; }
+    50% { opacity: var(--lr-opacity-muted); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part='base'].launchers [slot='trigger'][data-loading] svg {
+      animation: none;
+      opacity: var(--lr-opacity-muted);
+    }
+  }
+
   .accent-glyph,
   .trigger-icon {
     display: inline-flex;

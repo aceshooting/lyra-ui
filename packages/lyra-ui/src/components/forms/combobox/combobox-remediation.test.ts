@@ -684,6 +684,102 @@ describe('combobox listbox cap, validity projection, focus and supporting text',
     expect(input.value, 'live() binding reconciles DOM input value against displayValue').to.equal('Alpha');
   });
 
+  it('preserves typed input and filter query when an ancestor capture input listener requests an update', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Pick">
+      <lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option>
+    </lr-combobox>`);
+    await settle(el);
+    const filters: Array<{ query: string; value: string }> = [];
+    el.addEventListener('lr-filter', (event) => filters.push({ ...event.detail }));
+    let mode: 'update' | 'hint' | 'override' | 'disable' | 'stop' = 'update';
+    const onWindowInput = (event: Event): void => {
+      if (mode === 'update') el.requestUpdate();
+      else if (mode === 'hint') el.hint = `q:${filters.length}`;
+      else if (mode === 'override') el.inputValue = 'forced';
+      else if (mode === 'disable') el.disabled = true;
+      else if (mode === 'stop') {
+        event.stopPropagation();
+        el.requestUpdate();
+      }
+    };
+    window.addEventListener('input', onWindowInput, true);
+    try {
+      const input = inputOf(el);
+      input.focus();
+      await settle(el);
+      await sendKeys({ type: 'al' });
+      await settle(el);
+      expect(input.value).to.equal('al');
+      expect(el.inputValue).to.equal('al');
+      expect(filters).to.deep.equal([
+        { query: 'a', value: 'a' },
+        { query: 'al', value: 'al' },
+      ]);
+      expect(rows(el).map((row) => row.dataset['value'])).to.deep.equal(['a']);
+
+      // Mid-string typing keeps the caret intact instead of overwriting input.value.
+      mode = 'hint';
+      input.setSelectionRange(1, 1);
+      await sendKeys({ type: 'x' });
+      await settle(el);
+      expect(input.value).to.equal('axl');
+      expect(el.inputValue).to.equal('axl');
+      expect(input.selectionStart).to.equal(2);
+      await sendKeys({ press: 'Backspace' });
+      await settle(el);
+      expect(input.value).to.equal('al');
+      expect(el.inputValue).to.equal('al');
+
+      // Direct DOM drift still reconciles immediately once target input has finished.
+      input.value = 'stale drift';
+      el.requestUpdate();
+      await settle(el);
+      expect(input.value).to.equal('al');
+
+      // Explicit programmatic inputValue override during capture still wins.
+      mode = 'override';
+      await sendKeys({ type: 'p' });
+      await settle(el);
+      expect(input.value).to.equal('forced');
+      expect(el.inputValue).to.equal('forced');
+
+      // Disabling during capture reverts the blocked edit and emits no filter event.
+      const beforeDisable = filters.length;
+      mode = 'disable';
+      await sendKeys({ type: 'z' });
+      await settle(el);
+      expect(input.value).to.equal('');
+      expect(el.inputValue).to.equal('');
+      expect(filters.length).to.equal(beforeDisable);
+      el.disabled = false;
+      await settle(el);
+
+      // If capture stops propagation so target input never runs, the fallback still restores drift reconciliation.
+      input.focus();
+      await settle(el);
+      mode = 'stop';
+      await sendKeys({ type: 'q' });
+      await settle(el);
+      el.requestUpdate();
+      await settle(el);
+      expect(input.value).to.equal('');
+
+      // Typing into a closed single-select combobox holding a selected label also survives capture updates.
+      el.value = 'a';
+      await el.hide();
+      await settle(el);
+      expect(input.value).to.equal('Alpha');
+      input.setSelectionRange(5, 5);
+      mode = 'update';
+      await sendKeys({ type: '!' });
+      await settle(el);
+      expect(input.value).to.equal('Alpha!');
+      expect(el.inputValue).to.equal('Alpha!');
+    } finally {
+      window.removeEventListener('input', onWindowInput, true);
+    }
+  });
+
   it('mounts an empty combobox in a single render and still renders when an option arrives later', async () => {
     const holder = document.createElement('div');
     holder.innerHTML = '<lr-combobox label="Empty"></lr-combobox>';

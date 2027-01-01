@@ -164,6 +164,8 @@ export class ComboboxLifecycleController {
   private minimumQueryClosePending = false;
   private minimumQueryCloseUnpainted = false;
   private closeCleanupPending = false;
+  #edit?: Event;
+  #endEdit?: () => void;
 
   constructor(
     private readonly host: ComboboxLifecycleHost,
@@ -328,6 +330,11 @@ export class ComboboxLifecycleController {
   }
 
   get displayValue(): string {
+    const edit = this.#edit;
+    const input = this.host.input;
+    if (edit && !edit.defaultPrevented && edit.eventPhase === 0 && !this.interactionBarred && input) {
+      return input.value;
+    }
     if (this.host.multiple || this.host.open || this.explicitInputValue) return this.state.query;
     return this.catalog.selected[0] !== undefined ? this.catalog.labelFor(this.catalog.selected[0]) : '';
   }
@@ -371,6 +378,7 @@ export class ComboboxLifecycleController {
   }
 
   setInputValue(next: string): void {
+    this.#clearEdit();
     markVetoGuardWrite(this.inputWriteGuard);
     this.explicitInputValue = true;
     this.state.query = next ?? '';
@@ -384,6 +392,7 @@ export class ComboboxLifecycleController {
   setRangeText(replacement: string, start?: number, end?: number, selectMode?: SelectionMode): void {
     const input = this.host.input;
     if (!input) return;
+    this.#clearEdit();
     setNativeRangeText(input, replacement, start, end, selectMode);
     markVetoGuardWrite(this.inputWriteGuard);
     this.explicitInputValue = true;
@@ -426,6 +435,7 @@ export class ComboboxLifecycleController {
   }
 
   formReset(): void {
+    this.#clearEdit();
     this.state.touched = false;
     this.catalog.reset();
     noteWrite(this.host, 'value', () => this.catalog.reset());
@@ -552,6 +562,7 @@ export class ComboboxLifecycleController {
   }
 
   adopted(): void {
+    this.#clearEdit();
     this.listbox.cancelTransition();
     this.validity.releaseExternalDescription();
     if (this.host.hasUpdated) this.validity.syncExternalDescription();
@@ -696,6 +707,7 @@ export class ComboboxLifecycleController {
   }
 
   beforeDisconnected(): void {
+    this.#clearEdit();
     this.catalog.cancelWrites();
     this.state.listboxHidden = true;
     this.validity.disconnected();
@@ -716,7 +728,24 @@ export class ComboboxLifecycleController {
     this.selectionActions.removeValueAt(index);
   };
 
+  #clearEdit(): void {
+    this.#edit = undefined;
+    this.#endEdit?.();
+    this.#endEdit = undefined;
+  }
+
+  /** Tracks a trusted edit between `beforeinput` and target `input` so a capture-phase update cannot wipe it via `live()`. */
+  readonly onBeforeInput = (e: Event): void => {
+    if (!e.isTrusted || this.interactionBarred || e.defaultPrevented) return;
+    this.#clearEdit();
+    this.#edit = e;
+    const view = this.host.ownerDocument.defaultView ?? globalThis;
+    const id = view.setTimeout(() => { this.#edit = this.#endEdit = undefined; }, 0);
+    this.#endEdit = () => { view.clearTimeout(id); };
+  };
+
   readonly onInput = (e: Event): void => {
+    this.#clearEdit();
     if (this.interactionBarred) return;
     this.explicitInputValue = false;
     this.textEdited = this.catalog.commitsText;

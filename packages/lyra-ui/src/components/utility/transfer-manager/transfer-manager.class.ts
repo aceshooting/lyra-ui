@@ -17,6 +17,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { chevronIcon, closeIcon, pauseIcon, playIcon, retryIcon, trashIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { LazyPreloadGate, preloadLazyChildren } from '../../../internal/preload-lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { tag } from '../../../internal/prefix.js';
@@ -270,6 +271,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   private revealedFrom = 0;
   /** Whether this update removes the page controls while they hold focus. */
   private pagerHadFocus = false;
+  private readonly expandPreload = new LazyPreloadGate(this);
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
 
   private readonly rowFocus: TransferRowFocusController;
@@ -342,6 +344,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   }
 
   override disconnectedCallback(): void {
+    this.expandPreload.cancel();
     super.disconnectedCallback();
     this.lightChildrenObserver.clear();
     this.samples = new Map();
@@ -357,6 +360,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('collapsed') || changed.has('embedded')) {
+      this.expandPreload.cancel();
+    }
     if (changed.has('transfers')) {
       this.sample();
       this.visibleCount = Math.max(this.rowsPerPage, Math.min(this.visibleCount, this.rows.length));
@@ -641,6 +647,27 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     this.emit('lr-page-change', Object.freeze({ page, pageSize, offset }));
   };
 
+  private onDisclosureClick = (): void => {
+    if (!this.collapsed) {
+      this.expandPreload.cancel();
+      this.collapsed = true;
+      return;
+    }
+    if (this.expandPreload.active) {
+      this.expandPreload.cancel();
+      return;
+    }
+    const needed: string[] = [];
+    if (this.withPagination && this.rows.length > this.rowsPerPage) needed.push('pagination');
+    if (this.namesIcons) needed.push('icon');
+    if (this.expandPreload.run(preloadLazyChildren(this, 'transfer-manager', needed), async () => {
+      if (!this.isConnected || !this.collapsed || this.embedded) return;
+      this.collapsed = false;
+      await super.getUpdateComplete();
+    })) return;
+    this.collapsed = false;
+  };
+
   override render(): TemplateResult {
     const label = hostAriaLabel(this) ?? this.localize('transferManagerLabel');
     const limit = this.omitted > 0 ? html`<p part="limit" role="note">${this.limitText()}</p>` : nothing;
@@ -658,7 +685,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const action = this.collapsed ? this.localize('expand') : this.localize('collapse');
     return html`<section part="base" aria-label=${label}><div part="header"><button part="disclosure" type="button" aria-expanded=${String(!this.collapsed)}
       aria-controls="panel" aria-description=${action}
-      @click=${() => { this.collapsed = !this.collapsed; }}
+      @click=${this.onDisclosureClick}
     ><span class="chevron" aria-hidden="true">${chevronIcon()}</span>${bdi(countLabel)}${
       // The single space keeps the count and percentage separate words in the accessible name; the
       // flex gap already separates them visually, so it never renders.

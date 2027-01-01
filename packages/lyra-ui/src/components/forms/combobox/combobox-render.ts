@@ -148,6 +148,7 @@ export function buildAndRenderCombobox(
             ?disabled=${host.effectiveDisabled}
             ?readonly=${host.readonly}
             ?data-unknown-value=${singleValueUnknown}
+            @beforeinput=${ctrl.onBeforeInput}
             @input=${ctrl.onInput}
             @keydown=${ctrl.onKeyDown}
             @focus=${listbox.onInputFocus}

@@ -284,6 +284,21 @@ export const styles: CSSResultGroup = [css`
   [part='header-cell'][data-align='end'] {
     text-align: end;
   }
+  /* Select-editor width sizer rendered in auto-layout headers from the first paint; kept in the
+     base sheet so option labels stay hidden before the lazy editing sheet adopts. */
+  [data-edit-sizer] {
+    display: grid;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+    padding-inline: var(--lr-space-s) calc(var(--lr-space-s) + var(--lr-size-0-75rem));
+    border-inline: var(--lr-border-width-thin) solid transparent;
+  }
+  [data-edit-sizer] > span {
+    grid-area: 1 / 1;
+  }
   [part~='sort-icon'] {
     display: inline-flex;
     align-items: center;

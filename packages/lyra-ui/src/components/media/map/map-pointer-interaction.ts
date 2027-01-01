@@ -35,7 +35,7 @@ declare module './map-session-context.js' {
 
 type Session = Pick<MapServices, 'connection' | 'map' | 'pendingLoads' | 'styleGeneration' | 'styleLoaded'
   | 'anchors' | 'camera' | 'drawing' | 'engine' | 'fill' | 'layers' | 'model' | 'paint' | 'pointer'
-  | 'readiness' | 'resources' | 'state' | 'symbols' | 'trackFeatureLoad' | 'view'>;
+  | 'readiness' | 'resources' | 'state' | 'symbols' | 'trackFeatureLoad' | 'trackUiLoad' | 'view'>;
 
 export class MapPointerInteraction {
   constructor(private readonly session: Session, private readonly host: MapHost) {}
@@ -43,6 +43,9 @@ export class MapPointerInteraction {
   keyboardReadoutCanvas?: HTMLCanvasElement;
   hoverReadoutDescribed = false;
   coordinateWriting = false;
+  #coordinateMenuGeneration = 0;
+  #pendingCoordinateTarget?: LyraMapInteractionDetail;
+  #releaseCoordinateMenuLoad?: () => void;
   readonly pickGuard = new VetoWriteGuard();
   #interactions: readonly AppliedMapInteraction[] = [];
   get interactions(): readonly AppliedMapInteraction[] { return this.#interactions; }
@@ -268,18 +271,43 @@ export class MapPointerInteraction {
 
   dismissCoordinateMenu(): void {
     const { view } = this.session;
+    this.#coordinateMenuGeneration += 1;
+    this.#pendingCoordinateTarget = undefined;
+    const release = this.#releaseCoordinateMenuLoad;
+    this.#releaseCoordinateMenuLoad = undefined;
+    release?.();
     if (!view.coordinateTarget) return;
     view.coordinateTarget = undefined;
     this.coordinateWriting = false;
     view.coordinateFeedback = '';
   }
 
-  async #openCoordinateMenu(target: LyraMapInteractionDetail): Promise<void> {
-    const mod = await this.session.view.lazyPart('coordinate-menu', loadCoordinateMenuModule(), () => this.host.coordinateMenu, true);
-    if (!mod) {
+  async #openCoordinateMenu(target: LyraMapInteractionDetail, generation: number): Promise<void> {
+    const isCurrent = (): boolean =>
+      this.#coordinateMenuGeneration === generation && this.host.coordinateMenu && this.allowed();
+    const prevRelease = this.#releaseCoordinateMenuLoad;
+    let release!: () => void;
+    const tracked = new Promise<void>((resolve) => { release = resolve; });
+    this.#releaseCoordinateMenuLoad = release;
+    prevRelease?.();
+    this.session.trackUiLoad(tracked);
+    let mod: Awaited<ReturnType<typeof loadCoordinateMenuModule>> | undefined;
+    try {
+      const loadedMod = await this.session.view.lazyPart('coordinate-menu', loadCoordinateMenuModule(), () => this.host.coordinateMenu, true);
+      if (loadedMod && isCurrent()) {
+        const prepared = await loadedMod.prepareCoordinateMenuElements(this.session, this.host, target, isCurrent);
+        if (prepared) mod = loadedMod;
+      }
+    } finally {
+      if (this.#releaseCoordinateMenuLoad === release) this.#releaseCoordinateMenuLoad = undefined;
+      release();
+    }
+    if (!mod || !isCurrent()) {
+      if (this.#pendingCoordinateTarget === target) this.#pendingCoordinateTarget = undefined;
       if (this.session.view.coordinateTarget === target) this.dismissCoordinateMenu();
       return;
     }
+    this.#pendingCoordinateTarget = undefined;
     await mod.openCoordinateMenu(this.session, this.host, target);
   }
 
@@ -287,10 +315,18 @@ export class MapPointerInteraction {
     trigger: 'pointer' | 'keyboard' = 'pointer'): void {
     const { view } = this.session;
     const previous = view.coordinateTarget;
+    const previousPending = this.#pendingCoordinateTarget;
+    const generation = this.#coordinateMenuGeneration;
     try {
       this.#dispatchMapInteraction(kind, event, trigger);
     } finally {
-      if (previous && previous === view.coordinateTarget && (kind === 'click' || kind === 'contextmenu')) this.dismissCoordinateMenu();
+      if (
+        (kind === 'click' || kind === 'contextmenu')
+        && this.#coordinateMenuGeneration === generation
+        && (previous !== undefined || previousPending !== undefined)
+      ) {
+        this.dismissCoordinateMenu();
+      }
     }
   }
 
@@ -355,8 +391,10 @@ export class MapPointerInteraction {
         original?.preventDefault?.();
         view.coordinateFeedback = '';
         this.coordinateWriting = false;
-        view.coordinateTarget = detail;
-        void this.#openCoordinateMenu(detail);
+        view.coordinateTarget = undefined;
+        const generation = ++this.#coordinateMenuGeneration;
+        this.#pendingCoordinateTarget = detail;
+        void this.#openCoordinateMenu(detail, generation);
       }
       return;
     }

@@ -98,8 +98,7 @@ export class TableLifecycle<T, K extends string | number> {
   private layoutFrame: OwnedAnimationFrame | null = null;
   private readonly activeFeatureStyles = new Set<TableFeatureStyleKey>();
   private controlsShown = false;
-  private readonly settledFeatures = new Set<TableFeatureStyleKey>();
-  private readonly pendingFeatureStyleLoads = new Set<Promise<void>>();
+  private readonly pendingFeatureStyleLoads = new Map<TableFeatureStyleKey, Promise<void>>();
 
   constructor(
     private readonly host: TableLifecycleHost<T, K>,
@@ -134,16 +133,13 @@ export class TableLifecycle<T, K extends string | number> {
   };
 
   syncLayoutGeometry(): void {
-    if (this.geometry.prioritiesStale) this.geometry.resetPriorities();
+    const stylesReady = !this.hasPendingFeatureLoads;
+    if (stylesReady && this.geometry.prioritiesStale) this.geometry.resetPriorities();
     const wasStacked = this.hooks.isStacked();
     this.syncAutoStack();
     const stacked = this.hooks.isStacked();
-    const controlsReady = 
-      !this.activeFeatureStyles.has('controls') ||
-      this.settledFeatures.has('controls') ||
-      TABLE_FEATURE_SHEETS.controls.css !== undefined;
     const priorityWrites: (() => void)[] = [];
-    if (controlsReady && (!wasStacked || stacked)) this.geometry.measurePriorities(priorityWrites, stacked);
+    if (stylesReady && (!wasStacked || stacked)) this.geometry.measurePriorities(priorityWrites, stacked);
     for (const apply of priorityWrites) apply();
     const writes: (() => void)[] = [];
     this.geometry.syncAutoScrollMode(writes);
@@ -209,7 +205,7 @@ export class TableLifecycle<T, K extends string | number> {
   /** Awaits any in-flight lazy feature module/stylesheet loads requested by the current render. */
   async awaitFeatureStyles(): Promise<void> {
     while (this.pendingFeatureStyleLoads.size > 0) {
-      await Promise.all([...this.pendingFeatureStyleLoads]);
+      await Promise.all([...this.pendingFeatureStyleLoads.values()]);
     }
     this.reAdoptFeatureStyles();
   }
@@ -222,27 +218,30 @@ export class TableLifecycle<T, K extends string | number> {
   }
 
   private ensureFeatureStyle(key: TableFeatureStyleKey): void {
+    const wasActive = this.activeFeatureStyles.has(key);
     this.activeFeatureStyles.add(key);
-    if (this.adoptLoadedFeature(key)) return;
-    const pending: Promise<void> = loadTableFeature(key)
-      .then(() => {
-        this.settledFeatures.add(key);
-        this.adoptLoadedFeature(key);
-        if (key === 'controls' && this.host.isConnected && this.host.hasUpdated) {
-          this.syncLayoutGeometry();
+    if (this.adoptLoadedFeature(key)) {
+      if (!wasActive) this.geometry.prioritiesStale = true;
+      return;
+    }
+    if (this.pendingFeatureStyleLoads.has(key)) return;
+    const pending: Promise<void> = loadTableFeature(key).then(() => {
+      if (this.pendingFeatureStyleLoads.get(key) === pending) {
+        this.pendingFeatureStyleLoads.delete(key);
+      }
+      if (this.adoptLoadedFeature(key)) this.geometry.prioritiesStale = true;
+      if (this.host.isConnected && this.host.hasUpdated) {
+        this.syncLayoutGeometry();
+      }
+      // Only the first result renders: after a failure every later update tries the import again.
+      if (key === 'controls' && !this.controlsShown) {
+        this.controlsShown = true;
+        if (this.host.hasMore || this.host.expandedContent !== undefined || this.hooks.hasPriorityToggle()) {
+          this.host.requestUpdate();
         }
-        // Only the first result renders: after a failure every later update tries the import again.
-        if (key === 'controls' && !this.controlsShown) {
-          this.controlsShown = true;
-          if (this.host.hasMore || this.host.expandedContent !== undefined || this.hooks.hasPriorityToggle()) {
-            this.host.requestUpdate();
-          }
-        }
-      })
-      .finally(() => {
-        this.pendingFeatureStyleLoads.delete(pending);
-      });
-    this.pendingFeatureStyleLoads.add(pending);
+      }
+    });
+    this.pendingFeatureStyleLoads.set(key, pending);
   }
 
   private ensureActiveFeatureStyles(): void {
@@ -381,11 +380,7 @@ export class TableLifecycle<T, K extends string | number> {
     this.navigation.focusEmptyState();
     this.editing.afterUpdate(changed);
     if (changed.has('columns')) this.geometry.prioritiesStale = true;
-    const awaitingControls =
-      this.activeFeatureStyles.has('controls') &&
-      !this.settledFeatures.has('controls') &&
-      TABLE_FEATURE_SHEETS.controls.css === undefined;
-    if (geometryChanged && !awaitingControls) {
+    if (geometryChanged && !this.hasPendingFeatureLoads) {
       queueMicrotask(() => { if (this.host.isConnected) this.syncLayoutGeometry(); });
     }
   }

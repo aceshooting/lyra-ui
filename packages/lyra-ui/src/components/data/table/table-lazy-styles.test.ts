@@ -135,6 +135,341 @@ describe('lr-table lazy feature stylesheets', () => {
       iframe.remove();
     }
   });
+
+  it('hides the select edit sizer before editing styles load and waits for editing styles before measuring double-click priorities', async () => {
+    const controlsSheet = TABLE_FEATURE_SHEETS.controls as { css?: string; load: () => Promise<string> };
+    const editingSheet = TABLE_FEATURE_SHEETS.editing as { css?: string; load: () => Promise<string> };
+    const previousControlsCss = controlsSheet.css;
+    const previousEditingCss = editingSheet.css;
+    const originalEditingLoad = editingSheet.load;
+    let resolveEditing!: (css: string | Promise<string>) => void;
+    let editingResolved = false;
+    const deferredEditing = new Promise<string>((resolve) => {
+      resolveEditing = (value) => {
+        editingResolved = true;
+        resolve(value);
+      };
+    });
+    delete controlsSheet.css;
+    delete editingSheet.css;
+    editingSheet.load = () => deferredEditing;
+
+    const selectOptions = [
+      { value: 'a', label: 'Awaiting initial review' },
+      { value: 'b', label: 'Scheduled for deployment' },
+      { value: 'c', label: 'Verification in progress' },
+      { value: 'd', label: 'Approved by maintainer' },
+      { value: 'e', label: 'Archived after release' },
+    ];
+    const cols: readonly TableColumn<Row>[] = [
+      {
+        key: 'status',
+        label: 'Status',
+        editTrigger: 'double-click',
+        editType: 'select',
+        editOptions: selectOptions,
+        cell: (row) => row.status,
+      },
+      { key: 'name', label: 'Name', priority: 'low', cell: (row) => row.name },
+    ];
+
+    try {
+      const container = document.createElement('div');
+      container.style.width = '460px';
+      document.body.append(container);
+      try {
+        const el = document.createElement('lr-table') as LyraTable<Row>;
+        el.setAttribute('aria-label', 'Deferred double-click editing');
+        el.columns = cols;
+        el.rows = ROWS;
+        container.append(el);
+
+        await waitUntil(
+          () => el.shadowRoot?.querySelector('[data-edit-sizer]') !== null && controlsSheet.css !== undefined,
+          'controls sheet and initial render never settled',
+        );
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+        const sizer = el.shadowRoot!.querySelector<HTMLElement>('[data-edit-sizer]')!;
+        expect(sizer.getBoundingClientRect().height, 'edit sizer must not flash in header before editing sheet loads').to.equal(0);
+        expect(getComputedStyle(sizer).visibility, 'edit sizer must stay hidden before editing sheet loads').to.equal('hidden');
+        expect(el.hasHiddenPriorityColumns, 'priorities must not hide columns while editing styles are pending').to.equal(false);
+
+        resolveEditing(originalEditingLoad());
+        await el.updateComplete;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        expect(editingSheet.css !== undefined, 'editing sheet adopted').to.equal(true);
+        expect(el.hasHiddenPriorityColumns, 'styled double-click table fits without hiding priority column').to.equal(false);
+        expect(el.shadowRoot!.querySelector('[part="reveal-columns-button"]') === null).to.equal(true);
+      } finally {
+        container.remove();
+      }
+    } finally {
+      if (!editingResolved) resolveEditing(originalEditingLoad());
+      await deferredEditing.catch(() => undefined);
+      editingSheet.load = originalEditingLoad;
+      if (previousEditingCss !== undefined) editingSheet.css = previousEditingCss;
+      if (previousControlsCss !== undefined) controlsSheet.css = previousControlsCss;
+    }
+  });
+
+  it('waits for editing styles before measuring editTrigger="always" priorities and measures once they arrive', async () => {
+    const controlsSheet = TABLE_FEATURE_SHEETS.controls as { css?: string; load: () => Promise<string> };
+    const editingSheet = TABLE_FEATURE_SHEETS.editing as { css?: string; load: () => Promise<string> };
+    const previousControlsCss = controlsSheet.css;
+    const previousEditingCss = editingSheet.css;
+    const originalEditingLoad = editingSheet.load;
+    let resolveEditing!: (css: string | Promise<string>) => void;
+    let editingResolved = false;
+    const deferredEditing = new Promise<string>((resolve) => {
+      resolveEditing = (value) => {
+        editingResolved = true;
+        resolve(value);
+      };
+    });
+    delete controlsSheet.css;
+    delete editingSheet.css;
+    editingSheet.load = () => deferredEditing;
+
+    const alwaysCols: readonly TableColumn<Row>[] = [
+      {
+        key: 'status',
+        label: 'Status',
+        width: '120px',
+        editTrigger: 'always',
+        editType: 'select',
+        reserveEditWidth: false,
+        editOptions: [
+          { value: 'open', label: 'Open' },
+          {
+            value: 'closed',
+            label: 'An extraordinarily long translated status option label that overflows an unstyled native select',
+          },
+        ],
+      },
+      { key: 'name', label: 'Name', width: '120px', priority: 'low', cell: (row) => row.name },
+    ];
+
+    try {
+      const container = document.createElement('div');
+      container.style.width = '300px';
+      document.body.append(container);
+      try {
+        const el = document.createElement('lr-table') as LyraTable<Row>;
+        el.setAttribute('aria-label', 'Deferred always editing');
+        el.columns = alwaysCols;
+        el.rows = ROWS;
+        container.append(el);
+
+        await waitUntil(
+          () => el.shadowRoot?.querySelector('select[part="cell-editor"]') !== null && controlsSheet.css !== undefined,
+          'controls sheet and always-on editor never rendered',
+        );
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+        expect(el.hasHiddenPriorityColumns, 'priorities wait for editing sheet on always-on select').to.equal(false);
+
+        resolveEditing(originalEditingLoad());
+        await el.updateComplete;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        expect(editingSheet.css !== undefined, 'editing sheet adopted').to.equal(true);
+        expect(el.hasHiddenPriorityColumns, 'styled always-on select fits without hiding priority column').to.equal(false);
+        expect(el.shadowRoot!.querySelector('[part="reveal-columns-button"]') === null).to.equal(true);
+
+        // When the container genuinely overflows, priorities still hide the low-priority column once editing arrives.
+        delete editingSheet.css;
+        let resolveNarrowEditing!: (css: string | Promise<string>) => void;
+        let narrowResolved = false;
+        const deferredNarrowEditing = new Promise<string>((resolve) => {
+          resolveNarrowEditing = (value) => {
+            narrowResolved = true;
+            resolve(value);
+          };
+        });
+        editingSheet.load = () => deferredNarrowEditing;
+        container.style.width = '180px';
+        const narrow = document.createElement('lr-table') as LyraTable<Row>;
+        narrow.setAttribute('aria-label', 'Narrow deferred always editing');
+        narrow.columns = alwaysCols;
+        narrow.rows = ROWS;
+        container.append(narrow);
+        try {
+          await waitUntil(
+            () => narrow.shadowRoot?.querySelector('select[part="cell-editor"]') !== null,
+            'narrow always-on editor never rendered',
+          );
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          expect(narrow.hasHiddenPriorityColumns, 'narrow table waits for editing sheet before hiding').to.equal(false);
+
+          resolveNarrowEditing(originalEditingLoad());
+          await narrow.updateComplete;
+          await waitUntil(() => narrow.shadowRoot!.querySelector('[part="reveal-columns-button"]') !== null);
+          expect(narrow.hasHiddenPriorityColumns, 'narrow table hides priority column once editing sheet settles').to.equal(true);
+        } finally {
+          if (!narrowResolved) resolveNarrowEditing(originalEditingLoad());
+          await deferredNarrowEditing.catch(() => undefined);
+        }
+      } finally {
+        container.remove();
+      }
+    } finally {
+      if (!editingResolved) resolveEditing(originalEditingLoad());
+      await deferredEditing.catch(() => undefined);
+      editingSheet.load = originalEditingLoad;
+      if (previousEditingCss !== undefined) editingSheet.css = previousEditingCss;
+      if (previousControlsCss !== undefined) controlsSheet.css = previousControlsCss;
+    }
+  });
+
+  it('re-measures priorities and restores fitting columns when a late editing sheet arrives after initial render and column updates', async () => {
+    const editingSheet = TABLE_FEATURE_SHEETS.editing as { css?: string; load: () => Promise<string> };
+    const previousEditingCss = editingSheet.css;
+    const originalEditingLoad = editingSheet.load;
+    let resolveEditing!: (css: string | Promise<string>) => void;
+    let editingResolved = true;
+    let deferredEditing: Promise<string> = Promise.resolve('');
+
+    const wideStaticCols: readonly TableColumn<Row>[] = [
+      { key: 'status', label: 'Status', width: '240px', cell: (row) => row.status },
+      { key: 'name', label: 'Name', width: '160px', priority: 'low', cell: (row) => row.name },
+    ];
+    const fittingEditableCols: readonly TableColumn<Row>[] = [
+      {
+        key: 'status',
+        label: 'Status',
+        width: '120px',
+        editTrigger: 'always',
+        editType: 'select',
+        reserveEditWidth: false,
+        editOptions: [
+          { value: 'open', label: 'Open' },
+          {
+            value: 'closed',
+            label: 'An extraordinarily long translated status option label that overflows an unstyled native select',
+          },
+        ],
+      },
+      { key: 'name', label: 'Name', width: '120px', priority: 'low', cell: (row) => row.name },
+    ];
+
+    try {
+      const container = document.createElement('div');
+      container.style.width = '300px';
+      document.body.append(container);
+      try {
+        // 1. Initial render without editing hides the low-priority column and records cached widths.
+        const el = document.createElement('lr-table') as LyraTable<Row>;
+        el.setAttribute('aria-label', 'Late editing column switch');
+        el.columns = wideStaticCols;
+        el.rows = ROWS;
+        container.append(el);
+        await el.updateComplete;
+        await waitUntil(() => el.hasHiddenPriorityColumns, 'initial wide static columns never hid priority column');
+
+        // 2. Switching to fitting editable columns while editing styles are deferred + container resizes.
+        delete editingSheet.css;
+        editingResolved = false;
+        deferredEditing = new Promise<string>((resolve) => {
+          resolveEditing = (value) => {
+            editingResolved = true;
+            resolve(value);
+          };
+        });
+        editingSheet.load = () => deferredEditing;
+
+        el.columns = fittingEditableCols;
+        await waitUntil(
+          () => el.shadowRoot?.querySelector('select[part="cell-editor"]') !== null,
+          'editable column never rendered',
+        );
+        container.style.width = '296px';
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        container.style.width = '300px';
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+        resolveEditing(originalEditingLoad());
+        await el.updateComplete;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        expect(el.hasHiddenPriorityColumns, 'late editing sheet restores fitting priority column after column switch').to.equal(false);
+        expect(el.shadowRoot!.querySelector('[part="reveal-columns-button"]') === null).to.equal(true);
+        const restoredHeader = el.shadowRoot!.querySelector<HTMLElement>('[part="header-cell"][data-col-key="name"]')!;
+        expect(restoredHeader.offsetParent, 'low-priority column header is visible again').to.not.equal(null);
+
+        // 3. Offline editing failure poisons #hiddenAt; later recovery without a columns change still restores it.
+        delete editingSheet.css;
+        editingSheet.load = () => Promise.reject(new Error('offline'));
+        const recovering = document.createElement('lr-table') as LyraTable<Row>;
+        recovering.setAttribute('aria-label', 'Recovering late editing sheet');
+        recovering.columns = fittingEditableCols;
+        recovering.rows = ROWS;
+        container.append(recovering);
+        await recovering.updateComplete;
+        await waitUntil(() => recovering.hasHiddenPriorityColumns, 'unstyled select never triggered initial overflow');
+
+        editingSheet.load = originalEditingLoad;
+        recovering.caption = 'Recovered';
+        await waitUntil(() => editingSheet.css !== undefined, 'editing sheet never recovered');
+        await recovering.updateComplete;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        expect(
+          recovering.hasHiddenPriorityColumns,
+          'recovered editing sheet invalidates cached hidden-at width and restores fitting column',
+        ).to.equal(false);
+        expect(recovering.shadowRoot!.querySelector('[part="reveal-columns-button"]') === null).to.equal(true);
+
+        // 4. Reverse arrival order: editing resolves first while controls is still pending.
+        const controlsSheet = TABLE_FEATURE_SHEETS.controls as { css?: string; load: () => Promise<string> };
+        const previousControlsCss = controlsSheet.css;
+        const originalControlsLoad = controlsSheet.load;
+        let resolveControls!: (css: string | Promise<string>) => void;
+        let controlsResolved = false;
+        const deferredControls = new Promise<string>((resolve) => {
+          resolveControls = (value) => {
+            controlsResolved = true;
+            resolve(value);
+          };
+        });
+        delete controlsSheet.css;
+        controlsSheet.load = () => deferredControls;
+        container.style.width = '180px';
+        try {
+          const reverse = document.createElement('lr-table') as LyraTable<Row>;
+          reverse.setAttribute('aria-label', 'Deferred controls with ready editing');
+          reverse.columns = fittingEditableCols;
+          reverse.rows = ROWS;
+          container.append(reverse);
+
+          await waitUntil(
+            () => reverse.shadowRoot?.querySelector('select[part="cell-editor"]') !== null,
+            'reverse-order editor never rendered',
+          );
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          expect(reverse.hasHiddenPriorityColumns, 'priorities wait for controls sheet even when editing is ready').to.equal(false);
+
+          resolveControls(originalControlsLoad());
+          await reverse.updateComplete;
+          await waitUntil(() => reverse.shadowRoot!.querySelector('[part="reveal-columns-button"]') !== null);
+          expect(reverse.hasHiddenPriorityColumns, 'priorities measure once controls sheet also settles').to.equal(true);
+        } finally {
+          if (!controlsResolved) resolveControls(originalControlsLoad());
+          await deferredControls.catch(() => undefined);
+          controlsSheet.load = originalControlsLoad;
+          if (previousControlsCss !== undefined) controlsSheet.css = previousControlsCss;
+        }
+      } finally {
+        container.remove();
+      }
+    } finally {
+      if (!editingResolved) resolveEditing(originalEditingLoad());
+      await deferredEditing.catch(() => undefined);
+      editingSheet.load = originalEditingLoad;
+      if (previousEditingCss !== undefined) editingSheet.css = previousEditingCss;
+    }
+  });
 });
 
 it('shows hover on optional controls in forced colors', async () => {

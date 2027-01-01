@@ -1,5 +1,7 @@
 import { keyed } from 'lit/directives/keyed.js';
 import { writeAcceptedClipboardText } from '../../../internal/clipboard.js';
+import { scopeOf } from '../../../internal/definition-registry.js';
+import { preloadLazyChildren } from '../../../internal/preload-lazy-children.js';
 import { safeDocumentNavigationUrl } from '../../../internal/safe-url.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { wrapLongitude } from './map-fit.js';
@@ -12,6 +14,26 @@ type MenuSession = Pick<MapServices, 'map' | 'pointer' | 'view'>;
 
 export const stopCoordinateMenuEvent = (event: Event): void => { event.stopPropagation(); };
 
+/** Preloads `<lr-context-menu>` and `<lr-menu-item>` through a detached root before mounting the coordinate menu. */
+export async function prepareCoordinateMenuElements(
+  session: MenuSession,
+  host: MapHost,
+  target: LyraMapInteractionDetail,
+  isCurrent: () => boolean,
+): Promise<boolean> {
+  const { view } = session;
+  const load = preloadLazyChildren(host, 'map', ['context-menu', 'menu-item'], view.renderRoot);
+  if (load) {
+    const loaded = await load;
+    if (!isCurrent()) return false;
+    view.lazyParts.settle('coordinate-menu', loaded, true, () => host.coordinateMenu);
+    if (!loaded) return false;
+  }
+  if (!isCurrent()) return false;
+  view.coordinateTarget = target;
+  return true;
+}
+
 export async function openCoordinateMenu(
   session: MenuSession,
   host: MapHost,
@@ -21,7 +43,7 @@ export async function openCoordinateMenu(
   let shown = false;
   try {
     await host.updateComplete;
-    await view.lazyParts.children('map', view.renderRoot, 'coordinate-menu', true);
+    if (scopeOf(view.renderRoot)) await view.lazyParts.children('map', view.renderRoot, 'coordinate-menu', true);
     const menu = view.renderRoot.querySelector<HTMLElement & {
       updateComplete: Promise<boolean>;
       showAt(point: { x: number; y: number; contextElement: HTMLElement }, options: { returnFocusTo: HTMLElement }): void;

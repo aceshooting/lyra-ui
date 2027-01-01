@@ -57,6 +57,11 @@ export const styles = css`
     --lr-dialog-width: var(--lr-document-viewer-width, auto);
   }
 
+  /* Keep the modal body concealed while the deferred dialog shell registers. */
+  lr-dialog:not(:defined) {
+    display: none;
+  }
+
   [part="body"] img {
     max-inline-size: 100%;
     block-size: auto;

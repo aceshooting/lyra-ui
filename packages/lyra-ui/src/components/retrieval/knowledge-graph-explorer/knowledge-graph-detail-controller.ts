@@ -20,6 +20,7 @@ export interface KnowledgeGraphDetailHooks {
   readonly graphEl: () => LyraGraph | undefined;
   readonly popoverEl: () => LyraPopover | undefined;
   readonly ensurePopover: () => Promise<boolean> | undefined;
+  readonly ensureDetailChildren: () => Promise<unknown> | undefined;
   /** The user activates `id`, which may be the selected node already. */
   readonly startAttempt: (id: string) => void;
   readonly isVisibleNode: (id: string) => boolean;
@@ -217,16 +218,18 @@ export class KnowledgeGraphDetailController implements ReactiveController {
   ): void {
     const popover = this.hooks.popoverEl();
     if (!popover) return;
-    if (typeof popover.showAt === 'function') {
+    const needPopover = typeof popover.showAt !== 'function';
+    const popoverLoad = needPopover ? this.hooks.ensurePopover() : undefined;
+    if (needPopover && !popoverLoad) return;
+    const detailsLoad = this.hooks.ensureDetailChildren();
+    if (!popoverLoad && !detailsLoad) {
       popover.accessibleLabel = this.hooks.entityLabel(id);
       popover.showAt(rect);
       onOpened?.();
       return;
     }
-    const pending = this.hooks.ensurePopover();
-    if (!pending) return;
     const generation = this.activationGeneration;
-    void pending.then(() => {
+    void Promise.all([popoverLoad, detailsLoad]).then(() => {
       if (generation !== this.activationGeneration || !this.host.isConnected) return;
       const current = this.hooks.popoverEl();
       if (!current || typeof current.showAt !== 'function') return;

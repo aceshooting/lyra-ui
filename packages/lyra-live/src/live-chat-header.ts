@@ -34,20 +34,25 @@ export class HeaderSize implements ReactiveController {
   }
 
   hostConnected(): void {
-    const view = this.host.ownerDocument.defaultView;
+    const doc = this.host.ownerDocument;
+    const view = doc.defaultView;
     if (!view?.ResizeObserver) return;
-    this.observer = new view.ResizeObserver(entries => {
+    const observer = this.observer = new view.ResizeObserver(entries => {
       const width = entries[0]?.contentRect.width ?? 0;
-      const rem = Number.parseFloat(view.getComputedStyle(this.host.ownerDocument.documentElement).fontSize);
-      const below = (limit: number): boolean => width > 0 && Number.isFinite(rem) && width < limit * rem;
-      const compact = below(COMPACT_REM);
-      const narrow = below(NARROW_REM);
+      const rem = Number.parseFloat(view.getComputedStyle(doc.documentElement).fontSize);
+      const em = width > 0 && rem > 0 && rem < Infinity ? width / rem : Infinity;
+      const compact = em < COMPACT_REM;
+      const narrow = em < NARROW_REM;
       if (compact === this.compact && narrow === this.narrow) return;
       this.compact = compact;
       this.narrow = narrow;
-      this.host.requestUpdate();
+      // Defer past the current ResizeObserver delivery so an automatic-height host can resize cleanly.
+      const update = (): void => { if (this.observer === observer) this.host.requestUpdate(); };
+      const raf = view.requestAnimationFrame;
+      if (raf) raf.call(view, update);
+      else update();
     });
-    this.observer.observe(this.host);
+    observer.observe(this.host);
   }
 
   hostDisconnected(): void {

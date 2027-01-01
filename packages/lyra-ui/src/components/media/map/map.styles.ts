@@ -107,6 +107,9 @@ export const styles: CSSResultGroup = [css`
     inline-size: 100%;
     block-size: 100%;
   }
+  [data-coordinate-menu]:not(:defined) {
+    display: none;
+  }
   lr-skeleton {
     --lr-skeleton-w: 100%;
     --lr-skeleton-h: 100%;

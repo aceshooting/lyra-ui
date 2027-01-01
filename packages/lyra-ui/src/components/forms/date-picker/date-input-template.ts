@@ -201,6 +201,7 @@ export interface DateInputRenderState {
   readonly dialogLabelAuthored: boolean;
   readonly hasSidePresets: boolean;
   readonly popupHidden: boolean;
+  readonly calendarReady: boolean;
   readonly popupPositioned: boolean;
   readonly renderMessageLocale: string;
   readonly localize: (key: DateInputLocalizeKey) => string;
@@ -332,14 +333,14 @@ export function renderDateInputHost(
             data-lr-glass-surface="scroll"
             ?data-two-months=${months === 2}
             ?data-side-presets=${state.hasSidePresets}
-            ?hidden=${state.popupHidden}
+            ?hidden=${state.popupHidden || !state.calendarReady}
             ?data-positioned=${live(state.popupPositioned)}
             role="dialog"
-            aria-hidden=${host.open ? 'false' : 'true'}
+            aria-hidden=${host.open && state.calendarReady ? 'false' : 'true'}
             aria-label=${state.dialogLabelAuthored ? host.dialogLabel : state.localize('chooseDate')}
           >
             <span class="glass-scroll-layer" aria-hidden="true"></span>
-            ${state.popupHidden
+            ${state.popupHidden || !state.calendarReady
               ? nothing
               : staticHtml`<${pickerTag}
               part="date-picker"
@@ -391,7 +392,7 @@ export function renderDateInputHost(
                 (name) => html`<slot name=${name} slot=${name}></slot>`,
               )}
             </${pickerTag}>`}
-            ${state.popupHidden ? nothing : state.loadNotice ?? nothing}
+            ${state.popupHidden || !state.calendarReady ? nothing : state.loadNotice ?? nothing}
           </div>
           ${renderFormControlHintError({
             idPrefix: 'date-input',

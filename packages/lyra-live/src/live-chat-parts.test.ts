@@ -355,6 +355,40 @@ test('controls, canvas and controllers answer when a value, an element or a stor
   headerRo.hostDisconnected();
   assert.equal(released, 1);
 
+  // HeaderSize defers updates onto requestAnimationFrame when present and drops stale frames after disconnect.
+  const frames: Array<() => void> = [];
+  let rafResizes = 0;
+  let rafRoCb!: (entries: ResizeObserverEntry[]) => void;
+  const rafHost = {
+    addController() {},
+    removeController() {},
+    requestUpdate() { rafResizes++; },
+    updateComplete: Promise.resolve(true),
+    ownerDocument: {
+      documentElement: {},
+      defaultView: {
+        ResizeObserver: class {
+          constructor(cb: (entries: ResizeObserverEntry[]) => void) { rafRoCb = cb; }
+          observe() {}
+          disconnect() {}
+        },
+        getComputedStyle: () => ({ fontSize: '16px' }),
+        requestAnimationFrame: (cb: () => void) => { frames.push(cb); return frames.length; },
+      },
+    },
+  } as unknown as ReactiveControllerHost & HTMLElement;
+  const headerRaf = new HeaderSize(rafHost);
+  headerRaf.hostConnected();
+  rafRoCb([{ contentRect: { width: 390 } } as ResizeObserverEntry]);
+  assert.deepEqual([headerRaf.compact, headerRaf.narrow, rafResizes, frames.length], [true, true, 0, 1]);
+  frames.shift()!();
+  assert.equal(rafResizes, 1);
+  rafRoCb([{ contentRect: { width: 900 } } as ResizeObserverEntry]);
+  assert.equal(frames.length, 1);
+  headerRaf.hostDisconnected();
+  frames.shift()!();
+  assert.equal(rafResizes, 1, 'disconnected host ignores stale frame');
+
   // LiveSettingsController defensive returns: missing keys/id on setKey & remember, missing field in focusKey.
   let settingsUpdates = 0, reloads = 0, waited = 0;
   const settingsHost = {

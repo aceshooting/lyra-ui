@@ -110,19 +110,6 @@ export const tableEditingStyles = css`
     ${nativeSelectReset}
     padding-inline-end: calc(var(--lr-space-s) + var(--lr-size-0-75rem));
   }
-  [data-edit-sizer] {
-    display: grid;
-    block-size: 0;
-    overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
-    white-space: nowrap;
-    padding-inline: var(--lr-space-s) calc(var(--lr-space-s) + var(--lr-size-0-75rem));
-    border-inline: var(--lr-border-width-thin) solid transparent;
-  }
-  [data-edit-sizer] > span {
-    grid-area: 1 / 1;
-  }
   select[part='cell-editor'] option {
     background: var(--lr-color-surface);
     color: var(--lr-color-text);

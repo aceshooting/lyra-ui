@@ -7,7 +7,7 @@ const composerRadius = css`var(--lr-live-chat-composer-radius, max(var(--lr-radi
 
 export const styles = css`
   :host {
-    display: block;
+    display: grid;
     block-size: var(--lr-live-chat-block-size, var(--lr-size-36rem));
     min-inline-size: 0;
     color: var(--lr-color-text);
@@ -20,17 +20,18 @@ export const styles = css`
     flex-direction: column;
     block-size: 100%;
     min-block-size: 0;
+    min-inline-size: 0;
     gap: var(--lr-space-s);
   }
   .header {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--lr-space-xs);
     padding-block: var(--lr-space-s);
     border-block-end: var(--lr-size-1px) solid var(--lr-color-border-subtle);
   }
-  .header { justify-content: space-between; }
   .header-start,
   .header-end,
   .scripted-nav {
@@ -113,7 +114,6 @@ export const styles = css`
     block-size: 100%;
     min-block-size: 0;
     min-inline-size: 0;
-    box-sizing: border-box;
     padding: var(--lr-space-s);
   }
   .viewport {
@@ -458,11 +458,10 @@ export const styles = css`
   /* Narrow: conversation and dashboard share the first row, both laid out, so that each keeps its place and
      its charts; everything below the conversation is in the second, and the composer ends at the bottom. */
   .base[data-pane] {
-    box-sizing: border-box;
     gap: var(--lr-space-2xs);
     padding-block-end: max(env(safe-area-inset-bottom, 0px), var(--_lr-covered, 0px));
   }
-  .base[data-pane] .split { flex: 1 1 0; block-size: auto; }
+  .base[data-pane] .split { block-size: auto; }
   .base[data-pane] .split::part(base) {
     display: grid;
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
