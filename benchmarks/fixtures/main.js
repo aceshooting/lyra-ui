@@ -255,6 +255,8 @@ function chartState(descriptor) {
   element.style.inlineSize = `${descriptor.parameters.plotBudget}px`;
   element.withoutAnimation = true;
   element.withoutLegend = true;
+  // The hidden table samples 64 rows. Measure the full table alongside the plotted values.
+  element.withDataTable = true;
   element.height = '260px';
   element.label = 'Synthetic chart 0';
   const state = { element, descriptor, variant: 0, tableCalls: 0 };
