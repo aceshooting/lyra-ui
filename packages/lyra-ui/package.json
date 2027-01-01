@@ -3032,7 +3032,7 @@
     "jscpd": "5.5.0",
     "jsdom": "^31.3.0",
     "jszip": "^3.10.2",
-    "katex": "^0.19.6",
+    "katex": "^0.19.8",
     "libphonenumber-js": "^1.13.19",
     "mammoth": "^1.13.1",
     "maplibre-gl": "^6.23.1",
@@ -3058,7 +3058,7 @@
     "shiki": "^4.8.3",
     "svelte": "^5.64.0",
     "typescript": "^7.1.2",
-    "vue": "^3.5.48",
+    "vue": "^3.5.49",
     "xlsx": "file:../../vendor/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },
