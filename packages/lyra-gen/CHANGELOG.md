@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.2
+
+### Patch Changes
+
+- 3c52d42: Keep the dashboard publication selected when a read, export, fork or data request starts, even if the reader selects another revision before it finishes.
+
 ## 3.0.1
 
 ### Patch Changes

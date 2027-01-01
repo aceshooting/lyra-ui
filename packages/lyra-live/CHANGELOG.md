@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4
+
+### Patch Changes
+
+- 1043e7f: OpenAI Responses keeps text delivered in the final snapshot when a reply reaches the output token limit. A hidden dashboard reminder now preserves the warning that the visible reply was cut short.
+- 3c52d42: Live chat restores a stopped question when the chat is reattached, preserving any newer draft. If you clear a restored question, Try again dismisses the error and focuses the composer without sending anything.
+- 1043e7f: Keep a delayed history response from reopening a conversation after you delete it. Closing history also prevents a late list error from interrupting the next conversation.
+
 ## 0.4.3
 
 ### Patch Changes

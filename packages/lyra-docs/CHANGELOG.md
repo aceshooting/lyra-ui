@@ -1,5 +1,12 @@
 # @aceshooting/lyra-docs
 
+## 0.12.1
+
+### Patch Changes
+
+- 3c52d42: In `lr-docx-editor`, pressing Ctrl+Z or Command+Z while a rich paste is still loading now undoes the paste and keeps the text you typed before it. Redo restores the paste.
+- 3c52d42: In `lr-xlsx-editor`, cutting or pasting while keyboard focus is on a row number or column heading no longer changes the previous cell. Selecting a whole row still lets you edit that row.
+
 ## 0.12.0
 
 ### Minor Changes

@@ -1,5 +1,26 @@
 # Changelog
 
+## 39.0.4
+
+### Patch Changes
+
+- 3c52d42: Reordering a focused accordion heading keeps keyboard focus on it. Moving it to another accordion hands focus to a nearby heading in the original group, and each group keeps a single tab stop.
+- 3c52d42: The canvas crosshair in `lr-lite-chart` stays over the mark that Enter activates when the chart resizes or its data changes. It disappears when the chart is emptied.
+- 3c52d42: After an invalid date, retyping the previous valid date and pressing Enter now clears the error and lets the form submit.
+- 3c52d42: When `lr-file-input` switches to single-file mode, a folder still being read can no longer replace the file you choose next.
+- 1043e7f: In `lr-data-grid`, holding Enter keeps the newly opened editor active and holding F2 toggles a checkbox only once. If an invalid draft loses focus, the grid keeps any new editor opened by the `lr-cell-edit-invalid` listener.
+- 1043e7f: `lr-map` discards pending pointer positions when input is cancelled or disabled, even if the map is enabled again before the next frame. Picking the center with the keyboard no longer reports a selection if pick mode ends while the map projects the center.
+- 1043e7f: The Back row in a drilldown menu now follows changes to its parent’s label while the submenu is open. Submenus and menu links also update their accessible names when an `aria-labelledby` target changes or is replaced.
+- 1043e7f: Keep an open modal keyboard-accessible when a shadow layout moves it between slots.
+
+  Dialogs and drawers now honour a `returnFocusTo` change made in the same update as closing.
+- 1043e7f: Holding Enter to choose an option in `lr-combobox` no longer submits the form. In `lr-select`, a held key opens or activates the control once. Repeating arrow keys still navigate the list.
+- 3c52d42: Reordering tabs in `lr-tab-group` keeps keyboard focus on the moved tab, including when manual activation leaves a different panel selected.
+- 1043e7f: Holding Enter to open a table cell editor no longer commits the edit immediately. Escape in an always-visible editor now reaches the surrounding dialog or popover.
+- 3c52d42: Clicking between time segments now starts a fresh edit when you return to the hour. Leaving an unfinished 12-hour entry restores the displayed hour to match the submitted time.
+- 3c52d42: Return keyboard focus to the original control after dismissing consecutive toasts. When a toast's message and urgency change together, send only the updated message to the new live region.
+- 3c52d42: Keyboard navigation continues from the focused `lr-tree-item` when you move it or its parent to a new position in the same tree.
+
 ## 39.0.3
 
 ### Patch Changes
