@@ -168,6 +168,30 @@ try {
   await submitConfirmDecision(approvalBar, 'approved');
   assert.equal(approveRequests, 1, 'the driver dispatches exactly one approval request on a just-rendered bar');
   assert.equal(approvalBar.decision, 'approved', 'the just-rendered bar settles its decision');
+
+  // Keep the focus checks inside an application shadow root. The active row is found both
+  // before a page shift and after the button or its transfer disappears.
+  await import('../dist/components/lr-transfer-manager.js');
+  const { focusFirstAvailable } = await import('../dist/internal/focus-navigation.js');
+  const manager = document.createElement('lr-transfer-manager');
+  const queue = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, name: id, status: 'active', bytesDone: 1 }));
+  manager.renderContent = row => html`<div part="panel"><ul part="list"><li part="item" data-id=${row.id}>Preview</li></ul></div>`;
+  Object.assign(manager, { embedded: true, withPagination: true, page: 2, pageSize: 2, transfers: queue });
+  root.append(manager);
+  await manager.updateComplete;
+  const pause = manager.shadowRoot.querySelector('[data-id="c"] [data-action="pause"]');
+  assert.ok(focusFirstAvailable(pause), 'the row button takes focus');
+  manager.transfers = queue.slice(1);
+  await manager.updateComplete;
+  assert.equal(manager.page, 1, 'the page follows the focused transfer');
+  assert.ok(manager.shadowRoot.activeElement === pause, 'the same button retains focus');
+  manager.transfers = [queue[1], { ...queue[2], allowedActions: ['cancel'] }, ...queue.slice(3)];
+  await manager.updateComplete;
+  assert.equal(manager.shadowRoot.activeElement?.dataset.id, 'c', 'focus stays on the row when Pause leaves');
+  manager.transfers = [queue[1], ...queue.slice(3)];
+  await manager.updateComplete;
+  assert.equal(manager.shadowRoot.activeElement?.dataset.id, 'b', 'a surviving neighbor takes focus after removal');
+  assert.equal(manager.shadowRoot.activeElement?.getAttribute('aria-posinset'), '1', 'focus stays out of the preview');
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(errors.map(String), [], 'no synchronous or deferred Happy DOM errors');
   console.log('check-happy-dom: public shims support live shadow stylesheet lists, marked token scopes and drivers on just-rendered components.');

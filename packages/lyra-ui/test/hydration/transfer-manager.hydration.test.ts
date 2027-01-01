@@ -1,5 +1,6 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect, oneEvent } from '@open-wc/testing';
+import { focusByKeyboard } from '../wtr-focus.js';
 import type { LyraTransferManager } from '../../src/components/lr-transfer-manager.js';
 
 it('adopts a populated transfer queue and dispatches its row and bulk actions after hydration', async () => {
@@ -31,4 +32,23 @@ it('shows slotted row content before scripts run and keeps it through hydration'
   const manager = await ssrFixture<LyraTransferManager>(template);
   expect([...manager.shadowRoot!.querySelectorAll('slot')].map(slot => slot.name)).to.deep.equal(['icon-a', 'content-a']);
   expect(manager.querySelector('label')!.getClientRects().length).to.be.greaterThan(0);
+});
+
+it('keeps the requested page through hydration and follows its focused transfer on the first update', async () => {
+  const queue = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, name: id, status: 'active', bytesDone: 1 } as const));
+  const manager = await ssrFixture<LyraTransferManager>(html`<lr-transfer-manager embedded with-pagination
+    page="2" page-size="2" .transfers=${queue} .strings=${{ paginationLabel: 'File pages' }}></lr-transfer-manager>`);
+  expect(manager.page).to.equal(2);
+  const pager = manager.shadowRoot!.querySelector('lr-pagination')!;
+  const nav = pager.shadowRoot!.querySelector('nav')!;
+  expect(nav.getAttribute('aria-label')).to.equal('File pages');
+  const pause = manager.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="c"] [data-action="pause"]')!;
+  await focusByKeyboard(pause);
+  manager.transfers = queue.slice(1);
+  await manager.updateComplete;
+  expect([manager.page, manager.shadowRoot!.activeElement === pause]).to.deep.equal([1, true]);
+  manager.strings = { paginationLabel: 'Transfer pages' };
+  await manager.updateComplete;
+  await pager.updateComplete;
+  expect(nav.getAttribute('aria-label')).to.equal('Transfer pages');
 });

@@ -25,11 +25,14 @@ const archive: LyraTransfer = {
   bytesDone: 18_000_000,
   bytesTotal: 72_000_000,
 };
+const credits: LyraTransfer = {
+  id: 'credits', name: 'Photo credits.txt', status: 'done', bytesDone: 8_400, bytesTotal: 8_400,
+};
 const files: readonly LyraTransfer[] = [
   { id: 'cover', name: 'Cover photo.jpg', status: 'paused', bytesDone: 1_200_000, bytesTotal: 3_600_000 },
   { id: 'notes', name: 'Trip notes.pdf', detail: 'The connection closed before the download started.',
     status: 'error', bytesDone: 0, bytesTotal: 740_000 },
-  { id: 'credits', name: 'Photo credits.txt', status: 'done', bytesDone: 8_400, bytesTotal: 8_400 },
+  credits,
 ];
 
 const nextStatus = new Map<string, LyraTransferStatus>([
@@ -150,6 +153,28 @@ export const PagesAndIcons: Story = {
       @lr-transfer-clear=${updateQueue}
     >
       <lr-icon slot="icon-upload-0" name="file"></lr-icon>
+    </lr-transfer-manager>
+  `,
+};
+
+/** Tab to the checkbox under Photo 2 and press Space. The file moves between pages as the
+ *  finished transfer leaves and returns. Press Space again without moving focus. */
+export const FollowFocusedTransfer: Story = {
+  render: () => html`
+    <lr-transfer-manager
+      embedded with-pagination page="2" page-size="2"
+      .transfers=${[credits, ...uploads.slice(0, 4)]}
+      @change=${(event: Event) => {
+        const manager = event.currentTarget as LyraTransferManager;
+        const include = (event.target as HTMLInputElement).checked;
+        manager.transfers = include ? [credits, ...manager.transfers] : manager.transfers.filter(row => row.id !== credits.id);
+      }}
+      @lr-transfer-pause=${updateQueue}
+      @lr-transfer-resume=${updateQueue}
+      @lr-transfer-cancel=${updateQueue}
+      @lr-transfer-retry=${updateQueue}
+    >
+      <label slot="content-upload-1"><input type="checkbox" checked> Include finished transfer</label>
     </lr-transfer-manager>
   `,
 };

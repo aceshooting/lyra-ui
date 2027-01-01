@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
+import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -11,7 +12,7 @@ import { blankNumberConverter, literalSetConverter } from '../../../internal/con
 import { finiteDuration, finiteInteger } from '../../../internal/numbers.js';
 import { byteFormat, formatByteAmount, formatByteSize } from '../../../internal/bytes.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { holdFocus, repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { chevronIcon, closeIcon, pauseIcon, playIcon, retryIcon, trashIcon } from '../../../internal/icons.js';
@@ -23,7 +24,7 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { tag } from '../../../internal/prefix.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraPaginationChangeDetail } from '../../data/pagination/pagination.class.js';
-import { rowFocusTarget, safeAction, staticFocusTarget, TransferRowFocusController } from './transfer-manager-focus.js';
+import { rowFocusTarget, safeAction, TransferRowFocusController } from './transfer-manager-focus.js';
 import {
   canTransferRowAction, eligibleTransferIds, isTransferRowActionEnabled, normalizeTransfers, sampleTransfers, totalTransferMetrics,
   transferMetrics, wholeProgress, type LyraTransfer, type LyraTransferCustomAction, type LyraTransferCustomActionDetail,
@@ -238,8 +239,8 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
    *  summary, the actions for the whole queue and the announcements still cover every transfer. */
   @property({ type: Boolean, reflect: true, attribute: 'with-pagination' }) withPagination = false;
 
-  /** The page shown by `with-pagination`, counted from 1. It follows the page controls, and becomes
-   *  the last page when the queue shrinks below it. */
+  /** One-based page, capped at the last. Queue or page size updates follow the focused
+   *  transfer unless you change pages. */
   @property({ converter: blankNumberConverter(1) }) page = 1;
 
   /** Rows on one page, and rows that "Show more" adds; from 1 to 1000. */
@@ -258,6 +259,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   private renderedRowIds: readonly string[] = [];
   /** Rows render a slot only for content that exists, so a child's `slot` counts like its presence. */
   private readonly lightChildrenObserver = new OwnedMutationObserver(this, (records) => {
+    this.rowFocus.noteSlotMoves(records);
     if (records.some(({ type, target }) => (type === 'childList' ? target : target.parentNode) === this)) this.requestUpdate();
   });
   @state() private rateStale = false;
@@ -286,12 +288,12 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       const id = control.dataset['transferId'];
       const disclosure = this.renderRoot.querySelector<HTMLButtonElement>('[part="disclosure"]');
       if (!this.listHidden && id !== undefined) {
-        const row = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(item => item.dataset['id'] === id);
+        const row = this.rowFocus.renderedRows.find(item => item.dataset['id'] === id);
         // Focus leaving with its row is repaired by the row focus controller.
         return row ? [rowFocusTarget(row), disclosure] : [];
       }
       if (!this.listHidden && control.hasAttribute('data-more')) {
-        const first = this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')[this.revealedFrom];
+        const first = this.rowFocus.renderedRows[this.revealedFrom];
         return [first && rowFocusTarget(first), disclosure];
       }
       if (!this.listHidden && control.dataset['action']) {
@@ -302,7 +304,6 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     }, { siblings: false });
     this.rowFocus = new TransferRowFocusController(this, {
       has: id => this.rows.some(row => row.id === id),
-      previousIds: () => this.renderedRowIds,
       named: id => this.focusAfterRemoval?.(id),
       resting: () => this.restingTarget,
     });
@@ -313,7 +314,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const disclosure = this.renderRoot.querySelector<HTMLElement>('[part="disclosure"]');
     if (disclosure) return disclosure;
     const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    return base && staticFocusTarget(base);
+    return base && holdFocus(base);
   }
 
   private get listHidden(): boolean { return this.collapsed && !this.embedded; }
@@ -370,8 +371,13 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     if (changed.has('pageSize') || (this.listHidden && (changed.has('collapsed') || changed.has('embedded')))) {
       this.visibleCount = this.rowsPerPage;
     }
+    const follow = this.withPagination && !this.listHidden && !changed.has('page') &&
+      (changed.has('transfers') || changed.has('pageSize'));
+    // A queue assignment can schedule rendering ahead of the slot observer's callback.
+    this.rowFocus.noteSlotMoves(this.lightChildrenObserver.takeRecords());
+    const page = this.rowFocus.capture(this.renderedRowIds, this.rows, follow ? this.rowsPerPage : undefined);
     // An empty queue may still be loading, so it leaves the page the application asked for.
-    if (this.withPagination && this.rows.length > 0) this.page = this.shownPage;
+    if (this.withPagination && this.rows.length > 0) this.page = page ?? this.shownPage;
     this.pagerHadFocus = !this.pagerShown && this.hasUpdated && shadowFocusTarget(this)?.getAttribute('part') === 'pagination';
   }
 
@@ -393,8 +399,8 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     }
     if (!this.isConnected) return;
     if (this.pagerHadFocus) {
-      const row = this.renderRoot.querySelector<HTMLElement>('[part="item"]');
-      focusFirstAvailable(row ? staticFocusTarget(row) : this.restingTarget);
+      const row = this.rowFocus.renderedRows[0];
+      focusFirstAvailable(row ? holdFocus(row) : this.restingTarget);
     }
     // The first observation after connecting is silent, so mounting never announces. Afterwards a
     // row entering done or error is announced, including one that arrives already finished; the
@@ -628,13 +634,16 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const slice = count ? this.rows.slice(start, end) : [];
     this.renderedRowIds = slice.map(row => row.id);
     const slottedNames = count ? this.activeSlottedNames() : undefined;
+    // Slot discovery can render again before the pager hydrates. Rewriting the same strings
+    // then would look like new client data and discard its server controls.
     return html`${count ? html`<ul part="list" role="list" @focusin=${this.rowFocus.onFocusin} @focusout=${this.rowFocus.onFocusout}>${
       repeat(slice, row => row.id, (row, index) => this.renderRow(row, start + index, slottedNames))
     }</ul>` : this.embedded ? nothing : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}${
       more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += size; }}>${
         this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })
       }</button>` : nothing
-    }${this.pagerShown ? html`<lr-pagination part="pagination" format="compact" with-summary .strings=${this.strings}
+    }${this.pagerShown ? html`<lr-pagination part="pagination" format="compact" with-summary
+      .strings=${guard([this.strings], () => this.strings)}
       .page=${this.shownPage} .pageSize=${size} .total=${count} @lr-page-change=${this.onPageChange}
       @lr-before-page-change=${stopChildEvent} @lr-activate=${stopChildEvent}
       @focus=${stopChildEvent} @blur=${stopChildEvent}></lr-pagination>` : nothing}`;

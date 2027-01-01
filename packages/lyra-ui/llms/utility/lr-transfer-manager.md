@@ -1,9 +1,7 @@
 ## `lr-transfer-manager`
 
-An accessible queue for transfers such as photo exports, archive downloads, and file uploads.
-Keep the transport in your application and assign a new `.transfers` array whenever progress or
-status changes. The disclosure keeps the transfer count and overall progress visible when the list
-is collapsed.
+An accessible queue for exports, downloads and uploads. Your application handles transport.
+Assign a new `.transfers` array whenever progress or status changes.
 
 **Properties:**
 
@@ -11,18 +9,15 @@ is collapsed.
   a stable unique string `id`, a display `name`, `status`, `bytesDone`, and optional `bytesTotal`,
   plain-text `detail`, `allowedActions`, and custom `actions`.
   `LyraTransferStatus` is `'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled'`.
-  When `allowedActions` is supplied (an explicit subset of `'pause' | 'resume' | 'retry' |
-  'cancel' | 'remove'`, or `[]` for none), both per-row buttons and bulk actions (`Pause all`,
-  `Resume all`, `Cancel all`, `Retry all`, `Clear finished`) respect it instead of deriving
-  eligibility from `status`; including `'remove'` also shows a per-row Remove button that emits
-  `lr-transfer-clear` with `{ ids: [row.id] }`. Optional `actions` renders custom per-row buttons
-  after built-in actions and reports clicks through `lr-transfer-action`.
-  Optional row presentation: `statusText` replaces the built-in status word (localize it yourself)
-  and `statusVariant` gives it a tone; `showProgress: false` and `showMetrics: false` leave out the
-  bar and the bytes, rate and remaining time; `indeterminate: true` shows a moving bar that keeps
-  "x of y" without a rate or remaining time, for example while the server checks a file after its
-  last byte. `disabledActions` keeps a built-in action visible but unusable, for example while its
-  request is pending: it stays focusable, and bulk actions skip the row for it.
+  `allowedActions` overrides status rules for both row and bulk actions (Pause all, Resume all,
+  Cancel all, Retry all and Clear finished). Supply a subset of
+  `'pause' | 'resume' | 'retry' | 'cancel' | 'remove'`, or `[]` for none. `'remove'` adds a Remove
+  button that emits `lr-transfer-clear` with `{ ids: [row.id] }`. Custom `actions` follow built-in
+  buttons and emit `lr-transfer-action`. A built-in action listed in `disabledActions` stays visible
+  and focusable but ignores activation. The corresponding bulk action skips this row.
+  Supply localized `statusText` to replace the status word and `statusVariant` to set its tone.
+  `showProgress: false` hides the bar. `showMetrics: false` hides bytes, rate and time remaining.
+  Use `indeterminate: true` during final processing for a moving bar with "x of y" and no rate or ETA.
 - `placement: LyraTransferPlacement = 'header'` (reflected) — `'header'` places the component
   in normal layout, for example inside an application header. `'floating'` displays it as a
   fixed panel at the logical bottom-end of the viewport. A removed or unrecognized attribute
@@ -37,51 +32,41 @@ is collapsed.
   undefined` (property only) — content under a row, rendered in the component. Return `nothing` for
   a row without content. Use the `content-<id>` slot for controls that belong to your form.
 - `focusAfterRemoval?: (transferId: string) => HTMLElement | null | undefined` (property only) —
-  names the element that takes focus when the transfer holding it is removed. Return nothing for the
-  default described below.
+  returns the focus target when the focused transfer leaves the queue. Return nothing for the default below.
 - `actionsIconOnly: boolean = false` (attribute `actions-icon-only`, reflected) — shows the built-in
   actions of each row as icons; their label stays in the accessible name and the tooltip. A custom action
   has its own `iconOnly`, and the actions for the whole queue keep their text.
-- `withPagination: boolean = false` (attribute `with-pagination`, reflected) — shows one page of rows at a
-  time with page controls instead of Show more. The summary, the queue actions and the announcements still
-  cover every transfer, so keep the whole queue in `transfers`.
-- `page: number = 1` — the page shown by `withPagination`, counted from 1. The page controls change it, and
-  it becomes the last page when the queue shrinks below it.
-- `pageSize: number = 100` (attribute `page-size`) — rows on one page, and rows that Show more adds, from 1
-  to 1000.
+- `withPagination: boolean = false` (attribute `with-pagination`, reflected) — replaces Show more with
+  page controls. Supply the full queue in `transfers` for the summary, bulk actions and announcements.
+- `page: number = 1` — one-based page with `withPagination`, capped at the last page. When the queue or
+  `pageSize` changes, the page follows the focused transfer by ID without firing `lr-page-change` or
+  calling `focusAfterRemoval`. An explicit page change wins.
+- `pageSize: number = 100` (attribute `page-size`) — rows per page or Show more batch, from 1 to 1000.
 - `omittedCount: number` (read-only) — how many entries of the last assigned array were left out
   beyond the first 10,000.
 
-Give each transfer its real byte total when known. An unknown total shows indeterminate progress
-and no estimated completion time. Active transfers calculate a smoothed rate and remaining time
-from consecutive active progress snapshots. Keep the same ID across those updates. Frequent byte
-updates stay visible without repeatedly interrupting the screen reader. Overall progress sums the
-bytes across the queue, and the overall rate sums the active transfer rates. An unknown total in
-the queue makes the overall progress indeterminate. The expanded list starts with 100 rows and
-Show more reveals the next batch and moves keyboard focus into the revealed rows when the button
-itself disappears. The summary and bulk actions include the whole queue, up to the first 10,000 transfers. A notice
-counts the entries beyond that, also while collapsed, and `omittedCount` reports them. `transfers`
-then returns only the admitted rows, so update your own array rather than the one read back. Put
-transfers that need a decision first, since only shown rows show their content. Throughput and remaining
-time expire after ten seconds without a new snapshot, so a stalled connection reads as unknown
-rather than as its last speed; while transfers are active, assign a fresh snapshot (even with
-unchanged counters) at least that often.
+Supply byte totals when known. An unknown total makes row and overall progress indeterminate
+and hides the row's time estimate. Overall progress sums bytes across the queue. Overall rate sums
+active rates. Keep IDs stable across active snapshots to estimate smoothed rates and time remaining.
+Both expire after ten seconds, so refresh at least that often, even with unchanged counters.
 
-The region is named by the localized `transferManagerLabel` ("Transfers"); a non-blank host
-`aria-label` takes precedence. A transfer entering `done` is announced politely and one entering
-`error` assertively through the shared light-DOM announcer, including a transfer that first
-appears already finished; the initial snapshot and counter updates are not announced. The
-announcement uses `statusText` when the row has one, and a changed `statusText` on a done or failed
-row is announced again. Set `announce: true` on a row to announce its other changes of `status` or
-`statusText` too, politely, such as "Paused" or your own "Planned"; `announce: false` announces nothing for
-the row, for example for finished rows your application loads later.
+The list starts with 100 rows by default. When Show more reveals the final batch, focus moves into
+it. Put decisions first because only visible rows render their content. The summary, bulk actions
+and `transfers` getter cover the first 10,000 entries. Keep your own full array. A notice shows
+`omittedCount` even while collapsed.
 
-When the transfer holding focus is removed, whether focus was on an action or in the row's own
-content, focus moves to the element named by `focusAfterRemoval`, else to the next row, else to the
-previous row, else to the disclosure, or to the region when embedded. In a row it goes to the same action
-when that is pause, resume or retry, and else to the row itself. The same holds when the focused action
-disappears from a row that stays: moved focus never lands on cancel, remove or a custom action. Focus that
-is already elsewhere stays there.
+A non-blank host `aria-label` overrides the localized `transferManagerLabel` ("Transfers").
+The initial snapshot and byte updates are silent. The shared light-DOM announcer reads `done`
+politely and `error` assertively, including newly added finished rows. It reads `statusText`
+when supplied and repeats the announcement if that text changes. Use `announce: true` for polite
+announcements of other `status` or `statusText` changes, or `announce: false` to silence the row.
+
+When reordering, move the existing `content-<id>` element to preserve focus on its controls.
+When the focused transfer leaves, focus goes to the `focusAfterRemoval` target, next row, previous
+row or disclosure (region when embedded), in that order. Only built-in Pause, Resume and Retry
+can pass focus to the same action on another row. Otherwise the row takes focus. When only an
+action disappears, focus stays on its row or a safe action. Focus never transfers to Cancel,
+Remove or a custom action. Focus outside the row stays put.
 
 **Slots:** `content-<id>` — dynamic, one per transfer id (e.g. `slot="content-photo-7"`). Interactive
 or rich content under that row, such as a form control that finishes the upload. It stays in your

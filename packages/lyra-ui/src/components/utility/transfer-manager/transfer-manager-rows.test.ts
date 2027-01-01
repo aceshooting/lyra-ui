@@ -220,6 +220,44 @@ describe('lr-transfer-manager focus after a row is removed', () => {
     expect(asked).to.deep.equal(['a', 'b']);
   });
 
+  it('returns to the named target when the parent hides the list as the final transfer leaves', async () => {
+    const box = await fixture<HTMLElement>(html`<div><button>Choose files</button><section></section></div>`);
+    const panel = box.querySelector('section')!;
+    const el = document.createElement('lr-transfer-manager');
+    el.embedded = true;
+    el.transfers = [removable('a')];
+    panel.attachShadow({ mode: 'open' }).append(el);
+    await el.updateComplete;
+    const picker = box.querySelector('button')!;
+    el.focusAfterRemoval = () => picker;
+    await focusByKeyboard(row(el, 'a').querySelector<HTMLButtonElement>('button')!);
+    panel.hidden = true;
+    el.transfers = [];
+    await el.updateComplete;
+    expect(document.activeElement === picker).to.equal(true);
+  });
+
+  it('keeps focus when the application reorders a slot with its transfer but respects intentional blur', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager embedded .transfers=${[removable('b'), removable('c')]}>
+      <div slot="content-b"><button>Preview</button></div><div slot="content-c">Details</div>
+    </lr-transfer-manager>`);
+    const button = el.querySelector('button')!;
+    const preview = el.querySelector('div')!;
+    await focusByKeyboard(button);
+    el.transfers = [removable('a'), removable('b')];
+    el.append(preview);
+    await el.updateComplete;
+    expect(document.activeElement === button).to.equal(true);
+    el.prepend(preview);
+    el.transfers = [removable('b'), removable('c')];
+    await el.updateComplete;
+    expect(document.activeElement === button).to.equal(true);
+    el.transfers = [removable('a'), removable('b')];
+    button.blur();
+    await el.updateComplete;
+    expect(document.activeElement === document.body).to.equal(true);
+  });
+
   it('never moves focus onto cancel, remove or a custom action', async () => {
     const running = (id: string, allowedActions: LyraTransfer['allowedActions'], extra: Partial<LyraTransfer> = {}) =>
       file(id, { status: 'active', allowedActions, ...extra });
@@ -377,8 +415,8 @@ describe('lr-transfer-manager embedded and admission limit', () => {
     expect([el.omittedCount, notice()]).to.deep.equal([0, undefined]);
   });
 
-  it('omits unused per-row slots and skips full-list item scans while a row holds focus across progress updates', async () => {
-    const batch = Array.from({ length: 100 }, (_, index) =>
+  it('omits unused slots and skips full-list scans during progress updates with focus in or outside a row', async () => {
+    const batch = Array.from({ length: 101 }, (_, index) =>
       file(`row-${index}`, { status: 'active', bytesDone: 100, bytesTotal: 1000 }),
     );
     const el = await mount(batch);
@@ -388,22 +426,29 @@ describe('lr-transfer-manager embedded and admission limit', () => {
     await focusByKeyboard(cancelBtn);
     expect(focused(el)).to.equal('action:row-0:cancel');
 
-    const root = el.shadowRoot!;
-    const origQsa = root.querySelectorAll.bind(root);
+    const list = el.shadowRoot!.querySelector('[part="list"]')!;
+    const origQsa = list.querySelectorAll.bind(list);
     let itemScans = 0;
-    root.querySelectorAll = (<K extends keyof HTMLElementTagNameMap>(selectors: K | string) => {
-      if (selectors === '[part="item"]') itemScans += 1;
-      return origQsa(selectors as string);
-    }) as typeof root.querySelectorAll;
+    list.querySelectorAll = (<K extends keyof HTMLElementTagNameMap>(selectors: K | string) => {
+      const results = origQsa(selectors as string);
+      if (results.length > 1 && results[0]?.getAttribute('part') === 'item') itemScans += 1;
+      return results;
+    }) as typeof list.querySelectorAll;
     try {
       for (let tick = 1; tick <= 5; tick += 1) {
+        el.withPagination = tick > 2;
         el.transfers = batch.map((item, idx) => (idx === 0 ? { ...item, bytesDone: 100 + tick * 100 } : item));
         await el.updateComplete;
       }
+      expect(el.shadowRoot!.querySelector('lr-pagination') !== null).to.equal(true);
       expect(itemScans, 'steady focused row avoids scanning all [part="item"] nodes').to.equal(0);
       expect(focused(el)).to.equal('action:row-0:cancel');
+      await focusByKeyboard(part<HTMLButtonElement>(el.shadowRoot!, 'disclosure')!);
+      el.transfers = batch;
+      await el.updateComplete;
+      expect(itemScans, 'focus on the disclosure also avoids scanning the list').to.equal(0);
     } finally {
-      root.querySelectorAll = origQsa;
+      list.querySelectorAll = origQsa;
     }
   });
 

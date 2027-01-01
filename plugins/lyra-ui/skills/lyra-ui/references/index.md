@@ -247,7 +247,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-style-panel` · lr-style-panel.js · `experimental` since `32.0.0` · ~259 KiB gzip — ready-made appearance controls bound to the document style runtime (`setLyraStyle()`/`getLyraStyle()` from `theme.js`): colour mode...
 - `lr-counter` · lr-counter.js · `experimental` since `32.1.0` · ~41 KiB gzip — counts down to a date (or for a duration) or up from one, ticking through years, months, days, hours, minutes and seconds with...
 - `lr-number-ticker` · lr-number-ticker.js · `experimental` since `32.1.0` · ~43 KiB gzip — counts to `value` when it scrolls into view, formatting every frame with `Intl.NumberFormat` in the effective locale.
-- `lr-transfer-manager` · lr-transfer-manager.js · `experimental` since `33.3.0` · ~128 KiB gzip — Displays caller-controlled transfers, per-item and overall progress, throughput and remaining time.
+- `lr-transfer-manager` · lr-transfer-manager.js · `experimental` since `33.3.0` · ~129 KiB gzip — Displays caller-controlled transfers, per-item and overall progress, throughput and remaining time.
 - `lr-element-picker` · lr-element-picker.js · `experimental` since `34.0.0` · ~56 KiB gzip — lets a user pick an element on the page, the way browser developer tools do.
 
 ## Media, files & maps — `components/media/` (29)

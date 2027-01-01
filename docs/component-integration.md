@@ -364,7 +364,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-transcript-feed"></a>`lr-transcript-feed` | conversation | `import '@aceshooting/lyra-ui/components/lr-transcript-feed.js';` | none | none | none | 58.2 KiB |
 | <a id="lr-transcript-minimap"></a>`lr-transcript-minimap` | conversation | `import '@aceshooting/lyra-ui/components/lr-transcript-minimap.js';` | none | `lr-tooltip` | none | 95.2 KiB |
 | <a id="lr-transfer-list"></a>`lr-transfer-list` | forms | `import '@aceshooting/lyra-ui/components/lr-transfer-list.js';` | none | none | none | 81.9 KiB |
-| <a id="lr-transfer-manager"></a>`lr-transfer-manager` | utility | `import '@aceshooting/lyra-ui/components/lr-transfer-manager.js';` | none | `lr-icon`, `lr-pagination` | `lr-number-input` | 128.2 KiB |
+| <a id="lr-transfer-manager"></a>`lr-transfer-manager` | utility | `import '@aceshooting/lyra-ui/components/lr-transfer-manager.js';` | none | `lr-icon`, `lr-pagination` | `lr-number-input` | 128.7 KiB |
 | <a id="lr-tree"></a>`lr-tree` | data | `import '@aceshooting/lyra-ui/components/lr-tree.js';` | none | `lr-empty`, `lr-live-region`, `lr-tree-item`, `lr-virtual-list` | none | 143.4 KiB |
 | <a id="lr-tree-item"></a>`lr-tree-item` | data | `import '@aceshooting/lyra-ui/components/lr-tree-item.js';` | none | none | none | 60.2 KiB |
 | <a id="lr-tree-select"></a>`lr-tree-select` | forms | `import '@aceshooting/lyra-ui/components/lr-tree-select.js';` | none | none | none | 114 KiB |

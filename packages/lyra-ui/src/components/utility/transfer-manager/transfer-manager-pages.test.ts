@@ -63,6 +63,198 @@ describe('lr-transfer-manager pages', () => {
     expect(pager(el) === null).to.equal(true);
   });
 
+  it('keeps Enter on the same transfer when an earlier row leaves or returns across a page boundary', async () => {
+    const queue = ['A', 'B', 'C', 'D', 'E'].map(id => file(id, { status: 'active' }));
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager embedded with-pagination
+      page="2" page-size="2" .transfers=${queue}></lr-transfer-manager>`);
+    const paused: string[] = [];
+    const removed: string[] = [];
+    const pages: number[] = [];
+    el.addEventListener('lr-transfer-pause', event => paused.push(...event.detail.ids));
+    el.addEventListener('lr-page-change', event => pages.push(event.detail.page));
+    el.focusAfterRemoval = id => { removed.push(id); return null; };
+    const pause = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="C"] [data-action="pause"]')!;
+    await focusByKeyboard(pause);
+    el.transfers = queue.slice(1);
+    await el.updateComplete;
+    await sendKeys({ press: 'Enter' });
+    expect(paused).to.deep.equal(['C']);
+    expect(el.shadowRoot!.activeElement === pause).to.equal(true);
+    expect([el.page, pager(el)?.page, shown(el)]).to.deep.equal([1, 1, ['B@1', 'C@2']]);
+
+    el.transfers = queue;
+    await el.updateComplete;
+    expect([el.page, pager(el)?.page, shown(el)]).to.deep.equal([2, 2, ['C@3', 'D@4']]);
+    expect(el.shadowRoot!.activeElement === pause).to.equal(true);
+    expect(removed).to.deep.equal([]);
+    expect(pages).to.deep.equal([]);
+
+    el.transfers = queue.filter(row => row.id !== 'C');
+    await el.updateComplete;
+    expect(removed).to.deep.equal(['C']);
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-transfer-id')).to.equal('D');
+  });
+
+  it('follows a focused control in slotted row content when a new transfer pushes it to the next page', async () => {
+    const queue = files(4);
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page-size="2" .transfers=${queue}>
+      <label slot="content-t1">Title <input></label></lr-transfer-manager>`);
+    const input = el.querySelector('input')!;
+    await focusByKeyboard(input);
+    el.transfers = [file('new'), ...queue];
+    await el.updateComplete;
+    expect([el.page, shown(el)]).to.deep.equal([2, ['t1@3', 't2@4']]);
+    expect(document.activeElement === input).to.equal(true);
+    expect(input.getClientRects().length).to.be.greaterThan(0);
+    input.remove();
+    el.transfers = queue;
+    await el.updateComplete;
+    expect([el.page, el.shadowRoot!.activeElement?.getAttribute('data-id')]).to.deep.equal([1, 't1']);
+  });
+
+  it('follows a page change when the application moves the same slotted editor with its transfer', async () => {
+    const queue = files(4);
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page-size="2" .transfers=${queue}>
+      <label slot="content-t1">Title <input></label><span slot="content-t2">Details</span>
+    </lr-transfer-manager>`);
+    const editor = el.querySelector('input')!;
+    const label = el.querySelector('label')!;
+    await focusByKeyboard(editor);
+    el.transfers = [queue[0]!, queue[2]!, queue[1]!, queue[3]!];
+    el.append(label);
+    await el.updateComplete;
+    expect([el.page, document.activeElement === editor]).to.deep.equal([2, true]);
+    el.prepend(label);
+    el.transfers = queue;
+    await el.updateComplete;
+    expect([el.page, document.activeElement === editor]).to.deep.equal([1, true]);
+  });
+
+  it('follows the transfer containing a nested list in renderContent, even when its parts and IDs match', async () => {
+    const queue = files(5);
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page="2" page-size="2"
+      .transfers=${queue} .renderContent=${() => html`<ul part="list"><li part="item" data-id="t3">
+        <input aria-label="Title"></li></ul>`}></lr-transfer-manager>`);
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[data-id="t2"] input')!;
+    await focusByKeyboard(input);
+    el.transfers = queue.slice(1);
+    await el.updateComplete;
+    expect(el.page).to.equal(1);
+    expect(el.shadowRoot!.activeElement === input).to.equal(true);
+  });
+
+  it('falls back to the same transfer when a moving editor becomes unavailable', async () => {
+    const renderContent = (row: LyraTransfer) => html`<div aria-disabled=${String(row.status === 'paused')}>
+      <input aria-label="Title"></div>`;
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page="2" page-size="2"
+      .transfers=${files(5)} .renderContent=${renderContent}></lr-transfer-manager>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLInputElement>('[data-id="t2"] input')!);
+    el.transfers = [file('t1'), file('t2', { status: 'paused' }), file('t3'), file('t4')];
+    await el.updateComplete;
+    expect([el.page, el.shadowRoot!.activeElement?.getAttribute('data-id')]).to.deep.equal([1, 't2']);
+  });
+
+  it('remembers the row of a removed field inside a slotted shadow host', async () => {
+    const queue = files(5);
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page="2" page-size="2"
+      .transfers=${queue}><span slot="content-t2"></span></lr-transfer-manager>`);
+    const root = el.querySelector('span')!.attachShadow({ mode: 'open' });
+    const field = document.createElement('input');
+    root.append(field);
+    await focusByKeyboard(field);
+    field.remove();
+    el.transfers = queue.slice(1);
+    await el.updateComplete;
+    expect([el.page, el.shadowRoot!.activeElement?.getAttribute('data-id')]).to.deep.equal([1, 't2']);
+  });
+
+  it('never treats an action inside a slotted control as a built-in transfer action', async () => {
+    const queue = files(5);
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager embedded with-pagination page="2" page-size="2"
+      .transfers=${queue}><span slot="content-t2"></span></lr-transfer-manager>`);
+    const root = el.querySelector('span')!.attachShadow({ mode: 'open' });
+    const button = document.createElement('button');
+    button.dataset['action'] = 'pause';
+    button.textContent = 'Pause preview';
+    root.append(button);
+    await focusByKeyboard(button);
+    el.transfers = queue.slice(1);
+    await el.updateComplete;
+    expect([el.page, root.activeElement === button]).to.deep.equal([1, true]);
+    el.transfers = queue.filter(row => row.id !== 't2');
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('t1');
+  });
+
+  it('never hands a built-in action to a matching button in rendered content', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager embedded with-pagination page-size="2"
+      .transfers=${files(3)} .renderContent=${() => html`<button data-action="pause">Pause preview</button>`}></lr-transfer-manager>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="t0"] [data-action="pause"]')!);
+    el.transfers = [file('t1', { allowedActions: ['cancel'] }), file('t2')];
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('t1');
+  });
+
+  it('repairs focus on the next transfer even when its preview repeats the entire list structure', async () => {
+    const preview = (row: LyraTransfer) => html`<div part="panel"><ul part="list">
+      <li part="item" data-id=${row.id}>Preview</li></ul></div>`;
+    const queue = files(3);
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager embedded with-pagination page-size="2"
+      .transfers=${queue} .renderContent=${preview}></lr-transfer-manager>`);
+    const pause = (id: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-transfer-id="${id}"][data-action="pause"]`)!;
+    await focusByKeyboard(pause('t0'));
+    el.transfers = queue.slice(1);
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === pause('t1')).to.equal(true);
+  });
+
+  it('keeps a focused row on a page-size change and repairs its vanished action on that row', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page-size="3"
+      .transfers=${files(5)}></lr-transfer-manager>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="t2"] [data-action="pause"]')!);
+    el.pageSize = 2;
+    await el.updateComplete;
+    expect(el.page).to.equal(2);
+    el.transfers = [file('t1'), file('t2', { allowedActions: ['cancel'] }), file('t3'), file('t4')];
+    await el.updateComplete;
+    expect([el.page, el.shadowRoot!.activeElement?.getAttribute('data-id')]).to.deep.equal([1, 't2']);
+    el.transfers = [file('t0'), ...el.transfers];
+    await el.updateComplete;
+    expect([el.page, el.shadowRoot!.activeElement?.getAttribute('data-id')]).to.deep.equal([2, 't2']);
+  });
+
+  it('keeps a pending action focused but inactive when its transfer changes page', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page="2"
+      page-size="2" .transfers=${files(5)}></lr-transfer-manager>`);
+    const pause = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="t2"] [data-action="pause"]')!;
+    const paused: string[] = [];
+    el.addEventListener('lr-transfer-pause', event => paused.push(...event.detail.ids));
+    await focusByKeyboard(pause);
+    el.transfers = [file('t1'), file('t2', { disabledActions: ['pause'] }), file('t3'), file('t4')];
+    await el.updateComplete;
+    expect([el.page, el.shadowRoot!.activeElement === pause, pause.getAttribute('aria-disabled')]).to.deep.equal([1, true, 'true']);
+    await sendKeys({ press: 'Enter' });
+    expect(paused).to.deep.equal([]);
+  });
+
+  it('respects explicit page changes and leaves the page alone once focus is outside the list', async () => {
+    const queue = files(7);
+    const box = await fixture<HTMLElement>(html`<div><button>Outside</button>
+      <lr-transfer-manager with-pagination page="2" page-size="2" .transfers=${queue}></lr-transfer-manager></div>`);
+    const el = box.querySelector('lr-transfer-manager')!;
+    const outside = box.querySelector('button')!;
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="t2"] [data-action="pause"]')!);
+    el.transfers = queue.slice(1);
+    el.page = 3;
+    await el.updateComplete;
+    expect(shown(el)).to.deep.equal(['t5@5', 't6@6']);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="t6"] [data-action="pause"]')!);
+    await focusByKeyboard(outside);
+    el.transfers = queue;
+    await el.updateComplete;
+    expect([el.page, document.activeElement === outside]).to.deep.equal([3, true]);
+  });
+
   it('keeps focus in the component when a queue is emptied from the pager', async () => {
     const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager with-pagination page-size="3" .transfers=${files(9)}></lr-transfer-manager>`);
     await pager(el)!.updateComplete;
