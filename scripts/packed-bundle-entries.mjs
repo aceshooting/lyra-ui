@@ -138,8 +138,8 @@ export const bundleEntries = {
   },
   map: {
     fixture: 'optional',
-    // The full MapLibre v6 graph measured 2,886,467 bytes across 71 files.
-    maxRawBytes: 2_887_616,
+    // MapLibre v6 with DOMPurify 3.5.3 measured 2,888,625 bytes across 71 files.
+    maxRawBytes: 2_888_640,
   },
   graph: {
     fixture: 'optional',

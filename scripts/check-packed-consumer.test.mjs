@@ -69,16 +69,17 @@ test('the migrated consumer configures its modular worker without changing nativ
   }
 });
 
-test('the packed MapLibre v6 fixture resolves the exact qualified workspace engine', async () => {
+test('the measured map fixture resolves the qualified workspace engine and sanitizer', async () => {
   const start = checkerSource.indexOf('async function writeFixture(');
   const end = checkerSource.indexOf("  await writeFile(join(fixtureDir, '.npmrc')", start);
   const optionalCall = checkerSource.match(/^    await (writeFixture\(optionalFixture,[^\n]+\));$/mu)?.[1];
   assert.ok(start >= 0 && end > start && optionalCall);
   let fixtureManifest;
-  const { toolchain } = JSON.parse(await readFile(new URL('peer-compatibility-profiles.json', import.meta.url), 'utf8'));
-  const writeFixture = new Function('writeFile', 'join', 'relative', 'uiPackageJson', 'FIXTURE_OPTIONAL_PEERS', 'fixtureToolchain',
+  const { toolchain, currentVersions } = JSON.parse(await readFile(new URL('peer-compatibility-profiles.json', import.meta.url), 'utf8'));
+  const peers = { dompurify: '^3' };
+  const writeFixture = new Function('writeFile', 'join', 'relative', 'uiPackageJson', 'FIXTURE_OPTIONAL_PEERS', 'fixtureToolchain', 'qualifiedPeers',
     `return (${checkerSource.slice(start, end)}});`
-  )(async (_file, content) => { fixtureManifest = JSON.parse(content); }, join, relative, { dependencies: { lit: '3.3.3' } }, {}, toolchain);
+  )(async (_file, content) => { fixtureManifest = JSON.parse(content); }, join, relative, { dependencies: { lit: '3.3.3' } }, peers, toolchain, currentVersions);
   await new Function('writeFixture', 'optionalFixture', 'uiTarball', 'flagsTarball', 'translationsTarball', 'mapTarball',
     `return ${optionalCall};`
   )(writeFixture, '/fixture', '/ui.tgz', '/flags.tgz', '/translations.tgz', '/map.tgz');
@@ -88,12 +89,17 @@ test('the packed MapLibre v6 fixture resolves the exact qualified workspace engi
   assert.match(workspaceVersion, /^6\.\d+\.\d+$/u);
   assert.equal(fixtureManifest.devDependencies['maplibre-gl'], workspaceVersion,
     'the measured packed graph must use the exact same engine as the frozen workspace');
+  assert.equal(fixtureManifest.devDependencies.dompurify, workspaceRequire('dompurify').version,
+    'the measured lazy sanitizer chunk must use the workspace version');
   // The bundler shapes the measured chunk graph, so it must be the one the lockfile resolves too.
   const rootRequire = createRequire(new URL('../package.json', import.meta.url));
   assert.equal(fixtureManifest.devDependencies.vite, rootRequire('vite/package.json').version,
     'the packed fixture must build with the workspace-resolved Vite');
   assert.equal(fixtureManifest.devDependencies.typescript, workspaceRequire('typescript/package.json').version,
     'the packed fixture must type-check with the workspace-resolved TypeScript');
+  await writeFixture('/fixture', '/ui.tgz', '/flags.tgz', true, '^5.24.0', undefined, '/translations.tgz', '/map.tgz');
+  assert.equal(fixtureManifest.devDependencies.dompurify, peers.dompurify,
+    'the npm compatibility fixture still exercises the peer range');
 });
 
 test('caps measured core and optional graphs without an implicit binary allowance', () => {
@@ -135,7 +141,7 @@ test('caps measured core and optional graphs without an implicit binary allowanc
   assert.match(overage[0], /exceeds budget/u);
 
   for (const [entry, measurement, expectedCeiling] of [
-    ['map', 2_887_593, 2_887_616],
+    ['map', 2_888_625, 2_888_640],
     ['graph', 736_449, 736_512],
   ]) {
     const entryBlock = entrySource.match(new RegExp(`^  ${entry}: \\{([\\s\\S]*?)^  \\},`, 'mu'))?.[1];

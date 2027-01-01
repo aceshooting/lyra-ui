@@ -49,7 +49,7 @@ const optionalPeers = Object.keys(uiPackageJson.peerDependencies ?? {})
   .sort();
 // The peer-compatibility authority records the exact toolchain the workspace lockfile resolves;
 // dependency refreshes rewrite it, so the fixtures below never drift onto an older bundler.
-const { toolchain: fixtureToolchain } = JSON.parse(
+const { toolchain: fixtureToolchain, currentVersions: qualifiedPeers } = JSON.parse(
   await readFile(join(root, 'scripts', 'peer-compatibility-profiles.json'), 'utf8'),
 );
 
@@ -349,6 +349,9 @@ async function writeFixture(
       ...FIXTURE_OPTIONAL_PEERS,
       'maplibre-gl': maplibreVersion,
     });
+    // The v6 size measurement includes the lazy sanitizer chunk. Leave the v5 npm fixture
+    // on the registry range so it still checks compatibility with a fresh resolution.
+    if (!maplibreVersion.startsWith('^5')) devDependencies.dompurify = qualifiedPeers.dompurify;
   }
 
   await writeFile(
