@@ -76,6 +76,44 @@ describe('lr-map native input failure boundaries', () => {
     expect(picked.map(detail => { const { lngLat, trigger } = detail as { lngLat: unknown; trigger: unknown }; return { lngLat, trigger }; })).to.deep.equal([{ lngLat: [8, 50], trigger: 'keyboard' }]);
   });
 
+  it('does not publish a keyboard pick when projection ends pick mode', async () => {
+    const { element, peer } = await mount(true);
+    const picked = events(element, 'lr-map-pick');
+    const button = element.shadowRoot!.querySelector<HTMLButtonElement>('[part="pick-center"]')!;
+    await focusByKeyboard(button);
+    peer.beforeProject = () => { element.pickMode = false; };
+    await sendKeys({ press: 'Enter' });
+    expect(element.pickMode).to.equal(false);
+    expect(picked.length).to.equal(0);
+  });
+
+  it('drops the pending position when the canvas pointer is cancelled', async () => {
+    const { element, peer } = await mount();
+    const moved = events(element, 'lr-map-pointer-move');
+    peer.fire('mousemove', { lngLat: { lng: 1, lat: 2 }, point: { x: 10, y: 20 } });
+    peer.canvas.dispatchEvent(new PointerEvent('pointercancel'));
+    await nextFrame();
+    expect(moved.length).to.equal(0);
+    peer.fire('mousemove', { lngLat: { lng: 3, lat: 4 }, point: { x: 30, y: 40 } });
+    await nextFrame();
+    expect(moved).to.deep.equal([{ lngLat: [3, 4], point: [30, 40] }]);
+  });
+
+  for (const phase of ['before', 'during']) {
+    it(`drops positions from ${phase} a disabled interval even when enabled again before paint`, async () => {
+      const { element, peer } = await mount();
+      const moved = events(element, 'lr-map-pointer-move');
+      const move = () => peer.fire('mousemove', { lngLat: { lng: 1, lat: 2 }, point: { x: 10, y: 20 } });
+      if (phase === 'before') move();
+      element.setAttribute('disabled', '');
+      await Promise.resolve();
+      if (phase === 'during') move();
+      element.removeAttribute('disabled');
+      await nextFrame();
+      expect(moved.length).to.equal(0);
+    });
+  }
+
   it('ignores malformed pointer positions without reading accessors or replacing a queued valid report', async () => {
     const { element, peer } = await mount();
     const moved = events(element, 'lr-map-pointer-move');

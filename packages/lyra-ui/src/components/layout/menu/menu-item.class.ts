@@ -11,6 +11,11 @@ import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, query, state } from 'lit/decorators.js';
 import {
   composedAccessibilityText,
+  composedAccessibilityTextResult,
+  observeAccessibleTextReferences,
+  releaseAccessibleTextReferences,
+  type AccessibleTextReferences,
+  type ComposedAccessibilityTextResult,
 } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
@@ -428,6 +433,8 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     // Page styles can hide an element of the label from further up. Plain text is named by itself.
     () => this.hasAttribute('aria-labelledby') || this.hasElementLabelChild(),
   );
+  private labelReferences?: AccessibleTextReferences;
+  private referenceObserver?: OwnedMutationObserver;
   private labelObservationGeneration = 0;
   private announcedNativeState = '';
   private owningMenu: MenuItemOwner | null = null;
@@ -577,6 +584,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     // `open` down at the same moment, and a reconnect must not resume with a stale aria-expanded.
     this.submenuExpanded = false;
     this.nativeStateObserver.disconnect();
+    this.clearLabelReferences();
     this.labelObservationGeneration += 1;
     this.menuWaitOver = false;
     this.removeEventListener('slotchange', this.onForwardedLabelSlotChange);
@@ -911,9 +919,35 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     const next = this.readSlottedLabel(slot);
     if (next !== this.slottedLabel) this.slottedLabel = next;
     this.applyComputedName();
+    this.syncLabelReferences();
     this.applyPanelName();
+    // The back row repeats the parent's text even when the panel has a name of its own.
+    if (this.hasAttribute(DRILLED)) this.submenuPanel?.requestUpdate?.();
     // The label text is not reactive state, so a link item's rendered anchor name is refreshed here.
     if (this.linkActive && this.linkName !== this.renderedLinkName) this.requestUpdate();
+  }
+
+  private clearLabelReferences(): void {
+    this.referenceObserver?.clear();
+    if (this.labelReferences) releaseAccessibleTextReferences(this.labelReferences);
+    this.labelReferences = undefined;
+  }
+
+  // The slot observer follows the row's children. Its own aria-labelledby can point outside them.
+  private syncLabelReferences(): void {
+    this.clearLabelReferences();
+    if (!this.isConnected || !this.hasAttribute('aria-labelledby')) return;
+    const changed = () => this.syncSlottedLabel();
+    this.referenceObserver ??= new OwnedMutationObserver(this, changed);
+    this.labelReferences = { releases: [], changed };
+    observeAccessibleTextReferences(this.referenceObserver, this, this.referencedName(), this.labelReferences);
+  }
+
+  private referencedName(): ComposedAccessibilityTextResult {
+    // A dangling reference must not fall through into the contents of an open submenu.
+    return composedAccessibilityTextResult(this, {
+      shouldPrune: element => element.getRootNode() === this.renderRoot,
+    });
   }
 
   /** @internal The row's accessible name as its submenu and link anchor repeat it: the text an author
@@ -921,11 +955,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  the visible label. An explicitly empty `aria-label` falls through to the visible label. */
   get rowName(): string {
     if (this.hasAttribute('aria-labelledby')) {
-      // Only referenced text: a dangling reference must not fall through into this row's own
-      // rendered content, which includes an open submenu.
-      const referenced = composedAccessibilityText(this, {
-        shouldPrune: element => element.getRootNode() === this.renderRoot,
-      }).replace(/\s+/g, ' ').trim();
+      const referenced = this.referencedName().text.replace(/\s+/g, ' ').trim();
       if (referenced) return referenced;
     }
     return this.getAttribute('aria-label')?.trim() || this.slottedLabel;

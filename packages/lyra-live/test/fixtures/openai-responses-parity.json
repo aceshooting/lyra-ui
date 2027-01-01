@@ -159,6 +159,24 @@
     "error": "provider-stream"
   },
   {
+    "name": "An output limit keeps text delivered only in the final snapshot",
+    "stream": [
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"},"output":[{"type":"message","status":"incomplete","content":[{"type":"output_text","text":"The total is"}]}]}}
+    ],
+    "stop": "max-tokens",
+    "text": "The total is"
+  },
+  {
+    "name": "An output limit extends streamed text once and keeps its final phase",
+    "stream": [
+      {"type":"response.output_text.delta","output_index":0,"delta":"The total"},
+      {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"},"output":[{"type":"message","status":"incomplete","phase":"final_answer","content":[{"type":"output_text","text":"The total is"}]}]}}
+    ],
+    "stop": "max-tokens",
+    "text": "The total is",
+    "replay": [{"role":"assistant","content":"The total is","phase":"final_answer"}]
+  },
+  {
     "name": "A cut tool call after commentary cannot finish with max_output_tokens",
     "stream": [
       {"type":"response.output_text.delta","output_index":0,"delta":"Checking"},

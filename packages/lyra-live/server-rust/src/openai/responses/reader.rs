@@ -405,7 +405,17 @@ impl ResponseReader {
                     return Err(stream_failure());
                 }
                 match reason {
-                    Some("max_output_tokens") => StopReason::MaxTokens,
+                    Some("max_output_tokens") => {
+                        // The final snapshot can extend the streamed prefix or hold all the text.
+                        if let Some(items) = output.as_array() {
+                            for (index, item) in items.iter().enumerate() {
+                                if item["type"] == "message" {
+                                    self.item(Some(index as u64), item, true, out)?;
+                                }
+                            }
+                        }
+                        StopReason::MaxTokens
+                    }
                     Some("content_filter") => StopReason::Refusal,
                     Some("context_length_exceeded") => StopReason::ContextFull,
                     _ => StopReason::Other,

@@ -1,4 +1,6 @@
 import { fixture, expect, oneEvent, html, waitUntil, aTimeout } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard, holdKey } from '../../../../test/wtr-focus.js';
 import '../../lr-select.js';
 import '../../lr-option.js';
 import type { LyraSelect } from '../../lr-select.js';
@@ -454,6 +456,30 @@ it("routes duplicate-valued rows by occurrence and exposes only the activated oc
   ).to.deep.equal([false, false, false]);
 });
 
+
+it('keeps the list open when Enter repeats and still navigates on repeated arrows', async () => {
+  const el = await fixture<LyraSelect>(basic());
+  await focusByKeyboard(trigger(el));
+  await holdKey('Enter');
+  expect(el.open, 'the opening press must not close the list').to.equal(true);
+  await holdKey('ArrowDown');
+  await holdKey('Enter');
+  expect(el.value).to.equal('b');
+  expect(el.open, 'a held commit must not reopen the list').to.equal(false);
+});
+
+it('toggles a multiple choice once when Space is held', async () => {
+  const el = await fixture<LyraSelect>(basic());
+  el.multiple = true;
+  await el.updateComplete;
+  await focusByKeyboard(trigger(el));
+  await el.show();
+  await sendKeys({ press: 'ArrowDown' });
+  await holdKey('Space');
+  expect(el.value).to.deep.equal(['a']);
+  await sendKeys({ press: 'Space' });
+  expect(el.value).to.deep.equal([]);
+});
 
 it("navigates with ArrowDown and selects the active option with Enter", async () => {
   const el = (await fixture(basic())) as LyraSelect;
@@ -936,6 +962,17 @@ describe("single-option auto-commit (autoCommitSingleOption)", () => {
     await oneEvent(el, "change");
     expect(el.value).to.equal("a");
     expect(el.open).to.be.false;
+  });
+
+  it('activates the only option just once when an arrow is held', async () => {
+    const el = await fixture<LyraSelect>(single());
+    await focusByKeyboard(trigger(el));
+    let count = 0;
+    el.addEventListener('lr-activate', () => count++);
+    await holdKey('ArrowDown');
+    expect(count).to.equal(1);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(count).to.equal(2);
   });
 
   it("does not refire change/input on a second click once the sole option is already selected", async () => {

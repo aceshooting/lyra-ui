@@ -344,6 +344,29 @@ describe('lr-live-chat history failures', () => {
     expect(codes).to.deep.equal(['failed']);
   });
 
+  it('does not report a late list failure over a new conversation after history closes', async () => {
+    const store = memoryStore();
+    const slow = gate();
+    const started = gate();
+    store.list = async () => {
+      started.open();
+      await slow.opened;
+      return refuse();
+    };
+    const { element, codes } = await open(store);
+    await started.opened;
+    await waitFor(element, '[part~="history"]');
+    const history = shadow(element, '[part~="history"]') as HTMLElement & { close(): Promise<void> };
+    await history.close();
+    element.reset();
+    await sendAndWait(element, 'New question');
+    slow.open();
+    await settle();
+    expect(transcript(element)).to.deep.equal(['New question', 'Fine.']);
+    expect(codes).to.deep.equal([]);
+    expect(errorShown(element)).to.equal('');
+  });
+
   it('asks nothing when the host takes the store away right after Delete, and deletes nothing', async () => {
     const store = memoryStore([item]);
     let deleted = 0;

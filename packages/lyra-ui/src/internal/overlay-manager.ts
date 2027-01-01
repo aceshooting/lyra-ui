@@ -131,6 +131,7 @@ interface ModalDocumentState {
   observer?: MutationObserver;
   observerCtor?: typeof MutationObserver;
   observedRoots: Set<Document | ShadowRoot>;
+  onSlotChange: (event: Event) => void;
   /** Parents whose direct children the last pass classified; a childList record elsewhere is irrelevant. */
   allowedParents: Set<ParentNode>;
   inertUpdateQueued: boolean;
@@ -195,6 +196,11 @@ function modalStateFor(doc: Document): ModalDocumentState {
     inerted: new Map(),
     pendingInertWrites: new Map(),
     observedRoots: new Set(),
+    // A slot can lose its modal to a renamed or manually assigned slot without any
+    // change to the light DOM. Only slots on the previous interactive path matter.
+    onSlotChange: (event) => {
+      if (state.allowedParents.has(event.target as ParentNode)) scheduleInertUpdate(state);
+    },
     allowedParents: new Set(),
     inertUpdateQueued: false,
     started: false,
@@ -375,6 +381,7 @@ function observeMutationRoot(state: ModalDocumentState, root: Document | ShadowR
   const target = root === state.document ? state.document.documentElement : root;
   if (!target) return;
   state.observer.observe(target, mutationObserverOptions);
+  if (isShadowRootNode(root)) root.addEventListener('slotchange', state.onSlotChange, true);
   state.observedRoots.add(root);
 }
 
@@ -391,6 +398,9 @@ function disposeModalObserver(state: ModalDocumentState): void {
   state.observer?.disconnect();
   state.observer = undefined;
   state.observerCtor = undefined;
+  for (const root of state.observedRoots) {
+    if (isShadowRootNode(root)) root.removeEventListener('slotchange', state.onSlotChange, true);
+  }
   state.observedRoots.clear();
   state.pendingInertWrites.clear();
 }

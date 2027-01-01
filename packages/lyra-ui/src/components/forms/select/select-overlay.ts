@@ -7,7 +7,7 @@ import {
   isCatalogOwnerInertOrHidden,
   resolveListMove,
 } from '../../../internal/list-navigation.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { isRepeatedActivationKey, preventHeldPress, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import type { LyraOption } from '../combobox/option.class.js';
 import {
@@ -129,7 +129,10 @@ export function handleSelectTriggerKeyDown(
   event: KeyboardEvent,
   ctx: SelectKeyDownContext,
 ): void {
-  if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
+  if (shouldIgnoreNavigationKey(event)) return;
+  // One press opens the native trigger or activates a row, never both.
+  preventHeldPress(event);
+  if (event.defaultPrevented) return;
   const move = (navigable: LyraOption[]): number | null =>
     resolveListMove(event, {
       count: navigable.length,
@@ -145,7 +148,7 @@ export function handleSelectTriggerKeyDown(
     case 'ArrowUp':
       event.preventDefault();
       if (ctx.onlyOption) {
-        ctx.selectOption(ctx.onlyOption);
+        if (!isRepeatedActivationKey(event)) ctx.selectOption(ctx.onlyOption);
         return;
       }
       if (!ctx.open) {

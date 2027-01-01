@@ -405,6 +405,35 @@ describe('lr-live-chat history reads', () => {
     expect(transcript(element)).to.deep.equal(before);
   });
 
+  it('discards a late history read only when the reader deleted that entry', async () => {
+    for (const picked of ['gone-0001', 'kept-0001']) {
+      const slow = gate();
+      const items = [summary('gone-0001', 'hosted'), summary('kept-0001', 'hosted')];
+      const store = memoryStore(items);
+      let reading = '';
+      store.read = async id => {
+        reading = id;
+        const snapshot = [record(id)];
+        await slow.opened;
+        return snapshot;
+      };
+      store.delete = async id => { items.splice(items.findIndex(item => item.conversationId === id), 1); };
+      const element = await openHistory(store);
+      shadow(element, `[data-conversation="${picked}"]`)!.click();
+      expect(reading).to.equal(picked);
+      shadow(element, '[data-delete="gone-0001"]')!.click();
+      const confirm = () => document.querySelector<HTMLElement>('[data-lr-confirm-action="confirm"]');
+      await waitUntil(confirm, 'the confirmation opens');
+      confirm()!.click();
+      await waitUntil(() => listed(element).join() === 'Question kept-0001', 'the deleted entry leaves the list');
+      await waitUntil(() => confirm() === null, 'the confirmation finishes closing');
+      slow.open();
+      await settle();
+      expect(transcript(element), picked).to.deep.equal(picked === 'gone-0001' ? [] : ['Question kept-0001', 'Answer kept-0001']);
+      element.remove();
+    }
+  });
+
   it('shows only the new store once the host changes it', async () => {
     const named = (name: string, list: Promise<void> = Promise.resolve(), read: Promise<void> = Promise.resolve()): ConversationStore => ({
       ...memoryStore(),

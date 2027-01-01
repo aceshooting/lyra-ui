@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { expect, nextFrame, waitUntil } from '@open-wc/testing';
 import { deepActiveElementIn as deepActiveElement } from './active-element.js';
 import { collectFocusableElements } from './focus-traversal.js';
 import { activateOverlay } from './overlay-manager.js';
@@ -728,6 +728,35 @@ it('inerts a light-DOM sibling appended to the shadow host that slots an open mo
     wrapper.remove();
   }
   expect(added.inert).to.equal(false);
+});
+
+it('keeps an open modal focusable when a shadow layout renames its slots', async () => {
+  const wrapper = document.createElement('div');
+  const root = wrapper.attachShadow({ mode: 'open' });
+  root.innerHTML = '<section><slot name="panel"></slot></section><aside><slot name="other"></slot></aside>';
+  const before = root.querySelector('section')!;
+  const after = root.querySelector('aside')!;
+  const overlay = createOverlay(document, 'redistributed');
+  overlay.host.slot = 'panel';
+  wrapper.append(overlay.host);
+  document.body.append(wrapper);
+  const handle = activateOverlay({ host: overlay.host, panel: () => overlay.panel, onEscape: () => undefined });
+  try {
+    await nextFrame();
+    expect(after.inert).to.equal(true);
+    before.querySelector('slot')!.name = 'other';
+    after.querySelector('slot')!.name = 'panel';
+    await nextFrame();
+    expect(overlay.host.assignedSlot?.parentNode === after).to.equal(true);
+    handle.focusInitial();
+    expect(document.activeElement === overlay.first, 'the redistributed modal accepts focus').to.equal(true);
+    expect(before.inert).to.equal(true);
+  } finally {
+    handle.deactivate({ restoreFocus: false });
+    wrapper.remove();
+  }
+  expect(before.inert).to.equal(false);
+  expect(after.inert).to.equal(false);
 });
 
 it('keeps an author inert write made in the same task the modal closes', () => {

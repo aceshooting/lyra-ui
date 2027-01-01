@@ -63,6 +63,7 @@ export interface SubmenuPanelController {
  */
 export interface SubmenuPanel extends HTMLElement {
   readonly [submenuPanelController]: SubmenuPanelController;
+  requestUpdate?(): void;
   updateComplete?: Promise<unknown>;
 }
 

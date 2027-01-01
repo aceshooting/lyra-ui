@@ -686,7 +686,7 @@ export class DataGridEditingController<Row> {
     return this.host.renderRoot.querySelector<HTMLInputElement | HTMLSelectElement>('[part~="cell-editor"]');
   }
 
-  stopEditing(cancel = false): boolean {
+  stopEditing(cancel = false, invalid: 'keep' | 'discard' = 'keep'): boolean {
     const editing = this.editing;
     if (!editing) return true;
     this.setEditing(null);
@@ -703,7 +703,7 @@ export class DataGridEditingController<Row> {
     const { rejected } = this.commitCellTexts(
       [{ item, id: editing.columnId, column, ...(chosen ? { value: chosen.value } : { text: editing.draft }) }], 'editor');
     if (rejected.length > 0) {
-      if (this.host.isConnected && this.host.editable && this.editing === null) {
+      if (invalid === 'keep' && this.host.isConnected && this.host.editable && this.editing === null) {
         this.setEditing({ ...editing, error: rejected[0]!.message });
       }
       return false;
@@ -729,6 +729,7 @@ export class DataGridEditingController<Row> {
       this.stopEditing(true);
     } else if (event.key === 'Enter') {
       event.preventDefault();
+      if (this.kit.isRepeatedActivationKey(event)) return;
       const retainsFocus = this.kit.captureFocusContinuity(this.host);
       if (this.stopEditing()) this.moveAfterCommit(event.shiftKey ? -1 : 1, 0, retainsFocus);
     } else if (event.key === 'Tab') {
@@ -754,7 +755,8 @@ export class DataGridEditingController<Row> {
     // connected moved focus on purpose.
     queueMicrotask(() => {
       if (!control.isConnected || this.editing !== editing) return;
-      if (!this.stopEditing()) this.setEditing(null);
+      // Discard only the blurred draft. A validation listener may already have opened another editor.
+      this.stopEditing(false, 'discard');
       this.editorHadFocus = false;
     });
   };
@@ -1143,7 +1145,7 @@ export class DataGridEditingController<Row> {
     if (id === undefined) return false;
     const type = this.editorType(column);
     if (event.key === 'Enter' || event.key === 'F2') {
-      this.activate(item, column, id);
+      if (!this.kit.isRepeatedActivationKey(event)) this.activate(item, column, id);
       event.preventDefault();
       return true;
     }

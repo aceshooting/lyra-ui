@@ -666,6 +666,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     if (this.open && !changed.has('open') && changed.has('contained') && this.modalSurface && this.hasUpdated) {
       this.focusReturnOpener = captureFocusReturnOpener(this) ?? this.focusReturnOpener;
     }
+    // A close in this same update consumes the return target during deactivation below.
+    if (changed.has('returnFocusTo') && this.overlay?.isActive()) {
+      this.overlay.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
+    }
     if (changed.has('open')) {
       this.flushPendingScrollLockRelease();
       if (this.open) {
@@ -761,9 +765,6 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   // focus targets, including controls projected through either slot.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('returnFocusTo') && !changed.has('open') && this.overlay?.isActive()) {
-      this.overlay.updateRestoreFocusTo(this.restoreFocusTarget() ?? this.focusReturnOpener);
-    }
     if (changed.has('open')) this.armHeadingObserver();
     this.hostDescription.sync();
     const opening = changed.has('open') && this.open && this.isConnected;

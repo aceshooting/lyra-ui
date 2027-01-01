@@ -483,6 +483,29 @@ test('wrapUp triggers by roundsLeft, callsLeft and timeLeftMs, converts non-stri
   assert.match(String((conn3.requests[1]!.messages.at(-1)!.parts[0] as { output: unknown }).output), /\[Step budget:/u);
 });
 
+test('a hidden draw reminder preserves the visible reply’s output limit warning', async () => {
+  const query = defineTool({
+    name: 'query', description: 'Query.', inputSchema: { type: 'object', properties: {} },
+    run: async () => toolOutput({ output: 'rows', drawable: true }),
+  });
+  const connector = fakeConnector([
+    toolRound([{ id: 'c1', name: 'query', input: {} }]),
+    [{ type: 'text-delta', text: 'The total is' }, { type: 'stop', reason: 'max-tokens' }],
+    textRound('No board needed.'),
+  ]);
+  const events: LiveWireEvent[] = [];
+  const result = await runAgentTurn({
+    connector, model: 'm1', system: '', history: [], prompt: 'Summarize', tools: [query],
+    turnEndings: { drawReminder: {} }, signal: new AbortController().signal, onEvent: e => events.push(e),
+  });
+  assert.equal(connector.calls, 3);
+  assert.deepEqual(result.history.at(-1)?.parts, [{ type: 'text', text: 'The total is' }]);
+  const done = events.at(-1);
+  assert.ok(done?.type === 'done');
+  assert.equal(done.stopReason, 'max-tokens');
+  assert.equal(result.stopReason, 'max-tokens');
+});
+
 test('drawReminder triggers only when drawable=true, mutes text, closes on accept, rolls back on error or timeout, and respects abort', async t => {
   // Case 1: drawable=true -> fires once, mutes text (wire + stored record), closes on accept.
   const { store, records } = memoryStore();

@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { dataGrid } from '../../../../test/data-grid.js';
-import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { focusByKeyboard, holdKey } from '../../../../test/wtr-focus.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
 import type { DataGridColumn } from './data-grid-types.js';
 
@@ -193,4 +193,50 @@ it('commits an adopted grid editor when focus moves to the surrounding document'
   await sendKeys({ press: 'Enter' });
   await waitUntil(() => grid.editingCell === null && grid.data[0]!.amount === 25);
   expect(destination.activeElement === grid).to.equal(true);
+});
+
+it('keeps the editor opened by an invalid edit listener when the first draft loses focus', async () => {
+  const grid = await dataGrid<Item>(html`
+    <lr-data-grid label="Parts" row-key="id" editable
+      .columns=${columns} .data=${items()}></lr-data-grid>
+  `);
+  expect(grid.startEditing(1, 'name')).to.equal(true);
+  await waitUntil(() => editor(grid) !== null && grid.shadowRoot!.activeElement === editor(grid));
+  draft(editor(grid)!, '');
+  let opened = false;
+  grid.addEventListener('lr-cell-edit-invalid', () => {
+    opened = grid.startEditing(2, 'amount');
+  }, { once: true });
+  editor(grid)!.blur();
+  await Promise.resolve();
+  await grid.updateComplete;
+  expect(opened).to.equal(true);
+  expect(grid.data[0]!.name).to.equal('Bolt');
+  expect(grid.editingCell).to.deep.equal({ rowKey: 2, columnId: 'amount' });
+  expect(editor(grid)?.value).to.equal('5');
+  expect(grid.shadowRoot!.activeElement === editor(grid)).to.equal(true);
+});
+
+it('toggles a checkbox only once when F2 is held', async () => {
+  const grid = await dataGrid<Item>(html`
+    <lr-data-grid label="Parts" row-key="id" editable
+      .columns=${columns} .data=${items()}></lr-data-grid>
+  `);
+  await focusByKeyboard(cell(grid, 0, 'checked'));
+  await holdKey('F2');
+  expect(grid.data[0]!.checked).to.equal(true);
+  await sendKeys({ press: 'F2' });
+  expect(grid.data[0]!.checked).to.equal(false);
+});
+
+it('keeps the editor open while the Enter key that opened it is held', async () => {
+  const grid = await dataGrid<Item>(html`
+    <lr-data-grid label="Parts" row-key="id" editable
+      .columns=${columns} .data=${items()}></lr-data-grid>
+  `);
+  await focusByKeyboard(cell(grid, 0, 'name'));
+  await holdKey('Enter', () => waitUntil(() => editor(grid) !== null && grid.shadowRoot!.activeElement === editor(grid)));
+  expect(grid.editingCell).to.deep.equal({ rowKey: 1, columnId: 'name' });
+  await sendKeys({ press: 'Enter' });
+  expect(grid.editingCell).to.equal(null);
 });

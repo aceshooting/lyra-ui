@@ -404,6 +404,27 @@ describe('menu item state, naming and paint', () => {
     await waitUntil(() => base(row(root, 'link')).getAttribute('aria-label') === 'More actions', 'the anchor repeats the referenced name');
     row(root, 'icon').setAttribute('aria-label', 'Overflow');
     await waitUntil(() => panelA.getAttribute('aria-label') === 'Overflow', 'the submenu follows an authored rename');
+    root.querySelector('#more-name')!.textContent = 'Other actions';
+    await nextFrame();
+    await row(root, 'link').updateComplete;
+    expect([panelB.getAttribute('aria-label'), base(row(root, 'link')).getAttribute('aria-label')])
+      .to.deep.equal(['Other actions', 'Other actions']);
+  });
+
+  it('tracks a replacement label and falls back to the link text when the label goes away', async () => {
+    const root = await fixture<HTMLElement>(html`<div><span id="guide-name">Guide</span><lr-menu>
+      <lr-menu-item id="link" href="/docs" aria-labelledby="guide-name">Docs</lr-menu-item>
+    </lr-menu></div>`);
+    const link = row(root, 'link');
+    const name = () => base(link).getAttribute('aria-label');
+    await waitUntil(() => name() === 'Guide');
+    const replacement = Object.assign(document.createElement('span'), { id: 'guide-name', textContent: 'Manual' });
+    root.querySelector('#guide-name')!.replaceWith(replacement);
+    await nextFrame();
+    await link.updateComplete;
+    expect(name()).to.equal('Manual');
+    replacement.remove();
+    await waitUntil(() => name() === 'Docs', 'the visible label takes over');
   });
 
   it('keeps a disabled row still under the pointer and presses a danger row from its hover hook', async function () {

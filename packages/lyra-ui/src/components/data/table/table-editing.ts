@@ -6,7 +6,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import {
   BODY_CELL_SELECTOR, normalizedEditTrigger, eventInteractiveTarget, type TableCellInputDetail,
   type TableColumn, type LyraTableEventMap
@@ -17,6 +17,14 @@ import type { TableNavigation } from './table-navigation.js';
 import { callbackLabel, columnName } from './table-cells.js';
 
 type Cell = { rowKey: string; columnKey: string };
+
+// The localized field can commit a draft before Enter bubbles to the table editor.
+function guardLocalizedEnter(input: Event): void {
+  const event = input as KeyboardEvent;
+  if (event.key === 'Enter' && isRepeatedActivationKey(event) && !isHandledOrComposingKey(event)) {
+    event.preventDefault();
+  }
+}
 
 /** Inline editors, their commit semantics, and focus across keyed row moves. */
 export class TableEditing<T> {
@@ -109,7 +117,9 @@ export class TableEditing<T> {
   #onEditorInput(event: Event, rowKey: string, columnKey: string): void {
     event.stopPropagation();
     const field = event.currentTarget as HTMLInputElement | HTMLSelectElement;
-    if (field.localName === 'input' && (field as HTMLInputElement).type === 'text') {
+    if (field.localName === tag('number-input')) {
+      field.addEventListener('keydown', guardLocalizedEnter, { capture: true });
+    } else if (field.localName === 'input' && (field as HTMLInputElement).type === 'text') {
       if (field.value) field.dir = 'auto';
       else field.removeAttribute('dir');
     }
@@ -316,16 +326,20 @@ export class TableEditing<T> {
   /** Keep caret keys out of grid navigation. Enter commits both editor types. Only a transient
    * editor consumes Escape, leaving persistent editors free to dismiss an ancestor dialog. */
   #onEditorKeyDown = (event: KeyboardEvent, rowKey: string, columnKey: string): void => {
+    const handled = isHandledOrComposingKey(event);
+    if (!handled && event.key === 'Escape' &&
+        normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'always') return;
     event.stopPropagation();
-    if (isHandledOrComposingKey(event)) return;
-    const alwaysOn = normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'always';
+    if (handled) return;
     if (event.key === 'Enter') {
       event.preventDefault();
+      // A held opening key follows focus from the cell into the new editor.
+      if (isRepeatedActivationKey(event)) return;
       const field = event.currentTarget as HTMLInputElement;
       // The localized field already committed this key. Any editor now open belongs to a newer edit.
       if (this.#localizedEditorCommits.get(field) === field.value) return;
       this.#commitEdit(event, rowKey, columnKey);
-    } else if (event.key === 'Escape' && !alwaysOn) {
+    } else if (event.key === 'Escape') {
       event.preventDefault();
       this.actions.edit(null);
     }

@@ -1,4 +1,4 @@
-import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import type { ComboboxSourceRow } from './combobox-types.js';
 
@@ -60,7 +60,12 @@ export function handleComboboxKeyDown(
   bindings: ComboboxKeyboardBindings,
   e: KeyboardEvent,
 ): void {
-  if (e.defaultPrevented || shouldIgnoreNavigationKey(e) || bindings.interactionBarred) return;
+  if (shouldIgnoreNavigationKey(e) || bindings.interactionBarred) return;
+  // The press that chose an option can repeat after the popup has closed.
+  if (e.key === 'Enter' && isRepeatedActivationKey(e)) {
+    e.preventDefault();
+    return;
+  }
   // Shift+Arrow/Home/End extend the text selection of the filter input; they are not listbox moves.
   if (e.shiftKey && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
   const navigable = ['ArrowDown', 'ArrowUp', 'Enter', 'Home', 'End'].includes(e.key)

@@ -1353,6 +1353,50 @@ async fn wrap_up_triggers_on_rounds_calls_and_time_lowers_effort_and_stays_off_w
 }
 
 #[tokio::test]
+async fn draw_reminder_preserves_the_visible_reply_output_limit() {
+    let query = FnTool::new("query", |_input, _ctx| {
+        Box::pin(async { Ok(ToolOutput::text("series").with_drawable(true)) })
+    });
+    let (conn, requests) = FlexConnector::new(vec![
+        ScriptedStep::Events(tool_step(vec![("c1", "query", json!({}))], 10, 5)),
+        ScriptedStep::Events(vec![
+            StreamEvent::TextDelta("The total is".to_owned()),
+            StreamEvent::Stop {
+                reason: StopReason::MaxTokens,
+                category: None,
+            },
+        ]),
+        ScriptedStep::Events(text_step("No board needed.", 10, 5)),
+    ]);
+    let store = Arc::new(MemoryStore::new(10));
+    let server = LiveServer::builder(OpenHost)
+        .provider(ProviderConfig::new("p", conn).models(vec![ModelInfo::new("m1", "M1")]))
+        .tool(query)
+        .store(Arc::clone(&store) as Arc<dyn ConversationStore>)
+        .shared_history(true)
+        .turn_endings(TurnEndings {
+            draw_reminder: Some(DrawReminderConfig::default()),
+            ..TurnEndings::default()
+        })
+        .build()
+        .unwrap();
+    let events = drive_chat_with_verdicts(
+        &server,
+        &json!({ "provider": "p", "model": "m1", "prompt": "go", "history": [] }),
+        |_, _, _| None,
+    )
+    .await;
+    assert_eq!(requests.lock().unwrap().len(), 3);
+    let done = events.last().unwrap();
+    assert_eq!(done["type"], "done");
+    assert_eq!(done["history"][3]["parts"][0]["text"], "The total is");
+    let id = events[0]["conversationId"].as_str().unwrap();
+    let records = store.read(id, lyra_live_server::OwnerScope::Any).unwrap();
+    assert_eq!(records[0].reply, "The total is");
+    assert_eq!(done["stopReason"], "max-tokens");
+}
+
+#[tokio::test]
 async fn draw_reminder_honors_drawable_flag_mutes_text_closes_on_accept_and_rolls_back_on_failure()
 {
     // Case 1: drawable = true -> fires once, mutes text, applies light_effort, closes on accept.

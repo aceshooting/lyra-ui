@@ -4,7 +4,7 @@ import '../../lr-table.js';
 import '../../lr-select.js';
 import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
-import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { focusByKeyboard, holdKey } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 // The localized numeric editor uses the forms catalog for step validation.
@@ -132,6 +132,23 @@ describe('keyboard entry into double-click cell editing (WCAG 2.1.1)', () => {
     const restored = el.shadowRoot!.querySelector('td[data-col-key="name"]') as HTMLElement;
     expect(el.shadowRoot!.activeElement === restored, 'focus must return to the originating cell on commit').to.be
       .true;
+  });
+
+  it('keeps the editor open when Enter repeats after opening it', async () => {
+    const el = await fixture<LyraTable<Row>>(html`<lr-table
+      .columns=${editableColumns} .rows=${rows} .rowKey=${(row: Row) => row.id}
+    ></lr-table>`);
+    const cell = el.cellElement('a', 'name')!;
+    await focusByKeyboard(cell);
+    let commits = 0;
+    el.addEventListener('lr-cell-edit', () => commits++);
+    await holdKey('Enter', () => settle(el));
+    await settle(el);
+    expect(commits, 'holding the opening key must not commit an edit').to.equal(0);
+    const editor = cell.querySelector('[part="cell-editor"]');
+    expect(editor !== null && el.shadowRoot!.activeElement === editor).to.equal(true);
+    await sendKeys({ press: 'Enter' });
+    expect(commits).to.equal(1);
   });
 
   it('opens the editor with Enter on a focused editable cell and cancels with Escape, restoring the prior value and focus', async () => {
@@ -872,7 +889,9 @@ describe("editTrigger: 'always'", () => {
   it('leaves Escape uncancelled on a persistent editor, so an ancestor still sees it', async () => {
     const el = await alwaysTable();
     const input = el.shadowRoot!.querySelector('[part="cell-editor"]') as HTMLInputElement;
-    input.focus();
+    await focusByKeyboard(input);
+    const keys: string[] = [];
+    el.parentElement!.addEventListener('keydown', (event) => keys.push(event.key));
     const notPrevented = input.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: 'Escape',
@@ -883,6 +902,7 @@ describe("editTrigger: 'always'", () => {
     );
     await el.updateComplete;
     expect(notPrevented).to.be.true;
+    expect(keys, 'Escape must reach the enclosing control').to.deep.equal(['Escape']);
     // Nothing to cancel back to: the editor is unchanged and still focused.
     expect(el.shadowRoot!.querySelectorAll('[part="cell-editor"]')).to.have.lengthOf(2);
     expect(focusedEditorCell(el)).to.equal('string:a/score');

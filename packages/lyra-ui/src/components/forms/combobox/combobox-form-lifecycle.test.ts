@@ -1,6 +1,8 @@
 // Focused native form lifecycle cases. Test bodies and titles were moved intact from the prior suite.
 import { fixture, expect, oneEvent, html, aTimeout, waitUntil } from "@open-wc/testing";
-import { dispatchEnterKeyAndSettle } from '../../../../test/contracts/enter-submit.js';
+import { dispatchEnterKeyAndSettle, settleEnterSubmission } from '../../../../test/contracts/enter-submit.js';
+import { focusByKeyboard, holdKey } from '../../../../test/wtr-focus.js';
+import { sendKeys } from '@web/test-runner-commands';
 import "../../lr-combobox.js";
 import "../../lr-option.js";
 import "../../lr-input.js";
@@ -1328,6 +1330,24 @@ describe("lr-combobox implicit form submission", () => {
       submits,
       "committing a selection is not implicit submission"
     ).to.equal(0);
+  });
+
+  it('does not submit the form when the Enter that picked an option repeats', async () => {
+    const form = await fixture<HTMLFormElement>(inForm());
+    const el = form.querySelector<LyraCombobox>('lr-combobox')!;
+    let submits = 0;
+    form.addEventListener('submit', event => { event.preventDefault(); submits++; });
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!);
+    await el.show();
+    await sendKeys({ press: 'ArrowDown' });
+    await holdKey('Enter', () => el.updateComplete);
+    await settleEnterSubmission();
+    expect(el.value).to.equal('a');
+    expect(el.open).to.equal(false);
+    expect(submits).to.equal(0);
+    await sendKeys({ press: 'Enter' });
+    await settleEnterSubmission();
+    expect(submits).to.equal(1);
   });
 
   it("never submits on a held modifier, during IME composition, or after a veto", async () => {

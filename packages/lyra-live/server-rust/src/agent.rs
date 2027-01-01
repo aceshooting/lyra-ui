@@ -651,7 +651,7 @@ fn round_failure(round: &Round) -> Option<Failure> {
 struct LoopState {
     messages: Vec<Message>,
     clean_checkpoint: usize,
-    reply_checkpoint: Option<usize>,
+    reply_checkpoint: Option<(usize, StopReason)>,
 }
 
 async fn run_rounds(
@@ -722,9 +722,9 @@ async fn run_rounds(
         }
         if round.calls.is_empty() && round.stop != StopReason::Pause {
             state.clean_checkpoint = state.messages.len();
-            if let Some(checkpoint) = state.reply_checkpoint {
+            if let Some((checkpoint, stop)) = state.reply_checkpoint {
                 state.messages.truncate(checkpoint);
-                return Ok(StopReason::End);
+                return Ok(stop);
             }
             let remaining_rounds = limits.max_rounds.saturating_sub(round_number);
             if let Some(cfg) = &endings.draw_reminder
@@ -732,7 +732,11 @@ async fn run_rounds(
                 && drawable
                 && remaining_rounds >= cfg.min_rounds_left
             {
-                state.reply_checkpoint = Some(state.messages.len());
+                let stop = match round.stop {
+                    StopReason::MaxTokens => StopReason::MaxTokens,
+                    _ => StopReason::End,
+                };
+                state.reply_checkpoint = Some((state.messages.len(), stop));
                 mute_text = true;
                 round_effort = lower_effort(round_effort, cfg.light_effort);
                 let cap = tokio::time::Instant::now() + cfg.timeout;
@@ -764,11 +768,11 @@ async fn run_rounds(
             if let Some(flag) = drawable_update {
                 drawable = flag;
             }
-            if let Some(checkpoint) = state.reply_checkpoint
+            if let Some((checkpoint, stop)) = state.reply_checkpoint
                 && accepted_count() > 0
             {
                 state.messages.truncate(checkpoint);
-                return Ok(StopReason::End);
+                return Ok(stop);
             }
             if round_number >= limits.max_rounds {
                 return Err(ErrorCode::TooManyRounds.into());
@@ -858,12 +862,12 @@ async fn run(
             if input.cancel.is_cancelled() {
                 return Err(ErrorCode::Aborted.into());
             }
-            if let Some(checkpoint) = state.reply_checkpoint {
+            if let Some((checkpoint, stop)) = state.reply_checkpoint {
                 if let Some(running) = spent.running.take() {
                     spent.usage = spent.usage.add(&running);
                 }
                 state.messages.truncate(checkpoint);
-                return Ok((state.messages, StopReason::End));
+                return Ok((state.messages, stop));
             }
             let accepted = turn_ctx
                 .dashboards

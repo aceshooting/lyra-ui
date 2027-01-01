@@ -103,7 +103,7 @@ export class MapPointerInteraction {
     view.interactionBlocked = blocked;
     const unchanged = (): boolean => current() && this.session.map === map && this.blocked() === blocked;
     if (blocked) {
-      this.dismissCoordinateMenu(); view.hoverReadout?.clear();
+      this.dismissCoordinateMenu(); this.#discardPointerSample();
       this.session.drawing.cancel('disabled');
       if (!unchanged()) return;
       this.clearMapHover();
@@ -134,7 +134,7 @@ export class MapPointerInteraction {
     const { view, drawing } = this.session;
     const map = this.session.map;
     const current = (): boolean => this.session.map === map && host.isConnected;
-    const cancel = (): void => { if (current()) { view.hoverReadout?.clear(); drawing.cancel('pointercancel'); if (!drawing.controller?.active) { this.clearMapHover(); this.cursor.clear(); } } };
+    const cancel = (): void => { if (current()) { this.#discardPointerSample(); drawing.cancel('pointercancel'); if (!drawing.controller?.active) { this.clearMapHover(); this.cursor.clear(); } } };
     const down = (): void => { drawing.suppressDrawingClick = false; };
     const click = (event: MouseEvent): void => { if (drawing.suppressDrawingClick) { drawing.suppressDrawingClick = false; event.preventDefault(); event.stopImmediatePropagation(); } };
     const key = (event: KeyboardEvent): void => {
@@ -180,6 +180,7 @@ export class MapPointerInteraction {
 
   /** Queues one `lr-map-pointer-move` per animation frame, carrying the latest position. */
   schedulePointerReport(map: MapLibreMapCapability, event: unknown): void {
+    if (this.blocked()) return;
     const lngLat = mapCoordinates(mapOwnValue(event, 'lngLat'));
     const point = mapOwnValue(event, 'point');
     const x = mapOwnValue(point, 'x'), y = mapOwnValue(point, 'y');
@@ -197,11 +198,16 @@ export class MapPointerInteraction {
     this.#pointerFrame.schedule(report);
   }
 
+  /** A cancelled sample must not reach the next frame, even if input resumes before paint. */
+  #discardPointerSample(): void {
+    this.#pointerFrame.cancel(); this.#pendingPointer = undefined;
+    this.session.view.hoverReadout?.clear();
+  }
+
   /** Drops a queued pointer report and reports the leave of a pointer that was reported inside. */
   endPointerReports(emit = true): void {
     const { view } = this.session;
-    view.hoverReadout?.clear();
-    this.#pointerFrame.cancel(); this.#pendingPointer = undefined;
+    this.#discardPointerSample();
     const inside = this.#pointerInside; this.#pointerInside = false;
     if (inside && emit && this.host.isConnected) view.emit('lr-map-pointer-leave');
   }
@@ -232,6 +238,7 @@ export class MapPointerInteraction {
       const lngLat = mapCoordinates(map.getCenter());
       if (!lngLat || this.session.map !== map || generation !== this.generation || !this.allowed()) return;
       const [x, y] = this.host.project(lngLat) ?? [];
+      if (this.session.map !== map || generation !== this.generation || !this.host.pickMode || !this.allowed()) return;
       this.session.view.emit('lr-map-pick', Object.freeze({ lngLat, ...this.#interactionPosition({ x, y }), trigger: 'keyboard' } satisfies LyraMapPickDetail));
     } catch { /* An unavailable center does not produce a pick. */ }
   };

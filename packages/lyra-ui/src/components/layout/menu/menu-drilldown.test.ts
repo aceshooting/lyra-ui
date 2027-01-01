@@ -91,6 +91,22 @@ describe('lr-menu submenu-layout="drilldown"', () => {
     expect([selected, shown(root)]).to.deep.equal([0, 'rename,share,move,filter']);
   });
 
+  it('keeps the focused back row in sync when the parent is renamed', async () => {
+    const root = await mount();
+    const share = one(root, 'share');
+    const level = one<LyraMenu>(root, 'level1');
+    await focusByKeyboard(share);
+    await press('Enter', 'email');
+    await press('Home', 'back level1');
+    share.firstChild!.textContent = 'Send';
+    await waitUntil(() => share.getTextLabel() === 'Send', 'the parent has the new label');
+    await level.updateComplete;
+    const row = back(level)!;
+    expect([row.textContent!.trim(), row.getAttribute('aria-label')]).to.deep.equal(['Send', 'Back: Send']);
+    expect(focused()).to.equal('back level1');
+    await press('Enter', 'share');
+  });
+
   it('is accessible and fits its panel on every level, also at 320 px with long labels', async () => {
     const root = await mount(`<div style="inline-size: 320px">${MENU(DRILL)}</div>`);
     one(root, 'email').append(' with a label that is much longer than the panel is wide');

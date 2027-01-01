@@ -74,6 +74,29 @@ describe('localized numeric cell editor', () => {
     expect(el.isConnected).to.equal(true);
   });
 
+  for (const key of ['Enter', 'Tab']) {
+    it(`keeps a localized draft through a held Enter until ${key} commits it`, async () => {
+      const { el, editor, input } = await localized();
+      const edits: unknown[] = [];
+      el.addEventListener('lr-cell-edit', (event) => edits.push(event.detail.value));
+      await focusByKeyboard(input);
+      input.value = '٧';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await editor.updateComplete;
+      expect(editor.value).to.equal('7');
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter', repeat: true, bubbles: true, composed: true, cancelable: true,
+      }));
+      await editor.updateComplete;
+      expect(edits, 'auto-repeat must not commit the localized draft').to.deep.equal([]);
+      expect(editor.shadowRoot!.activeElement === input).to.equal(true);
+      await sendKeys({ press: key });
+      await editor.updateComplete;
+      expect(edits).to.deep.equal([7]);
+      expect(editor.shadowRoot!.activeElement === input).to.equal(key === 'Enter');
+    });
+  }
+
   it('commits a typed value once on Enter', async () => {
     const { el, input } = await localized();
     const edits: unknown[] = [];

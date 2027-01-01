@@ -187,6 +187,21 @@ for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
       expect(openings).to.equal(2);
     });
 
+    it('honours a return target cleared in the same update as hide()', async () => {
+      const s = await scene();
+      let calls = 0;
+      s.dialog.returnFocusTo = () => {
+        calls++;
+        return s.target;
+      };
+      await focusByKeyboard(s.opener, s.root);
+      await s.dialog.show();
+      s.dialog.returnFocusTo = null;
+      await s.dialog.hide();
+      expect(calls, 'the cleared resolver is never called').to.equal(0);
+      expect(activeId()).to.equal('opener');
+    });
+
     it('returns focus to the property, and to the opener when that target cannot take focus', async () => {
       const s = await scene();
       s.dialog.returnFocusTo = s.target;

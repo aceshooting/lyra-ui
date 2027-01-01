@@ -254,29 +254,34 @@ class ResponseOutput {
   }
 
   *finish(type: string, response: JsonObject): Generator<LiveStreamEvent, StopReason> {
+    const { status, error, output } = response;
     if (type === 'response.failed') {
-      const error = response['error'];
       const code = isObject(error) ? error['code'] : undefined;
       if (code === 'context_length_exceeded') return 'context-full';
       throw failure(code);
     }
-    if (type === 'response.incomplete') {
+    const items = Array.isArray(output) ? output : undefined;
+    const incomplete = type === 'response.incomplete';
+    if (incomplete) {
       const details = response['incomplete_details'];
       const reason = isObject(details) ? details['reason'] : undefined;
-      const items = response['output'];
-      const cutCall = this.pending || (Array.isArray(items) && items.some(item => isObject(item) && item['type'] === 'function_call'));
-      if (reason === 'max_output_tokens') {
-        if (this.calls || cutCall) throw new LiveProviderError('too-long');
-        return 'max-tokens';
+      const limited = reason === 'max_output_tokens';
+      if (this.calls || this.pending || items?.some(item => isObject(item) && item['type'] === 'function_call')) {
+        throw limited ? new LiveProviderError('too-long') : streamFailure();
       }
-      if (this.calls || cutCall) throw streamFailure();
       if (reason === 'content_filter') return 'refusal';
       if (reason === 'context_length_exceeded') return 'context-full';
-      return 'other';
+      if (!limited) return 'other';
+    } else if ((status != null && status !== 'completed') || error != null || (output !== undefined && !items)) {
+      throw streamFailure();
     }
-    const { status, error, output } = response;
-    if ((status != null && status !== 'completed') || error != null || (output !== undefined && !Array.isArray(output))) throw streamFailure();
-    if (output) for (const [i, item] of output.entries()) yield* this.item(i, item, true);
+    // A gateway can put the last text, or the whole cut reply, in the final snapshot.
+    if (items) {
+      for (const [i, item] of items.entries()) {
+        if (!incomplete || (isObject(item) && item['type'] === 'message')) yield* this.item(i, item, true);
+      }
+    }
+    if (incomplete) return 'max-tokens';
     if (this.pending) throw streamFailure();
     if (this.refused) return 'refusal';
     if (this.calls) return 'tool-use';
@@ -300,14 +305,15 @@ export async function* readResponses(
       throw failure(data['code'] ?? (isObject(error) ? error['code'] : undefined));
     }
     const response = data['response'];
-    const terminal = type === 'response.completed' || type === 'response.failed' || type === 'response.incomplete';
-    if (terminal) {
+    const completed = type === 'response.completed';
+    const incomplete = type === 'response.incomplete';
+    if (completed || incomplete || type === 'response.failed') {
       if (!isObject(response)) throw streamFailure();
-      if (type !== 'response.completed' && (isObject(response['usage']) || (type === 'response.incomplete' && !counted))) {
-        yield* changed(usage(response['usage']));
-      }
+      const reported = response['usage'];
+      const hasUsage = isObject(reported);
+      if (!completed && (hasUsage || (incomplete && !counted))) yield* changed(usage(reported));
       const reason = yield* output.finish(type, response);
-      if (!counted || isObject(response['usage'])) yield* changed(usage(response['usage']));
+      if (!counted || hasUsage) yield* changed(usage(reported));
       yield { type: 'stop', reason };
       return;
     }

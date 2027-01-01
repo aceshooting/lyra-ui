@@ -443,6 +443,17 @@ function runTurn(stream: string) {
   return runAgentTurn({ connector, model: 'gpt-6.2-sol', history: [], prompt: 'Hello', tools: [], system: 'Be clear.', signal, onEvent() {} });
 }
 
+test('an output limit keeps text from the final snapshot without repeating a streamed prefix', async () => {
+  const end = frame('response.incomplete', {
+    response: { incomplete_details: { reason: 'max_output_tokens' }, output: [{ ...message, status: 'incomplete' }] },
+  });
+  for (const prefix of ['', frame('response.output_text.delta', { output_index: 0, delta: 'Re' })]) {
+    const result = await runTurn(prefix + end);
+    assert.equal(result.stopReason, 'max-tokens');
+    assert.deepEqual(result.history.at(-1), { role: 'assistant', parts: [{ type: 'text', text: 'Ready.' }] });
+  }
+});
+
 test('a provider failure preserves known usage while a cut tool after visible commentary cannot succeed', async () => {
   const usage = { input_tokens: 19, output_tokens: 4, input_tokens_details: { cached_tokens: 8, cache_write_tokens: 1 } };
   const error = await runTurn(frame('response.failed', { response: { error: { code: 'server_error' }, usage } }));

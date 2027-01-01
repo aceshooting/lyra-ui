@@ -682,7 +682,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
   const acceptedCount = (): number => (o.acceptedDashboards ? o.acceptedDashboards() : localAccepted.count);
   let messages: LiveMessage[] = [];
   let cleanCheckpoint = 0;
-  let replyCheckpoint: number | undefined;
+  let finishReply: (() => AgentTurnResult) | undefined;
   let reminderTimer: ReturnType<typeof setTimeout> | undefined;
   const finishTurn = (stopReason: string): AgentTurnResult => {
     const costUsd = priceOf(o, usage);
@@ -713,7 +713,6 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
     const callsUsed = { count: 0 };
     let drawable = false;
     let roundEffort = o.effort;
-    let muteText = false;
     let roundSignal = o.signal;
     let reminderDeadlineMs: number | undefined;
     for (let round = 1; ; round += 1) {
@@ -723,7 +722,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       if (o.reasoning === 'titles' || o.reasoning === 'summary') req.reasoning = o.reasoning;
       if (o.serverTools === false) req.serverTools = false;
       if (o.promptCacheKey) req.promptCacheKey = o.promptCacheKey;
-      const result = await streamRound(o, req, running, roundSignal, muteText);
+      const result = await streamRound(o, req, running, roundSignal, !!finishReply);
       usage = addUsage(usage, result.usage);
       delete running.usage;
       if (serverToolUses(usage) > limits.maxServerToolUses) throw new TurnError('search-limit');
@@ -741,14 +740,15 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       if (result.parts.length) messages.push({ role: 'assistant', parts: result.parts });
       const more = result.calls.length > 0 || result.stop === 'pause';
       if (!more) {
-        if (replyCheckpoint !== undefined) {
-          messages.length = replyCheckpoint;
-          return finishTurn('end');
-        }
+        if (finishReply) return finishReply();
         const remainingRounds = Math.max(0, limits.maxRounds - round);
         if (endings.drawReminder && acceptedCount() === 0 && drawable && remainingRounds >= endings.drawReminder.minRoundsLeft) {
-          replyCheckpoint = messages.length;
-          muteText = true;
+          const length = messages.length;
+          const stop = result.stop === 'max-tokens' ? 'max-tokens' : 'end';
+          finishReply = () => {
+            messages.length = length;
+            return finishTurn(stop);
+          };
           roundEffort = lowerEffort(roundEffort, endings.drawReminder.lightEffort);
           const now = Date.now();
           const cap = now + endings.drawReminder.timeoutMs;
@@ -761,16 +761,13 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
         }
         return finishTurn(result.stop);
       }
-      if (round >= limits.maxRounds && (replyCheckpoint === undefined || !result.calls.length)) throw new TurnError('too-many-rounds');
+      if (round >= limits.maxRounds && (!finishReply || !result.calls.length)) throw new TurnError('too-many-rounds');
       if (result.calls.length) {
         const ran = await runCalls(o, result.calls, [...messages], limits, locale, callsUsed, localAccepted, roundSignal);
         if (o.signal.aborted) throw new TurnError('aborted');
         if (roundSignal.aborted) throw new TurnError('timeout');
         if (ran.drawable !== undefined) drawable = ran.drawable;
-        if (replyCheckpoint !== undefined && acceptedCount() > 0) {
-          messages.length = replyCheckpoint;
-          return finishTurn('end');
-        }
+        if (finishReply && acceptedCount() > 0) return finishReply();
         if (round >= limits.maxRounds) throw new TurnError('too-many-rounds');
         if (endings.wrapUp) {
           const remainingRounds = Math.max(0, limits.maxRounds - round);
@@ -797,10 +794,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       usage = addUsage(usage, running.usage);
       delete running.usage;
     }
-    if (!o.signal.aborted && replyCheckpoint !== undefined) {
-      messages.length = replyCheckpoint;
-      return finishTurn('end');
-    }
+    if (!o.signal.aborted && finishReply) return finishReply();
     if (!o.signal.aborted && endings.preserveAcceptedDashboard && acceptedCount() > 0 && RECOVERABLE_BOARD_ERRORS.has(code)) {
       messages.length = cleanCheckpoint;
       messages.push({ role: 'assistant', parts: [{ type: 'text', text: DASHBOARD_RENDERED_FILLER }] });

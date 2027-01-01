@@ -135,9 +135,9 @@ export class LiveHistoryController implements ReactiveController {
   private items: HistorySummary[] = [];
   private more = false;
   private filter: LiveHistoryFilter = '';
-  /** Number the list and read requests, so an answer that a later request overtook is ignored. */
+  /** Track the latest list and read requests so earlier answers are ignored. */
   private lists = 0;
-  private reads = 0;
+  private reading: { conversationId: string } | undefined;
   /** Ends with the store on screen, and with it a deletion that still waits for its confirmation. */
   private session = new AbortController();
   /** The store the list came from. */
@@ -173,7 +173,7 @@ export class LiveHistoryController implements ReactiveController {
 
   private endSession(): void {
     this.lists += 1;
-    this.reads += 1;
+    this.reading = undefined;
     this.session.abort();
     this.session = new AbortController();
   }
@@ -193,7 +193,7 @@ export class LiveHistoryController implements ReactiveController {
   /** List the store; `quiet` keeps the current list on screen meanwhile. */
   private async load(quiet = false): Promise<void> {
     const store = this.o.store();
-    if (!store) return;
+    if (!this.open || !store) return;
     const request = ++this.lists;
     if (!quiet) this.set({ loading: true });
     let items: HistorySummary[] | undefined;
@@ -204,7 +204,7 @@ export class LiveHistoryController implements ReactiveController {
       items = undefined;
       failure = historyErrorCode(error);
     }
-    if (request !== this.lists || this.o.store() !== store) return;
+    if (!this.open || request !== this.lists || this.o.store() !== store) return;
     this.more = (items?.length ?? 0) > MAX_ITEMS;
     this.items = items?.slice(0, MAX_ITEMS) ?? [];
     if (!items) this.o.onError(failure ?? 'failed');
@@ -214,10 +214,11 @@ export class LiveHistoryController implements ReactiveController {
   /** Open an entry of `store`; an entry still on screen after the store changed does nothing. */
   private async openConversation(conversationId: string, store: ConversationStore): Promise<void> {
     if (this.o.store() !== store || this.o.busy()) return;
-    const request = ++this.reads;
+    const request = { conversationId };
+    this.reading = request;
     const before = this.o.conversation();
     // Another entry was picked, the dialog was closed, or the conversation on screen went on: this one comes too late.
-    const isCurrent = (): boolean => request === this.reads && this.o.store() === store && before === this.o.conversation() && !this.o.busy();
+    const isCurrent = (): boolean => request === this.reading && this.o.store() === store && before === this.o.conversation() && !this.o.busy();
     try {
       const records = await store.read(conversationId);
       if (!isCurrent()) return;
@@ -291,8 +292,11 @@ export class LiveHistoryController implements ReactiveController {
       observer?.disconnect();
     }
     if (!confirmed || ended()) return;
+    // Discard a pending read of this entry, including one started while deletion was in flight.
+    if (this.reading?.conversationId === conversationId) this.reading = undefined;
     try {
       await store.delete(conversationId);
+      if (!ended() && this.reading?.conversationId === conversationId) this.reading = undefined;
     } catch (error) {
       if (!ended()) this.o.onError(historyErrorCode(error));
     }
@@ -324,7 +328,7 @@ export class LiveHistoryController implements ReactiveController {
       onClose: () => {
         // The dialog reports its own close too, also the one the host's render asked for.
         if (!this.open) return;
-        this.reads += 1;
+        this.reading = undefined;
         this.set({ open: false });
       },
       onFilter: filter => {

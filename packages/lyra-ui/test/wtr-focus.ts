@@ -112,6 +112,17 @@ export async function focusByKeyboard(target: HTMLElement | SVGElement, scope?: 
   await settleWebKitFocusReveal(doc);
 }
 
+/** Let the browser repeat a held key, including any native action at the new focus target. */
+export async function holdKey(key: string, beforeRepeat?: () => Promise<unknown>): Promise<void> {
+  try {
+    await sendKeys({ down: key });
+    if (beforeRepeat) await beforeRepeat();
+    await sendKeys({ down: key });
+  } finally {
+    await sendKeys({ up: key });
+  }
+}
+
 /**
  * Establishes pointer modality with a real click on a temporary sentinel, then focuses `target`
  * by script -- the shape of a drawer's initial focus, or focus restoration, after a tap.

@@ -21971,7 +21971,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 845,
+              "line": 846,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25062,7 +25062,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menu/menu-item.class.ts",
-              "line": 488,
+              "line": 495,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43924,7 +43924,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menu/menu-item.class.ts",
-              "line": 488,
+              "line": 495,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44153,7 +44153,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menu/menu-item.class.ts",
-              "line": 488,
+              "line": 495,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44380,7 +44380,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menu/menu-item.class.ts",
-              "line": 488,
+              "line": 495,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
