@@ -2,8 +2,8 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-`lr-transfer-manager` keeps keyboard focus on the same transfer when a queue update or a change in page size moves it to another page. Pressing Enter still acts on the intended transfer. The pager also keeps its server-rendered controls during hydration.
+`lr-transfer-manager` keeps keyboard focus on the same action when queue updates or page size changes move a transfer to another page. Enter acts on that transfer. The pager reuses server-rendered controls during hydration.
 
-Tracking the focused control by transfer ID, distinguishing built-in actions from row content and preserving the pager add code to five compressed bundles and the packed `all.js` build. Their size limits round up to the next 64 bytes.
+These fixes raise five gzip limits and the packed `all.js` limit to the next 64 bytes. DOMPurify 3.5.3 adds 1,032 bytes to the packed map (2,888,625 of 2,888,640).
 
-The packed map check now uses the workspace version of DOMPurify. Its lazy chunk grew by 1,032 bytes in 3.5.3, bringing the measured bundle to 2,888,625 bytes and its limit to 2,888,640 bytes.
+Against 39.0.4, Chromium showed higher p95 times for select updates and table sorts in one run, then for chart settling and document painting in another. Median time to filter 10,000 documents rose from 48.5 to 62.9 ms. Only asset names differed in the benchmark code, suggesting timing variation.
